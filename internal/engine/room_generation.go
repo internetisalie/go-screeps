@@ -50,8 +50,8 @@ func (g *roomGenerator) seedTerrain(seed int64, noiseSeed uint64) {
 
 	// 1. Seed organic heightfields according to archetype.
 	cosA, sinA := math.Cos(angle), math.Sin(angle)
-	for y := 0; y < RoomSize; y++ {
-		for x := 0; x < RoomSize; x++ {
+	for y := range RoomSize {
+		for x := range RoomSize {
 			idx := y*RoomSize + x
 			// Edge distance (0 on border, 24.5 at center).
 			edgeDist := float64(min(min(x, RoomSize-1-x), min(y, RoomSize-1-y)))
@@ -81,7 +81,7 @@ func (g *roomGenerator) seedTerrain(seed int64, noiseSeed uint64) {
 	smoothGrid(&wallGrid, 3, 5, 4, true)
 	smoothGrid(&swampGrid, 2, 5, 4, false)
 
-	for i := 0; i < RoomSize*RoomSize; i++ {
+	for i := range RoomSize * RoomSize {
 		if wallGrid[i] {
 			g.Terrain[i] = TerrainMaskWall
 		} else if swampGrid[i] {
@@ -132,9 +132,9 @@ func archetypeTerrain(archetype, x, y int, seed int64, noiseSeed uint64, edgeDis
 
 func smoothGrid(grid *[RoomSize * RoomSize]bool, passes, birth, survive int, keepBorder bool) {
 	var next [RoomSize * RoomSize]bool
-	for p := 0; p < passes; p++ {
-		for y := 0; y < RoomSize; y++ {
-			for x := 0; x < RoomSize; x++ {
+	for range passes {
+		for y := range RoomSize {
+			for x := range RoomSize {
 				idx := y*RoomSize + x
 				if x == 0 || x == RoomSize-1 || y == 0 || y == RoomSize-1 {
 					next[idx] = keepBorder
@@ -281,19 +281,19 @@ func (g *roomGenerator) carveExitTile(dir, pos int) {
 	}
 	switch dir {
 	case 1: // North (y=0)
-		for d := 0; d < 3; d++ {
+		for d := range 3 {
 			g.Terrain[d*RoomSize+pos] = TerrainMaskPlain
 		}
 	case 5: // South (y=49)
-		for d := 0; d < 3; d++ {
+		for d := range 3 {
 			g.Terrain[(RoomSize-1-d)*RoomSize+pos] = TerrainMaskPlain
 		}
 	case 7: // West (x=0)
-		for d := 0; d < 3; d++ {
+		for d := range 3 {
 			g.Terrain[pos*RoomSize+d] = TerrainMaskPlain
 		}
 	case 3: // East (x=49)
-		for d := 0; d < 3; d++ {
+		for d := range 3 {
 			g.Terrain[pos*RoomSize+(RoomSize-1-d)] = TerrainMaskPlain
 		}
 	}

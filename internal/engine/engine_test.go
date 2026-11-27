@@ -376,13 +376,13 @@ func TestSnapshotFidelityAndConcurrency(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		for i := 0; i < 50; i++ {
+		for range 50 {
 			w.Step()
 		}
 	}()
 	go func() {
 		defer wg.Done()
-		for i := 0; i < 50; i++ {
+		for range 50 {
 			_ = w.Snapshot(room.Name)
 		}
 	}()

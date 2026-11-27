@@ -29,7 +29,7 @@ func TestSnapshotDeepCopiesObjectMaps(t *testing.T) {
 	// Writer simulates handleEvent mutating c.objects in place under c.mu.
 	go func() {
 		defer wg.Done()
-		for i := 0; i < 200; i++ {
+		for i := range 200 {
 			c.mu.Lock()
 			c.objects["c1"]["x"] = float64(i % 50)
 			c.objects["c1"]["store"].(map[string]any)["energy"] = float64(i)
@@ -40,7 +40,7 @@ func TestSnapshotDeepCopiesObjectMaps(t *testing.T) {
 	// Reader takes Snapshots and reads nested maps without holding c.mu.
 	go func() {
 		defer wg.Done()
-		for i := 0; i < 200; i++ {
+		for range 200 {
 			snap := c.Snapshot()
 			for _, obj := range snap.Objects {
 				_ = obj.Store["energy"]

@@ -902,10 +902,7 @@ func attachCommonEntityFields(vm *BotVM, roomName string, t *rt.Table, name stri
 	if isStruct {
 		tblSet(t, "structureType", rt.StringValue(typ))
 		if nextDecay > 0 {
-			rem := nextDecay - gameTime
-			if rem < 0 {
-				rem = 0
-			}
+			rem := max(nextDecay-gameTime, 0)
 			tblSet(t, "ticksToDecay", rt.IntValue(rem))
 		}
 	}
@@ -1393,10 +1390,7 @@ func (vm *BotVM) visualPoly(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	styleVal := argAt(c, 2)
-	n := int(ptsTbl.Len())
-	if n > maxVisualPolyPoints {
-		n = maxVisualPolyPoints
-	}
+	n := min(int(ptsTbl.Len()), maxVisualPolyPoints)
 	pts := make([][2]float32, 0, n)
 	for i := 1; i <= n; i++ {
 		item := tblGetInt(ptsTbl, i)
@@ -2028,10 +2022,7 @@ func parseSpawnOptions(optsVal rt.Value, memTbl *rt.Table, dryRun bool, dirs []i
 			dryRun = rt.Truth(d)
 		}
 		if dTbl, ok := tblGet(optsTbl, "directions").TryTable(); ok {
-			dn := int(dTbl.Len())
-			if dn > 8 {
-				dn = 8
-			}
+			dn := min(int(dTbl.Len()), 8)
 			for i := 1; i <= dn; i++ {
 				if d, ok := asInt(tblGetInt(dTbl, i)); ok {
 					dirs = append(dirs, d)
@@ -2394,7 +2385,7 @@ func isExitQuery(kind int) bool {
 }
 
 func appendRoomEdge(coords [][2]int, room *engine.Room, edge int) [][2]int {
-	for i := 0; i < engine.RoomSize; i++ {
+	for i := range engine.RoomSize {
 		var x, y int
 		switch edge {
 		case engine.FindExitTop:
@@ -2451,10 +2442,7 @@ func (vm *BotVM) bindCreep(t *rt.Table, e *engine.Entity, gameTime int64) {
 	tblSet(t, "fatigue", rt.IntValue(int64(e.Fatigue)))
 	tblSet(t, "spawning", rt.BoolValue(e.Spawning))
 	if e.AgeTime > 0 {
-		ttl := e.AgeTime - gameTime
-		if ttl < 0 {
-			ttl = 0
-		}
+		ttl := max(e.AgeTime-gameTime, 0)
 		tblSet(t, "ticksToLive", rt.IntValue(ttl))
 	}
 	bodyTbl := rt.NewTable()
@@ -2479,10 +2467,7 @@ func (vm *BotVM) bindSpawn(t *rt.Table, e *engine.Entity, gameTime int64) {
 		spTbl := rt.NewTable()
 		tblSet(spTbl, "name", rt.StringValue(e.SpawningInfo.Name))
 		tblSet(spTbl, "needTime", rt.IntValue(int64(e.SpawningInfo.NeedTime)))
-		rem := e.SpawningInfo.SpawnTime - gameTime
-		if rem < 0 {
-			rem = 0
-		}
+		rem := max(e.SpawningInfo.SpawnTime-gameTime, 0)
 		tblSet(spTbl, "remainingTime", rt.IntValue(rem))
 		tblSet(t, "spawning", rt.TableValue(spTbl))
 	} else {
@@ -2517,10 +2502,7 @@ func (vm *BotVM) bindController(t *rt.Table, e *engine.Entity, gameTime int64, r
 		tblSet(t, "upgradeBlocked", rt.IntValue(e.UpgradeBlocked-gameTime))
 	}
 	if e.DowngradeTime > 0 {
-		rem := e.DowngradeTime - gameTime
-		if rem < 0 {
-			rem = 0
-		}
+		rem := max(e.DowngradeTime-gameTime, 0)
 		tblSet(t, "ticksToDowngrade", rt.IntValue(rem))
 	}
 	ctrlID := e.ID
@@ -2537,10 +2519,7 @@ func (vm *BotVM) bindSource(t *rt.Table, e *engine.Entity, gameTime int64) {
 	tblSet(t, "energy", rt.IntValue(int64(e.Energy)))
 	tblSet(t, "energyCapacity", rt.IntValue(int64(e.EnergyCapacity)))
 	if e.NextRegenerationTime > 0 {
-		rem := e.NextRegenerationTime - gameTime
-		if rem < 0 {
-			rem = 0
-		}
+		rem := max(e.NextRegenerationTime-gameTime, 0)
 		tblSet(t, "ticksToRegeneration", rt.IntValue(rem))
 	}
 }
@@ -2565,10 +2544,7 @@ func (vm *BotVM) bindTombstone(t *rt.Table, e *engine.Entity, gameTime int64) {
 	tblSet(t, "creepId", rt.StringValue(e.CreepID))
 	tblSet(t, "deathTime", rt.IntValue(e.DeathTime))
 	if e.DecayTime > 0 {
-		rem := e.DecayTime - gameTime
-		if rem < 0 {
-			rem = 0
-		}
+		rem := max(e.DecayTime-gameTime, 0)
 		tblSet(t, "ticksToDecay", rt.IntValue(rem))
 	}
 }

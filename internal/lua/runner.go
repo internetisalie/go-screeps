@@ -276,9 +276,7 @@ func (r *LocalRunner) Start(ctx context.Context, tickPeriod time.Duration, onUpd
 	r.loopCancel = cancel
 	r.stateMu.Unlock()
 
-	r.loopWg.Add(1)
-	go func() {
-		defer r.loopWg.Done()
+	r.loopWg.Go(func() {
 		defer cancel()
 
 		r.stateMu.RLock()
@@ -328,7 +326,7 @@ func (r *LocalRunner) Start(ctx context.Context, tickPeriod time.Duration, onUpd
 				r.stepAndNotify(onUpdate)
 			}
 		}
-	}()
+	})
 }
 
 // SetTickPeriod updates the simulation tick interval.

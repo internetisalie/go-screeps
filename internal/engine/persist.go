@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -94,9 +95,7 @@ type EntityState struct {
 
 func cloneStringMap(src map[string]string) map[string]string {
 	dst := make(map[string]string, len(src))
-	for k, v := range src {
-		dst[k] = v
-	}
+	maps.Copy(dst, src)
 	return dst
 }
 
@@ -105,9 +104,7 @@ func cloneIntMap(src map[string]int) map[string]int {
 		return nil
 	}
 	dst := make(map[string]int, len(src))
-	for k, v := range src {
-		dst[k] = v
-	}
+	maps.Copy(dst, src)
 	return dst
 }
 
@@ -116,9 +113,7 @@ func cloneActionLog(src map[string]ActionTarget) map[string]ActionTarget {
 		return nil
 	}
 	dst := make(map[string]ActionTarget, len(src))
-	for k, v := range src {
-		dst[k] = v
-	}
+	maps.Copy(dst, src)
 	return dst
 }
 
@@ -334,10 +329,7 @@ func (w *World) ImportState(st WorldState) error {
 		}
 	}
 
-	nextID := st.NextID
-	if maxID > nextID {
-		nextID = maxID
-	}
+	nextID := max(maxID, st.NextID)
 
 	w.mu.Lock()
 	defer w.mu.Unlock()

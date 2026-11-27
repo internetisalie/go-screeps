@@ -52,7 +52,7 @@ func TestHarvestBuildUpgradeAndActions(t *testing.T) {
 		PartCarry, PartCarry, PartCarry, PartCarry, PartMove,
 	})
 	upgrader.AddStore(ResourceEnergy, 200)
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		if c := w.QueueCreepAction(user, UpgradeControllerRequest{ActorID: upgrader.ID, TargetID: ctrl.ID}); c != OK {
 			t.Fatalf("upgrade tick %d failed: %d", i, c)
 		}
@@ -124,7 +124,7 @@ func checkRoadConstruction(t *testing.T, w *World, user string, room *Room, spaw
 		PartCarry, PartCarry, PartCarry, PartCarry, PartCarry, PartCarry, PartMove,
 	})
 	builder.AddStore(ResourceEnergy, 300)
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		if c := w.QueueCreepAction(user, BuildRequest{ActorID: builder.ID, TargetID: siteID}); c != OK {
 			t.Fatalf("build tick %d failed: %d", i, c)
 		}

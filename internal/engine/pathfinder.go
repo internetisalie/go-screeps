@@ -1,6 +1,9 @@
 package engine
 
-import "container/heap"
+import (
+	"container/heap"
+	"slices"
+)
 
 // CostMatrix stores per-tile pathfinding cost overrides for a 50x50 room.
 // A value of 0 uses the default terrain/structure cost; 255 marks a tile impassable.
@@ -220,7 +223,7 @@ func defaultPathCosts(opts PathOpts) (uint8, uint8, int) {
 
 func buildMovementCosts(room *Room, swampCost uint8, plainCost uint8, opts PathOpts) [RoomSize * RoomSize]uint8 {
 	var tileCost [RoomSize * RoomSize]uint8
-	for i := 0; i < RoomSize*RoomSize; i++ {
+	for i := range RoomSize * RoomSize {
 		switch room.Terrain[i] {
 		case TerrainMaskWall:
 			tileCost[i] = 255
@@ -253,7 +256,7 @@ func buildMovementCosts(room *Room, swampCost uint8, plainCost uint8, opts PathO
 
 	// Apply explicit CostMatrix overrides last.
 	if opts.CostMatrix != nil {
-		for i := 0; i < RoomSize*RoomSize; i++ {
+		for i := range RoomSize * RoomSize {
 			if c := opts.CostMatrix.Bits[i]; c != 0 {
 				tileCost[i] = c
 			}
@@ -263,15 +266,12 @@ func buildMovementCosts(room *Room, swampCost uint8, plainCost uint8, opts PathO
 }
 
 func minimumStepCost(plainCost uint8, swampCost uint8, opts PathOpts) int {
-	minStepCost := int(plainCost)
-	if int(swampCost) < minStepCost {
-		minStepCost = int(swampCost)
-	}
+	minStepCost := min(int(swampCost), int(plainCost))
 	if !opts.IgnoreRoads && minStepCost > 1 {
 		minStepCost = 1
 	}
 	if opts.CostMatrix != nil && minStepCost > 1 {
-		for i := 0; i < RoomSize*RoomSize; i++ {
+		for i := range RoomSize * RoomSize {
 			if c := opts.CostMatrix.Bits[i]; c > 0 && c < 255 && int(c) < minStepCost {
 				minStepCost = int(c)
 				if minStepCost == 1 {
@@ -301,10 +301,7 @@ func goalHeuristic(opts PathOpts, goals []Goal, minStepCost int) func(x, y int) 
 		}
 		best := 1 << 30
 		for _, g := range goals {
-			d := ChebyshevDist(x, y, g.X, g.Y) - g.Range
-			if d < 0 {
-				d = 0
-			}
+			d := max(ChebyshevDist(x, y, g.X, g.Y)-g.Range, 0)
 			if d < best {
 				best = d
 			}
@@ -364,8 +361,8 @@ func reconstructPath(startIdx, endIdx int, parent []int) []PathStep {
 	}
 	steps := make([]PathStep, 0, len(rev))
 	px, py := startIdx%RoomSize, startIdx/RoomSize
-	for i := len(rev) - 1; i >= 0; i-- {
-		nx, ny := rev[i]%RoomSize, rev[i]/RoomSize
+	for _, r := range slices.Backward(rev) {
+		nx, ny := r%RoomSize, r/RoomSize
 		dx, dy := nx-px, ny-py
 		steps = append(steps, PathStep{
 			X:         nx,

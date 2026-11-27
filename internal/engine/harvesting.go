@@ -22,10 +22,7 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		return
 	}
 	if target.Type == TypeSource && target.Energy > 0 {
-		amt := work * HarvestPower
-		if amt > target.Energy {
-			amt = target.Energy
-		}
+		amt := min(work*HarvestPower, target.Energy)
 		target.Energy -= amt
 		if target.NextRegenerationTime == 0 {
 			target.NextRegenerationTime = w.GameTime + SourceEnergyRegen
@@ -36,10 +33,7 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		}
 		actor.SetAction("harvest", target.X, target.Y)
 	} else if target.Type == TypeMineral && target.MineralAmount > 0 {
-		amt := work * HarvestMineralPower
-		if amt > target.MineralAmount {
-			amt = target.MineralAmount
-		}
+		amt := min(work*HarvestMineralPower, target.MineralAmount)
 		target.MineralAmount -= amt
 		stored := actor.AddStore(target.MineralType, amt)
 		if overflow := amt - stored; overflow > 0 {

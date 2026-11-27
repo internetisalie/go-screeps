@@ -244,7 +244,7 @@ func attachRival(rival string, world *engine.World, roomName, primaryOwner strin
 }
 
 func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *engine.World, roomName string, seed int64, attachExisting bool) {
-	for _, raw := range strings.Split(string(roster), ",") {
+	for raw := range strings.SplitSeq(string(roster), ",") {
 		entry := strings.TrimSpace(raw)
 		if entry == "" {
 			continue

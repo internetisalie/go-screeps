@@ -73,25 +73,25 @@ func AdjacentRoomName(roomName string, dx, dy int) (string, bool) {
 func (r *Room) RoomHasExitEdge(exitConst int) bool {
 	switch exitConst {
 	case FindExitTop:
-		for x := 0; x < RoomSize; x++ {
+		for x := range RoomSize {
 			if r.TerrainAt(x, 0) != TerrainMaskWall {
 				return true
 			}
 		}
 	case FindExitBottom:
-		for x := 0; x < RoomSize; x++ {
+		for x := range RoomSize {
 			if r.TerrainAt(x, RoomSize-1) != TerrainMaskWall {
 				return true
 			}
 		}
 	case FindExitLeft:
-		for y := 0; y < RoomSize; y++ {
+		for y := range RoomSize {
 			if r.TerrainAt(0, y) != TerrainMaskWall {
 				return true
 			}
 		}
 	case FindExitRight:
-		for y := 0; y < RoomSize; y++ {
+		for y := range RoomSize {
 			if r.TerrainAt(RoomSize-1, y) != TerrainMaskWall {
 				return true
 			}
@@ -290,10 +290,7 @@ func creepHeavyParts(c *Entity) int {
 	if carryParts > 0 {
 		used := c.UsedCapacity("")
 		if used > 0 {
-			loadedCarry = (used + CarryCapacity - 1) / CarryCapacity
-			if loadedCarry > carryParts {
-				loadedCarry = carryParts
-			}
+			loadedCarry = min((used+CarryCapacity-1)/CarryCapacity, carryParts)
 		}
 	}
 	return nonCarryHeavy + loadedCarry

@@ -107,16 +107,10 @@ func (w *World) UserGCLInfoLocked(userID string) (level, progress, progressTotal
 	if total < 0 {
 		total = 0
 	}
-	level = int(math.Floor(math.Pow(float64(total)/float64(GCLMultiply), 1.0/GCLPow))) + 1
-	if level < 1 {
-		level = 1
-	}
+	level = max(int(math.Floor(math.Pow(float64(total)/float64(GCLMultiply), 1.0/GCLPow)))+1, 1)
 	curThreshold := int(math.Floor(math.Pow(float64(level-1), GCLPow) * float64(GCLMultiply)))
 	nextThreshold := int(math.Floor(math.Pow(float64(level), GCLPow) * float64(GCLMultiply)))
-	progress = total - curThreshold
-	if progress < 0 {
-		progress = 0
-	}
+	progress = max(total-curThreshold, 0)
 	progressTotal = nextThreshold - curThreshold
 	if progressTotal <= 0 {
 		progressTotal = GCLMultiply

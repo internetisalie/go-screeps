@@ -207,10 +207,7 @@ func tickRampart(e *Entity, w *World) {
 }
 
 func tickResource(e *Entity, id string, room *Room) {
-	decay := int(math.Ceil(float64(e.Amount) / float64(EnergyDecay)))
-	if decay < 1 {
-		decay = 1
-	}
+	decay := max(int(math.Ceil(float64(e.Amount)/float64(EnergyDecay))), 1)
 	e.Amount -= decay
 	if e.Amount <= 0 {
 		delete(room.Entities, id)

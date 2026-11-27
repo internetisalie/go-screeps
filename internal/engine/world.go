@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"sort"
@@ -519,9 +520,7 @@ func (w *World) Snapshot(roomName string) screeps.RoomSnapshot {
 
 	roomName = strings.ToUpper(strings.TrimSpace(roomName))
 	users := make(map[string]string, len(w.Users))
-	for k, v := range w.Users {
-		users[k] = v
-	}
+	maps.Copy(users, w.Users)
 
 	room, ok := w.Rooms[roomName]
 	if !ok {
@@ -716,9 +715,7 @@ func copyIntMap(src map[string]int) map[string]int {
 		return nil
 	}
 	dst := make(map[string]int, len(src))
-	for k, v := range src {
-		dst[k] = v
-	}
+	maps.Copy(dst, src)
 	return dst
 }
 
@@ -1247,7 +1244,7 @@ func (w *World) importDBTerrain(db *lokiDB) {
 			if r == nil {
 				continue
 			}
-			for i := 0; i < RoomSize*RoomSize; i++ {
+			for i := range RoomSize * RoomSize {
 				switch doc.Terrain[i] {
 				case '1', '3':
 					r.Terrain[i] = TerrainMaskWall

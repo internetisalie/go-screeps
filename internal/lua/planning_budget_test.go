@@ -123,8 +123,7 @@ func TestPlanningAccounting(t *testing.T) {
 		th.RequireCPU(400) // the parent hard limit is still enforced
 		return nil
 	})
-	var term rt.ContextTerminationError
-	if !errors.As(err, &term) {
+	if _, ok := errors.AsType[rt.ContextTerminationError](err); !ok {
 		t.Fatalf("expected parent termination; got %v", err)
 	}
 }

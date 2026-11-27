@@ -95,8 +95,8 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 }
 
 func drawRadarTerrain(subN int, step int, rm *engine.Room, sty *viewerStyle, c *paint.Canvas, ox float32, subW float32, oy float32, subH float32) {
-	for sy := 0; sy < subN; sy++ {
-		for sx := 0; sx < subN; sx++ {
+	for sy := range subN {
+		for sx := range subN {
 			walls, swamps := 0, 0
 			for ty := sy * step; ty < (sy+1)*step; ty++ {
 				base := ty * iso.GridSize

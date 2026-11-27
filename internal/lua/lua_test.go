@@ -178,7 +178,7 @@ end
 		t.Fatalf("LoadFS: %v", err)
 	}
 
-	for i := 0; i < 15; i++ {
+	for i := range 15 {
 		if err := vm.RunTick(w); err != nil {
 			t.Fatalf("tick %d: %v", i+1, err)
 		}

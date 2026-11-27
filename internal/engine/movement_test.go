@@ -74,7 +74,7 @@ func checkSwampFatigueRecovery(t *testing.T, w *World, user string, c *Entity) {
 	}
 
 	// Step 9 ticks to clear 18 fatigue (2 per tick).
-	for i := 0; i < 9; i++ {
+	for range 9 {
 		w.Step()
 	}
 	if c.Fatigue != 0 {

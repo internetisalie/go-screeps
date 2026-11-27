@@ -289,13 +289,7 @@ func (r BuildRequest) apply(a creepContext) {
 	if work == 0 || energy <= 0 || rem <= 0 {
 		return
 	}
-	amt := work * BuildPower
-	if amt > energy {
-		amt = energy
-	}
-	if amt > rem {
-		amt = rem
-	}
+	amt := min(work*BuildPower, energy, rem)
 	actor.SubStore(ResourceEnergy, amt)
 	target.Progress += amt
 	actor.SetAction("build", target.X, target.Y)
@@ -349,10 +343,7 @@ func (r RepairRequest) apply(a creepContext) {
 	energyNeeded := int(math.Ceil(float64(maxHits) * RepairCost))
 	if energyNeeded > energy {
 		energyNeeded = energy
-		maxHits = int(float64(energyNeeded) / RepairCost)
-		if maxHits > needed {
-			maxHits = needed
-		}
+		maxHits = min(int(float64(energyNeeded)/RepairCost), needed)
 	}
 	if energyNeeded > 0 && maxHits > 0 {
 		actor.SubStore(ResourceEnergy, energyNeeded)
@@ -407,10 +398,7 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 	if work == 0 || energy <= 0 {
 		return
 	}
-	amt := work * UpgradeControllerPower
-	if amt > energy {
-		amt = energy
-	}
+	amt := min(work*UpgradeControllerPower, energy)
 	actor.SubStore(ResourceEnergy, amt)
 	target.Progress += amt
 	if w.UserGCL == nil {
@@ -805,10 +793,7 @@ func (r DismantleRequest) apply(a creepContext) {
 	if effective == nil {
 		return
 	}
-	dmg := work * DismantlePower
-	if dmg > effective.Hits {
-		dmg = effective.Hits
-	}
+	dmg := min(work*DismantlePower, effective.Hits)
 	deltas.addDamage(effective, dmg)
 	gained := int(float64(dmg) * DismantleCost)
 	if gained > 0 {

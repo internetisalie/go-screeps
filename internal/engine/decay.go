@@ -18,10 +18,7 @@ func spawnTombstone(w *World, room *Room, creep *Entity) {
 			storeCopy[k] = v
 		}
 	}
-	decayTicks := int64(len(creep.Body) * TombstoneDecayPerPart)
-	if decayTicks < 5 {
-		decayTicks = 5
-	}
+	decayTicks := max(int64(len(creep.Body)*TombstoneDecayPerPart), 5)
 	id := w.nextEntityID("tomb")
 	room.Entities[id] = &Entity{
 		ID:        id,

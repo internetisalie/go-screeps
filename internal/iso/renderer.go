@@ -649,9 +649,9 @@ func (p *Painter) ensureTerrainImage(rooms []*worldRoom) *paint.Image {
 		if r.isCenter {
 			bVal = 255
 		}
-		for y := 0; y < GridSize; y++ {
+		for y := range GridSize {
 			rowOff := y * GridSize
-			for x := 0; x < GridSize; x++ {
+			for x := range GridSize {
 				ix, iy := r.offX+x+GridSize*2, r.offY+y+GridSize*2
 				if ix < 0 || ix >= texSize || iy < 0 || iy >= texSize {
 					continue
@@ -1017,9 +1017,9 @@ func (f *renderFrame) drawSwamps(dst *paint.Canvas, r *worldRoom) {
 	if r.hasTerr {
 		swampPath.Reset()
 		hasSwamp := false
-		for y := 0; y < GridSize; y++ {
+		for y := range GridSize {
 			rowOff := y * GridSize
-			for x := 0; x < GridSize; x++ {
+			for x := range GridSize {
 				t := r.snap.Terrain[rowOff+x]
 				if t != '2' && t != '3' {
 					continue
@@ -1084,9 +1084,9 @@ func (f *renderFrame) drawBatchedWalls(dst *paint.Canvas) {
 		var faces [5]paint.Path
 		var visible [5]bool
 
-		for y := 0; y < GridSize; y++ {
+		for y := range GridSize {
 			rowOff := y * GridSize
-			for x := 0; x < GridSize; x++ {
+			for x := range GridSize {
 				t := r.snap.Terrain[rowOff+x]
 				if t != '1' && t != '3' {
 					continue
@@ -1704,7 +1704,7 @@ func (f *renderFrame) drawVisuals() {
 func drawIsoEllipse(cv *paint.Canvas, p *paint.Path, cx, cy, rx, ry float32, fill geom.Color, stroke *paint.Stroke) {
 	const n = 20
 	p.Reset()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		ang := float64(i) * (2 * math.Pi / n)
 		x := cx + rx*float32(math.Cos(ang))
 		y := cy + ry*float32(math.Sin(ang))
@@ -2099,7 +2099,7 @@ func drawIsoOctagon(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, h float32, 
 	// Smooth 16-segment isometric cylinder with directional shading across the curved front wall.
 	const n = 16
 	var pts [n]geom.Offset
-	for i := 0; i < n; i++ {
+	for i := range n {
 		ang := float64(i) * (2 * math.Pi / n)
 		pts[i] = geom.Offset{
 			X: cx + hw*float32(math.Cos(ang)),
@@ -2108,7 +2108,7 @@ func drawIsoOctagon(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, h float32, 
 	}
 
 	// Front-facing half of the cylinder (angles 0..pi, indices 0..n/2)
-	for i := 0; i < n/2; i++ {
+	for i := range n / 2 {
 		a := pts[i]
 		b := pts[i+1]
 		t := float32(i) / float32(n/2-1) // 0=right, 1=left

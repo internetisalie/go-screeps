@@ -93,7 +93,7 @@ func TestScreenToWorldTile(t *testing.T) {
 
 	sz := geom.Size{W: 1200, H: 800}
 
-	for rot := 0; rot < 4; rot++ {
+	for rot := range 4 {
 		cam := NewCamera()
 		cam.Rot = rot
 		cam.Zoom = 0.5

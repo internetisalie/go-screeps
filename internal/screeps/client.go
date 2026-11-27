@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -112,9 +113,7 @@ func (c *Client) Snapshot() RoomSnapshot {
 		objs = append(objs, obj)
 	}
 	users := make(map[string]string, len(c.users))
-	for k, v := range c.users {
-		users[k] = v
-	}
+	maps.Copy(users, c.users)
 	visuals := make([]VisualOp, len(c.visuals))
 	copy(visuals, c.visuals)
 	return RoomSnapshot{

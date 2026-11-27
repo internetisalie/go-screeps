@@ -94,10 +94,7 @@ func (e *Entity) TakeDamage(amount int) {
 				break
 			}
 			if e.Body[i].Hits > 0 {
-				dmg := rem
-				if dmg > e.Body[i].Hits {
-					dmg = e.Body[i].Hits
-				}
+				dmg := min(rem, e.Body[i].Hits)
 				e.Body[i].Hits -= dmg
 				rem -= dmg
 			}
@@ -119,10 +116,7 @@ func (e *Entity) HealDamage(amount int) {
 		for i := len(e.Body) - 1; i >= 0 && rem > 0; i-- {
 			missing := 100 - e.Body[i].Hits
 			if missing > 0 {
-				heal := rem
-				if heal > missing {
-					heal = missing
-				}
+				heal := min(rem, missing)
 				e.Body[i].Hits += heal
 				rem -= heal
 			}

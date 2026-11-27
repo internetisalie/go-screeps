@@ -84,10 +84,7 @@ func (e *Entity) AddStore(resource string, amount int) int {
 	if free <= 0 {
 		return 0
 	}
-	add := amount
-	if add > free {
-		add = free
-	}
+	add := min(amount, free)
 	if e.Store == nil {
 		e.Store = make(map[string]int)
 	}
@@ -105,10 +102,7 @@ func (e *Entity) SubStore(resource string, amount int) int {
 	if cur <= 0 {
 		return 0
 	}
-	sub := amount
-	if sub > cur {
-		sub = cur
-	}
+	sub := min(amount, cur)
 	e.Store[resource] -= sub
 	if e.Store[resource] == 0 && resource != ResourceEnergy {
 		delete(e.Store, resource)

@@ -16,7 +16,7 @@ func TestBotSummariesAndEvents(t *testing.T) {
 	if err := runner.AddEmbeddedBot("StarterTest", "W1N1", bots.StarterFS, "starter"); err != nil {
 		t.Fatalf("AddEmbeddedBot: %v", err)
 	}
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		runner.StepTick()
 	}
 
@@ -51,7 +51,7 @@ func TestParallelBotVMsNoRace(t *testing.T) {
 	if err := runner.AddEmbeddedBot("RaiderBot", "W9N8", bots.RaiderFS, "raider"); err != nil {
 		t.Fatalf("AddEmbeddedBot raider: %v", err)
 	}
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		runner.StepTick()
 	}
 	sums := runner.BotSummaries()

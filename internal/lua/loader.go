@@ -90,10 +90,7 @@ func (vm *BotVM) loadMain() error {
 		return fmt.Errorf("load main.lua: %w", err)
 	}
 
-	timeout := vm.CPULimit
-	if timeout < 2*time.Second {
-		timeout = 2 * time.Second
-	}
+	timeout := max(vm.CPULimit, 2*time.Second)
 
 	clos, err := vm.R.CompileAndLoadLuaChunk("main.lua", data, rt.TableValue(vm.R.GlobalEnv()))
 	if err != nil {

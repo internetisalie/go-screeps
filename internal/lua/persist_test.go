@@ -70,7 +70,7 @@ return {
 	defer origRunner.Close()
 
 	// Step enough ticks for a creep to spawn and act, plus another to be mid-spawn or active.
-	for i := 0; i < 15; i++ {
+	for range 15 {
 		origRunner.StepTick()
 	}
 
@@ -153,7 +153,7 @@ return {
 
 func checkRestoredBotAdvances(t *testing.T, restoredWorld *engine.World, restoredRunner *LocalRunner, restoredVM *BotVM) {
 	startTick := restoredWorld.GameTime
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		restoredRunner.StepTick()
 	}
 	if restoredWorld.GameTime != startTick+10 {
@@ -193,7 +193,7 @@ end
 	runner.SetStatePath(savePath, 5)
 
 	// NewWorld starts at GameTime = 1; after 3 steps GameTime = 4 (not divisible by 5).
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		runner.StepTick()
 	}
 	if _, err := os.Stat(savePath); !os.IsNotExist(err) {
