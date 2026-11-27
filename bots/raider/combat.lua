@@ -280,21 +280,9 @@ function CombatAgent.runTowers(room, hostiles)
         if #hostileList > 0 then
             -- Focus-fire closest hostile (preferring healers if close).
             local target = tower.pos:findClosestByRange(hostileList) or hostileList[1]
-            if tower:attack(target) == screeps.OK and room.visual and tower.pos and target.pos then
-                room.visual:line(tower.pos.x, tower.pos.y, target.pos.x, target.pos.y, {
-                    color = "#ff5252",
-                    width = 0.18,
-                    opacity = 0.85,
-                })
-            end
+            tower:attack(target)
         elseif wounded then
-            if tower:heal(wounded) == screeps.OK and room.visual and tower.pos and wounded.pos then
-                room.visual:line(tower.pos.x, tower.pos.y, wounded.pos.x, wounded.pos.y, {
-                    color = "#69f0ae",
-                    width = 0.15,
-                    opacity = 0.75,
-                })
-            end
+            tower:heal(wounded)
         elseif CombatAgent.getUsedEnergy(tower.store) > 500 then
             -- Maintain critical ramparts and structures when energy is plentiful.
             local structs = room:find(screeps.FIND.STRUCTURES) or {} ---@type Structure[]
@@ -808,14 +796,6 @@ function CombatAgent:handleRaidTransit()
             end
             local waited = (screeps.Game.time or 0) - (screeps.Memory.raidGatherStart or (screeps.Game.time or 0))
 
-            if room.visual then
-                room.visual:circle(rx, ry, {
-                    radius = 0.85,
-                    fill = "transparent",
-                    stroke = "#ff5252",
-                    opacity = 0.75,
-                })
-            end
 
             local waveReady = (#staged >= waveTarget and (not needMedic or hasMedic))
                 or (waited >= 220 and #staged >= 2)

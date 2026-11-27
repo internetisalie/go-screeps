@@ -375,7 +375,7 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		assert(Memory.rooms.W1N1 ~= nil and Memory.rooms.W1N1.threat ~= nil, "threat memory should be populated")
 		assert(Memory.rooms.W1N1.plan ~= nil, "planner memory should be populated")
 		assert(Game.rooms.W1N1.sitesCreated > 0, "planner should place construction sites at RCL 5")
-		assert(Game.rooms.W1N1.visual.circles > 0, "visual overlays should be drawn")
+		assert(Game.rooms.W1N1.visual.circles == 0 and Game.rooms.W1N1.visual.lines == 0, "bot emitted visual commands")
 	`
 	if err := doLuaString(r, "verify", verify); err != nil {
 		t.Fatalf("post-tick assertions failed: %v", err)
@@ -463,8 +463,8 @@ func TestRaiderRuns200TicksCleanly(t *testing.T) {
 	if creeps == 0 {
 		t.Fatalf("expected Raider to spawn creeps within %d ticks, got 0", totalTicks)
 	}
-	if len(snap.Visuals) == 0 {
-		t.Fatalf("expected Raider to draw RoomVisual overlays, got 0")
+	if len(snap.Visuals) != 0 {
+		t.Fatalf("unexpected bot-authored visuals")
 	}
 }
 

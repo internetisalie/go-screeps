@@ -239,13 +239,6 @@ function DefenseManager:runTowers()
         if primaryTarget then
             for _, tower in ipairs(towers) do
                 tower:attack(primaryTarget)
-                if room.visual and primaryTarget.pos then
-                    room.visual:line(tower.pos.x, tower.pos.y, primaryTarget.pos.x, primaryTarget.pos.y, {
-                        color = "#ef5350",
-                        width = 0.16,
-                        opacity = 0.85,
-                    })
-                end
             end
         end
         return
@@ -268,13 +261,6 @@ function DefenseManager:runTowers()
     if mostInjured then
         for _, tower in ipairs(towers) do
             tower:heal(mostInjured)
-            if room.visual and mostInjured.pos then
-                room.visual:line(tower.pos.x, tower.pos.y, mostInjured.pos.x, mostInjured.pos.y, {
-                    color = "#66bb6a",
-                    width = 0.12,
-                    opacity = 0.75,
-                })
-            end
         end
         return
     end
@@ -285,13 +271,6 @@ function DefenseManager:runTowers()
         for _, tower in ipairs(towers) do
             if DefenseManager.getUsedEnergy(tower.store) > 300 then
                 tower:repair(repairTarget)
-                if room.visual and repairTarget.pos then
-                    room.visual:line(tower.pos.x, tower.pos.y, repairTarget.pos.x, repairTarget.pos.y, {
-                        color = "#ffa726",
-                        width = 0.1,
-                        opacity = 0.5,
-                    })
-                end
             end
         end
     end

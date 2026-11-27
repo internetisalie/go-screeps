@@ -519,8 +519,8 @@ func checkSoakEconomy(t *testing.T, room *engine.Room, w *engine.World, maxCreep
 	if sitesSeen == 0 && builtStructures == 0 {
 		t.Fatalf("expected construction sites to be placed (RCL=%d, maxSites=%d, built=%d)", ctrlLevel, sitesSeen, builtStructures)
 	}
-	if visualsSeen == 0 {
-		t.Fatalf("expected RoomVisuals to be emitted")
+	if visualsSeen != 0 {
+		t.Fatalf("unexpected bot-authored visuals")
 	}
 }
 

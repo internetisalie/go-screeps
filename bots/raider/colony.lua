@@ -1,5 +1,5 @@
 -- colony.lua: Object-oriented RaiderColony manager for an owned Raider room.
--- Coordinates home defense, economy, scouting, synchronized raid wave spawning, planning, and HUD visuals.
+-- Coordinates home defense, economy, scouting, synchronized raid wave spawning, and planning.
 
 local screeps <const> = require("screeps")
 
@@ -321,80 +321,6 @@ function RaiderColony:manageSpawning()
     rmem.nextSpawn = (res == screeps.OK) and ("spawning " .. roleToSpawn) or ("waiting to spawn " .. roleToSpawn)
 end
 
----Draw crimson/amber tactical RoomVisual HUD for this Raider home room.
-function RaiderColony:drawVisuals()
-    local room = self.room
-    local vis = room.visual
-    if not vis then
-        return
-    end
-
-    RaiderPlanner.drawPlanVisuals(room)
-
-    local spawn = RaiderPlanner.getPrimarySpawn(room)
-    if spawn and spawn.pos then
-        local ringColor = (self.threatLevel > 0) and "#ff1744" or (spawn.spawning and "#ffab40" or "#ff5252")
-        vis:circle(spawn.pos.x, spawn.pos.y, {
-            radius = 0.85,
-            fill = "transparent",
-            stroke = ringColor,
-            strokeWidth = 0.14,
-            opacity = 0.85,
-        })
-    end
-
-    if room.controller and room.controller.pos then
-        vis:circle(room.controller.pos.x, room.controller.pos.y, {
-            radius = 0.8,
-            fill = "transparent",
-            stroke = "#ffab40",
-            opacity = 0.8,
-        })
-    end
-
-    local dotX = 2
-    for _ = 1, math.min(self.rcl, 8) do
-        vis:circle(dotX, 1.5, {
-            radius = 0.24,
-            fill = "#ffab40",
-            stroke = "#3e2723",
-            opacity = 0.9,
-        })
-        dotX = dotX + 0.68
-    end
-
-    if self.threatLevel > 0 then
-        vis:circle(dotX + 0.5, 1.5, {
-            radius = 0.3,
-            fill = "#ff1744",
-            stroke = "#ffffff",
-            opacity = 0.95,
-        })
-    end
-
-    local roleColors <const> = {
-        { count = self.roomCounts.harvester, color = "#ffeb3b" },
-        { count = self.roomCounts.hauler, color = "#ffab40" },
-        { count = self.roomCounts.upgrader, color = "#ce93d8" },
-        { count = self.roomCounts.builder, color = "#81c784" },
-        { count = self.roomCounts.defender, color = "#ff5252" },
-        { count = self.globalCounts.brawler, color = "#d50000" },
-        { count = self.globalCounts.skirmisher, color = "#ff6d00" },
-        { count = self.globalCounts.medic, color = "#69f0ae" },
-        { count = self.globalCounts.scout, color = "#80deea" },
-    }
-    local creepX = 2
-    for _, entry in ipairs(roleColors) do
-        for _ = 1, math.min(entry.count, 10) do
-            vis:circle(creepX, 2.5, {
-                radius = 0.2,
-                fill = entry.color,
-                opacity = 0.88,
-            })
-            creepX = creepX + 0.52
-        end
-    end
-end
 
 ---Run one full tick for this owned Raider colony.
 function RaiderColony:run()
@@ -407,7 +333,6 @@ function RaiderColony:run()
         RaiderPlanner.planRoom(self.room, self.rcl)
     end
 
-    self:drawVisuals()
 end
 
 return RaiderColony

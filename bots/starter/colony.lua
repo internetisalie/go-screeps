@@ -1,5 +1,5 @@
 -- colony.lua: Object-oriented Colony manager for an owned Screeps room.
--- Coordinates defense, links, spawning, remote mining, counter-assaults, planning, and HUD visuals.
+-- Coordinates defense, links, spawning, remote mining, counter-assaults, and planning.
 
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
@@ -10,14 +10,6 @@ local DefenseManager <const> = require("defense")
 local PLANNER_INTERVAL <const> = 25
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
-
----@type table<integer, FindConstant>
-local EXIT_DIRS <const> = {
-    [1] = screeps.FIND.EXIT_TOP,
-    [3] = screeps.FIND.EXIT_RIGHT,
-    [5] = screeps.FIND.EXIT_BOTTOM,
-    [7] = screeps.FIND.EXIT_LEFT,
-}
 
 ---@type table<string, integer>
 local PRESPAWN_TTL <const> = {
@@ -866,13 +858,6 @@ function Colony:runLinks()
             return false
         end
         if sender:transferEnergy(receiver) == screeps.OK then
-            if room.visual and sender.pos and receiver.pos then
-                room.visual:line(sender.pos.x, sender.pos.y, receiver.pos.x, receiver.pos.y, {
-                    color = "#b388ff",
-                    width = 0.14,
-                    opacity = 0.7,
-                })
-            end
             return true
         end
         return false
@@ -888,140 +873,7 @@ function Colony:runLinks()
     end
 end
 
----@param targetRoom string
----@return FindConstant|nil
-function Colony:getExitDirForVisual(targetRoom)
-    local room = self.room
-    if not targetRoom or room.name == targetRoom then
-        return nil
-    end
-    if room.findExitTo then
-        local dir = room:findExitTo(targetRoom)
-        if type(dir) == "number" and dir > 0 then
-            return dir
-        end
-    end
-    if screeps.Game.map and screeps.Game.map.describeExits then
-        local exits = screeps.Game.map.describeExits(room.name)
-        if type(exits) == "table" then
-            for k, adjName in pairs(exits) do
-                if adjName == targetRoom then
-                    local dirNum = tonumber(k)
-                    if dirNum and EXIT_DIRS[dirNum] then
-                        return EXIT_DIRS[dirNum]
-                    end
-                end
-            end
-        end
-    end
-    return nil
-end
 
----Draw RoomVisual overlays (plan blueprint, spawn/controller rings, remote line, telemetry dots).
-function Colony:drawVisuals()
-    local room = self.room
-    local vis = room.visual
-    if not vis then
-        return
-    end
-
-    RoomPlanner.drawPlanVisuals(room)
-
-    local spawn = RoomPlanner.getPrimarySpawn(room)
-    if spawn and spawn.pos then
-        local spawnColor = "#66bb6a"
-        if self.defense.threatLevel > 0 then
-            spawnColor = "#ef5350"
-        elseif spawn.spawning then
-            spawnColor = "#ffca28"
-        end
-        vis:circle(spawn.pos.x, spawn.pos.y, {
-            radius = 0.8,
-            fill = "transparent",
-            stroke = spawnColor,
-            opacity = 0.8,
-        })
-    end
-
-    if room.controller and room.controller.pos then
-        vis:circle(room.controller.pos.x, room.controller.pos.y, {
-            radius = 0.8,
-            fill = "transparent",
-            stroke = "#7e57c2",
-            opacity = 0.75,
-        })
-    end
-
-    local remoteRoom = self.memory.remoteRoom
-    if remoteRoom and spawn and spawn.pos then
-        local exitDir = self:getExitDirForVisual(remoteRoom)
-        if exitDir then
-            local exitTiles = scanRoom(room, exitDir)
-            if #exitTiles > 0 then
-                local mid = exitTiles[math.max(1, (#exitTiles + 1) // 2)]
-                if mid and mid.x and mid.y then
-                    vis:line(spawn.pos.x, spawn.pos.y, mid.x, mid.y, {
-                        color = "#00e5ff",
-                        width = 0.08,
-                        opacity = 0.45,
-                        lineStyle = "dashed",
-                    })
-                    vis:circle(mid.x, mid.y, {
-                        radius = 0.45,
-                        fill = "transparent",
-                        stroke = "#00e5ff",
-                        opacity = 0.6,
-                    })
-                end
-            end
-        end
-    end
-
-    local dotX = 2
-    for _ = 1, math.min(self.rcl, 8) do
-        vis:circle(dotX, 1.5, {
-            radius = 0.24,
-            fill = "#7e57c2",
-            stroke = "#ffffff",
-            opacity = 0.85,
-        })
-        dotX = dotX + 0.68
-    end
-
-    if self.defense.threatLevel > 0 then
-        vis:circle(dotX + 0.5, 1.5, {
-            radius = 0.3,
-            fill = "#ef5350",
-            stroke = "#ffffff",
-            opacity = 0.9,
-        })
-    end
-
-    local roleColors = {
-        { count = self.counts.miner, color = "#ffa726" },
-        { count = self.counts.harvester, color = "#ffeb3b" },
-        { count = self.counts.hauler, color = "#26c6da" },
-        { count = self.counts.upgrader, color = "#7e57c2" },
-        { count = self.counts.builder, color = "#66bb6a" },
-        { count = self.counts.defender, color = "#ef5350" },
-        { count = self.counts.assault, color = "#ff5252" },
-        { count = self.counts.healer, color = "#69f0ae" },
-        { count = self.counts.scout, color = "#80deea" },
-        { count = self.counts.remoteHarvester, color = "#00e5ff" },
-        { count = self.counts.remoteHauler, color = "#00b8d4" },
-    }
-    local creepX = 2
-    for _, entry in ipairs(roleColors) do
-        for _ = 1, math.min(entry.count, 10) do
-            vis:circle(creepX, 2.5, {
-                radius = 0.2,
-                fill = entry.color,
-                opacity = 0.85,
-            })
-            creepX = creepX + 0.52
-        end
-    end
-end
 
 ---Run one full tick for this owned colony.
 function Colony:run()
@@ -1036,7 +888,6 @@ function Colony:run()
         RoomPlanner.planRoom(self.room, self.rcl)
     end
 
-    self:drawVisuals()
 end
 
 return Colony

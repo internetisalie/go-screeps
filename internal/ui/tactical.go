@@ -275,7 +275,7 @@ func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
 	children := []core.Widget{
 		basic.Text{Content: "Layers:", Style: th.Text.Caption.WithColor(sty.Text.Secondary)},
 		sbPill("Visuals", s.painter.ShowVisuals, func() {
-			s.SetState(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals })
+			s.SetState(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals; s.refreshBlueprints(true) })
 			s.signal.Notify()
 		}, th),
 		sbPill("Beams", !s.painter.HideBeams, func() {

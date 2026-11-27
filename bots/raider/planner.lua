@@ -62,12 +62,6 @@ function RaiderPlanner.tileKey(x, y)
     return tostring(x) .. ":" .. tostring(y)
 end
 
----@param x integer
----@param y integer
----@return integer
-function RaiderPlanner.fastKey(x, y)
-    return x * 50 + y
-end
 
 ---@param room Room|nil
 ---@return table<string, any>|nil
@@ -123,44 +117,7 @@ function RaiderPlanner.getSourceContainers(room)
     return containers
 end
 
----Mark a tile as occupied in blueprint overlay lookup sets.
----@param solid table<integer, boolean>
----@param hasRoad table<integer, boolean>
----@param hasRampart table<integer, boolean>
----@param pos RoomPosition|nil
----@param stype StructureType|nil
-function RaiderPlanner.markOccupied(solid, hasRoad, hasRampart, pos, stype)
-    if not pos or not stype then
-        return
-    end
-    local k = RaiderPlanner.fastKey(pos.x, pos.y)
-    if stype == screeps.STRUCTURE.ROAD then
-        hasRoad[k] = true
-    elseif stype == screeps.STRUCTURE.RAMPART then
-        hasRampart[k] = true
-    else
-        solid[k] = true
-    end
-end
 
----Draw a centered rectangle or circle fallback on a RoomVisual.
----@param vis RoomVisual
----@param x integer
----@param y integer
----@param half number
----@param style table<string, any>
-function RaiderPlanner.drawRectOrCircle(vis, x, y, half, style)
-    if vis.rect then
-        vis:rect(x - half, y - half, half * 2, half * 2, style)
-    elseif vis.circle then
-        vis:circle(x, y, {
-            radius = half,
-            fill = style.fill,
-            stroke = style.stroke,
-            opacity = style.opacity,
-        })
-    end
-end
 
 ---Construct a RaiderPlanner bound to a Room.
 ---@param room Room
@@ -618,111 +575,6 @@ function RaiderPlanner:plan(rcl)
     end
 end
 
----Draw translucent crimson/amber/rose blueprint overlays for unbuilt planned slots from cached room.memory.raiderPlan.
-function RaiderPlanner:drawVisuals()
-    local room = self.room
-    if not room or not room.visual then
-        return
-    end
-    local plan = self.memory and self.memory.raiderPlan ---@type RaiderPlan|nil
-    if not plan then
-        return
-    end
-
-    local vis = room.visual
-    ---@type table<integer, boolean>
-    local solid = {}
-    ---@type table<integer, boolean>
-    local hasRoad = {}
-    ---@type table<integer, boolean>
-    local hasRampart = {}
-
-    local structs = room:find(screeps.FIND.STRUCTURES) or {} ---@type Structure[]
-    for _, s in ipairs(structs) do
-        RaiderPlanner.markOccupied(solid, hasRoad, hasRampart, s.pos, s.structureType)
-    end
-    local sites = room:find(screeps.FIND.CONSTRUCTION_SITES) or {} ---@type ConstructionSite[]
-    for _, s in ipairs(sites) do
-        RaiderPlanner.markOccupied(solid, hasRoad, hasRampart, s.pos, s.structureType)
-    end
-
-    -- Planned roads: faint dot.
-    if plan.roads and vis.circle then
-        local roadStyle <const> = { radius = 0.14, fill = "#90a4ae", opacity = 0.28 }
-        for _, pt in ipairs(plan.roads) do
-            local k = RaiderPlanner.fastKey(pt.x, pt.y)
-            if not hasRoad[k] and not solid[k] then
-                vis:circle(pt.x, pt.y, roadStyle)
-            end
-        end
-    end
-
-    -- Planned ramparts: faint rose circle.
-    if vis.circle then
-        local rampartStyle <const> = { radius = 0.46, fill = "transparent", stroke = "#ef9a9a", opacity = 0.3 }
-        local ramparts = plan.ramparts
-        if not ramparts then
-            ramparts = {}
-            if plan.spawnX and plan.spawnY then
-                table.insert(ramparts, { x = plan.spawnX, y = plan.spawnY })
-            end
-            if plan.towers then
-                for _, pt in ipairs(plan.towers) do
-                    table.insert(ramparts, pt)
-                end
-            end
-        end
-        for _, pt in ipairs(ramparts) do
-            local k = RaiderPlanner.fastKey(pt.x, pt.y)
-            if not hasRampart[k] then
-                vis:circle(pt.x, pt.y, rampartStyle)
-            end
-        end
-    end
-
-    -- Planned extensions: translucent coral-orange circle.
-    if plan.extensions and vis.circle then
-        local extStyle <const> = { radius = 0.34, fill = "transparent", stroke = "#ff8a65", opacity = 0.45 }
-        for _, pt in ipairs(plan.extensions) do
-            local k = RaiderPlanner.fastKey(pt.x, pt.y)
-            if not solid[k] then
-                vis:circle(pt.x, pt.y, extStyle)
-            end
-        end
-    end
-
-    -- Planned containers & storage: translucent amber rect.
-    if plan.containers then
-        local contStyle <const> = { fill = "transparent", stroke = "#ffab40", opacity = 0.45 }
-        for _, pt in ipairs(plan.containers) do
-            local k = RaiderPlanner.fastKey(pt.x, pt.y)
-            if not solid[k] then
-                RaiderPlanner.drawRectOrCircle(vis, pt.x, pt.y, 0.3, contStyle)
-            end
-        end
-    end
-    if plan.storage then
-        local k = RaiderPlanner.fastKey(plan.storage.x, plan.storage.y)
-        if not solid[k] then
-            RaiderPlanner.drawRectOrCircle(vis, plan.storage.x, plan.storage.y, 0.36, {
-                fill = "transparent",
-                stroke = "#ffab40",
-                opacity = 0.5,
-            })
-        end
-    end
-
-    -- Planned towers: translucent crimson circle.
-    if plan.towers and vis.circle then
-        local towerStyle <const> = { radius = 0.42, fill = "transparent", stroke = "#ff5252", opacity = 0.55 }
-        for _, pt in ipairs(plan.towers) do
-            local k = RaiderPlanner.fastKey(pt.x, pt.y)
-            if not solid[k] then
-                vis:circle(pt.x, pt.y, towerStyle)
-            end
-        end
-    end
-end
 
 ---Static convenience entry point to plan a room for a given RCL.
 ---@param room Room
@@ -731,10 +583,5 @@ function RaiderPlanner.planRoom(room, rcl)
     RaiderPlanner.new(room):plan(rcl)
 end
 
----Static convenience entry point to draw blueprint visuals for a room.
----@param room Room
-function RaiderPlanner.drawPlanVisuals(room)
-    RaiderPlanner.new(room):drawVisuals()
-end
 
 return RaiderPlanner

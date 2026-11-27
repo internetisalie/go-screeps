@@ -435,22 +435,6 @@ function CreepAgent:moveAcrossExit(targetRoom, fallbackDir)
     return true
 end
 
----@param target? RoomObject
----@param color string
-function CreepAgent:drawTargetLine(target, color)
-    local creep = self.creep
-    if not target or not target.pos or not self.room or not self.room.visual then
-        return
-    end
-    self.room.visual:line(
-        creep.pos.x,
-        creep.pos.y,
-        target.pos.x,
-        target.pos.y,
-        { color = color, width = 0.08, opacity = 0.35 }
-    )
-end
-
 function CreepAgent:updateWorkingState()
     local used = CreepAgent.getUsedEnergy(self.creep.store)
     local free = CreepAgent.getFreeEnergy(self.creep.store)
@@ -637,7 +621,6 @@ function CreepAgent:upgradeRoomController()
     if not ctrl then
         return false
     end
-    self:drawTargetLine(ctrl, "#7e57c2")
     if self.creep:upgradeController(ctrl) == screeps.ERR.NOT_IN_RANGE then
         self.creep:moveTo(ctrl, travelOpts)
     end
@@ -658,7 +641,6 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         for _, s in ipairs(myStructs) do
             if s.structureType == screeps.STRUCTURE.LINK and s.pos and ctrl.pos:getRangeTo(s) <= 3 then
                 if CreepAgent.getUsedEnergy(s.store) > 0 then
-                    self:drawTargetLine(s, "#b388ff")
                     if creep:withdraw(s, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                         creep:moveTo(s, travelOpts)
                     end
@@ -670,7 +652,6 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         local ctrlContainers = CreepAgent.findContainersNear(room, ctrl.pos, 3, 1)
         local c = CreepAgent.findClosest(creep.pos, ctrlContainers)
         if c then
-            self:drawTargetLine(c, "#ffca28")
             if creep:withdraw(c, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(c, travelOpts)
             end
@@ -680,7 +661,6 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
 
     local storage = CreepAgent.findRoomStorage(room)
     if storage and CreepAgent.getUsedEnergy(storage.store) >= 100 then
-        self:drawTargetLine(storage, "#ffd54f")
         if creep:withdraw(storage, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(storage, travelOpts)
         end
@@ -689,7 +669,6 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
 
     local dropped = self:findDroppedEnergy()
     if dropped then
-        self:drawTargetLine(dropped, "#ffd54f")
         if creep:pickup(dropped) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(dropped, travelOpts)
         end
@@ -698,7 +677,6 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
 
     local container = self:findAnyEnergyContainer()
     if container then
-        self:drawTargetLine(container, "#ffca28")
         if creep:withdraw(container, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(container, travelOpts)
         end
@@ -707,7 +685,6 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
 
     local source = self:findNearestSource()
     if source then
-        self:drawTargetLine(source, "#ffe082")
         if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(source, travelOpts)
         end
@@ -724,7 +701,6 @@ function CreepAgent:harvester()
     if not self.memory.working then
         local source = self:findNearestSource()
         if source then
-            self:drawTargetLine(source, "#ffe082")
             if self.creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
                 self.creep:moveTo(source, travelOpts)
             end
@@ -737,7 +713,6 @@ function CreepAgent:harvester()
         includeContainers = true,
     })
     if target then
-        self:drawTargetLine(target, "#ffeb3b")
         if self.creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
             self.creep:moveTo(target, travelOpts)
         end
@@ -817,7 +792,6 @@ function CreepAgent:miner()
         for _, s in ipairs(myStructs) do
             if s.structureType == screeps.STRUCTURE.LINK and s.pos and creep.pos:getRangeTo(s) <= 1 then
                 if CreepAgent.getFreeEnergy(s.store) > 0 then
-                    self:drawTargetLine(s, "#b388ff")
                     creep:transfer(s, screeps.RESOURCE.ENERGY)
                     break
                 end
@@ -825,7 +799,6 @@ function CreepAgent:miner()
         end
     end
 
-    self:drawTargetLine(source, "#ffd54f")
     if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
         creep:moveTo(source, travelOpts)
     end
@@ -842,7 +815,6 @@ function CreepAgent:hauler()
         -- 1. Dropped energy.
         local dropped = self:findDroppedEnergy()
         if dropped then
-            self:drawTargetLine(dropped, "#ffd54f")
             if creep:pickup(dropped) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(dropped, travelOpts)
             end
@@ -852,7 +824,6 @@ function CreepAgent:hauler()
         -- 2. Tombstones with energy.
         local tomb = self:findEnergyTombstone()
         if tomb then
-            self:drawTargetLine(tomb, "#ff8a65")
             if creep:withdraw(tomb, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(tomb, travelOpts)
             end
@@ -866,7 +837,6 @@ function CreepAgent:hauler()
         end
         local srcContainer = CreepAgent.findClosest(creep.pos, srcContainers)
         if srcContainer then
-            self:drawTargetLine(srcContainer, "#ffca28")
             if creep:withdraw(srcContainer, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(srcContainer, travelOpts)
             end
@@ -878,7 +848,6 @@ function CreepAgent:hauler()
             local storage = CreepAgent.findRoomStorage(room)
             if storage and CreepAgent.getUsedEnergy(storage.store) > 0 then
                 self.memory.fromStorage = true
-                self:drawTargetLine(storage, "#26c6da")
                 if creep:withdraw(storage, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                     creep:moveTo(storage, travelOpts)
                 end
@@ -890,7 +859,6 @@ function CreepAgent:hauler()
         if CreepAgent.roomNeedsCriticalEnergy(room) then
             local anyC = self:findAnyEnergyContainer()
             if anyC then
-                self:drawTargetLine(anyC, "#ffca28")
                 if creep:withdraw(anyC, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                     creep:moveTo(anyC, travelOpts)
                 end
@@ -910,7 +878,6 @@ function CreepAgent:hauler()
         includeStorage = true,
     })
     if target then
-        self:drawTargetLine(target, "#26c6da")
         if creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(target, travelOpts)
         end
@@ -932,7 +899,6 @@ function CreepAgent:hauler()
 
     local recipient = CreepAgent.findClosest(creep.pos, needy)
     if recipient then
-        self:drawTargetLine(recipient, "#80deea")
         if creep:transfer(recipient, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(recipient, travelOpts)
         end
@@ -990,7 +956,6 @@ function CreepAgent:builder()
 
         local targetSite = CreepAgent.findClosest(creep.pos, tierSites)
         if targetSite then
-            self:drawTargetLine(targetSite, "#66bb6a")
             if creep:build(targetSite) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(targetSite, travelOpts)
             end
@@ -1027,7 +992,6 @@ function CreepAgent:builder()
 
     local repairTarget = worstRegular or worstRampart
     if repairTarget then
-        self:drawTargetLine(repairTarget, "#ffa726")
         if creep:repair(repairTarget) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(repairTarget, travelOpts)
         end
@@ -1097,7 +1061,6 @@ function CreepAgent:defender()
         end
         local target = CreepAgent.findClosest(creep.pos, (#interiorHostiles > 0 and interiorHostiles) or hostiles)
         if target then
-            self:drawTargetLine(target, "#ef5350")
             local range = creep.pos:getRangeTo(target)
             local hasMelee = CreepAgent.hasActivePart(creep, screeps.PART.ATTACK)
             local hasRanged = CreepAgent.hasActivePart(creep, screeps.PART.RANGED_ATTACK)
@@ -1353,7 +1316,6 @@ function CreepAgent:remoteHarvester()
         return
     end
 
-    self:drawTargetLine(source, "#26c6da")
     if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
         creep:moveTo(source)
         return
@@ -1453,7 +1415,6 @@ function CreepAgent:remoteHauler()
         -- 1. Dropped energy in remote room.
         local dropped = self:findDroppedEnergy()
         if dropped then
-            self:drawTargetLine(dropped, "#26c6da")
             if creep:pickup(dropped) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(dropped)
             end
@@ -1463,7 +1424,6 @@ function CreepAgent:remoteHauler()
         -- 2. Tombstones with energy.
         local tomb = self:findEnergyTombstone()
         if tomb then
-            self:drawTargetLine(tomb, "#ff8a65")
             if creep:withdraw(tomb, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(tomb)
             end
@@ -1473,7 +1433,6 @@ function CreepAgent:remoteHauler()
         -- 3. Remote containers with energy.
         local container = self:findAnyEnergyContainer()
         if container then
-            self:drawTargetLine(container, "#26c6da")
             if creep:withdraw(container, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(container)
             end
@@ -1518,7 +1477,6 @@ function CreepAgent:remoteHauler()
         includeStorage = true,
     })
     if target then
-        self:drawTargetLine(target, "#26c6da")
         if creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(target)
         end
@@ -1539,7 +1497,6 @@ function CreepAgent:remoteHauler()
     end
     local recipient = CreepAgent.findClosest(creep.pos, needy)
     if recipient then
-        self:drawTargetLine(recipient, "#80deea")
         if creep:transfer(recipient, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(recipient)
         end
@@ -1622,14 +1579,6 @@ function CreepAgent:handleAssaultTransit()
             end
             local waited = (screeps.Game.time or 0) - ((rmem and rmem.assaultGatherStart) or (screeps.Game.time or 0))
 
-            if room.visual then
-                room.visual:circle(rx, ry, {
-                    radius = 0.85,
-                    fill = "transparent",
-                    stroke = "#42a5f5",
-                    opacity = 0.75,
-                })
-            end
 
             if (#staged >= waveSize and hasHealer) or (waited >= 220 and #staged >= 2) then
                 for _, m in ipairs(staged) do
@@ -1755,7 +1704,6 @@ function CreepAgent:assault()
         end
         return
     end
-    self:drawTargetLine(target, "#ff5252")
     if creep:attack(target) == screeps.ERR.NOT_IN_RANGE then
         creep:moveTo(target)
     end
@@ -1811,7 +1759,6 @@ function CreepAgent:dismantler()
         end
         return
     end
-    self:drawTargetLine(best, "#ff9800")
     if creep:dismantle(best) == screeps.ERR.NOT_IN_RANGE then
         creep:moveTo(best)
     end
@@ -1859,7 +1806,6 @@ function CreepAgent:remoteBuilder()
         if #sites > 0 then
             local target = CreepAgent.findClosest(creep.pos, sites)
             if target then
-                self:drawTargetLine(target, "#ffd54f")
                 if creep:build(target) == screeps.ERR.NOT_IN_RANGE then
                     creep:moveTo(target)
                 end
@@ -1881,7 +1827,6 @@ function CreepAgent:remoteBuilder()
             end
         end
         if damaged then
-            self:drawTargetLine(damaged, "#80cbc4")
             if creep:repair(damaged) == screeps.ERR.NOT_IN_RANGE then
                 creep:moveTo(damaged)
             end
@@ -1922,7 +1867,6 @@ function CreepAgent:mineralHarvester()
     local free = (creep.store and creep.store:getFreeCapacity()) or 0
 
     if carried > 0 and (free == 0 or (mineral.mineralAmount or 0) <= 0) then
-        self:drawTargetLine(storage, "#ce93d8")
         if creep:transfer(storage, resType) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(storage)
         end
@@ -1930,7 +1874,6 @@ function CreepAgent:mineralHarvester()
     end
 
     if (mineral.mineralAmount or 0) > 0 then
-        self:drawTargetLine(mineral, "#ab47bc")
         if creep:harvest(mineral) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(mineral)
         end
@@ -2022,7 +1965,6 @@ function CreepAgent:reserver()
     if not ctrl then
         return
     end
-    self:drawTargetLine(ctrl, "#26c6da")
     if ctrl.reservation and ctrl.reservation.username and ctrl.reservation.username ~= "" then
         local myRoom = screeps.Game.rooms and screeps.Game.rooms[homeRoom]
         local myOwner = myRoom and myRoom.controller and myRoom.controller.owner and myRoom.controller.owner.username
@@ -2059,7 +2001,6 @@ function CreepAgent:claimer()
     if not ctrl or ctrl.my then
         return
     end
-    self:drawTargetLine(ctrl, "#66bb6a")
     if creep:claimController(ctrl) == screeps.ERR.NOT_IN_RANGE then
         creep:moveTo(ctrl)
     end
@@ -2093,7 +2034,6 @@ function CreepAgent:pioneer()
         if #sites > 0 then
             local target = CreepAgent.findClosest(creep.pos, sites)
             if target then
-                self:drawTargetLine(target, "#aed581")
                 if creep:build(target) == screeps.ERR.NOT_IN_RANGE then
                     creep:moveTo(target)
                 end

@@ -587,6 +587,7 @@ type Painter struct {
 	Cam            *Camera
 	CreepPos       map[string][2]float32 // interpolated (x, y) per creep ID
 	ShowVisuals    bool
+	Blueprints     map[string][]screeps.VisualOp
 	HideBeams      bool
 	HideHPBars     bool
 	ShowGrid       bool
@@ -1691,8 +1692,8 @@ func (f *renderFrame) drawVisuals() {
 	// Pass 4: RoomVisual overlay (if enabled)
 	if f.p.ShowVisuals {
 		for _, r := range f.visRooms {
-			if len(r.snap.Visuals) == 0 {
-				continue
+			for _, v := range f.p.Blueprints[r.snap.Room] {
+				drawVisualOp(f.cv, &f.path, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, float32(r.offX), float32(r.offY), v)
 			}
 			for _, v := range r.snap.Visuals {
 				drawVisualOp(f.cv, &f.path, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, float32(r.offX), float32(r.offY), v)

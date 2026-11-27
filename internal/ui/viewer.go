@@ -45,16 +45,18 @@ type viewerApp struct {
 
 type viewerState struct {
 	core.StateBase
-	localConfig *localLaunch
-	session     viewerSession
-	snap        screeps.RoomSnapshot
-	cam         iso.Camera
-	painter     *iso.Painter
-	signal      layout.RepaintSignal
-	roomCtrl    *field.InputController
-	initRoom    string
-	launchRoom  string
-	speedIdx    int
+	localConfig   *localLaunch
+	session       viewerSession
+	snap          screeps.RoomSnapshot
+	cam           iso.Camera
+	painter       *iso.Painter
+	blueprintAt   time.Time
+	blueprintRoom string
+	signal        layout.RepaintSignal
+	roomCtrl      *field.InputController
+	initRoom      string
+	launchRoom    string
+	speedIdx      int
 
 	motion creepMotion
 
@@ -147,6 +149,8 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	}
 
 	runner, vs := s.session.openLocal(*v, s.launchRoom, ignoreSaved)
+	s.blueprintRoom = ""
+	s.painter.Blueprints = nil
 	if vs != nil {
 		if vs.Room != "" && runner.World().GetRoom(vs.Room) != nil {
 			runner.SwitchRoom(vs.Room)
@@ -216,6 +220,7 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 			}
 		}
 		s.painter.Neighbors = neighbors
+		s.refreshBlueprints(false)
 	}
 	now := time.Now()
 	s.motion.observe(newSnap, s.painter.Neighbors, now)
