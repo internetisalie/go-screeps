@@ -46,8 +46,17 @@ var defaultBodyPalette = func() bodyPalette {
 }()
 
 func viewerTheme() theme.Set {
-	return theme.WithExtensionPair(theme.Default(), defaultBodyPalette, defaultBodyPalette)
+	set := theme.WithExtensionPair(theme.Default(), defaultBodyPalette, defaultBodyPalette)
+	return theme.WithExtensionPair(set, defaultBodyChipMetrics, defaultBodyChipMetrics)
 }
+
+// Compact body tiles have a smaller radius than a button. The bottom inset
+// optically centers uppercase glyphs within their square.
+type bodyChipMetrics struct {
+	edge, radius, bottomInset, gap float32
+}
+
+var defaultBodyChipMetrics = bodyChipMetrics{edge: theme.Space16, radius: 3, bottomInset: 1, gap: 3}
 
 func (p bodyPalette) colors(typ string) chipColors {
 	if pair, ok := p[typ]; ok {

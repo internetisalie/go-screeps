@@ -70,6 +70,7 @@ func inspectorSection(child core.Widget) core.Widget {
 
 func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widget {
 	palette := theme.ExtensionOr(th, defaultBodyPalette)
+	metrics := theme.ExtensionOr(th, defaultBodyChipMetrics)
 	var cells []core.Widget
 	for _, p := range parts {
 		colors := palette.colors(p.typ)
@@ -82,12 +83,12 @@ func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widge
 		letterStyle := th.Text.Caption.WithSize(9.5).WithWeight(700).WithColor(fg)
 		letterStyle.LineHeight = 1.0
 		cells = append(cells, basic.SizedBox{
-			Width:  16,
-			Height: 16,
+			Width:  metrics.edge,
+			Height: metrics.edge,
 			Child: basic.Container{
 				Color:   col,
-				Radius:  3,
-				Padding: layout.Insets{Bottom: 1},
+				Radius:  metrics.radius,
+				Padding: layout.Insets{Bottom: metrics.bottomInset},
 				Child: basic.Align{
 					Alignment: layout.AlignCenter,
 					Child: basic.Text{
@@ -124,8 +125,8 @@ func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widge
 				Children: headerRow,
 			},
 			basic.Wrap{
-				Spacing:    3,
-				RunSpacing: 3,
+				Spacing:    metrics.gap,
+				RunSpacing: metrics.gap,
 				Children:   cells,
 			},
 		},
