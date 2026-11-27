@@ -23,9 +23,11 @@ GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v
 .PHONY: lint fmt
 lint:
 	$(GOLANGCI_LINT) run ./...
+	go run ./cmd/type-spacing
 
 fmt:
 	$(GOLANGCI_LINT) fmt ./...
+	go run ./cmd/type-spacing -w
 
 bench:
 	go run ./cmd/sim-bench -ticks 4000 -report 1000

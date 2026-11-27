@@ -20,14 +20,17 @@ type entityDetails struct {
 	controller                  *controllerDetails
 	spawning                    *spawnDetails
 }
+
 type creepDetails struct {
 	fatigue, ttl, carryParts int
 	body                     []bodyPartDetail
 }
+
 type bodyPartDetail struct {
 	typ  string
 	dead bool
 }
+
 type storeDetails struct {
 	used, capacity, energy int
 	contents               string

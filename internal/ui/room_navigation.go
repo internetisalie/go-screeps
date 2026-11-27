@@ -17,6 +17,7 @@ type roomEdge struct {
 	room, label string
 	at          layout.Alignment
 }
+
 type roomNavigation struct {
 	core.StatelessBase
 	room       string

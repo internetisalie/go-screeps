@@ -11,6 +11,7 @@ type creepAnim struct {
 	prevX, prevY float32
 	curX, curY   float32
 }
+
 type creepMotion struct {
 	anims      map[string]creepAnim
 	creepPos   map[string][2]float32

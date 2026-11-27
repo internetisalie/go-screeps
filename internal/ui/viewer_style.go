@@ -20,6 +20,7 @@ type viewerStyle struct {
 	Surface       styleSurface
 	Text          styleText
 }
+
 type (
 	styleBadgeFallback struct{ Ink geom.Color }
 	styleControl       struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
