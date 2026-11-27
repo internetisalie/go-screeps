@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/pprof"
 	"sort"
@@ -22,6 +23,8 @@ func main() {
 	seed := flag.Int64("seed", 42, "Procedural world seed when -db is empty")
 	ticks := flag.Int("ticks", 10000, "Number of ticks to simulate")
 	profile := flag.String("cpuprofile", "", "Write a CPU profile of the simulation loop to this file")
+	timings := flag.Int("tick-timings", 0, "Log elapsed time by phase every N ticks")
+	autosave := flag.Int("autosave-every", 0, "Simulate viewer autosaves every N ticks to a temporary directory")
 	reportEvery := flag.Int("report", 2000, "Print status summary every N ticks")
 	homeRoom := flag.String("home", "W9N7", "Starter bot room")
 	rivalRoom := flag.String("rival", "W9N8", "Raider bot room")
@@ -33,7 +36,11 @@ func main() {
 	memories := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
+	if *autosave > 0 {
+		defer configureAutosave(runner, *autosave)()
+	}
 	defer runner.Close()
+	runner.SetTickTimingWindow(*timings)
 
 	_, homeOwner := world.RoomOwner(*homeRoom)
 	if homeOwner == "" {
@@ -82,6 +89,19 @@ func main() {
 	fmt.Printf("\n=== Finished %d ticks in %s (%.0f t/s) ===\n", *ticks, elapsed.Round(time.Millisecond), float64(*ticks)/elapsed.Seconds())
 
 	printFinalMatchEvents(world, runner)
+}
+
+func configureAutosave(r *lua.LocalRunner, every int) func() {
+	dir, err := os.MkdirTemp("", "sim-bench-save-")
+	if err != nil {
+		log.Fatal(err)
+	}
+	r.SetStatePath(filepath.Join(dir, "world_state.json"), every)
+	return func() {
+		if err := os.RemoveAll(dir); err != nil {
+			log.Print(err)
+		}
+	}
 }
 
 func loadMatch(world *engine.World, state, db, home, rival string, seed int64) map[string]map[string]any {

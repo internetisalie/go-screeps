@@ -26,11 +26,12 @@ type remoteRoomProvider struct {
 func (p remoteRoomProvider) SwitchRoom(room string) { p.Client.SwitchRoom(p.ctx, room) }
 
 type localLaunch struct {
-	source     worldSource
-	bots       botRoster
-	statePath  string
-	tickPeriod time.Duration
-	seed       int64
+	source       worldSource
+	bots         botRoster
+	statePath    string
+	tickPeriod   time.Duration
+	timingWindow int
+	seed         int64
 }
 
 func (l localLaunch) start(s *viewerState, room string) { s.localConfig = &l; s.startLocalSim(false) }

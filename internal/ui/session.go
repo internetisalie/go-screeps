@@ -143,6 +143,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	ensureNeighborhood(world, roomName, v.seed, 2)
 
 	runner := lua.NewLocalRunner(world, roomName)
+	runner.SetTickTimingWindow(v.timingWindow)
 	_, migrated := v.source.(migratedDatabase)
 	attachExisting := migrated || loadedSave != nil
 	switch roster := v.bots.(type) {

@@ -8,6 +8,7 @@ import (
 	"log"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go-screeps/internal/engine"
@@ -30,8 +31,9 @@ type EmpireStats struct {
 type LocalRunner struct {
 	world *engine.World
 
-	stepMu sync.Mutex
-	bots   []*BotVM
+	stepMu  sync.Mutex
+	timings atomic.Pointer[tickWindow]
+	bots    []*BotVM
 
 	stateMu     sync.RWMutex
 	activeRoom  string
@@ -225,9 +227,24 @@ func (r *LocalRunner) AttachDirBot(username, roomName, dir string) error {
 
 // StepTick runs all bots for the current tick and then advances the simulation world by 1 tick.
 func (r *LocalRunner) StepTick() {
+	window := r.timings.Load()
+	var start time.Time
+	if window != nil {
+		start = time.Now()
+	}
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
+	if window != nil {
+		r.stepTimed(window, start)
+		return
+	}
+	r.runBotsLocked()
+	r.world.Step()
+	r.refreshSummariesLocked()
+	r.autosaveLocked()
+}
 
+func (r *LocalRunner) runBotsLocked() {
 	if len(r.bots) == 1 {
 		_ = r.bots[0].RunTick(r.world)
 	} else if len(r.bots) > 1 {
@@ -241,9 +258,9 @@ func (r *LocalRunner) StepTick() {
 		}
 		wg.Wait()
 	}
-	r.world.Step()
-	r.refreshSummariesLocked()
+}
 
+func (r *LocalRunner) autosaveLocked() bool {
 	r.stateMu.RLock()
 	savePath := r.savePath
 	saveEvery := r.saveEvery
@@ -256,8 +273,10 @@ func (r *LocalRunner) StepTick() {
 			if err := r.saveStateLocked(savePath); err != nil {
 				log.Printf("save state %q at tick %d: %v", savePath, tick, err)
 			}
+			return true
 		}
 	}
+	return false
 }
 
 // Start launches the background simulation loop, calling onUpdate after each stepped tick.

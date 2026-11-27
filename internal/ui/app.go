@@ -122,6 +122,7 @@ func Run() error {
 	botSpec := flag.String("bot", "", "Optional comma-separated Name=Dir@Room bots for -local mode")
 	rival := flag.String("rival", "auto", "Rival room for competing embedded raider Lua bot in -local mode ('auto' picks a connected neighbor, '' disables)")
 	tick := flag.Duration("tick", 250*time.Millisecond, "Tick period in -local mode")
+	timings := flag.Int("tick-timings", 0, "Log elapsed time by tick phase every N completed local ticks (0 disables)")
 	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	profile := flag.Bool("pprof", false, "Serve Go CPU and allocation profiles on 127.0.0.1:6060")
@@ -165,7 +166,7 @@ func Run() error {
 		if spec := strings.TrimSpace(*botSpec); spec != "" {
 			roster = directoryBots(spec)
 		}
-		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, seed: *seed}
+		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed}
 	}
 	app := gowaku.App{
 		Title:     "Go-Screeps",
@@ -189,7 +190,7 @@ func checkLaunchModeFlags(local bool, botSpec string) error {
 			if local {
 				conflict = fmt.Errorf("-%s is only valid for a remote session", f.Name)
 			}
-		case "migrate", "db", "state", "bot", "rival", "tick", "seed":
+		case "migrate", "db", "state", "bot", "rival", "tick", "tick-timings", "seed":
 			if !local {
 				conflict = fmt.Errorf("-%s requires -local", f.Name)
 			}
