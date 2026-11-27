@@ -14,7 +14,6 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/field"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
@@ -394,53 +393,11 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 // Viewport with edge neighbor-room pills, top-right Tower DPS legend, bottom-left Hover card, and bottom-right floating Selection card.
 func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	layers := []core.Widget{
-		interact.MouseRegion{
-			OnHover: func(pos geom.Offset) {
-				if s.dragging || s.orbiting || s.painter.LastSize.W <= 0 {
-					return
-				}
-				hitRoom, gx, gy, ok := s.cam.ScreenToWorldTile(pos, s.painter.LastSize, &s.snap, s.painter.Neighbors)
-				if !ok || (hitRoom != "" && hitRoom != s.snap.Room) {
-					gx, gy, hitRoom = -1, -1, ""
-				}
-				if gx != s.cam.HoverX || gy != s.cam.HoverY || hitRoom != s.hoverRoom {
-					s.SetState(func() {
-						s.cam.HoverX = gx
-						s.cam.HoverY = gy
-						s.hoverRoom = hitRoom
-					})
-					s.signal.Notify()
-				}
-			},
-			OnExit: func() {
-				if s.cam.HoverX >= 0 || s.cam.HoverY >= 0 {
-					s.SetState(func() {
-						s.cam.HoverX = -1
-						s.cam.HoverY = -1
-						s.hoverRoom = ""
-					})
-					s.signal.Notify()
-				}
-			},
-			Child: interact.Listener{
-				OnPointer: s.handlePointer,
-				Child:     control.CustomPaint{Painter: s.painter, Repaint: &s.signal},
-			},
-		},
-	}
+	layers := []core.Widget{s.worldSurface()}
 
 	// Top-left subtle room watermark
-	layers = append(layers, basic.Align{
-		Alignment: layout.AlignTopLeft,
-		Child: basic.Container{
-			Padding: geom.All(12),
-			Child: basic.Text{
-				Content: s.snap.Room,
-				Style:   th.Text.Title.WithColor(sty.Text.Watermark),
-			},
-		},
-	})
+	watermark := basic.Text{Content: s.snap.Room, Style: th.Text.Title.WithColor(sty.Text.Watermark)}
+	layers = append(layers, viewportCorner(layout.AlignTopLeft, watermark))
 
 	// Top-right floating Tower DPS gradient legend card (when Tower DPS layer is on)
 	if s.painter.ShowTowerDPS {
@@ -449,96 +406,17 @@ func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 
 	// 4 Directional Edge Room Navigation Pills aligned to the true isometric room edges (rotates with camera yaw).
 	if !s.zenMode {
-		cosY, sinY := s.cam.YawCosSin()
-		compassArrow := func(sx, sy float32) string {
-			ang := math.Atan2(float64(sy), float64(sx)) * 180 / math.Pi
-			if ang < 0 {
-				ang += 360
-			}
-			switch {
-			case ang < 22.5 || ang >= 337.5:
-				return "→"
-			case ang < 67.5:
-				return "↘"
-			case ang < 112.5:
-				return "↓"
-			case ang < 157.5:
-				return "↙"
-			case ang < 202.5:
-				return "←"
-			case ang < 247.5:
-				return "↖"
-			case ang < 292.5:
-				return "↑"
-			default:
-				return "↗"
-			}
-		}
-		sz := s.painter.LastSize
-		for _, dir := range [][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
-			dx, dy := dir[0], dir[1]
-			adj, ok := engine.AdjacentRoomName(s.snap.Room, dx, dy)
-			if !ok {
-				continue
-			}
-			// Project unit neighbor direction through camera yaw + isometric basis for compass arrow.
-			rx := float32(dx)*cosY - float32(dy)*sinY
-			ry := float32(dx)*sinY + float32(dy)*cosY
-			sx := (rx - ry) * (iso.BaseW / 2)
-			sy := (rx + ry) * (iso.BaseH / 2)
-
-			var ax, ay float32
-			if sz.W > 0 && sz.H > 0 {
-				// Anchor directly on the corresponding cyan room border midpoint (just outside the edge).
-				edgeX := float32(24.5) + float32(dx)*25.5
-				edgeY := float32(24.5) + float32(dy)*25.5
-				pt := s.cam.TileToScreen(edgeX, edgeY, sz)
-				ax = geom.Clamp32(pt.X/sz.W, 0.03, 0.97)
-				ay = geom.Clamp32(pt.Y/sz.H, 0.04, 0.96)
-			} else {
-				mag := float32(math.Hypot(float64(sx), float64(sy)))
-				if mag <= 0 {
-					continue
-				}
-				ax = geom.Clamp32(0.5+(sx/mag)*0.36, 0.04, 0.96)
-				ay = geom.Clamp32(0.5+(sy/mag)*0.36, 0.04, 0.96)
-			}
-			arr := compassArrow(sx, sy)
-			label := arr + " " + adj
-			if sx > 0 {
-				label = adj + " " + arr
-			}
-			target := adj
-			layers = append(layers, basic.Align{
-				Alignment: layout.Alignment{X: ax, Y: ay},
-				Child: basic.Container{
-					Padding: geom.All(4),
-					Child:   sbPill(label, false, func() { s.switchRoom(target) }, th),
-				},
-			})
-		}
+		layers = append(layers, roomNavigation{room: s.snap.Room, cam: s.cam, size: s.painter.LastSize, selectRoom: s.switchRoom})
 	}
 
 	// Bottom-left Hover Quick-Inspect Card (UC-3.1)
 	if hoverCard := s.buildHoverCard(th); hoverCard != nil {
-		layers = append(layers, basic.Align{
-			Alignment: layout.AlignBottomLeft,
-			Child: basic.Container{
-				Padding: geom.All(12),
-				Child:   hoverCard,
-			},
-		})
+		layers = append(layers, viewportCorner(layout.AlignBottomLeft, hoverCard))
 	}
 
 	// Bottom-right Floating Dismissible Selection / Location Detail Card (SB-1 + SB-2)
 	if selCard := s.buildFloatingSelectionCard(th); selCard != nil {
-		layers = append(layers, basic.Align{
-			Alignment: layout.AlignBottomRight,
-			Child: basic.Container{
-				Padding: geom.All(12),
-				Child:   selCard,
-			},
-		})
+		layers = append(layers, viewportCorner(layout.AlignBottomRight, selCard))
 	}
 
 	return basic.Stack{Children: layers}
