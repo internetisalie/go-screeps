@@ -23,15 +23,15 @@ func towerEffectPower(basePower, dist int) int {
 	return int(float64(basePower) * (1.0 - TowerFalloff*ratio))
 }
 
-func processTowers(w *World, intents []Intent, deltas *combatDeltas) {
+func processTowers(w *World, intents []queuedTowerAction, deltas *combatDeltas) {
 	// One action per tower per tick (last wins).
-	byTower := make(map[string]Intent, len(intents))
+	byTower := make(map[string]queuedTowerAction, len(intents))
 	order := make([]string, 0, len(intents))
 	for _, in := range intents {
-		if _, exists := byTower[in.ActorID]; !exists {
-			order = append(order, in.ActorID)
+		if _, exists := byTower[in.actorID]; !exists {
+			order = append(order, in.actorID)
 		}
-		byTower[in.ActorID] = in
+		byTower[in.actorID] = in
 	}
 
 	for _, tid := range order {
@@ -47,40 +47,11 @@ func processTowers(w *World, intents []Intent, deltas *combatDeltas) {
 		if room == nil {
 			continue
 		}
-		target := room.Entities[in.TargetID]
+		target := room.Entities[in.targetID]
 		if target == nil {
 			continue
 		}
 
-		applyTowerAction(w, room, tower, target, in.Type, deltas)
-	}
-}
-
-func applyTowerAction(w *World, room *Room, tower, target *Entity, kind IntentType, deltas *combatDeltas) {
-	dist := ChebyshevDist(tower.X, tower.Y, target.X, target.Y)
-	switch kind {
-	case IntentTowerAttack:
-		if target.ID == tower.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
-			return
-		}
-		tower.SubStore(ResourceEnergy, TowerEnergyCost)
-		if effective := resolveCombatTarget(w, room, tower.User, target); effective != nil {
-			deltas.addDamage(effective, towerEffectPower(TowerPowerAttack, dist))
-		}
-		tower.SetAction("attack", target.X, target.Y)
-	case IntentTowerHeal:
-		if target.Type != TypeCreep || target.Spawning || target.Hits <= 0 {
-			return
-		}
-		tower.SubStore(ResourceEnergy, TowerEnergyCost)
-		deltas.addHeal(target, towerEffectPower(TowerPowerHeal, dist))
-		tower.SetAction("heal", target.X, target.Y)
-	case IntentTowerRepair:
-		if !target.IsStructure() || target.HitsMax <= 0 || target.Hits <= 0 {
-			return
-		}
-		tower.SubStore(ResourceEnergy, TowerEnergyCost)
-		deltas.addHeal(target, towerEffectPower(TowerPowerRepair, dist))
-		tower.SetAction("repair", target.X, target.Y)
+		in.action.applyTower(w, room, tower, target, deltas)
 	}
 }

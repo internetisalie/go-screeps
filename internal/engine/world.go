@@ -113,7 +113,7 @@ type World struct {
 	Status     string
 
 	nextID  uint64
-	intents []Intent
+	pending pendingRequests
 	events  []WorldEvent
 }
 

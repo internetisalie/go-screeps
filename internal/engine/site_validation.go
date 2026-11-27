@@ -10,12 +10,12 @@ func (w *World) spawnConflict(userID, actorID, creepName string) int {
 		}
 	}
 	// Also check pending spawn intents this tick.
-	for _, pending := range w.intents {
-		if pending.Type == IntentSpawnCreep && pending.UserID == userID {
-			if pending.ActorID == actorID {
+	for _, pending := range w.pending.spawns {
+		if pending.userID == userID {
+			if pending.request.ActorID == actorID {
 				return ErrBusy
 			}
-			if pending.CreepName == creepName {
+			if pending.request.CreepName == creepName {
 				return ErrNameExists
 			}
 		}
@@ -56,16 +56,16 @@ func existingSites(room *Room, userID, structureType string) siteCounts {
 	return siteCounts{existingCount, totalSites}
 }
 
-func (c *siteCounts) includePending(intents []Intent, userID, roomName, structureType string, x, y int) int {
+func (c *siteCounts) includePending(intents []authorized[CreateConstructionSiteRequest], userID, roomName, structureType string, x, y int) int {
 	for _, pending := range intents {
-		if pending.Type != IntentCreateConstructionSite || pending.TargetRoom != roomName {
+		if pending.request.Room != roomName {
 			continue
 		}
 		c.sites++
-		if pending.UserID == userID && pending.StructureType == structureType {
+		if pending.userID == userID && pending.request.StructureType == structureType {
 			c.structures++
 		}
-		if pending.TargetX == x && pending.TargetY == y {
+		if pending.request.X == x && pending.request.Y == y {
 			return ErrInvalidTarget
 		}
 	}

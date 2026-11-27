@@ -44,10 +44,10 @@ func (r *Room) EnergyCapacityAvailable(user string) int {
 	return total
 }
 
-func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
+func processSpawns(w *World, roomNames []string, spawnIntents []authorized[SpawnCreepRequest]) {
 	// Start newly queued spawns.
 	for _, in := range spawnIntents {
-		startSpawn(w, in)
+		startSpawn(w, in.userID, in.request)
 	}
 
 	// Complete any spawns whose timer has elapsed.
@@ -93,9 +93,9 @@ func paySpawnCost(spawn *Entity, room *Room, userID string, cost int) bool {
 	return true
 }
 
-func startSpawn(w *World, in Intent) {
+func startSpawn(w *World, userID string, in SpawnCreepRequest) {
 	spawn := w.getEntityLocked(in.ActorID)
-	if spawn == nil || spawn.Type != StructureSpawn || spawn.User != in.UserID || spawn.SpawningInfo != nil {
+	if spawn == nil || spawn.Type != StructureSpawn || spawn.User != userID || spawn.SpawningInfo != nil {
 		return
 	}
 	room := w.Rooms[spawn.Room]
@@ -103,11 +103,11 @@ func startSpawn(w *World, in Intent) {
 		return
 	}
 	cost := BodyCost(in.Body)
-	if cost <= 0 || room.EnergyAvailable(in.UserID) < cost {
+	if cost <= 0 || room.EnergyAvailable(userID) < cost {
 		return
 	}
 
-	if !paySpawnCost(spawn, room, in.UserID, cost) {
+	if !paySpawnCost(spawn, room, userID, cost) {
 		return
 	}
 
@@ -127,7 +127,7 @@ func startSpawn(w *World, in Intent) {
 		Room:          room.Name,
 		X:             spawn.X,
 		Y:             spawn.Y,
-		User:          in.UserID,
+		User:          userID,
 		Name:          in.CreepName,
 		Hits:          len(body) * 100,
 		HitsMax:       len(body) * 100,

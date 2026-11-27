@@ -6,95 +6,6 @@ import (
 	"go-screeps/internal/screeps"
 )
 
-// IntentType identifies a queued player action to be resolved during Step().
-type IntentType string
-
-const (
-	IntentMove                   IntentType = "move"
-	IntentHarvest                IntentType = "harvest"
-	IntentPickup                 IntentType = "pickup"
-	IntentDrop                   IntentType = "drop"
-	IntentTransfer               IntentType = "transfer"
-	IntentWithdraw               IntentType = "withdraw"
-	IntentBuild                  IntentType = "build"
-	IntentRepair                 IntentType = "repair"
-	IntentUpgradeController      IntentType = "upgradeController"
-	IntentClaimController        IntentType = "claimController"
-	IntentReserveController      IntentType = "reserveController"
-	IntentAttackController       IntentType = "attackController"
-	IntentAttack                 IntentType = "attack"
-	IntentRangedAttack           IntentType = "rangedAttack"
-	IntentRangedMassAttack       IntentType = "rangedMassAttack"
-	IntentHeal                   IntentType = "heal"
-	IntentRangedHeal             IntentType = "rangedHeal"
-	IntentDismantle              IntentType = "dismantle"
-	IntentSay                    IntentType = "say"
-	IntentSpawnCreep             IntentType = "spawnCreep"
-	IntentTowerAttack            IntentType = "towerAttack"
-	IntentTowerHeal              IntentType = "towerHeal"
-	IntentTowerRepair            IntentType = "towerRepair"
-	IntentLinkTransfer           IntentType = "linkTransfer"
-	IntentActivateSafeMode       IntentType = "activateSafeMode"
-	IntentCreateConstructionSite IntentType = "createConstructionSite"
-)
-
-// Intent represents a validated player command queued for execution on the next Step().
-type Intent struct {
-	Type          IntentType
-	UserID        string
-	ActorID       string
-	TargetID      string
-	Direction     int
-	ResourceType  string
-	Amount        int
-	Message       string
-	Body          []string
-	CreepName     string
-	Directions    []int
-	TargetRoom    string
-	TargetX       int
-	TargetY       int
-	StructureType string
-}
-
-// QueueIntent validates an intent against current world state and queues it for Step().
-// Returns OK (0) or a Screeps ERR_* code.
-func (w *World) QueueIntent(userID string, intent Intent) int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	intent.UserID = userID
-	actor := w.getEntityLocked(intent.ActorID)
-	if actor == nil {
-		return ErrInvalidTarget
-	}
-	if actor.User != userID {
-		return ErrNotOwner
-	}
-	room := w.Rooms[actor.Room]
-	if room == nil {
-		return ErrInvalidTarget
-	}
-
-	if !isStructureIntent(intent.Type) {
-		if actor.Type != TypeCreep {
-			return ErrInvalidTarget
-		}
-		if actor.Spawning {
-			return ErrBusy
-		}
-	}
-	validate := intentValidators[intent.Type]
-	if validate == nil {
-		return ErrInvalidArgs
-	}
-	if code := validate(intentValidation{w, userID, actor, room, &intent}); code != OK {
-		return code
-	}
-	w.intents = append(w.intents, intent)
-	return OK
-}
-
 // ValidateSpawnCreep validates a spawnCreep call without queuing an intent (used for dryRun).
 func (w *World) ValidateSpawnCreep(userID, spawnID string, body []string, creepName string, directions []int) int {
 	w.mu.RLock()
@@ -143,22 +54,15 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 }
 
 // QueueCreateConstructionSite validates and queues a construction site to be materialized on Step().
-func (w *World) QueueCreateConstructionSite(userID, roomName string, x, y int, structureType string) int {
+func (w *World) QueueCreateConstructionSite(userID string, r CreateConstructionSiteRequest) int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	roomName = strings.ToUpper(strings.TrimSpace(roomName))
-	if _, _, code := w.validateConstructionSiteLocked(userID, roomName, x, y, structureType, true); code != OK {
+	r.Room = strings.ToUpper(strings.TrimSpace(r.Room))
+	if _, _, code := w.validateConstructionSiteLocked(userID, r.Room, r.X, r.Y, r.StructureType, true); code != OK {
 		return code
 	}
-	w.intents = append(w.intents, Intent{
-		Type:          IntentCreateConstructionSite,
-		UserID:        userID,
-		TargetRoom:    roomName,
-		TargetX:       x,
-		TargetY:       y,
-		StructureType: structureType,
-	})
+	w.pending.sites = append(w.pending.sites, authorized[CreateConstructionSiteRequest]{userID, r})
 	return OK
 }
 
@@ -212,7 +116,7 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 	maxAllowed := structureAllowance(room, userID, structureType)
 	counts := existingSites(room, userID, structureType)
 	if checkPending {
-		if code := counts.includePending(w.intents, userID, roomName, structureType, x, y); code != OK {
+		if code := counts.includePending(w.pending.sites, userID, roomName, structureType, x, y); code != OK {
 			return nil, 0, code
 		}
 	}

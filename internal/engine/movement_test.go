@@ -18,7 +18,7 @@ func TestMovementFatigueAndCollisions(t *testing.T) {
 	c := addTestCreep(w, room, user, "worker", 10, 10, []string{PartWork, PartCarry, PartMove})
 
 	// Move onto plain (11,10): heavy=1 * plain(2) - 2*move(1) = 0 fatigue.
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != OK {
+	if code := w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: Right}); code != OK {
 		t.Fatalf("move onto plain failed: %d", code)
 	}
 	w.Step()
@@ -31,7 +31,7 @@ func TestMovementFatigueAndCollisions(t *testing.T) {
 	checkSwampFatigueRecovery(t, w, user, c)
 
 	// Move onto road (13,10) with heavy=2: 2*1 - 2 = 0 fatigue!
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != OK {
+	if code := w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: Right}); code != OK {
 		t.Fatalf("move onto road failed: %d", code)
 	}
 	w.Step()
@@ -42,8 +42,8 @@ func TestMovementFatigueAndCollisions(t *testing.T) {
 	// Test swap between two creeps A(20,20) and B(21,20).
 	a := addTestCreep(w, room, user, "A", 20, 20, []string{PartMove})
 	b := addTestCreep(w, room, user, "B", 21, 20, []string{PartMove})
-	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: a.ID, Direction: Right})
-	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: b.ID, Direction: Left})
+	w.QueueMove(user, MoveRequest{ActorID: a.ID, Direction: Right})
+	w.QueueMove(user, MoveRequest{ActorID: b.ID, Direction: Left})
 	w.Step()
 	if a.X != 21 || b.X != 20 {
 		t.Fatalf("expected swap A->21, B->20; got A=%d, B=%d", a.X, b.X)
@@ -52,8 +52,8 @@ func TestMovementFatigueAndCollisions(t *testing.T) {
 	// Test collision: two creeps targeting same empty tile (25,25).
 	c1 := addTestCreep(w, room, user, "C1", 24, 25, []string{PartMove})
 	c2 := addTestCreep(w, room, user, "C2", 26, 25, []string{PartMove})
-	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c1.ID, Direction: Right})
-	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c2.ID, Direction: Left})
+	w.QueueMove(user, MoveRequest{ActorID: c1.ID, Direction: Right})
+	w.QueueMove(user, MoveRequest{ActorID: c2.ID, Direction: Left})
 	w.Step()
 	if c1.X != 25 || c2.X != 26 {
 		t.Fatalf("expected c1 (lower ID) to win (25,25) and c2 stay at 26; got c1=%d c2=%d", c1.X, c2.X)
@@ -61,7 +61,7 @@ func TestMovementFatigueAndCollisions(t *testing.T) {
 }
 
 func checkSwampFatigueRecovery(t *testing.T, w *World, user string, c *Entity) {
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != OK {
+	if code := w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: Right}); code != OK {
 		t.Fatalf("move onto swamp failed: %d", code)
 	}
 	w.Step()
@@ -69,7 +69,7 @@ func checkSwampFatigueRecovery(t *testing.T, w *World, user string, c *Entity) {
 		t.Fatalf("expected (12,10) fatigue 18, got (%d,%d) fatigue %d", c.X, c.Y, c.Fatigue)
 	}
 	// Attempting to move while tired returns ErrTired.
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != ErrTired {
+	if code := w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: Right}); code != ErrTired {
 		t.Fatalf("expected ERR_TIRED, got %d", code)
 	}
 
@@ -93,7 +93,7 @@ func TestCrossRoomMovement(t *testing.T) {
 	c := addTestCreep(w, south, user, "S1", 25, 1, []string{PartMove})
 
 	// Move north onto y=0 -> should transition to W9N8 at (25, 49).
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Top}); code != OK {
+	if code := w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: Top}); code != OK {
 		t.Fatalf("queue move failed: %d", code)
 	}
 	w.Step()

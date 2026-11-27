@@ -25,11 +25,11 @@ func TestSpawningWithExtensions(t *testing.T) {
 
 	// Body costing 350 energy: 2xPartWork (200) + 2xPartCarry (100) + 1xPartMove (50) = 350.
 	body := []string{PartWork, PartWork, PartCarry, PartCarry, PartMove}
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Harvester1", Body: body}); code != OK {
+	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "Harvester1", Body: body}); code != OK {
 		t.Fatalf("spawnCreep failed: %d", code)
 	}
 	// Duplicate / busy checks.
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Harvester2", Body: []string{PartMove}}); code != ErrBusy {
+	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "Harvester2", Body: []string{PartMove}}); code != ErrBusy {
 		t.Fatalf("expected ERR_BUSY, got %d", code)
 	}
 

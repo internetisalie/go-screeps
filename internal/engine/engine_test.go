@@ -240,7 +240,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 
 	// Hostile creep at optimal range (23,20) dist=3 -> 600 damage!
 	enemy := addTestCreep(w, room, invader, "Inv1", 23, 20, []string{PartTough, PartTough, PartTough, PartTough, PartTough, PartTough, PartAttack, PartMove})
-	if code := w.QueueIntent(alice, Intent{Type: IntentTowerAttack, ActorID: tower.ID, TargetID: enemy.ID}); code != OK {
+	if code := w.QueueTowerAttack(alice, TowerAttackRequest{ActorID: tower.ID, TargetID: enemy.ID}); code != OK {
 		t.Fatalf("tower attack failed: %d", code)
 	}
 	w.Step()
@@ -254,7 +254,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	// Friendly creep at far range (40,20) dist=20 -> 25% of 400 = 100 heal!
 	ally := addTestCreep(w, room, alice, "Ally1", 40, 20, []string{PartTough, PartTough, PartMove})
 	ally.TakeDamage(150)
-	if code := w.QueueIntent(alice, Intent{Type: IntentTowerHeal, ActorID: tower.ID, TargetID: ally.ID}); code != OK {
+	if code := w.QueueTowerHeal(alice, TowerHealRequest{ActorID: tower.ID, TargetID: ally.ID}); code != OK {
 		t.Fatalf("tower heal failed: %d", code)
 	}
 	w.Step()
@@ -265,7 +265,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	// Tower repair on wall at mid range (32,20) dist=12.
 	wall := &Entity{ID: "wall1", Type: StructureWall, Room: "W2N2", X: 32, Y: 20, Hits: 100, HitsMax: 300000000}
 	room.Entities[wall.ID] = wall
-	if code := w.QueueIntent(alice, Intent{Type: IntentTowerRepair, ActorID: tower.ID, TargetID: wall.ID}); code != OK {
+	if code := w.QueueTowerRepair(alice, TowerRepairRequest{ActorID: tower.ID, TargetID: wall.ID}); code != OK {
 		t.Fatalf("tower repair failed: %d", code)
 	}
 	w.Step()
@@ -278,10 +278,10 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 
 	// Creep melee/ranged combat, heal, dismantle, say.
 	fighter := addTestCreep(w, room, alice, "Fighter", 24, 20, []string{PartAttack, PartRangedAttack, PartHeal, PartWork, PartCarry, PartMove})
-	w.QueueIntent(alice, Intent{Type: IntentAttack, ActorID: fighter.ID, TargetID: enemy.ID})
-	w.QueueIntent(alice, Intent{Type: IntentRangedAttack, ActorID: fighter.ID, TargetID: enemy.ID})
-	w.QueueIntent(alice, Intent{Type: IntentHeal, ActorID: fighter.ID, TargetID: fighter.ID})
-	w.QueueIntent(alice, Intent{Type: IntentSay, ActorID: fighter.ID, Message: "gg"})
+	w.QueueAttack(alice, AttackRequest{ActorID: fighter.ID, TargetID: enemy.ID})
+	w.QueueRangedAttack(alice, RangedAttackRequest{ActorID: fighter.ID, TargetID: enemy.ID})
+	w.QueueHeal(alice, HealRequest{ActorID: fighter.ID, TargetID: fighter.ID})
+	w.QueueSay(alice, SayRequest{ActorID: fighter.ID, Message: "gg"})
 	w.Step()
 	if fighter.SayText != "gg" || enemy.Hits != 160 {
 		t.Fatalf("expected say=gg and enemy hits=160, got say=%q hits=%d", fighter.SayText, enemy.Hits)
@@ -308,7 +308,7 @@ func checkLinkTransferAndCooldown(t *testing.T, alice string, room *Room, w *Wor
 	}
 	room.Entities[link1.ID] = link1
 	room.Entities[link2.ID] = link2
-	if code := w.QueueIntent(alice, Intent{Type: IntentLinkTransfer, ActorID: link1.ID, TargetID: link2.ID, Amount: 100}); code != OK {
+	if code := w.QueueLinkTransfer(alice, LinkTransferRequest{ActorID: link1.ID, TargetID: link2.ID, Amount: 100}); code != OK {
 		t.Fatalf("link transfer failed: %d", code)
 	}
 	w.Step()
@@ -416,13 +416,13 @@ func TestIntentValidationErrors(t *testing.T) {
 
 	// Creep with only PartTough part: missing bodyparts for all actions.
 	c := addTestCreep(w, room, user, "Dummy", spawn.X+1, spawn.Y, []string{PartTough})
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Dummy", Body: []string{PartMove}}); code != ErrNameExists {
+	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "Dummy", Body: []string{PartMove}}); code != ErrNameExists {
 		t.Fatalf("expected ERR_NAME_EXISTS, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: 99}); code != ErrInvalidArgs {
+	if code := w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: 99}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for dir 99, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Top}); code != ErrNoBodyPart {
+	if code := w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: Top}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for move, got %d", code)
 	}
 	checkInvalidCreepActions(t, w, user, c, spawn)
@@ -449,49 +449,46 @@ func TestIntentValidationErrors(t *testing.T) {
 }
 
 func checkInvalidSpawnRequests(t *testing.T, w *World, user string, other string, spawn *Entity) {
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: "nope", Direction: Top}); code != ErrInvalidTarget {
+	if code := w.QueueMove(user, MoveRequest{ActorID: "nope", Direction: Top}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET, got %d", code)
 	}
-	if code := w.QueueIntent(other, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "X", Body: []string{PartMove}}); code != ErrNotOwner {
+	if code := w.QueueSpawnCreep(other, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "X", Body: []string{PartMove}}); code != ErrNotOwner {
 		t.Fatalf("expected ERR_NOT_OWNER, got %d", code)
 	}
 
 	// Spawn validation errors.
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "", Body: []string{PartMove}}); code != ErrInvalidArgs {
+	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "", Body: []string{PartMove}}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for empty name, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "BadBody", Body: []string{"laser"}}); code != ErrInvalidArgs {
+	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "BadBody", Body: []string{"laser"}}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for bad body, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "TooBig", Body: []string{PartClaim}}); code != ErrNotEnoughEnergy {
+	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "TooBig", Body: []string{PartClaim}}); code != ErrNotEnoughEnergy {
 		t.Fatalf("expected ERR_NOT_ENOUGH_ENERGY, got %d", code)
 	}
 }
 
 func checkInvalidCreepActions(t *testing.T, w *World, user string, c *Entity, spawn *Entity) {
-	if code := w.QueueIntent(user, Intent{Type: IntentHarvest, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueHarvest(user, HarvestRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for harvest, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentAttack, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueAttack(user, AttackRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for attack, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentRangedAttack, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueRangedAttack(user, RangedAttackRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for rangedAttack, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentHeal, ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
+	if code := w.QueueHeal(user, HealRequest{ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for heal, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentRangedHeal, ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
+	if code := w.QueueRangedHeal(user, RangedHealRequest{ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for rangedHeal, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentDismantle, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueDismantle(user, DismantleRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for dismantle, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentDrop, ActorID: c.ID}); code != ErrNotEnoughResources {
+	if code := w.QueueDrop(user, DropRequest{ActorID: c.ID}); code != ErrNotEnoughResources {
 		t.Fatalf("expected ERR_NOT_ENOUGH_RESOURCES for drop, got %d", code)
-	}
-	if code := w.QueueIntent(user, Intent{Type: "unknownIntent", ActorID: c.ID}); code != ErrInvalidArgs {
-		t.Fatalf("expected ERR_INVALID_ARGS for unknown intent, got %d", code)
 	}
 }
 
@@ -519,7 +516,7 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 		site.Progress = site.ProgressTotal - 1
 		worker.X, worker.Y = x, y-1
 		worker.AddStore(ResourceEnergy, 10)
-		if c := w.QueueIntent(user, Intent{Type: IntentBuild, ActorID: worker.ID, TargetID: siteID}); c != OK {
+		if c := w.QueueBuild(user, BuildRequest{ActorID: worker.ID, TargetID: siteID}); c != OK {
 			t.Fatalf("build %s failed: %d", st, c)
 		}
 		w.Step()
@@ -534,10 +531,10 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	injured := addTestCreep(w, room, user, "Injured", worker.X+2, worker.Y, []string{PartTough, PartMove})
 	injured.TakeDamage(50)
 
-	if c := w.QueueIntent(user, Intent{Type: IntentDismantle, ActorID: worker.ID, TargetID: wall.ID}); c != OK {
+	if c := w.QueueDismantle(user, DismantleRequest{ActorID: worker.ID, TargetID: wall.ID}); c != OK {
 		t.Fatalf("dismantle failed: %d", c)
 	}
-	if c := w.QueueIntent(user, Intent{Type: IntentRangedHeal, ActorID: worker.ID, TargetID: injured.ID}); c != OK {
+	if c := w.QueueRangedHeal(user, RangedHealRequest{ActorID: worker.ID, TargetID: injured.ID}); c != OK {
 		t.Fatalf("rangedHeal failed: %d", c)
 	}
 	w.Step()
@@ -555,7 +552,7 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	}
 	worker.X, worker.Y = minEnt.X+1, minEnt.Y
 	prevAmt := minEnt.MineralAmount
-	if c := w.QueueIntent(user, Intent{Type: IntentHarvest, ActorID: worker.ID, TargetID: minEnt.ID}); c != OK {
+	if c := w.QueueHarvest(user, HarvestRequest{ActorID: worker.ID, TargetID: minEnt.ID}); c != OK {
 		t.Fatalf("mineral harvest failed: %d", c)
 	}
 	w.Step()

@@ -102,9 +102,9 @@ func (r *Room) RoomHasExitEdge(exitConst int) bool {
 
 // resolveMovement deterministically resolves all creep move intents and applies terrain fatigue + fatigue decay.
 // Caller must hold w.mu.Lock().
-func resolveMovement(w *World, moveIntents []Intent) {
+func resolveMovement(w *World, moveIntents []MoveRequest) {
 	// Keep the last move intent per creep.
-	byCreep := make(map[string]Intent, len(moveIntents))
+	byCreep := make(map[string]MoveRequest, len(moveIntents))
 	for _, in := range moveIntents {
 		byCreep[in.ActorID] = in
 	}
@@ -168,7 +168,7 @@ func resolveMovement(w *World, moveIntents []Intent) {
 	commitTransfers(w, transferIDs, pendingTransfers)
 }
 
-func desiredDestinations(creepIDs []string, byCreep map[string]Intent, room *Room) map[string]int {
+func desiredDestinations(creepIDs []string, byCreep map[string]MoveRequest, room *Room) map[string]int {
 	desired := make(map[string]int)
 	for _, id := range creepIDs {
 		in, ok := byCreep[id]

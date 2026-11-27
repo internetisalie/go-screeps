@@ -27,64 +27,36 @@ func (w *World) Step() {
 	}
 	sort.Strings(roomNames)
 
-	// Drain queued intents.
-	intents := w.intents
-	w.intents = nil
-
-	var spawnIntents []Intent
-	var moveIntents []Intent
-	var creepIntents []Intent
-	var towerIntents []Intent
-	var linkIntents []Intent
-	var safeModeIntents []Intent
-	var siteIntents []Intent
-
-	for _, in := range intents {
-		switch in.Type {
-		case IntentSpawnCreep:
-			spawnIntents = append(spawnIntents, in)
-		case IntentMove:
-			moveIntents = append(moveIntents, in)
-		case IntentTowerAttack, IntentTowerHeal, IntentTowerRepair:
-			towerIntents = append(towerIntents, in)
-		case IntentLinkTransfer:
-			linkIntents = append(linkIntents, in)
-		case IntentActivateSafeMode:
-			safeModeIntents = append(safeModeIntents, in)
-		case IntentCreateConstructionSite:
-			siteIntents = append(siteIntents, in)
-		default:
-			creepIntents = append(creepIntents, in)
-		}
-	}
+	pending := w.pending
+	w.pending = pendingRequests{}
 
 	// 0. Safe Mode activations (take effect before combat on this tick) and queued construction sites.
-	activateQueuedSafeModes(safeModeIntents, w)
-	for _, in := range siteIntents {
-		w.createConstructionSiteLocked(in.UserID, in.TargetRoom, in.TargetX, in.TargetY, in.StructureType)
+	activateQueuedSafeModes(pending.safeModes, w)
+	for _, in := range pending.sites {
+		w.createConstructionSiteLocked(in.userID, in.request.Room, in.request.X, in.request.Y, in.request.StructureType)
 	}
 
 	// 1. Spawns: start new spawns and complete finished ones.
-	processSpawns(w, roomNames, spawnIntents)
+	processSpawns(w, roomNames, pending.spawns)
 
 	// 2. Movement & fatigue.
-	resolveMovement(w, moveIntents)
+	resolveMovement(w, pending.moves)
 
 	// 3 & 4. Creep actions, Towers, and Links — buffer combat damage/heal deltas so duels are order-independent.
 	deltas := newCombatDeltas()
-	processCreepActions(w, creepIntents, deltas)
-	processTowers(w, towerIntents, deltas)
+	processCreepActions(w, pending.creeps, deltas)
+	processTowers(w, pending.towers, deltas)
 	deltas.apply()
-	processLinks(w, roomNames, linkIntents)
+	processLinks(w, roomNames, pending.links)
 
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
 	processRoomPassives(w, roomNames)
 }
 
-func activateQueuedSafeModes(safeModeIntents []Intent, w *World) {
+func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeRequest], w *World) {
 	for _, in := range safeModeIntents {
-		ctrl := w.getEntityLocked(in.ActorID)
-		if ctrl == nil || ctrl.Type != StructureController || ctrl.User != in.UserID || ctrl.Level <= 0 {
+		ctrl := w.getEntityLocked(in.request.ActorID)
+		if ctrl == nil || ctrl.Type != StructureController || ctrl.User != in.userID || ctrl.Level <= 0 {
 			continue
 		}
 		if ctrl.SafeMode > w.GameTime || ctrl.SafeModeCooldown > w.GameTime || ctrl.SafeModeAvailable <= 0 {
@@ -97,31 +69,16 @@ func activateQueuedSafeModes(safeModeIntents []Intent, w *World) {
 	}
 }
 
-func actionConflictGroup(t IntentType) string {
-	switch t {
-	case IntentHarvest, IntentBuild, IntentRepair, IntentUpgradeController, IntentDismantle, IntentClaimController, IntentReserveController, IntentAttackController:
-		return "work"
-	case IntentHeal, IntentRangedHeal:
-		return "heal"
-	case IntentAttack:
-		return "attack"
-	case IntentRangedAttack, IntentRangedMassAttack:
-		return "ranged"
-	default:
-		return string(t)
-	}
-}
-
-func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
+func processCreepActions(w *World, intents []queuedCreepAction, deltas *combatDeltas) {
 	// Keep one intent per (actorID, conflictGroup) — last intent wins.
 	type key struct {
 		actor string
 		group string
 	}
-	dedup := make(map[key]Intent, len(intents))
+	dedup := make(map[key]queuedCreepAction, len(intents))
 	order := make([]key, 0, len(intents))
 	for _, in := range intents {
-		k := key{actor: in.ActorID, group: actionConflictGroup(in.Type)}
+		k := key{actor: in.actorID, group: in.group}
 		if _, exists := dedup[k]; !exists {
 			order = append(order, k)
 		}
@@ -130,7 +87,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 	for _, k := range order {
 		in := dedup[k]
-		actor := w.getEntityLocked(in.ActorID)
+		actor := w.getEntityLocked(in.actorID)
 		if actor == nil || actor.Type != TypeCreep || actor.Spawning || actor.Hits <= 0 {
 			continue
 		}
@@ -139,9 +96,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			continue
 		}
 
-		if apply := actionHandlers[in.Type]; apply != nil {
-			apply(creepAction{w, room, actor, in, deltas})
-		}
+		in.action.apply(creepContext{w, room, actor, deltas})
 	}
 }
 

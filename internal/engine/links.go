@@ -8,7 +8,7 @@ const (
 	LinkLossRatio = 0.03
 )
 
-func processLinks(w *World, roomNames []string, intents []Intent) {
+func processLinks(w *World, roomNames []string, intents []LinkTransferRequest) {
 	transferred := make(map[string]bool)
 	transferLinkEnergy(intents, w, transferred)
 
@@ -23,7 +23,7 @@ func processLinks(w *World, roomNames []string, intents []Intent) {
 	}
 }
 
-func transferLinkEnergy(intents []Intent, w *World, transferred map[string]bool) {
+func transferLinkEnergy(intents []LinkTransferRequest, w *World, transferred map[string]bool) {
 	for _, in := range intents {
 		link := w.getEntityLocked(in.ActorID)
 		if link == nil || link.Type != StructureLink || link.Cooldown > 0 || link.Hits <= 0 {
