@@ -28,8 +28,8 @@ type bodyPartDetail struct {
 	dead bool
 }
 type storeDetails struct {
-	used, capacity int
-	contents       string
+	used, capacity, energy int
+	contents               string
 }
 
 func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
@@ -145,6 +145,7 @@ func describeCreep(obj screeps.RoomObject, tick int64) *creepDetails {
 func describeStore(obj screeps.RoomObject, carry int) *storeDetails {
 	if capacity := storeCapacity(obj, carry); capacity > 0 || len(obj.Store) > 0 {
 		st := &storeDetails{capacity: capacity, contents: "Empty"}
+		st.energy, _ = intField(obj.Store, "energy")
 		var resources []string
 		for k := range obj.Store {
 			n, _ := intField(obj.Store, k)

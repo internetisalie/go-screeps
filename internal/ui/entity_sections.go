@@ -142,6 +142,16 @@ func (s storeSection) rows() []core.Widget {
 	sty := styleOf(s.th)
 	st, th := s.store, s.th
 	used, cap, detail := st.used, st.capacity, st.contents
+	if s.mode == compact {
+		energy := fmt.Sprint(st.energy)
+		if cap > 0 {
+			energy = fmt.Sprintf("%d / %d", st.energy, cap)
+		}
+		return []core.Widget{overlay.Tooltip{
+			Message: fmt.Sprintf("Store: %d used • %s", used, detail),
+			Child:   s.mode.gauge("Energy", energy, st.energy, cap, sty.Gauge.Energy, th),
+		}}
+	}
 	value := fmt.Sprint(used)
 	if cap > 0 {
 		value = fmt.Sprintf("%d / %d", used, cap)
