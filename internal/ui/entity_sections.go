@@ -9,7 +9,6 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -56,22 +55,16 @@ func (h entityHeader) build() core.Widget {
 		if u, ok := users[obj.User]; ok {
 			owner = u
 		}
-		metadata = append(metadata, basic.Container{
-			Color:   sty.Owner.Surface,
-			Padding: geom.Symmetric(7, 3),
-			Radius:  5,
-			Border:  paint.Stroke{Width: 1, Color: sty.Owner.Border},
-			Child: basic.Text{
-				Content: owner,
-				Style:   th.Text.Caption.WithSize(10.5).WithColor(sty.Owner.Text),
-			},
+		metadata = append(metadata, basic.Text{
+			Content: owner,
+			Style:   th.Text.Caption.WithSize(10.5).WithColor(sty.Text.Secondary),
 		})
 	}
 	return basic.Row{
 		Cross:   layout.CrossCenter,
 		Spacing: theme.Space6,
 		Children: []core.Widget{headerIcon, basic.Expanded{Child: basic.Column{
-			Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 1,
+			Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4,
 			Children: []core.Widget{
 				basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: title},
 				basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: metadata},
