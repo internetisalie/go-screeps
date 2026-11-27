@@ -444,44 +444,7 @@ func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 
 	// Top-right floating Tower DPS gradient legend card (when Tower DPS layer is on)
 	if s.painter.ShowTowerDPS {
-		layers = append(layers, basic.Align{
-			Alignment: layout.AlignTopRight,
-			Child: basic.Container{
-				Padding: geom.All(12),
-				Child: basic.Container{
-					Color:   sty.Danger.Surface,
-					Padding: geom.All(8),
-					Radius:  6,
-					Border:  paint.Stroke{Width: 1, Color: sty.Danger.Border},
-					Child: basic.Column{
-						Size:    layout.MainMin,
-						Cross:   layout.CrossStart,
-						Spacing: 4,
-						Children: []core.Widget{
-							basic.Text{
-								Content: "Tower DPS: 600 (r≤5) → 150 (r≥20)",
-								Style:   th.Text.Caption.WithColor(sty.Danger.Text),
-							},
-							basic.Row{
-								Size:    layout.MainMin,
-								Cross:   layout.CrossCenter,
-								Spacing: 2,
-								Children: []core.Widget{
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.High, Radius: 2}},
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.Medium, Radius: 2}},
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.Low, Radius: 2}},
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.Safe, Radius: 2}},
-								},
-							},
-							basic.Text{
-								Content: "600       450       300       150",
-								Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-							},
-						},
-					},
-				},
-			},
-		})
+		layers = append(layers, viewportCorner(layout.AlignTopRight, towerLegend{}))
 	}
 
 	// 4 Directional Edge Room Navigation Pills aligned to the true isometric room edges (rotates with camera yaw).
@@ -604,4 +567,8 @@ func (s *viewerState) buildHintBar(th *theme.Theme) core.Widget {
 			},
 		},
 	}
+}
+
+func viewportCorner(at layout.Alignment, child core.Widget) core.Widget {
+	return basic.Align{Alignment: at, Child: basic.Container{Padding: geom.All(theme.Space12), Child: child}}
 }
