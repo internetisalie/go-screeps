@@ -9,11 +9,13 @@ import (
 
 // entityDetails interprets one snapshot for both the hover and selected cards.
 type entityDetails struct {
-	obj    screeps.RoomObject
-	tick   int64
-	creep  *creepDetails
-	action string
-	store  *storeDetails
+	obj        screeps.RoomObject
+	tick       int64
+	creep      *creepDetails
+	action     string
+	store      *storeDetails
+	controller *controllerDetails
+	spawning   *spawnDetails
 }
 type creepDetails struct {
 	fatigue, ttl, carryParts int
@@ -35,7 +37,63 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 		carry = d.creep.carryParts
 	}
 	d.store = describeStore(obj, carry)
+	switch obj.Type {
+	case "controller":
+		d.controller = describeController(obj, tick)
+	case "spawn":
+		d.spawning = describeSpawn(obj, tick)
+	}
 	return d
+}
+
+type controllerDetails struct {
+	level, progress, progressTotal     int
+	downgrade, safeModeAvailable       *int // Zero is meaningful; nil means unavailable.
+	safeMode, reserved, upgradeBlocked int  // Remaining active ticks.
+	reservationUser                    string
+}
+
+func describeController(obj screeps.RoomObject, tick int64) *controllerDetails {
+	c := &controllerDetails{level: obj.Level}
+	if p, ok := intField(obj.Raw, "progress"); ok {
+		c.progress = p
+		c.progressTotal, _ = intField(obj.Raw, "progressTotal")
+	}
+	if end, ok := intField(obj.Raw, "downgradeTime"); ok && tick > 0 {
+		remaining := max(0, end-int(tick))
+		c.downgrade = &remaining
+	}
+	remaining := func(key string) int {
+		if end, ok := intField(obj.Raw, key); ok {
+			return max(0, end-int(tick))
+		}
+		return 0
+	}
+	c.safeMode = remaining("safeMode")
+	if n, ok := intField(obj.Raw, "safeModeAvailable"); ok {
+		c.safeModeAvailable = &n
+	}
+	c.reservationUser, _ = obj.Raw["reservationUser"].(string)
+	if c.reservationUser != "" {
+		c.reserved = remaining("reservationEndTime")
+	}
+	c.upgradeBlocked = remaining("upgradeBlocked")
+	return c
+}
+
+type spawnDetails struct {
+	name       string
+	done, need int
+}
+
+func describeSpawn(obj screeps.RoomObject, tick int64) *spawnDetails {
+	if len(obj.Spawning) == 0 {
+		return nil
+	}
+	name, _ := obj.Spawning["name"].(string)
+	need, _ := intField(obj.Spawning, "needTime")
+	end, _ := intField(obj.Spawning, "spawnTime")
+	return &spawnDetails{name: name, need: need, done: max(0, need-max(0, end-int(tick)))}
 }
 
 func describeCreep(obj screeps.RoomObject, tick int64) *creepDetails {

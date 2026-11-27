@@ -92,9 +92,9 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 			Children: headerRowChildren,
 		},
 	}
-	if obj.Type == "controller" {
+	if ctrl := d.controller; ctrl != nil {
 		staticRows = append(staticRows, basic.Text{
-			Content: fmt.Sprintf("Level: RCL %d", obj.Level),
+			Content: fmt.Sprintf("Level: RCL %d", ctrl.level),
 			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
 		})
 	}
@@ -119,37 +119,32 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 
 	switch obj.Type {
 	case "controller":
-		if p, ok := intField(obj.Raw, "progress"); ok {
-			if pt, ok2 := intField(obj.Raw, "progressTotal"); ok2 && pt > 0 {
-				dynRows = append(dynRows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", p, pt), p, pt, geom.Hex(0x26a69a), th))
-			}
+		ctrl := d.controller
+		if p, pt := ctrl.progress, ctrl.progressTotal; pt > 0 {
+			dynRows = append(dynRows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", p, pt), p, pt, geom.Hex(0x26a69a), th))
 		}
-		if dg, ok := intField(obj.Raw, "downgradeTime"); ok && gameTime > 0 {
-			rem := max(0, dg-int(gameTime))
+		if ctrl.downgrade != nil {
+			rem := *ctrl.downgrade
 			dynRows = append(dynRows, stacked.gauge("Downgrade", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x78909c), th))
 		}
-		if sm, ok := intField(obj.Raw, "safeMode"); ok && int64(sm) > gameTime {
-			rem := sm - int(gameTime)
+		if rem := ctrl.safeMode; rem > 0 {
 			dynRows = append(dynRows, stacked.gauge("Safe Mode", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x66bb6a), th))
-		} else if smAvail, ok := intField(obj.Raw, "safeModeAvailable"); ok {
+		} else if ctrl.safeModeAvailable != nil {
 			dynRows = append(dynRows, basic.Text{
-				Content: fmt.Sprintf("Safe Mode Available: %d", smAvail),
+				Content: fmt.Sprintf("Safe Mode Available: %d", *ctrl.safeModeAvailable),
 				Style:   th.Text.Caption.WithColor(th.Color.Ink2),
 			})
 		}
-		if resUser, ok := obj.Raw["reservationUser"].(string); ok && resUser != "" {
-			if resEnd, ok2 := intField(obj.Raw, "reservationEndTime"); ok2 && int64(resEnd) > gameTime {
-				resOwner := resUser
-				if u, ok3 := users[resUser]; ok3 && u != "" {
-					resOwner = u
-				}
-				rem := resEnd - int(gameTime)
-				dynRows = append(dynRows, stacked.gauge(fmt.Sprintf("Reserved (%s)", resOwner), fmt.Sprintf("%d ticks", rem), rem, 5000, geom.Hex(0x26c6da), th))
+		if rem := ctrl.reserved; rem > 0 {
+			resOwner := ctrl.reservationUser
+			if u := users[resOwner]; u != "" {
+				resOwner = u
 			}
+			dynRows = append(dynRows, stacked.gauge(fmt.Sprintf("Reserved (%s)", resOwner), fmt.Sprintf("%d ticks", rem), rem, 5000, geom.Hex(0x26c6da), th))
 		}
-		if ub, ok := intField(obj.Raw, "upgradeBlocked"); ok && int64(ub) > gameTime {
+		if ctrl.upgradeBlocked > 0 {
 			dynRows = append(dynRows, basic.Text{
-				Content: fmt.Sprintf("Upgrade Blocked: %d ticks", ub-int(gameTime)),
+				Content: fmt.Sprintf("Upgrade Blocked: %d ticks", ctrl.upgradeBlocked),
 				Style:   th.Text.Caption.WithColor(geom.Hex(0xff5252)),
 			})
 		}
@@ -167,13 +162,8 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 			dynRows = append(dynRows, stacked.gauge("Amount", fmt.Sprintf("%d", amt), amt, 100000, geom.Hex(0x4dd0e1), th))
 		}
 	case "spawn":
-		if len(obj.Spawning) > 0 {
-			name, _ := obj.Spawning["name"].(string)
-			need, _ := intField(obj.Spawning, "needTime")
-			spawnAt, _ := intField(obj.Spawning, "spawnTime")
-			rem := max(0, spawnAt-int(gameTime))
-			done := max(0, need-rem)
-			dynRows = append(dynRows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", name, done, need), done, max(1, need), geom.Hex(0x38bdf8), th))
+		if sp := d.spawning; sp != nil {
+			dynRows = append(dynRows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), geom.Hex(0x38bdf8), th))
 		}
 	case "creep", "powerCreep":
 		fat := d.creep.fatigue
