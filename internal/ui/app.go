@@ -142,6 +142,7 @@ func Run() error {
 		Width:     1280,
 		Height:    800,
 		ThemeMode: gowaku.ThemeDark,
+		Theme:     viewerTheme(),
 		Home: viewerApp{
 			serverURL:  *server,
 			username:   *user,

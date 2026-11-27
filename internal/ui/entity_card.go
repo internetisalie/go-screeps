@@ -68,34 +68,36 @@ func inspectorSection(child core.Widget) core.Widget {
 	return basic.Container{Padding: layout.Insets{Top: theme.Space4}, Child: child}
 }
 
-func bodyPartLetter(typ string) (string, geom.Color) {
+func bodyPartLetter(typ string) string {
 	switch typ {
 	case "tough":
-		return "T", geom.Hex(0x111827)
+		return "T"
 	case "work":
-		return "W", geom.Hex(0x111827)
+		return "W"
 	case "carry":
-		return "C", geom.Hex(0xffffff)
+		return "C"
 	case "move":
-		return "M", geom.Hex(0x111827)
+		return "M"
 	case "attack":
-		return "A", geom.Hex(0xffffff)
+		return "A"
 	case "ranged_attack":
-		return "R", geom.Hex(0xffffff)
+		return "R"
 	case "heal":
-		return "H", geom.Hex(0x111827)
+		return "H"
 	case "claim":
-		return "K", geom.Hex(0xffffff)
+		return "K"
 	default:
-		return "?", geom.Hex(0xffffff)
+		return "?"
 	}
 }
 
 func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widget {
+	palette := theme.ExtensionOr(th, defaultBodyPalette)
 	var cells []core.Widget
 	for _, p := range parts {
-		col := bodyPartColor(p.typ)
-		letter, fg := bodyPartLetter(p.typ)
+		colors := palette.colors(p.typ)
+		col, fg := colors.fill, colors.ink
+		letter := bodyPartLetter(p.typ)
 		if p.dead {
 			col.A = 0.25
 			fg.A = 0.4
@@ -173,29 +175,6 @@ func bodyPartOrder(typ string) int {
 		return 7
 	default:
 		return 8
-	}
-}
-
-func bodyPartColor(typ string) geom.Color {
-	switch typ {
-	case "work":
-		return geom.Hex(0xffe56d)
-	case "carry":
-		return geom.Hex(0x90a4ae)
-	case "move":
-		return geom.Hex(0x4fc3f7)
-	case "attack":
-		return geom.Hex(0xef5350)
-	case "ranged_attack":
-		return geom.Hex(0x5c6bc0)
-	case "heal":
-		return geom.Hex(0x66bb6a)
-	case "claim":
-		return geom.Hex(0xab47bc)
-	case "tough":
-		return geom.Hex(0xeceff1)
-	default:
-		return geom.Hex(0xb0bec5)
 	}
 }
 
