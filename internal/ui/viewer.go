@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"go-screeps/bots"
@@ -58,11 +57,6 @@ type viewerApp struct {
 	seed       int64
 }
 
-type creepAnim struct {
-	prevX, prevY float32
-	curX, curY   float32
-}
-
 type viewerState struct {
 	core.StateBase
 	cfg         viewerApp
@@ -80,15 +74,7 @@ type viewerState struct {
 	initRoom    string
 	speedIdx    int
 
-	anims      map[string]creepAnim
-	creepPos   map[string][2]float32
-	lastTick   int64
-	tickAt     time.Time
-	tickPeriod time.Duration
-	uiPending  atomic.Bool
-	uiTrailing atomic.Bool
-	uiDirty    atomic.Bool
-	lastUISync atomic.Int64 // unix nanos of last UI snapshot apply
+	motion creepMotion
 
 	dragging  bool
 	orbiting  bool
@@ -121,64 +107,28 @@ func (v viewerApp) CreateState() core.State {
 	}
 
 	s := &viewerState{
-		cfg:        v,
-		cam:        iso.NewCamera(),
-		roomCtrl:   &field.InputController{},
-		initRoom:   v.room,
-		speedIdx:   speedIdx,
-		anims:      make(map[string]creepAnim),
-		creepPos:   make(map[string][2]float32),
-		tickPeriod: initTick,
+		cfg:      v,
+		cam:      iso.NewCamera(),
+		roomCtrl: &field.InputController{},
+		initRoom: v.room,
+		speedIdx: speedIdx,
+		motion:   newCreepMotion(initTick),
 	}
-	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.creepPos, ShowVisuals: true}
+	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.motion.creepPos, ShowVisuals: true}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	s.appCtx = ctx
 	s.cancel = cancel
 
-	var scheduleUI func()
-	scheduleUI = func() {
-		if ctx.Err() != nil {
-			return
-		}
-		// Coalesce UI refreshes (leading + trailing) so high-speed simulation never backlogs
-		// Cocoa/Metal VSync while guaranteeing the latest snapshot is never silently dropped.
-		const minInterval = int64(16 * time.Millisecond)
-		elapsed := time.Now().UnixNano() - s.lastUISync.Load()
-		if elapsed < minInterval {
-			if s.uiTrailing.CompareAndSwap(false, true) {
-				delay := time.Duration(minInterval - elapsed)
-				time.AfterFunc(delay, func() {
-					s.uiTrailing.Store(false)
-					scheduleUI()
-				})
-			}
-			return
-		}
-		s.uiDirty.Store(true)
-		if !s.uiPending.CompareAndSwap(false, true) {
-			return
-		}
-		gowaku.Post(func() {
-			if ctx.Err() != nil {
-				s.uiPending.Store(false)
-				return
-			}
-			s.uiDirty.Store(false)
-			s.lastUISync.Store(time.Now().UnixNano())
-			s.SetState(func() {
-				if s.provider != nil {
-					s.applySnapshot(s.provider.Snapshot())
-				}
-			})
-			s.signal.Notify()
-			s.uiPending.Store(false)
-			if s.uiDirty.Load() {
-				scheduleUI()
+	scheduler := &refreshScheduler{ctx: ctx, apply: func() {
+		s.SetState(func() {
+			if s.provider != nil {
+				s.applySnapshot(s.provider.Snapshot())
 			}
 		})
-	}
-	s.onUpdate = scheduleUI
+		s.signal.Notify()
+	}}
+	s.onUpdate = scheduler.request
 
 	if v.local {
 		s.startLocalSim(false)
@@ -201,7 +151,7 @@ func (v viewerApp) CreateState() core.State {
 					if ctx.Err() != nil {
 						return
 					}
-					if s.updateCreepPositions() {
+					if s.motion.advance(time.Now()) {
 						s.signal.Notify()
 					}
 				})
@@ -387,7 +337,7 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 			}
 			if vs.SpeedIdx >= 0 && vs.SpeedIdx < len(localSpeeds) {
 				s.speedIdx = vs.SpeedIdx
-				s.tickPeriod = localSpeeds[vs.SpeedIdx].period
+				s.motion.tickPeriod = localSpeeds[vs.SpeedIdx].period
 			}
 			runner.SetPaused(vs.Paused)
 			s.painter.ShowVisuals = vs.ShowVisuals
@@ -407,12 +357,8 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1
 	s.cam.FollowID = ""
-	s.anims = make(map[string]creepAnim)
-	s.creepPos = make(map[string][2]float32)
-	s.painter.CreepPos = s.creepPos
+	s.motion.reset()
 	s.painter.ClearUnitTracking()
-	s.lastTick = 0
-	s.tickAt = time.Time{}
 
 	simCtx, simCancel := context.WithCancel(s.appCtx)
 	s.simCancel = simCancel
@@ -421,7 +367,7 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	runner.RefreshSummaries()
 	s.syncViewerState()
 	s.applySnapshot(runner.Snapshot())
-	runner.Start(simCtx, s.tickPeriod, s.onUpdate)
+	runner.Start(simCtx, s.motion.tickPeriod, s.onUpdate)
 }
 
 func (s *viewerState) syncViewerState() {
@@ -462,47 +408,9 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 		}
 		s.painter.Neighbors = neighbors
 	}
-	if newSnap.GameTime != s.lastTick && newSnap.GameTime > 0 {
-		now := time.Now()
-		if !s.tickAt.IsZero() && s.lastTick > 0 && newSnap.GameTime > s.lastTick {
-			deltaTicks := newSnap.GameTime - s.lastTick
-			dt := now.Sub(s.tickAt)
-			perTick := dt / time.Duration(deltaTicks)
-			if perTick >= 500*time.Microsecond && perTick <= 2*time.Second {
-				s.tickPeriod = (s.tickPeriod*3 + perTick) / 4
-			}
-		}
-		s.tickAt = now
-		s.lastTick = newSnap.GameTime
-
-		nextAnims := make(map[string]creepAnim, len(newSnap.Objects))
-		addRoomCreeps := func(objs []screeps.RoomObject) {
-			for _, obj := range objs {
-				if obj.Type != "creep" && obj.Type != "powerCreep" {
-					continue
-				}
-				nx, ny := float32(obj.X), float32(obj.Y)
-				if old, ok := s.anims[obj.ID]; ok && math.Abs(float64(nx-old.curX)) <= 1 && math.Abs(float64(ny-old.curY)) <= 1 {
-					nextAnims[obj.ID] = creepAnim{prevX: old.curX, prevY: old.curY, curX: nx, curY: ny}
-				} else {
-					nextAnims[obj.ID] = creepAnim{prevX: nx, prevY: ny, curX: nx, curY: ny}
-				}
-			}
-		}
-		addRoomCreeps(newSnap.Objects)
-		for _, nb := range s.painter.Neighbors {
-			if nb != nil {
-				addRoomCreeps(nb.Objects)
-			}
-		}
-		s.anims = nextAnims
-		for id := range s.creepPos {
-			if _, alive := nextAnims[id]; !alive {
-				delete(s.creepPos, id)
-			}
-		}
-	}
-	s.updateCreepPositions()
+	now := time.Now()
+	s.motion.observe(newSnap, s.painter.Neighbors, now)
+	s.motion.advance(now)
 	if s.cam.FollowID != "" {
 		found := false
 		for _, obj := range s.snap.Objects {
@@ -532,33 +440,6 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 	}
 }
 
-func (s *viewerState) updateCreepPositions() bool {
-	if len(s.anims) == 0 || s.tickAt.IsZero() {
-		return false
-	}
-	rawT := float32(time.Since(s.tickAt)) / float32(s.tickPeriod)
-	if rawT > 1 {
-		rawT = 1
-	}
-	// Smoothstep easing
-	ease := rawT * rawT * (3 - 2*rawT)
-	moving := false
-	for id, a := range s.anims {
-		if a.prevX != a.curX || a.prevY != a.curY {
-			if rawT < 1 {
-				moving = true
-			}
-			s.creepPos[id] = [2]float32{
-				a.prevX + (a.curX-a.prevX)*ease,
-				a.prevY + (a.curY-a.prevY)*ease,
-			}
-		} else {
-			s.creepPos[id] = [2]float32{a.curX, a.curY}
-		}
-	}
-	return moving
-}
-
 func (s *viewerState) Dispose() {
 	if s.localRunner != nil {
 		s.syncViewerState()
@@ -582,9 +463,7 @@ func (s *viewerState) switchRoom(name string) {
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1
 	s.cam.FollowID = ""
-	s.anims = make(map[string]creepAnim)
-	s.creepPos = make(map[string][2]float32)
-	s.painter.CreepPos = s.creepPos
+	s.motion.reset()
 	s.painter.ClearUnitTracking()
 	s.provider.SwitchRoom(name)
 	if s.localRunner != nil {

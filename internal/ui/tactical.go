@@ -63,8 +63,8 @@ func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
 // Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, Room Jump).
 func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	tps := 0.0
-	if s.tickPeriod > 0 {
-		tps = 1.0 / s.tickPeriod.Seconds()
+	if s.motion.tickPeriod > 0 {
+		tps = 1.0 / s.motion.tickPeriod.Seconds()
 	}
 	tpsText := fmt.Sprintf("%.0f t/s", tps)
 	tpsBg := geom.Hex(0x112b20)
@@ -203,7 +203,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 				s.SetState(func() {
 					s.speedIdx = i
 					s.localRunner.SetTickPeriod(sp.period)
-					s.tickPeriod = sp.period
+					s.motion.tickPeriod = sp.period
 				})
 			}, th))
 		}
