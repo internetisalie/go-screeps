@@ -27,48 +27,58 @@ type botBrainCard struct {
 func (c botBrainCard) Build(core.BuildContext) core.Widget {
 	bs, th := c.summary, c.th
 	sty := styleOf(th)
-	rows := make([]core.Widget, 0, 6)
-
+	rows := []core.Widget{c.header()}
+	line := func(value string, color geom.Color) {
+		if value != "" {
+			rows = append(rows, basic.Text{Content: value, Style: th.Text.Caption.WithColor(color)})
+		}
+	}
+	line(economySummary(bs), th.Color.Ink2)
+	line(roleSummary(bs), th.Color.Ink2)
+	if bs.PlanSummary != "" {
+		line("Plan: "+bs.PlanSummary, th.Color.Ink2)
+	}
+	if bs.RemoteRoom != "" {
+		line("Remote Mining: "+bs.RemoteRoom, sty.Status.Info)
+	}
+	if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
+		line(fmt.Sprintf("Threat: Lvl %d (%d hostiles)", bs.ThreatLevel, bs.Hostiles), sty.Status.Danger)
+	}
+	line(raidSummary(bs), sty.Status.Warning)
+	return basic.Container{
+		Color:   th.Color.Canvas,
+		Padding: geom.All(theme.Space8),
+		Radius:  th.Radius.Control,
+		Border:  paint.Stroke{Width: 1, Color: th.Color.Hair},
+		Child: basic.Column{
+			Cross:    layout.CrossStretch,
+			Spacing:  2,
+			Children: rows,
+		},
+	}
+}
+func (c botBrainCard) header() core.Widget {
+	bs := c.summary
 	roomLabel := bs.HomeRoom
 	if roomLabel == "" {
 		roomLabel = "—"
 	}
 	header := fmt.Sprintf("%s  •  %s (RCL %d)", bs.Username, roomLabel, bs.RCL)
-	if bs.HomeRoom != "" && bs.HomeRoom != c.activeRoom && c.onRoom != nil {
-		targetRoom := bs.HomeRoom
-		rows = append(rows, basic.Row{
-			Cross:   layout.CrossCenter,
-			Spacing: theme.Space4,
-			Children: []core.Widget{
-				basic.Text{
-					Content: header,
-					Style:   th.Text.Caption.WithColor(th.Color.Ink),
-				},
-				control.Button{
-					Label:   "Go",
-					Size:    control.ButtonSmall,
-					OnPress: func() { c.onRoom(targetRoom) },
-				},
-			},
-		})
-	} else {
-		rows = append(rows, basic.Text{
-			Content: header,
-			Style:   th.Text.Caption.WithColor(th.Color.Ink),
-		})
+	title := basic.Text{Content: header, Style: c.th.Text.Caption.WithColor(c.th.Color.Ink)}
+	if bs.HomeRoom == "" || bs.HomeRoom == c.activeRoom || c.onRoom == nil {
+		return title
 	}
-
-	// Energy + Next Spawn decision
+	jump := control.Button{Label: "Go", Size: control.ButtonSmall, OnPress: func() { c.onRoom(bs.HomeRoom) }}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space4, Children: []core.Widget{title, jump}}
+}
+func economySummary(bs lua.BotSummary) string {
 	spawnLine := fmt.Sprintf("Energy: %d/%d", bs.EnergyAvail, bs.EnergyCap)
 	if bs.NextSpawn != "" {
 		spawnLine += "  •  " + bs.NextSpawn
 	}
-	rows = append(rows, basic.Text{
-		Content: spawnLine,
-		Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-	})
-
-	// Roles: current / desired
+	return spawnLine
+}
+func roleSummary(bs lua.BotSummary) string {
 	roleSet := make(map[string]struct{})
 	for r := range bs.RoleCounts {
 		roleSet[r] = struct{}{}
@@ -94,61 +104,22 @@ func (c botBrainCard) Build(core.BuildContext) core.Widget {
 			}
 		}
 		if len(roleParts) > 0 {
-			rows = append(rows, basic.Text{
-				Content: "Roles: " + strings.Join(roleParts, " • "),
-				Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-			})
+			return "Roles: " + strings.Join(roleParts, " • ")
 		}
 	}
-
-	if bs.PlanSummary != "" {
-		rows = append(rows, basic.Text{
-			Content: "Plan: " + bs.PlanSummary,
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-		})
-	}
-
-	if bs.RemoteRoom != "" {
-		rows = append(rows, basic.Text{
-			Content: "Remote Mining: " + bs.RemoteRoom,
-			Style:   th.Text.Caption.WithColor(sty.Status.Info),
-		})
-	}
-
-	if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
-		rows = append(rows, basic.Text{
-			Content: fmt.Sprintf("Threat: Lvl %d (%d hostiles)", bs.ThreatLevel, bs.Hostiles),
-			Style:   th.Text.Caption.WithColor(sty.Status.Danger),
-		})
-	}
-
-	if bs.RaidTarget != "" || len(bs.ScoutedRooms) > 0 {
-		var raidParts []string
-		if bs.RaidTarget != "" {
-			status := "planning"
-			if bs.RaidActive {
-				status = "ACTIVE"
-			}
-			raidParts = append(raidParts, fmt.Sprintf("Raid -> %s (%s)", bs.RaidTarget, status))
+	return ""
+}
+func raidSummary(bs lua.BotSummary) string {
+	var raidParts []string
+	if bs.RaidTarget != "" {
+		status := "planning"
+		if bs.RaidActive {
+			status = "ACTIVE"
 		}
-		if len(bs.ScoutedRooms) > 0 {
-			raidParts = append(raidParts, "Scouted: "+strings.Join(bs.ScoutedRooms, ", "))
-		}
-		rows = append(rows, basic.Text{
-			Content: strings.Join(raidParts, " • "),
-			Style:   th.Text.Caption.WithColor(sty.Status.Warning),
-		})
+		raidParts = append(raidParts, fmt.Sprintf("Raid -> %s (%s)", bs.RaidTarget, status))
 	}
-
-	return basic.Container{
-		Color:   th.Color.Canvas,
-		Padding: geom.All(theme.Space8),
-		Radius:  th.Radius.Control,
-		Border:  paint.Stroke{Width: 1, Color: th.Color.Hair},
-		Child: basic.Column{
-			Cross:    layout.CrossStretch,
-			Spacing:  2,
-			Children: rows,
-		},
+	if len(bs.ScoutedRooms) > 0 {
+		raidParts = append(raidParts, "Scouted: "+strings.Join(bs.ScoutedRooms, ", "))
 	}
+	return strings.Join(raidParts, " • ")
 }
