@@ -1,14 +1,14 @@
 package engine
 
 const (
-	ROAD_DECAY_AMOUNT        = 100
-	ROAD_DECAY_TIME          = 1000
-	CONTAINER_DECAY          = 5000
-	CONTAINER_DECAY_TIME     = 100
-	CONTAINER_DECAY_TIME_OWN = 500
-	RAMPART_DECAY_AMOUNT     = 300
-	RAMPART_DECAY_TIME       = 100
-	TOMBSTONE_DECAY_PER_PART = 5
+	RoadDecayAmount       = 100
+	RoadDecayTime         = 1000
+	ContainerDecay        = 5000
+	ContainerDecayTime    = 100
+	ContainerDecayTimeOwn = 500
+	RampartDecayAmount    = 300
+	RampartDecayTime      = 100
+	TombstoneDecayPerPart = 5
 )
 
 func spawnTombstone(w *World, room *Room, creep *Entity) {
@@ -18,14 +18,14 @@ func spawnTombstone(w *World, room *Room, creep *Entity) {
 			storeCopy[k] = v
 		}
 	}
-	decayTicks := int64(len(creep.Body) * TOMBSTONE_DECAY_PER_PART)
+	decayTicks := int64(len(creep.Body) * TombstoneDecayPerPart)
 	if decayTicks < 5 {
 		decayTicks = 5
 	}
 	id := w.nextEntityID("tomb")
 	room.Entities[id] = &Entity{
 		ID:        id,
-		Type:      TYPE_TOMBSTONE,
+		Type:      TypeTombstone,
 		Room:      room.Name,
 		X:         creep.X,
 		Y:         creep.Y,

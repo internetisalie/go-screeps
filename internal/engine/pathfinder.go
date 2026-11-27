@@ -126,9 +126,9 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 	var tileCost [RoomSize * RoomSize]uint8
 	for i := 0; i < RoomSize*RoomSize; i++ {
 		switch room.Terrain[i] {
-		case TERRAIN_MASK_WALL:
+		case TerrainMaskWall:
 			tileCost[i] = 255
-		case TERRAIN_MASK_SWAMP:
+		case TerrainMaskSwamp:
 			tileCost[i] = swampCost
 		default:
 			tileCost[i] = plainCost
@@ -141,13 +141,13 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 			continue
 		}
 		idx := e.Y*RoomSize + e.X
-		if e.Type == STRUCTURE_ROAD {
+		if e.Type == StructureRoad {
 			if !opts.IgnoreRoads && tileCost[idx] < 255 {
 				tileCost[idx] = 1
 			}
 			continue
 		}
-		if e.Type == TYPE_CREEP && opts.IgnoreCreeps {
+		if e.Type == TypeCreep && opts.IgnoreCreeps {
 			continue
 		}
 		if e.IsObstacle(opts.MoverUser) {
@@ -289,7 +289,7 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 			bestIdx = cur.idx
 		}
 
-		for d := TOP; d <= TOP_LEFT; d++ {
+		for d := Top; d <= TopLeft; d++ {
 			nx, ny := cx+DirDX[d], cy+DirDY[d]
 			if !InBounds(nx, ny) {
 				continue

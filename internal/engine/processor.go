@@ -61,15 +61,15 @@ func (w *World) Step() {
 	// 0. Safe Mode activations (take effect before combat on this tick) and queued construction sites.
 	for _, in := range safeModeIntents {
 		ctrl := w.getEntityLocked(in.ActorID)
-		if ctrl == nil || ctrl.Type != STRUCTURE_CONTROLLER || ctrl.User != in.UserID || ctrl.Level <= 0 {
+		if ctrl == nil || ctrl.Type != StructureController || ctrl.User != in.UserID || ctrl.Level <= 0 {
 			continue
 		}
 		if ctrl.SafeMode > w.GameTime || ctrl.SafeModeCooldown > w.GameTime || ctrl.SafeModeAvailable <= 0 {
 			continue
 		}
 		ctrl.SafeModeAvailable--
-		ctrl.SafeMode = w.GameTime + SAFE_MODE_DURATION
-		ctrl.SafeModeCooldown = w.GameTime + SAFE_MODE_COOLDOWN
+		ctrl.SafeMode = w.GameTime + SafeModeDuration
+		ctrl.SafeModeCooldown = w.GameTime + SafeModeCooldown
 		w.recordEventLocked(ctrl.Room, "rcl", fmt.Sprintf("%s activated Safe Mode!", w.userNameLocked(ctrl.User)))
 	}
 	for _, in := range siteIntents {
@@ -127,7 +127,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 	for _, k := range order {
 		in := dedup[k]
 		actor := w.getEntityLocked(in.ActorID)
-		if actor == nil || actor.Type != TYPE_CREEP || actor.Spawning || actor.Hits <= 0 {
+		if actor == nil || actor.Type != TypeCreep || actor.Spawning || actor.Hits <= 0 {
 			continue
 		}
 		room := w.Rooms[actor.Room]
@@ -141,7 +141,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 		case IntentPickup:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != TYPE_RESOURCE || target.Amount <= 0 {
+			if target == nil || target.Type != TypeResource || target.Amount <= 0 {
 				continue
 			}
 			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
@@ -156,7 +156,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 		case IntentDrop:
 			res := in.ResourceType
 			if res == "" {
-				res = RESOURCE_ENERGY
+				res = ResourceEnergy
 			}
 			amt := in.Amount
 			if amt <= 0 {
@@ -170,7 +170,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 		case IntentTransfer:
 			res := in.ResourceType
 			if res == "" {
-				res = RESOURCE_ENERGY
+				res = ResourceEnergy
 			}
 			target := room.Entities[in.TargetID]
 			if target == nil || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
@@ -188,7 +188,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			if taken > 0 {
 				target.AddStore(res, taken)
 				actor.SetAction("transfer", target.X, target.Y)
-				if target.Type == TYPE_CREEP {
+				if target.Type == TypeCreep {
 					target.SetAction("receive", actor.X, actor.Y)
 				}
 			}
@@ -196,10 +196,10 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 		case IntentWithdraw:
 			res := in.ResourceType
 			if res == "" {
-				res = RESOURCE_ENERGY
+				res = ResourceEnergy
 			}
 			target := room.Entities[in.TargetID]
-			if target == nil || (!target.IsStructure() && target.Type != TYPE_TOMBSTONE) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
+			if target == nil || (!target.IsStructure() && target.Type != TypeTombstone) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 				continue
 			}
 			amt := in.Amount
@@ -218,26 +218,26 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 		case IntentBuild:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != TYPE_CONSTRUCTION_SITE {
+			if target == nil || target.Type != TypeConstructionSite {
 				continue
 			}
 			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 				continue
 			}
-			work := actor.CountActiveParts(WORK)
-			energy := actor.UsedCapacity(RESOURCE_ENERGY)
+			work := actor.CountActiveParts(PartWork)
+			energy := actor.UsedCapacity(ResourceEnergy)
 			rem := target.ProgressTotal - target.Progress
 			if work == 0 || energy <= 0 || rem <= 0 {
 				continue
 			}
-			amt := work * BUILD_POWER
+			amt := work * BuildPower
 			if amt > energy {
 				amt = energy
 			}
 			if amt > rem {
 				amt = rem
 			}
-			actor.SubStore(RESOURCE_ENERGY, amt)
+			actor.SubStore(ResourceEnergy, amt)
 			target.Progress += amt
 			actor.SetAction("build", target.X, target.Y)
 			if target.Progress >= target.ProgressTotal {
@@ -252,26 +252,26 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 				continue
 			}
-			work := actor.CountActiveParts(WORK)
-			energy := actor.UsedCapacity(RESOURCE_ENERGY)
+			work := actor.CountActiveParts(PartWork)
+			energy := actor.UsedCapacity(ResourceEnergy)
 			if work == 0 || energy <= 0 {
 				continue
 			}
-			maxHits := work * REPAIR_POWER
+			maxHits := work * RepairPower
 			needed := target.HitsMax - target.Hits
 			if maxHits > needed {
 				maxHits = needed
 			}
-			energyNeeded := int(math.Ceil(float64(maxHits) * REPAIR_COST))
+			energyNeeded := int(math.Ceil(float64(maxHits) * RepairCost))
 			if energyNeeded > energy {
 				energyNeeded = energy
-				maxHits = int(float64(energyNeeded) / REPAIR_COST)
+				maxHits = int(float64(energyNeeded) / RepairCost)
 				if maxHits > needed {
 					maxHits = needed
 				}
 			}
 			if energyNeeded > 0 && maxHits > 0 {
-				actor.SubStore(RESOURCE_ENERGY, energyNeeded)
+				actor.SubStore(ResourceEnergy, energyNeeded)
 				target.Hits += maxHits
 				if target.Hits > target.HitsMax {
 					target.Hits = target.HitsMax
@@ -281,28 +281,28 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 		case IntentUpgradeController:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != STRUCTURE_CONTROLLER || target.User != actor.User || target.UpgradeBlocked > w.GameTime {
+			if target == nil || target.Type != StructureController || target.User != actor.User || target.UpgradeBlocked > w.GameTime {
 				continue
 			}
 			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 				continue
 			}
-			work := actor.CountActiveParts(WORK)
-			energy := actor.UsedCapacity(RESOURCE_ENERGY)
+			work := actor.CountActiveParts(PartWork)
+			energy := actor.UsedCapacity(ResourceEnergy)
 			if work == 0 || energy <= 0 {
 				continue
 			}
-			amt := work * UPGRADE_CONTROLLER_POWER
+			amt := work * UpgradeControllerPower
 			if amt > energy {
 				amt = energy
 			}
-			actor.SubStore(RESOURCE_ENERGY, amt)
+			actor.SubStore(ResourceEnergy, amt)
 			target.Progress += amt
 			if w.UserGCL == nil {
 				w.UserGCL = make(map[string]int)
 			}
 			w.UserGCL[actor.User] += amt
-			if dg, ok := CONTROLLER_DOWNGRADE[target.Level]; ok {
+			if dg, ok := ControllerDowngrade[target.Level]; ok {
 				target.DowngradeTime = w.GameTime + int64(dg)
 			}
 			actor.SetAction("upgradeController", target.X, target.Y)
@@ -310,13 +310,13 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 		case IntentClaimController:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != STRUCTURE_CONTROLLER || target.User != "" {
+			if target == nil || target.Type != StructureController || target.User != "" {
 				continue
 			}
 			if target.ReservationUser != "" && target.ReservationUser != actor.User && target.ReservationEndTime > w.GameTime {
 				continue
 			}
-			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 || actor.CountActiveParts(CLAIM) == 0 {
+			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 || actor.CountActiveParts(PartClaim) == 0 {
 				continue
 			}
 			gclLevel, _, _ := w.UserGCLInfoLocked(actor.User)
@@ -326,8 +326,8 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			target.User = actor.User
 			target.Level = 1
 			target.Progress = 0
-			target.ProgressTotal = CONTROLLER_LEVELS[1]
-			target.DowngradeTime = w.GameTime + int64(CONTROLLER_DOWNGRADE[1])
+			target.ProgressTotal = ControllerLevels[1]
+			target.DowngradeTime = w.GameTime + int64(ControllerDowngrade[1])
 			target.SafeModeAvailable = 1
 			target.ReservationUser = ""
 			target.ReservationEndTime = 0
@@ -337,13 +337,13 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 		case IntentReserveController:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != STRUCTURE_CONTROLLER || target.User != "" {
+			if target == nil || target.Type != StructureController || target.User != "" {
 				continue
 			}
 			if target.ReservationUser != "" && target.ReservationUser != actor.User && target.ReservationEndTime > w.GameTime {
 				continue
 			}
-			parts := actor.CountActiveParts(CLAIM)
+			parts := actor.CountActiveParts(PartClaim)
 			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 || parts == 0 {
 				continue
 			}
@@ -351,8 +351,8 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 				target.ReservationUser = actor.User
 				target.ReservationEndTime = w.GameTime
 			}
-			target.ReservationEndTime += int64(parts * CONTROLLER_RESERVE)
-			maxEnd := w.GameTime + CONTROLLER_RESERVE_MAX
+			target.ReservationEndTime += int64(parts * ControllerReserve)
+			maxEnd := w.GameTime + ControllerReserveMax
 			if target.ReservationEndTime > maxEnd {
 				target.ReservationEndTime = maxEnd
 			}
@@ -361,10 +361,10 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 		case IntentAttackController:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != STRUCTURE_CONTROLLER {
+			if target == nil || target.Type != StructureController {
 				continue
 			}
-			parts := actor.CountActiveParts(CLAIM)
+			parts := actor.CountActiveParts(PartClaim)
 			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 || parts == 0 {
 				continue
 			}
@@ -372,10 +372,10 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 				continue
 			}
 			if target.User != "" {
-				target.DowngradeTime -= int64(parts * CONTROLLER_CLAIM_DOWNGRADE)
-				target.UpgradeBlocked = w.GameTime + CONTROLLER_ATTACK_BLOCKED_UPGRADE
+				target.DowngradeTime -= int64(parts * ControllerClaimDowngrade)
+				target.UpgradeBlocked = w.GameTime + ControllerAttackBlockedUpgrade
 			} else if target.ReservationUser != "" && target.ReservationEndTime > w.GameTime {
-				target.ReservationEndTime -= int64(parts * CONTROLLER_RESERVE)
+				target.ReservationEndTime -= int64(parts * ControllerReserve)
 				if target.ReservationEndTime <= w.GameTime {
 					target.ReservationUser = ""
 					target.ReservationEndTime = 0
@@ -392,7 +392,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 				continue
 			}
-			work := actor.CountActiveParts(WORK)
+			work := actor.CountActiveParts(PartWork)
 			if work == 0 {
 				continue
 			}
@@ -400,55 +400,55 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			if effective == nil {
 				continue
 			}
-			dmg := work * DISMANTLE_POWER
+			dmg := work * DismantlePower
 			if dmg > effective.Hits {
 				dmg = effective.Hits
 			}
 			deltas.addDamage(effective, dmg)
-			gained := int(float64(dmg) * DISMANTLE_COST)
+			gained := int(float64(dmg) * DismantleCost)
 			if gained > 0 {
-				stored := actor.AddStore(RESOURCE_ENERGY, gained)
+				stored := actor.AddStore(ResourceEnergy, gained)
 				if overflow := gained - stored; overflow > 0 {
-					dropResource(w, room, actor.X, actor.Y, RESOURCE_ENERGY, overflow)
+					dropResource(w, room, actor.X, actor.Y, ResourceEnergy, overflow)
 				}
 			}
 			actor.SetAction("dismantle", target.X, target.Y)
 
 		case IntentAttack:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TYPE_CREEP && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
+			if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 				continue
 			}
-			parts := actor.CountActiveParts(ATTACK)
+			parts := actor.CountActiveParts(PartAttack)
 			if parts == 0 {
 				continue
 			}
 			if effective := resolveCombatTarget(w, room, actor.User, target); effective != nil {
-				deltas.addDamage(effective, parts*ATTACK_POWER)
+				deltas.addDamage(effective, parts*AttackPower)
 			}
 			actor.SetAction("attack", target.X, target.Y)
 
 		case IntentRangedAttack:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TYPE_CREEP && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
+			if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 				continue
 			}
-			parts := actor.CountActiveParts(RANGED_ATTACK)
+			parts := actor.CountActiveParts(PartRangedAttack)
 			if parts == 0 {
 				continue
 			}
 			if effective := resolveCombatTarget(w, room, actor.User, target); effective != nil {
-				deltas.addDamage(effective, parts*RANGED_ATTACK_POWER)
+				deltas.addDamage(effective, parts*RangedAttackPower)
 			}
 			actor.SetAction("rangedAttack", target.X, target.Y)
 
 		case IntentRangedMassAttack:
-			parts := actor.CountActiveParts(RANGED_ATTACK)
+			parts := actor.CountActiveParts(PartRangedAttack)
 			if parts == 0 {
 				continue
 			}
 			for _, target := range room.Entities {
-				if target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TYPE_CREEP && target.Spawning) {
+				if target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
 					continue
 				}
 				if target.User == "" || target.User == actor.User {
@@ -467,26 +467,26 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 
 		case IntentHeal:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != TYPE_CREEP || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
+			if target == nil || target.Type != TypeCreep || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 				continue
 			}
-			parts := actor.CountActiveParts(HEAL)
+			parts := actor.CountActiveParts(PartHeal)
 			if parts == 0 {
 				continue
 			}
-			deltas.addHeal(target, parts*HEAL_POWER)
+			deltas.addHeal(target, parts*HealPower)
 			actor.SetAction("heal", target.X, target.Y)
 
 		case IntentRangedHeal:
 			target := room.Entities[in.TargetID]
-			if target == nil || target.Type != TYPE_CREEP || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
+			if target == nil || target.Type != TypeCreep || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 				continue
 			}
-			parts := actor.CountActiveParts(HEAL)
+			parts := actor.CountActiveParts(PartHeal)
 			if parts == 0 {
 				continue
 			}
-			deltas.addHeal(target, parts*RANGED_HEAL_POWER)
+			deltas.addHeal(target, parts*RangedHealPower)
 			actor.SetAction("rangedHeal", target.X, target.Y)
 
 		case IntentSay:
@@ -510,8 +510,8 @@ func processRoomPassives(w *World, roomNames []string) {
 		// Track total spawn+extension energy per user for Screeps passive spawn regen (< 300).
 		userEnergy := make(map[string]int)
 		for _, id := range ids {
-			if e, ok := room.Entities[id]; ok && (e.Type == STRUCTURE_SPAWN || e.Type == STRUCTURE_EXTENSION) {
-				userEnergy[e.User] += e.UsedCapacity(RESOURCE_ENERGY)
+			if e, ok := room.Entities[id]; ok && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+				userEnergy[e.User] += e.UsedCapacity(ResourceEnergy)
 			}
 		}
 
@@ -522,20 +522,20 @@ func processRoomPassives(w *World, roomNames []string) {
 			}
 
 			switch e.Type {
-			case STRUCTURE_SPAWN:
-				if e.SpawningInfo == nil && userEnergy[e.User] < SPAWN_ENERGY_CAPACITY && e.UsedCapacity(RESOURCE_ENERGY) < SPAWN_ENERGY_CAPACITY {
-					if added := e.AddStore(RESOURCE_ENERGY, 1); added > 0 {
+			case StructureSpawn:
+				if e.SpawningInfo == nil && userEnergy[e.User] < SpawnEnergyCapacity && e.UsedCapacity(ResourceEnergy) < SpawnEnergyCapacity {
+					if added := e.AddStore(ResourceEnergy, 1); added > 0 {
 						userEnergy[e.User] += added
 					}
 				}
 
-			case TYPE_SOURCE:
+			case TypeSource:
 				if e.NextRegenerationTime > 0 && w.GameTime >= e.NextRegenerationTime {
 					e.Energy = e.EnergyCapacity
 					e.NextRegenerationTime = 0
 				}
 
-			case STRUCTURE_CONTROLLER:
+			case StructureController:
 				if e.User == "" && e.ReservationUser != "" && w.GameTime >= e.ReservationEndTime {
 					e.ReservationUser = ""
 					e.ReservationEndTime = 0
@@ -558,43 +558,43 @@ func processRoomPassives(w *World, roomNames []string) {
 						} else {
 							w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level))
 							e.Progress = 0
-							e.ProgressTotal = CONTROLLER_LEVELS[e.Level]
-							e.DowngradeTime = w.GameTime + int64(CONTROLLER_DOWNGRADE[e.Level])
+							e.ProgressTotal = ControllerLevels[e.Level]
+							e.DowngradeTime = w.GameTime + int64(ControllerDowngrade[e.Level])
 						}
 						updateExtensionCapacities(room, ownerID, e.Level)
 					}
 				}
 
-			case STRUCTURE_ROAD:
+			case StructureRoad:
 				if e.NextDecayTime == 0 {
-					e.NextDecayTime = w.GameTime + ROAD_DECAY_TIME
+					e.NextDecayTime = w.GameTime + RoadDecayTime
 				} else if w.GameTime >= e.NextDecayTime {
-					e.Hits -= ROAD_DECAY_AMOUNT
-					e.NextDecayTime = w.GameTime + ROAD_DECAY_TIME
+					e.Hits -= RoadDecayAmount
+					e.NextDecayTime = w.GameTime + RoadDecayTime
 				}
 
-			case STRUCTURE_CONTAINER:
-				period := int64(CONTAINER_DECAY_TIME)
+			case StructureContainer:
+				period := int64(ContainerDecayTime)
 				if roomOwned {
-					period = int64(CONTAINER_DECAY_TIME_OWN)
+					period = int64(ContainerDecayTimeOwn)
 				}
 				if e.NextDecayTime == 0 {
 					e.NextDecayTime = w.GameTime + period
 				} else if w.GameTime >= e.NextDecayTime {
-					e.Hits -= CONTAINER_DECAY
+					e.Hits -= ContainerDecay
 					e.NextDecayTime = w.GameTime + period
 				}
 
-			case STRUCTURE_RAMPART:
+			case StructureRampart:
 				if e.NextDecayTime == 0 {
-					e.NextDecayTime = w.GameTime + RAMPART_DECAY_TIME
+					e.NextDecayTime = w.GameTime + RampartDecayTime
 				} else if w.GameTime >= e.NextDecayTime {
-					e.Hits -= RAMPART_DECAY_AMOUNT
-					e.NextDecayTime = w.GameTime + RAMPART_DECAY_TIME
+					e.Hits -= RampartDecayAmount
+					e.NextDecayTime = w.GameTime + RampartDecayTime
 				}
 
-			case TYPE_RESOURCE:
-				decay := int(math.Ceil(float64(e.Amount) / float64(ENERGY_DECAY)))
+			case TypeResource:
+				decay := int(math.Ceil(float64(e.Amount) / float64(EnergyDecay)))
 				if decay < 1 {
 					decay = 1
 				}
@@ -603,7 +603,7 @@ func processRoomPassives(w *World, roomNames []string) {
 					delete(room.Entities, id)
 				}
 
-			case TYPE_TOMBSTONE:
+			case TypeTombstone:
 				if e.DecayTime > 0 && w.GameTime >= e.DecayTime {
 					for res, amt := range e.Store {
 						if amt > 0 {
@@ -613,7 +613,7 @@ func processRoomPassives(w *World, roomNames []string) {
 					delete(room.Entities, id)
 				}
 
-			case TYPE_CREEP:
+			case TypeCreep:
 				if !e.Spawning && (e.Hits <= 0 || (e.AgeTime > 0 && w.GameTime >= e.AgeTime)) {
 					if e.Hits <= 0 {
 						w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(e.User), e.Name))
@@ -625,12 +625,12 @@ func processRoomPassives(w *World, roomNames []string) {
 
 			// Remove destroyed structures.
 			if e.IsStructure() && e.HitsMax > 0 && e.Hits <= 0 {
-				if e.Type == STRUCTURE_SPAWN && e.SpawningInfo != nil {
+				if e.Type == StructureSpawn && e.SpawningInfo != nil {
 					// Remove orphaned in-progress spawning creep so its name is not permanently leaked.
 					delete(room.Entities, e.SpawningInfo.CreepID)
 					e.SpawningInfo = nil
 				}
-				if e.Type == STRUCTURE_SPAWN || e.Type == STRUCTURE_TOWER || e.Type == STRUCTURE_STORAGE || e.Type == STRUCTURE_EXTENSION {
+				if e.Type == StructureSpawn || e.Type == StructureTower || e.Type == StructureStorage || e.Type == StructureExtension {
 					label := e.Type
 					if e.Name != "" {
 						label = e.Name

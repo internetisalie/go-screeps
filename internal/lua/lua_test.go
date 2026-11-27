@@ -463,13 +463,13 @@ func TestStarterBotSoak600Ticks(t *testing.T) {
 		sites := 0
 		for _, obj := range snap.Objects {
 			switch obj.Type {
-			case engine.TYPE_CREEP:
+			case engine.TypeCreep:
 				creeps++
-			case engine.TYPE_SOURCE:
-				if obj.Energy < engine.SOURCE_ENERGY_CAPACITY {
+			case engine.TypeSource:
+				if obj.Energy < engine.SourceEnergyCapacity {
 					harvested = true
 				}
-			case engine.TYPE_CONSTRUCTION_SITE:
+			case engine.TypeConstructionSite:
 				sites++
 			}
 		}
@@ -493,7 +493,7 @@ func TestStarterBotSoak600Ticks(t *testing.T) {
 		ctrlProgress = ctrl.Progress
 	}
 	for _, e := range room.Entities {
-		if e.IsStructure() && e.Type != engine.STRUCTURE_SPAWN && e.Type != engine.STRUCTURE_CONTROLLER {
+		if e.IsStructure() && e.Type != engine.StructureSpawn && e.Type != engine.StructureController {
 			builtStructures++
 		}
 	}
@@ -576,15 +576,15 @@ func TestMigrateDBJSONW9N7(t *testing.T) {
 	creeps := 0
 	for _, obj := range snap.Objects {
 		switch obj.Type {
-		case engine.STRUCTURE_SPAWN:
+		case engine.StructureSpawn:
 			if obj.Name == "Spawn1" && obj.User == ownerID {
 				hasSpawn1 = true
 			}
-		case engine.STRUCTURE_EXTENSION:
+		case engine.StructureExtension:
 			if obj.User == ownerID {
 				extensions++
 			}
-		case engine.TYPE_CREEP:
+		case engine.TypeCreep:
 			if obj.User == ownerID {
 				creeps++
 			}
@@ -704,7 +704,7 @@ return { loop = loop }
 	w.Step()
 	// Verify DryTest was NOT spawned.
 	for _, e := range w.Rooms["W1N1"].Entities {
-		if e.Type == engine.TYPE_CREEP && e.Name == "DryTest" {
+		if e.Type == engine.TypeCreep && e.Name == "DryTest" {
 			t.Fatalf("dryRun unexpectedly spawned DryTest")
 		}
 	}

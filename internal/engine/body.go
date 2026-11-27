@@ -2,31 +2,31 @@ package engine
 
 // Body part constants.
 const (
-	MOVE          = "move"
-	WORK          = "work"
-	CARRY         = "carry"
-	ATTACK        = "attack"
-	RANGED_ATTACK = "ranged_attack"
-	TOUGH         = "tough"
-	HEAL          = "heal"
-	CLAIM         = "claim"
+	PartMove         = "move"
+	PartWork         = "work"
+	PartCarry        = "carry"
+	PartAttack       = "attack"
+	PartRangedAttack = "ranged_attack"
+	PartTough        = "tough"
+	PartHeal         = "heal"
+	PartClaim        = "claim"
 )
 
-// BODYPART_COST maps each body part type to its energy cost.
-var BODYPART_COST = map[string]int{
-	MOVE:          50,
-	WORK:          100,
-	CARRY:         50,
-	ATTACK:        80,
-	RANGED_ATTACK: 150,
-	TOUGH:         10,
-	HEAL:          250,
-	CLAIM:         600,
+// BodyPartCost maps each body part type to its energy cost.
+var BodyPartCost = map[string]int{
+	PartMove:         50,
+	PartWork:         100,
+	PartCarry:        50,
+	PartAttack:       80,
+	PartRangedAttack: 150,
+	PartTough:        10,
+	PartHeal:         250,
+	PartClaim:        600,
 }
 
 const (
-	MAX_CREEP_SIZE = 50
-	CARRY_CAPACITY = 50
+	MaxCreepSize  = 50
+	CarryCapacity = 50
 )
 
 // BodyPart represents a single body part of a creep.
@@ -49,12 +49,12 @@ func (e *Entity) CountActiveParts(partType string) int {
 
 // BodyCost returns the total energy cost of a creep body, or -1 if invalid.
 func BodyCost(body []string) int {
-	if len(body) == 0 || len(body) > MAX_CREEP_SIZE {
+	if len(body) == 0 || len(body) > MaxCreepSize {
 		return -1
 	}
 	total := 0
 	for _, p := range body {
-		c, ok := BODYPART_COST[p]
+		c, ok := BodyPartCost[p]
 		if !ok {
 			return -1
 		}

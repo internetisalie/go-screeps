@@ -9,27 +9,27 @@ func TestSpawningWithExtensions(t *testing.T) {
 
 	// Add 2 extensions with 50 energy each (total available = 300 + 100 = 400).
 	ext1 := &Entity{
-		ID: "ext_1", Type: STRUCTURE_EXTENSION, Room: room.Name, X: spawn.X + 2, Y: spawn.Y,
+		ID: "ext_1", Type: StructureExtension, Room: room.Name, X: spawn.X + 2, Y: spawn.Y,
 		User: user, Hits: 1000, HitsMax: 1000, Energy: 50,
-		Store:                 map[string]int{RESOURCE_ENERGY: 50},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: 50},
+		Store:                 map[string]int{ResourceEnergy: 50},
+		StoreCapacityResource: map[string]int{ResourceEnergy: 50},
 	}
 	ext2 := &Entity{
-		ID: "ext_2", Type: STRUCTURE_EXTENSION, Room: room.Name, X: spawn.X + 3, Y: spawn.Y,
+		ID: "ext_2", Type: StructureExtension, Room: room.Name, X: spawn.X + 3, Y: spawn.Y,
 		User: user, Hits: 1000, HitsMax: 1000, Energy: 50,
-		Store:                 map[string]int{RESOURCE_ENERGY: 50},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: 50},
+		Store:                 map[string]int{ResourceEnergy: 50},
+		StoreCapacityResource: map[string]int{ResourceEnergy: 50},
 	}
 	room.Entities[ext1.ID] = ext1
 	room.Entities[ext2.ID] = ext2
 
-	// Body costing 350 energy: 2xWORK (200) + 2xCARRY (100) + 1xMOVE (50) = 350.
-	body := []string{WORK, WORK, CARRY, CARRY, MOVE}
+	// Body costing 350 energy: 2xPartWork (200) + 2xPartCarry (100) + 1xPartMove (50) = 350.
+	body := []string{PartWork, PartWork, PartCarry, PartCarry, PartMove}
 	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Harvester1", Body: body}); code != OK {
 		t.Fatalf("spawnCreep failed: %d", code)
 	}
 	// Duplicate / busy checks.
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Harvester2", Body: []string{MOVE}}); code != ERR_BUSY {
+	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Harvester2", Body: []string{PartMove}}); code != ErrBusy {
 		t.Fatalf("expected ERR_BUSY, got %d", code)
 	}
 
@@ -37,9 +37,9 @@ func TestSpawningWithExtensions(t *testing.T) {
 	if spawn.SpawningInfo == nil {
 		t.Fatal("expected spawn.SpawningInfo to be set")
 	}
-	if spawn.UsedCapacity(RESOURCE_ENERGY) != 0 || ext1.UsedCapacity(RESOURCE_ENERGY) != 0 || ext2.UsedCapacity(RESOURCE_ENERGY) != 50 {
+	if spawn.UsedCapacity(ResourceEnergy) != 0 || ext1.UsedCapacity(ResourceEnergy) != 0 || ext2.UsedCapacity(ResourceEnergy) != 50 {
 		t.Fatalf("unexpected energy after spawn deduction: spawn=%d ext1=%d ext2=%d",
-			spawn.UsedCapacity(RESOURCE_ENERGY), ext1.UsedCapacity(RESOURCE_ENERGY), ext2.UsedCapacity(RESOURCE_ENERGY))
+			spawn.UsedCapacity(ResourceEnergy), ext1.UsedCapacity(ResourceEnergy), ext2.UsedCapacity(ResourceEnergy))
 	}
 
 	// Verify spawning creep has Raw["spawning"] == true and spawn has Spawning map in Snapshot.
@@ -51,7 +51,7 @@ func TestSpawningWithExtensions(t *testing.T) {
 				foundSpawnMap = true
 			}
 		}
-		if obj.Type == TYPE_CREEP && obj.Name == "Harvester1" {
+		if obj.Type == TypeCreep && obj.Name == "Harvester1" {
 			if b, ok := obj.Raw["spawning"].(bool); ok && b {
 				foundSpawningCreep = true
 			}
@@ -62,7 +62,7 @@ func TestSpawningWithExtensions(t *testing.T) {
 	}
 
 	// Advance 5*3 = 15 ticks for spawn completion.
-	for i := 0; i < len(body)*CREEP_SPAWN_TIME; i++ {
+	for i := 0; i < len(body)*CreepSpawnTime; i++ {
 		w.Step()
 	}
 	if spawn.SpawningInfo != nil {
@@ -71,7 +71,7 @@ func TestSpawningWithExtensions(t *testing.T) {
 
 	var creep *Entity
 	for _, e := range room.Entities {
-		if e.Type == TYPE_CREEP && e.Name == "Harvester1" {
+		if e.Type == TypeCreep && e.Name == "Harvester1" {
 			creep = e
 			break
 		}
@@ -82,7 +82,7 @@ func TestSpawningWithExtensions(t *testing.T) {
 	if ChebyshevDist(spawn.X, spawn.Y, creep.X, creep.Y) != 1 {
 		t.Fatalf("expected creep adjacent to spawn, got (%d,%d) vs (%d,%d)", creep.X, creep.Y, spawn.X, spawn.Y)
 	}
-	if creep.AgeTime != w.GameTime+CREEP_LIFE_TIME {
-		t.Fatalf("expected AgeTime %d, got %d", w.GameTime+CREEP_LIFE_TIME, creep.AgeTime)
+	if creep.AgeTime != w.GameTime+CreepLifeTime {
+		t.Fatalf("expected AgeTime %d, got %d", w.GameTime+CreepLifeTime, creep.AgeTime)
 	}
 }

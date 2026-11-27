@@ -3,16 +3,16 @@ package engine
 import "math"
 
 const (
-	LINK_CAPACITY   = 800
-	LINK_COOLDOWN   = 1
-	LINK_LOSS_RATIO = 0.03
+	LinkCapacity  = 800
+	LinkCooldown  = 1
+	LinkLossRatio = 0.03
 )
 
 func processLinks(w *World, roomNames []string, intents []Intent) {
 	transferred := make(map[string]bool)
 	for _, in := range intents {
 		link := w.getEntityLocked(in.ActorID)
-		if link == nil || link.Type != STRUCTURE_LINK || link.Cooldown > 0 || link.Hits <= 0 {
+		if link == nil || link.Type != StructureLink || link.Cooldown > 0 || link.Hits <= 0 {
 			continue
 		}
 		room := w.Rooms[link.Room]
@@ -20,26 +20,26 @@ func processLinks(w *World, roomNames []string, intents []Intent) {
 			continue
 		}
 		target := room.Entities[in.TargetID]
-		if target == nil || target.Type != STRUCTURE_LINK || target.User != link.User || target.ID == link.ID {
+		if target == nil || target.Type != StructureLink || target.User != link.User || target.ID == link.ID {
 			continue
 		}
 		amt := in.Amount
 		if amt <= 0 {
-			amt = link.UsedCapacity(RESOURCE_ENERGY)
+			amt = link.UsedCapacity(ResourceEnergy)
 		}
-		if free := target.FreeCapacity(RESOURCE_ENERGY); amt > free {
+		if free := target.FreeCapacity(ResourceEnergy); amt > free {
 			amt = free
 		}
-		sent := link.SubStore(RESOURCE_ENERGY, amt)
+		sent := link.SubStore(ResourceEnergy, amt)
 		if sent <= 0 {
 			continue
 		}
-		loss := int(math.Ceil(float64(sent) * LINK_LOSS_RATIO))
+		loss := int(math.Ceil(float64(sent) * LinkLossRatio))
 		received := sent - loss
 		if received > 0 {
-			target.AddStore(RESOURCE_ENERGY, received)
+			target.AddStore(ResourceEnergy, received)
 		}
-		link.Cooldown = ChebyshevDist(link.X, link.Y, target.X, target.Y) * LINK_COOLDOWN
+		link.Cooldown = ChebyshevDist(link.X, link.Y, target.X, target.Y) * LinkCooldown
 		transferred[link.ID] = true
 	}
 
@@ -47,7 +47,7 @@ func processLinks(w *World, roomNames []string, intents []Intent) {
 	for _, rName := range roomNames {
 		room := w.Rooms[rName]
 		for _, e := range room.Entities {
-			if e.Type == STRUCTURE_LINK && e.Cooldown > 0 && !transferred[e.ID] {
+			if e.Type == StructureLink && e.Cooldown > 0 && !transferred[e.ID] {
 				e.Cooldown--
 			}
 		}

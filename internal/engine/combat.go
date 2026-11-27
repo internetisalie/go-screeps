@@ -1,13 +1,13 @@
 package engine
 
 const (
-	ATTACK_POWER        = 30
-	RANGED_ATTACK_POWER = 10
-	HEAL_POWER          = 12
-	RANGED_HEAL_POWER   = 4
+	AttackPower       = 30
+	RangedAttackPower = 10
+	HealPower         = 12
+	RangedHealPower   = 4
 )
 
-// RangedMassAttackPower maps Chebyshev distance (1..3) to AoE damage per RANGED_ATTACK part.
+// RangedMassAttackPower maps Chebyshev distance (1..3) to AoE damage per PartRangedAttack part.
 var RangedMassAttackPower = map[int]int{
 	1: 10,
 	2: 4,
@@ -68,9 +68,9 @@ func resolveCombatTarget(w *World, room *Room, attackerUser string, target *Enti
 	if ctrl := room.FindController(); ctrl != nil && ctrl.SafeMode > w.GameTime && ctrl.User != "" && attackerUser != ctrl.User && target.User == ctrl.User {
 		return nil
 	}
-	if target.Type != STRUCTURE_RAMPART && target.User != "" && target.User != attackerUser {
+	if target.Type != StructureRampart && target.User != "" && target.User != attackerUser {
 		for _, e := range room.Entities {
-			if e.Type == STRUCTURE_RAMPART && e.X == target.X && e.Y == target.Y && e.User == target.User && e.Hits > 0 {
+			if e.Type == StructureRampart && e.X == target.X && e.Y == target.Y && e.User == target.User && e.Hits > 0 {
 				return e
 			}
 		}
@@ -87,7 +87,7 @@ func (e *Entity) TakeDamage(amount int) {
 	if e.Hits < 0 {
 		e.Hits = 0
 	}
-	if e.Type == TYPE_CREEP && len(e.Body) > 0 {
+	if e.Type == TypeCreep && len(e.Body) > 0 {
 		rem := amount
 		for i := range e.Body {
 			if rem <= 0 {
@@ -114,7 +114,7 @@ func (e *Entity) HealDamage(amount int) {
 	if e.Hits > e.HitsMax {
 		e.Hits = e.HitsMax
 	}
-	if e.Type == TYPE_CREEP && len(e.Body) > 0 {
+	if e.Type == TypeCreep && len(e.Body) > 0 {
 		rem := amount
 		for i := len(e.Body) - 1; i >= 0 && rem > 0; i-- {
 			missing := 100 - e.Body[i].Hits

@@ -25,7 +25,7 @@ func addTestCreep(w *World, room *Room, user, name string, x, y int, bodyParts [
 	carry := 0
 	for i, pt := range bodyParts {
 		body[i] = BodyPart{Type: pt, Hits: 100}
-		if pt == CARRY {
+		if pt == PartCarry {
 			carry++
 		}
 	}
@@ -34,7 +34,7 @@ func addTestCreep(w *World, room *Room, user, name string, x, y int, bodyParts [
 	id := w.nextEntityID("creep")
 	c := &Entity{
 		ID:            id,
-		Type:          TYPE_CREEP,
+		Type:          TypeCreep,
 		Room:          room.Name,
 		X:             x,
 		Y:             y,
@@ -44,8 +44,8 @@ func addTestCreep(w *World, room *Room, user, name string, x, y int, bodyParts [
 		HitsMax:       len(body) * 100,
 		Body:          body,
 		Store:         make(map[string]int),
-		StoreCapacity: carry * CARRY_CAPACITY,
-		AgeTime:       w.GameTime + CREEP_LIFE_TIME,
+		StoreCapacity: carry * CarryCapacity,
+		AgeTime:       w.GameTime + CreepLifeTime,
 	}
 	room.Entities[id] = c
 	return c
@@ -64,11 +64,11 @@ func TestGenerateRoomAndSpawnBot(t *testing.T) {
 	sources, minerals, controllers := 0, 0, 0
 	for _, e := range room.Entities {
 		switch e.Type {
-		case TYPE_SOURCE:
+		case TypeSource:
 			sources++
-		case TYPE_MINERAL:
+		case TypeMineral:
 			minerals++
-		case STRUCTURE_CONTROLLER:
+		case StructureController:
 			controllers++
 		}
 	}
@@ -80,7 +80,7 @@ func TestGenerateRoomAndSpawnBot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SpawnBot failed: %v", err)
 	}
-	if spawn.Name != "Spawn1" || spawn.UsedCapacity(RESOURCE_ENERGY) != SPAWN_ENERGY_START {
+	if spawn.Name != "Spawn1" || spawn.UsedCapacity(ResourceEnergy) != SpawnEnergyStart {
 		t.Fatalf("unexpected spawn state: %+v", spawn)
 	}
 	ctrl := room.FindController()
@@ -130,7 +130,7 @@ func TestLoadFromDBJSON(t *testing.T) {
 	if room == nil {
 		t.Fatal("room W9N7 not loaded")
 	}
-	if room.TerrainAt(0, 0) != TERRAIN_MASK_WALL || room.TerrainAt(0, 2) != TERRAIN_MASK_SWAMP {
+	if room.TerrainAt(0, 0) != TerrainMaskWall || room.TerrainAt(0, 2) != TerrainMaskSwamp {
 		t.Fatalf("unexpected terrain values: (0,0)=%d (0,2)=%d", room.TerrainAt(0, 0), room.TerrainAt(0, 2))
 	}
 	if len(room.Entities) != 3 {
@@ -152,11 +152,11 @@ func TestPathfinderAndCostMatrix(t *testing.T) {
 
 	// Place a vertical wall at x=10 from y=5..15.
 	for y := 5; y <= 15; y++ {
-		room.Terrain[y*RoomSize+10] = TERRAIN_MASK_WALL
+		room.Terrain[y*RoomSize+10] = TerrainMaskWall
 	}
 	// Place a swamp strip at y=4, x=10 and a road at y=16, x=10.
-	room.Terrain[4*RoomSize+10] = TERRAIN_MASK_SWAMP
-	room.Entities["road1"] = &Entity{ID: "road1", Type: STRUCTURE_ROAD, Room: "W0N0", X: 10, Y: 16}
+	room.Terrain[4*RoomSize+10] = TerrainMaskSwamp
+	room.Entities["road1"] = &Entity{ID: "road1", Type: StructureRoad, Room: "W0N0", X: 10, Y: 16}
 
 	res := SearchPath(room, 8, 10, []Goal{{X: 12, Y: 10, Range: 0}}, PathOpts{})
 	if res.Incomplete || len(res.Path) == 0 {
@@ -167,7 +167,7 @@ func TestPathfinderAndCostMatrix(t *testing.T) {
 		t.Fatalf("path ended at (%d,%d), want (12,10)", last.X, last.Y)
 	}
 	for _, st := range res.Path {
-		if room.TerrainAt(st.X, st.Y) == TERRAIN_MASK_WALL {
+		if room.TerrainAt(st.X, st.Y) == TerrainMaskWall {
 			t.Fatalf("path stepped on wall at (%d,%d)", st.X, st.Y)
 		}
 	}
@@ -206,8 +206,8 @@ func TestPathfinderAndCostMatrix(t *testing.T) {
 
 	// Test FindDirection.
 	dir := FindDirection(room, 5, 5, 8, 5, true)
-	if dir != RIGHT {
-		t.Fatalf("expected RIGHT (%d), got %d", RIGHT, dir)
+	if dir != Right {
+		t.Fatalf("expected RIGHT (%d), got %d", Right, dir)
 	}
 	if FindDirection(room, 5, 5, 5, 5, true) != 0 {
 		t.Fatal("expected 0 when already at target")
@@ -223,28 +223,28 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 
 	// Place tower at (20,20) with 1000 energy.
 	tower := &Entity{
-		ID: "tower1", Type: STRUCTURE_TOWER, Room: "W2N2", X: 20, Y: 20,
+		ID: "tower1", Type: StructureTower, Room: "W2N2", X: 20, Y: 20,
 		User: alice, Hits: 3000, HitsMax: 3000, Energy: 1000,
-		Store:                 map[string]int{RESOURCE_ENERGY: 1000},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: TOWER_CAPACITY},
+		Store:                 map[string]int{ResourceEnergy: 1000},
+		StoreCapacityResource: map[string]int{ResourceEnergy: TowerCapacity},
 	}
 	room.Entities[tower.ID] = tower
 
 	// Hostile creep at optimal range (23,20) dist=3 -> 600 damage!
-	enemy := addTestCreep(w, room, invader, "Inv1", 23, 20, []string{TOUGH, TOUGH, TOUGH, TOUGH, TOUGH, TOUGH, ATTACK, MOVE})
+	enemy := addTestCreep(w, room, invader, "Inv1", 23, 20, []string{PartTough, PartTough, PartTough, PartTough, PartTough, PartTough, PartAttack, PartMove})
 	if code := w.QueueIntent(alice, Intent{Type: IntentTowerAttack, ActorID: tower.ID, TargetID: enemy.ID}); code != OK {
 		t.Fatalf("tower attack failed: %d", code)
 	}
 	w.Step()
-	if enemy.Hits != 200 || tower.UsedCapacity(RESOURCE_ENERGY) != 990 {
-		t.Fatalf("expected enemy 200 hits and tower 990 energy, got hits=%d energy=%d", enemy.Hits, tower.UsedCapacity(RESOURCE_ENERGY))
+	if enemy.Hits != 200 || tower.UsedCapacity(ResourceEnergy) != 990 {
+		t.Fatalf("expected enemy 200 hits and tower 990 energy, got hits=%d energy=%d", enemy.Hits, tower.UsedCapacity(ResourceEnergy))
 	}
 	if _, ok := tower.ActionLog["attack"]; !ok {
 		t.Fatal("expected tower attack actionLog")
 	}
 
 	// Friendly creep at far range (40,20) dist=20 -> 25% of 400 = 100 heal!
-	ally := addTestCreep(w, room, alice, "Ally1", 40, 20, []string{TOUGH, TOUGH, MOVE})
+	ally := addTestCreep(w, room, alice, "Ally1", 40, 20, []string{PartTough, PartTough, PartMove})
 	ally.TakeDamage(150)
 	if code := w.QueueIntent(alice, Intent{Type: IntentTowerHeal, ActorID: tower.ID, TargetID: ally.ID}); code != OK {
 		t.Fatalf("tower heal failed: %d", code)
@@ -255,7 +255,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	}
 
 	// Tower repair on wall at mid range (32,20) dist=12.
-	wall := &Entity{ID: "wall1", Type: STRUCTURE_WALL, Room: "W2N2", X: 32, Y: 20, Hits: 100, HitsMax: 300000000}
+	wall := &Entity{ID: "wall1", Type: StructureWall, Room: "W2N2", X: 32, Y: 20, Hits: 100, HitsMax: 300000000}
 	room.Entities[wall.ID] = wall
 	if code := w.QueueIntent(alice, Intent{Type: IntentTowerRepair, ActorID: tower.ID, TargetID: wall.ID}); code != OK {
 		t.Fatalf("tower repair failed: %d", code)
@@ -267,16 +267,16 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 
 	// Link transfer test.
 	link1 := &Entity{
-		ID: "link1", Type: STRUCTURE_LINK, Room: "W2N2", X: 10, Y: 10, User: alice,
+		ID: "link1", Type: StructureLink, Room: "W2N2", X: 10, Y: 10, User: alice,
 		Hits: 1000, HitsMax: 1000, Energy: 500,
-		Store:                 map[string]int{RESOURCE_ENERGY: 500},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: LINK_CAPACITY},
+		Store:                 map[string]int{ResourceEnergy: 500},
+		StoreCapacityResource: map[string]int{ResourceEnergy: LinkCapacity},
 	}
 	link2 := &Entity{
-		ID: "link2", Type: STRUCTURE_LINK, Room: "W2N2", X: 15, Y: 10, User: alice,
+		ID: "link2", Type: StructureLink, Room: "W2N2", X: 15, Y: 10, User: alice,
 		Hits: 1000, HitsMax: 1000, Energy: 0,
-		Store:                 map[string]int{RESOURCE_ENERGY: 0},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: LINK_CAPACITY},
+		Store:                 map[string]int{ResourceEnergy: 0},
+		StoreCapacityResource: map[string]int{ResourceEnergy: LinkCapacity},
 	}
 	room.Entities[link1.ID] = link1
 	room.Entities[link2.ID] = link2
@@ -284,13 +284,13 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 		t.Fatalf("link transfer failed: %d", code)
 	}
 	w.Step()
-	if link1.UsedCapacity(RESOURCE_ENERGY) != 400 || link2.UsedCapacity(RESOURCE_ENERGY) != 97 || link1.Cooldown != 5 {
+	if link1.UsedCapacity(ResourceEnergy) != 400 || link2.UsedCapacity(ResourceEnergy) != 97 || link1.Cooldown != 5 {
 		t.Fatalf("unexpected link state: l1=%d l2=%d cd=%d",
-			link1.UsedCapacity(RESOURCE_ENERGY), link2.UsedCapacity(RESOURCE_ENERGY), link1.Cooldown)
+			link1.UsedCapacity(ResourceEnergy), link2.UsedCapacity(ResourceEnergy), link1.Cooldown)
 	}
 
 	// Creep melee/ranged combat, heal, dismantle, say.
-	fighter := addTestCreep(w, room, alice, "Fighter", 24, 20, []string{ATTACK, RANGED_ATTACK, HEAL, WORK, CARRY, MOVE})
+	fighter := addTestCreep(w, room, alice, "Fighter", 24, 20, []string{PartAttack, PartRangedAttack, PartHeal, PartWork, PartCarry, PartMove})
 	w.QueueIntent(alice, Intent{Type: IntentAttack, ActorID: fighter.ID, TargetID: enemy.ID})
 	w.QueueIntent(alice, Intent{Type: IntentRangedAttack, ActorID: fighter.ID, TargetID: enemy.ID})
 	w.QueueIntent(alice, Intent{Type: IntentHeal, ActorID: fighter.ID, TargetID: fighter.ID})
@@ -301,8 +301,8 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	}
 
 	// Creep death via AgeTime -> Tombstone -> Tombstone decay drops resources.
-	dying := addTestCreep(w, room, alice, "Old", 5, 5, []string{CARRY, MOVE})
-	dying.AddStore(RESOURCE_ENERGY, 25)
+	dying := addTestCreep(w, room, alice, "Old", 5, 5, []string{PartCarry, PartMove})
+	dying.AddStore(ResourceEnergy, 25)
 	dying.AgeTime = w.GameTime + 1
 	w.Step()
 	if _, exists := room.Entities[dying.ID]; exists {
@@ -310,26 +310,26 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	}
 	var tomb *Entity
 	for _, e := range room.Entities {
-		if e.Type == TYPE_TOMBSTONE {
+		if e.Type == TypeTombstone {
 			tomb = e
 			break
 		}
 	}
-	if tomb == nil || tomb.UsedCapacity(RESOURCE_ENERGY) != 25 {
+	if tomb == nil || tomb.UsedCapacity(ResourceEnergy) != 25 {
 		t.Fatalf("expected tombstone with 25 energy, got %+v", tomb)
 	}
 
 	// Source regeneration & road decay.
-	src := &Entity{ID: "src1", Type: TYPE_SOURCE, Room: "W2N2", X: 8, Y: 8, Energy: 100, EnergyCapacity: 3000, NextRegenerationTime: w.GameTime + 1}
-	road := &Entity{ID: "r1", Type: STRUCTURE_ROAD, Room: "W2N2", X: 9, Y: 9, Hits: 5000, HitsMax: 5000, NextDecayTime: w.GameTime + 1}
+	src := &Entity{ID: "src1", Type: TypeSource, Room: "W2N2", X: 8, Y: 8, Energy: 100, EnergyCapacity: 3000, NextRegenerationTime: w.GameTime + 1}
+	road := &Entity{ID: "r1", Type: StructureRoad, Room: "W2N2", X: 9, Y: 9, Hits: 5000, HitsMax: 5000, NextDecayTime: w.GameTime + 1}
 	room.Entities[src.ID] = src
 	room.Entities[road.ID] = road
 	w.Step()
 	if src.Energy != 3000 || src.NextRegenerationTime != 0 {
 		t.Fatalf("expected source regenerated to 3000, got %d", src.Energy)
 	}
-	if road.Hits != 5000-ROAD_DECAY_AMOUNT {
-		t.Fatalf("expected road decayed to %d, got %d", 5000-ROAD_DECAY_AMOUNT, road.Hits)
+	if road.Hits != 5000-RoadDecayAmount {
+		t.Fatalf("expected road decayed to %d, got %d", 5000-RoadDecayAmount, road.Hits)
 	}
 }
 
@@ -339,8 +339,8 @@ func TestSnapshotFidelityAndConcurrency(t *testing.T) {
 
 	// Add a visual and a creep with an action log.
 	w.AddVisual(room.Name, screeps.VisualOp{Type: "c", X: 25, Y: 25, R: 0.5, Fill: "#ff0000", Opac: 0.8})
-	c := addTestCreep(w, room, user, "SnapCreep", spawn.X+1, spawn.Y, []string{WORK, CARRY, MOVE})
-	c.AddStore(RESOURCE_ENERGY, 20)
+	c := addTestCreep(w, room, user, "SnapCreep", spawn.X+1, spawn.Y, []string{PartWork, PartCarry, PartMove})
+	c.AddStore(ResourceEnergy, 20)
 	w.Step()
 
 	snap := w.Snapshot(room.Name)
@@ -351,7 +351,7 @@ func TestSnapshotFidelityAndConcurrency(t *testing.T) {
 	checkedCreep, checkedSource, checkedCtrl, checkedMineral := false, false, false, false
 	for _, obj := range snap.Objects {
 		switch obj.Type {
-		case TYPE_CREEP:
+		case TypeCreep:
 			checkedCreep = true
 			if _, ok := obj.Raw["ageTime"].(float64); !ok {
 				t.Fatal("creep Raw[ageTime] not float64")
@@ -365,15 +365,15 @@ func TestSnapshotFidelityAndConcurrency(t *testing.T) {
 			if _, ok := obj.Raw["storeCapacity"].(float64); !ok {
 				t.Fatal("creep Raw[storeCapacity] not float64")
 			}
-			if v, ok := obj.Store[RESOURCE_ENERGY].(float64); !ok || v != 20 {
+			if v, ok := obj.Store[ResourceEnergy].(float64); !ok || v != 20 {
 				t.Fatalf("creep Store[energy] invalid: %#v", obj.Store)
 			}
-		case TYPE_SOURCE:
+		case TypeSource:
 			checkedSource = true
 			if _, ok := obj.Raw["energyCapacity"].(float64); !ok {
 				t.Fatal("source Raw[energyCapacity] not float64")
 			}
-		case STRUCTURE_CONTROLLER:
+		case StructureController:
 			checkedCtrl = true
 			if _, ok := obj.Raw["progress"].(float64); !ok {
 				t.Fatal("controller Raw[progress] not float64")
@@ -384,7 +384,7 @@ func TestSnapshotFidelityAndConcurrency(t *testing.T) {
 			if _, ok := obj.Raw["downgradeTime"].(float64); !ok {
 				t.Fatal("controller Raw[downgradeTime] not float64")
 			}
-		case TYPE_MINERAL:
+		case TypeMineral:
 			checkedMineral = true
 			if _, ok := obj.Raw["mineralType"].(string); !ok {
 				t.Fatal("mineral Raw[mineralType] not string")
@@ -422,75 +422,75 @@ func TestIntentValidationErrors(t *testing.T) {
 	other := w.EnsureUser("Eve")
 
 	// Unknown actor & wrong owner.
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: "nope", Direction: TOP}); code != ERR_INVALID_TARGET {
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: "nope", Direction: Top}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET, got %d", code)
 	}
-	if code := w.QueueIntent(other, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "X", Body: []string{MOVE}}); code != ERR_NOT_OWNER {
+	if code := w.QueueIntent(other, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "X", Body: []string{PartMove}}); code != ErrNotOwner {
 		t.Fatalf("expected ERR_NOT_OWNER, got %d", code)
 	}
 
 	// Spawn validation errors.
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "", Body: []string{MOVE}}); code != ERR_INVALID_ARGS {
+	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "", Body: []string{PartMove}}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for empty name, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "BadBody", Body: []string{"laser"}}); code != ERR_INVALID_ARGS {
+	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "BadBody", Body: []string{"laser"}}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for bad body, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "TooBig", Body: []string{CLAIM}}); code != ERR_NOT_ENOUGH_ENERGY {
+	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "TooBig", Body: []string{PartClaim}}); code != ErrNotEnoughEnergy {
 		t.Fatalf("expected ERR_NOT_ENOUGH_ENERGY, got %d", code)
 	}
 
-	// Creep with only TOUGH part: missing bodyparts for all actions.
-	c := addTestCreep(w, room, user, "Dummy", spawn.X+1, spawn.Y, []string{TOUGH})
-	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Dummy", Body: []string{MOVE}}); code != ERR_NAME_EXISTS {
+	// Creep with only PartTough part: missing bodyparts for all actions.
+	c := addTestCreep(w, room, user, "Dummy", spawn.X+1, spawn.Y, []string{PartTough})
+	if code := w.QueueIntent(user, Intent{Type: IntentSpawnCreep, ActorID: spawn.ID, CreepName: "Dummy", Body: []string{PartMove}}); code != ErrNameExists {
 		t.Fatalf("expected ERR_NAME_EXISTS, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: 99}); code != ERR_INVALID_ARGS {
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: 99}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for dir 99, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: TOP}); code != ERR_NO_BODYPART {
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Top}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for move, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentHarvest, ActorID: c.ID, TargetID: spawn.ID}); code != ERR_NO_BODYPART {
+	if code := w.QueueIntent(user, Intent{Type: IntentHarvest, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for harvest, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentAttack, ActorID: c.ID, TargetID: spawn.ID}); code != ERR_NO_BODYPART {
+	if code := w.QueueIntent(user, Intent{Type: IntentAttack, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for attack, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentRangedAttack, ActorID: c.ID, TargetID: spawn.ID}); code != ERR_NO_BODYPART {
+	if code := w.QueueIntent(user, Intent{Type: IntentRangedAttack, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for rangedAttack, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentHeal, ActorID: c.ID, TargetID: c.ID}); code != ERR_NO_BODYPART {
+	if code := w.QueueIntent(user, Intent{Type: IntentHeal, ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for heal, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentRangedHeal, ActorID: c.ID, TargetID: c.ID}); code != ERR_NO_BODYPART {
+	if code := w.QueueIntent(user, Intent{Type: IntentRangedHeal, ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for rangedHeal, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentDismantle, ActorID: c.ID, TargetID: spawn.ID}); code != ERR_NO_BODYPART {
+	if code := w.QueueIntent(user, Intent{Type: IntentDismantle, ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for dismantle, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: IntentDrop, ActorID: c.ID}); code != ERR_NOT_ENOUGH_RESOURCES {
+	if code := w.QueueIntent(user, Intent{Type: IntentDrop, ActorID: c.ID}); code != ErrNotEnoughResources {
 		t.Fatalf("expected ERR_NOT_ENOUGH_RESOURCES for drop, got %d", code)
 	}
-	if code := w.QueueIntent(user, Intent{Type: "unknownIntent", ActorID: c.ID}); code != ERR_INVALID_ARGS {
+	if code := w.QueueIntent(user, Intent{Type: "unknownIntent", ActorID: c.ID}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for unknown intent, got %d", code)
 	}
 
 	// CreateConstructionSite edge cases.
-	if _, code := w.CreateConstructionSite(user, "NOPE", 10, 10, STRUCTURE_ROAD); code != ERR_INVALID_ARGS {
+	if _, code := w.CreateConstructionSite(user, "NOPE", 10, 10, StructureRoad); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for unknown room, got %d", code)
 	}
-	if _, code := w.CreateConstructionSite(user, room.Name, 0, 0, STRUCTURE_ROAD); code != ERR_INVALID_TARGET {
+	if _, code := w.CreateConstructionSite(user, room.Name, 0, 0, StructureRoad); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET for border tile, got %d", code)
 	}
-	if _, code := w.CreateConstructionSite(user, room.Name, 25, 25, "badStruct"); code != ERR_INVALID_ARGS {
+	if _, code := w.CreateConstructionSite(user, room.Name, 25, 25, "badStruct"); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for bad structure type, got %d", code)
 	}
-	if _, code := w.CreateConstructionSite(user, room.Name, spawn.X, spawn.Y, STRUCTURE_ROAD); code != ERR_INVALID_TARGET {
+	if _, code := w.CreateConstructionSite(user, room.Name, spawn.X, spawn.Y, StructureRoad); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET on spawn tile, got %d", code)
 	}
-	if capAvail := room.EnergyCapacityAvailable(user); capAvail != SPAWN_ENERGY_CAPACITY {
-		t.Fatalf("expected EnergyCapacityAvailable %d, got %d", SPAWN_ENERGY_CAPACITY, capAvail)
+	if capAvail := room.EnergyCapacityAvailable(user); capAvail != SpawnEnergyCapacity {
+		t.Fatalf("expected EnergyCapacityAvailable %d, got %d", SpawnEnergyCapacity, capAvail)
 	}
 	if ents := room.EntitiesAt(spawn.X, spawn.Y); len(ents) != 1 || ents[0].ID != spawn.ID {
 		t.Fatalf("unexpected EntitiesAt spawn tile: %+v", ents)
@@ -507,12 +507,12 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	ctrl.ProgressTotal = 0
 
 	// Test completing multiple structure construction sites via completeConstructionSite.
-	types := []string{STRUCTURE_EXTENSION, STRUCTURE_TOWER, STRUCTURE_LINK, STRUCTURE_STORAGE, STRUCTURE_CONTAINER, STRUCTURE_RAMPART}
-	worker := addTestCreep(w, room, user, "SuperBuilder", 20, 20, []string{WORK, WORK, CARRY, HEAL, MOVE})
+	types := []string{StructureExtension, StructureTower, StructureLink, StructureStorage, StructureContainer, StructureRampart}
+	worker := addTestCreep(w, room, user, "SuperBuilder", 20, 20, []string{PartWork, PartWork, PartCarry, PartHeal, PartMove})
 	worker.StoreCapacity = 50000
 	for i, st := range types {
 		x, y := 19+i, 21
-		room.Terrain[y*RoomSize+x] = TERRAIN_MASK_PLAIN
+		room.Terrain[y*RoomSize+x] = TerrainMaskPlain
 		siteID, code := w.CreateConstructionSite(user, room.Name, x, y, st)
 		if code != OK {
 			t.Fatalf("CreateConstructionSite %s failed: %d", st, code)
@@ -520,7 +520,7 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 		site := room.Entities[siteID]
 		site.Progress = site.ProgressTotal - 1
 		worker.X, worker.Y = x, y-1
-		worker.AddStore(RESOURCE_ENERGY, 10)
+		worker.AddStore(ResourceEnergy, 10)
 		if c := w.QueueIntent(user, Intent{Type: IntentBuild, ActorID: worker.ID, TargetID: siteID}); c != OK {
 			t.Fatalf("build %s failed: %d", st, c)
 		}
@@ -531,9 +531,9 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	}
 
 	// Test dismantle on a wall & rangedHeal on an injured creep.
-	wall := &Entity{ID: "w_dismantle", Type: STRUCTURE_WALL, Room: room.Name, X: worker.X + 1, Y: worker.Y, Hits: 200, HitsMax: 300000000}
+	wall := &Entity{ID: "w_dismantle", Type: StructureWall, Room: room.Name, X: worker.X + 1, Y: worker.Y, Hits: 200, HitsMax: 300000000}
 	room.Entities[wall.ID] = wall
-	injured := addTestCreep(w, room, user, "Injured", worker.X+2, worker.Y, []string{TOUGH, MOVE})
+	injured := addTestCreep(w, room, user, "Injured", worker.X+2, worker.Y, []string{PartTough, PartMove})
 	injured.TakeDamage(50)
 
 	if c := w.QueueIntent(user, Intent{Type: IntentDismantle, ActorID: worker.ID, TargetID: wall.ID}); c != OK {
@@ -550,7 +550,7 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	// Test mineral harvesting.
 	var minEnt *Entity
 	for _, e := range room.Entities {
-		if e.Type == TYPE_MINERAL {
+		if e.Type == TypeMineral {
 			minEnt = e
 			break
 		}
@@ -566,16 +566,16 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	}
 
 	// Test container, rampart, tombstone decay, and controller downgrade.
-	container := &Entity{ID: "cont1", Type: STRUCTURE_CONTAINER, Room: room.Name, X: 25, Y: 26, Hits: 10000, HitsMax: 250000, NextDecayTime: w.GameTime + 1}
-	rampart := &Entity{ID: "ramp1", Type: STRUCTURE_RAMPART, Room: room.Name, X: 25, Y: 27, User: user, Hits: 300, HitsMax: 300000000, NextDecayTime: w.GameTime + 1}
-	tomb := &Entity{ID: "tomb1", Type: TYPE_TOMBSTONE, Room: room.Name, X: 25, Y: 28, DecayTime: w.GameTime + 1, Store: map[string]int{RESOURCE_ENERGY: 40}}
+	container := &Entity{ID: "cont1", Type: StructureContainer, Room: room.Name, X: 25, Y: 26, Hits: 10000, HitsMax: 250000, NextDecayTime: w.GameTime + 1}
+	rampart := &Entity{ID: "ramp1", Type: StructureRampart, Room: room.Name, X: 25, Y: 27, User: user, Hits: 300, HitsMax: 300000000, NextDecayTime: w.GameTime + 1}
+	tomb := &Entity{ID: "tomb1", Type: TypeTombstone, Room: room.Name, X: 25, Y: 28, DecayTime: w.GameTime + 1, Store: map[string]int{ResourceEnergy: 40}}
 	room.Entities[container.ID] = container
 	room.Entities[rampart.ID] = rampart
 	room.Entities[tomb.ID] = tomb
 	ctrl.DowngradeTime = w.GameTime + 1
 
 	w.Step()
-	if container.Hits != 10000-CONTAINER_DECAY {
+	if container.Hits != 10000-ContainerDecay {
 		t.Fatalf("expected container decay, got hits=%d", container.Hits)
 	}
 	if _, exists := room.Entities[rampart.ID]; exists {
@@ -593,7 +593,7 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	if !inc.Incomplete {
 		t.Fatal("expected incomplete path with MaxOps=2")
 	}
-	if d := FindDirection(room, minEnt.X+3, minEnt.Y, minEnt.X, minEnt.Y, true); d != LEFT {
-		t.Fatalf("expected LEFT (%d) toward mineral, got %d", LEFT, d)
+	if d := FindDirection(room, minEnt.X+3, minEnt.Y, minEnt.X, minEnt.Y, true); d != Left {
+		t.Fatalf("expected LEFT (%d) toward mineral, got %d", Left, d)
 	}
 }

@@ -128,24 +128,24 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 		roomCap := 0
 		roomHostiles := 0
 		for _, e := range room.Entities {
-			if e.Type == engine.TYPE_CREEP && e.User != "" && e.User != vm.UserID {
+			if e.Type == engine.TypeCreep && e.User != "" && e.User != vm.UserID {
 				roomHostiles++
 			}
 			if e.User != vm.UserID {
 				continue
 			}
 			switch e.Type {
-			case engine.TYPE_CREEP:
+			case engine.TypeCreep:
 				sum.CreepCount++
 				role := creepRoles[e.Name]
 				if role == "" {
 					role = "creep"
 				}
 				sum.RoleCounts[role]++
-			case engine.STRUCTURE_SPAWN:
+			case engine.StructureSpawn:
 				roomHasSpawn = true
-				roomAvail += e.UsedCapacity(engine.RESOURCE_ENERGY)
-				roomCap += e.Capacity(engine.RESOURCE_ENERGY)
+				roomAvail += e.UsedCapacity(engine.ResourceEnergy)
+				roomCap += e.Capacity(engine.ResourceEnergy)
 				if e.SpawningInfo != nil && e.SpawningInfo.Name != "" {
 					role := creepRoles[e.SpawningInfo.Name]
 					if role != "" {
@@ -154,10 +154,10 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 						spawningLabel = "spawning " + e.SpawningInfo.Name
 					}
 				}
-			case engine.STRUCTURE_EXTENSION:
-				roomAvail += e.UsedCapacity(engine.RESOURCE_ENERGY)
-				roomCap += e.Capacity(engine.RESOURCE_ENERGY)
-			case engine.STRUCTURE_CONTROLLER:
+			case engine.StructureExtension:
+				roomAvail += e.UsedCapacity(engine.ResourceEnergy)
+				roomCap += e.Capacity(engine.ResourceEnergy)
+			case engine.StructureController:
 				roomRCL = e.Level
 			}
 		}

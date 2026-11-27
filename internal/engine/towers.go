@@ -1,26 +1,26 @@
 package engine
 
 const (
-	TOWER_CAPACITY      = 1000
-	TOWER_ENERGY_COST   = 10
-	TOWER_POWER_ATTACK  = 600
-	TOWER_POWER_HEAL    = 400
-	TOWER_POWER_REPAIR  = 800
-	TOWER_OPTIMAL_RANGE = 5
-	TOWER_FALLOFF_RANGE = 20
-	TOWER_FALLOFF       = 0.75
+	TowerCapacity     = 1000
+	TowerEnergyCost   = 10
+	TowerPowerAttack  = 600
+	TowerPowerHeal    = 400
+	TowerPowerRepair  = 800
+	TowerOptimalRange = 5
+	TowerFalloffRange = 20
+	TowerFalloff      = 0.75
 )
 
 // towerEffectPower computes Screeps tower falloff power based on Chebyshev distance.
 func towerEffectPower(basePower, dist int) int {
-	if dist <= TOWER_OPTIMAL_RANGE {
+	if dist <= TowerOptimalRange {
 		return basePower
 	}
-	if dist >= TOWER_FALLOFF_RANGE {
-		return int(float64(basePower) * (1.0 - TOWER_FALLOFF))
+	if dist >= TowerFalloffRange {
+		return int(float64(basePower) * (1.0 - TowerFalloff))
 	}
-	ratio := float64(dist-TOWER_OPTIMAL_RANGE) / float64(TOWER_FALLOFF_RANGE-TOWER_OPTIMAL_RANGE)
-	return int(float64(basePower) * (1.0 - TOWER_FALLOFF*ratio))
+	ratio := float64(dist-TowerOptimalRange) / float64(TowerFalloffRange-TowerOptimalRange)
+	return int(float64(basePower) * (1.0 - TowerFalloff*ratio))
 }
 
 func processTowers(w *World, intents []Intent, deltas *combatDeltas) {
@@ -37,10 +37,10 @@ func processTowers(w *World, intents []Intent, deltas *combatDeltas) {
 	for _, tid := range order {
 		in := byTower[tid]
 		tower := w.getEntityLocked(tid)
-		if tower == nil || tower.Type != STRUCTURE_TOWER || tower.Hits <= 0 {
+		if tower == nil || tower.Type != StructureTower || tower.Hits <= 0 {
 			continue
 		}
-		if tower.UsedCapacity(RESOURCE_ENERGY) < TOWER_ENERGY_COST {
+		if tower.UsedCapacity(ResourceEnergy) < TowerEnergyCost {
 			continue
 		}
 		room := w.Rooms[tower.Room]
@@ -55,27 +55,27 @@ func processTowers(w *World, intents []Intent, deltas *combatDeltas) {
 		dist := ChebyshevDist(tower.X, tower.Y, target.X, target.Y)
 		switch in.Type {
 		case IntentTowerAttack:
-			if target.ID == tower.ID || target.HitsMax <= 0 || (target.Type == TYPE_CREEP && target.Spawning) {
+			if target.ID == tower.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
 				continue
 			}
-			tower.SubStore(RESOURCE_ENERGY, TOWER_ENERGY_COST)
+			tower.SubStore(ResourceEnergy, TowerEnergyCost)
 			if effective := resolveCombatTarget(w, room, tower.User, target); effective != nil {
-				deltas.addDamage(effective, towerEffectPower(TOWER_POWER_ATTACK, dist))
+				deltas.addDamage(effective, towerEffectPower(TowerPowerAttack, dist))
 			}
 			tower.SetAction("attack", target.X, target.Y)
 		case IntentTowerHeal:
-			if target.Type != TYPE_CREEP || target.Spawning || target.Hits <= 0 {
+			if target.Type != TypeCreep || target.Spawning || target.Hits <= 0 {
 				continue
 			}
-			tower.SubStore(RESOURCE_ENERGY, TOWER_ENERGY_COST)
-			deltas.addHeal(target, towerEffectPower(TOWER_POWER_HEAL, dist))
+			tower.SubStore(ResourceEnergy, TowerEnergyCost)
+			deltas.addHeal(target, towerEffectPower(TowerPowerHeal, dist))
 			tower.SetAction("heal", target.X, target.Y)
 		case IntentTowerRepair:
 			if !target.IsStructure() || target.HitsMax <= 0 || target.Hits <= 0 {
 				continue
 			}
-			tower.SubStore(RESOURCE_ENERGY, TOWER_ENERGY_COST)
-			deltas.addHeal(target, towerEffectPower(TOWER_POWER_REPAIR, dist))
+			tower.SubStore(ResourceEnergy, TowerEnergyCost)
+			deltas.addHeal(target, towerEffectPower(TowerPowerRepair, dist))
 			tower.SetAction("repair", target.X, target.Y)
 		}
 	}

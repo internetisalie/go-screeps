@@ -441,11 +441,11 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 
 	for i := 0; i < RoomSize*RoomSize; i++ {
 		if wallGrid[i] {
-			room.Terrain[i] = TERRAIN_MASK_WALL
+			room.Terrain[i] = TerrainMaskWall
 		} else if swampGrid[i] {
-			room.Terrain[i] = TERRAIN_MASK_SWAMP
+			room.Terrain[i] = TerrainMaskSwamp
 		} else {
-			room.Terrain[i] = TERRAIN_MASK_PLAIN
+			room.Terrain[i] = TerrainMaskPlain
 		}
 	}
 
@@ -473,19 +473,19 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 		switch dir {
 		case 1: // North (y=0)
 			for d := 0; d < 3; d++ {
-				room.Terrain[d*RoomSize+pos] = TERRAIN_MASK_PLAIN
+				room.Terrain[d*RoomSize+pos] = TerrainMaskPlain
 			}
 		case 5: // South (y=49)
 			for d := 0; d < 3; d++ {
-				room.Terrain[(RoomSize-1-d)*RoomSize+pos] = TERRAIN_MASK_PLAIN
+				room.Terrain[(RoomSize-1-d)*RoomSize+pos] = TerrainMaskPlain
 			}
 		case 7: // West (x=0)
 			for d := 0; d < 3; d++ {
-				room.Terrain[pos*RoomSize+d] = TERRAIN_MASK_PLAIN
+				room.Terrain[pos*RoomSize+d] = TerrainMaskPlain
 			}
 		case 3: // East (x=49)
 			for d := 0; d < 3; d++ {
-				room.Terrain[pos*RoomSize+(RoomSize-1-d)] = TERRAIN_MASK_PLAIN
+				room.Terrain[pos*RoomSize+(RoomSize-1-d)] = TerrainMaskPlain
 			}
 		}
 	}
@@ -506,7 +506,7 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 				case 3:
 					nbTile = nb.Terrain[i*RoomSize+0]
 				}
-				if nbTile != TERRAIN_MASK_WALL {
+				if nbTile != TerrainMaskWall {
 					carveExitTile(e.dir, i)
 					openPositions = append(openPositions, i)
 				}
@@ -571,7 +571,7 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 				nx, ny := x+dx, y+dy
 				if nx >= 2 && nx <= RoomSize-3 && ny >= 2 && ny <= RoomSize-3 {
 					if dx*dx+dy*dy <= radius*radius+1 {
-						room.Terrain[ny*RoomSize+nx] = TERRAIN_MASK_PLAIN
+						room.Terrain[ny*RoomSize+nx] = TerrainMaskPlain
 					}
 				}
 			}
@@ -600,7 +600,7 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 						continue
 					}
 					idx := ny*RoomSize + nx
-					if !vis[idx] && room.Terrain[idx] != TERRAIN_MASK_WALL {
+					if !vis[idx] && room.Terrain[idx] != TerrainMaskWall {
 						vis[idx] = true
 						queue = append(queue, [2]int{nx, ny})
 					}
@@ -651,8 +651,8 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 	for y := 1; y < RoomSize-1; y++ {
 		for x := 1; x < RoomSize-1; x++ {
 			idx := y*RoomSize + x
-			if !vis[idx] && room.Terrain[idx] != TERRAIN_MASK_WALL {
-				room.Terrain[idx] = TERRAIN_MASK_WALL
+			if !vis[idx] && room.Terrain[idx] != TerrainMaskWall {
+				room.Terrain[idx] = TerrainMaskWall
 			}
 		}
 	}
@@ -675,7 +675,7 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 		for y := yMin; y <= yMax; y++ {
 			for x := xMin; x <= xMax; x++ {
 				idx := y*RoomSize + x
-				if !vis[idx] || room.Terrain[idx] == TERRAIN_MASK_WALL || tooClose(x, y) {
+				if !vis[idx] || room.Terrain[idx] == TerrainMaskWall || tooClose(x, y) {
 					continue
 				}
 				walkableN := 0
@@ -684,12 +684,12 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 						if ox == 0 && oy == 0 {
 							continue
 						}
-						if room.Terrain[(y+oy)*RoomSize+(x+ox)] != TERRAIN_MASK_WALL {
+						if room.Terrain[(y+oy)*RoomSize+(x+ox)] != TerrainMaskWall {
 							walkableN++
 						}
 					}
 				}
-				if walkableN >= 5 && room.Terrain[idx] == TERRAIN_MASK_PLAIN {
+				if walkableN >= 5 && room.Terrain[idx] == TerrainMaskPlain {
 					openCands = append(openCands, [2]int{x, y})
 				} else if walkableN >= 3 {
 					fallbackCands = append(fallbackCands, [2]int{x, y})
@@ -740,12 +740,12 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 		id := w.nextEntityID("src")
 		room.Entities[id] = &Entity{
 			ID:             id,
-			Type:           TYPE_SOURCE,
+			Type:           TypeSource,
 			Room:           name,
 			X:              pos[0],
 			Y:              pos[1],
-			Energy:         SOURCE_ENERGY_CAPACITY,
-			EnergyCapacity: SOURCE_ENERGY_CAPACITY,
+			Energy:         SourceEnergyCapacity,
+			EnergyCapacity: SourceEnergyCapacity,
 		}
 	}
 
@@ -753,7 +753,7 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 	ctrlID := w.nextEntityID("ctrl")
 	room.Entities[ctrlID] = &Entity{
 		ID:            ctrlID,
-		Type:          STRUCTURE_CONTROLLER,
+		Type:          StructureController,
 		Room:          name,
 		X:             ctrlPos[0],
 		Y:             ctrlPos[1],
@@ -762,17 +762,17 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 		ProgressTotal: 0,
 	}
 
-	minerals := []string{RESOURCE_HYDROGEN, RESOURCE_OXYGEN, RESOURCE_UTRIUM, RESOURCE_LEMERGIUM, RESOURCE_KEANIUM, RESOURCE_ZYNTHIUM, RESOURCE_CATALYST}
+	minerals := []string{ResourceHydrogen, ResourceOxygen, ResourceUtrium, ResourceLemergium, ResourceKeanium, ResourceZynthium, ResourceCatalyst}
 	clearArea(minPos[0], minPos[1], 1)
 	minID := w.nextEntityID("min")
 	room.Entities[minID] = &Entity{
 		ID:            minID,
-		Type:          TYPE_MINERAL,
+		Type:          TypeMineral,
 		Room:          name,
 		X:             minPos[0],
 		Y:             minPos[1],
 		MineralType:   minerals[rng.Intn(len(minerals))],
-		MineralAmount: MINERAL_DENSITY_AMOUNT,
+		MineralAmount: MineralDensityAmount,
 	}
 
 	w.Rooms[name] = room
@@ -835,11 +835,11 @@ func (w *World) LoadFromDBJSON(path string) error {
 			for i := 0; i < RoomSize*RoomSize; i++ {
 				switch doc.Terrain[i] {
 				case '1', '3':
-					r.Terrain[i] = TERRAIN_MASK_WALL
+					r.Terrain[i] = TerrainMaskWall
 				case '2':
-					r.Terrain[i] = TERRAIN_MASK_SWAMP
+					r.Terrain[i] = TerrainMaskSwamp
 				default:
-					r.Terrain[i] = TERRAIN_MASK_PLAIN
+					r.Terrain[i] = TerrainMaskPlain
 				}
 			}
 		}
@@ -874,10 +874,10 @@ func (w *World) LoadFromDBJSON(path string) error {
 				id = w.nextEntityID(doc.Type)
 			}
 			switch doc.Type {
-			case TYPE_SOURCE:
+			case TypeSource:
 				capVal := doc.EnergyCapacity
 				if capVal <= 0 {
-					capVal = SOURCE_ENERGY_CAPACITY
+					capVal = SourceEnergyCapacity
 				}
 				energy := doc.Energy
 				if energy <= 0 {
@@ -885,35 +885,35 @@ func (w *World) LoadFromDBJSON(path string) error {
 				}
 				r.Entities[id] = &Entity{
 					ID:             id,
-					Type:           TYPE_SOURCE,
+					Type:           TypeSource,
 					Room:           r.Name,
 					X:              doc.X,
 					Y:              doc.Y,
 					Energy:         energy,
 					EnergyCapacity: capVal,
 				}
-			case TYPE_MINERAL:
+			case TypeMineral:
 				amt := doc.MineralAmount
 				if amt <= 0 {
-					amt = MINERAL_DENSITY_AMOUNT
+					amt = MineralDensityAmount
 				}
 				mt := doc.MineralType
 				if mt == "" {
-					mt = RESOURCE_HYDROGEN
+					mt = ResourceHydrogen
 				}
 				r.Entities[id] = &Entity{
 					ID:            id,
-					Type:          TYPE_MINERAL,
+					Type:          TypeMineral,
 					Room:          r.Name,
 					X:             doc.X,
 					Y:             doc.Y,
 					MineralType:   mt,
 					MineralAmount: amt,
 				}
-			case STRUCTURE_CONTROLLER:
+			case StructureController:
 				r.Entities[id] = &Entity{
 					ID:   id,
-					Type: STRUCTURE_CONTROLLER,
+					Type: StructureController,
 					Room: r.Name,
 					X:    doc.X,
 					Y:    doc.Y,
@@ -1028,11 +1028,11 @@ func (w *World) ImportFullDBJSON(path string) error {
 			for i := 0; i < RoomSize*RoomSize; i++ {
 				switch doc.Terrain[i] {
 				case '1', '3':
-					r.Terrain[i] = TERRAIN_MASK_WALL
+					r.Terrain[i] = TerrainMaskWall
 				case '2':
-					r.Terrain[i] = TERRAIN_MASK_SWAMP
+					r.Terrain[i] = TerrainMaskSwamp
 				default:
-					r.Terrain[i] = TERRAIN_MASK_PLAIN
+					r.Terrain[i] = TerrainMaskPlain
 				}
 			}
 		}
@@ -1100,10 +1100,10 @@ func (w *World) ImportFullDBJSON(path string) error {
 			}
 
 			switch doc.Type {
-			case STRUCTURE_CONTROLLER:
+			case StructureController:
 				progTotal := doc.ProgressTotal
 				if progTotal == 0 && doc.Level > 0 {
-					progTotal = CONTROLLER_LEVELS[doc.Level]
+					progTotal = ControllerLevels[doc.Level]
 				}
 				smAvail := doc.SafeModeAvailable
 				if doc.User != "" && doc.Level > 0 && smAvail == 0 && doc.SafeMode == 0 {
@@ -1111,7 +1111,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 				}
 				r.Entities[id] = &Entity{
 					ID:                id,
-					Type:              STRUCTURE_CONTROLLER,
+					Type:              StructureController,
 					Room:              r.Name,
 					X:                 doc.X,
 					Y:                 doc.Y,
@@ -1125,14 +1125,14 @@ func (w *World) ImportFullDBJSON(path string) error {
 					SafeModeCooldown:  doc.SafeModeCooldown,
 				}
 
-			case TYPE_SOURCE:
+			case TypeSource:
 				capVal := doc.EnergyCapacity
 				if capVal <= 0 {
-					capVal = SOURCE_ENERGY_CAPACITY
+					capVal = SourceEnergyCapacity
 				}
 				r.Entities[id] = &Entity{
 					ID:                   id,
-					Type:                 TYPE_SOURCE,
+					Type:                 TypeSource,
 					Room:                 r.Name,
 					X:                    doc.X,
 					Y:                    doc.Y,
@@ -1141,14 +1141,14 @@ func (w *World) ImportFullDBJSON(path string) error {
 					NextRegenerationTime: doc.NextRegenerationTime,
 				}
 
-			case TYPE_MINERAL:
+			case TypeMineral:
 				mt := doc.MineralType
 				if mt == "" {
-					mt = RESOURCE_HYDROGEN
+					mt = ResourceHydrogen
 				}
 				r.Entities[id] = &Entity{
 					ID:            id,
-					Type:          TYPE_MINERAL,
+					Type:          TypeMineral,
 					Room:          r.Name,
 					X:             doc.X,
 					Y:             doc.Y,
@@ -1156,30 +1156,30 @@ func (w *World) ImportFullDBJSON(path string) error {
 					MineralAmount: doc.MineralAmount,
 				}
 
-			case STRUCTURE_SPAWN:
+			case StructureSpawn:
 				hits := doc.Hits
 				hitsMax := doc.HitsMax
 				if hitsMax <= 0 {
-					hitsMax = STRUCTURE_HITS_MAX[STRUCTURE_SPAWN]
+					hitsMax = StructureHitsMax[StructureSpawn]
 					if hits <= 0 {
-						hits = STRUCTURE_HITS[STRUCTURE_SPAWN]
+						hits = StructureHits[StructureSpawn]
 					}
 				}
 				store := copyIntMap(doc.Store)
 				if store == nil {
-					store = map[string]int{RESOURCE_ENERGY: doc.Energy}
+					store = map[string]int{ResourceEnergy: doc.Energy}
 				}
 				capRes := copyIntMap(doc.StoreCapacityResource)
 				if capRes == nil {
 					capVal := doc.EnergyCapacity
 					if capVal <= 0 {
-						capVal = SPAWN_ENERGY_CAPACITY
+						capVal = SpawnEnergyCapacity
 					}
-					capRes = map[string]int{RESOURCE_ENERGY: capVal}
+					capRes = map[string]int{ResourceEnergy: capVal}
 				}
 				e := &Entity{
 					ID:                    id,
-					Type:                  STRUCTURE_SPAWN,
+					Type:                  StructureSpawn,
 					Room:                  r.Name,
 					X:                     doc.X,
 					Y:                     doc.Y,
@@ -1209,38 +1209,38 @@ func (w *World) ImportFullDBJSON(path string) error {
 				}
 				r.Entities[id] = e
 
-			case STRUCTURE_EXTENSION, STRUCTURE_TOWER, STRUCTURE_STORAGE, STRUCTURE_CONTAINER,
-				STRUCTURE_LINK, STRUCTURE_ROAD, STRUCTURE_RAMPART, STRUCTURE_WALL, STRUCTURE_EXTRACTOR:
+			case StructureExtension, StructureTower, StructureStorage, StructureContainer,
+				StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor:
 				hits := doc.Hits
 				hitsMax := doc.HitsMax
 				if hitsMax <= 0 {
-					hitsMax = STRUCTURE_HITS_MAX[doc.Type]
+					hitsMax = StructureHitsMax[doc.Type]
 					if hits <= 0 {
-						hits = STRUCTURE_HITS[doc.Type]
+						hits = StructureHits[doc.Type]
 					}
 				}
 				store := copyIntMap(doc.Store)
 				if store == nil && doc.Energy > 0 {
-					store = map[string]int{RESOURCE_ENERGY: doc.Energy}
+					store = map[string]int{ResourceEnergy: doc.Energy}
 				}
 				capRes := copyIntMap(doc.StoreCapacityResource)
 				storeCap := doc.StoreCapacity
 				if capRes == nil && storeCap <= 0 {
 					switch doc.Type {
-					case STRUCTURE_EXTENSION:
+					case StructureExtension:
 						capVal := doc.EnergyCapacity
 						if capVal <= 0 {
 							capVal = 50
 						}
-						capRes = map[string]int{RESOURCE_ENERGY: capVal}
-					case STRUCTURE_TOWER:
-						capRes = map[string]int{RESOURCE_ENERGY: TOWER_CAPACITY}
-					case STRUCTURE_LINK:
-						capRes = map[string]int{RESOURCE_ENERGY: LINK_CAPACITY}
-					case STRUCTURE_CONTAINER:
-						storeCap = CONTAINER_CAPACITY
-					case STRUCTURE_STORAGE:
-						storeCap = STORAGE_CAPACITY
+						capRes = map[string]int{ResourceEnergy: capVal}
+					case StructureTower:
+						capRes = map[string]int{ResourceEnergy: TowerCapacity}
+					case StructureLink:
+						capRes = map[string]int{ResourceEnergy: LinkCapacity}
+					case StructureContainer:
+						storeCap = ContainerCapacity
+					case StructureStorage:
+						storeCap = StorageCapacity
 					}
 				}
 				nextDecay := doc.NextDecayTime
@@ -1265,14 +1265,14 @@ func (w *World) ImportFullDBJSON(path string) error {
 				e.syncEnergyField()
 				r.Entities[id] = e
 
-			case TYPE_CONSTRUCTION_SITE:
+			case TypeConstructionSite:
 				progTotal := doc.ProgressTotal
 				if progTotal <= 0 {
-					progTotal = CONSTRUCTION_COST[doc.StructureType]
+					progTotal = ConstructionCost[doc.StructureType]
 				}
 				r.Entities[id] = &Entity{
 					ID:            id,
-					Type:          TYPE_CONSTRUCTION_SITE,
+					Type:          TypeConstructionSite,
 					Room:          r.Name,
 					X:             doc.X,
 					Y:             doc.Y,
@@ -1282,7 +1282,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 					ProgressTotal: progTotal,
 				}
 
-			case TYPE_CREEP:
+			case TypeCreep:
 				body := make([]BodyPart, len(doc.Body))
 				carryParts := 0
 				for i, bp := range doc.Body {
@@ -1291,7 +1291,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 						Hits:  bp.Hits,
 						Boost: bp.Boost,
 					}
-					if bp.Type == CARRY {
+					if bp.Type == PartCarry {
 						carryParts++
 					}
 				}
@@ -1301,7 +1301,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 				}
 				storeCap := doc.StoreCapacity
 				if storeCap <= 0 && carryParts > 0 {
-					storeCap = carryParts * CARRY_CAPACITY
+					storeCap = carryParts * CarryCapacity
 				}
 				var spawning bool
 				if len(doc.Spawning) > 0 && string(doc.Spawning) != "null" {
@@ -1313,7 +1313,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 				}
 				r.Entities[id] = &Entity{
 					ID:            id,
-					Type:          TYPE_CREEP,
+					Type:          TypeCreep,
 					Room:          r.Name,
 					X:             doc.X,
 					Y:             doc.Y,
@@ -1329,10 +1329,10 @@ func (w *World) ImportFullDBJSON(path string) error {
 					AgeTime:       doc.AgeTime,
 				}
 
-			case "energy", TYPE_RESOURCE:
+			case "energy", TypeResource:
 				resType := doc.ResourceType
 				if resType == "" {
-					resType = RESOURCE_ENERGY
+					resType = ResourceEnergy
 				}
 				amt := doc.Amount
 				if amt <= 0 {
@@ -1340,7 +1340,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 				}
 				r.Entities[id] = &Entity{
 					ID:            id,
-					Type:          TYPE_RESOURCE,
+					Type:          TypeResource,
 					Room:          r.Name,
 					X:             doc.X,
 					Y:             doc.Y,
@@ -1349,7 +1349,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 					NextDecayTime: doc.NextDecayTime,
 				}
 
-			case TYPE_TOMBSTONE:
+			case TypeTombstone:
 				decayTime := doc.DecayTime
 				if decayTime == 0 {
 					decayTime = doc.NextDecayTime
@@ -1360,7 +1360,7 @@ func (w *World) ImportFullDBJSON(path string) error {
 				}
 				r.Entities[id] = &Entity{
 					ID:            id,
-					Type:          TYPE_TOMBSTONE,
+					Type:          TypeTombstone,
 					Room:          r.Name,
 					X:             doc.X,
 					Y:             doc.Y,
@@ -1379,9 +1379,9 @@ func (w *World) ImportFullDBJSON(path string) error {
 	// Link active spawn.SpawningInfo.CreepID to any matching spawning creep in the same room.
 	for _, r := range w.Rooms {
 		for _, e := range r.Entities {
-			if e.Type == STRUCTURE_SPAWN && e.SpawningInfo != nil && e.SpawningInfo.CreepID == "" {
+			if e.Type == StructureSpawn && e.SpawningInfo != nil && e.SpawningInfo.CreepID == "" {
 				for _, c := range r.Entities {
-					if c.Type == TYPE_CREEP && c.Spawning && c.User == e.User && c.Name == e.SpawningInfo.Name {
+					if c.Type == TypeCreep && c.Spawning && c.User == e.User && c.Name == e.SpawningInfo.Name {
 						e.SpawningInfo.CreepID = c.ID
 						break
 					}
@@ -1410,7 +1410,7 @@ func (w *World) RoomOwner(roomName string) (userID, username string) {
 
 	var spawnIDs []string
 	for id, e := range r.Entities {
-		if e.Type == STRUCTURE_SPAWN && e.User != "" {
+		if e.Type == StructureSpawn && e.User != "" {
 			spawnIDs = append(spawnIDs, id)
 		}
 	}
@@ -1442,16 +1442,16 @@ func (w *World) SpawnBot(username, roomName string) (*Entity, error) {
 		ctrl.User = userID
 		ctrl.Level = 1
 		ctrl.Progress = 0
-		ctrl.ProgressTotal = CONTROLLER_LEVELS[1]
-		ctrl.DowngradeTime = w.GameTime + int64(CONTROLLER_DOWNGRADE[1])
+		ctrl.ProgressTotal = ControllerLevels[1]
+		ctrl.DowngradeTime = w.GameTime + int64(ControllerDowngrade[1])
 	}
 
 	// Ensure sources in owned room have full 3000 capacity.
 	for _, e := range room.Entities {
-		if e.Type == TYPE_SOURCE {
-			e.EnergyCapacity = SOURCE_ENERGY_CAPACITY
-			if e.Energy < SOURCE_ENERGY_CAPACITY {
-				e.Energy = SOURCE_ENERGY_CAPACITY
+		if e.Type == TypeSource {
+			e.EnergyCapacity = SourceEnergyCapacity
+			if e.Energy < SourceEnergyCapacity {
+				e.Energy = SourceEnergyCapacity
 			}
 		}
 	}
@@ -1465,20 +1465,20 @@ func (w *World) SpawnBot(username, roomName string) (*Entity, error) {
 	spawnID := w.nextEntityID("spawn")
 	spawn := &Entity{
 		ID:      spawnID,
-		Type:    STRUCTURE_SPAWN,
+		Type:    StructureSpawn,
 		Room:    roomName,
 		X:       sx,
 		Y:       sy,
 		User:    userID,
 		Name:    "Spawn1",
-		Hits:    STRUCTURE_HITS[STRUCTURE_SPAWN],
-		HitsMax: STRUCTURE_HITS_MAX[STRUCTURE_SPAWN],
-		Energy:  SPAWN_ENERGY_START,
+		Hits:    StructureHits[StructureSpawn],
+		HitsMax: StructureHitsMax[StructureSpawn],
+		Energy:  SpawnEnergyStart,
 		Store: map[string]int{
-			RESOURCE_ENERGY: SPAWN_ENERGY_START,
+			ResourceEnergy: SpawnEnergyStart,
 		},
 		StoreCapacityResource: map[string]int{
-			RESOURCE_ENERGY: SPAWN_ENERGY_CAPACITY,
+			ResourceEnergy: SpawnEnergyCapacity,
 		},
 	}
 	room.Entities[spawnID] = spawn
@@ -1499,11 +1499,11 @@ func findSpawnTile(room *Room) (int, int, bool) {
 				if x < 3 || x > RoomSize-4 || y < 3 || y > RoomSize-4 {
 					continue
 				}
-				if room.TerrainAt(x, y) != TERRAIN_MASK_PLAIN || !room.IsWalkable(x, y, false) {
+				if room.TerrainAt(x, y) != TerrainMaskPlain || !room.IsWalkable(x, y, false) {
 					continue
 				}
 				open := 0
-				for d := TOP; d <= TOP_LEFT; d++ {
+				for d := Top; d <= TopLeft; d++ {
 					if room.IsWalkable(x+DirDX[d], y+DirDY[d], false) {
 						open++
 					}
@@ -1649,7 +1649,7 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 	}
 
 	switch e.Type {
-	case TYPE_CREEP:
+	case TypeCreep:
 		if len(e.Body) > 0 {
 			body := make([]any, len(e.Body))
 			for i, bp := range e.Body {
@@ -1674,10 +1674,10 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 		if e.SayText != "" {
 			raw["say"] = e.SayText
 		}
-	case STRUCTURE_SPAWN:
-		obj.Energy = e.UsedCapacity(RESOURCE_ENERGY)
+	case StructureSpawn:
+		obj.Energy = e.UsedCapacity(ResourceEnergy)
 		raw["energy"] = float64(obj.Energy)
-		raw["energyCapacity"] = float64(e.Capacity(RESOURCE_ENERGY))
+		raw["energyCapacity"] = float64(e.Capacity(ResourceEnergy))
 		if e.SpawningInfo != nil {
 			sp := map[string]any{
 				"name":      e.SpawningInfo.Name,
@@ -1687,24 +1687,24 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 			obj.Spawning = sp
 			raw["spawning"] = sp
 		}
-	case STRUCTURE_EXTENSION, STRUCTURE_TOWER, STRUCTURE_LINK:
-		obj.Energy = e.UsedCapacity(RESOURCE_ENERGY)
+	case StructureExtension, StructureTower, StructureLink:
+		obj.Energy = e.UsedCapacity(ResourceEnergy)
 		raw["energy"] = float64(obj.Energy)
-		raw["energyCapacity"] = float64(e.Capacity(RESOURCE_ENERGY))
+		raw["energyCapacity"] = float64(e.Capacity(ResourceEnergy))
 		if e.Cooldown > 0 {
 			raw["cooldown"] = float64(e.Cooldown)
 		}
-	case TYPE_SOURCE:
+	case TypeSource:
 		obj.Energy = e.Energy
 		raw["energy"] = float64(e.Energy)
 		raw["energyCapacity"] = float64(e.EnergyCapacity)
 		if e.NextRegenerationTime > 0 {
 			raw["nextRegenerationTime"] = float64(e.NextRegenerationTime)
 		}
-	case TYPE_MINERAL:
+	case TypeMineral:
 		raw["mineralType"] = e.MineralType
 		raw["mineralAmount"] = float64(e.MineralAmount)
-	case STRUCTURE_CONTROLLER:
+	case StructureController:
 		raw["level"] = float64(e.Level)
 		raw["progress"] = float64(e.Progress)
 		raw["progressTotal"] = float64(e.ProgressTotal)
@@ -1725,15 +1725,15 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 		if e.UpgradeBlocked > 0 {
 			raw["upgradeBlocked"] = float64(e.UpgradeBlocked)
 		}
-	case TYPE_CONSTRUCTION_SITE:
+	case TypeConstructionSite:
 		raw["structureType"] = e.StructureType
 		raw["progress"] = float64(e.Progress)
 		raw["progressTotal"] = float64(e.ProgressTotal)
-	case TYPE_RESOURCE:
+	case TypeResource:
 		raw["resourceType"] = e.ResourceType
 		raw["amount"] = float64(e.Amount)
 		obj.Energy = e.Amount
-	case TYPE_TOMBSTONE:
+	case TypeTombstone:
 		raw["creepId"] = e.CreepID
 		raw["creepName"] = e.CreepName
 		raw["deathTime"] = float64(e.DeathTime)
@@ -1746,10 +1746,10 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 
 // Non-structure entity type constants.
 const (
-	TYPE_CREEP             = "creep"
-	TYPE_SOURCE            = "source"
-	TYPE_MINERAL           = "mineral"
-	TYPE_CONSTRUCTION_SITE = "constructionSite"
-	TYPE_RESOURCE          = "resource"
-	TYPE_TOMBSTONE         = "tombstone"
+	TypeCreep            = "creep"
+	TypeSource           = "source"
+	TypeMineral          = "mineral"
+	TypeConstructionSite = "constructionSite"
+	TypeResource         = "resource"
+	TypeTombstone        = "tombstone"
 )

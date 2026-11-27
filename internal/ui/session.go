@@ -82,10 +82,10 @@ func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) strin
 		dx    int
 		dy    int
 	}{
-		{engine.FIND_EXIT_TOP, 0, -1},
-		{engine.FIND_EXIT_RIGHT, 1, 0},
-		{engine.FIND_EXIT_BOTTOM, 0, 1},
-		{engine.FIND_EXIT_LEFT, -1, 0},
+		{engine.FindExitTop, 0, -1},
+		{engine.FindExitRight, 1, 0},
+		{engine.FindExitBottom, 0, 1},
+		{engine.FindExitLeft, -1, 0},
 	}
 	var fallbackWithCtrl string
 	var fallbackAny string
@@ -111,7 +111,7 @@ func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) strin
 		if fallbackWithCtrl == "" {
 			world.RLock()
 			for _, e := range nr.Entities {
-				if e.Type == engine.STRUCTURE_CONTROLLER {
+				if e.Type == engine.StructureController {
 					fallbackWithCtrl = adj
 					break
 				}

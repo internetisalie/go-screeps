@@ -6,20 +6,20 @@ import (
 )
 
 const (
-	UPGRADE_CONTROLLER_POWER          = 1
-	SAFE_MODE_DURATION                = 20000
-	SAFE_MODE_COOLDOWN                = 50000
-	CONTROLLER_RESERVE                = 1
-	CONTROLLER_RESERVE_MAX            = 5000
-	CONTROLLER_CLAIM_DOWNGRADE        = 300
-	CONTROLLER_ATTACK_BLOCKED_UPGRADE = 1000
-	GCL_POW                           = 2.4
-	GCL_MULTIPLY                      = 50000 // Local-sim GCL scale (GCL 2 at 50k upgrade energy)
+	UpgradeControllerPower         = 1
+	SafeModeDuration               = 20000
+	SafeModeCooldown               = 50000
+	ControllerReserve              = 1
+	ControllerReserveMax           = 5000
+	ControllerClaimDowngrade       = 300
+	ControllerAttackBlockedUpgrade = 1000
+	GCLPow                         = 2.4
+	GCLMultiply                    = 50000 // Local-sim GCL scale (GCL 2 at 50k upgrade energy)
 
 )
 
-// CONTROLLER_LEVELS maps current RCL (1..7) to the upgrade progress required for the next level.
-var CONTROLLER_LEVELS = map[int]int{
+// ControllerLevels maps current RCL (1..7) to the upgrade progress required for the next level.
+var ControllerLevels = map[int]int{
 	1: 200,
 	2: 45000,
 	3: 135000,
@@ -29,8 +29,8 @@ var CONTROLLER_LEVELS = map[int]int{
 	7: 10935000,
 }
 
-// CONTROLLER_DOWNGRADE maps RCL (1..8) to downgrade timer ticks.
-var CONTROLLER_DOWNGRADE = map[int]int{
+// ControllerDowngrade maps RCL (1..8) to downgrade timer ticks.
+var ControllerDowngrade = map[int]int{
 	1: 20000,
 	2: 10000,
 	3: 20000,
@@ -41,8 +41,8 @@ var CONTROLLER_DOWNGRADE = map[int]int{
 	8: 200000,
 }
 
-// EXTENSION_ENERGY_CAPACITY maps RCL (0..8) to energy capacity per extension.
-var EXTENSION_ENERGY_CAPACITY = map[int]int{
+// ExtensionEnergyCapacity maps RCL (0..8) to energy capacity per extension.
+var ExtensionEnergyCapacity = map[int]int{
 	0: 50,
 	1: 50,
 	2: 50,
@@ -55,20 +55,20 @@ var EXTENSION_ENERGY_CAPACITY = map[int]int{
 }
 
 func updateExtensionCapacities(room *Room, ownerID string, rcl int) {
-	extCap := EXTENSION_ENERGY_CAPACITY[rcl]
+	extCap := ExtensionEnergyCapacity[rcl]
 	for _, e := range room.Entities {
-		if e.Type == STRUCTURE_EXTENSION && e.User == ownerID {
+		if e.Type == StructureExtension && e.User == ownerID {
 			if e.StoreCapacityResource == nil {
 				e.StoreCapacityResource = make(map[string]int)
 			}
-			e.StoreCapacityResource[RESOURCE_ENERGY] = extCap
+			e.StoreCapacityResource[ResourceEnergy] = extCap
 		}
 	}
 }
 
 func checkControllerUpgrade(w *World, room *Room, ctrl *Entity) {
 	for ctrl.Level > 0 && ctrl.Level < 8 {
-		needed := CONTROLLER_LEVELS[ctrl.Level]
+		needed := ControllerLevels[ctrl.Level]
 		if needed <= 0 || ctrl.Progress < needed {
 			break
 		}
@@ -76,18 +76,18 @@ func checkControllerUpgrade(w *World, room *Room, ctrl *Entity) {
 		ctrl.Level++
 		ctrl.SafeModeAvailable++
 		w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s reached RCL %d", w.userNameLocked(ctrl.User), ctrl.Level))
-		ctrl.ProgressTotal = CONTROLLER_LEVELS[ctrl.Level]
-		if dg, ok := CONTROLLER_DOWNGRADE[ctrl.Level]; ok {
+		ctrl.ProgressTotal = ControllerLevels[ctrl.Level]
+		if dg, ok := ControllerDowngrade[ctrl.Level]; ok {
 			ctrl.DowngradeTime = w.GameTime + int64(dg)
 		}
 		// Update extension capacities if RCL changed capacity tier (7 or 8).
-		extCap := EXTENSION_ENERGY_CAPACITY[ctrl.Level]
+		extCap := ExtensionEnergyCapacity[ctrl.Level]
 		for _, e := range room.Entities {
-			if e.Type == STRUCTURE_EXTENSION && e.User == ctrl.User {
+			if e.Type == StructureExtension && e.User == ctrl.User {
 				if e.StoreCapacityResource == nil {
 					e.StoreCapacityResource = make(map[string]int)
 				}
-				e.StoreCapacityResource[RESOURCE_ENERGY] = extCap
+				e.StoreCapacityResource[ResourceEnergy] = extCap
 			}
 		}
 	}
@@ -107,19 +107,19 @@ func (w *World) UserGCLInfoLocked(userID string) (level, progress, progressTotal
 	if total < 0 {
 		total = 0
 	}
-	level = int(math.Floor(math.Pow(float64(total)/float64(GCL_MULTIPLY), 1.0/GCL_POW))) + 1
+	level = int(math.Floor(math.Pow(float64(total)/float64(GCLMultiply), 1.0/GCLPow))) + 1
 	if level < 1 {
 		level = 1
 	}
-	curThreshold := int(math.Floor(math.Pow(float64(level-1), GCL_POW) * float64(GCL_MULTIPLY)))
-	nextThreshold := int(math.Floor(math.Pow(float64(level), GCL_POW) * float64(GCL_MULTIPLY)))
+	curThreshold := int(math.Floor(math.Pow(float64(level-1), GCLPow) * float64(GCLMultiply)))
+	nextThreshold := int(math.Floor(math.Pow(float64(level), GCLPow) * float64(GCLMultiply)))
 	progress = total - curThreshold
 	if progress < 0 {
 		progress = 0
 	}
 	progressTotal = nextThreshold - curThreshold
 	if progressTotal <= 0 {
-		progressTotal = GCL_MULTIPLY
+		progressTotal = GCLMultiply
 	}
 	return level, progress, progressTotal
 }

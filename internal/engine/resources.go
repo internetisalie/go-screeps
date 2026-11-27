@@ -2,20 +2,20 @@ package engine
 
 // Resource constants.
 const (
-	RESOURCE_ENERGY    = "energy"
-	RESOURCE_HYDROGEN  = "H"
-	RESOURCE_OXYGEN    = "O"
-	RESOURCE_UTRIUM    = "U"
-	RESOURCE_LEMERGIUM = "L"
-	RESOURCE_KEANIUM   = "K"
-	RESOURCE_ZYNTHIUM  = "Z"
-	RESOURCE_CATALYST  = "X"
+	ResourceEnergy    = "energy"
+	ResourceHydrogen  = "H"
+	ResourceOxygen    = "O"
+	ResourceUtrium    = "U"
+	ResourceLemergium = "L"
+	ResourceKeanium   = "K"
+	ResourceZynthium  = "Z"
+	ResourceCatalyst  = "X"
 )
 
 const (
-	STORAGE_CAPACITY   = 1000000
-	CONTAINER_CAPACITY = 2000
-	ENERGY_DECAY       = 1000
+	StorageCapacity   = 1000000
+	ContainerCapacity = 2000
+	EnergyDecay       = 1000
 )
 
 // UsedCapacity returns the stored amount of resource, or total stored across all resources if resource == "".
@@ -110,7 +110,7 @@ func (e *Entity) SubStore(resource string, amount int) int {
 		sub = cur
 	}
 	e.Store[resource] -= sub
-	if e.Store[resource] == 0 && resource != RESOURCE_ENERGY {
+	if e.Store[resource] == 0 && resource != ResourceEnergy {
 		delete(e.Store, resource)
 	}
 	e.syncEnergyField()
@@ -119,8 +119,8 @@ func (e *Entity) SubStore(resource string, amount int) int {
 
 func (e *Entity) syncEnergyField() {
 	switch e.Type {
-	case STRUCTURE_SPAWN, STRUCTURE_EXTENSION, STRUCTURE_TOWER, STRUCTURE_LINK:
-		e.Energy = e.Store[RESOURCE_ENERGY]
+	case StructureSpawn, StructureExtension, StructureTower, StructureLink:
+		e.Energy = e.Store[ResourceEnergy]
 	}
 }
 
@@ -130,7 +130,7 @@ func dropResource(w *World, room *Room, x, y int, resType string, amount int) {
 	}
 	// Merge with existing dropped resource of the same type on this tile.
 	for _, e := range room.Entities {
-		if e.Type == TYPE_RESOURCE && e.X == x && e.Y == y && e.ResourceType == resType {
+		if e.Type == TypeResource && e.X == x && e.Y == y && e.ResourceType == resType {
 			e.Amount += amount
 			return
 		}
@@ -138,7 +138,7 @@ func dropResource(w *World, room *Room, x, y int, resType string, amount int) {
 	id := w.nextEntityID("res")
 	room.Entities[id] = &Entity{
 		ID:           id,
-		Type:         TYPE_RESOURCE,
+		Type:         TypeResource,
 		Room:         room.Name,
 		X:            x,
 		Y:            y,

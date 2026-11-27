@@ -446,11 +446,11 @@ func TestRaiderRuns200TicksCleanly(t *testing.T) {
 	sites := 0
 	for _, obj := range snap.Objects {
 		switch obj.Type {
-		case engine.TYPE_CREEP:
+		case engine.TypeCreep:
 			if obj.User == vm.UserID {
 				creeps++
 			}
-		case engine.TYPE_CONSTRUCTION_SITE:
+		case engine.TypeConstructionSite:
 			if obj.User == vm.UserID {
 				sites++
 			}

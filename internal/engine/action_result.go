@@ -2,21 +2,21 @@ package engine
 
 // Screeps return/error codes.
 const (
-	OK                        = 0
-	ERR_NOT_OWNER             = -1
-	ERR_NO_PATH               = -2
-	ERR_NAME_EXISTS           = -3
-	ERR_BUSY                  = -4
-	ERR_NOT_FOUND             = -5
-	ERR_NOT_ENOUGH_ENERGY     = -6
-	ERR_NOT_ENOUGH_RESOURCES  = -6
-	ERR_NOT_ENOUGH_EXTENSIONS = -6
-	ERR_INVALID_TARGET        = -7
-	ERR_FULL                  = -8
-	ERR_NOT_IN_RANGE          = -9
-	ERR_INVALID_ARGS          = -10
-	ERR_TIRED                 = -11
-	ERR_NO_BODYPART           = -12
-	ERR_RCL_NOT_ENOUGH        = -14
-	ERR_GCL_NOT_ENOUGH        = -15
+	OK                     = 0
+	ErrNotOwner            = -1
+	ErrNoPath              = -2
+	ErrNameExists          = -3
+	ErrBusy                = -4
+	ErrNotFound            = -5
+	ErrNotEnoughEnergy     = -6
+	ErrNotEnoughResources  = -6
+	ErrNotEnoughExtensions = -6
+	ErrInvalidTarget       = -7
+	ErrFull                = -8
+	ErrNotInRange          = -9
+	ErrInvalidArgs         = -10
+	ErrTired               = -11
+	ErrNoBodyPart          = -12
+	ErrRCLNotEnough        = -14
+	ErrGCLNotEnough        = -15
 )

@@ -18,31 +18,31 @@ func TestSafeModeAndRampartBlockDismantleAndTowerAttack(t *testing.T) {
 	// Clear area around (20,20).
 	for dy := -2; dy <= 2; dy++ {
 		for dx := -2; dx <= 2; dx++ {
-			room.Terrain[(20+dy)*RoomSize+(20+dx)] = TERRAIN_MASK_PLAIN
+			room.Terrain[(20+dy)*RoomSize+(20+dx)] = TerrainMaskPlain
 		}
 	}
 
 	targetSpawn := &Entity{
-		ID: "sp_alice", Type: STRUCTURE_SPAWN, Room: room.Name, X: 20, Y: 20,
+		ID: "sp_alice", Type: StructureSpawn, Room: room.Name, X: 20, Y: 20,
 		User: alice, Name: "Spawn1", Hits: 5000, HitsMax: 5000,
-		Store:                 map[string]int{RESOURCE_ENERGY: 300},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: SPAWN_ENERGY_CAPACITY},
+		Store:                 map[string]int{ResourceEnergy: 300},
+		StoreCapacityResource: map[string]int{ResourceEnergy: SpawnEnergyCapacity},
 	}
 	rampart := &Entity{
-		ID: "rmp_alice", Type: STRUCTURE_RAMPART, Room: room.Name, X: 20, Y: 20,
+		ID: "rmp_alice", Type: StructureRampart, Room: room.Name, X: 20, Y: 20,
 		User: alice, Hits: 1000, HitsMax: 1000000,
 	}
 	bobTower := &Entity{
-		ID: "twr_bob", Type: STRUCTURE_TOWER, Room: room.Name, X: 22, Y: 20,
+		ID: "twr_bob", Type: StructureTower, Room: room.Name, X: 22, Y: 20,
 		User: bob, Hits: 3000, HitsMax: 3000,
-		Store:                 map[string]int{RESOURCE_ENERGY: 500},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: TOWER_CAPACITY},
+		Store:                 map[string]int{ResourceEnergy: 500},
+		StoreCapacityResource: map[string]int{ResourceEnergy: TowerCapacity},
 	}
 	room.Entities[targetSpawn.ID] = targetSpawn
 	room.Entities[rampart.ID] = rampart
 	room.Entities[bobTower.ID] = bobTower
 
-	dismantler := addTestCreep(w, room, bob, "Breaker", 21, 20, []string{WORK, CARRY, MOVE})
+	dismantler := addTestCreep(w, room, bob, "Breaker", 21, 20, []string{PartWork, PartCarry, PartMove})
 
 	// Under Safe Mode: dismantle and towerAttack must deal 0 damage and grant 0 energy.
 	if code := w.QueueIntent(bob, Intent{Type: IntentDismantle, ActorID: dismantler.ID, TargetID: targetSpawn.ID}); code != OK {
@@ -55,8 +55,8 @@ func TestSafeModeAndRampartBlockDismantleAndTowerAttack(t *testing.T) {
 	if targetSpawn.Hits != 5000 || rampart.Hits != 1000 {
 		t.Fatalf("Safe Mode bypassed: spawn=%d rampart=%d", targetSpawn.Hits, rampart.Hits)
 	}
-	if dismantler.UsedCapacity(RESOURCE_ENERGY) != 0 {
-		t.Fatalf("expected 0 energy gained under Safe Mode, got %d", dismantler.UsedCapacity(RESOURCE_ENERGY))
+	if dismantler.UsedCapacity(ResourceEnergy) != 0 {
+		t.Fatalf("expected 0 energy gained under Safe Mode, got %d", dismantler.UsedCapacity(ResourceEnergy))
 	}
 
 	// Expire Safe Mode: damage must redirect to the covering friendly Rampart, not the Spawn.
@@ -79,21 +79,21 @@ func TestMultiSpawnEnergyDeductionAndInvalidDirections(t *testing.T) {
 
 	for dy := -2; dy <= 2; dy++ {
 		for dx := -2; dx <= 2; dx++ {
-			room.Terrain[(25+dy)*RoomSize+(25+dx)] = TERRAIN_MASK_PLAIN
+			room.Terrain[(25+dy)*RoomSize+(25+dx)] = TerrainMaskPlain
 		}
 	}
 
 	sp1 := &Entity{
-		ID: "sp1", Type: STRUCTURE_SPAWN, Room: room.Name, X: 25, Y: 25,
+		ID: "sp1", Type: StructureSpawn, Room: room.Name, X: 25, Y: 25,
 		User: alice, Name: "Spawn1", Hits: 5000, HitsMax: 5000,
-		Store:                 map[string]int{RESOURCE_ENERGY: 100},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: SPAWN_ENERGY_CAPACITY},
+		Store:                 map[string]int{ResourceEnergy: 100},
+		StoreCapacityResource: map[string]int{ResourceEnergy: SpawnEnergyCapacity},
 	}
 	sp2 := &Entity{
-		ID: "sp2", Type: STRUCTURE_SPAWN, Room: room.Name, X: 27, Y: 25,
+		ID: "sp2", Type: StructureSpawn, Room: room.Name, X: 27, Y: 25,
 		User: alice, Name: "Spawn2", Hits: 5000, HitsMax: 5000,
-		Store:                 map[string]int{RESOURCE_ENERGY: 300},
-		StoreCapacityResource: map[string]int{RESOURCE_ENERGY: SPAWN_ENERGY_CAPACITY},
+		Store:                 map[string]int{ResourceEnergy: 300},
+		StoreCapacityResource: map[string]int{ResourceEnergy: SpawnEnergyCapacity},
 	}
 	room.Entities[sp1.ID] = sp1
 	room.Entities[sp2.ID] = sp2
@@ -103,9 +103,9 @@ func TestMultiSpawnEnergyDeductionAndInvalidDirections(t *testing.T) {
 		Type:       IntentSpawnCreep,
 		ActorID:    sp1.ID,
 		CreepName:  "BadDir",
-		Body:       []string{WORK, CARRY, MOVE, MOVE, MOVE}, // 300 energy
+		Body:       []string{PartWork, PartCarry, PartMove, PartMove, PartMove}, // 300 energy
 		Directions: []int{0},
-	}); code != ERR_INVALID_ARGS {
+	}); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for direction 0, got %d", code)
 	}
 
@@ -114,24 +114,24 @@ func TestMultiSpawnEnergyDeductionAndInvalidDirections(t *testing.T) {
 		Type:      IntentSpawnCreep,
 		ActorID:   sp1.ID,
 		CreepName: "MultiSpawnCreep",
-		Body:      []string{WORK, CARRY, MOVE, MOVE, MOVE}, // 300 energy
+		Body:      []string{PartWork, PartCarry, PartMove, PartMove, PartMove}, // 300 energy
 	}); code != OK {
 		t.Fatalf("QueueIntent spawn failed: %d", code)
 	}
 	w.Step()
 	// Account for +1 passive spawn regen on sp2 (total energy after deduction is 100 < 300).
-	if sp1.UsedCapacity(RESOURCE_ENERGY) != 0 {
-		t.Fatalf("expected sp1 energy=0, got %d", sp1.UsedCapacity(RESOURCE_ENERGY))
+	if sp1.UsedCapacity(ResourceEnergy) != 0 {
+		t.Fatalf("expected sp1 energy=0, got %d", sp1.UsedCapacity(ResourceEnergy))
 	}
-	if sp2.UsedCapacity(RESOURCE_ENERGY) > 101 {
-		t.Fatalf("expected sp2 energy deducted to ~100, got %d", sp2.UsedCapacity(RESOURCE_ENERGY))
+	if sp2.UsedCapacity(ResourceEnergy) > 101 {
+		t.Fatalf("expected sp2 energy deducted to ~100, got %d", sp2.UsedCapacity(ResourceEnergy))
 	}
 
 	// Destroy sp1 while spawning: orphaned spawning creep must be cleaned up so name is reusable.
 	sp1.Hits = 0
 	w.Step()
 	for _, e := range room.Entities {
-		if e.Type == TYPE_CREEP && e.Name == "MultiSpawnCreep" {
+		if e.Type == TypeCreep && e.Name == "MultiSpawnCreep" {
 			t.Fatalf("orphaned spawning creep %s survived spawn destruction", e.ID)
 		}
 	}
@@ -142,19 +142,19 @@ func TestWithdrawRejectsResourceAndCreep(t *testing.T) {
 	room := w.GenerateRoom("W3N3", 9)
 	alice := w.EnsureUser("Alice")
 
-	c1 := addTestCreep(w, room, alice, "C1", 20, 20, []string{CARRY, MOVE})
-	c2 := addTestCreep(w, room, alice, "C2", 21, 20, []string{CARRY, MOVE})
-	c2.AddStore(RESOURCE_ENERGY, 50)
+	c1 := addTestCreep(w, room, alice, "C1", 20, 20, []string{PartCarry, PartMove})
+	c2 := addTestCreep(w, room, alice, "C2", 21, 20, []string{PartCarry, PartMove})
+	c2.AddStore(ResourceEnergy, 50)
 	res := &Entity{
-		ID: "res1", Type: TYPE_RESOURCE, Room: room.Name, X: 20, Y: 21,
-		ResourceType: RESOURCE_ENERGY, Amount: 50,
+		ID: "res1", Type: TypeResource, Room: room.Name, X: 20, Y: 21,
+		ResourceType: ResourceEnergy, Amount: 50,
 	}
 	room.Entities[res.ID] = res
 
-	if code := w.QueueIntent(alice, Intent{Type: IntentWithdraw, ActorID: c1.ID, TargetID: res.ID, ResourceType: RESOURCE_ENERGY}); code != ERR_INVALID_TARGET {
+	if code := w.QueueIntent(alice, Intent{Type: IntentWithdraw, ActorID: c1.ID, TargetID: res.ID, ResourceType: ResourceEnergy}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET withdrawing from dropped resource, got %d", code)
 	}
-	if code := w.QueueIntent(alice, Intent{Type: IntentWithdraw, ActorID: c1.ID, TargetID: c2.ID, ResourceType: RESOURCE_ENERGY}); code != ERR_INVALID_TARGET {
+	if code := w.QueueIntent(alice, Intent{Type: IntentWithdraw, ActorID: c1.ID, TargetID: c2.ID, ResourceType: ResourceEnergy}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET withdrawing from creep, got %d", code)
 	}
 }
@@ -165,15 +165,15 @@ func TestSelfAttackSpawningTargetAndConflictGroups(t *testing.T) {
 	alice := w.EnsureUser("Alice")
 	bob := w.EnsureUser("Bob")
 
-	a := addTestCreep(w, room, alice, "A", 20, 20, []string{ATTACK, HEAL, MOVE})
-	b := addTestCreep(w, room, bob, "B", 21, 20, []string{ATTACK, MOVE})
-	spawning := addTestCreep(w, room, bob, "SpawningB", 20, 21, []string{MOVE})
+	a := addTestCreep(w, room, alice, "A", 20, 20, []string{PartAttack, PartHeal, PartMove})
+	b := addTestCreep(w, room, bob, "B", 21, 20, []string{PartAttack, PartMove})
+	spawning := addTestCreep(w, room, bob, "SpawningB", 20, 21, []string{PartMove})
 	spawning.Spawning = true
 
-	if code := w.QueueIntent(alice, Intent{Type: IntentAttack, ActorID: a.ID, TargetID: a.ID}); code != ERR_INVALID_TARGET {
+	if code := w.QueueIntent(alice, Intent{Type: IntentAttack, ActorID: a.ID, TargetID: a.ID}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET on self-attack, got %d", code)
 	}
-	if code := w.QueueIntent(alice, Intent{Type: IntentAttack, ActorID: a.ID, TargetID: spawning.ID}); code != ERR_INVALID_TARGET {
+	if code := w.QueueIntent(alice, Intent{Type: IntentAttack, ActorID: a.ID, TargetID: spawning.ID}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET attacking spawning creep, got %d", code)
 	}
 
@@ -197,18 +197,18 @@ func TestProceduralExitsAllReachable(t *testing.T) {
 		room := w.GenerateRoom("W5N5", seed)
 		// Find any interior plain tile reachable from an exit.
 		for x := 1; x < RoomSize-1; x++ {
-			if room.TerrainAt(x, 0) != TERRAIN_MASK_WALL && room.TerrainAt(x, 1) == TERRAIN_MASK_WALL {
+			if room.TerrainAt(x, 0) != TerrainMaskWall && room.TerrainAt(x, 1) == TerrainMaskWall {
 				t.Fatalf("seed %d: top exit (%d,0) is walled off at (%d,1)", seed, x, x)
 			}
-			if room.TerrainAt(x, RoomSize-1) != TERRAIN_MASK_WALL && room.TerrainAt(x, RoomSize-2) == TERRAIN_MASK_WALL {
+			if room.TerrainAt(x, RoomSize-1) != TerrainMaskWall && room.TerrainAt(x, RoomSize-2) == TerrainMaskWall {
 				t.Fatalf("seed %d: bottom exit (%d,49) is walled off at (%d,48)", seed, x, x)
 			}
 		}
 		for y := 1; y < RoomSize-1; y++ {
-			if room.TerrainAt(0, y) != TERRAIN_MASK_WALL && room.TerrainAt(1, y) == TERRAIN_MASK_WALL {
+			if room.TerrainAt(0, y) != TerrainMaskWall && room.TerrainAt(1, y) == TerrainMaskWall {
 				t.Fatalf("seed %d: left exit (0,%d) is walled off at (1,%d)", seed, y, y)
 			}
-			if room.TerrainAt(RoomSize-1, y) != TERRAIN_MASK_WALL && room.TerrainAt(RoomSize-2, y) == TERRAIN_MASK_WALL {
+			if room.TerrainAt(RoomSize-1, y) != TerrainMaskWall && room.TerrainAt(RoomSize-2, y) == TerrainMaskWall {
 				t.Fatalf("seed %d: right exit (49,%d) is walled off at (48,%d)", seed, y, y)
 			}
 		}
@@ -225,18 +225,18 @@ func TestConstructionSiteExtractorAndRampartRules(t *testing.T) {
 	ctrl.User = alice
 	ctrl.Level = 6
 
-	room.Terrain[20*RoomSize+20] = TERRAIN_MASK_PLAIN
+	room.Terrain[20*RoomSize+20] = TerrainMaskPlain
 	// Extractor without mineral must fail.
-	if _, code := w.CreateConstructionSite(alice, room.Name, 20, 20, STRUCTURE_EXTRACTOR); code != ERR_INVALID_TARGET {
+	if _, code := w.CreateConstructionSite(alice, room.Name, 20, 20, StructureExtractor); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET placing extractor off mineral, got %d", code)
 	}
 
 	// Rampart over hostile structure must fail.
 	room.Entities["hostile_ext"] = &Entity{
-		ID: "hostile_ext", Type: STRUCTURE_EXTENSION, Room: room.Name, X: 20, Y: 20,
+		ID: "hostile_ext", Type: StructureExtension, Room: room.Name, X: 20, Y: 20,
 		User: bob, Hits: 1000, HitsMax: 1000,
 	}
-	if _, code := w.CreateConstructionSite(alice, room.Name, 20, 20, STRUCTURE_RAMPART); code != ERR_INVALID_TARGET {
+	if _, code := w.CreateConstructionSite(alice, room.Name, 20, 20, StructureRampart); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET placing rampart over hostile structure, got %d", code)
 	}
 }
@@ -249,7 +249,7 @@ func TestImportStateClearsEventsAndAdvancesNextID(t *testing.T) {
 	st := w.ExportState()
 	st.NextID = 1 // Deliberately lower than existing entity IDs.
 	st.Rooms[0].Entities = append(st.Rooms[0].Entities, EntityState{
-		ID: "creep_999", Type: TYPE_CREEP, Room: "WRONG", X: 25, Y: 25, Hits: 100, HitsMax: 100,
+		ID: "creep_999", Type: TypeCreep, Room: "WRONG", X: 25, Y: 25, Hits: 100, HitsMax: 100,
 	})
 
 	if err := w.ImportState(st); err != nil {
@@ -282,11 +282,11 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 		t.Fatalf("expected controller in W8N9")
 	}
 	// Neutral room sources start at 1500 capacity when reserved/unowned.
-	claimer := addTestCreep(w, r2, alice, "Claimer", ctrl2.X+1, ctrl2.Y, []string{CLAIM, CLAIM, MOVE})
-	bobAttacker := addTestCreep(w, r2, bob, "Disruptor", ctrl2.X-1, ctrl2.Y, []string{CLAIM, MOVE})
+	claimer := addTestCreep(w, r2, alice, "Claimer", ctrl2.X+1, ctrl2.Y, []string{PartClaim, PartClaim, PartMove})
+	bobAttacker := addTestCreep(w, r2, bob, "Disruptor", ctrl2.X-1, ctrl2.Y, []string{PartClaim, PartMove})
 
-	// GCL 1 only allows 1 owned room -> claimController must return ERR_GCL_NOT_ENOUGH.
-	if code := w.QueueIntent(alice, Intent{Type: IntentClaimController, ActorID: claimer.ID, TargetID: ctrl2.ID}); code != ERR_GCL_NOT_ENOUGH {
+	// GCL 1 only allows 1 owned room -> claimController must return ErrGCLNotEnough.
+	if code := w.QueueIntent(alice, Intent{Type: IntentClaimController, ActorID: claimer.ID, TargetID: ctrl2.ID}); code != ErrGCLNotEnough {
 		t.Fatalf("expected ERR_GCL_NOT_ENOUGH at GCL 1, got %d", code)
 	}
 
@@ -299,13 +299,13 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 		t.Fatalf("expected controller reserved by Alice, got user=%q end=%d (t=%d)", ctrl2.ReservationUser, ctrl2.ReservationEndTime, w.GameTime)
 	}
 	for _, e := range r2.Entities {
-		if e.Type == TYPE_SOURCE && e.EnergyCapacity != SOURCE_ENERGY_CAPACITY {
-			t.Fatalf("expected reserved source capacity %d, got %d", SOURCE_ENERGY_CAPACITY, e.EnergyCapacity)
+		if e.Type == TypeSource && e.EnergyCapacity != SourceEnergyCapacity {
+			t.Fatalf("expected reserved source capacity %d, got %d", SourceEnergyCapacity, e.EnergyCapacity)
 		}
 	}
 
 	// Grant Alice GCL 2 progress -> claimController succeeds.
-	w.UserGCL[alice] = GCL_MULTIPLY + 1
+	w.UserGCL[alice] = GCLMultiply + 1
 	if code := w.QueueIntent(alice, Intent{Type: IntentClaimController, ActorID: claimer.ID, TargetID: ctrl2.ID}); code != OK {
 		t.Fatalf("claimController at GCL 2 failed: %d", code)
 	}
@@ -334,12 +334,12 @@ func TestRangedMassAttackFalloff(t *testing.T) {
 	alice := w.EnsureUser("Alice")
 	bob := w.EnsureUser("Bob")
 
-	archer := addTestCreep(w, room, alice, "Archer", 20, 20, []string{RANGED_ATTACK, RANGED_ATTACK, MOVE})
-	e1 := addTestCreep(w, room, bob, "Near", 21, 20, []string{TOUGH, MOVE})     // dist 1 -> 2*10 = 20
-	e2 := addTestCreep(w, room, bob, "Mid", 22, 20, []string{TOUGH, MOVE})      // dist 2 -> 2*4 = 8
-	e3 := addTestCreep(w, room, bob, "Far", 23, 20, []string{TOUGH, MOVE})      // dist 3 -> 2*1 = 2
-	e4 := addTestCreep(w, room, bob, "Out", 24, 20, []string{TOUGH, MOVE})      // dist 4 -> 0
-	ally := addTestCreep(w, room, alice, "Ally", 19, 20, []string{TOUGH, MOVE}) // friendly -> 0
+	archer := addTestCreep(w, room, alice, "Archer", 20, 20, []string{PartRangedAttack, PartRangedAttack, PartMove})
+	e1 := addTestCreep(w, room, bob, "Near", 21, 20, []string{PartTough, PartMove})     // dist 1 -> 2*10 = 20
+	e2 := addTestCreep(w, room, bob, "Mid", 22, 20, []string{PartTough, PartMove})      // dist 2 -> 2*4 = 8
+	e3 := addTestCreep(w, room, bob, "Far", 23, 20, []string{PartTough, PartMove})      // dist 3 -> 2*1 = 2
+	e4 := addTestCreep(w, room, bob, "Out", 24, 20, []string{PartTough, PartMove})      // dist 4 -> 0
+	ally := addTestCreep(w, room, alice, "Ally", 19, 20, []string{PartTough, PartMove}) // friendly -> 0
 
 	if code := w.QueueIntent(alice, Intent{Type: IntentRangedMassAttack, ActorID: archer.ID}); code != OK {
 		t.Fatalf("QueueIntent rangedMassAttack: %d", code)

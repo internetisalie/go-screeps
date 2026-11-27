@@ -327,11 +327,11 @@ func (w *World) ImportState(st WorldState) error {
 		for i := 0; i < len(rs.Terrain) && i < RoomSize*RoomSize; i++ {
 			switch rs.Terrain[i] {
 			case '1', '3':
-				room.Terrain[i] = TERRAIN_MASK_WALL
+				room.Terrain[i] = TerrainMaskWall
 			case '2':
-				room.Terrain[i] = TERRAIN_MASK_SWAMP
+				room.Terrain[i] = TerrainMaskSwamp
 			default:
-				room.Terrain[i] = TERRAIN_MASK_PLAIN
+				room.Terrain[i] = TerrainMaskPlain
 			}
 		}
 		for _, es := range rs.Entities {

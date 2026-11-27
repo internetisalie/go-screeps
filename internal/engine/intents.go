@@ -66,14 +66,14 @@ func (w *World) QueueIntent(userID string, intent Intent) int {
 	intent.UserID = userID
 	actor := w.getEntityLocked(intent.ActorID)
 	if actor == nil {
-		return ERR_INVALID_TARGET
+		return ErrInvalidTarget
 	}
 	if actor.User != userID {
-		return ERR_NOT_OWNER
+		return ErrNotOwner
 	}
 	room := w.Rooms[actor.Room]
 	if room == nil {
-		return ERR_INVALID_TARGET
+		return ErrInvalidTarget
 	}
 
 	switch intent.Type {
@@ -94,360 +94,360 @@ func (w *World) QueueIntent(userID string, intent Intent) int {
 		return OK
 
 	case IntentTowerAttack, IntentTowerHeal, IntentTowerRepair:
-		if actor.Type != STRUCTURE_TOWER {
-			return ERR_INVALID_TARGET
+		if actor.Type != StructureTower {
+			return ErrInvalidTarget
 		}
-		if actor.UsedCapacity(RESOURCE_ENERGY) < TOWER_ENERGY_COST {
-			return ERR_NOT_ENOUGH_ENERGY
+		if actor.UsedCapacity(ResourceEnergy) < TowerEnergyCost {
+			return ErrNotEnoughEnergy
 		}
 		target := room.Entities[intent.TargetID]
 		if target == nil {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		switch intent.Type {
 		case IntentTowerAttack:
-			if target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TYPE_CREEP && target.Spawning) {
-				return ERR_INVALID_TARGET
+			if target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+				return ErrInvalidTarget
 			}
 		case IntentTowerHeal:
-			if target.Type != TYPE_CREEP || target.Spawning {
-				return ERR_INVALID_TARGET
+			if target.Type != TypeCreep || target.Spawning {
+				return ErrInvalidTarget
 			}
 		case IntentTowerRepair:
 			if !target.IsStructure() || target.HitsMax <= 0 {
-				return ERR_INVALID_TARGET
+				return ErrInvalidTarget
 			}
 		}
 		w.intents = append(w.intents, intent)
 		return OK
 
 	case IntentLinkTransfer:
-		if actor.Type != STRUCTURE_LINK {
-			return ERR_INVALID_TARGET
+		if actor.Type != StructureLink {
+			return ErrInvalidTarget
 		}
 		if actor.Cooldown > 0 {
-			return ERR_TIRED
+			return ErrTired
 		}
-		if actor.UsedCapacity(RESOURCE_ENERGY) <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+		if actor.UsedCapacity(ResourceEnergy) <= 0 {
+			return ErrNotEnoughResources
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != STRUCTURE_LINK || target.ID == actor.ID {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != StructureLink || target.ID == actor.ID {
+			return ErrInvalidTarget
 		}
 		if target.User != userID {
-			return ERR_NOT_OWNER
+			return ErrNotOwner
 		}
-		if target.FreeCapacity(RESOURCE_ENERGY) <= 0 {
-			return ERR_FULL
+		if target.FreeCapacity(ResourceEnergy) <= 0 {
+			return ErrFull
 		}
 		w.intents = append(w.intents, intent)
 		return OK
 
 	case IntentActivateSafeMode:
-		if actor.Type != STRUCTURE_CONTROLLER || actor.User != userID || actor.Level <= 0 {
-			return ERR_NOT_OWNER
+		if actor.Type != StructureController || actor.User != userID || actor.Level <= 0 {
+			return ErrNotOwner
 		}
 		if actor.SafeMode > w.GameTime {
-			return ERR_BUSY
+			return ErrBusy
 		}
 		if actor.SafeModeCooldown > w.GameTime {
-			return ERR_TIRED
+			return ErrTired
 		}
 		if actor.SafeModeAvailable <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+			return ErrNotEnoughResources
 		}
 		w.intents = append(w.intents, intent)
 		return OK
 	}
 
 	// Remaining intents require a live, non-spawning creep.
-	if actor.Type != TYPE_CREEP {
-		return ERR_INVALID_TARGET
+	if actor.Type != TypeCreep {
+		return ErrInvalidTarget
 	}
 	if actor.Spawning {
-		return ERR_BUSY
+		return ErrBusy
 	}
 
 	switch intent.Type {
 	case IntentMove:
-		if intent.Direction < TOP || intent.Direction > TOP_LEFT {
-			return ERR_INVALID_ARGS
+		if intent.Direction < Top || intent.Direction > TopLeft {
+			return ErrInvalidArgs
 		}
-		if actor.CountActiveParts(MOVE) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartMove) == 0 {
+			return ErrNoBodyPart
 		}
 		if actor.Fatigue > 0 {
-			return ERR_TIRED
+			return ErrTired
 		}
 
 	case IntentHarvest:
-		if actor.CountActiveParts(WORK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartWork) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || (target.Type != TYPE_SOURCE && target.Type != TYPE_MINERAL) {
-			return ERR_INVALID_TARGET
+		if target == nil || (target.Type != TypeSource && target.Type != TypeMineral) {
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
-		if target.Type == TYPE_SOURCE && target.Energy <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+		if target.Type == TypeSource && target.Energy <= 0 {
+			return ErrNotEnoughResources
 		}
-		if target.Type == TYPE_MINERAL && target.MineralAmount <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+		if target.Type == TypeMineral && target.MineralAmount <= 0 {
+			return ErrNotEnoughResources
 		}
 
 	case IntentPickup:
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != TYPE_RESOURCE {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != TypeResource {
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 		if actor.FreeCapacity(target.ResourceType) <= 0 {
-			return ERR_FULL
+			return ErrFull
 		}
 
 	case IntentDrop:
 		res := intent.ResourceType
 		if res == "" {
-			res = RESOURCE_ENERGY
+			res = ResourceEnergy
 			intent.ResourceType = res
 		}
 		if actor.UsedCapacity(res) <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+			return ErrNotEnoughResources
 		}
 
 	case IntentTransfer:
 		res := intent.ResourceType
 		if res == "" {
-			res = RESOURCE_ENERGY
+			res = ResourceEnergy
 			intent.ResourceType = res
 		}
 		target := room.Entities[intent.TargetID]
 		if target == nil || target.ID == actor.ID {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if target.Capacity(res) <= 0 {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 		if actor.UsedCapacity(res) <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+			return ErrNotEnoughResources
 		}
 		if target.FreeCapacity(res) <= 0 {
-			return ERR_FULL
+			return ErrFull
 		}
 
 	case IntentWithdraw:
 		res := intent.ResourceType
 		if res == "" {
-			res = RESOURCE_ENERGY
+			res = ResourceEnergy
 			intent.ResourceType = res
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.ID == actor.ID || (!target.IsStructure() && target.Type != TYPE_TOMBSTONE) {
-			return ERR_INVALID_TARGET
+		if target == nil || target.ID == actor.ID || (!target.IsStructure() && target.Type != TypeTombstone) {
+			return ErrInvalidTarget
 		}
-		if target.User != "" && target.User != userID && target.Type != TYPE_TOMBSTONE && target.Type != STRUCTURE_CONTAINER {
-			return ERR_NOT_OWNER
+		if target.User != "" && target.User != userID && target.Type != TypeTombstone && target.Type != StructureContainer {
+			return ErrNotOwner
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 		if target.UsedCapacity(res) <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+			return ErrNotEnoughResources
 		}
 		if actor.FreeCapacity(res) <= 0 {
-			return ERR_FULL
+			return ErrFull
 		}
 
 	case IntentBuild:
-		if actor.CountActiveParts(WORK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartWork) == 0 {
+			return ErrNoBodyPart
 		}
-		if actor.UsedCapacity(RESOURCE_ENERGY) <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+		if actor.UsedCapacity(ResourceEnergy) <= 0 {
+			return ErrNotEnoughResources
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != TYPE_CONSTRUCTION_SITE {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != TypeConstructionSite {
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentRepair:
-		if actor.CountActiveParts(WORK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartWork) == 0 {
+			return ErrNoBodyPart
 		}
-		if actor.UsedCapacity(RESOURCE_ENERGY) <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+		if actor.UsedCapacity(ResourceEnergy) <= 0 {
+			return ErrNotEnoughResources
 		}
 		target := room.Entities[intent.TargetID]
 		if target == nil || !target.IsStructure() || target.HitsMax <= 0 {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentUpgradeController:
-		if actor.CountActiveParts(WORK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartWork) == 0 {
+			return ErrNoBodyPart
 		}
-		if actor.UsedCapacity(RESOURCE_ENERGY) <= 0 {
-			return ERR_NOT_ENOUGH_RESOURCES
+		if actor.UsedCapacity(ResourceEnergy) <= 0 {
+			return ErrNotEnoughResources
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != STRUCTURE_CONTROLLER {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != StructureController {
+			return ErrInvalidTarget
 		}
 		if target.User != userID {
-			return ERR_NOT_OWNER
+			return ErrNotOwner
 		}
 		if target.UpgradeBlocked > w.GameTime {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentClaimController:
-		if actor.CountActiveParts(CLAIM) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartClaim) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != STRUCTURE_CONTROLLER {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != StructureController {
+			return ErrInvalidTarget
 		}
 		if target.User != "" {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if target.ReservationUser != "" && target.ReservationUser != userID && target.ReservationEndTime > w.GameTime {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 		gclLevel, _, _ := w.UserGCLInfoLocked(userID)
 		if w.OwnedRoomCountLocked(userID) >= gclLevel {
-			return ERR_GCL_NOT_ENOUGH
+			return ErrGCLNotEnough
 		}
 
 	case IntentReserveController:
-		if actor.CountActiveParts(CLAIM) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartClaim) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != STRUCTURE_CONTROLLER {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != StructureController {
+			return ErrInvalidTarget
 		}
 		if target.User != "" {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if target.ReservationUser != "" && target.ReservationUser != userID && target.ReservationEndTime > w.GameTime {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentAttackController:
-		if actor.CountActiveParts(CLAIM) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartClaim) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != STRUCTURE_CONTROLLER {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != StructureController {
+			return ErrInvalidTarget
 		}
 		hasOwner := target.User != ""
 		hasRes := target.ReservationUser != "" && target.ReservationEndTime > w.GameTime
 		if !hasOwner && !hasRes {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if target.UpgradeBlocked > w.GameTime || (target.SafeMode > w.GameTime && target.User != userID) {
-			return ERR_TIRED
+			return ErrTired
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentRangedMassAttack:
-		if actor.CountActiveParts(RANGED_ATTACK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartRangedAttack) == 0 {
+			return ErrNoBodyPart
 		}
 
 	case IntentAttack:
-		if actor.CountActiveParts(ATTACK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartAttack) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TYPE_CREEP && target.Spawning) {
-			return ERR_INVALID_TARGET
+		if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentRangedAttack:
-		if actor.CountActiveParts(RANGED_ATTACK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartRangedAttack) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TYPE_CREEP && target.Spawning) {
-			return ERR_INVALID_TARGET
+		if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentHeal:
-		if actor.CountActiveParts(HEAL) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartHeal) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != TYPE_CREEP || target.Spawning {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != TypeCreep || target.Spawning {
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentRangedHeal:
-		if actor.CountActiveParts(HEAL) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartHeal) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
-		if target == nil || target.Type != TYPE_CREEP || target.Spawning {
-			return ERR_INVALID_TARGET
+		if target == nil || target.Type != TypeCreep || target.Spawning {
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentDismantle:
-		if actor.CountActiveParts(WORK) == 0 {
-			return ERR_NO_BODYPART
+		if actor.CountActiveParts(PartWork) == 0 {
+			return ErrNoBodyPart
 		}
 		target := room.Entities[intent.TargetID]
 		if target == nil || !target.IsStructure() || target.HitsMax <= 0 {
-			return ERR_INVALID_TARGET
+			return ErrInvalidTarget
 		}
 		if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
-			return ERR_NOT_IN_RANGE
+			return ErrNotInRange
 		}
 
 	case IntentSay:
 		// Always valid for an owned non-spawning creep.
 
 	default:
-		return ERR_INVALID_ARGS
+		return ErrInvalidArgs
 	}
 
 	w.intents = append(w.intents, intent)
@@ -461,42 +461,42 @@ func (w *World) ValidateSpawnCreep(userID, spawnID string, body []string, creepN
 
 	actor := w.getEntityLocked(spawnID)
 	if actor == nil {
-		return ERR_INVALID_TARGET
+		return ErrInvalidTarget
 	}
 	if actor.User != userID {
-		return ERR_NOT_OWNER
+		return ErrNotOwner
 	}
 	room := w.Rooms[actor.Room]
 	if room == nil {
-		return ERR_INVALID_TARGET
+		return ErrInvalidTarget
 	}
 	return w.validateSpawnCreepLocked(userID, actor, room, body, creepName, directions)
 }
 
 func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Room, body []string, creepName string, directions []int) int {
-	if actor.Type != STRUCTURE_SPAWN {
-		return ERR_INVALID_TARGET
+	if actor.Type != StructureSpawn {
+		return ErrInvalidTarget
 	}
 	if actor.SpawningInfo != nil {
-		return ERR_BUSY
+		return ErrBusy
 	}
 	if strings.TrimSpace(creepName) == "" {
-		return ERR_INVALID_ARGS
+		return ErrInvalidArgs
 	}
 	cost := BodyCost(body)
 	if cost <= 0 {
-		return ERR_INVALID_ARGS
+		return ErrInvalidArgs
 	}
 	for _, d := range directions {
-		if d < TOP || d > TOP_LEFT {
-			return ERR_INVALID_ARGS
+		if d < Top || d > TopLeft {
+			return ErrInvalidArgs
 		}
 	}
 	// Check duplicate creep name across world.
 	for _, r := range w.Rooms {
 		for _, e := range r.Entities {
-			if e.Type == TYPE_CREEP && e.User == userID && e.Name == creepName {
-				return ERR_NAME_EXISTS
+			if e.Type == TypeCreep && e.User == userID && e.Name == creepName {
+				return ErrNameExists
 			}
 		}
 	}
@@ -504,15 +504,15 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 	for _, pending := range w.intents {
 		if pending.Type == IntentSpawnCreep && pending.UserID == userID {
 			if pending.ActorID == actor.ID {
-				return ERR_BUSY
+				return ErrBusy
 			}
 			if pending.CreepName == creepName {
-				return ERR_NAME_EXISTS
+				return ErrNameExists
 			}
 		}
 	}
 	if room.EnergyAvailable(userID) < cost {
-		return ERR_NOT_ENOUGH_ENERGY
+		return ErrNotEnoughEnergy
 	}
 	return OK
 }
@@ -555,7 +555,7 @@ func (w *World) createConstructionSiteLocked(userID, roomName string, x, y int, 
 	id := w.nextEntityID("site")
 	room.Entities[id] = &Entity{
 		ID:            id,
-		Type:          TYPE_CONSTRUCTION_SITE,
+		Type:          TypeConstructionSite,
 		Room:          roomName,
 		X:             x,
 		Y:             y,
@@ -570,17 +570,17 @@ func (w *World) createConstructionSiteLocked(userID, roomName string, x, y int, 
 func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int, structureType string, checkPending bool) (*Room, int, int) {
 	room, ok := w.Rooms[roomName]
 	if !ok {
-		return nil, 0, ERR_INVALID_ARGS
+		return nil, 0, ErrInvalidArgs
 	}
 	if x <= 0 || x >= RoomSize-1 || y <= 0 || y >= RoomSize-1 {
-		return nil, 0, ERR_INVALID_TARGET
+		return nil, 0, ErrInvalidTarget
 	}
-	cost, validType := CONSTRUCTION_COST[structureType]
+	cost, validType := ConstructionCost[structureType]
 	if !validType {
-		return nil, 0, ERR_INVALID_ARGS
+		return nil, 0, ErrInvalidArgs
 	}
-	if room.TerrainAt(x, y) == TERRAIN_MASK_WALL {
-		return nil, 0, ERR_INVALID_TARGET
+	if room.TerrainAt(x, y) == TerrainMaskWall {
+		return nil, 0, ErrInvalidTarget
 	}
 
 	// Check RCL structure limit.
@@ -589,20 +589,20 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 		rcl = ctrl.Level
 	}
 	maxAllowed := 0
-	if limits, ok := CONTROLLER_STRUCTURES[structureType]; ok {
+	if limits, ok := ControllerStructures[structureType]; ok {
 		maxAllowed = limits[rcl]
 	}
 	existingCount := 0
 	totalSites := 0
 	for _, e := range room.Entities {
 		switch e.Type {
-		case TYPE_CONSTRUCTION_SITE:
+		case TypeConstructionSite:
 			totalSites++
 			if e.User == userID && e.StructureType == structureType {
 				existingCount++
 			}
 		case structureType:
-			if e.User == userID || structureType == STRUCTURE_ROAD || structureType == STRUCTURE_CONTAINER {
+			if e.User == userID || structureType == StructureRoad || structureType == StructureContainer {
 				existingCount++
 			}
 		}
@@ -617,15 +617,15 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 				existingCount++
 			}
 			if pending.TargetX == x && pending.TargetY == y {
-				return nil, 0, ERR_INVALID_TARGET
+				return nil, 0, ErrInvalidTarget
 			}
 		}
 	}
-	if totalSites >= CONSTRUCTION_SITE_MAX_NUM {
-		return nil, 0, ERR_FULL
+	if totalSites >= ConstructionSiteMaxNum {
+		return nil, 0, ErrFull
 	}
 	if existingCount >= maxAllowed {
-		return nil, 0, ERR_RCL_NOT_ENOUGH
+		return nil, 0, ErrRCLNotEnough
 	}
 
 	// Check conflicting objects on the same tile.
@@ -634,43 +634,43 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 		if e.X != x || e.Y != y {
 			continue
 		}
-		if e.Type == TYPE_MINERAL {
+		if e.Type == TypeMineral {
 			hasMineral = true
 		}
-		if e.Type == TYPE_CONSTRUCTION_SITE {
-			return nil, 0, ERR_INVALID_TARGET
+		if e.Type == TypeConstructionSite {
+			return nil, 0, ErrInvalidTarget
 		}
 		if e.Type == structureType {
-			return nil, 0, ERR_INVALID_TARGET
+			return nil, 0, ErrInvalidTarget
 		}
-		if structureType == STRUCTURE_RAMPART {
+		if structureType == StructureRampart {
 			// Ramparts can be built over friendly/neutral structures except walls/sources/controllers/minerals.
-			if e.Type == STRUCTURE_WALL || e.Type == TYPE_SOURCE || e.Type == TYPE_MINERAL || e.Type == STRUCTURE_CONTROLLER {
-				return nil, 0, ERR_INVALID_TARGET
+			if e.Type == StructureWall || e.Type == TypeSource || e.Type == TypeMineral || e.Type == StructureController {
+				return nil, 0, ErrInvalidTarget
 			}
 			if e.IsStructure() && e.User != "" && e.User != userID {
-				return nil, 0, ERR_INVALID_TARGET
+				return nil, 0, ErrInvalidTarget
 			}
 			continue
 		}
-		if structureType == STRUCTURE_ROAD {
+		if structureType == StructureRoad {
 			// Roads can be built under ramparts or creeps, not under blocking structures.
-			if e.Type != TYPE_CREEP && e.Type != STRUCTURE_RAMPART && e.Type != TYPE_RESOURCE && e.Type != TYPE_TOMBSTONE {
-				return nil, 0, ERR_INVALID_TARGET
+			if e.Type != TypeCreep && e.Type != StructureRampart && e.Type != TypeResource && e.Type != TypeTombstone {
+				return nil, 0, ErrInvalidTarget
 			}
 			continue
 		}
-		if structureType == STRUCTURE_EXTRACTOR {
-			if e.Type == TYPE_MINERAL {
+		if structureType == StructureExtractor {
+			if e.Type == TypeMineral {
 				continue
 			}
 		}
-		if e.Type != TYPE_CREEP && e.Type != STRUCTURE_RAMPART && e.Type != TYPE_RESOURCE && e.Type != TYPE_TOMBSTONE {
-			return nil, 0, ERR_INVALID_TARGET
+		if e.Type != TypeCreep && e.Type != StructureRampart && e.Type != TypeResource && e.Type != TypeTombstone {
+			return nil, 0, ErrInvalidTarget
 		}
 	}
-	if structureType == STRUCTURE_EXTRACTOR && !hasMineral {
-		return nil, 0, ERR_INVALID_TARGET
+	if structureType == StructureExtractor && !hasMineral {
+		return nil, 0, ErrInvalidTarget
 	}
 	return room, cost, OK
 }

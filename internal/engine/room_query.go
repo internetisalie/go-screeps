@@ -4,28 +4,28 @@ import "sort"
 
 // FIND_* constants matching Screeps Room.find() API.
 const (
-	FIND_EXIT_TOP                   = 1
-	FIND_EXIT_RIGHT                 = 3
-	FIND_EXIT_BOTTOM                = 5
-	FIND_EXIT_LEFT                  = 7
-	FIND_EXIT                       = 10
-	FIND_CREEPS                     = 101
-	FIND_MY_CREEPS                  = 102
-	FIND_HOSTILE_CREEPS             = 103
-	FIND_SOURCES_ACTIVE             = 104
-	FIND_SOURCES                    = 105
-	FIND_DROPPED_RESOURCES          = 106
-	FIND_STRUCTURES                 = 107
-	FIND_MY_STRUCTURES              = 108
-	FIND_HOSTILE_STRUCTURES         = 109
-	FIND_FLAGS                      = 110
-	FIND_CONSTRUCTION_SITES         = 111
-	FIND_MY_SPAWNS                  = 112
-	FIND_HOSTILE_SPAWNS             = 113
-	FIND_MY_CONSTRUCTION_SITES      = 114
-	FIND_HOSTILE_CONSTRUCTION_SITES = 115
-	FIND_MINERALS                   = 116
-	FIND_TOMBSTONES                 = 118
+	FindExitTop                  = 1
+	FindExitRight                = 3
+	FindExitBottom               = 5
+	FindExitLeft                 = 7
+	FindExit                     = 10
+	FindCreeps                   = 101
+	FindMyCreeps                 = 102
+	FindHostileCreeps            = 103
+	FindSourcesActive            = 104
+	FindSources                  = 105
+	FindDroppedResources         = 106
+	FindStructures               = 107
+	FindMyStructures             = 108
+	FindHostileStructures        = 109
+	FindFlags                    = 110
+	FindConstructionSites        = 111
+	FindMySpawns                 = 112
+	FindHostileSpawns            = 113
+	FindMyConstructionSites      = 114
+	FindHostileConstructionSites = 115
+	FindMinerals                 = 116
+	FindTombstones               = 118
 )
 
 // EntitiesAt returns all entities located at (x, y) sorted deterministically by ID.
@@ -43,7 +43,7 @@ func (r *Room) EntitiesAt(x, y int) []*Entity {
 // FindController returns the room's controller entity, or nil if none.
 func (r *Room) FindController() *Entity {
 	for _, e := range r.Entities {
-		if e.Type == STRUCTURE_CONTROLLER {
+		if e.Type == StructureController {
 			return e
 		}
 	}

@@ -6,11 +6,11 @@ import (
 )
 
 const (
-	CREEP_LIFE_TIME       = 1500
-	CREEP_CLAIM_LIFE_TIME = 600
-	CREEP_SPAWN_TIME      = 3
-	SPAWN_ENERGY_START    = 300
-	SPAWN_ENERGY_CAPACITY = 300
+	CreepLifeTime       = 1500
+	CreepClaimLifeTime  = 600
+	CreepSpawnTime      = 3
+	SpawnEnergyStart    = 300
+	SpawnEnergyCapacity = 300
 )
 
 // SpawningInfo holds active spawning state on a StructureSpawn.
@@ -26,8 +26,8 @@ type SpawningInfo struct {
 func (r *Room) EnergyAvailable(user string) int {
 	total := 0
 	for _, e := range r.Entities {
-		if e.User == user && (e.Type == STRUCTURE_SPAWN || e.Type == STRUCTURE_EXTENSION) {
-			total += e.UsedCapacity(RESOURCE_ENERGY)
+		if e.User == user && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+			total += e.UsedCapacity(ResourceEnergy)
 		}
 	}
 	return total
@@ -37,8 +37,8 @@ func (r *Room) EnergyAvailable(user string) int {
 func (r *Room) EnergyCapacityAvailable(user string) int {
 	total := 0
 	for _, e := range r.Entities {
-		if e.User == user && (e.Type == STRUCTURE_SPAWN || e.Type == STRUCTURE_EXTENSION) {
-			total += e.Capacity(RESOURCE_ENERGY)
+		if e.User == user && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+			total += e.Capacity(ResourceEnergy)
 		}
 	}
 	return total
@@ -48,7 +48,7 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 	// Start newly queued spawns.
 	for _, in := range spawnIntents {
 		spawn := w.getEntityLocked(in.ActorID)
-		if spawn == nil || spawn.Type != STRUCTURE_SPAWN || spawn.User != in.UserID || spawn.SpawningInfo != nil {
+		if spawn == nil || spawn.Type != StructureSpawn || spawn.User != in.UserID || spawn.SpawningInfo != nil {
 			continue
 		}
 		room := w.Rooms[spawn.Room]
@@ -62,11 +62,11 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 
 		// Deduct energy from the spawning spawn first, then other owned spawns and extensions sorted by ID.
 		rem := cost
-		rem -= spawn.SubStore(RESOURCE_ENERGY, rem)
+		rem -= spawn.SubStore(ResourceEnergy, rem)
 		if rem > 0 {
 			var srcIDs []string
 			for id, e := range room.Entities {
-				if id != spawn.ID && (e.Type == STRUCTURE_EXTENSION || e.Type == STRUCTURE_SPAWN) && e.User == in.UserID && e.UsedCapacity(RESOURCE_ENERGY) > 0 {
+				if id != spawn.ID && (e.Type == StructureExtension || e.Type == StructureSpawn) && e.User == in.UserID && e.UsedCapacity(ResourceEnergy) > 0 {
 					srcIDs = append(srcIDs, id)
 				}
 			}
@@ -75,7 +75,7 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 				if rem <= 0 {
 					break
 				}
-				rem -= room.Entities[id].SubStore(RESOURCE_ENERGY, rem)
+				rem -= room.Entities[id].SubStore(ResourceEnergy, rem)
 			}
 		}
 		if rem > 0 {
@@ -88,14 +88,14 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 		carryParts := 0
 		for i, pt := range in.Body {
 			body[i] = BodyPart{Type: pt, Hits: 100}
-			if pt == CARRY {
+			if pt == PartCarry {
 				carryParts++
 			}
 		}
 		creepID := w.nextEntityID("creep")
 		creep := &Entity{
 			ID:            creepID,
-			Type:          TYPE_CREEP,
+			Type:          TypeCreep,
 			Room:          room.Name,
 			X:             spawn.X,
 			Y:             spawn.Y,
@@ -105,12 +105,12 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 			HitsMax:       len(body) * 100,
 			Body:          body,
 			Store:         make(map[string]int),
-			StoreCapacity: carryParts * CARRY_CAPACITY,
+			StoreCapacity: carryParts * CarryCapacity,
 			Spawning:      true,
 		}
 		room.Entities[creepID] = creep
 
-		needTime := len(body) * CREEP_SPAWN_TIME
+		needTime := len(body) * CreepSpawnTime
 		spawn.SpawningInfo = &SpawningInfo{
 			Name:       in.CreepName,
 			NeedTime:   needTime,
@@ -125,7 +125,7 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 		room := w.Rooms[rName]
 		var spawnIDs []string
 		for id, e := range room.Entities {
-			if e.Type == STRUCTURE_SPAWN && e.SpawningInfo != nil {
+			if e.Type == StructureSpawn && e.SpawningInfo != nil {
 				spawnIDs = append(spawnIDs, id)
 			}
 		}
@@ -145,16 +145,16 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 
 			var dirs []int
 			for _, d := range info.Directions {
-				if d >= TOP && d <= TOP_LEFT {
+				if d >= Top && d <= TopLeft {
 					dirs = append(dirs, d)
 				}
 			}
 			if len(dirs) == 0 {
-				dirs = []int{TOP, TOP_RIGHT, RIGHT, BOTTOM_RIGHT, BOTTOM, BOTTOM_LEFT, LEFT, TOP_LEFT}
+				dirs = []int{Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left, TopLeft}
 			}
 			placed := false
 			for _, d := range dirs {
-				if d < TOP || d > TOP_LEFT {
+				if d < Top || d > TopLeft {
 					continue
 				}
 				nx, ny := spawn.X+DirDX[d], spawn.Y+DirDY[d]
@@ -162,9 +162,9 @@ func processSpawns(w *World, roomNames []string, spawnIntents []Intent) {
 					creep.X = nx
 					creep.Y = ny
 					creep.Spawning = false
-					ttl := int64(CREEP_LIFE_TIME)
-					if creep.CountActiveParts(CLAIM) > 0 {
-						ttl = int64(CREEP_CLAIM_LIFE_TIME)
+					ttl := int64(CreepLifeTime)
+					if creep.CountActiveParts(PartClaim) > 0 {
+						ttl = int64(CreepClaimLifeTime)
 					}
 					creep.AgeTime = w.GameTime + ttl
 					spawn.SpawningInfo = nil

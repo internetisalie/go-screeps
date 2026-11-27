@@ -175,13 +175,13 @@ func roomStats(w *engine.World, roomName string) (spawnHP, extCount, twrCount in
 	}
 	for _, e := range r.Entities {
 		switch e.Type {
-		case engine.STRUCTURE_SPAWN:
+		case engine.StructureSpawn:
 			spawnHP += e.Hits
-		case engine.STRUCTURE_EXTENSION:
+		case engine.StructureExtension:
 			extCount++
-		case engine.STRUCTURE_TOWER:
+		case engine.StructureTower:
 			twrCount++
-		case engine.STRUCTURE_CONTROLLER:
+		case engine.StructureController:
 			if e.ProgressTotal > 0 {
 				ctrlProg = fmt.Sprintf("%d/%d", e.Progress, e.ProgressTotal)
 			} else {

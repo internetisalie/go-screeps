@@ -69,30 +69,30 @@ func AdjacentRoomName(roomName string, dx, dy int) (string, bool) {
 }
 
 // RoomHasExitEdge reports whether room has at least one walkable exit tile on the given edge
-// (FIND_EXIT_TOP, FIND_EXIT_RIGHT, FIND_EXIT_BOTTOM, FIND_EXIT_LEFT).
+// (FindExitTop, FindExitRight, FindExitBottom, FindExitLeft).
 func (r *Room) RoomHasExitEdge(exitConst int) bool {
 	switch exitConst {
-	case FIND_EXIT_TOP:
+	case FindExitTop:
 		for x := 0; x < RoomSize; x++ {
-			if r.TerrainAt(x, 0) != TERRAIN_MASK_WALL {
+			if r.TerrainAt(x, 0) != TerrainMaskWall {
 				return true
 			}
 		}
-	case FIND_EXIT_BOTTOM:
+	case FindExitBottom:
 		for x := 0; x < RoomSize; x++ {
-			if r.TerrainAt(x, RoomSize-1) != TERRAIN_MASK_WALL {
+			if r.TerrainAt(x, RoomSize-1) != TerrainMaskWall {
 				return true
 			}
 		}
-	case FIND_EXIT_LEFT:
+	case FindExitLeft:
 		for y := 0; y < RoomSize; y++ {
-			if r.TerrainAt(0, y) != TERRAIN_MASK_WALL {
+			if r.TerrainAt(0, y) != TerrainMaskWall {
 				return true
 			}
 		}
-	case FIND_EXIT_RIGHT:
+	case FindExitRight:
 		for y := 0; y < RoomSize; y++ {
-			if r.TerrainAt(RoomSize-1, y) != TERRAIN_MASK_WALL {
+			if r.TerrainAt(RoomSize-1, y) != TerrainMaskWall {
 				return true
 			}
 		}
@@ -125,7 +125,7 @@ func resolveMovement(w *World, moveIntents []Intent) {
 		// Collect all live non-spawning creeps in the room.
 		creepIDs := make([]string, 0)
 		for id, e := range room.Entities {
-			if e.Type == TYPE_CREEP && !e.Spawning {
+			if e.Type == TypeCreep && !e.Spawning {
 				creepIDs = append(creepIDs, id)
 			}
 		}
@@ -139,10 +139,10 @@ func resolveMovement(w *World, moveIntents []Intent) {
 				continue
 			}
 			c := room.Entities[id]
-			if c.Fatigue > 0 || c.CountActiveParts(MOVE) == 0 {
+			if c.Fatigue > 0 || c.CountActiveParts(PartMove) == 0 {
 				continue
 			}
-			if in.Direction < TOP || in.Direction > TOP_LEFT {
+			if in.Direction < Top || in.Direction > TopLeft {
 				continue
 			}
 			nx, ny := c.X+DirDX[in.Direction], c.Y+DirDY[in.Direction]
@@ -219,11 +219,11 @@ func resolveMovement(w *World, moveIntents []Intent) {
 			}
 		}
 
-		// Decay fatigue for all live creeps in the room by 2 * active MOVE parts.
+		// Decay fatigue for all live creeps in the room by 2 * active PartMove parts.
 		for _, id := range creepIDs {
 			c := room.Entities[id]
 			if c.Fatigue > 0 {
-				moveParts := c.CountActiveParts(MOVE)
+				moveParts := c.CountActiveParts(PartMove)
 				c.Fatigue -= moveParts * 2
 				if c.Fatigue < 0 {
 					c.Fatigue = 0
@@ -253,7 +253,7 @@ func resolveMovement(w *World, moveIntents []Intent) {
 		room := w.Rooms[rName]
 		creepIDs := make([]string, 0)
 		for id, e := range room.Entities {
-			if e.Type == TYPE_CREEP && !e.Spawning && movedCreeps[id] {
+			if e.Type == TypeCreep && !e.Spawning && movedCreeps[id] {
 				creepIDs = append(creepIDs, id)
 			}
 		}
@@ -331,7 +331,7 @@ func resolveMovement(w *World, moveIntents []Intent) {
 		for _, rName := range roomNames {
 			room := w.Rooms[rName]
 			for id, e := range room.Entities {
-				if e.Type == TYPE_CREEP && !e.Spawning {
+				if e.Type == TypeCreep && !e.Spawning {
 					if _, transferring := pendingTransfers[id]; !transferring {
 						stationary[roomTile{room: rName, x: e.X, y: e.Y}] = true
 					}
@@ -376,7 +376,7 @@ func resolveMovement(w *World, moveIntents []Intent) {
 
 		// Record cross-room incursion when a creep enters a room owned by another player.
 		for _, ent := range tr.toRoom.Entities {
-			if ent.Type == STRUCTURE_CONTROLLER && ent.User != "" && ent.User != tr.creep.User {
+			if ent.Type == StructureController && ent.User != "" && ent.User != tr.creep.User {
 				w.recordEventLocked(tr.toRoom.Name, "raid", fmt.Sprintf("%s %s entered %s", w.userNameLocked(tr.creep.User), tr.creep.Name, tr.toRoom.Name))
 				break
 			}
@@ -385,15 +385,15 @@ func resolveMovement(w *World, moveIntents []Intent) {
 }
 
 // creepHeavyParts returns the number of fatigue-generating body parts on a creep.
-// MOVE parts generate 0 fatigue; empty CARRY parts generate 0 fatigue.
+// PartMove parts generate 0 fatigue; empty PartCarry parts generate 0 fatigue.
 func creepHeavyParts(c *Entity) int {
 	nonCarryHeavy := 0
 	carryParts := 0
 	for _, bp := range c.Body {
 		switch bp.Type {
-		case MOVE:
+		case PartMove:
 			// Generates no fatigue.
-		case CARRY:
+		case PartCarry:
 			carryParts++
 		default:
 			nonCarryHeavy++
@@ -403,7 +403,7 @@ func creepHeavyParts(c *Entity) int {
 	if carryParts > 0 {
 		used := c.UsedCapacity("")
 		if used > 0 {
-			loadedCarry = (used + CARRY_CAPACITY - 1) / CARRY_CAPACITY
+			loadedCarry = (used + CarryCapacity - 1) / CarryCapacity
 			if loadedCarry > carryParts {
 				loadedCarry = carryParts
 			}
@@ -418,22 +418,22 @@ func terrainFatigueMultiplier(room *Room, x, y int) int {
 	if room.HasRoad(x, y) {
 		return 1
 	}
-	if room.TerrainAt(x, y) == TERRAIN_MASK_SWAMP {
+	if room.TerrainAt(x, y) == TerrainMaskSwamp {
 		return 10
 	}
 	return 2
 }
 
-// Movement directions (1..8, clockwise starting from TOP).
+// Movement directions (1..8, clockwise starting from Top).
 const (
-	TOP          = 1
-	TOP_RIGHT    = 2
-	RIGHT        = 3
-	BOTTOM_RIGHT = 4
-	BOTTOM       = 5
-	BOTTOM_LEFT  = 6
-	LEFT         = 7
-	TOP_LEFT     = 8
+	Top         = 1
+	TopRight    = 2
+	Right       = 3
+	BottomRight = 4
+	Bottom      = 5
+	BottomLeft  = 6
+	Left        = 7
+	TopLeft     = 8
 )
 
 // DirDX and DirDY map direction (1..8) to (dx, dy) tile offsets.
@@ -475,7 +475,7 @@ func DirectionTo(fx, fy, tx, ty int) int {
 	} else if dy < 0 {
 		dy = -1
 	}
-	for d := TOP; d <= TOP_LEFT; d++ {
+	for d := Top; d <= TopLeft; d++ {
 		if DirDX[d] == dx && DirDY[d] == dy {
 			return d
 		}
@@ -486,11 +486,11 @@ func DirectionTo(fx, fy, tx, ty int) int {
 // IsObstacle reports whether this entity blocks creep movement.
 func (e *Entity) IsObstacle(moverUser string) bool {
 	switch e.Type {
-	case STRUCTURE_ROAD, STRUCTURE_CONTAINER, TYPE_CONSTRUCTION_SITE, TYPE_RESOURCE, TYPE_TOMBSTONE:
+	case StructureRoad, StructureContainer, TypeConstructionSite, TypeResource, TypeTombstone:
 		return false
-	case STRUCTURE_RAMPART:
+	case StructureRampart:
 		return moverUser != "" && e.User != "" && e.User != moverUser
-	case TYPE_CREEP:
+	case TypeCreep:
 		return !e.Spawning
 	default:
 		// spawn, extension, wall, tower, storage, link, controller, source, mineral, extractor

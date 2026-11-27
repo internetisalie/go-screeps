@@ -154,7 +154,7 @@ func (r *LocalRunner) existingBotUserInRoom(username, roomName string) (string, 
 		return "", false
 	}
 	for _, e := range room.Entities {
-		if e.User == userID && (e.Type == engine.STRUCTURE_SPAWN || e.Type == engine.STRUCTURE_CONTROLLER) {
+		if e.User == userID && (e.Type == engine.StructureSpawn || e.Type == engine.StructureController) {
 			return userID, true
 		}
 	}
@@ -408,11 +408,11 @@ func (r *LocalRunner) EmpireStats() EmpireStats {
 		Colonies: colonies,
 		Rooms:    len(r.world.Rooms),
 		GCLLevel: 1,
-		GCLTotal: engine.GCL_MULTIPLY,
+		GCLTotal: engine.GCLMultiply,
 	}
 	for _, rm := range r.world.Rooms {
 		for _, e := range rm.Entities {
-			if e.Type == engine.TYPE_CREEP {
+			if e.Type == engine.TypeCreep {
 				st.Creeps++
 			}
 		}

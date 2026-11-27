@@ -76,9 +76,9 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 							base := ty * iso.GridSize
 							for tx := sx * step; tx < (sx+1)*step; tx++ {
 								t := rm.Terrain[base+tx]
-								if t&engine.TERRAIN_MASK_WALL != 0 {
+								if t&engine.TerrainMaskWall != 0 {
 									walls++
-								} else if t&engine.TERRAIN_MASK_SWAMP != 0 {
+								} else if t&engine.TerrainMaskSwamp != 0 {
 									swamps++
 								}
 							}
@@ -116,7 +116,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 
 				// Pass 1: Medium-brightness buildings & muted sources.
 				for _, e := range rm.Entities {
-					if e.Type == engine.TYPE_CREEP {
+					if e.Type == engine.TypeCreep {
 						continue
 					}
 					px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
@@ -124,10 +124,10 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 					var blipCol geom.Color
 					var bsz float32
 					switch e.Type {
-					case engine.TYPE_SOURCE:
+					case engine.TypeSource:
 						blipCol = sty.Map.Source // muted gold
 						bsz = 2.0
-					case engine.STRUCTURE_SPAWN, engine.STRUCTURE_CONTROLLER:
+					case engine.StructureSpawn, engine.StructureController:
 						bsz = 3.2
 						if e.User == "" {
 							blipCol = sty.Map.NeutralBuilding
@@ -136,8 +136,8 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 						} else {
 							blipCol = sty.Map.RivalBuilding // medium-bright purple
 						}
-					case engine.STRUCTURE_TOWER, engine.STRUCTURE_EXTENSION, engine.STRUCTURE_STORAGE,
-						engine.STRUCTURE_CONTAINER, engine.STRUCTURE_LINK, engine.STRUCTURE_EXTRACTOR:
+					case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
+						engine.StructureContainer, engine.StructureLink, engine.StructureExtractor:
 						bsz = 2.2
 						if w.Users[e.User] == primaryOwner {
 							blipCol = sty.Map.HomeStructure
@@ -154,7 +154,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 
 				// Pass 2: High-brightness units (creeps) drawn on top so they pop immediately.
 				for _, e := range rm.Entities {
-					if e.Type != engine.TYPE_CREEP {
+					if e.Type != engine.TypeCreep {
 						continue
 					}
 					px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW

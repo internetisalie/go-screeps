@@ -210,109 +210,109 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 
 	// ERR.* error codes
 	tblSet(mod, "ERR", rt.TableValue(makeIntTable(map[string]int{
-		"NOT_OWNER":             engine.ERR_NOT_OWNER,
-		"NO_PATH":               engine.ERR_NO_PATH,
-		"NAME_EXISTS":           engine.ERR_NAME_EXISTS,
-		"BUSY":                  engine.ERR_BUSY,
-		"NOT_FOUND":             engine.ERR_NOT_FOUND,
-		"NOT_ENOUGH_ENERGY":     engine.ERR_NOT_ENOUGH_ENERGY,
-		"NOT_ENOUGH_RESOURCES":  engine.ERR_NOT_ENOUGH_RESOURCES,
-		"NOT_ENOUGH_EXTENSIONS": engine.ERR_NOT_ENOUGH_EXTENSIONS,
-		"INVALID_TARGET":        engine.ERR_INVALID_TARGET,
-		"FULL":                  engine.ERR_FULL,
-		"NOT_IN_RANGE":          engine.ERR_NOT_IN_RANGE,
-		"INVALID_ARGS":          engine.ERR_INVALID_ARGS,
-		"TIRED":                 engine.ERR_TIRED,
-		"NO_BODYPART":           engine.ERR_NO_BODYPART,
-		"RCL_NOT_ENOUGH":        engine.ERR_RCL_NOT_ENOUGH,
-		"GCL_NOT_ENOUGH":        engine.ERR_GCL_NOT_ENOUGH,
+		"NOT_OWNER":             engine.ErrNotOwner,
+		"NO_PATH":               engine.ErrNoPath,
+		"NAME_EXISTS":           engine.ErrNameExists,
+		"BUSY":                  engine.ErrBusy,
+		"NOT_FOUND":             engine.ErrNotFound,
+		"NOT_ENOUGH_ENERGY":     engine.ErrNotEnoughEnergy,
+		"NOT_ENOUGH_RESOURCES":  engine.ErrNotEnoughResources,
+		"NOT_ENOUGH_EXTENSIONS": engine.ErrNotEnoughExtensions,
+		"INVALID_TARGET":        engine.ErrInvalidTarget,
+		"FULL":                  engine.ErrFull,
+		"NOT_IN_RANGE":          engine.ErrNotInRange,
+		"INVALID_ARGS":          engine.ErrInvalidArgs,
+		"TIRED":                 engine.ErrTired,
+		"NO_BODYPART":           engine.ErrNoBodyPart,
+		"RCL_NOT_ENOUGH":        engine.ErrRCLNotEnough,
+		"GCL_NOT_ENOUGH":        engine.ErrGCLNotEnough,
 	})))
 
 	// DIR.* directions
 	tblSet(mod, "DIR", rt.TableValue(makeIntTable(map[string]int{
-		"TOP":          engine.TOP,
-		"TOP_RIGHT":    engine.TOP_RIGHT,
-		"RIGHT":        engine.RIGHT,
-		"BOTTOM_RIGHT": engine.BOTTOM_RIGHT,
-		"BOTTOM":       engine.BOTTOM,
-		"BOTTOM_LEFT":  engine.BOTTOM_LEFT,
-		"LEFT":         engine.LEFT,
-		"TOP_LEFT":     engine.TOP_LEFT,
+		"TOP":          engine.Top,
+		"TOP_RIGHT":    engine.TopRight,
+		"RIGHT":        engine.Right,
+		"BOTTOM_RIGHT": engine.BottomRight,
+		"BOTTOM":       engine.Bottom,
+		"BOTTOM_LEFT":  engine.BottomLeft,
+		"LEFT":         engine.Left,
+		"TOP_LEFT":     engine.TopLeft,
 	})))
 
 	// TERRAIN.* bitmasks
 	tblSet(mod, "TERRAIN", rt.TableValue(makeIntTable(map[string]int{
-		"PLAIN": engine.TERRAIN_MASK_PLAIN,
-		"WALL":  engine.TERRAIN_MASK_WALL,
-		"SWAMP": engine.TERRAIN_MASK_SWAMP,
+		"PLAIN": engine.TerrainMaskPlain,
+		"WALL":  engine.TerrainMaskWall,
+		"SWAMP": engine.TerrainMaskSwamp,
 	})))
 
 	// FIND.* constants
 	tblSet(mod, "FIND", rt.TableValue(makeIntTable(map[string]int{
-		"EXIT_TOP":                   engine.FIND_EXIT_TOP,
-		"EXIT_RIGHT":                 engine.FIND_EXIT_RIGHT,
-		"EXIT_BOTTOM":                engine.FIND_EXIT_BOTTOM,
-		"EXIT_LEFT":                  engine.FIND_EXIT_LEFT,
-		"EXIT":                       engine.FIND_EXIT,
-		"CREEPS":                     engine.FIND_CREEPS,
-		"MY_CREEPS":                  engine.FIND_MY_CREEPS,
-		"HOSTILE_CREEPS":             engine.FIND_HOSTILE_CREEPS,
-		"SOURCES_ACTIVE":             engine.FIND_SOURCES_ACTIVE,
-		"SOURCES":                    engine.FIND_SOURCES,
-		"DROPPED_RESOURCES":          engine.FIND_DROPPED_RESOURCES,
-		"STRUCTURES":                 engine.FIND_STRUCTURES,
-		"MY_STRUCTURES":              engine.FIND_MY_STRUCTURES,
-		"HOSTILE_STRUCTURES":         engine.FIND_HOSTILE_STRUCTURES,
-		"FLAGS":                      engine.FIND_FLAGS,
-		"CONSTRUCTION_SITES":         engine.FIND_CONSTRUCTION_SITES,
-		"MY_SPAWNS":                  engine.FIND_MY_SPAWNS,
-		"HOSTILE_SPAWNS":             engine.FIND_HOSTILE_SPAWNS,
-		"MY_CONSTRUCTION_SITES":      engine.FIND_MY_CONSTRUCTION_SITES,
-		"HOSTILE_CONSTRUCTION_SITES": engine.FIND_HOSTILE_CONSTRUCTION_SITES,
-		"MINERALS":                   engine.FIND_MINERALS,
-		"TOMBSTONES":                 engine.FIND_TOMBSTONES,
+		"EXIT_TOP":                   engine.FindExitTop,
+		"EXIT_RIGHT":                 engine.FindExitRight,
+		"EXIT_BOTTOM":                engine.FindExitBottom,
+		"EXIT_LEFT":                  engine.FindExitLeft,
+		"EXIT":                       engine.FindExit,
+		"CREEPS":                     engine.FindCreeps,
+		"MY_CREEPS":                  engine.FindMyCreeps,
+		"HOSTILE_CREEPS":             engine.FindHostileCreeps,
+		"SOURCES_ACTIVE":             engine.FindSourcesActive,
+		"SOURCES":                    engine.FindSources,
+		"DROPPED_RESOURCES":          engine.FindDroppedResources,
+		"STRUCTURES":                 engine.FindStructures,
+		"MY_STRUCTURES":              engine.FindMyStructures,
+		"HOSTILE_STRUCTURES":         engine.FindHostileStructures,
+		"FLAGS":                      engine.FindFlags,
+		"CONSTRUCTION_SITES":         engine.FindConstructionSites,
+		"MY_SPAWNS":                  engine.FindMySpawns,
+		"HOSTILE_SPAWNS":             engine.FindHostileSpawns,
+		"MY_CONSTRUCTION_SITES":      engine.FindMyConstructionSites,
+		"HOSTILE_CONSTRUCTION_SITES": engine.FindHostileConstructionSites,
+		"MINERALS":                   engine.FindMinerals,
+		"TOMBSTONES":                 engine.FindTombstones,
 	})))
 
 	// PART.* body part constants
 	tblSet(mod, "PART", rt.TableValue(makeStrTable(map[string]string{
-		"MOVE":          engine.MOVE,
-		"WORK":          engine.WORK,
-		"CARRY":         engine.CARRY,
-		"ATTACK":        engine.ATTACK,
-		"RANGED_ATTACK": engine.RANGED_ATTACK,
-		"TOUGH":         engine.TOUGH,
-		"HEAL":          engine.HEAL,
-		"CLAIM":         engine.CLAIM,
+		"MOVE":          engine.PartMove,
+		"WORK":          engine.PartWork,
+		"CARRY":         engine.PartCarry,
+		"ATTACK":        engine.PartAttack,
+		"RANGED_ATTACK": engine.PartRangedAttack,
+		"TOUGH":         engine.PartTough,
+		"HEAL":          engine.PartHeal,
+		"CLAIM":         engine.PartClaim,
 	})))
 
 	// COST.* body part energy costs
-	tblSet(mod, "COST", rt.TableValue(makeIntTable(engine.BODYPART_COST)))
+	tblSet(mod, "COST", rt.TableValue(makeIntTable(engine.BodyPartCost)))
 
 	// RESOURCE.* resource constants
 	tblSet(mod, "RESOURCE", rt.TableValue(makeStrTable(map[string]string{
-		"ENERGY":    engine.RESOURCE_ENERGY,
-		"HYDROGEN":  engine.RESOURCE_HYDROGEN,
-		"OXYGEN":    engine.RESOURCE_OXYGEN,
-		"UTRIUM":    engine.RESOURCE_UTRIUM,
-		"LEMERGIUM": engine.RESOURCE_LEMERGIUM,
-		"KEANIUM":   engine.RESOURCE_KEANIUM,
-		"ZYNTHIUM":  engine.RESOURCE_ZYNTHIUM,
-		"CATALYST":  engine.RESOURCE_CATALYST,
+		"ENERGY":    engine.ResourceEnergy,
+		"HYDROGEN":  engine.ResourceHydrogen,
+		"OXYGEN":    engine.ResourceOxygen,
+		"UTRIUM":    engine.ResourceUtrium,
+		"LEMERGIUM": engine.ResourceLemergium,
+		"KEANIUM":   engine.ResourceKeanium,
+		"ZYNTHIUM":  engine.ResourceZynthium,
+		"CATALYST":  engine.ResourceCatalyst,
 	})))
 
 	// STRUCTURE.* structure type constants
 	tblSet(mod, "STRUCTURE", rt.TableValue(makeStrTable(map[string]string{
-		"SPAWN":      engine.STRUCTURE_SPAWN,
-		"EXTENSION":  engine.STRUCTURE_EXTENSION,
-		"ROAD":       engine.STRUCTURE_ROAD,
-		"WALL":       engine.STRUCTURE_WALL,
-		"RAMPART":    engine.STRUCTURE_RAMPART,
-		"LINK":       engine.STRUCTURE_LINK,
-		"STORAGE":    engine.STRUCTURE_STORAGE,
-		"TOWER":      engine.STRUCTURE_TOWER,
-		"CONTAINER":  engine.STRUCTURE_CONTAINER,
-		"CONTROLLER": engine.STRUCTURE_CONTROLLER,
-		"EXTRACTOR":  engine.STRUCTURE_EXTRACTOR,
+		"SPAWN":      engine.StructureSpawn,
+		"EXTENSION":  engine.StructureExtension,
+		"ROAD":       engine.StructureRoad,
+		"WALL":       engine.StructureWall,
+		"RAMPART":    engine.StructureRampart,
+		"LINK":       engine.StructureLink,
+		"STORAGE":    engine.StructureStorage,
+		"TOWER":      engine.StructureTower,
+		"CONTAINER":  engine.StructureContainer,
+		"CONTROLLER": engine.StructureController,
+		"EXTRACTOR":  engine.StructureExtractor,
 	})))
 
 	// LOOK.* lookForAt type constants
@@ -331,25 +331,25 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 
 	// CONST.* game tuning constants
 	tblSet(mod, "CONST", rt.TableValue(makeIntTable(map[string]int{
-		"MAX_CREEP_SIZE":           engine.MAX_CREEP_SIZE,
-		"CREEP_LIFE_TIME":          engine.CREEP_LIFE_TIME,
-		"CREEP_CLAIM_LIFE_TIME":    engine.CREEP_CLAIM_LIFE_TIME,
-		"CREEP_SPAWN_TIME":         engine.CREEP_SPAWN_TIME,
-		"CARRY_CAPACITY":           engine.CARRY_CAPACITY,
-		"HARVEST_POWER":            engine.HARVEST_POWER,
-		"REPAIR_POWER":             engine.REPAIR_POWER,
-		"BUILD_POWER":              engine.BUILD_POWER,
-		"ATTACK_POWER":             engine.ATTACK_POWER,
-		"UPGRADE_CONTROLLER_POWER": engine.UPGRADE_CONTROLLER_POWER,
-		"RANGED_ATTACK_POWER":      engine.RANGED_ATTACK_POWER,
-		"HEAL_POWER":               engine.HEAL_POWER,
-		"RANGED_HEAL_POWER":        engine.RANGED_HEAL_POWER,
-		"SOURCE_ENERGY_CAPACITY":   engine.SOURCE_ENERGY_CAPACITY,
-		"SPAWN_ENERGY_CAPACITY":    engine.SPAWN_ENERGY_CAPACITY,
-		"STORAGE_CAPACITY":         engine.STORAGE_CAPACITY,
-		"CONTAINER_CAPACITY":       engine.CONTAINER_CAPACITY,
-		"LINK_CAPACITY":            engine.LINK_CAPACITY,
-		"TOWER_CAPACITY":           engine.TOWER_CAPACITY,
+		"MAX_CREEP_SIZE":           engine.MaxCreepSize,
+		"CREEP_LIFE_TIME":          engine.CreepLifeTime,
+		"CREEP_CLAIM_LIFE_TIME":    engine.CreepClaimLifeTime,
+		"CREEP_SPAWN_TIME":         engine.CreepSpawnTime,
+		"CARRY_CAPACITY":           engine.CarryCapacity,
+		"HARVEST_POWER":            engine.HarvestPower,
+		"REPAIR_POWER":             engine.RepairPower,
+		"BUILD_POWER":              engine.BuildPower,
+		"ATTACK_POWER":             engine.AttackPower,
+		"UPGRADE_CONTROLLER_POWER": engine.UpgradeControllerPower,
+		"RANGED_ATTACK_POWER":      engine.RangedAttackPower,
+		"HEAL_POWER":               engine.HealPower,
+		"RANGED_HEAL_POWER":        engine.RangedHealPower,
+		"SOURCE_ENERGY_CAPACITY":   engine.SourceEnergyCapacity,
+		"SPAWN_ENERGY_CAPACITY":    engine.SpawnEnergyCapacity,
+		"STORAGE_CAPACITY":         engine.StorageCapacity,
+		"CONTAINER_CAPACITY":       engine.ContainerCapacity,
+		"LINK_CAPACITY":            engine.LinkCapacity,
+		"TOWER_CAPACITY":           engine.TowerCapacity,
 	})))
 
 	// RoomPosition(x, y, roomName) constructor
@@ -590,16 +590,16 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 		}
 		objVal := rt.TableValue(obj)
 		switch {
-		case es.typ == engine.TYPE_CREEP:
+		case es.typ == engine.TypeCreep:
 			if es.name != "" {
 				tblSet(creepsTbl, es.name, objVal)
 			}
-		case es.typ == engine.STRUCTURE_SPAWN:
+		case es.typ == engine.StructureSpawn:
 			if es.name != "" {
 				tblSet(spawnsTbl, es.name, objVal)
 			}
 			tblSet(structsTbl, es.id, objVal)
-		case es.typ == engine.TYPE_CONSTRUCTION_SITE:
+		case es.typ == engine.TypeConstructionSite:
 			tblSet(sitesTbl, es.id, objVal)
 		case es.isStruct:
 			tblSet(structsTbl, es.id, objVal)
@@ -666,10 +666,10 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 			dx    int
 			dy    int
 		}{
-			{"1", engine.FIND_EXIT_TOP, 0, -1},
-			{"3", engine.FIND_EXIT_RIGHT, 1, 0},
-			{"5", engine.FIND_EXIT_BOTTOM, 0, 1},
-			{"7", engine.FIND_EXIT_LEFT, -1, 0},
+			{"1", engine.FindExitTop, 0, -1},
+			{"3", engine.FindExitRight, 1, 0},
+			{"5", engine.FindExitBottom, 0, 1},
+			{"7", engine.FindExitLeft, -1, 0},
 		}
 		for _, d := range dirs {
 			if !r.RoomHasExitEdge(d.exitC) {
@@ -785,8 +785,8 @@ func (vm *BotVM) newRoomTerrain(roomName string) rt.Value {
 
 func (vm *BotVM) newStore(e *engine.Entity) *rt.Table {
 	t := rt.NewTableWithCapacity(0, 2+len(e.Store))
-	if e.Capacity(engine.RESOURCE_ENERGY) > 0 {
-		tblSet(t, engine.RESOURCE_ENERGY, rt.IntValue(int64(e.UsedCapacity(engine.RESOURCE_ENERGY))))
+	if e.Capacity(engine.ResourceEnergy) > 0 {
+		tblSet(t, engine.ResourceEnergy, rt.IntValue(int64(e.UsedCapacity(engine.ResourceEnergy))))
 	}
 	for res, amt := range e.Store {
 		tblSet(t, res, rt.IntValue(int64(amt)))
@@ -921,9 +921,9 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 	}
 	isStruct := e.IsStructure()
 	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
-		typ == engine.TYPE_CREEP || typ == engine.STRUCTURE_SPAWN || typ == engine.STRUCTURE_EXTENSION ||
-		typ == engine.STRUCTURE_TOWER || typ == engine.STRUCTURE_LINK || typ == engine.STRUCTURE_CONTAINER ||
-		typ == engine.STRUCTURE_STORAGE || typ == engine.TYPE_TOMBSTONE
+		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
+		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
+		typ == engine.StructureStorage || typ == engine.TypeTombstone
 	var storeTbl *rt.Table
 	if hasStore {
 		storeTbl = vm.newStore(e)
@@ -970,7 +970,7 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 	}
 
 	switch typ {
-	case engine.TYPE_CREEP:
+	case engine.TypeCreep:
 		tblSet(t, "fatigue", rt.IntValue(int64(fatigue)))
 		tblSet(t, "spawning", rt.BoolValue(spawning))
 		if ageTime > 0 {
@@ -996,7 +996,7 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 		}
 		t.SetMetatable(vm.creepMT)
 
-	case engine.STRUCTURE_SPAWN:
+	case engine.StructureSpawn:
 		if spInfo != nil {
 			spTbl := rt.NewTable()
 			tblSet(spTbl, "name", rt.StringValue(spInfo.Name))
@@ -1012,14 +1012,14 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 		}
 		t.SetMetatable(vm.spawnMT)
 
-	case engine.STRUCTURE_TOWER:
+	case engine.StructureTower:
 		t.SetMetatable(vm.towerMT)
 
-	case engine.STRUCTURE_LINK:
+	case engine.StructureLink:
 		tblSet(t, "cooldown", rt.IntValue(int64(cooldown)))
 		t.SetMetatable(vm.linkMT)
 
-	case engine.STRUCTURE_CONTROLLER:
+	case engine.StructureController:
 		tblSet(t, "level", rt.IntValue(int64(level)))
 		tblSet(t, "progress", rt.IntValue(int64(progress)))
 		tblSet(t, "progressTotal", rt.IntValue(int64(progressTotal)))
@@ -1049,7 +1049,7 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 		ctrlID := id
 		tblSet(t, "activateSafeMode", rt.FunctionValue(vm.newGoFunc("Controller.activateSafeMode", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			if vm.world == nil {
-				return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+				return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 			}
 			code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 				Type:    engine.IntentActivateSafeMode,
@@ -1058,7 +1058,7 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 			return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
 		}, 1, false)))
 
-	case engine.TYPE_SOURCE:
+	case engine.TypeSource:
 		tblSet(t, "energy", rt.IntValue(int64(energy)))
 		tblSet(t, "energyCapacity", rt.IntValue(int64(energyCap)))
 		if nextRegen > 0 {
@@ -1069,20 +1069,20 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 			tblSet(t, "ticksToRegeneration", rt.IntValue(rem))
 		}
 
-	case engine.TYPE_MINERAL:
+	case engine.TypeMineral:
 		tblSet(t, "mineralType", rt.StringValue(mineralType))
 		tblSet(t, "mineralAmount", rt.IntValue(int64(mineralAmt)))
 
-	case engine.TYPE_CONSTRUCTION_SITE:
+	case engine.TypeConstructionSite:
 		tblSet(t, "structureType", rt.StringValue(siteStructType))
 		tblSet(t, "progress", rt.IntValue(int64(progress)))
 		tblSet(t, "progressTotal", rt.IntValue(int64(progressTotal)))
 
-	case engine.TYPE_RESOURCE:
+	case engine.TypeResource:
 		tblSet(t, "resourceType", rt.StringValue(resType))
 		tblSet(t, "amount", rt.IntValue(int64(amount)))
 
-	case engine.TYPE_TOMBSTONE:
+	case engine.TypeTombstone:
 		tblSet(t, "creepId", rt.StringValue(creepID))
 		tblSet(t, "deathTime", rt.IntValue(deathTime))
 		if decayTime > 0 {
@@ -1400,7 +1400,7 @@ func (vm *BotVM) terrainGet(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	grid, _ := ud.Value().(*[engine.RoomSize * engine.RoomSize]uint8)
 	if grid == nil || !engine.InBounds(x, y) {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.TERRAIN_MASK_WALL))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.TerrainMaskWall))), nil
 	}
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(grid[y*engine.RoomSize+x]))), nil
 }
@@ -1674,46 +1674,46 @@ func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVa
 	t.RequireCPU(50)
 
 	// Exit finds return RoomPosition tables.
-	if findConst == engine.FIND_EXIT_TOP || findConst == engine.FIND_EXIT_RIGHT ||
-		findConst == engine.FIND_EXIT_BOTTOM || findConst == engine.FIND_EXIT_LEFT ||
-		findConst == engine.FIND_EXIT {
+	if findConst == engine.FindExitTop || findConst == engine.FindExitRight ||
+		findConst == engine.FindExitBottom || findConst == engine.FindExitLeft ||
+		findConst == engine.FindExit {
 		vm.world.RLock()
 		room := vm.world.Rooms[roomName]
 		var coords [][2]int
 		if room != nil {
 			addEdge := func(edge int) {
 				switch edge {
-				case engine.FIND_EXIT_TOP:
+				case engine.FindExitTop:
 					for x := 0; x < engine.RoomSize; x++ {
-						if room.TerrainAt(x, 0) != engine.TERRAIN_MASK_WALL {
+						if room.TerrainAt(x, 0) != engine.TerrainMaskWall {
 							coords = append(coords, [2]int{x, 0})
 						}
 					}
-				case engine.FIND_EXIT_RIGHT:
+				case engine.FindExitRight:
 					for y := 0; y < engine.RoomSize; y++ {
-						if room.TerrainAt(engine.RoomSize-1, y) != engine.TERRAIN_MASK_WALL {
+						if room.TerrainAt(engine.RoomSize-1, y) != engine.TerrainMaskWall {
 							coords = append(coords, [2]int{engine.RoomSize - 1, y})
 						}
 					}
-				case engine.FIND_EXIT_BOTTOM:
+				case engine.FindExitBottom:
 					for x := 0; x < engine.RoomSize; x++ {
-						if room.TerrainAt(x, engine.RoomSize-1) != engine.TERRAIN_MASK_WALL {
+						if room.TerrainAt(x, engine.RoomSize-1) != engine.TerrainMaskWall {
 							coords = append(coords, [2]int{x, engine.RoomSize - 1})
 						}
 					}
-				case engine.FIND_EXIT_LEFT:
+				case engine.FindExitLeft:
 					for y := 0; y < engine.RoomSize; y++ {
-						if room.TerrainAt(0, y) != engine.TERRAIN_MASK_WALL {
+						if room.TerrainAt(0, y) != engine.TerrainMaskWall {
 							coords = append(coords, [2]int{0, y})
 						}
 					}
 				}
 			}
-			if findConst == engine.FIND_EXIT {
-				addEdge(engine.FIND_EXIT_TOP)
-				addEdge(engine.FIND_EXIT_RIGHT)
-				addEdge(engine.FIND_EXIT_BOTTOM)
-				addEdge(engine.FIND_EXIT_LEFT)
+			if findConst == engine.FindExit {
+				addEdge(engine.FindExitTop)
+				addEdge(engine.FindExitRight)
+				addEdge(engine.FindExitBottom)
+				addEdge(engine.FindExitLeft)
 			} else {
 				addEdge(findConst)
 			}
@@ -1732,38 +1732,38 @@ func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVa
 		for _, e := range room.Entities {
 			match := false
 			switch findConst {
-			case engine.FIND_CREEPS:
-				match = e.Type == engine.TYPE_CREEP
-			case engine.FIND_MY_CREEPS:
-				match = e.Type == engine.TYPE_CREEP && e.User == vm.UserID
-			case engine.FIND_HOSTILE_CREEPS:
-				match = e.Type == engine.TYPE_CREEP && e.User != vm.UserID
-			case engine.FIND_SOURCES:
-				match = e.Type == engine.TYPE_SOURCE
-			case engine.FIND_SOURCES_ACTIVE:
-				match = e.Type == engine.TYPE_SOURCE && e.Energy > 0
-			case engine.FIND_DROPPED_RESOURCES:
-				match = e.Type == engine.TYPE_RESOURCE
-			case engine.FIND_STRUCTURES:
+			case engine.FindCreeps:
+				match = e.Type == engine.TypeCreep
+			case engine.FindMyCreeps:
+				match = e.Type == engine.TypeCreep && e.User == vm.UserID
+			case engine.FindHostileCreeps:
+				match = e.Type == engine.TypeCreep && e.User != vm.UserID
+			case engine.FindSources:
+				match = e.Type == engine.TypeSource
+			case engine.FindSourcesActive:
+				match = e.Type == engine.TypeSource && e.Energy > 0
+			case engine.FindDroppedResources:
+				match = e.Type == engine.TypeResource
+			case engine.FindStructures:
 				match = e.IsStructure()
-			case engine.FIND_MY_STRUCTURES:
+			case engine.FindMyStructures:
 				match = e.IsStructure() && e.User == vm.UserID
-			case engine.FIND_HOSTILE_STRUCTURES:
+			case engine.FindHostileStructures:
 				match = e.IsStructure() && e.User != "" && e.User != vm.UserID
-			case engine.FIND_CONSTRUCTION_SITES:
-				match = e.Type == engine.TYPE_CONSTRUCTION_SITE
-			case engine.FIND_MY_CONSTRUCTION_SITES:
-				match = e.Type == engine.TYPE_CONSTRUCTION_SITE && e.User == vm.UserID
-			case engine.FIND_HOSTILE_CONSTRUCTION_SITES:
-				match = e.Type == engine.TYPE_CONSTRUCTION_SITE && e.User != vm.UserID
-			case engine.FIND_MY_SPAWNS:
-				match = e.Type == engine.STRUCTURE_SPAWN && e.User == vm.UserID
-			case engine.FIND_HOSTILE_SPAWNS:
-				match = e.Type == engine.STRUCTURE_SPAWN && e.User != vm.UserID
-			case engine.FIND_MINERALS:
-				match = e.Type == engine.TYPE_MINERAL
-			case engine.FIND_TOMBSTONES:
-				match = e.Type == engine.TYPE_TOMBSTONE
+			case engine.FindConstructionSites:
+				match = e.Type == engine.TypeConstructionSite
+			case engine.FindMyConstructionSites:
+				match = e.Type == engine.TypeConstructionSite && e.User == vm.UserID
+			case engine.FindHostileConstructionSites:
+				match = e.Type == engine.TypeConstructionSite && e.User != vm.UserID
+			case engine.FindMySpawns:
+				match = e.Type == engine.StructureSpawn && e.User == vm.UserID
+			case engine.FindHostileSpawns:
+				match = e.Type == engine.StructureSpawn && e.User != vm.UserID
+			case engine.FindMinerals:
+				match = e.Type == engine.TypeMineral
+			case engine.FindTombstones:
+				match = e.Type == engine.TypeTombstone
 			}
 			if match {
 				ids = append(ids, e.ID)
@@ -1812,7 +1812,7 @@ func (vm *BotVM) roomCreateConstructionSite(t *rt.Thread, c *rt.GoCont) (rt.Cont
 	}
 	roomName, ok := vm.roomNameOf(self)
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_ARGS))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	var x, y int
 	var structType string
@@ -1820,7 +1820,7 @@ func (vm *BotVM) roomCreateConstructionSite(t *rt.Thread, c *rt.GoCont) (rt.Cont
 		var okPos bool
 		x, y, _, okPos = extractPos(argAt(c, 1))
 		if !okPos {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_ARGS))), nil
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 		}
 		structType, err = checkString(c, 2)
 		if err != nil {
@@ -1862,37 +1862,37 @@ func (vm *BotVM) roomFindExitTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	fromName, ok := vm.roomNameOf(self)
 	if !ok {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_ARGS))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	target := strings.ToUpper(strings.TrimSpace(optString(c, 1, "")))
 	if target == "" || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_ARGS))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	fx, fy, ok1 := engine.ParseRoomCoords(fromName)
 	tx, ty, ok2 := engine.ParseRoomCoords(target)
 	if !ok1 || !ok2 {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_ARGS))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	dx, dy := tx-fx, ty-fy
 	var exitConst int
 	switch {
 	case dx == 0 && dy == -1:
-		exitConst = engine.FIND_EXIT_TOP
+		exitConst = engine.FindExitTop
 	case dx == 1 && dy == 0:
-		exitConst = engine.FIND_EXIT_RIGHT
+		exitConst = engine.FindExitRight
 	case dx == 0 && dy == 1:
-		exitConst = engine.FIND_EXIT_BOTTOM
+		exitConst = engine.FindExitBottom
 	case dx == -1 && dy == 0:
-		exitConst = engine.FIND_EXIT_LEFT
+		exitConst = engine.FindExitLeft
 	default:
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_NO_PATH))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
 	}
 	vm.world.RLock()
 	r := vm.world.Rooms[fromName]
 	hasExit := r != nil && r.RoomHasExitEdge(exitConst) && vm.world.Rooms[target] != nil
 	vm.world.RUnlock()
 	if !hasExit {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_NO_PATH))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
 	}
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(exitConst))), nil
 }
@@ -1937,9 +1937,9 @@ func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		tStr := "wall"
 		if room != nil {
 			switch room.TerrainAt(x, y) {
-			case engine.TERRAIN_MASK_PLAIN:
+			case engine.TerrainMaskPlain:
 				tStr = "plain"
-			case engine.TERRAIN_MASK_SWAMP:
+			case engine.TerrainMaskSwamp:
 				tStr = "swamp"
 			default:
 				tStr = "wall"
@@ -1958,21 +1958,21 @@ func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			match := false
 			switch lookType {
 			case "creep":
-				match = e.Type == engine.TYPE_CREEP
+				match = e.Type == engine.TypeCreep
 			case "structure":
 				match = e.IsStructure()
 			case "source":
-				match = e.Type == engine.TYPE_SOURCE
+				match = e.Type == engine.TypeSource
 			case "mineral":
-				match = e.Type == engine.TYPE_MINERAL
+				match = e.Type == engine.TypeMineral
 			case "constructionSite":
-				match = e.Type == engine.TYPE_CONSTRUCTION_SITE
+				match = e.Type == engine.TypeConstructionSite
 			case "resource":
-				match = e.Type == engine.TYPE_RESOURCE
+				match = e.Type == engine.TypeResource
 			case "energy":
-				match = e.Type == engine.TYPE_RESOURCE && e.ResourceType == engine.RESOURCE_ENERGY
+				match = e.Type == engine.TypeResource && e.ResourceType == engine.ResourceEnergy
 			case "tombstone":
-				match = e.Type == engine.TYPE_TOMBSTONE
+				match = e.Type == engine.TypeTombstone
 			}
 			if match {
 				ids = append(ids, e.ID)
@@ -1994,7 +1994,7 @@ func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) creepMove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	id, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	dir, err := checkInt(c, 1)
 	if err != nil {
@@ -2011,7 +2011,7 @@ func (vm *BotVM) creepMove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	id, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 
 	var tx, ty int
@@ -2030,7 +2030,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		var okPos bool
 		tx, ty, tr, okPos = extractPos(argAt(c, 1))
 		if !okPos {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
 		optsVal = argAt(c, 2)
 	}
@@ -2078,27 +2078,27 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	if actor == nil || room == nil || (tr != "" && strings.ToUpper(strings.TrimSpace(tr)) != room.Name) {
 		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_NO_PATH))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
 	}
 	if actor == nil || room == nil {
 		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	if actor.User != vm.UserID {
 		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_NOT_OWNER))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNotOwner))), nil
 	}
 	if actor.Spawning {
 		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_BUSY))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrBusy))), nil
 	}
-	if actor.CountActiveParts(engine.MOVE) == 0 {
+	if actor.CountActiveParts(engine.PartMove) == 0 {
 		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_NO_BODYPART))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoBodyPart))), nil
 	}
 	if actor.Fatigue > 0 {
 		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_TIRED))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrTired))), nil
 	}
 	if actor.X == tx && actor.Y == ty {
 		vm.world.RUnlock()
@@ -2129,7 +2129,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	vm.world.RUnlock()
 
 	if dir == 0 {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_NO_PATH))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
 	}
 
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
@@ -2144,11 +2144,11 @@ func (vm *BotVM) creepTargetIntent(intentType engine.IntentType) rt.GoFunctionFu
 	return func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		actorID, ok := extractTargetID(argAt(c, 0))
 		if !ok || vm.world == nil {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
 		targetID, ok := extractTargetID(argAt(c, 1))
 		if !ok {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
 		code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 			Type:     intentType,
@@ -2162,13 +2162,13 @@ func (vm *BotVM) creepTargetIntent(intentType engine.IntentType) rt.GoFunctionFu
 func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	targetID, ok := extractTargetID(argAt(c, 1))
 	if !ok {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	resType := optString(c, 2, engine.RESOURCE_ENERGY)
+	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3, 0)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:         engine.IntentTransfer,
@@ -2183,13 +2183,13 @@ func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	targetID, ok := extractTargetID(argAt(c, 1))
 	if !ok {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	resType := optString(c, 2, engine.RESOURCE_ENERGY)
+	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3, 0)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:         engine.IntentWithdraw,
@@ -2204,9 +2204,9 @@ func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	resType := optString(c, 1, engine.RESOURCE_ENERGY)
+	resType := optString(c, 1, engine.ResourceEnergy)
 	amount := optInt(c, 2, 0)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:         engine.IntentDrop,
@@ -2220,7 +2220,7 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) creepRangedMassAttack(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:    engine.IntentRangedMassAttack,
@@ -2232,7 +2232,7 @@ func (vm *BotVM) creepRangedMassAttack(t *rt.Thread, c *rt.GoCont) (rt.Cont, err
 func (vm *BotVM) creepSay(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	msg := optString(c, 1, "")
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
@@ -2248,11 +2248,11 @@ func (vm *BotVM) creepSay(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	spawnID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	bodyTbl, ok := argAt(c, 1).TryTable()
 	if !ok {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_ARGS))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	name, err := checkString(c, 2)
 	if err != nil {
@@ -2262,7 +2262,7 @@ func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 	n := int(bodyTbl.Len())
 	if n <= 0 || n > maxCreepBodyParts {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_ARGS))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	body := make([]string, 0, n)
 	for i := 1; i <= n; i++ {
@@ -2319,11 +2319,11 @@ func (vm *BotVM) structureTargetIntent(intentType engine.IntentType) rt.GoFuncti
 	return func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		actorID, ok := extractTargetID(argAt(c, 0))
 		if !ok || vm.world == nil {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
 		targetID, ok := extractTargetID(argAt(c, 1))
 		if !ok {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
 		code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 			Type:     intentType,
@@ -2337,11 +2337,11 @@ func (vm *BotVM) structureTargetIntent(intentType engine.IntentType) rt.GoFuncti
 func (vm *BotVM) linkTransferEnergy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	targetID, ok := extractTargetID(argAt(c, 1))
 	if !ok {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ERR_INVALID_TARGET))), nil
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	amount := optInt(c, 2, 0)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
