@@ -15,8 +15,6 @@ import (
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
-	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
 func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
@@ -304,52 +302,11 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 			}
 			// Stacked entity disambiguation pills (UC-3.2).
 			if len(tileObjs) > 1 {
-				var tabs []core.Widget
-				for idx, obj := range tileObjs {
-					i := idx
-					lbl := obj.Type
-					if obj.Name != "" {
-						lbl = obj.Name
-					}
-					if i == s.selectedStackIdx {
-						lbl = "● " + lbl
-					}
-					tabs = append(tabs, control.Button{
-						Label: lbl,
-						Size:  control.ButtonSmall,
-						OnPress: func() {
-							s.SetState(func() { s.selectedStackIdx = i })
-						},
-					})
-				}
-				lines = append(lines, basic.Wrap{
-					Spacing:    theme.Space4,
-					RunSpacing: theme.Space4,
-					Children:   tabs,
-				})
+				lines = append(lines, s.stackTabs(tileObjs, th))
 			}
-
 			selObj := tileObjs[s.selectedStackIdx]
 			if selObj.Type == "creep" || selObj.Type == "powerCreep" {
-				followLbl := "Follow Creep"
-				if s.followCam && s.cam.FollowID == selObj.ID {
-					followLbl = "● Following (Stop)"
-				}
-				targetID := selObj.ID
-				lines = append(lines, control.Button{
-					Label: followLbl,
-					Size:  control.ButtonSmall,
-					OnPress: func() {
-						s.SetState(func() {
-							if s.followCam && s.cam.FollowID == targetID {
-								s.followCam = false
-							} else {
-								s.cam.FollowID = targetID
-								s.followCam = true
-							}
-						})
-					},
-				})
+				lines = append(lines, s.followButton(selObj.ID))
 			}
 			var creepMem string
 			if s.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
@@ -456,6 +413,16 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 	}
 }
 
+func (s *viewerState) stackTabs(objects []screeps.RoomObject, th *theme.Theme) core.Widget {
+	return entityTabs{objects: objects, selected: s.selectedStackIdx, th: th, selectIndex: func(i int) { s.SetState(func() { s.selectedStackIdx = i }) }}
+}
+
+func (s *viewerState) followButton(id string) core.Widget {
+	return followButton{following: s.followCam && s.cam.FollowID == id, toggle: func() {
+		s.SetState(func() { s.followCam = !(s.followCam && s.cam.FollowID == id); s.cam.FollowID = id })
+	}}
+}
+
 func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
 	card := entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
 	if card.details.creep && s.localRunner != nil {
@@ -550,102 +517,13 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 					Style:   th.Text.Caption.WithSize(10.5).WithColor(colTextMuted),
 				},
 			)
-			var tabs []core.Widget
-			for idx, obj := range tileObjs {
-				i := idx
-				lbl := obj.Type
-				if obj.Name != "" {
-					lbl = obj.Name
-				}
-				activeTab := i == s.selectedStackIdx
-				bg := colPillIdleBg
-				bd := colPillIdleBd
-				fg := colTextBright
-				if activeTab {
-					bg = colPillActBg
-					bd = colPillActBd
-					fg = geom.Hex(0xffffff)
-				}
-				tabChildren := make([]core.Widget, 0, 2)
-				if ico := entityIconWidget(obj, 13); ico != nil {
-					tabChildren = append(tabChildren, ico)
-				}
-				tabChildren = append(tabChildren, basic.Text{
-					Content: lbl,
-					Style:   th.Text.Caption.WithColor(fg),
-				})
-				tabs = append(tabs, interact.GestureDetector{
-					OnTap: func() {
-						s.SetState(func() { s.selectedStackIdx = i })
-					},
-					Child: basic.Container{
-						Color:   bg,
-						Padding: geom.Symmetric(8, 4),
-						Radius:  5,
-						Border:  paint.Stroke{Width: 1, Color: bd},
-						Child: basic.Row{
-							Size:     layout.MainMin,
-							Cross:    layout.CrossCenter,
-							Spacing:  5,
-							Children: tabChildren,
-						},
-					},
-				})
-			}
-			rows = append(rows, basic.Wrap{
-				Spacing:    4,
-				RunSpacing: 4,
-				Children:   tabs,
-			})
+			rows = append(rows, s.stackTabs(tileObjs, th))
 		}
 
 		selObj := tileObjs[s.selectedStackIdx]
 		var followToggle core.Widget
 		if selObj.Type == "creep" || selObj.Type == "powerCreep" {
-			following := s.followCam && s.cam.FollowID == selObj.ID
-			tip := "Follow creep"
-			bg := colPillIdleBg
-			bd := colPillIdleBd
-			fg := colTextMuted
-			if following {
-				tip = "Following creep (click to unfollow)"
-				bg = colPillActBg
-				bd = colPillActBd
-				fg = geom.Hex(0xffffff)
-			}
-			targetID := selObj.ID
-			followToggle = overlay.Tooltip{
-				Message: tip,
-				Child: interact.GestureDetector{
-					OnTap: func() {
-						s.SetState(func() {
-							if s.followCam && s.cam.FollowID == targetID {
-								s.followCam = false
-							} else {
-								s.cam.FollowID = targetID
-								s.followCam = true
-							}
-						})
-					},
-					Child: basic.SizedBox{
-						Width:  26,
-						Height: 26,
-						Child: basic.Container{
-							Color:  bg,
-							Radius: 5,
-							Border: paint.Stroke{Width: 1, Color: bd},
-							Child: basic.Align{
-								Alignment: layout.AlignCenter,
-								Child: basic.SizedBox{
-									Width:  16,
-									Height: 16,
-									Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconEye, color: fg}},
-								},
-							},
-						},
-					},
-				},
-			}
+			followToggle = s.followButton(selObj.ID)
 		}
 		var creepMem string
 		if s.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
