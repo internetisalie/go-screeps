@@ -227,15 +227,10 @@ type colonyCard struct {
 
 func (c colonyCard) Build(core.BuildContext) core.Widget {
 	sty := styleOf(c.th)
-	bs, isPrimary, active, th := c.summary, c.primary, c.active, c.th
+	bs, th := c.summary, c.th
 	bd := sty.Surface.Border
-	if active {
+	if c.active {
 		bd = sty.Surface.Focus
-	}
-
-	totalCreeps := 0
-	for _, n := range bs.RoleCounts {
-		totalCreeps += n
 	}
 
 	statusCol := sty.Status.Success
@@ -250,12 +245,6 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 		statusLine = bs.NextSpawn
 	}
 
-	botIcon := basic.SizedBox{
-		Width:  30,
-		Height: 30,
-		Child:  control.CustomPaint{Painter: botIconPainter{style: sty, primary: isPrimary}},
-	}
-
 	targetRoom := bs.HomeRoom
 	card := basic.Container{
 		Color:   sty.Surface.Card,
@@ -267,47 +256,7 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 			Cross:   layout.CrossStretch,
 			Spacing: 5,
 			Children: []core.Widget{
-				basic.Row{
-					Cross:   layout.CrossCenter,
-					Spacing: 8,
-					Children: []core.Widget{
-						botIcon,
-						basic.Expanded{
-							Child: basic.Column{
-								Size:    layout.MainMin,
-								Cross:   layout.CrossStretch,
-								Spacing: 2,
-								Children: []core.Widget{
-									basic.Row{
-										Cross: layout.CrossCenter,
-										Children: []core.Widget{
-											basic.Expanded{
-												Child: basic.Text{
-													Content: bs.Username,
-													Style:   th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary),
-												},
-											},
-											basic.Container{
-												Color:   sty.Surface.RoomBadge,
-												Padding: geom.Symmetric(6, 2),
-												Radius:  4,
-												Border:  paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
-												Child: basic.Text{
-													Content: fmt.Sprintf("RCL %d", bs.RCL),
-													Style:   th.Text.Caption.WithSize(10).WithColor(sty.Status.Accent),
-												},
-											},
-										},
-									},
-									basic.Text{
-										Content: fmt.Sprintf("%s • %d creeps", bs.HomeRoom, totalCreeps),
-										Style:   th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary),
-									},
-								},
-							},
-						},
-					},
-				},
+				c.header(),
 				compact.gauge("Energy", fmt.Sprintf("%d / %d", bs.EnergyAvail, bs.EnergyCap), bs.EnergyAvail, bs.EnergyCap, sty.Gauge.Energy, th),
 				basic.Text{
 					Content: "● " + statusLine,
@@ -322,5 +271,28 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	return interact.GestureDetector{
 		OnTap: func() { c.onRoom(targetRoom) },
 		Child: card,
+	}
+}
+
+func (c colonyCard) header() core.Widget {
+	bs, sty := c.summary, styleOf(c.th)
+	emblem := basic.SizedBox{Width: 30, Height: 30, Child: control.CustomPaint{Painter: botIconPainter{style: sty, primary: c.primary}}}
+	name := basic.Text{Content: bs.Username, Style: c.th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary)}
+	title := basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: name}, rclBadge(bs.RCL, c.th)}}
+	total := 0
+	for _, count := range bs.RoleCounts {
+		total += count
+	}
+	detail := basic.Text{Content: fmt.Sprintf("%s • %d creeps", bs.HomeRoom, total), Style: c.th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)}
+	identity := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space2, Children: []core.Widget{title, detail}}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: []core.Widget{emblem, basic.Expanded{Child: identity}}}
+}
+
+func rclBadge(level int, th *theme.Theme) core.Widget {
+	sty := styleOf(th)
+	return basic.Container{
+		Color: sty.Surface.RoomBadge, Padding: geom.Symmetric(theme.Space6, theme.Space2), Radius: 4,
+		Border: paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
+		Child:  basic.Text{Content: fmt.Sprintf("RCL %d", level), Style: th.Text.Caption.WithSize(10).WithColor(sty.Status.Accent)},
 	}
 }
