@@ -30,7 +30,7 @@ func (h entityHeader) build() core.Widget {
 	headerIcon := entityIconBadge(obj, 26, 16)
 	if headerIcon == nil {
 		headerIcon = basic.Container{
-			Color:   objectBadgeColor(obj.Type),
+			Color:   theme.ExtensionOr(th, defaultBadgePalette).color(obj.Type),
 			Padding: geom.Symmetric(6, 2),
 			Radius:  th.Radius.Control,
 			Child: basic.Text{

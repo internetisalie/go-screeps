@@ -150,29 +150,6 @@ func storeCapacity(obj screeps.RoomObject, carryParts int) int {
 	return 0
 }
 
-func objectBadgeColor(typ string) geom.Color {
-	switch typ {
-	case "spawn":
-		return geom.Hex(0x66bb6a)
-	case "creep", "powerCreep":
-		return geom.Hex(0x42a5f5)
-	case "controller":
-		return geom.Hex(0x80cbc4)
-	case "source":
-		return geom.Hex(0xffd54f)
-	case "mineral":
-		return geom.Hex(0x4dd0e1)
-	case "tower":
-		return geom.Hex(0xef5350)
-	case "extension":
-		return geom.Hex(0xffee58)
-	case "storage", "terminal", "factory":
-		return geom.Hex(0xab47bc)
-	default:
-		return geom.Hex(0xb0bec5)
-	}
-}
-
 func intField(raw map[string]any, key string) (int, bool) {
 	if raw == nil {
 		return 0, false

@@ -47,7 +47,8 @@ var defaultBodyPalette = func() bodyPalette {
 
 func viewerTheme() theme.Set {
 	set := theme.WithExtensionPair(theme.Default(), defaultBodyPalette, defaultBodyPalette)
-	return theme.WithExtensionPair(set, defaultBodyChipMetrics, defaultBodyChipMetrics)
+	set = theme.WithExtensionPair(set, defaultBodyChipMetrics, defaultBodyChipMetrics)
+	return theme.WithExtensionPair(set, defaultBadgePalette, defaultBadgePalette)
 }
 
 // Compact body tiles have a smaller radius than a button. The bottom inset
