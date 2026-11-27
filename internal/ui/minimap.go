@@ -39,143 +39,13 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	// Deep tactical radar backdrop.
 	c.DrawRect(geom.Rect{W: sz.W, H: sz.H}, mmFill(sty.Map.Background))
 
-	w, primaryOwner := p.world, p.primaryOwner
+	w := p.world
 
 	if w != nil {
 		w.RLock()
 	}
 
-	// Render terrain + territory + entity blips for each room in the 5x5 sector.
-	const subN = 10 // 10x10 downsampled terrain blocks per 50x50 room
-	subW := cellW / subN
-	subH := cellH / subN
-	step := iso.GridSize / subN
-
-	for dy := -2; dy <= 2; dy++ {
-		for dx := -2; dx <= 2; dx++ {
-			col := dx + 2
-			row := dy + 2
-			ox := float32(col) * cellW
-			oy := float32(row) * cellH
-
-			rName, ok := engine.AdjacentRoomName(p.center, dx, dy)
-			if !ok {
-				continue
-			}
-
-			var rm *engine.Room
-			if w != nil {
-				rm = w.Rooms[rName]
-			}
-			if rm != nil && len(rm.Terrain) >= iso.GridSize*iso.GridSize {
-				// Downsample 50x50 terrain into 10x10 glowing emerald/slate radar cells.
-				for sy := 0; sy < subN; sy++ {
-					for sx := 0; sx < subN; sx++ {
-						walls, swamps := 0, 0
-						for ty := sy * step; ty < (sy+1)*step; ty++ {
-							base := ty * iso.GridSize
-							for tx := sx * step; tx < (sx+1)*step; tx++ {
-								t := rm.Terrain[base+tx]
-								if t&engine.TerrainMaskWall != 0 {
-									walls++
-								} else if t&engine.TerrainMaskSwamp != 0 {
-									swamps++
-								}
-							}
-						}
-						// Low-brightness terrain palette so buildings (medium) and units (high) pop clearly.
-						var tileCol geom.Color
-						switch {
-						case walls >= (step*step)/2:
-							tileCol = sty.Map.Wall // very dark wall mass
-						case swamps >= 5:
-							tileCol = sty.Map.SwampDense // muted dark emerald swamp
-						case swamps > 0:
-							tileCol = sty.Map.Swamp
-						default:
-							tileCol = sty.Map.Plain // dark walkable plain
-						}
-						c.DrawRect(geom.Rect{
-							X: ox + float32(sx)*subW,
-							Y: oy + float32(sy)*subH,
-							W: subW + 0.4,
-							H: subH + 0.4,
-						}, mmFill(tileCol))
-					}
-				}
-
-				// Subtle territory wash for owned rooms.
-				if ctrl := rm.FindController(); ctrl != nil && ctrl.User != "" {
-					ownerName := w.Users[ctrl.User]
-					wash := sty.Map.RivalWash // rival purple
-					if ownerName == primaryOwner {
-						wash = sty.Map.HomeWash // friendly cyan
-					}
-					c.DrawRect(geom.Rect{X: ox, Y: oy, W: cellW, H: cellH}, mmFill(wash))
-				}
-
-				// Pass 1: Medium-brightness buildings & muted sources.
-				for _, e := range rm.Entities {
-					if e.Type == engine.TypeCreep {
-						continue
-					}
-					px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
-					py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
-					var blipCol geom.Color
-					var bsz float32
-					switch e.Type {
-					case engine.TypeSource:
-						blipCol = sty.Map.Source // muted gold
-						bsz = 2.0
-					case engine.StructureSpawn, engine.StructureController:
-						bsz = 3.2
-						if e.User == "" {
-							blipCol = sty.Map.NeutralBuilding
-						} else if w.Users[e.User] == primaryOwner {
-							blipCol = sty.Map.HomeBuilding // medium-bright blue
-						} else {
-							blipCol = sty.Map.RivalBuilding // medium-bright purple
-						}
-					case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
-						engine.StructureContainer, engine.StructureLink, engine.StructureExtractor:
-						bsz = 2.2
-						if w.Users[e.User] == primaryOwner {
-							blipCol = sty.Map.HomeStructure
-						} else if e.User != "" {
-							blipCol = sty.Map.RivalStructure
-						} else {
-							blipCol = sty.Map.NeutralStructure
-						}
-					default:
-						continue
-					}
-					c.DrawRect(geom.Rect{X: px - bsz/2, Y: py - bsz/2, W: bsz, H: bsz}, mmFill(blipCol))
-				}
-
-				// Pass 2: High-brightness units (creeps) drawn on top so they pop immediately.
-				for _, e := range rm.Entities {
-					if e.Type != engine.TypeCreep {
-						continue
-					}
-					px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
-					py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
-					var unitCol geom.Color
-					if w.Users[e.User] == primaryOwner {
-						unitCol = sty.Map.HomeUnit // high-brightness neon green/cyan
-					} else {
-						unitCol = sty.Map.RivalUnit // high-brightness crimson/coral
-					}
-					c.DrawRect(geom.Rect{X: px - 1.5, Y: py - 1.5, W: 3.0, H: 3.0}, mmFill(unitCol))
-				}
-			}
-
-			// Hover highlight cell.
-			if rName != "" && rName == p.hovered {
-				c.DrawRect(geom.Rect{X: ox + 0.5, Y: oy + 0.5, W: cellW - 1, H: cellH - 1},
-					mmStroke(1, sty.Map.Hover))
-			}
-		}
-	}
+	p.drawSector(c, cellW, cellH)
 
 	if w != nil {
 		w.RUnlock()
@@ -222,6 +92,99 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	c.DrawRect(geom.Rect{X: cx + cellW/2 - 1, Y: cy + cellH, W: 2, H: 4}, tickCol)
 	c.DrawRect(geom.Rect{X: cx - 4, Y: cy + cellH/2 - 1, W: 4, H: 2}, tickCol)
 	c.DrawRect(geom.Rect{X: cx + cellW, Y: cy + cellH/2 - 1, W: 4, H: 2}, tickCol)
+}
+
+func drawRadarTerrain(subN int, step int, rm *engine.Room, sty *viewerStyle, c *paint.Canvas, ox float32, subW float32, oy float32, subH float32) {
+	for sy := 0; sy < subN; sy++ {
+		for sx := 0; sx < subN; sx++ {
+			walls, swamps := 0, 0
+			for ty := sy * step; ty < (sy+1)*step; ty++ {
+				base := ty * iso.GridSize
+				for tx := sx * step; tx < (sx+1)*step; tx++ {
+					t := rm.Terrain[base+tx]
+					if t&engine.TerrainMaskWall != 0 {
+						walls++
+					} else if t&engine.TerrainMaskSwamp != 0 {
+						swamps++
+					}
+				}
+			}
+			// Low-brightness terrain palette so buildings (medium) and units (high) pop clearly.
+			var tileCol geom.Color
+			switch {
+			case walls >= (step*step)/2:
+				tileCol = sty.Map.Wall // very dark wall mass
+			case swamps >= 5:
+				tileCol = sty.Map.SwampDense // muted dark emerald swamp
+			case swamps > 0:
+				tileCol = sty.Map.Swamp
+			default:
+				tileCol = sty.Map.Plain // dark walkable plain
+			}
+			c.DrawRect(geom.Rect{
+				X: ox + float32(sx)*subW,
+				Y: oy + float32(sy)*subH,
+				W: subW + 0.4,
+				H: subH + 0.4,
+			}, mmFill(tileCol))
+		}
+	}
+}
+
+func drawStructureBlips(rm *engine.Room, ox float32, cellW float32, oy float32, cellH float32, sty *viewerStyle, w *engine.World, primaryOwner string, c *paint.Canvas) {
+	for _, e := range rm.Entities {
+		if e.Type == engine.TypeCreep {
+			continue
+		}
+		px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
+		py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
+		var blipCol geom.Color
+		var bsz float32
+		switch e.Type {
+		case engine.TypeSource:
+			blipCol = sty.Map.Source // muted gold
+			bsz = 2.0
+		case engine.StructureSpawn, engine.StructureController:
+			bsz = 3.2
+			if e.User == "" {
+				blipCol = sty.Map.NeutralBuilding
+			} else if w.Users[e.User] == primaryOwner {
+				blipCol = sty.Map.HomeBuilding // medium-bright blue
+			} else {
+				blipCol = sty.Map.RivalBuilding // medium-bright purple
+			}
+		case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
+			engine.StructureContainer, engine.StructureLink, engine.StructureExtractor:
+			bsz = 2.2
+			if w.Users[e.User] == primaryOwner {
+				blipCol = sty.Map.HomeStructure
+			} else if e.User != "" {
+				blipCol = sty.Map.RivalStructure
+			} else {
+				blipCol = sty.Map.NeutralStructure
+			}
+		default:
+			continue
+		}
+		c.DrawRect(geom.Rect{X: px - bsz/2, Y: py - bsz/2, W: bsz, H: bsz}, mmFill(blipCol))
+	}
+}
+
+func drawCreepBlips(rm *engine.Room, ox float32, cellW float32, oy float32, cellH float32, w *engine.World, primaryOwner string, sty *viewerStyle, c *paint.Canvas) {
+	for _, e := range rm.Entities {
+		if e.Type != engine.TypeCreep {
+			continue
+		}
+		px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
+		py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
+		var unitCol geom.Color
+		if w.Users[e.User] == primaryOwner {
+			unitCol = sty.Map.HomeUnit // high-brightness neon green/cyan
+		} else {
+			unitCol = sty.Map.RivalUnit // high-brightness crimson/coral
+		}
+		c.DrawRect(geom.Rect{X: px - 1.5, Y: py - 1.5, W: 3.0, H: 3.0}, mmFill(unitCol))
+	}
 }
 
 func (s *viewerState) sidebarMinimap() core.Widget {
@@ -298,5 +261,59 @@ func (m sectorMinimap) Build(ctx core.BuildContext) core.Widget {
 				},
 			},
 		},
+	}
+}
+
+func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
+	w, sty, primaryOwner := p.world, p.style, p.primaryOwner
+	// Render terrain + territory + entity blips for each room in the 5x5 sector.
+	const subN = 10 // 10x10 downsampled terrain blocks per 50x50 room
+	subW := cellW / subN
+	subH := cellH / subN
+	step := iso.GridSize / subN
+
+	for dy := -2; dy <= 2; dy++ {
+		for dx := -2; dx <= 2; dx++ {
+			col := dx + 2
+			row := dy + 2
+			ox := float32(col) * cellW
+			oy := float32(row) * cellH
+
+			rName, ok := engine.AdjacentRoomName(p.center, dx, dy)
+			if !ok {
+				continue
+			}
+
+			var rm *engine.Room
+			if w != nil {
+				rm = w.Rooms[rName]
+			}
+			if rm != nil && len(rm.Terrain) >= iso.GridSize*iso.GridSize {
+				// Downsample 50x50 terrain into 10x10 glowing emerald/slate radar cells.
+				drawRadarTerrain(subN, step, rm, sty, c, ox, subW, oy, subH)
+
+				// Subtle territory wash for owned rooms.
+				if ctrl := rm.FindController(); ctrl != nil && ctrl.User != "" {
+					ownerName := w.Users[ctrl.User]
+					wash := sty.Map.RivalWash // rival purple
+					if ownerName == primaryOwner {
+						wash = sty.Map.HomeWash // friendly cyan
+					}
+					c.DrawRect(geom.Rect{X: ox, Y: oy, W: cellW, H: cellH}, mmFill(wash))
+				}
+
+				// Pass 1: Medium-brightness buildings & muted sources.
+				drawStructureBlips(rm, ox, cellW, oy, cellH, sty, w, primaryOwner, c)
+
+				// Pass 2: High-brightness units (creeps) drawn on top so they pop immediately.
+				drawCreepBlips(rm, ox, cellW, oy, cellH, w, primaryOwner, sty, c)
+			}
+
+			// Hover highlight cell.
+			if rName != "" && rName == p.hovered {
+				c.DrawRect(geom.Rect{X: ox + 0.5, Y: oy + 0.5, W: cellW - 1, H: cellH - 1},
+					mmStroke(1, sty.Map.Hover))
+			}
+		}
 	}
 }

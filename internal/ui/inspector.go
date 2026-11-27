@@ -22,12 +22,7 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 	if s.cam.HoverX < 0 || s.cam.HoverY < 0 || s.cam.HoverX >= iso.GridSize || s.cam.HoverY >= iso.GridSize {
 		return nil
 	}
-	var objs []screeps.RoomObject
-	for _, obj := range s.snap.Objects {
-		if obj.X == s.cam.HoverX && obj.Y == s.cam.HoverY {
-			objs = append(objs, obj)
-		}
-	}
+	objs := hoverTileObjects(s)
 	if len(objs) == 0 {
 		return nil
 	}
@@ -96,6 +91,16 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 			Children: rows,
 		},
 	}
+}
+
+func hoverTileObjects(s *viewerState) []screeps.RoomObject {
+	var objs []screeps.RoomObject
+	for _, obj := range s.snap.Objects {
+		if obj.X == s.cam.HoverX && obj.Y == s.cam.HoverY {
+			objs = append(objs, obj)
+		}
+	}
+	return objs
 }
 
 func entityInspectPriority(typ string) int {
@@ -170,253 +175,6 @@ func (s *viewerState) selectAndCenter(obj screeps.RoomObject, follow bool) {
 	s.signal.Notify()
 }
 
-func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
-	sty := styleOf(th)
-	var creepObjs []screeps.RoomObject
-	var landmarkObjs []screeps.RoomObject
-	spawns, sources := 0, 0
-	var ctrlSummary string
-	for _, obj := range s.snap.Objects {
-		switch obj.Type {
-		case "creep", "powerCreep":
-			creepObjs = append(creepObjs, obj)
-		case "spawn":
-			spawns++
-			landmarkObjs = append(landmarkObjs, obj)
-		case "source":
-			sources++
-		case "controller":
-			landmarkObjs = append(landmarkObjs, obj)
-			owner := "unowned"
-			if obj.User != "" {
-				owner = obj.User
-				if u, ok := s.snap.Users[obj.User]; ok {
-					owner = u
-				}
-			}
-			ctrlSummary = fmt.Sprintf("RCL %d (%s)", obj.Level, owner)
-			if prog, ok := intField(obj.Raw, "progress"); ok {
-				if tot, ok2 := intField(obj.Raw, "progressTotal"); ok2 && tot > 0 {
-					ctrlSummary += fmt.Sprintf(" • %d/%d", prog, tot)
-				}
-			}
-		}
-	}
-	sort.Slice(creepObjs, func(i, j int) bool { return creepObjs[i].Name < creepObjs[j].Name })
-	sort.Slice(landmarkObjs, func(i, j int) bool { return landmarkObjs[i].Type < landmarkObjs[j].Type })
-
-	overview := fmt.Sprintf("Creeps: %d  •  Spawns: %d  •  Sources: %d", len(creepObjs), spawns, sources)
-	if ctrlSummary != "" {
-		overview += "\nController: " + ctrlSummary
-	}
-
-	lines := []core.Widget{
-		basic.Text{
-			Content: fmt.Sprintf("Room %s", s.snap.Room),
-			Style:   th.Text.Title.WithColor(th.Color.Ink),
-		},
-		basic.Container{
-			Color:   th.Color.Canvas,
-			Padding: geom.All(theme.Space8),
-			Radius:  th.Radius.Control,
-			Child: basic.Text{
-				Content: overview,
-				Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-			},
-		},
-	}
-
-	// Fixed-position Landmarks row right below Room Overview
-	if len(landmarkObjs) > 0 {
-		var chips []core.Widget
-		for _, lm := range landmarkObjs {
-			target := lm
-			lbl := target.Type
-			if target.Name != "" {
-				lbl = target.Name
-			}
-			chips = append(chips, control.Button{
-				Label:   lbl,
-				Size:    control.ButtonSmall,
-				OnPress: func() { s.selectAndCenter(target, false) },
-			})
-		}
-		lines = append(lines, basic.Wrap{
-			Spacing:    theme.Space4,
-			RunSpacing: theme.Space4,
-			Children:   chips,
-		})
-	}
-
-	if s.cam.SelectedX < 0 || s.cam.SelectedY < 0 {
-		lines = append(lines, basic.Text{
-			Content: "Drag to pan • Right-drag to rotate\nScroll to zoom • Click any tile",
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-		})
-	} else {
-		terrainName, moveCost := "plain", 2
-		if len(s.snap.Terrain) >= iso.GridSize*iso.GridSize {
-			switch s.snap.Terrain[s.cam.SelectedY*iso.GridSize+s.cam.SelectedX] {
-			case '1':
-				terrainName, moveCost = "wall", 255
-			case '2':
-				terrainName, moveCost = "swamp", 10
-			case '3':
-				terrainName, moveCost = "wall+swamp", 255
-			}
-		}
-		exitTag := ""
-		switch s.cam.SelectedX {
-		case 0:
-			exitTag += " [W-Exit]"
-		case iso.GridSize - 1:
-			exitTag += " [E-Exit]"
-		}
-		switch s.cam.SelectedY {
-		case 0:
-			exitTag += " [N-Exit]"
-		case iso.GridSize - 1:
-			exitTag += " [S-Exit]"
-		}
-
-		lines = append(lines, basic.Text{
-			Content: fmt.Sprintf("Location %s (%d, %d) • %s (cost %d)%s", s.snap.Room, s.cam.SelectedX, s.cam.SelectedY, terrainName, moveCost, exitTag),
-			Style:   th.Text.Body.WithColor(th.Color.Accent),
-		})
-
-		var tileObjs []screeps.RoomObject
-		for _, obj := range s.snap.Objects {
-			if obj.X == s.cam.SelectedX && obj.Y == s.cam.SelectedY {
-				tileObjs = append(tileObjs, obj)
-			}
-		}
-		sort.Slice(tileObjs, func(i, j int) bool {
-			pi, pj := entityInspectPriority(tileObjs[i].Type), entityInspectPriority(tileObjs[j].Type)
-			if pi != pj {
-				return pi < pj
-			}
-			if tileObjs[i].Name != tileObjs[j].Name {
-				return tileObjs[i].Name < tileObjs[j].Name
-			}
-			return tileObjs[i].ID < tileObjs[j].ID
-		})
-		if len(tileObjs) > 0 {
-			if s.selectedStackIdx < 0 || s.selectedStackIdx >= len(tileObjs) {
-				s.selectedStackIdx = 0
-			}
-			// Stacked entity disambiguation pills (UC-3.2).
-			if len(tileObjs) > 1 {
-				lines = append(lines, s.stackTabs(tileObjs, th))
-			}
-			selObj := tileObjs[s.selectedStackIdx]
-			if selObj.Type == "creep" || selObj.Type == "powerCreep" {
-				lines = append(lines, s.followButton(selObj.ID))
-			}
-			var creepMem string
-			if s.session.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
-				creepMem = s.session.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
-			}
-			lines = append(lines, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, nil, th))
-		} else {
-			lines = append(lines, basic.Text{
-				Content: "No objects on this tile.",
-				Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-			})
-		}
-	}
-
-	if s.session.localRunner != nil {
-		if summaries := s.session.localRunner.BotSummaries(); len(summaries) > 0 {
-			brainWidgets := make([]core.Widget, 0, len(summaries)+1)
-			brainWidgets = append(brainWidgets, basic.Text{
-				Content: "Bot Brains",
-				Style:   th.Text.Body.WithColor(th.Color.Accent),
-			})
-			for _, bs := range summaries {
-				brainWidgets = append(brainWidgets, botBrainCard{summary: bs, activeRoom: s.snap.Room, onRoom: s.switchRoom, th: th})
-			}
-			lines = append(lines, basic.Column{
-				Cross:    layout.CrossStretch,
-				Spacing:  theme.Space4,
-				Children: brainWidgets,
-			})
-		}
-
-		if events := s.session.localRunner.World().RecentEvents(8); len(events) > 0 {
-			evWidgets := make([]core.Widget, 0, len(events)+1)
-			evWidgets = append(evWidgets, basic.Text{
-				Content: "Colony Events",
-				Style:   th.Text.Body.WithColor(th.Color.Accent),
-			})
-			for _, ev := range events {
-				evCol := th.Color.Ink2
-				switch ev.Kind {
-				case "danger":
-					evCol = sty.Status.Danger
-				case "combat":
-					evCol = sty.Status.Combat
-				case "raid":
-					evCol = sty.Status.Warning
-				case "rcl":
-					evCol = sty.Status.Info
-				case "build":
-					evCol = sty.Status.Success
-				}
-				evWidgets = append(evWidgets, basic.Text{
-					Content: fmt.Sprintf("t%d [%s] %s", ev.Tick, ev.Room, ev.Message),
-					Style:   th.Text.Caption.WithColor(evCol),
-				})
-			}
-			lines = append(lines, basic.Container{
-				Color:   th.Color.Canvas,
-				Padding: geom.All(theme.Space8),
-				Radius:  th.Radius.Control,
-				Border:  paint.Stroke{Width: 1, Color: th.Color.Hair},
-				Child: basic.Column{
-					Cross:    layout.CrossStretch,
-					Spacing:  2,
-					Children: evWidgets,
-				},
-			})
-		}
-
-		if logs := s.session.localRunner.Logs(); len(logs) > 0 {
-			const maxLines = 6
-			if len(logs) > maxLines {
-				logs = logs[len(logs)-maxLines:]
-			}
-			logWidgets := make([]core.Widget, 0, len(logs)+1)
-			logWidgets = append(logWidgets, basic.Text{
-				Content: "Console",
-				Style:   th.Text.Body.WithColor(th.Color.Accent),
-			})
-			for _, line := range logs {
-				logWidgets = append(logWidgets, basic.Text{
-					Content: line,
-					Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-				})
-			}
-			lines = append(lines, basic.Container{
-				Color:   th.Color.Canvas,
-				Padding: geom.All(theme.Space8),
-				Radius:  th.Radius.Control,
-				Border:  paint.Stroke{Width: 1, Color: th.Color.Hair},
-				Child: basic.Column{
-					Cross:    layout.CrossStretch,
-					Spacing:  2,
-					Children: logWidgets,
-				},
-			})
-		}
-	}
-
-	return basic.Column{
-		Cross:    layout.CrossStretch,
-		Spacing:  theme.Space8,
-		Children: lines,
-	}
-}
-
 func (s *viewerState) stackTabs(objects []screeps.RoomObject, th *theme.Theme) core.Widget {
 	return entityTabs{objects: objects, selected: s.selectedStackIdx, th: th, selectIndex: func(i int) { s.SetState(func() { s.selectedStackIdx = i }) }}
 }
@@ -452,37 +210,9 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 		return nil
 	}
 
-	terrainName, moveCost := "plain", 2
-	if len(s.snap.Terrain) >= iso.GridSize*iso.GridSize {
-		switch s.snap.Terrain[s.cam.SelectedY*iso.GridSize+s.cam.SelectedX] {
-		case '1':
-			terrainName, moveCost = "wall", 255
-		case '2':
-			terrainName, moveCost = "swamp", 10
-		case '3':
-			terrainName, moveCost = "wall+swamp", 255
-		}
-	}
+	terrainName, moveCost := s.selectedTerrain()
 
-	var tileObjs []screeps.RoomObject
-	for _, obj := range s.snap.Objects {
-		if obj.X == s.cam.SelectedX && obj.Y == s.cam.SelectedY {
-			if s.followCam && s.cam.FollowID != "" && obj.ID != s.cam.FollowID {
-				continue
-			}
-			tileObjs = append(tileObjs, obj)
-		}
-	}
-	sort.Slice(tileObjs, func(i, j int) bool {
-		pi, pj := entityInspectPriority(tileObjs[i].Type), entityInspectPriority(tileObjs[j].Type)
-		if pi != pj {
-			return pi < pj
-		}
-		if tileObjs[i].Name != tileObjs[j].Name {
-			return tileObjs[i].Name < tileObjs[j].Name
-		}
-		return tileObjs[i].ID < tileObjs[j].ID
-	})
+	tileObjs := selectionStack(s)
 
 	rows := []core.Widget{
 		basic.Row{
@@ -558,4 +288,42 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 			},
 		},
 	}
+}
+
+func selectionStack(s *viewerState) []screeps.RoomObject {
+	var tileObjs []screeps.RoomObject
+	for _, obj := range s.snap.Objects {
+		if obj.X == s.cam.SelectedX && obj.Y == s.cam.SelectedY {
+			if s.followCam && s.cam.FollowID != "" && obj.ID != s.cam.FollowID {
+				continue
+			}
+			tileObjs = append(tileObjs, obj)
+		}
+	}
+	sort.Slice(tileObjs, func(i, j int) bool {
+		pi, pj := entityInspectPriority(tileObjs[i].Type), entityInspectPriority(tileObjs[j].Type)
+		if pi != pj {
+			return pi < pj
+		}
+		if tileObjs[i].Name != tileObjs[j].Name {
+			return tileObjs[i].Name < tileObjs[j].Name
+		}
+		return tileObjs[i].ID < tileObjs[j].ID
+	})
+	return tileObjs
+}
+
+func (s *viewerState) selectedTerrain() (string, int) {
+	terrainName, moveCost := "plain", 2
+	if len(s.snap.Terrain) >= iso.GridSize*iso.GridSize {
+		switch s.snap.Terrain[s.cam.SelectedY*iso.GridSize+s.cam.SelectedX] {
+		case '1':
+			terrainName, moveCost = "wall", 255
+		case '2':
+			terrainName, moveCost = "swamp", 10
+		case '3':
+			terrainName, moveCost = "wall+swamp", 255
+		}
+	}
+	return terrainName, moveCost
 }

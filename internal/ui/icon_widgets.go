@@ -35,32 +35,14 @@ func mustSVGPath(d string) *paint.Path {
 func entityIconKey(obj screeps.RoomObject) string {
 	if obj.Type == "creep" || obj.Type == "powerCreep" {
 		low := strings.ToLower(obj.Name)
-		switch {
-		case strings.Contains(low, "mineral"):
-			return "mineralHarvester"
-		case strings.Contains(low, "harvester") || strings.Contains(low, "miner"):
-			return "harvester"
-		case strings.Contains(low, "hauler") || strings.Contains(low, "carrier") || strings.Contains(low, "transporter"):
-			return "hauler"
-		case strings.Contains(low, "upgrader"):
-			return "upgrader"
-		case strings.Contains(low, "pioneer") || strings.Contains(low, "remotebuilder"):
-			return "pioneer"
-		case strings.Contains(low, "builder") || strings.Contains(low, "repair"):
-			return "builder"
-		case strings.Contains(low, "dismantler") || strings.Contains(low, "siege"):
-			return "dismantler"
-		case strings.Contains(low, "healer") || strings.Contains(low, "medic"):
-			return "healer"
-		case strings.Contains(low, "skirmisher") || strings.Contains(low, "ranger") || strings.Contains(low, "archer"):
-			return "skirmisher"
-		case strings.Contains(low, "defender") || strings.Contains(low, "brawler") || strings.Contains(low, "attacker") || strings.Contains(low, "guard"):
-			return "defender"
-		case strings.Contains(low, "claimer") || strings.Contains(low, "reserver"):
-			return "claimer"
-		default:
-			return "creep"
+		for _, role := range creepIconNames {
+			for _, alias := range role.aliases {
+				if strings.Contains(low, alias) {
+					return role.icon
+				}
+			}
 		}
+		return "creep"
 	}
 	if _, ok := icons.Entity(obj.Type); ok {
 		return obj.Type
@@ -198,4 +180,21 @@ func iconReset() *paint.Path {
 	p.LineTo(5.5, 16.8)
 	p.Close()
 	return p
+}
+
+var creepIconNames = []struct {
+	icon    string
+	aliases []string
+}{
+	{"mineralHarvester", []string{"mineral"}},
+	{"harvester", []string{"harvester", "miner"}},
+	{"hauler", []string{"hauler", "carrier", "transporter"}},
+	{"upgrader", []string{"upgrader"}},
+	{"pioneer", []string{"pioneer", "remotebuilder"}},
+	{"builder", []string{"builder", "repair"}},
+	{"dismantler", []string{"dismantler", "siege"}},
+	{"healer", []string{"healer", "medic"}},
+	{"skirmisher", []string{"skirmisher", "ranger", "archer"}},
+	{"defender", []string{"defender", "brawler", "attacker", "guard"}},
+	{"claimer", []string{"claimer", "reserver"}},
 }

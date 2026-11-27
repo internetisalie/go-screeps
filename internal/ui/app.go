@@ -121,27 +121,8 @@ func Run() error {
 	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	flag.Parse()
-	var conflict error
-	flag.Visit(func(f *flag.Flag) {
-		if conflict != nil {
-			return
-		}
-		switch f.Name {
-		case "server", "user", "pass":
-			if *local {
-				conflict = fmt.Errorf("-%s is only valid for a remote session", f.Name)
-			}
-		case "migrate", "db", "state", "bot", "rival", "tick", "seed":
-			if !*local {
-				conflict = fmt.Errorf("-%s requires -local", f.Name)
-			}
-		}
-		if f.Name == "rival" && strings.TrimSpace(*botSpec) != "" {
-			conflict = fmt.Errorf("-rival configures embedded bots and cannot be combined with -bot")
-		}
-	})
-	if conflict != nil {
-		return conflict
+	if err := checkLaunchModeFlags(*local, *botSpec); err != nil {
+		return err
 	}
 
 	if *migrate && strings.TrimSpace(*dbPath) == "" {
@@ -183,4 +164,30 @@ func Run() error {
 		Home:      viewerApp{room: *room, launch: launch},
 	}
 	return gowaku.Run(app)
+}
+
+func checkLaunchModeFlags(local bool, botSpec string) error {
+	var conflict error
+	flag.Visit(func(f *flag.Flag) {
+		if conflict != nil {
+			return
+		}
+		switch f.Name {
+		case "server", "user", "pass":
+			if local {
+				conflict = fmt.Errorf("-%s is only valid for a remote session", f.Name)
+			}
+		case "migrate", "db", "state", "bot", "rival", "tick", "seed":
+			if !local {
+				conflict = fmt.Errorf("-%s requires -local", f.Name)
+			}
+		}
+		if f.Name == "rival" && strings.TrimSpace(botSpec) != "" {
+			conflict = fmt.Errorf("-rival configures embedded bots and cannot be combined with -bot")
+		}
+	})
+	if conflict != nil {
+		return conflict
+	}
+	return nil
 }

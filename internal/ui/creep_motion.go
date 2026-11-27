@@ -33,14 +33,7 @@ func (s *creepMotion) reset() {
 
 func (s *creepMotion) observe(newSnap screeps.RoomSnapshot, neighbors []*screeps.RoomSnapshot, now time.Time) {
 	if newSnap.GameTime != s.lastTick && newSnap.GameTime > 0 {
-		if !s.tickAt.IsZero() && s.lastTick > 0 && newSnap.GameTime > s.lastTick {
-			deltaTicks := newSnap.GameTime - s.lastTick
-			dt := now.Sub(s.tickAt)
-			perTick := dt / time.Duration(deltaTicks)
-			if perTick >= 500*time.Microsecond && perTick <= 2*time.Second {
-				s.tickPeriod = (s.tickPeriod*3 + perTick) / 4
-			}
-		}
+		estimateTickPeriod(s, newSnap, now)
 		s.tickAt = now
 		s.lastTick = newSnap.GameTime
 
@@ -69,6 +62,17 @@ func (s *creepMotion) observe(newSnap screeps.RoomSnapshot, neighbors []*screeps
 			if _, alive := nextAnims[id]; !alive {
 				delete(s.creepPos, id)
 			}
+		}
+	}
+}
+
+func estimateTickPeriod(s *creepMotion, newSnap screeps.RoomSnapshot, now time.Time) {
+	if !s.tickAt.IsZero() && s.lastTick > 0 && newSnap.GameTime > s.lastTick {
+		deltaTicks := newSnap.GameTime - s.lastTick
+		dt := now.Sub(s.tickAt)
+		perTick := dt / time.Duration(deltaTicks)
+		if perTick >= 500*time.Microsecond && perTick <= 2*time.Second {
+			s.tickPeriod = (s.tickPeriod*3 + perTick) / 4
 		}
 	}
 }

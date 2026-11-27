@@ -137,33 +137,9 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		_ = os.Remove(statePath)
 	}
 
-	var loadedSave *lua.SaveFile
-	if !ignoreSaved && statePath != "" {
-		sf, err := lua.LoadSaveFile(statePath)
-		if err == nil {
-			if err := world.ImportState(sf.World); err != nil {
-				log.Printf("failed to restore state from %q: %v", statePath, err)
-			} else {
-				loadedSave = sf
-				log.Printf("restored world state from %q (tick %d, rooms %d)", statePath, world.GameTime, len(world.Rooms))
-			}
-		} else if !errors.Is(err, os.ErrNotExist) {
-			log.Printf("failed to load state file %q: %v (starting fresh)", statePath, err)
-		}
-	}
+	loadedSave := restoreSavedWorld(ignoreSaved, statePath, world)
 
-	if loadedSave == nil {
-		switch dbPath := v.source.(type) {
-		case migratedDatabase:
-			if err := world.ImportFullDBJSON(string(dbPath)); err != nil {
-				log.Printf("local db migrate %q failed: %v (falling back to generated room)", dbPath, err)
-			}
-		case roomDatabase:
-			if err := world.LoadFromDBJSON(string(dbPath)); err != nil {
-				log.Printf("local db load %q failed: %v (falling back to generated room)", dbPath, err)
-			}
-		}
-	}
+	loadWorldSource(loadedSave, v, world)
 	ensureNeighborhood(world, roomName, v.seed, 2)
 
 	runner := lua.NewLocalRunner(world, roomName)
@@ -187,62 +163,10 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		}
 
 		// Optional competing Raider Lua bot in an adjacent connected room (default: "auto").
-		if rivalSpec := strings.TrimSpace(roster.rival); rivalSpec != "" {
-			rivalRoom := ""
-			if strings.EqualFold(rivalSpec, "auto") {
-				rivalRoom = pickAutoRivalRoom(world, roomName, primaryOwner)
-			} else {
-				rivalRoom = strings.ToUpper(rivalSpec)
-			}
-			if rivalRoom != "" && rivalRoom != roomName {
-				if world.GetRoom(rivalRoom) == nil {
-					world.GenerateRoom(rivalRoom, roomSeed(v.seed, rivalRoom))
-				}
-				_, rivalOwner := world.RoomOwner(rivalRoom)
-				if rivalOwner == "" || rivalOwner == primaryOwner {
-					rivalOwner = "RaiderBot"
-				}
-				if err := runner.AttachEmbeddedBot(rivalOwner, rivalRoom, bots.RaiderFS, "raider"); err != nil {
-					log.Printf("failed to attach competing raider bot for %q in %s: %v", rivalOwner, rivalRoom, err)
-				} else {
-					log.Printf("competing raider bot %q active in %s", rivalOwner, rivalRoom)
-				}
-			}
-		}
+		attachRival(roster.rival, world, roomName, primaryOwner, v.seed, runner)
+
 	case directoryBots:
-		for _, raw := range strings.Split(string(roster), ",") {
-			entry := strings.TrimSpace(raw)
-			if entry == "" {
-				continue
-			}
-			eqIdx := strings.IndexByte(entry, '=')
-			if eqIdx <= 0 || eqIdx == len(entry)-1 {
-				log.Printf("ignoring malformed -bot entry %q (expected Name=Dir@Room)", entry)
-				continue
-			}
-			botName := strings.TrimSpace(entry[:eqIdx])
-			rest := strings.TrimSpace(entry[eqIdx+1:])
-			botDir := rest
-			botRoom := roomName
-			if atIdx := strings.LastIndexByte(rest, '@'); atIdx >= 0 {
-				botDir = strings.TrimSpace(rest[:atIdx])
-				if r := strings.ToUpper(strings.TrimSpace(rest[atIdx+1:])); r != "" {
-					botRoom = r
-				}
-			}
-			if world.GetRoom(botRoom) == nil {
-				world.GenerateRoom(botRoom, v.seed)
-			}
-			if attachExisting {
-				if err := runner.AttachDirBot(botName, botRoom, botDir); err != nil {
-					log.Printf("failed to attach bot %q (%s@%s): %v", botName, botDir, botRoom, err)
-				}
-			} else {
-				if err := runner.AddDirBot(botName, botRoom, botDir); err != nil {
-					log.Printf("failed to add bot %q (%s@%s): %v", botName, botDir, botRoom, err)
-				}
-			}
-		}
+		attachDirectories(roster, runner, world, roomName, v.seed, attachExisting)
 	}
 
 	if loadedSave != nil {
@@ -259,4 +183,98 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		return runner, loadedSave.Viewer
 	}
 	return runner, nil
+}
+
+func restoreSavedWorld(ignoreSaved bool, statePath string, world *engine.World) *lua.SaveFile {
+	var loadedSave *lua.SaveFile
+	if !ignoreSaved && statePath != "" {
+		sf, err := lua.LoadSaveFile(statePath)
+		if err == nil {
+			if err := world.ImportState(sf.World); err != nil {
+				log.Printf("failed to restore state from %q: %v", statePath, err)
+			} else {
+				loadedSave = sf
+				log.Printf("restored world state from %q (tick %d, rooms %d)", statePath, world.GameTime, len(world.Rooms))
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("failed to load state file %q: %v (starting fresh)", statePath, err)
+		}
+	}
+	return loadedSave
+}
+
+func loadWorldSource(loadedSave *lua.SaveFile, v localLaunch, world *engine.World) {
+	if loadedSave == nil {
+		switch dbPath := v.source.(type) {
+		case migratedDatabase:
+			if err := world.ImportFullDBJSON(string(dbPath)); err != nil {
+				log.Printf("local db migrate %q failed: %v (falling back to generated room)", dbPath, err)
+			}
+		case roomDatabase:
+			if err := world.LoadFromDBJSON(string(dbPath)); err != nil {
+				log.Printf("local db load %q failed: %v (falling back to generated room)", dbPath, err)
+			}
+		}
+	}
+}
+
+func attachRival(rival string, world *engine.World, roomName, primaryOwner string, seed int64, runner *lua.LocalRunner) {
+	if rivalSpec := strings.TrimSpace(rival); rivalSpec != "" {
+		rivalRoom := ""
+		if strings.EqualFold(rivalSpec, "auto") {
+			rivalRoom = pickAutoRivalRoom(world, roomName, primaryOwner)
+		} else {
+			rivalRoom = strings.ToUpper(rivalSpec)
+		}
+		if rivalRoom != "" && rivalRoom != roomName {
+			if world.GetRoom(rivalRoom) == nil {
+				world.GenerateRoom(rivalRoom, roomSeed(seed, rivalRoom))
+			}
+			_, rivalOwner := world.RoomOwner(rivalRoom)
+			if rivalOwner == "" || rivalOwner == primaryOwner {
+				rivalOwner = "RaiderBot"
+			}
+			if err := runner.AttachEmbeddedBot(rivalOwner, rivalRoom, bots.RaiderFS, "raider"); err != nil {
+				log.Printf("failed to attach competing raider bot for %q in %s: %v", rivalOwner, rivalRoom, err)
+			} else {
+				log.Printf("competing raider bot %q active in %s", rivalOwner, rivalRoom)
+			}
+		}
+	}
+}
+
+func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *engine.World, roomName string, seed int64, attachExisting bool) {
+	for _, raw := range strings.Split(string(roster), ",") {
+		entry := strings.TrimSpace(raw)
+		if entry == "" {
+			continue
+		}
+		eqIdx := strings.IndexByte(entry, '=')
+		if eqIdx <= 0 || eqIdx == len(entry)-1 {
+			log.Printf("ignoring malformed -bot entry %q (expected Name=Dir@Room)", entry)
+			continue
+		}
+		botName := strings.TrimSpace(entry[:eqIdx])
+		rest := strings.TrimSpace(entry[eqIdx+1:])
+		botDir := rest
+		botRoom := roomName
+		if atIdx := strings.LastIndexByte(rest, '@'); atIdx >= 0 {
+			botDir = strings.TrimSpace(rest[:atIdx])
+			if r := strings.ToUpper(strings.TrimSpace(rest[atIdx+1:])); r != "" {
+				botRoom = r
+			}
+		}
+		if world.GetRoom(botRoom) == nil {
+			world.GenerateRoom(botRoom, seed)
+		}
+		if attachExisting {
+			if err := runner.AttachDirBot(botName, botRoom, botDir); err != nil {
+				log.Printf("failed to attach bot %q (%s@%s): %v", botName, botDir, botRoom, err)
+			}
+		} else {
+			if err := runner.AddDirBot(botName, botRoom, botDir); err != nil {
+				log.Printf("failed to add bot %q (%s@%s): %v", botName, botDir, botRoom, err)
+			}
+		}
+	}
 }
