@@ -525,6 +525,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 
 	world.RLock()
 	gameTime := world.GameTime
+	vm.expireRoutes(gameTime)
 	var visibleRooms []string
 	visibleRooms = collectVisibleRooms(world, vm, visibleRooms)
 
@@ -1743,9 +1744,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	pathOpts := engine.PathOpts{
 		MoverUser: vm.UserID,
 	}
-	hasRange := false
-	customRange := 0
-	hasRange, customRange = parseMoveOptions(optsVal, &pathOpts, hasRange, customRange)
+	hasRange, customRange, reuse := parseMoveOptions(optsVal, &pathOpts)
 
 	t.RequireCPU(500)
 	vm.world.RLock()
@@ -1768,7 +1767,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
 	}
 
-	dir, inRange := chooseMoveDirection(hasRange, customRange, room, tx, ty, vm.UserID, actor, pathOpts)
+	dir, inRange := vm.chooseMoveDirection(hasRange, customRange, room, tx, ty, actor, pathOpts, reuse)
 	vm.world.RUnlock()
 	if inRange {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
@@ -1785,7 +1784,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
-func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts, hasRange bool, customRange int) (bool, int) {
+func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts) (hasRange bool, customRange, reuse int) {
 	if optsTbl, ok := optsVal.TryTable(); ok {
 		if v := tblGet(optsTbl, "ignoreCreeps"); !v.IsNil() {
 			pathOpts.IgnoreCreeps = rt.Truth(v)
@@ -1809,29 +1808,42 @@ func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts, hasRange bool
 			hasRange = true
 			customRange = v
 		}
+		if v, ok := asInt(tblGet(optsTbl, "reusePath")); ok {
+			reuse = max(0, min(v, 50))
+		}
 	}
-	return hasRange, customRange
+	return hasRange, customRange, reuse
 }
 
-func chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, ty int, userID string, actor *engine.Entity, pathOpts engine.PathOpts) (dir int, inRange bool) {
+func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, ty int, actor *engine.Entity, pathOpts engine.PathOpts, reuse int) (dir int, inRange bool) {
 	rng := 0
 	if hasRange {
 		rng = customRange
-	} else if !room.IsWalkableFor(tx, ty, userID, true) {
+	} else if !room.IsWalkableFor(tx, ty, vm.UserID, true) {
 		rng = 1
 	}
 	if engine.ChebyshevDist(actor.X, actor.Y, tx, ty) <= rng {
 		return 0, true
 	}
 
-	res := engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{{X: tx, Y: ty, Range: rng}}, pathOpts)
+	goal := engine.Goal{X: tx, Y: ty, Range: rng}
+	key := routeKey{room.Name, goal, pathOpts}
+	if reuse > 0 {
+		if dir := vm.nextRouteStep(actor, room, key, reuse); dir != 0 {
+			return dir, false
+		}
+	}
+	res := engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, pathOpts)
 	if len(res.Path) == 0 && !pathOpts.IgnoreCreeps {
 		fallbackOpts := pathOpts
 		fallbackOpts.IgnoreCreeps = true
-		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{{X: tx, Y: ty, Range: rng}}, fallbackOpts)
+		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, fallbackOpts)
 	}
 	if len(res.Path) > 0 {
 		dir = res.Path[0].Direction
+		if reuse > 0 && len(res.Path) > 1 {
+			vm.rememberRoute(actor.ID, key, reuse, res.Path)
+		}
 	}
 	return dir, false
 }

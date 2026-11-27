@@ -78,6 +78,7 @@ type BotVM struct {
 	storeMeta    map[*rt.Table]storeRef
 	entityRoom   map[string]string
 	findIDs      map[roomQuery][]string // sorted, unfiltered matches for this tick
+	routes       map[string]moveRoute
 	visibleRooms map[string]bool
 	roomMeta     map[*rt.Table]string
 	visualMeta   map[*rt.Table]string
