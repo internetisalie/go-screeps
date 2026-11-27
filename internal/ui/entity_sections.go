@@ -165,7 +165,7 @@ func (c creepActivitySection) rows() []core.Widget {
 	}
 	act := c.action
 	if act == "" {
-		act = "No action logged"
+		act = "Idle"
 	}
 	actVal := strings.TrimPrefix(act, "Action: ")
 	rows = append(rows, inspectorSection(basic.Row{
