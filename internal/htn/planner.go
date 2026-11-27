@@ -11,8 +11,9 @@ import (
 
 type Facts map[string]int64
 
-// Methods == nil denotes a primitive. Each compound method is an ordered
-// sequence; a failure anywhere in the remaining agenda can reopen the choice.
+// Task represents a primitive action (Methods is nil) or a compound task.
+// Each method is an ordered sequence of subtasks. The planner tries methods in
+// order until it finds one that also lets it complete the remaining tasks.
 type Task struct {
 	Name           string
 	Minimum, Delta Facts
