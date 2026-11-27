@@ -505,6 +505,7 @@ func (vm *BotVM) buildPathFinder() *rt.Table {
 
 // refreshGame rebuilds the screeps.Game table from world for this VM's UserID.
 func (vm *BotVM) refreshGame(world *engine.World) {
+	clear(vm.findIDs)
 	vm.objCache = make(map[string]*rt.Table, 64)
 	vm.roomCache = make(map[string]*rt.Table, 8)
 	vm.storeMeta = make(map[*rt.Table]storeRef, 64)
@@ -1454,20 +1455,18 @@ func (vm *BotVM) roomFind(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVal rt.Value) (*rt.Table, error) {
-	resTbl := rt.NewTable()
 	if vm.world == nil || !vm.visibleRooms[roomName] {
-		return resTbl, nil
+		return rt.NewTable(), nil
 	}
 	t.RequireCPU(50)
 
 	// Exit finds return RoomPosition tables.
 	if isExitQuery(findConst) {
-		return vm.findRoomExits(roomName, findConst, resTbl), nil
+		return vm.findRoomExits(roomName, findConst, rt.NewTable()), nil
 	}
 
 	ids := vm.matchingRoomIDs(roomName, findConst)
 
-	sort.Strings(ids)
 	t.RequireCPU(uint64(len(ids)) * 2)
 
 	var filterFn rt.Value
@@ -1477,6 +1476,7 @@ func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVa
 		}
 	}
 
+	resTbl := rt.NewTableWithCapacity(len(ids), 0)
 	idx := 1
 	for _, id := range ids {
 		obj := vm.wrapEntityByID(id)
@@ -2320,19 +2320,36 @@ func (vm *BotVM) findRoomExits(roomName string, findConst int, resTbl *rt.Table)
 	return resTbl
 }
 
+type roomQuery struct {
+	room string
+	kind int
+}
+
 func (vm *BotVM) matchingRoomIDs(roomName string, findConst int) []string {
 	query := roomQueries[findConst]
+	if query == nil {
+		return nil
+	}
+	key := roomQuery{roomName, findConst}
+	if ids, ok := vm.findIDs[key]; ok {
+		return ids
+	}
 	vm.world.RLock()
 	room := vm.world.Rooms[roomName]
 	var ids []string
 	if room != nil {
 		for _, e := range room.Entities {
-			if query != nil && query(e, vm.UserID) {
+			if query(e, vm.UserID) {
 				ids = append(ids, e.ID)
 			}
 		}
 	}
 	vm.world.RUnlock()
+	sort.Strings(ids)
+	if vm.findIDs == nil {
+		vm.findIDs = make(map[roomQuery][]string)
+	}
+	vm.findIDs[key] = ids
 	return ids
 }
 
