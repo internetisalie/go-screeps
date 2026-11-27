@@ -68,36 +68,13 @@ func inspectorSection(child core.Widget) core.Widget {
 	return basic.Container{Padding: layout.Insets{Top: theme.Space4}, Child: child}
 }
 
-func bodyPartLetter(typ string) string {
-	switch typ {
-	case "tough":
-		return "T"
-	case "work":
-		return "W"
-	case "carry":
-		return "C"
-	case "move":
-		return "M"
-	case "attack":
-		return "A"
-	case "ranged_attack":
-		return "R"
-	case "heal":
-		return "H"
-	case "claim":
-		return "K"
-	default:
-		return "?"
-	}
-}
-
 func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widget {
 	palette := theme.ExtensionOr(th, defaultBodyPalette)
 	var cells []core.Widget
 	for _, p := range parts {
 		colors := palette.colors(p.typ)
 		col, fg := colors.fill, colors.ink
-		letter := bodyPartLetter(p.typ)
+		letter := bodyPart(p.typ).letter
 		if p.dead {
 			col.A = 0.25
 			fg.A = 0.4
@@ -152,29 +129,6 @@ func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widge
 				Children:   cells,
 			},
 		},
-	}
-}
-
-func bodyPartOrder(typ string) int {
-	switch typ {
-	case "work":
-		return 0
-	case "carry":
-		return 1
-	case "move":
-		return 2
-	case "attack":
-		return 3
-	case "ranged_attack":
-		return 4
-	case "heal":
-		return 5
-	case "claim":
-		return 6
-	case "tough":
-		return 7
-	default:
-		return 8
 	}
 }
 

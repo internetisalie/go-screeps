@@ -9,15 +9,40 @@ import (
 type chipColors struct{ fill, ink geom.Color }
 type bodyPalette map[string]chipColors
 
-var defaultBodyPalette = func() bodyPalette {
+type bodyPartSpec struct {
+	letter string
+	order  int
+	colors chipColors
+}
+
+var bodyParts = func() map[string]bodyPartSpec {
 	dark, light := geom.Hex(0x111827), geom.Hex(0xffffff)
-	return bodyPalette{
-		"work": {geom.Hex(0xffe56d), dark}, "carry": {geom.Hex(0x90a4ae), light},
-		"move": {geom.Hex(0x4fc3f7), dark}, "attack": {geom.Hex(0xef5350), light},
-		"ranged_attack": {geom.Hex(0x5c6bc0), light}, "heal": {geom.Hex(0x66bb6a), dark},
-		"claim": {geom.Hex(0xab47bc), light}, "tough": {geom.Hex(0xeceff1), dark},
-		"": {geom.Hex(0xb0bec5), light},
+	return map[string]bodyPartSpec{
+		"work":          {"W", 0, chipColors{geom.Hex(0xffe56d), dark}},
+		"carry":         {"C", 1, chipColors{geom.Hex(0x90a4ae), light}},
+		"move":          {"M", 2, chipColors{geom.Hex(0x4fc3f7), dark}},
+		"attack":        {"A", 3, chipColors{geom.Hex(0xef5350), light}},
+		"ranged_attack": {"R", 4, chipColors{geom.Hex(0x5c6bc0), light}},
+		"heal":          {"H", 5, chipColors{geom.Hex(0x66bb6a), dark}},
+		"claim":         {"K", 6, chipColors{geom.Hex(0xab47bc), light}},
+		"tough":         {"T", 7, chipColors{geom.Hex(0xeceff1), dark}},
+		"":              {"?", 8, chipColors{geom.Hex(0xb0bec5), light}},
 	}
+}()
+
+func bodyPart(typ string) bodyPartSpec {
+	if part, ok := bodyParts[typ]; ok {
+		return part
+	}
+	return bodyParts[""]
+}
+
+var defaultBodyPalette = func() bodyPalette {
+	p := make(bodyPalette, len(bodyParts))
+	for k, v := range bodyParts {
+		p[k] = v.colors
+	}
+	return p
 }()
 
 func viewerTheme() theme.Set {

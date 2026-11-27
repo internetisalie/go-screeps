@@ -138,7 +138,7 @@ func describeCreep(obj screeps.RoomObject, tick int64) *creepDetails {
 			c.carryParts++
 		}
 	}
-	sort.SliceStable(c.body, func(i, j int) bool { return bodyPartOrder(c.body[i].typ) < bodyPartOrder(c.body[j].typ) })
+	sort.SliceStable(c.body, func(i, j int) bool { return bodyPart(c.body[i].typ).order < bodyPart(c.body[j].typ).order })
 	return c
 }
 
