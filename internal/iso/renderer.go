@@ -147,8 +147,13 @@ func rotateCoord(x, y, rot int) (int, int) {
 
 // CenterOnTile pans the camera so room tile (x, y) sits at the center of the viewport.
 func (cam *Camera) CenterOnTile(x, y int) {
+	cam.CenterOnPosition(float32(x), float32(y))
+}
+
+// CenterOnPosition anchors a fractional room position at the viewport center.
+func (cam *Camera) CenterOnPosition(x, y float32) {
 	cosY, sinY := cam.YawCosSin()
-	rx, ry := rotateYawF(float32(x), float32(y), cosY, sinY)
+	rx, ry := rotateYawF(x, y, cosY, sinY)
 	halfW := (BaseW / 2) * cam.Zoom
 	halfH := (BaseH / 2) * cam.Zoom
 	cam.PanX = -(rx - ry) * halfW
@@ -606,16 +611,16 @@ type groundCacheKey struct {
 
 // Painter implements layout.Painter for the isometric Screeps room (and optional neighbor rooms).
 type Painter struct {
-	Snap        *screeps.RoomSnapshot
-	Neighbors   []*screeps.RoomSnapshot // optional; when populated, renders multi-room neighborhood
-	Cam         *Camera
-	CreepPos    map[string][2]float32 // interpolated (x, y) per creep ID
-	ShowVisuals  bool
-	HideBeams    bool
-	HideHPBars   bool
-	ShowGrid     bool
-	ShowTowerDPS bool
-	LastSize     geom.Size
+	Snap           *screeps.RoomSnapshot
+	Neighbors      []*screeps.RoomSnapshot // optional; when populated, renders multi-room neighborhood
+	Cam            *Camera
+	CreepPos       map[string][2]float32 // interpolated (x, y) per creep ID
+	ShowVisuals    bool
+	HideBeams      bool
+	HideHPBars     bool
+	ShowGrid       bool
+	ShowTowerDPS   bool
+	LastSize       geom.Size
 	groundLayer    paint.Layer
 	groundKey      groundCacheKey
 	groundValid    bool
@@ -1615,28 +1620,28 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 
 	// Pass 3: Action beams (harvest, upgrade, build, repair, attack, heal)
 	if !p.HideBeams {
-	for _, r := range visRooms {
-		for _, obj := range r.snap.Objects {
-			if obj.Raw == nil {
-				continue
-			}
-			al, ok := obj.Raw["actionLog"].(map[string]any)
-			if !ok || len(al) == 0 {
-				continue
-			}
-			sx, sy := float32(obj.X), float32(obj.Y)
-			if (obj.Type == "creep" || obj.Type == "powerCreep") && p.CreepPos != nil {
-				if pos, ok := p.CreepPos[obj.ID]; ok {
-					sx, sy = pos[0], pos[1]
+		for _, r := range visRooms {
+			for _, obj := range r.snap.Objects {
+				if obj.Raw == nil {
+					continue
 				}
-			}
-			srx, sry := rotateYawF(float32(r.offX)+sx, float32(r.offY)+sy, cosY, sinY)
-			scx := originX + (srx-sry)*halfW
-			scy := originY + (srx+sry)*halfH - 5*cam.Zoom
+				al, ok := obj.Raw["actionLog"].(map[string]any)
+				if !ok || len(al) == 0 {
+					continue
+				}
+				sx, sy := float32(obj.X), float32(obj.Y)
+				if (obj.Type == "creep" || obj.Type == "powerCreep") && p.CreepPos != nil {
+					if pos, ok := p.CreepPos[obj.ID]; ok {
+						sx, sy = pos[0], pos[1]
+					}
+				}
+				srx, sry := rotateYawF(float32(r.offX)+sx, float32(r.offY)+sy, cosY, sinY)
+				scx := originX + (srx-sry)*halfW
+				scy := originY + (srx+sry)*halfH - 5*cam.Zoom
 
-			drawActionBeam(cv, &path, scx, scy, originX, originY, halfW, halfH, cam.Zoom, cosY, sinY, r.offX, r.offY, r.byTile, al)
+				drawActionBeam(cv, &path, scx, scy, originX, originY, halfW, halfH, cam.Zoom, cosY, sinY, r.offX, r.offY, r.byTile, al)
+			}
 		}
-	}
 	}
 
 	// Pass 4: RoomVisual overlay (if enabled)

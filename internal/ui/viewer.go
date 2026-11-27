@@ -127,7 +127,8 @@ func (v viewerApp) CreateState() core.State {
 					if ctx.Err() != nil {
 						return
 					}
-					if s.motion.advance(time.Now()) {
+					moving := s.motion.advance(time.Now())
+					if s.centerOnFollowedUnit() || moving {
 						s.signal.Notify()
 					}
 				})
@@ -225,9 +226,7 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 			if obj.ID == s.cam.FollowID {
 				s.cam.SelectedX = obj.X
 				s.cam.SelectedY = obj.Y
-				if s.followCam {
-					s.cam.CenterOnTile(obj.X, obj.Y)
-				}
+				s.centerOnFollowedUnit()
 				found = true
 				break
 			}
@@ -246,6 +245,21 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 			s.followCam = false
 		}
 	}
+}
+
+// Track the same eased coordinates the painter uses, including the last
+// frame where advance has reached its destination and reports no motion.
+func (s *viewerState) centerOnFollowedUnit() bool {
+	if !s.followCam || s.cam.FollowID == "" {
+		return false
+	}
+	x, y := s.cam.PanX, s.cam.PanY
+	if pos, ok := s.motion.creepPos[s.cam.FollowID]; ok {
+		s.cam.CenterOnPosition(pos[0], pos[1])
+	} else if s.cam.SelectedX >= 0 && s.cam.SelectedY >= 0 {
+		s.cam.CenterOnTile(s.cam.SelectedX, s.cam.SelectedY)
+	}
+	return x != s.cam.PanX || y != s.cam.PanY
 }
 
 func (s *viewerState) Dispose() {
@@ -371,7 +385,7 @@ func (s *viewerState) handlePointer(e *core.PointerEvent) {
 						if obj.X == gx && obj.Y == gy && (obj.Type == "creep" || obj.Type == "powerCreep") {
 							s.cam.FollowID = obj.ID
 							s.followCam = true
-							s.cam.CenterOnTile(gx, gy)
+							s.centerOnFollowedUnit()
 							break
 						}
 					}
