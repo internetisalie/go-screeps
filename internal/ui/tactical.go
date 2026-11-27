@@ -365,7 +365,7 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		trailing: basic.Text{Content: mmLabel, Style: th.Text.Caption.WithColor(colCyan)},
 	}})
 	if !s.collapseMinimap {
-		sections = append(sections, s.buildSB1Minimap(th))
+		sections = append(sections, s.sidebarMinimap())
 	}
 
 	return basic.SizedBox{

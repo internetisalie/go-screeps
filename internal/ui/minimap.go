@@ -6,15 +6,16 @@ import (
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
+	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
-	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 )
 
 type minimapPainter struct {
-	state *viewerState
+	world                         *engine.World
+	center, hovered, primaryOwner string
 }
 
 func mmFill(col geom.Color) paint.Paint {
@@ -36,14 +37,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	// Deep tactical radar backdrop.
 	c.DrawRect(geom.Rect{W: sz.W, H: sz.H}, mmFill(geom.Hex(0x09111a)))
 
-	var w *engine.World
-	var primaryOwner string
-	if p.state.localRunner != nil {
-		w = p.state.localRunner.World()
-		if sums := p.state.localRunner.BotSummaries(); len(sums) > 0 {
-			primaryOwner = sums[0].Username
-		}
-	}
+	w, primaryOwner := p.world, p.primaryOwner
 
 	if w != nil {
 		w.RLock()
@@ -62,7 +56,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 			ox := float32(col) * cellW
 			oy := float32(row) * cellH
 
-			rName, ok := engine.AdjacentRoomName(p.state.snap.Room, dx, dy)
+			rName, ok := engine.AdjacentRoomName(p.center, dx, dy)
 			if !ok {
 				continue
 			}
@@ -174,7 +168,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 			}
 
 			// Hover highlight cell.
-			if rName != "" && rName == p.state.hoverMinimapRoom {
+			if rName != "" && rName == p.hovered {
 				c.DrawRect(geom.Rect{X: ox + 0.5, Y: oy + 0.5, W: cellW - 1, H: cellH - 1},
 					mmStroke(1, geom.RGBA(0.58, 0.80, 0.99, 0.65)))
 			}
@@ -228,9 +222,32 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	c.DrawRect(geom.Rect{X: cx + cellW, Y: cy + cellH/2 - 1, W: 4, H: 2}, tickCol)
 }
 
-func (s *viewerState) buildSB1Minimap(th *theme.Theme) core.Widget {
-	const mmW = float32(266)
-	const mmH = float32(216)
+func (s *viewerState) sidebarMinimap() core.Widget {
+	m := sectorMinimap{width: 266, height: 216, repaint: &s.signal, onSelect: s.switchRoom, onHover: func(room string) {
+		if room != s.hoverMinimapRoom {
+			s.SetState(func() { s.hoverMinimapRoom = room })
+		}
+	}}
+	m.sector.center, m.sector.hovered = s.snap.Room, s.hoverMinimapRoom
+	if s.localRunner != nil {
+		m.sector.world = s.localRunner.World()
+		if summaries := s.localRunner.BotSummaries(); len(summaries) > 0 {
+			m.sector.primaryOwner = summaries[0].Username
+		}
+	}
+	return m
+}
+
+type sectorMinimap struct {
+	core.StatelessBase
+	sector            minimapPainter
+	width, height     float32
+	repaint           *layout.RepaintSignal
+	onHover, onSelect func(string)
+}
+
+func (m sectorMinimap) Build(core.BuildContext) core.Widget {
+	mmW, mmH := m.width, m.height
 
 	roomAt := func(pos geom.Offset) string {
 		if pos.X < 0 || pos.Y < 0 || pos.X >= mmW || pos.Y >= mmH {
@@ -238,7 +255,7 @@ func (s *viewerState) buildSB1Minimap(th *theme.Theme) core.Widget {
 		}
 		dx := int(pos.X/(mmW/5)) - 2
 		dy := int(pos.Y/(mmH/5)) - 2
-		if rName, ok := engine.AdjacentRoomName(s.snap.Room, dx, dy); ok {
+		if rName, ok := engine.AdjacentRoomName(m.sector.center, dx, dy); ok {
 			return rName
 		}
 		return ""
@@ -253,26 +270,26 @@ func (s *viewerState) buildSB1Minimap(th *theme.Theme) core.Widget {
 			Height: mmH,
 			Child: interact.MouseRegion{
 				OnHover: func(pos geom.Offset) {
-					if hr := roomAt(pos); hr != s.hoverMinimapRoom {
-						s.SetState(func() { s.hoverMinimapRoom = hr })
+					if m.onHover != nil {
+						m.onHover(roomAt(pos))
 					}
 				},
 				OnExit: func() {
-					if s.hoverMinimapRoom != "" {
-						s.SetState(func() { s.hoverMinimapRoom = "" })
+					if m.onHover != nil {
+						m.onHover("")
 					}
 				},
 				Child: interact.Listener{
 					OnPointer: func(e *core.PointerEvent) {
 						if e.Kind == core.PointerDown {
-							if target := roomAt(e.Pos); target != "" && target != s.snap.Room {
-								s.switchRoom(target)
+							if target := roomAt(e.Pos); target != "" && target != m.sector.center && m.onSelect != nil {
+								m.onSelect(target)
 							}
 						}
 					},
 					Child: control.CustomPaint{
-						Painter: &minimapPainter{state: s},
-						Repaint: &s.signal,
+						Painter: &m.sector,
+						Repaint: m.repaint,
 					},
 				},
 			},
