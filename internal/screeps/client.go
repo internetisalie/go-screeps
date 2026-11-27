@@ -130,7 +130,7 @@ func (c *Client) Snapshot() RoomSnapshot {
 
 // Start connects to the server, signs in, fetches terrain for initialRoom, and streams ticks.
 func (c *Client) Start(ctx context.Context, initialRoom string) {
-	c.SwitchRoom(initialRoom)
+	c.SwitchRoom(ctx, initialRoom)
 
 	for {
 		if ctx.Err() != nil {
@@ -148,7 +148,7 @@ func (c *Client) Start(ctx context.Context, initialRoom string) {
 }
 
 // SwitchRoom changes the active room subscription and fetches its terrain.
-func (c *Client) SwitchRoom(room string) {
+func (c *Client) SwitchRoom(ctx context.Context, room string) {
 	room = strings.ToUpper(strings.TrimSpace(room))
 	if room == "" {
 		return
@@ -167,7 +167,10 @@ func (c *Client) SwitchRoom(room string) {
 	c.mu.Unlock()
 
 	go func() {
-		terrain, err := c.fetchTerrain(room)
+		terrain, err := c.fetchTerrain(ctx, room)
+		if ctx.Err() != nil {
+			return
+		}
 		c.mu.Lock()
 		if c.room == room {
 			if err != nil {
@@ -193,7 +196,7 @@ func (c *Client) SwitchRoom(room string) {
 }
 
 func (c *Client) runSession(ctx context.Context) error {
-	token, err := c.signIn()
+	token, err := c.signIn(ctx)
 	if err != nil {
 		return err
 	}
@@ -203,7 +206,7 @@ func (c *Client) runSession(ctx context.Context) error {
 	c.mu.Unlock()
 
 	if room != "" {
-		if terrain, err := c.fetchTerrain(room); err == nil {
+		if terrain, err := c.fetchTerrain(ctx, room); err == nil {
 			c.mu.Lock()
 			if c.room == room {
 				c.terrain = terrain
@@ -370,12 +373,17 @@ func (c *Client) handleEvent(msg string) {
 	c.notify()
 }
 
-func (c *Client) signIn() (string, error) {
+func (c *Client) signIn(ctx context.Context) (string, error) {
 	body, _ := json.Marshal(map[string]string{
 		"email":    c.email,
 		"password": c.password,
 	})
-	resp, err := c.http.Post(c.baseURL+"/api/auth/signin", "application/json", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/auth/signin", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -395,9 +403,13 @@ func (c *Client) signIn() (string, error) {
 	return res.Token, nil
 }
 
-func (c *Client) fetchTerrain(room string) (string, error) {
+func (c *Client) fetchTerrain(ctx context.Context, room string) (string, error) {
 	u := fmt.Sprintf("%s/api/game/room-terrain?room=%s&encoded=1", c.baseURL, url.QueryEscape(room))
-	resp, err := c.http.Get(u)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := c.http.Do(req)
 	if err != nil {
 		return "", err
 	}

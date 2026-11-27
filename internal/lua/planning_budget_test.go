@@ -79,7 +79,7 @@ func TestPlanningPreservesErrors(t *testing.T) {
 		s := vm.newPlanningScope(th, budget)
 		defer s.close()
 		failure := errors.New("callback failed")
-		if got := s.run(th, func(context.Context) error { return failure }); got != failure || context.Cause(s.ctx) != nil {
+		if got := s.run(th, func(context.Context) error { return failure }); !errors.Is(got, failure) || context.Cause(s.ctx) != nil {
 			t.Fatalf("callback error: %v, cause: %v", got, context.Cause(s.ctx))
 		}
 		s2 := vm.newPlanningScope(th, budget)
@@ -117,7 +117,7 @@ func TestPlanningAccounting(t *testing.T) {
 		if err := s.run(th, func(context.Context) error { t.Fatal("entered with empty allowance"); return nil }); err != nil {
 			return err
 		}
-		if context.Cause(s.ctx) != ErrPlanningBudget {
+		if !errors.Is(context.Cause(s.ctx), ErrPlanningBudget) {
 			t.Fatal(context.Cause(s.ctx))
 		}
 		th.RequireCPU(400) // the parent hard limit is still enforced

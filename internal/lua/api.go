@@ -163,15 +163,15 @@ func optString(c *rt.GoCont, n int, def string) string {
 	return def
 }
 
-func optInt(c *rt.GoCont, n int, def int) int {
+func optInt(c *rt.GoCont, n int) int {
 	v := argAt(c, n)
 	if v.IsNil() {
-		return def
+		return 0
 	}
 	if f, ok := rt.ToFloat(v); ok {
 		return int(f)
 	}
-	return def
+	return 0
 }
 
 // initAPI builds the built-in require("screeps") module table and reusable metatables.
@@ -1894,7 +1894,7 @@ func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
-	amount := optInt(c, 3, 0)
+	amount := optInt(c, 3)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:         engine.IntentTransfer,
 		ActorID:      actorID,
@@ -1915,7 +1915,7 @@ func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
-	amount := optInt(c, 3, 0)
+	amount := optInt(c, 3)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:         engine.IntentWithdraw,
 		ActorID:      actorID,
@@ -1932,7 +1932,7 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	resType := optString(c, 1, engine.ResourceEnergy)
-	amount := optInt(c, 2, 0)
+	amount := optInt(c, 2)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:         engine.IntentDrop,
 		ActorID:      actorID,
@@ -2073,7 +2073,7 @@ func (vm *BotVM) linkTransferEnergy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error)
 	if !ok {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	amount := optInt(c, 2, 0)
+	amount := optInt(c, 2)
 	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
 		Type:     engine.IntentLinkTransfer,
 		ActorID:  actorID,
@@ -2439,38 +2439,38 @@ func appendRoomEdge(coords [][2]int, room *engine.Room, edge int) [][2]int {
 func (vm *BotVM) bindEntityFields(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
 	switch e.Type {
 	case engine.TypeCreep:
-		vm.bindCreep(t, e, gameTime, resOwnerName)
+		vm.bindCreep(t, e, gameTime)
 
 	case engine.StructureSpawn:
-		vm.bindSpawn(t, e, gameTime, resOwnerName)
+		vm.bindSpawn(t, e, gameTime)
 
 	case engine.StructureTower:
-		vm.bindTower(t, e, gameTime, resOwnerName)
+		t.SetMetatable(vm.towerMT)
 
 	case engine.StructureLink:
-		vm.bindLink(t, e, gameTime, resOwnerName)
+		vm.bindLink(t, e)
 
 	case engine.StructureController:
 		vm.bindController(t, e, gameTime, resOwnerName)
 
 	case engine.TypeSource:
-		vm.bindSource(t, e, gameTime, resOwnerName)
+		vm.bindSource(t, e, gameTime)
 
 	case engine.TypeMineral:
-		vm.bindMineral(t, e, gameTime, resOwnerName)
+		vm.bindMineral(t, e)
 
 	case engine.TypeConstructionSite:
-		vm.bindConstructionSite(t, e, gameTime, resOwnerName)
+		vm.bindConstructionSite(t, e)
 
 	case engine.TypeResource:
-		vm.bindResource(t, e, gameTime, resOwnerName)
+		vm.bindResource(t, e)
 
 	case engine.TypeTombstone:
-		vm.bindTombstone(t, e, gameTime, resOwnerName)
+		vm.bindTombstone(t, e, gameTime)
 	}
 }
 
-func (vm *BotVM) bindCreep(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindCreep(t *rt.Table, e *engine.Entity, gameTime int64) {
 	tblSet(t, "fatigue", rt.IntValue(int64(e.Fatigue)))
 	tblSet(t, "spawning", rt.BoolValue(e.Spawning))
 	if e.AgeTime > 0 {
@@ -2497,7 +2497,7 @@ func (vm *BotVM) bindCreep(t *rt.Table, e *engine.Entity, gameTime int64, resOwn
 	t.SetMetatable(vm.creepMT)
 }
 
-func (vm *BotVM) bindSpawn(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindSpawn(t *rt.Table, e *engine.Entity, gameTime int64) {
 	if e.SpawningInfo != nil {
 		spTbl := rt.NewTable()
 		tblSet(spTbl, "name", rt.StringValue(e.SpawningInfo.Name))
@@ -2514,11 +2514,7 @@ func (vm *BotVM) bindSpawn(t *rt.Table, e *engine.Entity, gameTime int64, resOwn
 	t.SetMetatable(vm.spawnMT)
 }
 
-func (vm *BotVM) bindTower(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
-	t.SetMetatable(vm.towerMT)
-}
-
-func (vm *BotVM) bindLink(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindLink(t *rt.Table, e *engine.Entity) {
 	tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
 	t.SetMetatable(vm.linkMT)
 }
@@ -2563,7 +2559,7 @@ func (vm *BotVM) bindController(t *rt.Table, e *engine.Entity, gameTime int64, r
 	}, 1, false)))
 }
 
-func (vm *BotVM) bindSource(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindSource(t *rt.Table, e *engine.Entity, gameTime int64) {
 	tblSet(t, "energy", rt.IntValue(int64(e.Energy)))
 	tblSet(t, "energyCapacity", rt.IntValue(int64(e.EnergyCapacity)))
 	if e.NextRegenerationTime > 0 {
@@ -2575,23 +2571,23 @@ func (vm *BotVM) bindSource(t *rt.Table, e *engine.Entity, gameTime int64, resOw
 	}
 }
 
-func (vm *BotVM) bindMineral(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindMineral(t *rt.Table, e *engine.Entity) {
 	tblSet(t, "mineralType", rt.StringValue(e.MineralType))
 	tblSet(t, "mineralAmount", rt.IntValue(int64(e.MineralAmount)))
 }
 
-func (vm *BotVM) bindConstructionSite(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindConstructionSite(t *rt.Table, e *engine.Entity) {
 	tblSet(t, "structureType", rt.StringValue(e.StructureType))
 	tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
 	tblSet(t, "progressTotal", rt.IntValue(int64(e.ProgressTotal)))
 }
 
-func (vm *BotVM) bindResource(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindResource(t *rt.Table, e *engine.Entity) {
 	tblSet(t, "resourceType", rt.StringValue(e.ResourceType))
 	tblSet(t, "amount", rt.IntValue(int64(e.Amount)))
 }
 
-func (vm *BotVM) bindTombstone(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+func (vm *BotVM) bindTombstone(t *rt.Table, e *engine.Entity, gameTime int64) {
 	tblSet(t, "creepId", rt.StringValue(e.CreepID))
 	tblSet(t, "deathTime", rt.IntValue(e.DeathTime))
 	if e.DecayTime > 0 {

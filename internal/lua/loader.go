@@ -109,7 +109,7 @@ func (vm *BotVM) loadMain() error {
 	if err != nil {
 		var termErr rt.ContextTerminationError
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
-			err = fmt.Errorf("%w: %v", context.DeadlineExceeded, err)
+			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
 		return fmt.Errorf("execute main.lua: %w", err)
 	}

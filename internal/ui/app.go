@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -65,7 +66,9 @@ func singleInstanceSocket() string {
 // If another instance is already running, it signals it to activate and returns (nil, false).
 func acquireSingleInstance() (net.Listener, bool) {
 	socketName := singleInstanceSocket()
-	ln, err := net.Listen("unix", socketName)
+	ctx := context.Background()
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "unix", socketName)
 	if err == nil {
 		go func() {
 			for {
@@ -80,7 +83,8 @@ func acquireSingleInstance() (net.Listener, bool) {
 		return ln, true
 	}
 	// Another instance is running: nudge it to raise/activate its window.
-	if conn, dialErr := net.DialTimeout("unix", socketName, 500*time.Millisecond); dialErr == nil {
+	dialer := net.Dialer{Timeout: 500 * time.Millisecond}
+	if conn, dialErr := dialer.DialContext(ctx, "unix", socketName); dialErr == nil {
 		_, _ = conn.Write([]byte("ACTIVATE\n"))
 		_ = conn.Close()
 		return nil, false
@@ -88,7 +92,7 @@ func acquireSingleInstance() (net.Listener, bool) {
 	// On non-Linux Unix (e.g. macOS), a crashed process can leave a stale socket file behind.
 	if runtime.GOOS != "linux" && !strings.HasPrefix(socketName, "@") {
 		_ = os.Remove(socketName)
-		if ln2, err2 := net.Listen("unix", socketName); err2 == nil {
+		if ln2, err2 := lc.Listen(ctx, "unix", socketName); err2 == nil {
 			go func() {
 				for {
 					conn, err := ln2.Accept()

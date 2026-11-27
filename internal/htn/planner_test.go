@@ -26,7 +26,7 @@ func TestReopenChoiceOnDownstreamFailure(t *testing.T) {
 			t.Fatalf("err=%v state=%v", err, initial)
 		}
 		if stop {
-			if plan != nil || stats.Methods != 2 || context.Cause(ctx) != cause {
+			if plan != nil || stats.Methods != 2 || !errors.Is(context.Cause(ctx), cause) {
 				t.Fatal("cancellation reopened choice or published partial plan")
 			}
 		} else if len(plan) != 2 || plan[0] != cheap || plan[1] != reserve {

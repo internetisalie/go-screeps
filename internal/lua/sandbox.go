@@ -226,7 +226,7 @@ func (vm *BotVM) DoString(src string) error {
 	if err != nil {
 		var termErr rt.ContextTerminationError
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
-			return fmt.Errorf("%w: %v", context.DeadlineExceeded, err)
+			return fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
 		return err
 	}
@@ -344,7 +344,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	if err != nil {
 		var termErr rt.ContextTerminationError
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
-			err = fmt.Errorf("%w: %v", context.DeadlineExceeded, err)
+			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
 		vm.setStats(elapsed, err.Error())
 		vm.AppendLog(fmt.Sprintf("[%s] error: %v", vm.Username, err))

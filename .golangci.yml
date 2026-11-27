@@ -10,7 +10,7 @@ formatters:
 
 linters:
   default: standard
-  enable: [depguard, gocyclo, misspell, revive, unconvert, whitespace]
+  enable: [depguard, durationcheck, errorlint, gocyclo, makezero, misspell, noctx, revive, unconvert, unparam, whitespace]
   exclusions:
     rules:
       # The detailed inspector is retained for the dashboard storyboard; the

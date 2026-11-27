@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"time"
 
 	"go-screeps/internal/screeps"
@@ -13,9 +14,16 @@ type (
 
 func (r remoteLaunch) start(s *viewerState, room string) {
 	client := screeps.NewClient(r.serverURL, r.username, r.password, s.session.onUpdate)
-	s.session.provider = client
+	s.session.provider = remoteRoomProvider{client, s.session.appCtx}
 	go client.Start(s.session.appCtx, room)
 }
+
+type remoteRoomProvider struct {
+	*screeps.Client
+	ctx context.Context
+}
+
+func (p remoteRoomProvider) SwitchRoom(room string) { p.Client.SwitchRoom(p.ctx, room) }
 
 type localLaunch struct {
 	source     worldSource

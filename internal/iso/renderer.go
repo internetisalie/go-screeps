@@ -1695,7 +1695,7 @@ func (f *renderFrame) drawVisuals() {
 				continue
 			}
 			for _, v := range r.snap.Visuals {
-				drawVisualOp(f.cv, &f.path, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, float32(r.offX), float32(r.offY), v)
+				drawVisualOp(f.cv, &f.path, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, float32(r.offX), float32(r.offY), v)
 			}
 		}
 	}
@@ -2026,7 +2026,7 @@ func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY f
 		return
 	}
 
-	drawFallbackObject(cv, p, cx, cy, hw, hh, z, animSec, obj, showHP)
+	drawFallbackObject(cv, p, cx, cy, hw, hh, z, animSec, obj)
 }
 
 func objectFactionColor(obj screeps.RoomObject) geom.Color {
@@ -2258,7 +2258,7 @@ func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, h
 	}
 }
 
-func drawVisualOp(cv *paint.Canvas, p *paint.Path, originX, originY, hw, hh, z, cosY, sinY, offX, offY float32, v screeps.VisualOp) {
+func drawVisualOp(cv *paint.Canvas, p *paint.Path, originX, originY, hw, hh, cosY, sinY, offX, offY float32, v screeps.VisualOp) {
 	isoPt := func(gx, gy float32) (float32, float32) {
 		rx, ry := rotateYawF(offX+gx, offY+gy, cosY, sinY)
 		return originX + (rx-ry)*hw, originY + (rx+ry)*hh
@@ -2620,7 +2620,7 @@ func drawFallbackCreep(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, 
 	}
 }
 
-func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, animSec float32, obj screeps.RoomObject, showHP bool) {
+func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, animSec float32, obj screeps.RoomObject) {
 	h, sc := objectBoxMetrics(obj.Type, z)
 	switch obj.Type {
 	case "constructedWall":
