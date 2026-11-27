@@ -156,6 +156,9 @@ func (vm *BotVM) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 
 	// Built-in screeps module is always available and never cleared on hot-reload.
+	if modName == "htn" {
+		return c.PushingNext1(t.Runtime, rt.TableValue(vm.htnModule())), nil
+	}
 	if modName == "screeps" && vm.screepsMod != nil {
 		return c.PushingNext1(t.Runtime, rt.TableValue(vm.screepsMod)), nil
 	}

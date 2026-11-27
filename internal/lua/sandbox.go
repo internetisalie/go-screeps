@@ -57,6 +57,8 @@ type BotVM struct {
 
 	// Built-in screeps module table and bot tick entrypoint.
 	screepsMod *rt.Table
+	htnMod     *rt.Table
+	planning   PlanningStats
 	loopFn     rt.Callable
 
 	// Source loader configuration (either embedded FS or local directory).
@@ -70,6 +72,7 @@ type BotVM struct {
 	// Per-tick state used by API bindings.
 	world        *engine.World
 	tickStart    time.Time
+	tickContext  context.Context // non-nil only while the bot loop is running
 	objCache     map[string]*rt.Table
 	roomCache    map[string]*rt.Table
 	storeMeta    map[*rt.Table]storeRef
@@ -328,7 +331,11 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	gameVal := tblGet(vm.screepsMod, "Game")
 	memVal := tblGet(vm.screepsMod, "Memory")
 
-	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.CPULimit), func() error {
+	def := vm.contextDef(vm.CPULimit)
+	ctx, err := vm.R.MainThread().CallContext(def, func() error {
+		var cancel context.CancelFunc
+		vm.tickContext, cancel = context.WithTimeout(context.Background(), time.Duration(def.HardLimits.Millis)*time.Millisecond)
+		defer func() { cancel(); vm.tickContext = nil }()
 		_, callErr := rt.Call1(vm.R.MainThread(), rt.FunctionValue(vm.loopFn), gameVal, memVal)
 		return callErr
 	})
