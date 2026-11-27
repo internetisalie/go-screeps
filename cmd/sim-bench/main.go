@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
 	"runtime/pprof"
 	"sort"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 func main() {
 	dbPath := flag.String("db", "", "Optional path to Screeps db.json (empty generates a procedural 5x5 world)")
+	state := flag.String("state", "", "Replay a viewer save including bot memories (read-only; use -home and -rival for bot rooms)")
 	seed := flag.Int64("seed", 42, "Procedural world seed when -db is empty")
 	ticks := flag.Int("ticks", 10000, "Number of ticks to simulate")
 	profile := flag.String("cpuprofile", "", "Write a CPU profile of the simulation loop to this file")
@@ -28,16 +30,7 @@ func main() {
 	flag.Parse()
 
 	world := engine.NewWorld()
-	if strings.TrimSpace(*dbPath) != "" {
-		if err := world.ImportFullDBJSON(*dbPath); err != nil {
-			log.Fatalf("ImportFullDBJSON(%q): %v", *dbPath, err)
-		}
-	} else {
-		ensureNeighborhood(world, *homeRoom, *seed, 2)
-		if world.GetRoom(*rivalRoom) == nil {
-			world.GenerateRoom(*rivalRoom, roomSeed(*seed, *rivalRoom))
-		}
-	}
+	memories := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
 	defer runner.Close()
@@ -59,10 +52,15 @@ func main() {
 	}
 
 	startTick := world.GameTime
+	for user, mem := range memories {
+		runner.ApplyBotMemory(user, mem)
+	}
 	seedRaiderPolicy(runner, rivalOwner, legacy, knownTarget, homeRoom)
 	if *profile != "" {
 		defer startCPUProfile(*profile)()
 	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
 	startWall := time.Now()
 	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, raider) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom)
 	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
@@ -77,9 +75,40 @@ func main() {
 	}
 
 	elapsed := time.Since(startWall)
+	runtime.ReadMemStats(&after)
+	if *ticks > 0 {
+		fmt.Printf("Allocated %.1f KiB/tick\n", float64(after.TotalAlloc-before.TotalAlloc)/1024/float64(*ticks))
+	}
 	fmt.Printf("\n=== Finished %d ticks in %s (%.0f t/s) ===\n", *ticks, elapsed.Round(time.Millisecond), float64(*ticks)/elapsed.Seconds())
 
 	printFinalMatchEvents(world, runner)
+}
+
+func loadMatch(world *engine.World, state, db, home, rival string, seed int64) map[string]map[string]any {
+	switch {
+	case state != "":
+		if db != "" {
+			log.Fatal("choose either -state or -db")
+		}
+		sf, err := lua.LoadSaveFile(state)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := world.ImportState(sf.World); err != nil {
+			log.Fatal(err)
+		}
+		return sf.Memories
+	case strings.TrimSpace(db) != "":
+		if err := world.ImportFullDBJSON(db); err != nil {
+			log.Fatal(err)
+		}
+	default:
+		ensureNeighborhood(world, home, seed, 2)
+		if world.GetRoom(rival) == nil {
+			world.GenerateRoom(rival, roomSeed(seed, rival))
+		}
+	}
+	return nil
 }
 
 func startCPUProfile(path string) func() {
