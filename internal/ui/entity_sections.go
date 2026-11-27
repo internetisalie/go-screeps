@@ -27,7 +27,8 @@ type entityHeader struct {
 func (h entityHeader) build() core.Widget {
 	sty := styleOf(h.th)
 	obj, users, trailing, th := h.obj, h.users, h.trailing, h.th
-	headerIcon := entityIconBadge(obj, 26, 16)
+	const iconSize = 26
+	headerIcon := entityIconBadge(obj, iconSize, theme.Space16)
 	if headerIcon == nil {
 		headerIcon = basic.Container{
 			Color:   theme.ExtensionOr(th, defaultBadgePalette).color(obj.Type),
@@ -43,12 +44,14 @@ func (h entityHeader) build() core.Widget {
 	if name == "" {
 		name = obj.ID
 	}
-	title := []core.Widget{basic.Expanded{Child: basic.Text{Content: name, Style: th.Text.Body.WithWeight(600).WithColor(th.Color.Ink)}}}
+	title := []core.Widget{headerIcon, basic.Expanded{Child: basic.Text{Content: name, Style: th.Text.Body.WithWeight(600).WithColor(th.Color.Ink)}}}
 	if trailing != nil {
 		title = append(title, trailing)
 	}
+	caption := th.Text.Caption.WithSize(10.5)
 	metadata := []core.Widget{
-		basic.Expanded{Child: basic.Text{Content: obj.Type, Style: th.Text.Caption.WithSize(10).WithColor(th.Color.Ink2)}},
+		basic.SizedBox{Width: iconSize},
+		basic.Expanded{Child: basic.Text{Content: obj.Type, Style: caption.WithColor(th.Color.Ink2)}},
 	}
 	if obj.User != "" {
 		owner := obj.User
@@ -57,19 +60,15 @@ func (h entityHeader) build() core.Widget {
 		}
 		metadata = append(metadata, basic.Text{
 			Content: owner,
-			Style:   th.Text.Caption.WithSize(10.5).WithColor(sty.Text.Secondary),
+			Style:   caption.WithColor(sty.Text.Secondary),
 		})
 	}
-	return basic.Row{
-		Cross:   layout.CrossCenter,
-		Spacing: theme.Space6,
-		Children: []core.Widget{headerIcon, basic.Expanded{Child: basic.Column{
-			Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4,
-			Children: []core.Widget{
-				basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: title},
-				basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: metadata},
-			},
-		}}},
+	return basic.Column{
+		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4,
+		Children: []core.Widget{
+			basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: title},
+			basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: metadata},
+		},
 	}
 }
 
