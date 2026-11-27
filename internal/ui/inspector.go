@@ -352,7 +352,7 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 			if s.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
 				creepMem = s.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
 			}
-			lines = append(lines, buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, nil, th))
+			lines = append(lines, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, nil, th))
 		} else {
 			lines = append(lines, basic.Text{
 				Content: "No objects on this tile.",
@@ -453,7 +453,7 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 	}
 }
 
-func buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
+func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
 	// 1. Static Identity & Specs
 	headerIcon := entityIconBadge(obj, 26, 16)
 	if headerIcon == nil {
@@ -555,11 +555,11 @@ func buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime i
 	// 2. Dynamic Live Telemetry (uniform metric bars)
 	var dynRows []core.Widget
 
-	if obj.HitsMax > 0 {
+	isCreep := obj.Type == "creep" || obj.Type == "powerCreep"
+	if isCreep && obj.HitsMax > 0 {
+		dynRows = append(dynRows, creepGauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
+	} else if obj.HitsMax > 0 {
 		dynRows = append(dynRows, metricBar(fmt.Sprintf("HP  %d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
-	}
-	if bodyWidget != nil {
-		dynRows = append(dynRows, bodyWidget)
 	}
 
 	switch obj.Type {
@@ -621,12 +621,48 @@ func buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime i
 			dynRows = append(dynRows, metricBar(fmt.Sprintf("Spawning  %s (%d/%d)", name, done, need), done, max(1, need), geom.Hex(0x38bdf8), th))
 		}
 	case "creep", "powerCreep":
-		if fat, ok := intField(obj.Raw, "fatigue"); ok && fat > 0 {
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Fatigue  %d", fat), min(fat, 50), 50, geom.Hex(0xffa726), th))
+		fat, _ := intField(obj.Raw, "fatigue")
+		dynRows = append(dynRows, creepGauge("Fatigue", fmt.Sprint(fat), fat, 50, geom.Hex(0xffa726), th))
+	}
+
+	cap := storeCapacity(obj, carryParts)
+	if cap > 0 || len(obj.Store) > 0 {
+		var used int
+		var contents []string
+		for k := range obj.Store {
+			n, _ := intField(obj.Store, k)
+			used += n
+			if n > 0 {
+				contents = append(contents, fmt.Sprintf("%s: %d", k, n))
+			}
 		}
-		if act := formatActionLog(obj); act != "" {
+		sort.Strings(contents)
+		detail := strings.Join(contents, ", ")
+		if detail == "" {
+			detail = "Empty"
+		}
+		value := fmt.Sprint(used)
+		if cap > 0 {
+			value = fmt.Sprintf("%d / %d", used, cap)
+		}
+		if isCreep {
+			dynRows = append(dynRows, creepGauge("Store", value, used, cap, geom.Hex(0xffe082), th))
+		} else {
+			dynRows = append(dynRows, metricBar("Store  "+value, used, cap, geom.Hex(0xffe082), th))
+		}
+		dynRows = append(dynRows, overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(colTextMuted).WithMaxLines(1)}})
+	}
+	if bodyWidget != nil {
+		dynRows = append(dynRows, inspectorSection(bodyWidget))
+	}
+	if isCreep {
+		act := formatActionLog(obj)
+		if act == "" {
+			act = "Idle"
+		}
+		{
 			actVal := strings.TrimPrefix(act, "Action: ")
-			dynRows = append(dynRows, basic.Row{
+			dynRows = append(dynRows, inspectorSection(basic.Row{
 				Size:    layout.MainMin,
 				Cross:   layout.CrossCenter,
 				Spacing: 5,
@@ -643,71 +679,25 @@ func buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime i
 					basic.Expanded{
 						Child: basic.Text{
 							Content: actVal,
-							Style:   th.Text.Caption.WithColor(colCyan),
+							Style:   th.Text.Caption.WithColor(colCyan).WithMaxLines(1),
 						},
 					},
 				},
-			})
+			}))
 		}
-		if creepMemJSON != "" {
-			memHeader := fmt.Sprintf("Memory.creeps[%q]", obj.Name)
-			dynRows = append(dynRows, basic.Container{
-				Color:   geom.Hex(0x0b111b),
-				Padding: geom.All(8),
-				Radius:  6,
-				Border:  paint.Stroke{Width: 1, Color: colBorderDim},
-				Child: basic.Column{
-					Size:    layout.MainMin,
-					Cross:   layout.CrossStretch,
-					Spacing: 4,
-					Children: []core.Widget{
-						basic.Row{
-							Size:    layout.MainMin,
-							Cross:   layout.CrossCenter,
-							Spacing: 5,
-							Children: []core.Widget{
-								basic.SizedBox{
-									Width:  13,
-									Height: 13,
-									Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconMemory, color: geom.Hex(0x93c5fd)}},
-								},
-								basic.Expanded{
-									Child: basic.Text{
-										Content: memHeader,
-										Style:   th.Text.Caption.WithSize(10.5).WithColor(colTextMuted),
-									},
-								},
-							},
-						},
-						basic.Text{
-							Content: creepMemJSON,
-							Style:   th.Text.Caption.WithSize(10.5).WithColor(colTextBright),
-						},
-					},
+		if s.localRunner != nil {
+			open := s.openMemoryID == obj.ID
+			dynRows = append(dynRows, inspectorSection(propertyInspector{title: "Memory", path: fmt.Sprintf("Memory.creeps[%q]", obj.Name), raw: creepMemJSON,
+				first: []string{"role", "room", "targetRoom"}, open: open, th: th, toggle: func() {
+					s.SetState(func() {
+						if open {
+							s.openMemoryID = ""
+						} else {
+							s.openMemoryID = obj.ID
+						}
+					})
 				},
-			})
-		}
-	}
-
-	if len(obj.Store) > 0 {
-		totalUsed := 0
-		keys := make([]string, 0, len(obj.Store))
-		for k := range obj.Store {
-			keys = append(keys, k)
-			if v, ok := obj.Store[k].(float64); ok {
-				totalUsed += int(v)
-			}
-		}
-		sort.Strings(keys)
-		var st []string
-		for _, k := range keys {
-			st = append(st, fmt.Sprintf("%s: %v", k, obj.Store[k]))
-		}
-		cap := storeCapacity(obj, carryParts)
-		if cap > 0 {
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Store  %d / %d (%s)", totalUsed, cap, strings.Join(st, ", ")), totalUsed, cap, geom.Hex(0xffe082), th))
-		} else {
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Store  %s", strings.Join(st, ", ")), totalUsed, max(1, totalUsed), geom.Hex(0xffe082), th))
+			}))
 		}
 	}
 
@@ -737,6 +727,11 @@ func buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime i
 			Children: children,
 		},
 	}
+}
+
+// Section boundaries get an extra 4 logical pixels beyond the normal row gap.
+func inspectorSection(child core.Widget) core.Widget {
+	return basic.Container{Padding: layout.Insets{Top: theme.Space4}, Child: child}
 }
 
 func bodyPartLetter(typ string) (string, geom.Color) {
@@ -775,17 +770,13 @@ func bodyPartsGraph(body []any, ttl int, th *theme.Theme) core.Widget {
 		}
 		typ, _ := m["type"].(string)
 		dead := false
-		if hits, ok := m["hits"].(float64); ok && hits <= 0 {
+		if hits, ok := intField(m, "hits"); ok && hits <= 0 {
 			dead = true
 		}
 		parts = append(parts, partInfo{typ: typ, dead: dead})
 	}
-	sort.Slice(parts, func(i, j int) bool {
-		oi, oj := bodyPartOrder(parts[i].typ), bodyPartOrder(parts[j].typ)
-		if oi != oj {
-			return oi < oj
-		}
-		return !parts[i].dead && parts[j].dead
+	sort.SliceStable(parts, func(i, j int) bool {
+		return bodyPartOrder(parts[i].typ) < bodyPartOrder(parts[j].typ)
 	})
 
 	var cells []core.Widget
@@ -912,6 +903,21 @@ func storeCapacity(obj screeps.RoomObject, carryParts int) int {
 	return 0
 }
 
+// Match the three columns across gauges even when a value crosses a digit boundary.
+func creepGauge(label, value string, val, capacity int, fill geom.Color, th *theme.Theme) core.Widget {
+	const width = 104
+	ratio := geom.Clamp32(float32(val)/float32(max(1, capacity)), 0, 1)
+	ink := colTextBright
+	if val == 0 {
+		ink = colTextMuted
+	}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+		basic.SizedBox{Width: 44, Child: basic.Text{Content: label, Style: th.Text.Caption.WithColor(colTextMuted)}},
+		basic.SizedBox{Width: width, Height: 7, Child: basic.Container{Color: geom.Hex(0x1b2636), Radius: 3.5, Child: basic.Align{Alignment: layout.AlignCenterLeft, Child: basic.SizedBox{Width: width * ratio, Height: 7, Child: basic.Container{Color: fill, Radius: 3.5}}}}},
+		basic.Expanded{Child: basic.Align{Alignment: layout.AlignCenterRight, Child: basic.Text{Content: value, Style: th.Text.Caption.WithColor(ink).WithMaxLines(1)}}},
+	}}
+}
+
 func metricBar(label string, val, maxVal int, fill geom.Color, th *theme.Theme) core.Widget {
 	ratio := float32(0)
 	if maxVal > 0 {
@@ -1006,6 +1012,9 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 	var tileObjs []screeps.RoomObject
 	for _, obj := range s.snap.Objects {
 		if obj.X == s.cam.SelectedX && obj.Y == s.cam.SelectedY {
+			if s.followCam && s.cam.FollowID != "" && obj.ID != s.cam.FollowID {
+				continue
+			}
 			tileObjs = append(tileObjs, obj)
 		}
 	}
@@ -1160,7 +1169,7 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 		if s.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
 			creepMem = s.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
 		}
-		rows = append(rows, buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, followToggle, th))
+		rows = append(rows, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, followToggle, th))
 	} else {
 		rows = append(rows, basic.Text{
 			Content: "Empty tile.",

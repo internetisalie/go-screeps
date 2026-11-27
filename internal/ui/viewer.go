@@ -100,6 +100,7 @@ type viewerState struct {
 	zenMode          bool
 	followCam        bool
 	selectedStackIdx int
+	openMemoryID     string
 	hoverRoom        string
 	hoverMinimapRoom string
 	collapseEvents   bool
