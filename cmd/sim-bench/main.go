@@ -56,6 +56,27 @@ func main() {
 	}
 
 	startTick := world.GameTime
+	seedRaiderPolicy(runner, rivalOwner, legacy, knownTarget, homeRoom)
+	startWall := time.Now()
+	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, raider) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom)
+	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
+
+	printSnapshot := matchReporter(startWall, world, runner, rivalOwner)
+
+	for i := 1; i <= *ticks; i++ {
+		runner.StepTick()
+		if *reportEvery > 0 && (i == 1 || i%*reportEvery == 0 || i == *ticks) {
+			printSnapshot(i)
+		}
+	}
+
+	elapsed := time.Since(startWall)
+	fmt.Printf("\n=== Finished %d ticks in %s (%.0f t/s) ===\n", *ticks, elapsed.Round(time.Millisecond), float64(*ticks)/elapsed.Seconds())
+
+	printFinalMatchEvents(world, runner)
+}
+
+func seedRaiderPolicy(runner *lua.LocalRunner, rivalOwner string, legacy *bool, knownTarget *bool, homeRoom *string) {
 	for _, vm := range runner.Bots() {
 		if vm.Username == rivalOwner {
 			if *legacy {
@@ -70,10 +91,9 @@ func main() {
 			}
 		}
 	}
-	startWall := time.Now()
-	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, raider) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom)
-	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
+}
 
+func matchReporter(startWall time.Time, world *engine.World, runner *lua.LocalRunner, rivalOwner string) func(step int) {
 	printSnapshot := func(step int) {
 		elapsed := time.Since(startWall).Seconds()
 		tps := 0.0
@@ -103,17 +123,10 @@ func main() {
 			}
 		}
 	}
+	return printSnapshot
+}
 
-	for i := 1; i <= *ticks; i++ {
-		runner.StepTick()
-		if *reportEvery > 0 && (i == 1 || i%*reportEvery == 0 || i == *ticks) {
-			printSnapshot(i)
-		}
-	}
-
-	elapsed := time.Since(startWall)
-	fmt.Printf("\n=== Finished %d ticks in %s (%.0f t/s) ===\n", *ticks, elapsed.Round(time.Millisecond), float64(*ticks)/elapsed.Seconds())
-
+func printFinalMatchEvents(world *engine.World, runner *lua.LocalRunner) {
 	events := world.RecentEvents(30)
 	if len(events) > 0 {
 		fmt.Println("\n=== Recent Colony Events (newest first, up to 30) ===")

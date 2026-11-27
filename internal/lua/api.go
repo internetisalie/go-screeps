@@ -525,53 +525,10 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	world.RLock()
 	gameTime := world.GameTime
 	var visibleRooms []string
-	for name, r := range world.Rooms {
-		hasOwned := false
-		for _, e := range r.Entities {
-			if e.User == vm.UserID {
-				hasOwned = true
-				break
-			}
-		}
-		if hasOwned {
-			visibleRooms = append(visibleRooms, name)
-		}
-	}
-	sort.Strings(visibleRooms)
-	for _, rName := range visibleRooms {
-		vm.visibleRooms[rName] = true
-	}
+	visibleRooms = collectVisibleRooms(world, vm, visibleRooms)
 
-	type entitySnap struct {
-		id       string
-		roomName string
-		typ      string
-		name     string
-		user     string
-		isStruct bool
-	}
-	var ownedEntities []entitySnap
-	for _, rName := range visibleRooms {
-		r := world.Rooms[rName]
-		ids := make([]string, 0, len(r.Entities))
-		for id := range r.Entities {
-			ids = append(ids, id)
-		}
-		sort.Strings(ids)
-		for _, id := range ids {
-			e := r.Entities[id]
-			if e.User == vm.UserID {
-				ownedEntities = append(ownedEntities, entitySnap{
-					id:       e.ID,
-					roomName: rName,
-					typ:      e.Type,
-					name:     e.Name,
-					user:     e.User,
-					isStruct: e.IsStructure(),
-				})
-			}
-		}
-	}
+	ownedEntities := vm.ownedEntitiesLocked(world, visibleRooms)
+
 	world.RUnlock()
 
 	tblSet(game, "time", rt.IntValue(gameTime))
@@ -583,28 +540,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 		}
 	}
 
-	for _, es := range ownedEntities {
-		obj := vm.wrapEntityByID(es.id)
-		if obj == nil {
-			continue
-		}
-		objVal := rt.TableValue(obj)
-		switch {
-		case es.typ == engine.TypeCreep:
-			if es.name != "" {
-				tblSet(creepsTbl, es.name, objVal)
-			}
-		case es.typ == engine.StructureSpawn:
-			if es.name != "" {
-				tblSet(spawnsTbl, es.name, objVal)
-			}
-			tblSet(structsTbl, es.id, objVal)
-		case es.typ == engine.TypeConstructionSite:
-			tblSet(sitesTbl, es.id, objVal)
-		case es.isStruct:
-			tblSet(structsTbl, es.id, objVal)
-		}
-	}
+	vm.bindOwnedEntities(ownedEntities, creepsTbl, spawnsTbl, structsTbl, sitesTbl)
 
 	tblSet(game, "rooms", rt.TableValue(roomsTbl))
 	tblSet(game, "creeps", rt.TableValue(creepsTbl))
@@ -688,6 +624,26 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	tblSet(game, "map", rt.TableValue(mapTbl))
 
 	tblSet(vm.screepsMod, "Game", rt.TableValue(game))
+}
+
+func collectVisibleRooms(world *engine.World, vm *BotVM, visibleRooms []string) []string {
+	for name, r := range world.Rooms {
+		hasOwned := false
+		for _, e := range r.Entities {
+			if e.User == vm.UserID {
+				hasOwned = true
+				break
+			}
+		}
+		if hasOwned {
+			visibleRooms = append(visibleRooms, name)
+		}
+	}
+	sort.Strings(visibleRooms)
+	for _, rName := range visibleRooms {
+		vm.visibleRooms[rName] = true
+	}
+	return visibleRooms
 }
 
 // --- Memory helpers ---
@@ -854,6 +810,39 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 
 	vm.world.RLock()
 	var e *engine.Entity
+	e = lookupVisibleEntity(vm, id, e)
+	if e == nil {
+		vm.world.RUnlock()
+		return nil
+	}
+	gameTime := vm.world.GameTime
+	ownerName := vm.world.Users[e.User]
+	// Snapshot fields used by Lua after releasing the world lock.
+	snap := *e
+	snap.Body = append([]engine.BodyPart(nil), e.Body...)
+	if e.SpawningInfo != nil {
+		sp := *e.SpawningInfo
+		snap.SpawningInfo = &sp
+	}
+	resOwnerName := vm.world.Users[e.ReservationUser]
+	if resOwnerName == "" {
+		resOwnerName = e.ReservationUser
+	}
+	var storeTbl *rt.Table
+	if entityHasStore(e, e.Type) {
+		storeTbl = vm.newStore(e)
+	}
+	vm.world.RUnlock()
+	t := rt.NewTable()
+	vm.objCache[id] = t
+	tblSet(t, "id", rt.StringValue(id))
+	tblSet(t, "pos", rt.TableValue(vm.newRoomPosition(snap.X, snap.Y, snap.Room)))
+	attachCommonEntityFields(vm, snap.Room, t, snap.Name, snap.HitsMax, snap.Hits, snap.User, ownerName, storeTbl, snap.IsStructure(), snap.Type, snap.NextDecayTime, gameTime)
+	vm.bindEntityFields(t, &snap, gameTime, resOwnerName)
+	return t
+}
+
+func lookupVisibleEntity(vm *BotVM, id string, e *engine.Entity) *engine.Entity {
 	if rn, ok := vm.entityRoom[id]; ok {
 		if vm.visibleRooms[rn] {
 			if r := vm.world.Rooms[rn]; r != nil {
@@ -875,66 +864,18 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 			}
 		}
 	}
-	if e == nil {
-		vm.world.RUnlock()
-		return nil
-	}
-	gameTime := vm.world.GameTime
-	ownerName := vm.world.Users[e.User]
-	// Copy needed fields while holding RLock.
-	typ := e.Type
-	roomName := e.Room
-	ex, ey := e.X, e.Y
-	user := e.User
-	name := e.Name
-	hits, hitsMax := e.Hits, e.HitsMax
-	fatigue := e.Fatigue
-	ageTime := e.AgeTime
-	spawning := e.Spawning
-	var spInfo *engine.SpawningInfo
-	if e.SpawningInfo != nil {
-		cp := *e.SpawningInfo
-		spInfo = &cp
-	}
-	var bodyCopy []engine.BodyPart
-	if len(e.Body) > 0 {
-		bodyCopy = make([]engine.BodyPart, len(e.Body))
-		copy(bodyCopy, e.Body)
-	}
-	energy, energyCap := e.Energy, e.EnergyCapacity
-	nextRegen := e.NextRegenerationTime
-	mineralType, mineralAmt := e.MineralType, e.MineralAmount
-	level, progress, progressTotal := e.Level, e.Progress, e.ProgressTotal
-	downgradeTime := e.DowngradeTime
-	siteStructType := e.StructureType
-	resType, amount := e.ResourceType, e.Amount
-	creepID, deathTime, decayTime := e.CreepID, e.DeathTime, e.DecayTime
-	nextDecay, cooldown := e.NextDecayTime, e.Cooldown
-	safeMode, safeModeAvail, safeModeCD := e.SafeMode, e.SafeModeAvailable, e.SafeModeCooldown
-	resUser, resEndTime, upgradeBlocked := e.ReservationUser, e.ReservationEndTime, e.UpgradeBlocked
-	resOwnerName := ""
-	if resUser != "" {
-		resOwnerName = vm.world.Users[resUser]
-		if resOwnerName == "" {
-			resOwnerName = resUser
-		}
-	}
-	isStruct := e.IsStructure()
+	return e
+}
+
+func entityHasStore(e *engine.Entity, typ string) bool {
 	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
 		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
 		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
 		typ == engine.StructureStorage || typ == engine.TypeTombstone
-	var storeTbl *rt.Table
-	if hasStore {
-		storeTbl = vm.newStore(e)
-	}
-	vm.world.RUnlock()
+	return hasStore
+}
 
-	t := rt.NewTable()
-	vm.objCache[id] = t
-
-	tblSet(t, "id", rt.StringValue(id))
-	tblSet(t, "pos", rt.TableValue(vm.newRoomPosition(ex, ey, roomName)))
+func attachCommonEntityFields(vm *BotVM, roomName string, t *rt.Table, name string, hitsMax int, hits int, user string, ownerName string, storeTbl *rt.Table, isStruct bool, typ string, nextDecay int64, gameTime int64) {
 	if rTbl := vm.wrapRoomByName(roomName); rTbl != nil {
 		tblSet(t, "room", rt.TableValue(rTbl))
 	}
@@ -968,133 +909,6 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 			tblSet(t, "ticksToDecay", rt.IntValue(rem))
 		}
 	}
-
-	switch typ {
-	case engine.TypeCreep:
-		tblSet(t, "fatigue", rt.IntValue(int64(fatigue)))
-		tblSet(t, "spawning", rt.BoolValue(spawning))
-		if ageTime > 0 {
-			ttl := ageTime - gameTime
-			if ttl < 0 {
-				ttl = 0
-			}
-			tblSet(t, "ticksToLive", rt.IntValue(ttl))
-		}
-		bodyTbl := rt.NewTable()
-		for i, bp := range bodyCopy {
-			bt := rt.NewTable()
-			tblSet(bt, "type", rt.StringValue(bp.Type))
-			tblSet(bt, "hits", rt.IntValue(int64(bp.Hits)))
-			if bp.Boost != "" {
-				tblSet(bt, "boost", rt.StringValue(bp.Boost))
-			}
-			tblSetInt(bodyTbl, i+1, rt.TableValue(bt))
-		}
-		tblSet(t, "body", rt.TableValue(bodyTbl))
-		if user == vm.UserID && name != "" {
-			tblSet(t, "memory", rt.TableValue(vm.getOrCreateCreepMemory(name)))
-		}
-		t.SetMetatable(vm.creepMT)
-
-	case engine.StructureSpawn:
-		if spInfo != nil {
-			spTbl := rt.NewTable()
-			tblSet(spTbl, "name", rt.StringValue(spInfo.Name))
-			tblSet(spTbl, "needTime", rt.IntValue(int64(spInfo.NeedTime)))
-			rem := spInfo.SpawnTime - gameTime
-			if rem < 0 {
-				rem = 0
-			}
-			tblSet(spTbl, "remainingTime", rt.IntValue(rem))
-			tblSet(t, "spawning", rt.TableValue(spTbl))
-		} else {
-			tblSet(t, "spawning", rt.NilValue)
-		}
-		t.SetMetatable(vm.spawnMT)
-
-	case engine.StructureTower:
-		t.SetMetatable(vm.towerMT)
-
-	case engine.StructureLink:
-		tblSet(t, "cooldown", rt.IntValue(int64(cooldown)))
-		t.SetMetatable(vm.linkMT)
-
-	case engine.StructureController:
-		tblSet(t, "level", rt.IntValue(int64(level)))
-		tblSet(t, "progress", rt.IntValue(int64(progress)))
-		tblSet(t, "progressTotal", rt.IntValue(int64(progressTotal)))
-		tblSet(t, "safeModeAvailable", rt.IntValue(int64(safeModeAvail)))
-		if safeMode > gameTime {
-			tblSet(t, "safeMode", rt.IntValue(safeMode-gameTime))
-		}
-		if safeModeCD > gameTime {
-			tblSet(t, "safeModeCooldown", rt.IntValue(safeModeCD-gameTime))
-		}
-		if resUser != "" && resEndTime > gameTime {
-			resTbl := rt.NewTableWithCapacity(0, 2)
-			tblSet(resTbl, "username", rt.StringValue(resOwnerName))
-			tblSet(resTbl, "ticksToEnd", rt.IntValue(resEndTime-gameTime))
-			tblSet(t, "reservation", rt.TableValue(resTbl))
-		}
-		if upgradeBlocked > gameTime {
-			tblSet(t, "upgradeBlocked", rt.IntValue(upgradeBlocked-gameTime))
-		}
-		if downgradeTime > 0 {
-			rem := downgradeTime - gameTime
-			if rem < 0 {
-				rem = 0
-			}
-			tblSet(t, "ticksToDowngrade", rt.IntValue(rem))
-		}
-		ctrlID := id
-		tblSet(t, "activateSafeMode", rt.FunctionValue(vm.newGoFunc("Controller.activateSafeMode", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-			if vm.world == nil {
-				return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
-			}
-			code := vm.world.QueueIntent(vm.UserID, engine.Intent{
-				Type:    engine.IntentActivateSafeMode,
-				ActorID: ctrlID,
-			})
-			return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
-		}, 1, false)))
-
-	case engine.TypeSource:
-		tblSet(t, "energy", rt.IntValue(int64(energy)))
-		tblSet(t, "energyCapacity", rt.IntValue(int64(energyCap)))
-		if nextRegen > 0 {
-			rem := nextRegen - gameTime
-			if rem < 0 {
-				rem = 0
-			}
-			tblSet(t, "ticksToRegeneration", rt.IntValue(rem))
-		}
-
-	case engine.TypeMineral:
-		tblSet(t, "mineralType", rt.StringValue(mineralType))
-		tblSet(t, "mineralAmount", rt.IntValue(int64(mineralAmt)))
-
-	case engine.TypeConstructionSite:
-		tblSet(t, "structureType", rt.StringValue(siteStructType))
-		tblSet(t, "progress", rt.IntValue(int64(progress)))
-		tblSet(t, "progressTotal", rt.IntValue(int64(progressTotal)))
-
-	case engine.TypeResource:
-		tblSet(t, "resourceType", rt.StringValue(resType))
-		tblSet(t, "amount", rt.IntValue(int64(amount)))
-
-	case engine.TypeTombstone:
-		tblSet(t, "creepId", rt.StringValue(creepID))
-		tblSet(t, "deathTime", rt.IntValue(deathTime))
-		if decayTime > 0 {
-			rem := decayTime - gameTime
-			if rem < 0 {
-				rem = 0
-			}
-			tblSet(t, "ticksToDecay", rt.IntValue(rem))
-		}
-	}
-
-	return t
 }
 
 // --- Coordinate extraction helpers ---
@@ -1674,103 +1488,11 @@ func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVa
 	t.RequireCPU(50)
 
 	// Exit finds return RoomPosition tables.
-	if findConst == engine.FindExitTop || findConst == engine.FindExitRight ||
-		findConst == engine.FindExitBottom || findConst == engine.FindExitLeft ||
-		findConst == engine.FindExit {
-		vm.world.RLock()
-		room := vm.world.Rooms[roomName]
-		var coords [][2]int
-		if room != nil {
-			addEdge := func(edge int) {
-				switch edge {
-				case engine.FindExitTop:
-					for x := 0; x < engine.RoomSize; x++ {
-						if room.TerrainAt(x, 0) != engine.TerrainMaskWall {
-							coords = append(coords, [2]int{x, 0})
-						}
-					}
-				case engine.FindExitRight:
-					for y := 0; y < engine.RoomSize; y++ {
-						if room.TerrainAt(engine.RoomSize-1, y) != engine.TerrainMaskWall {
-							coords = append(coords, [2]int{engine.RoomSize - 1, y})
-						}
-					}
-				case engine.FindExitBottom:
-					for x := 0; x < engine.RoomSize; x++ {
-						if room.TerrainAt(x, engine.RoomSize-1) != engine.TerrainMaskWall {
-							coords = append(coords, [2]int{x, engine.RoomSize - 1})
-						}
-					}
-				case engine.FindExitLeft:
-					for y := 0; y < engine.RoomSize; y++ {
-						if room.TerrainAt(0, y) != engine.TerrainMaskWall {
-							coords = append(coords, [2]int{0, y})
-						}
-					}
-				}
-			}
-			if findConst == engine.FindExit {
-				addEdge(engine.FindExitTop)
-				addEdge(engine.FindExitRight)
-				addEdge(engine.FindExitBottom)
-				addEdge(engine.FindExitLeft)
-			} else {
-				addEdge(findConst)
-			}
-		}
-		vm.world.RUnlock()
-		for i, coord := range coords {
-			tblSetInt(resTbl, i+1, rt.TableValue(vm.newRoomPosition(coord[0], coord[1], roomName)))
-		}
-		return resTbl, nil
+	if isExitQuery(findConst) {
+		return vm.findRoomExits(roomName, findConst, resTbl), nil
 	}
 
-	vm.world.RLock()
-	room := vm.world.Rooms[roomName]
-	var ids []string
-	if room != nil {
-		for _, e := range room.Entities {
-			match := false
-			switch findConst {
-			case engine.FindCreeps:
-				match = e.Type == engine.TypeCreep
-			case engine.FindMyCreeps:
-				match = e.Type == engine.TypeCreep && e.User == vm.UserID
-			case engine.FindHostileCreeps:
-				match = e.Type == engine.TypeCreep && e.User != vm.UserID
-			case engine.FindSources:
-				match = e.Type == engine.TypeSource
-			case engine.FindSourcesActive:
-				match = e.Type == engine.TypeSource && e.Energy > 0
-			case engine.FindDroppedResources:
-				match = e.Type == engine.TypeResource
-			case engine.FindStructures:
-				match = e.IsStructure()
-			case engine.FindMyStructures:
-				match = e.IsStructure() && e.User == vm.UserID
-			case engine.FindHostileStructures:
-				match = e.IsStructure() && e.User != "" && e.User != vm.UserID
-			case engine.FindConstructionSites:
-				match = e.Type == engine.TypeConstructionSite
-			case engine.FindMyConstructionSites:
-				match = e.Type == engine.TypeConstructionSite && e.User == vm.UserID
-			case engine.FindHostileConstructionSites:
-				match = e.Type == engine.TypeConstructionSite && e.User != vm.UserID
-			case engine.FindMySpawns:
-				match = e.Type == engine.StructureSpawn && e.User == vm.UserID
-			case engine.FindHostileSpawns:
-				match = e.Type == engine.StructureSpawn && e.User != vm.UserID
-			case engine.FindMinerals:
-				match = e.Type == engine.TypeMineral
-			case engine.FindTombstones:
-				match = e.Type == engine.TypeTombstone
-			}
-			if match {
-				ids = append(ids, e.ID)
-			}
-		}
-	}
-	vm.world.RUnlock()
+	ids := vm.matchingRoomIDs(roomName, findConst)
 
 	sort.Strings(ids)
 	t.RequireCPU(uint64(len(ids)) * 2)
@@ -1874,18 +1596,9 @@ func (vm *BotVM) roomFindExitTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	dx, dy := tx-fx, ty-fy
-	var exitConst int
-	switch {
-	case dx == 0 && dy == -1:
-		exitConst = engine.FindExitTop
-	case dx == 1 && dy == 0:
-		exitConst = engine.FindExitRight
-	case dx == 0 && dy == 1:
-		exitConst = engine.FindExitBottom
-	case dx == -1 && dy == 0:
-		exitConst = engine.FindExitLeft
-	default:
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
+	exitConst := adjacentExitDirection(dx, dy)
+	if exitConst == engine.ErrNoPath {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(exitConst))), nil
 	}
 	vm.world.RLock()
 	r := vm.world.Rooms[fromName]
@@ -1895,6 +1608,21 @@ func (vm *BotVM) roomFindExitTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
 	}
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(exitConst))), nil
+}
+
+func adjacentExitDirection(dx, dy int) int {
+	switch {
+	case dx == 0 && dy == -1:
+		return engine.FindExitTop
+	case dx == 1 && dy == 0:
+		return engine.FindExitRight
+	case dx == 0 && dy == 1:
+		return engine.FindExitBottom
+	case dx == -1 && dy == 0:
+		return engine.FindExitLeft
+	default:
+		return engine.ErrNoPath
+	}
 }
 
 func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
@@ -1953,6 +1681,18 @@ func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	vm.world.RLock()
 	room := vm.world.Rooms[roomName]
 	var ids []string
+	ids = collectLookMatches(room, x, y, lookType, ids)
+	vm.world.RUnlock()
+
+	for i, id := range ids {
+		if obj := vm.wrapEntityByID(id); obj != nil {
+			tblSetInt(resTbl, i+1, rt.TableValue(obj))
+		}
+	}
+	return c.PushingNext1(t.Runtime, rt.TableValue(resTbl)), nil
+}
+
+func collectLookMatches(room *engine.Room, x int, y int, lookType string, ids []string) []string {
 	if room != nil {
 		for _, e := range room.EntitiesAt(x, y) {
 			match := false
@@ -1979,14 +1719,7 @@ func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			}
 		}
 	}
-	vm.world.RUnlock()
-
-	for i, id := range ids {
-		if obj := vm.wrapEntityByID(id); obj != nil {
-			tblSetInt(resTbl, i+1, rt.TableValue(obj))
-		}
-	}
-	return c.PushingNext1(t.Runtime, rt.TableValue(resTbl)), nil
+	return ids
 }
 
 // --- Creep methods ---
@@ -2040,6 +1773,48 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	hasRange := false
 	customRange := 0
+	hasRange, customRange = parseMoveOptions(optsVal, &pathOpts, hasRange, customRange)
+
+	t.RequireCPU(500)
+	vm.world.RLock()
+	var actor *engine.Entity
+	var room *engine.Room
+	for _, r := range vm.world.Rooms {
+		if e, found := r.Entities[id]; found {
+			actor = e
+			room = r
+			break
+		}
+	}
+	if code := checkMoveActor(actor, room, tr, vm.UserID); code != engine.OK {
+		vm.world.RUnlock()
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+	}
+
+	if actor.X == tx && actor.Y == ty {
+		vm.world.RUnlock()
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
+	}
+
+	dir, inRange := chooseMoveDirection(hasRange, customRange, room, tx, ty, vm.UserID, actor, pathOpts)
+	vm.world.RUnlock()
+	if inRange {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
+	}
+
+	if dir == 0 {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
+	}
+
+	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
+		Type:      engine.IntentMove,
+		ActorID:   id,
+		Direction: dir,
+	})
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts, hasRange bool, customRange int) (bool, int) {
 	if optsTbl, ok := optsVal.TryTable(); ok {
 		if v := tblGet(optsTbl, "ignoreCreeps"); !v.IsNil() {
 			pathOpts.IgnoreCreeps = rt.Truth(v)
@@ -2064,56 +1839,18 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			customRange = v
 		}
 	}
+	return hasRange, customRange
+}
 
-	t.RequireCPU(500)
-	vm.world.RLock()
-	var actor *engine.Entity
-	var room *engine.Room
-	for _, r := range vm.world.Rooms {
-		if e, found := r.Entities[id]; found {
-			actor = e
-			room = r
-			break
-		}
-	}
-	if actor == nil || room == nil || (tr != "" && strings.ToUpper(strings.TrimSpace(tr)) != room.Name) {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
-	}
-	if actor == nil || room == nil {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
-	}
-	if actor.User != vm.UserID {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNotOwner))), nil
-	}
-	if actor.Spawning {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrBusy))), nil
-	}
-	if actor.CountActiveParts(engine.PartMove) == 0 {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoBodyPart))), nil
-	}
-	if actor.Fatigue > 0 {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrTired))), nil
-	}
-	if actor.X == tx && actor.Y == ty {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
-	}
-
+func chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, ty int, userID string, actor *engine.Entity, pathOpts engine.PathOpts) (dir int, inRange bool) {
 	rng := 0
 	if hasRange {
 		rng = customRange
-	} else if !room.IsWalkableFor(tx, ty, vm.UserID, true) {
+	} else if !room.IsWalkableFor(tx, ty, userID, true) {
 		rng = 1
 	}
 	if engine.ChebyshevDist(actor.X, actor.Y, tx, ty) <= rng {
-		vm.world.RUnlock()
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
+		return 0, true
 	}
 
 	res := engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{{X: tx, Y: ty, Range: rng}}, pathOpts)
@@ -2122,22 +1859,10 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		fallbackOpts.IgnoreCreeps = true
 		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{{X: tx, Y: ty, Range: rng}}, fallbackOpts)
 	}
-	var dir int
 	if len(res.Path) > 0 {
 		dir = res.Path[0].Direction
 	}
-	vm.world.RUnlock()
-
-	if dir == 0 {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
-	}
-
-	code := vm.world.QueueIntent(vm.UserID, engine.Intent{
-		Type:      engine.IntentMove,
-		ActorID:   id,
-		Direction: dir,
-	})
-	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+	return dir, false
 }
 
 func (vm *BotVM) creepTargetIntent(intentType engine.IntentType) rt.GoFunctionFunc {
@@ -2274,25 +1999,7 @@ func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	var dirs []int
 	var memTbl *rt.Table
 	dryRun := false
-	if optsTbl, ok := optsVal.TryTable(); ok {
-		if m, ok := tblGet(optsTbl, "memory").TryTable(); ok {
-			memTbl = m
-		}
-		if d := tblGet(optsTbl, "dryRun"); !d.IsNil() {
-			dryRun = rt.Truth(d)
-		}
-		if dTbl, ok := tblGet(optsTbl, "directions").TryTable(); ok {
-			dn := int(dTbl.Len())
-			if dn > 8 {
-				dn = 8
-			}
-			for i := 1; i <= dn; i++ {
-				if d, ok := asInt(tblGetInt(dTbl, i)); ok {
-					dirs = append(dirs, d)
-				}
-			}
-		}
-	}
+	memTbl, dryRun, dirs = parseSpawnOptions(optsVal, memTbl, dryRun, dirs)
 
 	if dryRun {
 		code := vm.world.ValidateSpawnCreep(vm.UserID, spawnID, body, name, dirs)
@@ -2313,6 +2020,29 @@ func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+func parseSpawnOptions(optsVal rt.Value, memTbl *rt.Table, dryRun bool, dirs []int) (*rt.Table, bool, []int) {
+	if optsTbl, ok := optsVal.TryTable(); ok {
+		if m, ok := tblGet(optsTbl, "memory").TryTable(); ok {
+			memTbl = m
+		}
+		if d := tblGet(optsTbl, "dryRun"); !d.IsNil() {
+			dryRun = rt.Truth(d)
+		}
+		if dTbl, ok := tblGet(optsTbl, "directions").TryTable(); ok {
+			dn := int(dTbl.Len())
+			if dn > 8 {
+				dn = 8
+			}
+			for i := 1; i <= dn; i++ {
+				if d, ok := asInt(tblGetInt(dTbl, i)); ok {
+					dirs = append(dirs, d)
+				}
+			}
+		}
+	}
+	return memTbl, dryRun, dirs
 }
 
 func (vm *BotVM) structureTargetIntent(intentType engine.IntentType) rt.GoFunctionFunc {
@@ -2436,43 +2166,7 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	normRoom := strings.ToUpper(strings.TrimSpace(roomName))
 
-	var goals []engine.Goal
-	parseGoal := func(v rt.Value) {
-		if len(goals) >= maxPathFinderGoals {
-			return
-		}
-		tbl, ok := v.TryTable()
-		if !ok {
-			return
-		}
-		gx, gy, gr, okPos := extractPos(v)
-		if !okPos {
-			return
-		}
-		if gr != "" && strings.ToUpper(strings.TrimSpace(gr)) != normRoom {
-			return
-		}
-		rng := 0
-		if rv, ok := asInt(tblGet(tbl, "range")); ok {
-			rng = rv
-		}
-		goals = append(goals, engine.Goal{X: gx, Y: gy, Range: rng})
-	}
-
-	goalArg := argAt(c, 1)
-	if gTbl, ok := goalArg.TryTable(); ok {
-		gLen := int(gTbl.Len())
-		if gLen > 0 {
-			if gLen > maxPathFinderGoals {
-				gLen = maxPathFinderGoals
-			}
-			for i := 1; i <= gLen; i++ {
-				parseGoal(tblGetInt(gTbl, i))
-			}
-		} else {
-			parseGoal(goalArg)
-		}
-	}
+	goals := parsePathGoals(normRoom, c)
 
 	opts := engine.PathOpts{
 		MoverUser: vm.UserID,
@@ -2527,4 +2221,384 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	tblSet(out, "cost", rt.IntValue(int64(pathRes.Cost)))
 	tblSet(out, "incomplete", rt.BoolValue(pathRes.Incomplete))
 	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
+}
+
+func parsePathGoals(normRoom string, c *rt.GoCont) []engine.Goal {
+	var goals []engine.Goal
+	parseGoal := func(v rt.Value) { goals = appendPathGoal(goals, normRoom, v) }
+
+	goalArg := argAt(c, 1)
+	if gTbl, ok := goalArg.TryTable(); ok {
+		gLen := int(gTbl.Len())
+		if gLen > 0 {
+			if gLen > maxPathFinderGoals {
+				gLen = maxPathFinderGoals
+			}
+			for i := 1; i <= gLen; i++ {
+				parseGoal(tblGetInt(gTbl, i))
+			}
+		} else {
+			parseGoal(goalArg)
+		}
+	}
+	return goals
+}
+
+func appendPathGoal(goals []engine.Goal, normRoom string, v rt.Value) []engine.Goal {
+	if len(goals) >= maxPathFinderGoals {
+		return goals
+	}
+	tbl, ok := v.TryTable()
+	if !ok {
+		return goals
+	}
+	gx, gy, gr, okPos := extractPos(v)
+	if !okPos {
+		return goals
+	}
+	if gr != "" && strings.ToUpper(strings.TrimSpace(gr)) != normRoom {
+		return goals
+	}
+	rng := 0
+	if rv, ok := asInt(tblGet(tbl, "range")); ok {
+		rng = rv
+	}
+	return append(goals, engine.Goal{X: gx, Y: gy, Range: rng})
+}
+
+type entitySnap struct {
+	id       string
+	roomName string
+	typ      string
+	name     string
+	user     string
+	isStruct bool
+}
+
+var roomQueries = map[int]func(*engine.Entity, string) bool{
+	engine.FindCreeps:            func(e *engine.Entity, user string) bool { return e.Type == engine.TypeCreep },
+	engine.FindMyCreeps:          func(e *engine.Entity, user string) bool { return e.Type == engine.TypeCreep && e.User == user },
+	engine.FindHostileCreeps:     func(e *engine.Entity, user string) bool { return e.Type == engine.TypeCreep && e.User != user },
+	engine.FindSources:           func(e *engine.Entity, user string) bool { return e.Type == engine.TypeSource },
+	engine.FindSourcesActive:     func(e *engine.Entity, user string) bool { return e.Type == engine.TypeSource && e.Energy > 0 },
+	engine.FindDroppedResources:  func(e *engine.Entity, user string) bool { return e.Type == engine.TypeResource },
+	engine.FindStructures:        func(e *engine.Entity, user string) bool { return e.IsStructure() },
+	engine.FindMyStructures:      func(e *engine.Entity, user string) bool { return e.IsStructure() && e.User == user },
+	engine.FindHostileStructures: func(e *engine.Entity, user string) bool { return e.IsStructure() && e.User != "" && e.User != user },
+	engine.FindConstructionSites: func(e *engine.Entity, user string) bool { return e.Type == engine.TypeConstructionSite },
+	engine.FindMyConstructionSites: func(e *engine.Entity, user string) bool {
+		return e.Type == engine.TypeConstructionSite && e.User == user
+	},
+	engine.FindHostileConstructionSites: func(e *engine.Entity, user string) bool {
+		return e.Type == engine.TypeConstructionSite && e.User != user
+	},
+	engine.FindMySpawns:      func(e *engine.Entity, user string) bool { return e.Type == engine.StructureSpawn && e.User == user },
+	engine.FindHostileSpawns: func(e *engine.Entity, user string) bool { return e.Type == engine.StructureSpawn && e.User != user },
+	engine.FindMinerals:      func(e *engine.Entity, user string) bool { return e.Type == engine.TypeMineral },
+	engine.FindTombstones:    func(e *engine.Entity, user string) bool { return e.Type == engine.TypeTombstone },
+}
+
+func (vm *BotVM) ownedEntitiesLocked(world *engine.World, visibleRooms []string) []entitySnap {
+	var ownedEntities []entitySnap
+	for _, rName := range visibleRooms {
+		r := world.Rooms[rName]
+		ids := make([]string, 0, len(r.Entities))
+		for id := range r.Entities {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			e := r.Entities[id]
+			if e.User == vm.UserID {
+				ownedEntities = append(ownedEntities, entitySnap{
+					id:       e.ID,
+					roomName: rName,
+					typ:      e.Type,
+					name:     e.Name,
+					user:     e.User,
+					isStruct: e.IsStructure(),
+				})
+			}
+		}
+	}
+	return ownedEntities
+}
+
+func (vm *BotVM) bindOwnedEntities(ownedEntities []entitySnap, creepsTbl, spawnsTbl, structsTbl, sitesTbl *rt.Table) {
+	for _, es := range ownedEntities {
+		obj := vm.wrapEntityByID(es.id)
+		if obj == nil {
+			continue
+		}
+		objVal := rt.TableValue(obj)
+		switch {
+		case es.typ == engine.TypeCreep:
+			if es.name != "" {
+				tblSet(creepsTbl, es.name, objVal)
+			}
+		case es.typ == engine.StructureSpawn:
+			if es.name != "" {
+				tblSet(spawnsTbl, es.name, objVal)
+			}
+			tblSet(structsTbl, es.id, objVal)
+		case es.typ == engine.TypeConstructionSite:
+			tblSet(sitesTbl, es.id, objVal)
+		case es.isStruct:
+			tblSet(structsTbl, es.id, objVal)
+		}
+	}
+}
+
+func (vm *BotVM) findRoomExits(roomName string, findConst int, resTbl *rt.Table) *rt.Table {
+	vm.world.RLock()
+	room := vm.world.Rooms[roomName]
+	var coords [][2]int
+	if room != nil {
+		addEdge := func(edge int) { coords = appendRoomEdge(coords, room, edge) }
+
+		if findConst == engine.FindExit {
+			addEdge(engine.FindExitTop)
+			addEdge(engine.FindExitRight)
+			addEdge(engine.FindExitBottom)
+			addEdge(engine.FindExitLeft)
+		} else {
+			addEdge(findConst)
+		}
+	}
+	vm.world.RUnlock()
+	for i, coord := range coords {
+		tblSetInt(resTbl, i+1, rt.TableValue(vm.newRoomPosition(coord[0], coord[1], roomName)))
+	}
+	return resTbl
+}
+
+func (vm *BotVM) matchingRoomIDs(roomName string, findConst int) []string {
+	query := roomQueries[findConst]
+	vm.world.RLock()
+	room := vm.world.Rooms[roomName]
+	var ids []string
+	if room != nil {
+		for _, e := range room.Entities {
+			if query != nil && query(e, vm.UserID) {
+				ids = append(ids, e.ID)
+			}
+		}
+	}
+	vm.world.RUnlock()
+	return ids
+}
+
+func checkMoveActor(actor *engine.Entity, room *engine.Room, tr, user string) int {
+	if actor == nil || room == nil || (tr != "" && strings.ToUpper(strings.TrimSpace(tr)) != room.Name) {
+		return engine.ErrNoPath
+	}
+
+	if actor.User != user {
+		return engine.ErrNotOwner
+	}
+	if actor.Spawning {
+		return engine.ErrBusy
+	}
+	if actor.CountActiveParts(engine.PartMove) == 0 {
+		return engine.ErrNoBodyPart
+	}
+	if actor.Fatigue > 0 {
+		return engine.ErrTired
+	}
+	return engine.OK
+}
+
+func isExitQuery(kind int) bool {
+	switch kind {
+	case engine.FindExitTop, engine.FindExitRight, engine.FindExitBottom, engine.FindExitLeft, engine.FindExit:
+		return true
+	}
+	return false
+}
+
+func appendRoomEdge(coords [][2]int, room *engine.Room, edge int) [][2]int {
+	for i := 0; i < engine.RoomSize; i++ {
+		var x, y int
+		switch edge {
+		case engine.FindExitTop:
+			x = i
+		case engine.FindExitRight:
+			x, y = engine.RoomSize-1, i
+		case engine.FindExitBottom:
+			x, y = i, engine.RoomSize-1
+		case engine.FindExitLeft:
+			y = i
+		}
+		if room.TerrainAt(x, y) != engine.TerrainMaskWall {
+			coords = append(coords, [2]int{x, y})
+		}
+	}
+	return coords
+}
+
+func (vm *BotVM) bindEntityFields(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	switch e.Type {
+	case engine.TypeCreep:
+		vm.bindCreep(t, e, gameTime, resOwnerName)
+
+	case engine.StructureSpawn:
+		vm.bindSpawn(t, e, gameTime, resOwnerName)
+
+	case engine.StructureTower:
+		vm.bindTower(t, e, gameTime, resOwnerName)
+
+	case engine.StructureLink:
+		vm.bindLink(t, e, gameTime, resOwnerName)
+
+	case engine.StructureController:
+		vm.bindController(t, e, gameTime, resOwnerName)
+
+	case engine.TypeSource:
+		vm.bindSource(t, e, gameTime, resOwnerName)
+
+	case engine.TypeMineral:
+		vm.bindMineral(t, e, gameTime, resOwnerName)
+
+	case engine.TypeConstructionSite:
+		vm.bindConstructionSite(t, e, gameTime, resOwnerName)
+
+	case engine.TypeResource:
+		vm.bindResource(t, e, gameTime, resOwnerName)
+
+	case engine.TypeTombstone:
+		vm.bindTombstone(t, e, gameTime, resOwnerName)
+	}
+}
+
+func (vm *BotVM) bindCreep(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "fatigue", rt.IntValue(int64(e.Fatigue)))
+	tblSet(t, "spawning", rt.BoolValue(e.Spawning))
+	if e.AgeTime > 0 {
+		ttl := e.AgeTime - gameTime
+		if ttl < 0 {
+			ttl = 0
+		}
+		tblSet(t, "ticksToLive", rt.IntValue(ttl))
+	}
+	bodyTbl := rt.NewTable()
+	for i, bp := range e.Body {
+		bt := rt.NewTable()
+		tblSet(bt, "type", rt.StringValue(bp.Type))
+		tblSet(bt, "hits", rt.IntValue(int64(bp.Hits)))
+		if bp.Boost != "" {
+			tblSet(bt, "boost", rt.StringValue(bp.Boost))
+		}
+		tblSetInt(bodyTbl, i+1, rt.TableValue(bt))
+	}
+	tblSet(t, "body", rt.TableValue(bodyTbl))
+	if e.User == vm.UserID && e.Name != "" {
+		tblSet(t, "memory", rt.TableValue(vm.getOrCreateCreepMemory(e.Name)))
+	}
+	t.SetMetatable(vm.creepMT)
+}
+
+func (vm *BotVM) bindSpawn(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	if e.SpawningInfo != nil {
+		spTbl := rt.NewTable()
+		tblSet(spTbl, "name", rt.StringValue(e.SpawningInfo.Name))
+		tblSet(spTbl, "needTime", rt.IntValue(int64(e.SpawningInfo.NeedTime)))
+		rem := e.SpawningInfo.SpawnTime - gameTime
+		if rem < 0 {
+			rem = 0
+		}
+		tblSet(spTbl, "remainingTime", rt.IntValue(rem))
+		tblSet(t, "spawning", rt.TableValue(spTbl))
+	} else {
+		tblSet(t, "spawning", rt.NilValue)
+	}
+	t.SetMetatable(vm.spawnMT)
+}
+
+func (vm *BotVM) bindTower(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	t.SetMetatable(vm.towerMT)
+}
+
+func (vm *BotVM) bindLink(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
+	t.SetMetatable(vm.linkMT)
+}
+
+func (vm *BotVM) bindController(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "level", rt.IntValue(int64(e.Level)))
+	tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
+	tblSet(t, "progressTotal", rt.IntValue(int64(e.ProgressTotal)))
+	tblSet(t, "safeModeAvailable", rt.IntValue(int64(e.SafeModeAvailable)))
+	if e.SafeMode > gameTime {
+		tblSet(t, "safeMode", rt.IntValue(e.SafeMode-gameTime))
+	}
+	if e.SafeModeCooldown > gameTime {
+		tblSet(t, "safeModeCooldown", rt.IntValue(e.SafeModeCooldown-gameTime))
+	}
+	if e.ReservationUser != "" && e.ReservationEndTime > gameTime {
+		resTbl := rt.NewTableWithCapacity(0, 2)
+		tblSet(resTbl, "username", rt.StringValue(resOwnerName))
+		tblSet(resTbl, "ticksToEnd", rt.IntValue(e.ReservationEndTime-gameTime))
+		tblSet(t, "reservation", rt.TableValue(resTbl))
+	}
+	if e.UpgradeBlocked > gameTime {
+		tblSet(t, "upgradeBlocked", rt.IntValue(e.UpgradeBlocked-gameTime))
+	}
+	if e.DowngradeTime > 0 {
+		rem := e.DowngradeTime - gameTime
+		if rem < 0 {
+			rem = 0
+		}
+		tblSet(t, "ticksToDowngrade", rt.IntValue(rem))
+	}
+	ctrlID := e.ID
+	tblSet(t, "activateSafeMode", rt.FunctionValue(vm.newGoFunc("Controller.activateSafeMode", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+		if vm.world == nil {
+			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+		}
+		code := vm.world.QueueIntent(vm.UserID, engine.Intent{
+			Type:    engine.IntentActivateSafeMode,
+			ActorID: ctrlID,
+		})
+		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
+	}, 1, false)))
+}
+
+func (vm *BotVM) bindSource(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "energy", rt.IntValue(int64(e.Energy)))
+	tblSet(t, "energyCapacity", rt.IntValue(int64(e.EnergyCapacity)))
+	if e.NextRegenerationTime > 0 {
+		rem := e.NextRegenerationTime - gameTime
+		if rem < 0 {
+			rem = 0
+		}
+		tblSet(t, "ticksToRegeneration", rt.IntValue(rem))
+	}
+}
+
+func (vm *BotVM) bindMineral(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "mineralType", rt.StringValue(e.MineralType))
+	tblSet(t, "mineralAmount", rt.IntValue(int64(e.MineralAmount)))
+}
+
+func (vm *BotVM) bindConstructionSite(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "structureType", rt.StringValue(e.StructureType))
+	tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
+	tblSet(t, "progressTotal", rt.IntValue(int64(e.ProgressTotal)))
+}
+
+func (vm *BotVM) bindResource(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "resourceType", rt.StringValue(e.ResourceType))
+	tblSet(t, "amount", rt.IntValue(int64(e.Amount)))
+}
+
+func (vm *BotVM) bindTombstone(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
+	tblSet(t, "creepId", rt.StringValue(e.CreepID))
+	tblSet(t, "deathTime", rt.IntValue(e.DeathTime))
+	if e.DecayTime > 0 {
+		rem := e.DecayTime - gameTime
+		if rem < 0 {
+			rem = 0
+		}
+		tblSet(t, "ticksToDecay", rt.IntValue(rem))
+	}
 }

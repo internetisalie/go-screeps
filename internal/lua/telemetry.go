@@ -81,39 +81,9 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 	// Pull creep role map directly from Memory.creeps without deep-exporting Memory.
 	creepRoles := make(map[string]string)
 	if memTbl != nil {
-		if mc, ok := tblGet(memTbl, "creeps").TryTable(); ok {
-			scanned := 0
-			for k, v, nextOk := mc.Next(rt.NilValue); nextOk && !k.IsNil() && scanned < maxTelemetryScan; k, v, nextOk = mc.Next(k) {
-				scanned++
-				cname, okName := k.TryString()
-				if !okName {
-					continue
-				}
-				if cm, okCM := v.TryTable(); okCM {
-					if role, okRole := tblGet(cm, "role").TryString(); okRole && role != "" {
-						creepRoles[cname] = role
-					}
-				}
-			}
-		}
+		collectCreepRoles(memTbl, creepRoles)
 
-		// Pull global raid / scout fields (used by Raider bot).
-		if rtStr, ok := tblGet(memTbl, "raidTarget").TryString(); ok {
-			sum.RaidTarget = rtStr
-		}
-		if raVal := tblGet(memTbl, "raidActive"); raVal.Type() == rt.BoolType {
-			sum.RaidActive = raVal.AsBool()
-		}
-		if sr, ok := tblGet(memTbl, "scoutedRooms").TryTable(); ok {
-			scanned := 0
-			for k, _, nextOk := sr.Next(rt.NilValue); nextOk && !k.IsNil() && scanned < maxTelemetryScan; k, _, nextOk = sr.Next(k) {
-				scanned++
-				if rName, okStr := k.TryString(); okStr {
-					sum.ScoutedRooms = append(sum.ScoutedRooms, rName)
-				}
-			}
-			sort.Strings(sum.ScoutedRooms)
-		}
+		sum.readRaidIntel(memTbl)
 	}
 
 	// Scan world entities owned by this bot.
@@ -122,45 +92,8 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 	bestRCL := -1
 	var spawningLabel string
 	for rName, room := range world.Rooms {
-		roomHasSpawn := false
-		roomRCL := -1
-		roomAvail := 0
-		roomCap := 0
-		roomHostiles := 0
-		for _, e := range room.Entities {
-			if e.Type == engine.TypeCreep && e.User != "" && e.User != vm.UserID {
-				roomHostiles++
-			}
-			if e.User != vm.UserID {
-				continue
-			}
-			switch e.Type {
-			case engine.TypeCreep:
-				sum.CreepCount++
-				role := creepRoles[e.Name]
-				if role == "" {
-					role = "creep"
-				}
-				sum.RoleCounts[role]++
-			case engine.StructureSpawn:
-				roomHasSpawn = true
-				roomAvail += e.UsedCapacity(engine.ResourceEnergy)
-				roomCap += e.Capacity(engine.ResourceEnergy)
-				if e.SpawningInfo != nil && e.SpawningInfo.Name != "" {
-					role := creepRoles[e.SpawningInfo.Name]
-					if role != "" {
-						spawningLabel = "spawning " + role
-					} else {
-						spawningLabel = "spawning " + e.SpawningInfo.Name
-					}
-				}
-			case engine.StructureExtension:
-				roomAvail += e.UsedCapacity(engine.ResourceEnergy)
-				roomCap += e.Capacity(engine.ResourceEnergy)
-			case engine.StructureController:
-				roomRCL = e.Level
-			}
-		}
+		roomHasSpawn, roomRCL, roomAvail, roomCap, roomHostiles := sum.scanRoom(room, vm.UserID, creepRoles, &spawningLabel)
+
 		if roomHasSpawn || roomRCL > bestRCL {
 			if bestRoom == "" || roomHasSpawn || roomRCL > bestRCL {
 				bestRoom = rName
@@ -179,39 +112,8 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 	}
 
 	// Pull room-specific memory (nextSpawn, desiredRoles, threat, plan summary).
-	if memTbl != nil && bestRoom != "" {
-		if mRooms, ok := tblGet(memTbl, "rooms").TryTable(); ok {
-			if rm, ok := tblGet(mRooms, bestRoom).TryTable(); ok {
-				sum.WaveLaunches, _ = asInt(tblGet(rm, "waveLaunches"))
-				sum.HarvesterShortfalls, _ = asInt(tblGet(rm, "harvesterShortfalls"))
-				if ns, ok := tblGet(rm, "nextSpawn").TryString(); ok && ns != "" {
-					sum.NextSpawn = ns
-				}
-				if dr, ok := tblGet(rm, "desiredRoles").TryTable(); ok {
-					scanned := 0
-					for k, v, nextOk := dr.Next(rt.NilValue); nextOk && !k.IsNil() && scanned < maxTelemetryScan; k, v, nextOk = dr.Next(k) {
-						scanned++
-						role, okRole := k.TryString()
-						if !okRole {
-							continue
-						}
-						if iv, okInt := asInt(v); okInt {
-							sum.DesiredRoles[role] = iv
-						}
-					}
-				}
-				if th, ok := tblGet(rm, "threat").TryTable(); ok {
-					if lv, okInt := asInt(tblGet(th, "level")); okInt {
-						sum.ThreatLevel = lv
-					}
-				}
-				if rr, ok := tblGet(rm, "remoteRoom").TryString(); ok && rr != "" {
-					sum.RemoteRoom = rr
-				}
-				sum.PlanSummary = summarizeRoomPlanTable(rm)
-			}
-		}
-	}
+	sum.readRoomMemory(memTbl, bestRoom)
+
 	if sum.NextSpawn == "" && spawningLabel != "" {
 		sum.NextSpawn = spawningLabel
 	}
@@ -263,4 +165,126 @@ func summarizeRoomPlanTable(rm *rt.Table) string {
 		parts = append(parts, "storage")
 	}
 	return strings.Join(parts, " • ")
+}
+
+func collectCreepRoles(memTbl *rt.Table, creepRoles map[string]string) {
+	if mc, ok := tblGet(memTbl, "creeps").TryTable(); ok {
+		scanned := 0
+		for k, v, nextOk := mc.Next(rt.NilValue); nextOk && !k.IsNil() && scanned < maxTelemetryScan; k, v, nextOk = mc.Next(k) {
+			scanned++
+			cname, okName := k.TryString()
+			if !okName {
+				continue
+			}
+			if cm, okCM := v.TryTable(); okCM {
+				if role, okRole := tblGet(cm, "role").TryString(); okRole && role != "" {
+					creepRoles[cname] = role
+				}
+			}
+		}
+	}
+}
+
+func (sum *BotSummary) readRaidIntel(memTbl *rt.Table) {
+	// Pull global raid / scout fields (used by Raider bot).
+	if rtStr, ok := tblGet(memTbl, "raidTarget").TryString(); ok {
+		sum.RaidTarget = rtStr
+	}
+	if raVal := tblGet(memTbl, "raidActive"); raVal.Type() == rt.BoolType {
+		sum.RaidActive = raVal.AsBool()
+	}
+	if sr, ok := tblGet(memTbl, "scoutedRooms").TryTable(); ok {
+		scanned := 0
+		for k, _, nextOk := sr.Next(rt.NilValue); nextOk && !k.IsNil() && scanned < maxTelemetryScan; k, _, nextOk = sr.Next(k) {
+			scanned++
+			if rName, okStr := k.TryString(); okStr {
+				sum.ScoutedRooms = append(sum.ScoutedRooms, rName)
+			}
+		}
+		sort.Strings(sum.ScoutedRooms)
+	}
+}
+
+func (sum *BotSummary) readDesiredRoles(rm *rt.Table) {
+	if dr, ok := tblGet(rm, "desiredRoles").TryTable(); ok {
+		scanned := 0
+		for k, v, nextOk := dr.Next(rt.NilValue); nextOk && !k.IsNil() && scanned < maxTelemetryScan; k, v, nextOk = dr.Next(k) {
+			scanned++
+			role, okRole := k.TryString()
+			if !okRole {
+				continue
+			}
+			if iv, okInt := asInt(v); okInt {
+				sum.DesiredRoles[role] = iv
+			}
+		}
+	}
+}
+
+func (sum *BotSummary) readRoomMemory(memTbl *rt.Table, bestRoom string) {
+	if memTbl != nil && bestRoom != "" {
+		if mRooms, ok := tblGet(memTbl, "rooms").TryTable(); ok {
+			if rm, ok := tblGet(mRooms, bestRoom).TryTable(); ok {
+				sum.WaveLaunches, _ = asInt(tblGet(rm, "waveLaunches"))
+				sum.HarvesterShortfalls, _ = asInt(tblGet(rm, "harvesterShortfalls"))
+				if ns, ok := tblGet(rm, "nextSpawn").TryString(); ok && ns != "" {
+					sum.NextSpawn = ns
+				}
+				sum.readDesiredRoles(rm)
+
+				if th, ok := tblGet(rm, "threat").TryTable(); ok {
+					if lv, okInt := asInt(tblGet(th, "level")); okInt {
+						sum.ThreatLevel = lv
+					}
+				}
+				if rr, ok := tblGet(rm, "remoteRoom").TryString(); ok && rr != "" {
+					sum.RemoteRoom = rr
+				}
+				sum.PlanSummary = summarizeRoomPlanTable(rm)
+			}
+		}
+	}
+}
+
+func (sum *BotSummary) scanRoom(room *engine.Room, userID string, creepRoles map[string]string, spawningLabel *string) (bool, int, int, int, int) {
+	roomHasSpawn := false
+	roomRCL := -1
+	roomAvail := 0
+	roomCap := 0
+	roomHostiles := 0
+	for _, e := range room.Entities {
+		if e.Type == engine.TypeCreep && e.User != "" && e.User != userID {
+			roomHostiles++
+		}
+		if e.User != userID {
+			continue
+		}
+		switch e.Type {
+		case engine.TypeCreep:
+			sum.CreepCount++
+			role := creepRoles[e.Name]
+			if role == "" {
+				role = "creep"
+			}
+			sum.RoleCounts[role]++
+		case engine.StructureSpawn:
+			roomHasSpawn = true
+			roomAvail += e.UsedCapacity(engine.ResourceEnergy)
+			roomCap += e.Capacity(engine.ResourceEnergy)
+			if e.SpawningInfo != nil && e.SpawningInfo.Name != "" {
+				role := creepRoles[e.SpawningInfo.Name]
+				if role != "" {
+					*spawningLabel = "spawning " + role
+				} else {
+					*spawningLabel = "spawning " + e.SpawningInfo.Name
+				}
+			}
+		case engine.StructureExtension:
+			roomAvail += e.UsedCapacity(engine.ResourceEnergy)
+			roomCap += e.Capacity(engine.ResourceEnergy)
+		case engine.StructureController:
+			roomRCL = e.Level
+		}
+	}
+	return roomHasSpawn, roomRCL, roomAvail, roomCap, roomHostiles
 }

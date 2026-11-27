@@ -148,6 +148,10 @@ return {
 	}
 
 	// Step additional ticks on the restored runner and ensure zero Lua errors and proper continuation.
+	checkRestoredBotAdvances(t, restoredWorld, restoredRunner, restoredVM)
+}
+
+func checkRestoredBotAdvances(t *testing.T, restoredWorld *engine.World, restoredRunner *LocalRunner, restoredVM *BotVM) {
 	startTick := restoredWorld.GameTime
 	for i := 0; i < 10; i++ {
 		restoredRunner.StepTick()

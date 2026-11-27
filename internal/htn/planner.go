@@ -67,13 +67,9 @@ func Plan(ctx context.Context, goal *Task, facts Facts, charge func(uint64), sta
 				return nil, nil
 			}
 		}
-		next := maps.Clone(s)
-		for k, v := range task.Delta {
-			old := next[k]
-			if (v > 0 && old > math.MaxInt64-v) || (v < 0 && old < math.MinInt64-v) {
-				return nil, errors.New("HTN fact overflow")
-			}
-			next[k] = old + v
+		next, err := applyEffects(s, task.Delta)
+		if err != nil {
+			return nil, err
 		}
 		return walk(next, rest, append(steps, task), depth+1)
 	}
@@ -82,4 +78,16 @@ func Plan(ctx context.Context, goal *Task, facts Facts, charge func(uint64), sta
 		return nil, nil
 	}
 	return plan, err
+}
+
+func applyEffects(s, delta Facts) (Facts, error) {
+	next := maps.Clone(s)
+	for k, v := range delta {
+		old := next[k]
+		if (v > 0 && old > math.MaxInt64-v) || (v < 0 && old < math.MinInt64-v) {
+			return nil, errors.New("HTN fact overflow")
+		}
+		next[k] = old + v
+	}
+	return next, nil
 }

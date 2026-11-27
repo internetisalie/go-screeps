@@ -12,6 +12,7 @@ import (
 
 	"go-screeps/bots"
 	"go-screeps/internal/engine"
+	"go-screeps/internal/screeps"
 )
 
 func TestConstantsAndAPI(t *testing.T) {
@@ -484,6 +485,10 @@ func TestStarterBotSoak600Ticks(t *testing.T) {
 	// Inspect final room state.
 	room := w.GetRoom("W9N7")
 	w.RLock()
+	checkSoakEconomy(t, room, w, maxCreeps, harvested, sitesSeen, visualsSeen, vm)
+}
+
+func checkSoakEconomy(t *testing.T, room *engine.Room, w *engine.World, maxCreeps int, harvested bool, sitesSeen int, visualsSeen int, vm *BotVM) {
 	ctrl := room.FindController()
 	ctrlLevel := 0
 	ctrlProgress := 0
@@ -572,6 +577,10 @@ func TestMigrateDBJSONW9N7(t *testing.T) {
 	}
 
 	hasSpawn1 := false
+	checkMigratedRoomObjects(t, snap, ownerID, hasSpawn1, startTime, ownerName)
+}
+
+func checkMigratedRoomObjects(t *testing.T, snap screeps.RoomSnapshot, ownerID string, hasSpawn1 bool, startTime int64, ownerName string) {
 	extensions := 0
 	creeps := 0
 	for _, obj := range snap.Objects {

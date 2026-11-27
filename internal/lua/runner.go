@@ -303,25 +303,13 @@ func (r *LocalRunner) Start(ctx context.Context, tickPeriod time.Duration, onUpd
 				default:
 				}
 				if r.Paused() {
-					timer := time.NewTimer(25 * time.Millisecond)
-					select {
-					case <-loopCtx.Done():
-						timer.Stop()
+					if !r.waitPaused(loopCtx, &period, ticker) {
 						return
-					case newPeriod := <-r.periodCh:
-						timer.Stop()
-						if newPeriod > 0 {
-							period = newPeriod
-							ticker.Reset(period)
-						}
-					case <-timer.C:
 					}
 					continue
 				}
-				r.StepTick()
-				if onUpdate != nil {
-					onUpdate()
-				}
+
+				r.stepAndNotify(onUpdate)
 				continue
 			}
 
@@ -337,10 +325,7 @@ func (r *LocalRunner) Start(ctx context.Context, tickPeriod time.Duration, onUpd
 				if r.Paused() {
 					continue
 				}
-				r.StepTick()
-				if onUpdate != nil {
-					onUpdate()
-				}
+				r.stepAndNotify(onUpdate)
 			}
 		}
 	}()
@@ -525,4 +510,27 @@ func (r *LocalRunner) Close() {
 		vm.Close()
 	}
 	r.bots = nil
+}
+
+func (r *LocalRunner) waitPaused(ctx context.Context, period *time.Duration, ticker *time.Ticker) bool {
+	timer := time.NewTimer(25 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case next := <-r.periodCh:
+		if next > 0 {
+			*period = next
+			ticker.Reset(next)
+		}
+	case <-timer.C:
+	}
+	return true
+}
+
+func (r *LocalRunner) stepAndNotify(onUpdate func()) {
+	r.StepTick()
+	if onUpdate != nil {
+		onUpdate()
+	}
 }

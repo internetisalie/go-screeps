@@ -163,10 +163,7 @@ func (vm *BotVM) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.TableValue(vm.screepsMod)), nil
 	}
 
-	var loaded *rt.Table
-	if pkg, ok := vm.R.GlobalEnv().Get(rt.StringValue("package")).TryTable(); ok {
-		loaded, _ = pkg.Get(rt.StringValue("loaded")).TryTable()
-	}
+	loaded := loadedModuleTable(vm)
 
 	// Return cached module if already loaded.
 	if loaded != nil {
@@ -211,6 +208,14 @@ func (vm *BotVM) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	vm.loadedModules[modName] = true
 	return c.PushingNext1(t.Runtime, res), nil
+}
+
+func loadedModuleTable(vm *BotVM) *rt.Table {
+	var loaded *rt.Table
+	if pkg, ok := vm.R.GlobalEnv().Get(rt.StringValue("package")).TryTable(); ok {
+		loaded, _ = pkg.Get(rt.StringValue("loaded")).TryTable()
+	}
+	return loaded
 }
 
 // sanitizeModulePath converts a Lua module name (e.g. "roles" or "lib.utils") into a safe

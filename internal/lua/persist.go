@@ -83,54 +83,9 @@ func luaTableToGo(tbl *rt.Table, visited map[*rt.Table]bool, depth int, nodes *i
 	visited[tbl] = true
 	defer delete(visited, tbl)
 
-	type kv struct {
-		key rt.Value
-		val any
-	}
-	var entries []kv
-	allIntKeys := true
-	maxIdx := 0
+	entries, allIntKeys, maxIdx := readPersistEntries(tbl, visited, depth, nodes)
 
-	for k, v, ok := tbl.Next(rt.NilValue); ok && !k.IsNil(); k, v, ok = tbl.Next(k) {
-		if *nodes >= maxPersistNodes {
-			break
-		}
-		gv, valid := luaValueToGo(v, visited, depth, nodes)
-		if !valid {
-			continue
-		}
-		switch k.Type() {
-		case rt.IntType:
-			n := k.AsInt()
-			if n >= 1 && n <= math.MaxInt32 {
-				idx := int(n)
-				if idx > maxIdx {
-					maxIdx = idx
-				}
-			} else {
-				allIntKeys = false
-			}
-		case rt.FloatType:
-			f := k.AsFloat()
-			if f >= 1 && f == math.Trunc(f) && f <= float64(math.MaxInt32) {
-				idx := int(f)
-				if idx > maxIdx {
-					maxIdx = idx
-				}
-			} else {
-				allIntKeys = false
-			}
-		default:
-			allIntKeys = false
-		}
-		entries = append(entries, kv{key: k, val: gv})
-	}
-
-	if len(entries) == 0 {
-		return map[string]any{}
-	}
-
-	if allIntKeys && maxIdx == len(entries) {
+	if len(entries) > 0 && allIntKeys && maxIdx == len(entries) {
 		arr := make([]any, len(entries))
 		valid := true
 		seen := make([]bool, len(entries))
@@ -244,13 +199,8 @@ func goValueToLua(v any) rt.Value {
 	case uint64:
 		return rt.IntValue(int64(val))
 	case json.Number:
-		if i, err := val.Int64(); err == nil {
-			return rt.IntValue(i)
-		}
-		if f, err := val.Float64(); err == nil {
-			return floatToLuaValue(f)
-		}
-		return rt.StringValue(val.String())
+		return jsonNumberToLua(val)
+
 	case []any:
 		tbl := rt.NewTable()
 		for i, item := range val {
@@ -438,4 +388,55 @@ func (r *LocalRunner) ApplyBotMemory(username string, mem map[string]any) {
 			return
 		}
 	}
+}
+
+func readPersistEntries(tbl *rt.Table, visited map[*rt.Table]bool, depth int, nodes *int) ([]persistEntry, bool, int) {
+	var entries []persistEntry
+	allIntKeys := true
+	maxIdx := 0
+
+	for k, v, ok := tbl.Next(rt.NilValue); ok && !k.IsNil(); k, v, ok = tbl.Next(k) {
+		if *nodes >= maxPersistNodes {
+			break
+		}
+		gv, valid := luaValueToGo(v, visited, depth, nodes)
+		if !valid {
+			continue
+		}
+		if i, ok := persistArrayIndex(k); ok {
+			maxIdx = max(maxIdx, i)
+		} else {
+			allIntKeys = false
+		}
+
+		entries = append(entries, persistEntry{key: k, val: gv})
+	}
+	return entries, allIntKeys, maxIdx
+}
+
+func jsonNumberToLua(val json.Number) rt.Value {
+	if i, err := val.Int64(); err == nil {
+		return rt.IntValue(i)
+	}
+	if f, err := val.Float64(); err == nil {
+		return floatToLuaValue(f)
+	}
+	return rt.StringValue(val.String())
+}
+
+type persistEntry struct {
+	key rt.Value
+	val any
+}
+
+func persistArrayIndex(k rt.Value) (int, bool) {
+	switch k.Type() {
+	case rt.IntType:
+		n := k.AsInt()
+		return int(n), n >= 1 && n <= math.MaxInt32
+	case rt.FloatType:
+		f := k.AsFloat()
+		return int(f), f >= 1 && f == math.Trunc(f) && f <= math.MaxInt32
+	}
+	return 0, false
 }

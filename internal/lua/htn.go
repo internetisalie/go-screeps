@@ -68,48 +68,49 @@ func (vm *BotVM) htnModule() *rt.Table {
 		}
 		return c.PushingNext1(t.Runtime, t.NewUserDataValue(&htn.Task{Name: name, Minimum: pre, Delta: delta, Args: args}, nil)), nil
 	}
-	compound := func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-		name, err := c.StringArg(0)
-		if err != nil || len(name) > 64 {
-			return nil, errors.New("expected HTN compound name (<=64 bytes)")
-		}
-		methods := c.Etc()
-		if len(methods) == 0 || len(methods) > 32 {
-			return nil, errors.New("expected 1..32 HTN methods")
-		}
-		t.RequireMem(uint64(128 + 32*len(methods)))
-		task := &htn.Task{Name: name, Methods: make([][]*htn.Task, len(methods))}
-		for i, m := range methods {
-			tbl, ok := m.TryTable()
-			if !ok {
-				return nil, errors.New("expected method task array")
-			}
-			n := tbl.Len()
-			if n > 32 {
-				return nil, errors.New("method exceeds 32 tasks")
-			}
-			t.RequireCPU(uint64(8 + n*4))
-			t.RequireMem(uint64(n * 8))
-			for j := int64(1); j <= n; j++ {
-				sub, err := taskArg(tbl.Get(rt.IntValue(j)))
-				if err != nil {
-					return nil, err
-				}
-				task.Methods[i] = append(task.Methods[i], sub)
-			}
-		}
-		return c.PushingNext1(t.Runtime, t.NewUserDataValue(task, nil)), nil
-	}
 	for _, f := range []struct {
 		name string
 		fn   rt.GoFunctionFunc
 		args int
 		etc  bool
-	}{{"primitive", primitive, 4, false}, {"compound", compound, 1, true}, {"plan", vm.luaPlan, 2, false}} {
+	}{{"primitive", primitive, 4, false}, {"compound", compoundTaskConstructor, 1, true}, {"plan", vm.luaPlan, 2, false}} {
 		mod.Set(rt.StringValue(f.name), rt.FunctionValue(vm.newGoFunc(f.name, f.fn, f.args, f.etc)))
 	}
 	vm.htnMod = mod
 	return mod
+}
+
+func compoundTaskConstructor(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	name, err := c.StringArg(0)
+	if err != nil || len(name) > 64 {
+		return nil, errors.New("expected HTN compound name (<=64 bytes)")
+	}
+	methods := c.Etc()
+	if len(methods) == 0 || len(methods) > 32 {
+		return nil, errors.New("expected 1..32 HTN methods")
+	}
+	t.RequireMem(uint64(128 + 32*len(methods)))
+	task := &htn.Task{Name: name, Methods: make([][]*htn.Task, len(methods))}
+	for i, m := range methods {
+		tbl, ok := m.TryTable()
+		if !ok {
+			return nil, errors.New("expected method task array")
+		}
+		n := tbl.Len()
+		if n > 32 {
+			return nil, errors.New("method exceeds 32 tasks")
+		}
+		t.RequireCPU(uint64(8 + n*4))
+		t.RequireMem(uint64(n * 8))
+		for j := int64(1); j <= n; j++ {
+			sub, err := taskArg(tbl.Get(rt.IntValue(j)))
+			if err != nil {
+				return nil, err
+			}
+			task.Methods[i] = append(task.Methods[i], sub)
+		}
+	}
+	return c.PushingNext1(t.Runtime, t.NewUserDataValue(task, nil)), nil
 }
 
 func (vm *BotVM) luaPlan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
