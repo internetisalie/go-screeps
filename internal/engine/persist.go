@@ -311,44 +311,9 @@ func parseIDNumericSuffix(id string) uint64 {
 func (w *World) ImportState(st WorldState) error {
 	var maxID uint64
 	newRooms := make(map[string]*Room, len(st.Rooms))
-	for _, rs := range st.Rooms {
-		roomName := strings.ToUpper(strings.TrimSpace(rs.Name))
-		if roomName == "" {
-			return fmt.Errorf("import state: room with empty name")
-		}
-		if len(rs.Terrain) != 0 && len(rs.Terrain) != RoomSize*RoomSize {
-			return fmt.Errorf("import state: room %q terrain length %d, want %d", roomName, len(rs.Terrain), RoomSize*RoomSize)
-		}
-
-		room := &Room{
-			Name:     roomName,
-			Entities: make(map[string]*Entity, len(rs.Entities)),
-		}
-		for i := 0; i < len(rs.Terrain) && i < RoomSize*RoomSize; i++ {
-			switch rs.Terrain[i] {
-			case '1', '3':
-				room.Terrain[i] = TerrainMaskWall
-			case '2':
-				room.Terrain[i] = TerrainMaskSwamp
-			default:
-				room.Terrain[i] = TerrainMaskPlain
-			}
-		}
-		for _, es := range rs.Entities {
-			if es.ID == "" {
-				continue
-			}
-			if !InBounds(es.X, es.Y) {
-				return fmt.Errorf("import state: entity %q in room %q has out-of-bounds coords (%d,%d)", es.ID, roomName, es.X, es.Y)
-			}
-			e := stateToEntity(es)
-			e.Room = roomName
-			room.Entities[e.ID] = e
-			if n := parseIDNumericSuffix(e.ID); n > maxID {
-				maxID = n
-			}
-		}
-		newRooms[roomName] = room
+	maxID, err := restoreRooms(st, maxID, newRooms)
+	if err != nil {
+		return err
 	}
 
 	users := cloneStringMap(st.Users)
@@ -393,4 +358,47 @@ func (w *World) ImportState(st WorldState) error {
 	w.events = nil
 
 	return nil
+}
+
+func restoreRooms(st WorldState, maxID uint64, newRooms map[string]*Room) (uint64, error) {
+	for _, rs := range st.Rooms {
+		roomName := strings.ToUpper(strings.TrimSpace(rs.Name))
+		if roomName == "" {
+			return 0, fmt.Errorf("import state: room with empty name")
+		}
+		if len(rs.Terrain) != 0 && len(rs.Terrain) != RoomSize*RoomSize {
+			return 0, fmt.Errorf("import state: room %q terrain length %d, want %d", roomName, len(rs.Terrain), RoomSize*RoomSize)
+		}
+
+		room := &Room{
+			Name:     roomName,
+			Entities: make(map[string]*Entity, len(rs.Entities)),
+		}
+		for i := 0; i < len(rs.Terrain) && i < RoomSize*RoomSize; i++ {
+			switch rs.Terrain[i] {
+			case '1', '3':
+				room.Terrain[i] = TerrainMaskWall
+			case '2':
+				room.Terrain[i] = TerrainMaskSwamp
+			default:
+				room.Terrain[i] = TerrainMaskPlain
+			}
+		}
+		for _, es := range rs.Entities {
+			if es.ID == "" {
+				continue
+			}
+			if !InBounds(es.X, es.Y) {
+				return 0, fmt.Errorf("import state: entity %q in room %q has out-of-bounds coords (%d,%d)", es.ID, roomName, es.X, es.Y)
+			}
+			e := stateToEntity(es)
+			e.Room = roomName
+			room.Entities[e.ID] = e
+			if n := parseIDNumericSuffix(e.ID); n > maxID {
+				maxID = n
+			}
+		}
+		newRooms[roomName] = room
+	}
+	return maxID, nil
 }

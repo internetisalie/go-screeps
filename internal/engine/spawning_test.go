@@ -43,6 +43,21 @@ func TestSpawningWithExtensions(t *testing.T) {
 	}
 
 	// Verify spawning creep has Raw["spawning"] == true and spawn has Spawning map in Snapshot.
+	checkActiveSpawnSnapshot(t, w, room, spawn)
+
+	// Advance 5*3 = 15 ticks for spawn completion.
+	for i := 0; i < len(body)*CreepSpawnTime; i++ {
+		w.Step()
+	}
+	if spawn.SpawningInfo != nil {
+		t.Fatal("expected spawn to finish")
+	}
+
+	var creep *Entity
+	checkSpawnedCreepLifetime(t, room, creep, spawn, w)
+}
+
+func checkActiveSpawnSnapshot(t *testing.T, w *World, room *Room, spawn *Entity) {
 	snap := w.Snapshot(room.Name)
 	foundSpawnMap, foundSpawningCreep := false, false
 	for _, obj := range snap.Objects {
@@ -60,16 +75,9 @@ func TestSpawningWithExtensions(t *testing.T) {
 	if !foundSpawnMap || !foundSpawningCreep {
 		t.Fatalf("snapshot spawning metadata missing: spawnMap=%v spawningCreep=%v", foundSpawnMap, foundSpawningCreep)
 	}
+}
 
-	// Advance 5*3 = 15 ticks for spawn completion.
-	for i := 0; i < len(body)*CreepSpawnTime; i++ {
-		w.Step()
-	}
-	if spawn.SpawningInfo != nil {
-		t.Fatal("expected spawn to finish")
-	}
-
-	var creep *Entity
+func checkSpawnedCreepLifetime(t *testing.T, room *Room, creep *Entity, spawn *Entity, w *World) {
 	for _, e := range room.Entities {
 		if e.Type == TypeCreep && e.Name == "Harvester1" {
 			creep = e

@@ -52,31 +52,35 @@ func processTowers(w *World, intents []Intent, deltas *combatDeltas) {
 			continue
 		}
 
-		dist := ChebyshevDist(tower.X, tower.Y, target.X, target.Y)
-		switch in.Type {
-		case IntentTowerAttack:
-			if target.ID == tower.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
-				continue
-			}
-			tower.SubStore(ResourceEnergy, TowerEnergyCost)
-			if effective := resolveCombatTarget(w, room, tower.User, target); effective != nil {
-				deltas.addDamage(effective, towerEffectPower(TowerPowerAttack, dist))
-			}
-			tower.SetAction("attack", target.X, target.Y)
-		case IntentTowerHeal:
-			if target.Type != TypeCreep || target.Spawning || target.Hits <= 0 {
-				continue
-			}
-			tower.SubStore(ResourceEnergy, TowerEnergyCost)
-			deltas.addHeal(target, towerEffectPower(TowerPowerHeal, dist))
-			tower.SetAction("heal", target.X, target.Y)
-		case IntentTowerRepair:
-			if !target.IsStructure() || target.HitsMax <= 0 || target.Hits <= 0 {
-				continue
-			}
-			tower.SubStore(ResourceEnergy, TowerEnergyCost)
-			deltas.addHeal(target, towerEffectPower(TowerPowerRepair, dist))
-			tower.SetAction("repair", target.X, target.Y)
+		applyTowerAction(w, room, tower, target, in.Type, deltas)
+	}
+}
+
+func applyTowerAction(w *World, room *Room, tower, target *Entity, kind IntentType, deltas *combatDeltas) {
+	dist := ChebyshevDist(tower.X, tower.Y, target.X, target.Y)
+	switch kind {
+	case IntentTowerAttack:
+		if target.ID == tower.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+			return
 		}
+		tower.SubStore(ResourceEnergy, TowerEnergyCost)
+		if effective := resolveCombatTarget(w, room, tower.User, target); effective != nil {
+			deltas.addDamage(effective, towerEffectPower(TowerPowerAttack, dist))
+		}
+		tower.SetAction("attack", target.X, target.Y)
+	case IntentTowerHeal:
+		if target.Type != TypeCreep || target.Spawning || target.Hits <= 0 {
+			return
+		}
+		tower.SubStore(ResourceEnergy, TowerEnergyCost)
+		deltas.addHeal(target, towerEffectPower(TowerPowerHeal, dist))
+		tower.SetAction("heal", target.X, target.Y)
+	case IntentTowerRepair:
+		if !target.IsStructure() || target.HitsMax <= 0 || target.Hits <= 0 {
+			return
+		}
+		tower.SubStore(ResourceEnergy, TowerEnergyCost)
+		deltas.addHeal(target, towerEffectPower(TowerPowerRepair, dist))
+		tower.SetAction("repair", target.X, target.Y)
 	}
 }

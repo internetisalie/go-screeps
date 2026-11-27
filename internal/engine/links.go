@@ -10,6 +10,20 @@ const (
 
 func processLinks(w *World, roomNames []string, intents []Intent) {
 	transferred := make(map[string]bool)
+	transferLinkEnergy(intents, w, transferred)
+
+	// Decrement cooldown on links that did not transfer this tick.
+	for _, rName := range roomNames {
+		room := w.Rooms[rName]
+		for _, e := range room.Entities {
+			if e.Type == StructureLink && e.Cooldown > 0 && !transferred[e.ID] {
+				e.Cooldown--
+			}
+		}
+	}
+}
+
+func transferLinkEnergy(intents []Intent, w *World, transferred map[string]bool) {
 	for _, in := range intents {
 		link := w.getEntityLocked(in.ActorID)
 		if link == nil || link.Type != StructureLink || link.Cooldown > 0 || link.Hits <= 0 {
@@ -41,15 +55,5 @@ func processLinks(w *World, roomNames []string, intents []Intent) {
 		}
 		link.Cooldown = ChebyshevDist(link.X, link.Y, target.X, target.Y) * LinkCooldown
 		transferred[link.ID] = true
-	}
-
-	// Decrement cooldown on links that did not transfer this tick.
-	for _, rName := range roomNames {
-		room := w.Rooms[rName]
-		for _, e := range room.Entities {
-			if e.Type == StructureLink && e.Cooldown > 0 && !transferred[e.ID] {
-				e.Cooldown--
-			}
-		}
 	}
 }

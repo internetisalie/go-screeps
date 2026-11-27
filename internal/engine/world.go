@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"math/rand"
 	"os"
 	"sort"
 	"strings"
@@ -313,472 +312,6 @@ func fbm2D(x, y float64, seed uint64) float64 {
 	return 0.65*smoothNoise2D(x, y, seed) + 0.35*smoothNoise2D(x*2.1+17.3, y*2.1-9.7, seed^0x9e3779b97f4a7c15)
 }
 
-// GenerateRoom procedurally creates a playable 50x50 room with varied biome archetypes,
-// organic cellular-automata mountain ranges and swamps, neighbor-matched exits,
-// 2 sources, 1 mineral, 1 controller, and guaranteed BFS walkability.
-func (w *World) GenerateRoom(name string, seed int64) *Room {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	name = strings.ToUpper(strings.TrimSpace(name))
-	rng := rand.New(rand.NewSource(seed))
-	noiseSeed := uint64(seed)*0x517cc1b727220a95 ^ 0x2545f4914f6cdd1d
-	room := &Room{
-		Name:     name,
-		Entities: make(map[string]*Entity),
-	}
-
-	// Pick one of 5 distinct room archetypes for rich terrain variety:
-	// 0: Canyon / Ridge Valley   1: Marshland / Bayou   2: Fortress / Caldera
-	// 3: Archipelago / Mesas     4: Twin Basins / Divide
-	archetype := rng.Intn(5)
-	wallFreq := 0.11 + rng.Float64()*0.07
-	swampFreq := 0.10 + rng.Float64()*0.07
-	angle := rng.Float64() * math.Pi // random ridge/river orientation
-
-	var wallGrid [RoomSize * RoomSize]bool
-	var swampGrid [RoomSize * RoomSize]bool
-
-	// 1. Seed organic heightfields according to archetype.
-	cosA, sinA := math.Cos(angle), math.Sin(angle)
-	for y := 0; y < RoomSize; y++ {
-		for x := 0; x < RoomSize; x++ {
-			idx := y*RoomSize + x
-			// Edge distance (0 on border, 24.5 at center).
-			edgeDist := float64(min(min(x, RoomSize-1-x), min(y, RoomSize-1-y)))
-			dx := float64(x) - 24.5
-			dy := float64(y) - 24.5
-			rCenter := math.Hypot(dx, dy) / 24.5
-			// Rotated coordinate along ridge/river axis.
-			perp := math.Abs(dx*sinA - dy*cosA)
-
-			nWall := fbm2D(float64(x)*wallFreq, float64(y)*wallFreq, noiseSeed)
-			nSwamp := fbm2D(float64(x)*swampFreq+31.7, float64(y)*swampFreq+19.3, noiseSeed^0xa5a5a5a5)
-
-			isWall := false
-			isSwamp := false
-
-			switch archetype {
-			case 0: // Canyon / Ridge Valley: sweeping mountain ridges framing a winding valley
-				ridgeBias := 0.22 * math.Sin(perp*0.32)
-				isWall = (nWall + ridgeBias) > 0.62
-				isSwamp = nSwamp > 0.64
-			case 1: // Marshland / Bayou: sparse rocks, expansive lush swamp basins
-				isWall = nWall > 0.72
-				isSwamp = nSwamp > 0.44
-			case 2: // Fortress / Caldera: thick stepped outer mountain ring + open central plateau
-				ringBias := 0.0
-				if edgeDist < 6 {
-					ringBias = (6.0 - edgeDist) * 0.09
-				} else if rCenter < 0.42 {
-					ringBias = -0.22
-				}
-				isWall = (nWall + ringBias) > 0.61
-				isSwamp = nSwamp > 0.66
-			case 3: // Archipelago / Mesas: crisp scattered rocky mesas & pillars
-				nMesa := fbm2D(float64(x)*0.16, float64(y)*0.16, noiseSeed+7)
-				isWall = nMesa > 0.63
-				isSwamp = nSwamp > 0.58
-			case 4: // Twin Basins: central ridge or swamp river splitting the room with passes
-				band := math.Exp(-(perp * perp) / 26.0)
-				if seed%2 == 0 {
-					isWall = (nWall + band*0.30) > 0.64
-					isSwamp = nSwamp > 0.62
-				} else {
-					isWall = nWall > 0.67
-					isSwamp = (nSwamp + band*0.35) > 0.54
-				}
-			}
-
-			// Natural organic outer border thickness (1-3 tiles deep).
-			if edgeDist == 0 || (edgeDist <= 2 && nWall > 0.46) {
-				isWall = true
-			}
-			// Keep central spawn basin gently open.
-			if rCenter < 0.22 {
-				isWall = false
-			}
-
-			wallGrid[idx] = isWall
-			swampGrid[idx] = isSwamp && !isWall
-		}
-	}
-
-	// 2. Cellular automata smoothing (3 passes for crisp organic walls, 2 passes for smooth swamps).
-	smoothGrid := func(grid *[RoomSize * RoomSize]bool, passes, birth, survive int, keepBorder bool) {
-		var next [RoomSize * RoomSize]bool
-		for p := 0; p < passes; p++ {
-			for y := 0; y < RoomSize; y++ {
-				for x := 0; x < RoomSize; x++ {
-					idx := y*RoomSize + x
-					if x == 0 || x == RoomSize-1 || y == 0 || y == RoomSize-1 {
-						next[idx] = keepBorder
-						continue
-					}
-					cnt := 0
-					for oy := -1; oy <= 1; oy++ {
-						for ox := -1; ox <= 1; ox++ {
-							if ox == 0 && oy == 0 {
-								continue
-							}
-							if grid[(y+oy)*RoomSize+(x+ox)] {
-								cnt++
-							}
-						}
-					}
-					if grid[idx] {
-						next[idx] = cnt >= survive
-					} else {
-						next[idx] = cnt >= birth
-					}
-				}
-			}
-			*grid = next
-		}
-	}
-	smoothGrid(&wallGrid, 3, 5, 4, true)
-	smoothGrid(&swampGrid, 2, 5, 4, false)
-
-	for i := 0; i < RoomSize*RoomSize; i++ {
-		if wallGrid[i] {
-			room.Terrain[i] = TerrainMaskWall
-		} else if swampGrid[i] {
-			room.Terrain[i] = TerrainMaskSwamp
-		} else {
-			room.Terrain[i] = TerrainMaskPlain
-		}
-	}
-
-	// 3. Carve exits on N/S/W/E edges (matching existing neighbor rooms seamlessly when present).
-	type edgeSpec struct {
-		dir      int // 1=N, 3=E, 5=S, 7=W
-		neighbor string
-	}
-	nbN, _ := AdjacentRoomName(name, 0, -1)
-	nbE, _ := AdjacentRoomName(name, 1, 0)
-	nbS, _ := AdjacentRoomName(name, 0, 1)
-	nbW, _ := AdjacentRoomName(name, -1, 0)
-	edges := []edgeSpec{
-		{1, nbN},
-		{3, nbE},
-		{5, nbS},
-		{7, nbW},
-	}
-	var exitAnchors [][2]int
-
-	carveExitTile := func(dir, pos int) {
-		if pos < 2 || pos > RoomSize-3 {
-			return
-		}
-		switch dir {
-		case 1: // North (y=0)
-			for d := 0; d < 3; d++ {
-				room.Terrain[d*RoomSize+pos] = TerrainMaskPlain
-			}
-		case 5: // South (y=49)
-			for d := 0; d < 3; d++ {
-				room.Terrain[(RoomSize-1-d)*RoomSize+pos] = TerrainMaskPlain
-			}
-		case 7: // West (x=0)
-			for d := 0; d < 3; d++ {
-				room.Terrain[pos*RoomSize+d] = TerrainMaskPlain
-			}
-		case 3: // East (x=49)
-			for d := 0; d < 3; d++ {
-				room.Terrain[pos*RoomSize+(RoomSize-1-d)] = TerrainMaskPlain
-			}
-		}
-	}
-
-	for _, e := range edges {
-		var openPositions []int
-		if nb, exists := w.Rooms[e.neighbor]; exists && nb != nil {
-			// Copy matching border exit openings from already-loaded neighbor room.
-			for i := 2; i < RoomSize-2; i++ {
-				var nbTile uint8
-				switch e.dir {
-				case 1:
-					nbTile = nb.Terrain[(RoomSize-1)*RoomSize+i]
-				case 5:
-					nbTile = nb.Terrain[0*RoomSize+i]
-				case 7:
-					nbTile = nb.Terrain[i*RoomSize+(RoomSize-1)]
-				case 3:
-					nbTile = nb.Terrain[i*RoomSize+0]
-				}
-				if nbTile != TerrainMaskWall {
-					carveExitTile(e.dir, i)
-					openPositions = append(openPositions, i)
-				}
-			}
-		} else {
-			// Carve 1 or 2 varied exit passes (width 4..11) along this edge.
-			numPasses := 1
-			if rng.Intn(100) < 35 {
-				numPasses = 2
-			}
-			for p := 0; p < numPasses; p++ {
-				width := 4 + rng.Intn(8)
-				var start int
-				if numPasses == 2 {
-					if p == 0 {
-						start = 6 + rng.Intn(12)
-					} else {
-						start = 28 + rng.Intn(12)
-					}
-				} else {
-					start = 8 + rng.Intn(34-width)
-				}
-				for i := start; i < start+width && i < RoomSize-2; i++ {
-					carveExitTile(e.dir, i)
-					openPositions = append(openPositions, i)
-				}
-			}
-		}
-		if len(openPositions) > 0 {
-			sort.Ints(openPositions)
-			addAnchor := func(mid int) {
-				switch e.dir {
-				case 1:
-					exitAnchors = append(exitAnchors, [2]int{mid, 2})
-				case 5:
-					exitAnchors = append(exitAnchors, [2]int{mid, RoomSize - 3})
-				case 7:
-					exitAnchors = append(exitAnchors, [2]int{2, mid})
-				case 3:
-					exitAnchors = append(exitAnchors, [2]int{RoomSize - 3, mid})
-				}
-			}
-			runStart, runEnd := openPositions[0], openPositions[0]
-			for i := 1; i < len(openPositions); i++ {
-				if openPositions[i] <= runEnd+1 {
-					if openPositions[i] > runEnd {
-						runEnd = openPositions[i]
-					}
-				} else {
-					addAnchor((runStart + runEnd) / 2)
-					runStart, runEnd = openPositions[i], openPositions[i]
-				}
-			}
-			addAnchor((runStart + runEnd) / 2)
-		}
-	}
-
-	// Helper to clear a walkable area around (x, y) and ensure (x, y) is plain.
-	clearArea := func(x, y, radius int) {
-		for dy := -radius; dy <= radius; dy++ {
-			for dx := -radius; dx <= radius; dx++ {
-				nx, ny := x+dx, y+dy
-				if nx >= 2 && nx <= RoomSize-3 && ny >= 2 && ny <= RoomSize-3 {
-					if dx*dx+dy*dy <= radius*radius+1 {
-						room.Terrain[ny*RoomSize+nx] = TerrainMaskPlain
-					}
-				}
-			}
-		}
-	}
-
-	// Clear central spawn area.
-	clearArea(25, 25, 4)
-
-	// 4. BFS flood-fill from center (25,25): connect all border exits first, then fill
-	// any remaining isolated pockets/lakes with wall so the walkable space is 1 single basin.
-	bfsWalkable := func() [RoomSize * RoomSize]bool {
-		var vis [RoomSize * RoomSize]bool
-		queue := make([][2]int, 0, 1024)
-		vis[25*RoomSize+25] = true
-		queue = append(queue, [2]int{25, 25})
-		for head := 0; head < len(queue); head++ {
-			cur := queue[head]
-			for dy := -1; dy <= 1; dy++ {
-				for dx := -1; dx <= 1; dx++ {
-					if dx == 0 && dy == 0 {
-						continue
-					}
-					nx, ny := cur[0]+dx, cur[1]+dy
-					if nx <= 0 || nx >= RoomSize-1 || ny <= 0 || ny >= RoomSize-1 {
-						continue
-					}
-					idx := ny*RoomSize + nx
-					if !vis[idx] && room.Terrain[idx] != TerrainMaskWall {
-						vis[idx] = true
-						queue = append(queue, [2]int{nx, ny})
-					}
-				}
-			}
-		}
-		return vis
-	}
-
-	vis := bfsWalkable()
-	for _, tgt := range exitAnchors {
-		if vis[tgt[1]*RoomSize+tgt[0]] {
-			continue
-		}
-		bestX, bestY := 25, 25
-		bestD2 := 999999
-		for y := 2; y < RoomSize-2; y++ {
-			for x := 2; x < RoomSize-2; x++ {
-				if !vis[y*RoomSize+x] {
-					continue
-				}
-				d2 := (x-tgt[0])*(x-tgt[0]) + (y-tgt[1])*(y-tgt[1])
-				if d2 < bestD2 {
-					bestD2 = d2
-					bestX, bestY = x, y
-				}
-			}
-		}
-		cx, cy := bestX, bestY
-		for steps := 0; steps < 100 && (cx != tgt[0] || cy != tgt[1]); steps++ {
-			clearArea(cx, cy, 1)
-			if cx < tgt[0] {
-				cx++
-			} else if cx > tgt[0] {
-				cx--
-			}
-			if cy < tgt[1] {
-				cy++
-			} else if cy > tgt[1] {
-				cy--
-			}
-		}
-		clearArea(tgt[0], tgt[1], 1)
-		vis = bfsWalkable()
-	}
-
-	// Fill any isolated interior walkable pockets/lakes with solid wall.
-	for y := 1; y < RoomSize-1; y++ {
-		for x := 1; x < RoomSize-1; x++ {
-			idx := y*RoomSize + x
-			if !vis[idx] && room.Terrain[idx] != TerrainMaskWall {
-				room.Terrain[idx] = TerrainMaskWall
-			}
-		}
-	}
-
-	// 5. Pick POIs (2 sources, 1 controller, 1 mineral) exclusively from open tiles
-	// already inside the single connected reachable basin, permuted across the 4 quadrants.
-	pickPOIInQuadrant := func(xMin, xMax, yMin, yMax int, used [][2]int) [2]int {
-		var openCands, fallbackCands [][2]int
-		tooClose := func(x, y int) bool {
-			if (x-25)*(x-25)+(y-25)*(y-25) < 49 { // keep >= 7 tiles from spawn center
-				return true
-			}
-			for _, u := range used {
-				if (x-u[0])*(x-u[0])+(y-u[1])*(y-u[1]) < 64 {
-					return true
-				}
-			}
-			return false
-		}
-		for y := yMin; y <= yMax; y++ {
-			for x := xMin; x <= xMax; x++ {
-				idx := y*RoomSize + x
-				if !vis[idx] || room.Terrain[idx] == TerrainMaskWall || tooClose(x, y) {
-					continue
-				}
-				walkableN := 0
-				for oy := -1; oy <= 1; oy++ {
-					for ox := -1; ox <= 1; ox++ {
-						if ox == 0 && oy == 0 {
-							continue
-						}
-						if room.Terrain[(y+oy)*RoomSize+(x+ox)] != TerrainMaskWall {
-							walkableN++
-						}
-					}
-				}
-				if walkableN >= 5 && room.Terrain[idx] == TerrainMaskPlain {
-					openCands = append(openCands, [2]int{x, y})
-				} else if walkableN >= 3 {
-					fallbackCands = append(fallbackCands, [2]int{x, y})
-				}
-			}
-		}
-		if len(openCands) > 0 {
-			return openCands[rng.Intn(len(openCands))]
-		}
-		if len(fallbackCands) > 0 {
-			return fallbackCands[rng.Intn(len(fallbackCands))]
-		}
-		// Ultra-rare fallback: scan whole reachable basin.
-		for y := 5; y < RoomSize-5; y++ {
-			for x := 5; x < RoomSize-5; x++ {
-				if vis[y*RoomSize+x] && !tooClose(x, y) {
-					fallbackCands = append(fallbackCands, [2]int{x, y})
-				}
-			}
-		}
-		if len(fallbackCands) > 0 {
-			return fallbackCands[rng.Intn(len(fallbackCands))]
-		}
-		return [2]int{(xMin + xMax) / 2, (yMin + yMax) / 2}
-	}
-
-	quadBounds := [4][4]int{
-		{5, 22, 5, 22},   // NW
-		{27, 44, 5, 22},  // NE
-		{27, 44, 27, 44}, // SE
-		{5, 22, 27, 44},  // SW
-	}
-	perm := rng.Perm(4)
-	var usedPOIs [][2]int
-	pickQ := func(qi int) [2]int {
-		b := quadBounds[qi]
-		p := pickPOIInQuadrant(b[0], b[1], b[2], b[3], usedPOIs)
-		usedPOIs = append(usedPOIs, p)
-		return p
-	}
-	s1 := pickQ(perm[0])
-	s2 := pickQ(perm[2])
-	ctrlPos := pickQ(perm[1])
-	minPos := pickQ(perm[3])
-
-	for _, pos := range [][2]int{s1, s2} {
-		clearArea(pos[0], pos[1], 1)
-		id := w.nextEntityID("src")
-		room.Entities[id] = &Entity{
-			ID:             id,
-			Type:           TypeSource,
-			Room:           name,
-			X:              pos[0],
-			Y:              pos[1],
-			Energy:         SourceEnergyCapacity,
-			EnergyCapacity: SourceEnergyCapacity,
-		}
-	}
-
-	clearArea(ctrlPos[0], ctrlPos[1], 1)
-	ctrlID := w.nextEntityID("ctrl")
-	room.Entities[ctrlID] = &Entity{
-		ID:            ctrlID,
-		Type:          StructureController,
-		Room:          name,
-		X:             ctrlPos[0],
-		Y:             ctrlPos[1],
-		Level:         0,
-		Progress:      0,
-		ProgressTotal: 0,
-	}
-
-	minerals := []string{ResourceHydrogen, ResourceOxygen, ResourceUtrium, ResourceLemergium, ResourceKeanium, ResourceZynthium, ResourceCatalyst}
-	clearArea(minPos[0], minPos[1], 1)
-	minID := w.nextEntityID("min")
-	room.Entities[minID] = &Entity{
-		ID:            minID,
-		Type:          TypeMineral,
-		Room:          name,
-		X:             minPos[0],
-		Y:             minPos[1],
-		MineralType:   minerals[rng.Intn(len(minerals))],
-		MineralAmount: MineralDensityAmount,
-	}
-
-	w.Rooms[name] = room
-	return room
-}
-
 // LoadFromDBJSON imports rooms, terrain, and static sources/minerals/controllers from a Screeps LokiJS db.json file.
 func (w *World) LoadFromDBJSON(path string) error {
 	raw, err := os.ReadFile(path)
@@ -786,141 +319,20 @@ func (w *World) LoadFromDBJSON(path string) error {
 		return err
 	}
 
-	var db struct {
-		Collections []struct {
-			Name string            `json:"name"`
-			Data []json.RawMessage `json:"data"`
-		} `json:"collections"`
-	}
-	if err := json.Unmarshal(raw, &db); err != nil {
+	db := new(lokiDB)
+
+	if err := json.Unmarshal(raw, db); err != nil {
 		return fmt.Errorf("parse db.json: %w", err)
 	}
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	ensureRoom := func(roomName string) *Room {
-		roomName = strings.ToUpper(strings.TrimSpace(roomName))
-		if roomName == "" {
-			return nil
-		}
-		if r, ok := w.Rooms[roomName]; ok {
-			return r
-		}
-		r := &Room{
-			Name:     roomName,
-			Entities: make(map[string]*Entity),
-		}
-		w.Rooms[roomName] = r
-		return r
-	}
-
 	// First pass: terrain.
-	for _, col := range db.Collections {
-		if col.Name != "rooms.terrain" {
-			continue
-		}
-		for _, item := range col.Data {
-			var doc struct {
-				Room    string `json:"room"`
-				Terrain string `json:"terrain"`
-			}
-			if err := json.Unmarshal(item, &doc); err != nil || len(doc.Terrain) < RoomSize*RoomSize {
-				continue
-			}
-			r := ensureRoom(doc.Room)
-			if r == nil {
-				continue
-			}
-			for i := 0; i < RoomSize*RoomSize; i++ {
-				switch doc.Terrain[i] {
-				case '1', '3':
-					r.Terrain[i] = TerrainMaskWall
-				case '2':
-					r.Terrain[i] = TerrainMaskSwamp
-				default:
-					r.Terrain[i] = TerrainMaskPlain
-				}
-			}
-		}
-	}
+	w.importDBTerrain(db)
 
 	// Second pass: static room objects (sources, minerals, controllers).
-	for _, col := range db.Collections {
-		if col.Name != "rooms.objects" {
-			continue
-		}
-		for _, item := range col.Data {
-			var doc struct {
-				ID             string `json:"_id"`
-				Room           string `json:"room"`
-				Type           string `json:"type"`
-				X              int    `json:"x"`
-				Y              int    `json:"y"`
-				Energy         int    `json:"energy"`
-				EnergyCapacity int    `json:"energyCapacity"`
-				MineralType    string `json:"mineralType"`
-				MineralAmount  int    `json:"mineralAmount"`
-			}
-			if err := json.Unmarshal(item, &doc); err != nil {
-				continue
-			}
-			r := ensureRoom(doc.Room)
-			if r == nil || !InBounds(doc.X, doc.Y) {
-				continue
-			}
-			id := doc.ID
-			if id == "" {
-				id = w.nextEntityID(doc.Type)
-			}
-			switch doc.Type {
-			case TypeSource:
-				capVal := doc.EnergyCapacity
-				if capVal <= 0 {
-					capVal = SourceEnergyCapacity
-				}
-				energy := doc.Energy
-				if energy <= 0 {
-					energy = capVal
-				}
-				r.Entities[id] = &Entity{
-					ID:             id,
-					Type:           TypeSource,
-					Room:           r.Name,
-					X:              doc.X,
-					Y:              doc.Y,
-					Energy:         energy,
-					EnergyCapacity: capVal,
-				}
-			case TypeMineral:
-				amt := doc.MineralAmount
-				if amt <= 0 {
-					amt = MineralDensityAmount
-				}
-				mt := doc.MineralType
-				if mt == "" {
-					mt = ResourceHydrogen
-				}
-				r.Entities[id] = &Entity{
-					ID:            id,
-					Type:          TypeMineral,
-					Room:          r.Name,
-					X:             doc.X,
-					Y:             doc.Y,
-					MineralType:   mt,
-					MineralAmount: amt,
-				}
-			case StructureController:
-				r.Entities[id] = &Entity{
-					ID:   id,
-					Type: StructureController,
-					Room: r.Name,
-					X:    doc.X,
-					Y:    doc.Y,
-				}
-			}
-		}
-	}
+	w.importStaticObjects(db)
 
 	return nil
 }
@@ -933,13 +345,9 @@ func (w *World) ImportFullDBJSON(path string) error {
 		return err
 	}
 
-	var db struct {
-		Collections []struct {
-			Name string            `json:"name"`
-			Data []json.RawMessage `json:"data"`
-		} `json:"collections"`
-	}
-	if err := json.Unmarshal(raw, &db); err != nil {
+	db := new(lokiDB)
+
+	if err := json.Unmarshal(raw, db); err != nil {
 		return fmt.Errorf("parse db.json: %w", err)
 	}
 
@@ -953,442 +361,17 @@ func (w *World) ImportFullDBJSON(path string) error {
 		w.UserByName = make(map[string]string)
 	}
 
-	ensureRoom := func(roomName string) *Room {
-		roomName = strings.ToUpper(strings.TrimSpace(roomName))
-		if roomName == "" {
-			return nil
-		}
-		if r, ok := w.Rooms[roomName]; ok {
-			return r
-		}
-		r := &Room{
-			Name:     roomName,
-			Entities: make(map[string]*Entity),
-		}
-		w.Rooms[roomName] = r
-		return r
-	}
-
-	copyIntMap := func(src map[string]int) map[string]int {
-		if len(src) == 0 {
-			return nil
-		}
-		dst := make(map[string]int, len(src))
-		for k, v := range src {
-			dst[k] = v
-		}
-		return dst
-	}
-
 	// Pass 1: env (gameTime) and users.
-	for _, col := range db.Collections {
-		switch col.Name {
-		case "env":
-			for _, item := range col.Data {
-				var doc struct {
-					Data struct {
-						GameTime int64 `json:"gameTime"`
-					} `json:"data"`
-				}
-				if err := json.Unmarshal(item, &doc); err == nil && doc.Data.GameTime > 0 {
-					w.GameTime = doc.Data.GameTime
-				}
-			}
-		case "users":
-			for _, item := range col.Data {
-				var doc struct {
-					ID       string `json:"_id"`
-					Username string `json:"username"`
-				}
-				if err := json.Unmarshal(item, &doc); err == nil && doc.ID != "" && doc.Username != "" {
-					w.Users[doc.ID] = doc.Username
-					w.UserByName[doc.Username] = doc.ID
-				}
-			}
-		}
-	}
+	w.importUsersAndTime(db)
 
 	// Pass 2: terrain.
-	for _, col := range db.Collections {
-		if col.Name != "rooms.terrain" {
-			continue
-		}
-		for _, item := range col.Data {
-			var doc struct {
-				Room    string `json:"room"`
-				Terrain string `json:"terrain"`
-			}
-			if err := json.Unmarshal(item, &doc); err != nil || len(doc.Terrain) < RoomSize*RoomSize {
-				continue
-			}
-			r := ensureRoom(doc.Room)
-			if r == nil {
-				continue
-			}
-			for i := 0; i < RoomSize*RoomSize; i++ {
-				switch doc.Terrain[i] {
-				case '1', '3':
-					r.Terrain[i] = TerrainMaskWall
-				case '2':
-					r.Terrain[i] = TerrainMaskSwamp
-				default:
-					r.Terrain[i] = TerrainMaskPlain
-				}
-			}
-		}
-	}
+	w.importDBTerrain(db)
 
 	// Pass 3: all live room objects.
-	for _, col := range db.Collections {
-		if col.Name != "rooms.objects" {
-			continue
-		}
-		for _, item := range col.Data {
-			var doc struct {
-				ID                    string         `json:"_id"`
-				Room                  string         `json:"room"`
-				Type                  string         `json:"type"`
-				X                     int            `json:"x"`
-				Y                     int            `json:"y"`
-				User                  string         `json:"user"`
-				Name                  string         `json:"name"`
-				Hits                  int            `json:"hits"`
-				HitsMax               int            `json:"hitsMax"`
-				Store                 map[string]int `json:"store"`
-				StoreCapacity         int            `json:"storeCapacity"`
-				StoreCapacityResource map[string]int `json:"storeCapacityResource"`
-				Energy                int            `json:"energy"`
-				EnergyCapacity        int            `json:"energyCapacity"`
-				NextRegenerationTime  int64          `json:"nextRegenerationTime"`
-				MineralType           string         `json:"mineralType"`
-				MineralAmount         int            `json:"mineralAmount"`
-				Level                 int            `json:"level"`
-				Progress              int            `json:"progress"`
-				ProgressTotal         int            `json:"progressTotal"`
-				DowngradeTime         int64          `json:"downgradeTime"`
-				SafeMode              int64          `json:"safeMode"`
-				SafeModeAvailable     int            `json:"safeModeAvailable"`
-				SafeModeCooldown      int64          `json:"safeModeCooldown"`
-				StructureType         string         `json:"structureType"`
-				Body                  []struct {
-					Type  string `json:"type"`
-					Hits  int    `json:"hits"`
-					Boost string `json:"boost"`
-				} `json:"body"`
-				Spawning      json.RawMessage `json:"spawning"`
-				Fatigue       int             `json:"fatigue"`
-				AgeTime       int64           `json:"ageTime"`
-				ResourceType  string          `json:"resourceType"`
-				Amount        int             `json:"amount"`
-				CreepID       string          `json:"creepId"`
-				CreepName     string          `json:"creepName"`
-				DeathTime     int64           `json:"deathTime"`
-				DecayTime     int64           `json:"decayTime"`
-				NextDecayTime int64           `json:"nextDecayTime"`
-				Cooldown      int             `json:"cooldown"`
-			}
-			if err := json.Unmarshal(item, &doc); err != nil {
-				continue
-			}
-			r := ensureRoom(doc.Room)
-			if r == nil || !InBounds(doc.X, doc.Y) {
-				continue
-			}
-			id := doc.ID
-			if id == "" {
-				id = w.nextEntityID(doc.Type)
-			}
-
-			switch doc.Type {
-			case StructureController:
-				progTotal := doc.ProgressTotal
-				if progTotal == 0 && doc.Level > 0 {
-					progTotal = ControllerLevels[doc.Level]
-				}
-				smAvail := doc.SafeModeAvailable
-				if doc.User != "" && doc.Level > 0 && smAvail == 0 && doc.SafeMode == 0 {
-					smAvail = 1
-				}
-				r.Entities[id] = &Entity{
-					ID:                id,
-					Type:              StructureController,
-					Room:              r.Name,
-					X:                 doc.X,
-					Y:                 doc.Y,
-					User:              doc.User,
-					Level:             doc.Level,
-					Progress:          doc.Progress,
-					ProgressTotal:     progTotal,
-					DowngradeTime:     doc.DowngradeTime,
-					SafeMode:          doc.SafeMode,
-					SafeModeAvailable: smAvail,
-					SafeModeCooldown:  doc.SafeModeCooldown,
-				}
-
-			case TypeSource:
-				capVal := doc.EnergyCapacity
-				if capVal <= 0 {
-					capVal = SourceEnergyCapacity
-				}
-				r.Entities[id] = &Entity{
-					ID:                   id,
-					Type:                 TypeSource,
-					Room:                 r.Name,
-					X:                    doc.X,
-					Y:                    doc.Y,
-					Energy:               doc.Energy,
-					EnergyCapacity:       capVal,
-					NextRegenerationTime: doc.NextRegenerationTime,
-				}
-
-			case TypeMineral:
-				mt := doc.MineralType
-				if mt == "" {
-					mt = ResourceHydrogen
-				}
-				r.Entities[id] = &Entity{
-					ID:            id,
-					Type:          TypeMineral,
-					Room:          r.Name,
-					X:             doc.X,
-					Y:             doc.Y,
-					MineralType:   mt,
-					MineralAmount: doc.MineralAmount,
-				}
-
-			case StructureSpawn:
-				hits := doc.Hits
-				hitsMax := doc.HitsMax
-				if hitsMax <= 0 {
-					hitsMax = StructureHitsMax[StructureSpawn]
-					if hits <= 0 {
-						hits = StructureHits[StructureSpawn]
-					}
-				}
-				store := copyIntMap(doc.Store)
-				if store == nil {
-					store = map[string]int{ResourceEnergy: doc.Energy}
-				}
-				capRes := copyIntMap(doc.StoreCapacityResource)
-				if capRes == nil {
-					capVal := doc.EnergyCapacity
-					if capVal <= 0 {
-						capVal = SpawnEnergyCapacity
-					}
-					capRes = map[string]int{ResourceEnergy: capVal}
-				}
-				e := &Entity{
-					ID:                    id,
-					Type:                  StructureSpawn,
-					Room:                  r.Name,
-					X:                     doc.X,
-					Y:                     doc.Y,
-					User:                  doc.User,
-					Name:                  doc.Name,
-					Hits:                  hits,
-					HitsMax:               hitsMax,
-					Store:                 store,
-					StoreCapacityResource: capRes,
-				}
-				e.syncEnergyField()
-				if len(doc.Spawning) > 0 && string(doc.Spawning) != "null" {
-					var sp struct {
-						Name       string `json:"name"`
-						NeedTime   int    `json:"needTime"`
-						SpawnTime  int64  `json:"spawnTime"`
-						Directions []int  `json:"directions"`
-					}
-					if err := json.Unmarshal(doc.Spawning, &sp); err == nil && sp.Name != "" {
-						e.SpawningInfo = &SpawningInfo{
-							Name:       sp.Name,
-							NeedTime:   sp.NeedTime,
-							SpawnTime:  sp.SpawnTime,
-							Directions: sp.Directions,
-						}
-					}
-				}
-				r.Entities[id] = e
-
-			case StructureExtension, StructureTower, StructureStorage, StructureContainer,
-				StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor:
-				hits := doc.Hits
-				hitsMax := doc.HitsMax
-				if hitsMax <= 0 {
-					hitsMax = StructureHitsMax[doc.Type]
-					if hits <= 0 {
-						hits = StructureHits[doc.Type]
-					}
-				}
-				store := copyIntMap(doc.Store)
-				if store == nil && doc.Energy > 0 {
-					store = map[string]int{ResourceEnergy: doc.Energy}
-				}
-				capRes := copyIntMap(doc.StoreCapacityResource)
-				storeCap := doc.StoreCapacity
-				if capRes == nil && storeCap <= 0 {
-					switch doc.Type {
-					case StructureExtension:
-						capVal := doc.EnergyCapacity
-						if capVal <= 0 {
-							capVal = 50
-						}
-						capRes = map[string]int{ResourceEnergy: capVal}
-					case StructureTower:
-						capRes = map[string]int{ResourceEnergy: TowerCapacity}
-					case StructureLink:
-						capRes = map[string]int{ResourceEnergy: LinkCapacity}
-					case StructureContainer:
-						storeCap = ContainerCapacity
-					case StructureStorage:
-						storeCap = StorageCapacity
-					}
-				}
-				nextDecay := doc.NextDecayTime
-				if nextDecay == 0 && doc.DecayTime > 0 {
-					nextDecay = doc.DecayTime
-				}
-				e := &Entity{
-					ID:                    id,
-					Type:                  doc.Type,
-					Room:                  r.Name,
-					X:                     doc.X,
-					Y:                     doc.Y,
-					User:                  doc.User,
-					Hits:                  hits,
-					HitsMax:               hitsMax,
-					Store:                 store,
-					StoreCapacity:         storeCap,
-					StoreCapacityResource: capRes,
-					NextDecayTime:         nextDecay,
-					Cooldown:              doc.Cooldown,
-				}
-				e.syncEnergyField()
-				r.Entities[id] = e
-
-			case TypeConstructionSite:
-				progTotal := doc.ProgressTotal
-				if progTotal <= 0 {
-					progTotal = ConstructionCost[doc.StructureType]
-				}
-				r.Entities[id] = &Entity{
-					ID:            id,
-					Type:          TypeConstructionSite,
-					Room:          r.Name,
-					X:             doc.X,
-					Y:             doc.Y,
-					User:          doc.User,
-					StructureType: doc.StructureType,
-					Progress:      doc.Progress,
-					ProgressTotal: progTotal,
-				}
-
-			case TypeCreep:
-				body := make([]BodyPart, len(doc.Body))
-				carryParts := 0
-				for i, bp := range doc.Body {
-					body[i] = BodyPart{
-						Type:  bp.Type,
-						Hits:  bp.Hits,
-						Boost: bp.Boost,
-					}
-					if bp.Type == PartCarry {
-						carryParts++
-					}
-				}
-				store := copyIntMap(doc.Store)
-				if store == nil {
-					store = make(map[string]int)
-				}
-				storeCap := doc.StoreCapacity
-				if storeCap <= 0 && carryParts > 0 {
-					storeCap = carryParts * CarryCapacity
-				}
-				var spawning bool
-				if len(doc.Spawning) > 0 && string(doc.Spawning) != "null" {
-					_ = json.Unmarshal(doc.Spawning, &spawning)
-				}
-				hitsMax := doc.HitsMax
-				if hitsMax <= 0 && len(body) > 0 {
-					hitsMax = len(body) * 100
-				}
-				r.Entities[id] = &Entity{
-					ID:            id,
-					Type:          TypeCreep,
-					Room:          r.Name,
-					X:             doc.X,
-					Y:             doc.Y,
-					User:          doc.User,
-					Name:          doc.Name,
-					Hits:          doc.Hits,
-					HitsMax:       hitsMax,
-					Body:          body,
-					Store:         store,
-					StoreCapacity: storeCap,
-					Spawning:      spawning,
-					Fatigue:       doc.Fatigue,
-					AgeTime:       doc.AgeTime,
-				}
-
-			case "energy", TypeResource:
-				resType := doc.ResourceType
-				if resType == "" {
-					resType = ResourceEnergy
-				}
-				amt := doc.Amount
-				if amt <= 0 {
-					amt = doc.Energy
-				}
-				r.Entities[id] = &Entity{
-					ID:            id,
-					Type:          TypeResource,
-					Room:          r.Name,
-					X:             doc.X,
-					Y:             doc.Y,
-					ResourceType:  resType,
-					Amount:        amt,
-					NextDecayTime: doc.NextDecayTime,
-				}
-
-			case TypeTombstone:
-				decayTime := doc.DecayTime
-				if decayTime == 0 {
-					decayTime = doc.NextDecayTime
-				}
-				nextDecay := doc.NextDecayTime
-				if nextDecay == 0 {
-					nextDecay = decayTime
-				}
-				r.Entities[id] = &Entity{
-					ID:            id,
-					Type:          TypeTombstone,
-					Room:          r.Name,
-					X:             doc.X,
-					Y:             doc.Y,
-					User:          doc.User,
-					CreepID:       doc.CreepID,
-					CreepName:     doc.CreepName,
-					DeathTime:     doc.DeathTime,
-					DecayTime:     decayTime,
-					NextDecayTime: nextDecay,
-					Store:         copyIntMap(doc.Store),
-				}
-			}
-		}
-	}
+	w.importLiveObjects(db)
 
 	// Link active spawn.SpawningInfo.CreepID to any matching spawning creep in the same room.
-	for _, r := range w.Rooms {
-		for _, e := range r.Entities {
-			if e.Type == StructureSpawn && e.SpawningInfo != nil && e.SpawningInfo.CreepID == "" {
-				for _, c := range r.Entities {
-					if c.Type == TypeCreep && c.Spawning && c.User == e.User && c.Name == e.SpawningInfo.Name {
-						e.SpawningInfo.CreepID = c.ID
-						break
-					}
-				}
-			}
-		}
-	}
+	w.linkImportedSpawns()
 
 	return nil
 }
@@ -1496,12 +479,10 @@ func findSpawnTile(room *Room) (int, int, bool) {
 					continue
 				}
 				x, y := 25+dx, 25+dy
-				if x < 3 || x > RoomSize-4 || y < 3 || y > RoomSize-4 {
+				if !validSpawnPosition(room, x, y) {
 					continue
 				}
-				if room.TerrainAt(x, y) != TerrainMaskPlain || !room.IsWalkable(x, y, false) {
-					continue
-				}
+
 				open := 0
 				for d := Top; d <= TopLeft; d++ {
 					if room.IsWalkable(x+DirDX[d], y+DirDY[d], false) {
@@ -1648,98 +629,7 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 		raw["nextDecayTime"] = float64(e.NextDecayTime)
 	}
 
-	switch e.Type {
-	case TypeCreep:
-		if len(e.Body) > 0 {
-			body := make([]any, len(e.Body))
-			for i, bp := range e.Body {
-				m := map[string]any{
-					"type": bp.Type,
-					"hits": float64(bp.Hits),
-				}
-				if bp.Boost != "" {
-					m["boost"] = bp.Boost
-				}
-				body[i] = m
-			}
-			raw["body"] = body
-		}
-		raw["fatigue"] = float64(e.Fatigue)
-		if e.AgeTime > 0 {
-			raw["ageTime"] = float64(e.AgeTime)
-		}
-		if e.Spawning {
-			raw["spawning"] = true
-		}
-		if e.SayText != "" {
-			raw["say"] = e.SayText
-		}
-	case StructureSpawn:
-		obj.Energy = e.UsedCapacity(ResourceEnergy)
-		raw["energy"] = float64(obj.Energy)
-		raw["energyCapacity"] = float64(e.Capacity(ResourceEnergy))
-		if e.SpawningInfo != nil {
-			sp := map[string]any{
-				"name":      e.SpawningInfo.Name,
-				"needTime":  float64(e.SpawningInfo.NeedTime),
-				"spawnTime": float64(e.SpawningInfo.SpawnTime),
-			}
-			obj.Spawning = sp
-			raw["spawning"] = sp
-		}
-	case StructureExtension, StructureTower, StructureLink:
-		obj.Energy = e.UsedCapacity(ResourceEnergy)
-		raw["energy"] = float64(obj.Energy)
-		raw["energyCapacity"] = float64(e.Capacity(ResourceEnergy))
-		if e.Cooldown > 0 {
-			raw["cooldown"] = float64(e.Cooldown)
-		}
-	case TypeSource:
-		obj.Energy = e.Energy
-		raw["energy"] = float64(e.Energy)
-		raw["energyCapacity"] = float64(e.EnergyCapacity)
-		if e.NextRegenerationTime > 0 {
-			raw["nextRegenerationTime"] = float64(e.NextRegenerationTime)
-		}
-	case TypeMineral:
-		raw["mineralType"] = e.MineralType
-		raw["mineralAmount"] = float64(e.MineralAmount)
-	case StructureController:
-		raw["level"] = float64(e.Level)
-		raw["progress"] = float64(e.Progress)
-		raw["progressTotal"] = float64(e.ProgressTotal)
-		if e.DowngradeTime > 0 {
-			raw["downgradeTime"] = float64(e.DowngradeTime)
-		}
-		if e.SafeMode > 0 {
-			raw["safeMode"] = float64(e.SafeMode)
-		}
-		raw["safeModeAvailable"] = float64(e.SafeModeAvailable)
-		if e.SafeModeCooldown > 0 {
-			raw["safeModeCooldown"] = float64(e.SafeModeCooldown)
-		}
-		if e.ReservationUser != "" && e.ReservationEndTime > 0 {
-			raw["reservationUser"] = e.ReservationUser
-			raw["reservationEndTime"] = float64(e.ReservationEndTime)
-		}
-		if e.UpgradeBlocked > 0 {
-			raw["upgradeBlocked"] = float64(e.UpgradeBlocked)
-		}
-	case TypeConstructionSite:
-		raw["structureType"] = e.StructureType
-		raw["progress"] = float64(e.Progress)
-		raw["progressTotal"] = float64(e.ProgressTotal)
-	case TypeResource:
-		raw["resourceType"] = e.ResourceType
-		raw["amount"] = float64(e.Amount)
-		obj.Energy = e.Amount
-	case TypeTombstone:
-		raw["creepId"] = e.CreepID
-		raw["creepName"] = e.CreepName
-		raw["deathTime"] = float64(e.DeathTime)
-		raw["decayTime"] = float64(e.DecayTime)
-		raw["nextDecayTime"] = float64(e.DecayTime)
-	}
+	snapshotEntityFields(e, raw, &obj)
 
 	return obj
 }
@@ -1753,3 +643,698 @@ const (
 	TypeResource         = "resource"
 	TypeTombstone        = "tombstone"
 )
+
+type dbObject struct {
+	ID                    string         `json:"_id"`
+	Room                  string         `json:"room"`
+	Type                  string         `json:"type"`
+	X                     int            `json:"x"`
+	Y                     int            `json:"y"`
+	User                  string         `json:"user"`
+	Name                  string         `json:"name"`
+	Hits                  int            `json:"hits"`
+	HitsMax               int            `json:"hitsMax"`
+	Store                 map[string]int `json:"store"`
+	StoreCapacity         int            `json:"storeCapacity"`
+	StoreCapacityResource map[string]int `json:"storeCapacityResource"`
+	Energy                int            `json:"energy"`
+	EnergyCapacity        int            `json:"energyCapacity"`
+	NextRegenerationTime  int64          `json:"nextRegenerationTime"`
+	MineralType           string         `json:"mineralType"`
+	MineralAmount         int            `json:"mineralAmount"`
+	Level                 int            `json:"level"`
+	Progress              int            `json:"progress"`
+	ProgressTotal         int            `json:"progressTotal"`
+	DowngradeTime         int64          `json:"downgradeTime"`
+	SafeMode              int64          `json:"safeMode"`
+	SafeModeAvailable     int            `json:"safeModeAvailable"`
+	SafeModeCooldown      int64          `json:"safeModeCooldown"`
+	StructureType         string         `json:"structureType"`
+	Body                  []struct {
+		Type  string `json:"type"`
+		Hits  int    `json:"hits"`
+		Boost string `json:"boost"`
+	} `json:"body"`
+	Spawning      json.RawMessage `json:"spawning"`
+	Fatigue       int             `json:"fatigue"`
+	AgeTime       int64           `json:"ageTime"`
+	ResourceType  string          `json:"resourceType"`
+	Amount        int             `json:"amount"`
+	CreepID       string          `json:"creepId"`
+	CreepName     string          `json:"creepName"`
+	DeathTime     int64           `json:"deathTime"`
+	DecayTime     int64           `json:"decayTime"`
+	NextDecayTime int64           `json:"nextDecayTime"`
+	Cooldown      int             `json:"cooldown"`
+}
+
+type lokiDB struct {
+	Collections []struct {
+		Name string            `json:"name"`
+		Data []json.RawMessage `json:"data"`
+	} `json:"collections"`
+}
+
+func (w *World) ensureDBRoom(roomName string) *Room {
+	roomName = strings.ToUpper(strings.TrimSpace(roomName))
+	if roomName == "" {
+		return nil
+	}
+	if r, ok := w.Rooms[roomName]; ok {
+		return r
+	}
+	r := &Room{
+		Name:     roomName,
+		Entities: make(map[string]*Entity),
+	}
+	w.Rooms[roomName] = r
+	return r
+}
+
+func copyIntMap(src map[string]int) map[string]int {
+	if len(src) == 0 {
+		return nil
+	}
+	dst := make(map[string]int, len(src))
+	for k, v := range src {
+		dst[k] = v
+	}
+	return dst
+}
+
+func validSpawnPosition(room *Room, x, y int) bool {
+	return x >= 3 && x <= RoomSize-4 && y >= 3 && y <= RoomSize-4 && room.TerrainAt(x, y) == TerrainMaskPlain && room.IsWalkable(x, y, false)
+}
+
+func snapshotCreep(e *Entity, raw map[string]any) {
+	if len(e.Body) > 0 {
+		body := make([]any, len(e.Body))
+		for i, bp := range e.Body {
+			m := map[string]any{
+				"type": bp.Type,
+				"hits": float64(bp.Hits),
+			}
+			if bp.Boost != "" {
+				m["boost"] = bp.Boost
+			}
+			body[i] = m
+		}
+		raw["body"] = body
+	}
+	raw["fatigue"] = float64(e.Fatigue)
+	if e.AgeTime > 0 {
+		raw["ageTime"] = float64(e.AgeTime)
+	}
+	if e.Spawning {
+		raw["spawning"] = true
+	}
+	if e.SayText != "" {
+		raw["say"] = e.SayText
+	}
+}
+
+func snapshotSpawn(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
+	obj.Energy = e.UsedCapacity(ResourceEnergy)
+	raw["energy"] = float64(obj.Energy)
+	raw["energyCapacity"] = float64(e.Capacity(ResourceEnergy))
+	if e.SpawningInfo != nil {
+		sp := map[string]any{
+			"name":      e.SpawningInfo.Name,
+			"needTime":  float64(e.SpawningInfo.NeedTime),
+			"spawnTime": float64(e.SpawningInfo.SpawnTime),
+		}
+		obj.Spawning = sp
+		raw["spawning"] = sp
+	}
+}
+
+func snapshotExtension(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
+	obj.Energy = e.UsedCapacity(ResourceEnergy)
+	raw["energy"] = float64(obj.Energy)
+	raw["energyCapacity"] = float64(e.Capacity(ResourceEnergy))
+	if e.Cooldown > 0 {
+		raw["cooldown"] = float64(e.Cooldown)
+	}
+}
+
+func snapshotSource(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
+	obj.Energy = e.Energy
+	raw["energy"] = float64(e.Energy)
+	raw["energyCapacity"] = float64(e.EnergyCapacity)
+	if e.NextRegenerationTime > 0 {
+		raw["nextRegenerationTime"] = float64(e.NextRegenerationTime)
+	}
+}
+
+func snapshotMineral(e *Entity, raw map[string]any) {
+	raw["mineralType"] = e.MineralType
+	raw["mineralAmount"] = float64(e.MineralAmount)
+}
+
+func snapshotController(e *Entity, raw map[string]any) {
+	raw["level"] = float64(e.Level)
+	raw["progress"] = float64(e.Progress)
+	raw["progressTotal"] = float64(e.ProgressTotal)
+	if e.DowngradeTime > 0 {
+		raw["downgradeTime"] = float64(e.DowngradeTime)
+	}
+	if e.SafeMode > 0 {
+		raw["safeMode"] = float64(e.SafeMode)
+	}
+	raw["safeModeAvailable"] = float64(e.SafeModeAvailable)
+	if e.SafeModeCooldown > 0 {
+		raw["safeModeCooldown"] = float64(e.SafeModeCooldown)
+	}
+	if e.ReservationUser != "" && e.ReservationEndTime > 0 {
+		raw["reservationUser"] = e.ReservationUser
+		raw["reservationEndTime"] = float64(e.ReservationEndTime)
+	}
+	if e.UpgradeBlocked > 0 {
+		raw["upgradeBlocked"] = float64(e.UpgradeBlocked)
+	}
+}
+
+func snapshotConstructionSite(e *Entity, raw map[string]any) {
+	raw["structureType"] = e.StructureType
+	raw["progress"] = float64(e.Progress)
+	raw["progressTotal"] = float64(e.ProgressTotal)
+}
+
+func snapshotResource(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
+	raw["resourceType"] = e.ResourceType
+	raw["amount"] = float64(e.Amount)
+	obj.Energy = e.Amount
+}
+
+func snapshotTombstone(e *Entity, raw map[string]any) {
+	raw["creepId"] = e.CreepID
+	raw["creepName"] = e.CreepName
+	raw["deathTime"] = float64(e.DeathTime)
+	raw["decayTime"] = float64(e.DecayTime)
+	raw["nextDecayTime"] = float64(e.DecayTime)
+}
+
+func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
+	switch e.Type {
+	case TypeCreep:
+		snapshotCreep(e, raw)
+	case StructureSpawn:
+		snapshotSpawn(e, raw, obj)
+	case StructureExtension, StructureTower, StructureLink:
+		snapshotExtension(e, raw, obj)
+	case TypeSource:
+		snapshotSource(e, raw, obj)
+	case TypeMineral:
+		snapshotMineral(e, raw)
+	case StructureController:
+		snapshotController(e, raw)
+	case TypeConstructionSite:
+		snapshotConstructionSite(e, raw)
+	case TypeResource:
+		snapshotResource(e, raw, obj)
+	case TypeTombstone:
+		snapshotTombstone(e, raw)
+	}
+}
+
+func importRoomController(doc *dbObject, r *Room, id string) {
+	progTotal := doc.ProgressTotal
+	if progTotal == 0 && doc.Level > 0 {
+		progTotal = ControllerLevels[doc.Level]
+	}
+	smAvail := doc.SafeModeAvailable
+	if doc.User != "" && doc.Level > 0 && smAvail == 0 && doc.SafeMode == 0 {
+		smAvail = 1
+	}
+	r.Entities[id] = &Entity{
+		ID:                id,
+		Type:              StructureController,
+		Room:              r.Name,
+		X:                 doc.X,
+		Y:                 doc.Y,
+		User:              doc.User,
+		Level:             doc.Level,
+		Progress:          doc.Progress,
+		ProgressTotal:     progTotal,
+		DowngradeTime:     doc.DowngradeTime,
+		SafeMode:          doc.SafeMode,
+		SafeModeAvailable: smAvail,
+		SafeModeCooldown:  doc.SafeModeCooldown,
+	}
+}
+
+func importRoomSource(doc *dbObject, r *Room, id string) {
+	capVal := doc.EnergyCapacity
+	if capVal <= 0 {
+		capVal = SourceEnergyCapacity
+	}
+	r.Entities[id] = &Entity{
+		ID:                   id,
+		Type:                 TypeSource,
+		Room:                 r.Name,
+		X:                    doc.X,
+		Y:                    doc.Y,
+		Energy:               doc.Energy,
+		EnergyCapacity:       capVal,
+		NextRegenerationTime: doc.NextRegenerationTime,
+	}
+}
+
+func importRoomMineral(doc *dbObject, r *Room, id string) {
+	mt := doc.MineralType
+	if mt == "" {
+		mt = ResourceHydrogen
+	}
+	r.Entities[id] = &Entity{
+		ID:            id,
+		Type:          TypeMineral,
+		Room:          r.Name,
+		X:             doc.X,
+		Y:             doc.Y,
+		MineralType:   mt,
+		MineralAmount: doc.MineralAmount,
+	}
+}
+
+func importRoomSpawn(doc *dbObject, r *Room, id string) {
+	hits := doc.Hits
+	hitsMax := doc.HitsMax
+	if hitsMax <= 0 {
+		hitsMax = StructureHitsMax[StructureSpawn]
+		if hits <= 0 {
+			hits = StructureHits[StructureSpawn]
+		}
+	}
+	store := copyIntMap(doc.Store)
+	if store == nil {
+		store = map[string]int{ResourceEnergy: doc.Energy}
+	}
+	capRes := copyIntMap(doc.StoreCapacityResource)
+	if capRes == nil {
+		capVal := doc.EnergyCapacity
+		if capVal <= 0 {
+			capVal = SpawnEnergyCapacity
+		}
+		capRes = map[string]int{ResourceEnergy: capVal}
+	}
+	e := &Entity{
+		ID:                    id,
+		Type:                  StructureSpawn,
+		Room:                  r.Name,
+		X:                     doc.X,
+		Y:                     doc.Y,
+		User:                  doc.User,
+		Name:                  doc.Name,
+		Hits:                  hits,
+		HitsMax:               hitsMax,
+		Store:                 store,
+		StoreCapacityResource: capRes,
+	}
+	e.syncEnergyField()
+	if len(doc.Spawning) > 0 && string(doc.Spawning) != "null" {
+		var sp struct {
+			Name       string `json:"name"`
+			NeedTime   int    `json:"needTime"`
+			SpawnTime  int64  `json:"spawnTime"`
+			Directions []int  `json:"directions"`
+		}
+		if err := json.Unmarshal(doc.Spawning, &sp); err == nil && sp.Name != "" {
+			e.SpawningInfo = &SpawningInfo{
+				Name:       sp.Name,
+				NeedTime:   sp.NeedTime,
+				SpawnTime:  sp.SpawnTime,
+				Directions: sp.Directions,
+			}
+		}
+	}
+	r.Entities[id] = e
+}
+
+func importRoomStructure(doc *dbObject, r *Room, id string) {
+	hits := doc.Hits
+	hitsMax := doc.HitsMax
+	if hitsMax <= 0 {
+		hitsMax = StructureHitsMax[doc.Type]
+		if hits <= 0 {
+			hits = StructureHits[doc.Type]
+		}
+	}
+	store := copyIntMap(doc.Store)
+	if store == nil && doc.Energy > 0 {
+		store = map[string]int{ResourceEnergy: doc.Energy}
+	}
+	capRes := copyIntMap(doc.StoreCapacityResource)
+	storeCap := doc.StoreCapacity
+	if capRes == nil && storeCap <= 0 {
+		switch doc.Type {
+		case StructureExtension:
+			capVal := doc.EnergyCapacity
+			if capVal <= 0 {
+				capVal = 50
+			}
+			capRes = map[string]int{ResourceEnergy: capVal}
+		case StructureTower:
+			capRes = map[string]int{ResourceEnergy: TowerCapacity}
+		case StructureLink:
+			capRes = map[string]int{ResourceEnergy: LinkCapacity}
+		case StructureContainer:
+			storeCap = ContainerCapacity
+		case StructureStorage:
+			storeCap = StorageCapacity
+		}
+	}
+	nextDecay := doc.NextDecayTime
+	if nextDecay == 0 && doc.DecayTime > 0 {
+		nextDecay = doc.DecayTime
+	}
+	e := &Entity{
+		ID:                    id,
+		Type:                  doc.Type,
+		Room:                  r.Name,
+		X:                     doc.X,
+		Y:                     doc.Y,
+		User:                  doc.User,
+		Hits:                  hits,
+		HitsMax:               hitsMax,
+		Store:                 store,
+		StoreCapacity:         storeCap,
+		StoreCapacityResource: capRes,
+		NextDecayTime:         nextDecay,
+		Cooldown:              doc.Cooldown,
+	}
+	e.syncEnergyField()
+	r.Entities[id] = e
+}
+
+func importRoomConstructionSite(doc *dbObject, r *Room, id string) {
+	progTotal := doc.ProgressTotal
+	if progTotal <= 0 {
+		progTotal = ConstructionCost[doc.StructureType]
+	}
+	r.Entities[id] = &Entity{
+		ID:            id,
+		Type:          TypeConstructionSite,
+		Room:          r.Name,
+		X:             doc.X,
+		Y:             doc.Y,
+		User:          doc.User,
+		StructureType: doc.StructureType,
+		Progress:      doc.Progress,
+		ProgressTotal: progTotal,
+	}
+}
+
+func importRoomCreep(doc *dbObject, r *Room, id string) {
+	body := make([]BodyPart, len(doc.Body))
+	carryParts := 0
+	for i, bp := range doc.Body {
+		body[i] = BodyPart{
+			Type:  bp.Type,
+			Hits:  bp.Hits,
+			Boost: bp.Boost,
+		}
+		if bp.Type == PartCarry {
+			carryParts++
+		}
+	}
+	store := copyIntMap(doc.Store)
+	if store == nil {
+		store = make(map[string]int)
+	}
+	storeCap := doc.StoreCapacity
+	if storeCap <= 0 && carryParts > 0 {
+		storeCap = carryParts * CarryCapacity
+	}
+	var spawning bool
+	if len(doc.Spawning) > 0 && string(doc.Spawning) != "null" {
+		_ = json.Unmarshal(doc.Spawning, &spawning)
+	}
+	hitsMax := doc.HitsMax
+	if hitsMax <= 0 && len(body) > 0 {
+		hitsMax = len(body) * 100
+	}
+	r.Entities[id] = &Entity{
+		ID:            id,
+		Type:          TypeCreep,
+		Room:          r.Name,
+		X:             doc.X,
+		Y:             doc.Y,
+		User:          doc.User,
+		Name:          doc.Name,
+		Hits:          doc.Hits,
+		HitsMax:       hitsMax,
+		Body:          body,
+		Store:         store,
+		StoreCapacity: storeCap,
+		Spawning:      spawning,
+		Fatigue:       doc.Fatigue,
+		AgeTime:       doc.AgeTime,
+	}
+}
+
+func importRoomEnergy(doc *dbObject, r *Room, id string) {
+	resType := doc.ResourceType
+	if resType == "" {
+		resType = ResourceEnergy
+	}
+	amt := doc.Amount
+	if amt <= 0 {
+		amt = doc.Energy
+	}
+	r.Entities[id] = &Entity{
+		ID:            id,
+		Type:          TypeResource,
+		Room:          r.Name,
+		X:             doc.X,
+		Y:             doc.Y,
+		ResourceType:  resType,
+		Amount:        amt,
+		NextDecayTime: doc.NextDecayTime,
+	}
+}
+
+func importRoomTombstone(doc *dbObject, r *Room, id string) {
+	decayTime := doc.DecayTime
+	if decayTime == 0 {
+		decayTime = doc.NextDecayTime
+	}
+	nextDecay := doc.NextDecayTime
+	if nextDecay == 0 {
+		nextDecay = decayTime
+	}
+	r.Entities[id] = &Entity{
+		ID:            id,
+		Type:          TypeTombstone,
+		Room:          r.Name,
+		X:             doc.X,
+		Y:             doc.Y,
+		User:          doc.User,
+		CreepID:       doc.CreepID,
+		CreepName:     doc.CreepName,
+		DeathTime:     doc.DeathTime,
+		DecayTime:     decayTime,
+		NextDecayTime: nextDecay,
+		Store:         copyIntMap(doc.Store),
+	}
+}
+
+func (doc *dbObject) install(r *Room, id string) {
+	switch doc.Type {
+	case StructureController:
+		importRoomController(doc, r, id)
+	case TypeSource:
+		importRoomSource(doc, r, id)
+	case TypeMineral:
+		importRoomMineral(doc, r, id)
+	case StructureSpawn:
+		importRoomSpawn(doc, r, id)
+	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor:
+		importRoomStructure(doc, r, id)
+	case TypeConstructionSite:
+		importRoomConstructionSite(doc, r, id)
+	case TypeCreep:
+		importRoomCreep(doc, r, id)
+	case "energy", TypeResource:
+		importRoomEnergy(doc, r, id)
+	case TypeTombstone:
+		importRoomTombstone(doc, r, id)
+	}
+}
+
+func (w *World) importLiveObjects(db *lokiDB) {
+	for _, col := range db.Collections {
+		if col.Name != "rooms.objects" {
+			continue
+		}
+		for _, item := range col.Data {
+			var doc dbObject
+
+			if err := json.Unmarshal(item, &doc); err != nil {
+				continue
+			}
+			r := w.ensureDBRoom(doc.Room)
+			if r == nil || !InBounds(doc.X, doc.Y) {
+				continue
+			}
+			id := doc.ID
+			if id == "" {
+				id = w.nextEntityID(doc.Type)
+			}
+
+			doc.install(r, id)
+		}
+	}
+}
+
+func (w *World) linkImportedSpawns() {
+	for _, r := range w.Rooms {
+		for _, e := range r.Entities {
+			if e.Type == StructureSpawn && e.SpawningInfo != nil && e.SpawningInfo.CreepID == "" {
+				for _, c := range r.Entities {
+					if c.Type == TypeCreep && c.Spawning && c.User == e.User && c.Name == e.SpawningInfo.Name {
+						e.SpawningInfo.CreepID = c.ID
+						break
+					}
+				}
+			}
+		}
+	}
+}
+
+func (w *World) importUsersAndTime(db *lokiDB) {
+	for _, col := range db.Collections {
+		switch col.Name {
+		case "env":
+			for _, item := range col.Data {
+				var doc struct {
+					Data struct {
+						GameTime int64 `json:"gameTime"`
+					} `json:"data"`
+				}
+				if err := json.Unmarshal(item, &doc); err == nil && doc.Data.GameTime > 0 {
+					w.GameTime = doc.Data.GameTime
+				}
+			}
+		case "users":
+			for _, item := range col.Data {
+				var doc struct {
+					ID       string `json:"_id"`
+					Username string `json:"username"`
+				}
+				if err := json.Unmarshal(item, &doc); err == nil && doc.ID != "" && doc.Username != "" {
+					w.Users[doc.ID] = doc.Username
+					w.UserByName[doc.Username] = doc.ID
+				}
+			}
+		}
+	}
+}
+
+func (w *World) importDBTerrain(db *lokiDB) {
+	for _, col := range db.Collections {
+		if col.Name != "rooms.terrain" {
+			continue
+		}
+		for _, item := range col.Data {
+			var doc struct {
+				Room    string `json:"room"`
+				Terrain string `json:"terrain"`
+			}
+			if err := json.Unmarshal(item, &doc); err != nil || len(doc.Terrain) < RoomSize*RoomSize {
+				continue
+			}
+			r := w.ensureDBRoom(doc.Room)
+			if r == nil {
+				continue
+			}
+			for i := 0; i < RoomSize*RoomSize; i++ {
+				switch doc.Terrain[i] {
+				case '1', '3':
+					r.Terrain[i] = TerrainMaskWall
+				case '2':
+					r.Terrain[i] = TerrainMaskSwamp
+				default:
+					r.Terrain[i] = TerrainMaskPlain
+				}
+			}
+		}
+	}
+}
+
+func (w *World) importStaticObjects(db *lokiDB) {
+	for _, col := range db.Collections {
+		if col.Name != "rooms.objects" {
+			continue
+		}
+		for _, item := range col.Data {
+			var doc struct {
+				ID             string `json:"_id"`
+				Room           string `json:"room"`
+				Type           string `json:"type"`
+				X              int    `json:"x"`
+				Y              int    `json:"y"`
+				Energy         int    `json:"energy"`
+				EnergyCapacity int    `json:"energyCapacity"`
+				MineralType    string `json:"mineralType"`
+				MineralAmount  int    `json:"mineralAmount"`
+			}
+			if err := json.Unmarshal(item, &doc); err != nil {
+				continue
+			}
+			r := w.ensureDBRoom(doc.Room)
+			if r == nil || !InBounds(doc.X, doc.Y) {
+				continue
+			}
+			id := doc.ID
+			if id == "" {
+				id = w.nextEntityID(doc.Type)
+			}
+			switch doc.Type {
+			case TypeSource:
+				capVal := doc.EnergyCapacity
+				if capVal <= 0 {
+					capVal = SourceEnergyCapacity
+				}
+				energy := doc.Energy
+				if energy <= 0 {
+					energy = capVal
+				}
+				r.Entities[id] = &Entity{
+					ID:             id,
+					Type:           TypeSource,
+					Room:           r.Name,
+					X:              doc.X,
+					Y:              doc.Y,
+					Energy:         energy,
+					EnergyCapacity: capVal,
+				}
+			case TypeMineral:
+				amt := doc.MineralAmount
+				if amt <= 0 {
+					amt = MineralDensityAmount
+				}
+				mt := doc.MineralType
+				if mt == "" {
+					mt = ResourceHydrogen
+				}
+				r.Entities[id] = &Entity{
+					ID:            id,
+					Type:          TypeMineral,
+					Room:          r.Name,
+					X:             doc.X,
+					Y:             doc.Y,
+					MineralType:   mt,
+					MineralAmount: amt,
+				}
+			case StructureController:
+				r.Entities[id] = &Entity{
+					ID:   id,
+					Type: StructureController,
+					Room: r.Name,
+					X:    doc.X,
+					Y:    doc.Y,
+				}
+			}
+		}
+	}
+}

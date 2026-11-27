@@ -90,7 +90,13 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 		e.User = site.User
 	}
 
-	switch st {
+	initializeBuiltStructure(w, room, e)
+
+	room.Entities[id] = e
+}
+
+func initializeBuiltStructure(w *World, room *Room, e *Entity) {
+	switch e.Type {
 	case StructureSpawn:
 		e.Name = w.nextEntityID("Spawn")
 		e.Store = map[string]int{ResourceEnergy: 0}
@@ -120,6 +126,4 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 	case StructureRampart:
 		e.NextDecayTime = w.GameTime + RampartDecayTime
 	}
-
-	room.Entities[id] = e
 }

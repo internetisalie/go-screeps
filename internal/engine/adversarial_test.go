@@ -291,18 +291,7 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 	}
 
 	// Reserve controller -> extends ReservationEndTime by 2 ticks and bumps sources to 3000.
-	if code := w.QueueIntent(alice, Intent{Type: IntentReserveController, ActorID: claimer.ID, TargetID: ctrl2.ID}); code != OK {
-		t.Fatalf("reserveController failed: %d", code)
-	}
-	w.Step()
-	if ctrl2.ReservationUser != alice || ctrl2.ReservationEndTime <= w.GameTime {
-		t.Fatalf("expected controller reserved by Alice, got user=%q end=%d (t=%d)", ctrl2.ReservationUser, ctrl2.ReservationEndTime, w.GameTime)
-	}
-	for _, e := range r2.Entities {
-		if e.Type == TypeSource && e.EnergyCapacity != SourceEnergyCapacity {
-			t.Fatalf("expected reserved source capacity %d, got %d", SourceEnergyCapacity, e.EnergyCapacity)
-		}
-	}
+	checkReservationAndSourceCapacity(t, w, alice, claimer, ctrl2, r2)
 
 	// Grant Alice GCL 2 progress -> claimController succeeds.
 	w.UserGCL[alice] = GCLMultiply + 1
@@ -325,6 +314,21 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 	}
 	if ctrl2.UpgradeBlocked <= w.GameTime {
 		t.Fatalf("expected UpgradeBlocked set, got %d (t=%d)", ctrl2.UpgradeBlocked, w.GameTime)
+	}
+}
+
+func checkReservationAndSourceCapacity(t *testing.T, w *World, alice string, claimer *Entity, ctrl2 *Entity, r2 *Room) {
+	if code := w.QueueIntent(alice, Intent{Type: IntentReserveController, ActorID: claimer.ID, TargetID: ctrl2.ID}); code != OK {
+		t.Fatalf("reserveController failed: %d", code)
+	}
+	w.Step()
+	if ctrl2.ReservationUser != alice || ctrl2.ReservationEndTime <= w.GameTime {
+		t.Fatalf("expected controller reserved by Alice, got user=%q end=%d (t=%d)", ctrl2.ReservationUser, ctrl2.ReservationEndTime, w.GameTime)
+	}
+	for _, e := range r2.Entities {
+		if e.Type == TypeSource && e.EnergyCapacity != SourceEnergyCapacity {
+			t.Fatalf("expected reserved source capacity %d, got %d", SourceEnergyCapacity, e.EnergyCapacity)
+		}
 	}
 }
 

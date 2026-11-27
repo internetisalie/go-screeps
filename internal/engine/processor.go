@@ -59,19 +59,7 @@ func (w *World) Step() {
 	}
 
 	// 0. Safe Mode activations (take effect before combat on this tick) and queued construction sites.
-	for _, in := range safeModeIntents {
-		ctrl := w.getEntityLocked(in.ActorID)
-		if ctrl == nil || ctrl.Type != StructureController || ctrl.User != in.UserID || ctrl.Level <= 0 {
-			continue
-		}
-		if ctrl.SafeMode > w.GameTime || ctrl.SafeModeCooldown > w.GameTime || ctrl.SafeModeAvailable <= 0 {
-			continue
-		}
-		ctrl.SafeModeAvailable--
-		ctrl.SafeMode = w.GameTime + SafeModeDuration
-		ctrl.SafeModeCooldown = w.GameTime + SafeModeCooldown
-		w.recordEventLocked(ctrl.Room, "rcl", fmt.Sprintf("%s activated Safe Mode!", w.userNameLocked(ctrl.User)))
-	}
+	activateQueuedSafeModes(safeModeIntents, w)
 	for _, in := range siteIntents {
 		w.createConstructionSiteLocked(in.UserID, in.TargetRoom, in.TargetX, in.TargetY, in.StructureType)
 	}
@@ -91,6 +79,22 @@ func (w *World) Step() {
 
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
 	processRoomPassives(w, roomNames)
+}
+
+func activateQueuedSafeModes(safeModeIntents []Intent, w *World) {
+	for _, in := range safeModeIntents {
+		ctrl := w.getEntityLocked(in.ActorID)
+		if ctrl == nil || ctrl.Type != StructureController || ctrl.User != in.UserID || ctrl.Level <= 0 {
+			continue
+		}
+		if ctrl.SafeMode > w.GameTime || ctrl.SafeModeCooldown > w.GameTime || ctrl.SafeModeAvailable <= 0 {
+			continue
+		}
+		ctrl.SafeModeAvailable--
+		ctrl.SafeMode = w.GameTime + SafeModeDuration
+		ctrl.SafeModeCooldown = w.GameTime + SafeModeCooldown
+		w.recordEventLocked(ctrl.Room, "rcl", fmt.Sprintf("%s activated Safe Mode!", w.userNameLocked(ctrl.User)))
+	}
 }
 
 func actionConflictGroup(t IntentType) string {
@@ -167,124 +171,160 @@ func processRoomPassives(w *World, roomNames []string) {
 				continue
 			}
 
-			switch e.Type {
-			case StructureSpawn:
-				if e.SpawningInfo == nil && userEnergy[e.User] < SpawnEnergyCapacity && e.UsedCapacity(ResourceEnergy) < SpawnEnergyCapacity {
-					if added := e.AddStore(ResourceEnergy, 1); added > 0 {
-						userEnergy[e.User] += added
-					}
-				}
+			tickRoomEntity(w, room, e, id, roomOwned, userEnergy)
 
-			case TypeSource:
-				if e.NextRegenerationTime > 0 && w.GameTime >= e.NextRegenerationTime {
-					e.Energy = e.EnergyCapacity
-					e.NextRegenerationTime = 0
-				}
+			removeDestroyedStructure(w, room, e, id)
+		}
+	}
+}
 
-			case StructureController:
-				if e.User == "" && e.ReservationUser != "" && w.GameTime >= e.ReservationEndTime {
-					e.ReservationUser = ""
-					e.ReservationEndTime = 0
-					syncRoomSourceCapacities(room, false)
-				}
-				if e.User != "" && e.Level > 0 {
-					checkControllerUpgrade(w, room, e)
-					if e.DowngradeTime > 0 && w.GameTime >= e.DowngradeTime {
-						ownerID := e.User
-						ownerName := w.userNameLocked(ownerID)
-						e.Level--
-						if e.Level <= 0 {
-							w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s lost controller (RCL 0)", ownerName))
-							e.Level = 0
-							e.User = ""
-							e.Progress = 0
-							e.ProgressTotal = 0
-							e.DowngradeTime = 0
-							syncRoomSourceCapacities(room, false)
-						} else {
-							w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level))
-							e.Progress = 0
-							e.ProgressTotal = ControllerLevels[e.Level]
-							e.DowngradeTime = w.GameTime + int64(ControllerDowngrade[e.Level])
-						}
-						updateExtensionCapacities(room, ownerID, e.Level)
-					}
-				}
+func tickSpawn(e *Entity, userEnergy map[string]int) {
+	if e.SpawningInfo == nil && userEnergy[e.User] < SpawnEnergyCapacity && e.UsedCapacity(ResourceEnergy) < SpawnEnergyCapacity {
+		if added := e.AddStore(ResourceEnergy, 1); added > 0 {
+			userEnergy[e.User] += added
+		}
+	}
+}
 
-			case StructureRoad:
-				if e.NextDecayTime == 0 {
-					e.NextDecayTime = w.GameTime + RoadDecayTime
-				} else if w.GameTime >= e.NextDecayTime {
-					e.Hits -= RoadDecayAmount
-					e.NextDecayTime = w.GameTime + RoadDecayTime
-				}
+func tickSource(e *Entity, w *World) {
+	if e.NextRegenerationTime > 0 && w.GameTime >= e.NextRegenerationTime {
+		e.Energy = e.EnergyCapacity
+		e.NextRegenerationTime = 0
+	}
+}
 
-			case StructureContainer:
-				period := int64(ContainerDecayTime)
-				if roomOwned {
-					period = int64(ContainerDecayTimeOwn)
-				}
-				if e.NextDecayTime == 0 {
-					e.NextDecayTime = w.GameTime + period
-				} else if w.GameTime >= e.NextDecayTime {
-					e.Hits -= ContainerDecay
-					e.NextDecayTime = w.GameTime + period
-				}
-
-			case StructureRampart:
-				if e.NextDecayTime == 0 {
-					e.NextDecayTime = w.GameTime + RampartDecayTime
-				} else if w.GameTime >= e.NextDecayTime {
-					e.Hits -= RampartDecayAmount
-					e.NextDecayTime = w.GameTime + RampartDecayTime
-				}
-
-			case TypeResource:
-				decay := int(math.Ceil(float64(e.Amount) / float64(EnergyDecay)))
-				if decay < 1 {
-					decay = 1
-				}
-				e.Amount -= decay
-				if e.Amount <= 0 {
-					delete(room.Entities, id)
-				}
-
-			case TypeTombstone:
-				if e.DecayTime > 0 && w.GameTime >= e.DecayTime {
-					for res, amt := range e.Store {
-						if amt > 0 {
-							dropResource(w, room, e.X, e.Y, res, amt)
-						}
-					}
-					delete(room.Entities, id)
-				}
-
-			case TypeCreep:
-				if !e.Spawning && (e.Hits <= 0 || (e.AgeTime > 0 && w.GameTime >= e.AgeTime)) {
-					if e.Hits <= 0 {
-						w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(e.User), e.Name))
-					}
-					spawnTombstone(w, room, e)
-					delete(room.Entities, id)
-				}
+func tickController(e *Entity, w *World, room *Room) {
+	if e.User == "" && e.ReservationUser != "" && w.GameTime >= e.ReservationEndTime {
+		e.ReservationUser = ""
+		e.ReservationEndTime = 0
+		syncRoomSourceCapacities(room, false)
+	}
+	if e.User != "" && e.Level > 0 {
+		checkControllerUpgrade(w, room, e)
+		if e.DowngradeTime > 0 && w.GameTime >= e.DowngradeTime {
+			ownerID := e.User
+			ownerName := w.userNameLocked(ownerID)
+			e.Level--
+			if e.Level <= 0 {
+				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s lost controller (RCL 0)", ownerName))
+				e.Level = 0
+				e.User = ""
+				e.Progress = 0
+				e.ProgressTotal = 0
+				e.DowngradeTime = 0
+				syncRoomSourceCapacities(room, false)
+			} else {
+				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level))
+				e.Progress = 0
+				e.ProgressTotal = ControllerLevels[e.Level]
+				e.DowngradeTime = w.GameTime + int64(ControllerDowngrade[e.Level])
 			}
+			updateExtensionCapacities(room, ownerID, e.Level)
+		}
+	}
+}
 
-			// Remove destroyed structures.
-			if e.IsStructure() && e.HitsMax > 0 && e.Hits <= 0 {
-				if e.Type == StructureSpawn && e.SpawningInfo != nil {
-					// Remove orphaned in-progress spawning creep so its name is not permanently leaked.
-					delete(room.Entities, e.SpawningInfo.CreepID)
-					e.SpawningInfo = nil
-				}
-				if e.Type == StructureSpawn || e.Type == StructureTower || e.Type == StructureStorage || e.Type == StructureExtension {
-					label := e.Type
-					if e.Name != "" {
-						label = e.Name
-					}
-					w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s %s destroyed", w.userNameLocked(e.User), label))
-				}
-				delete(room.Entities, id)
+func tickRoad(e *Entity, w *World) {
+	if e.NextDecayTime == 0 {
+		e.NextDecayTime = w.GameTime + RoadDecayTime
+	} else if w.GameTime >= e.NextDecayTime {
+		e.Hits -= RoadDecayAmount
+		e.NextDecayTime = w.GameTime + RoadDecayTime
+	}
+}
+
+func tickContainer(e *Entity, w *World, roomOwned bool) {
+	period := int64(ContainerDecayTime)
+	if roomOwned {
+		period = int64(ContainerDecayTimeOwn)
+	}
+	if e.NextDecayTime == 0 {
+		e.NextDecayTime = w.GameTime + period
+	} else if w.GameTime >= e.NextDecayTime {
+		e.Hits -= ContainerDecay
+		e.NextDecayTime = w.GameTime + period
+	}
+}
+
+func tickRampart(e *Entity, w *World) {
+	if e.NextDecayTime == 0 {
+		e.NextDecayTime = w.GameTime + RampartDecayTime
+	} else if w.GameTime >= e.NextDecayTime {
+		e.Hits -= RampartDecayAmount
+		e.NextDecayTime = w.GameTime + RampartDecayTime
+	}
+}
+
+func tickResource(e *Entity, id string, room *Room) {
+	decay := int(math.Ceil(float64(e.Amount) / float64(EnergyDecay)))
+	if decay < 1 {
+		decay = 1
+	}
+	e.Amount -= decay
+	if e.Amount <= 0 {
+		delete(room.Entities, id)
+	}
+}
+
+func tickTombstone(e *Entity, w *World, id string, room *Room) {
+	if e.DecayTime > 0 && w.GameTime >= e.DecayTime {
+		for res, amt := range e.Store {
+			if amt > 0 {
+				dropResource(w, room, e.X, e.Y, res, amt)
 			}
 		}
+		delete(room.Entities, id)
+	}
+}
+
+func tickCreep(e *Entity, w *World, id string, room *Room) {
+	if !e.Spawning && (e.Hits <= 0 || (e.AgeTime > 0 && w.GameTime >= e.AgeTime)) {
+		if e.Hits <= 0 {
+			w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(e.User), e.Name))
+		}
+		spawnTombstone(w, room, e)
+		delete(room.Entities, id)
+	}
+}
+
+func tickRoomEntity(w *World, room *Room, e *Entity, id string, roomOwned bool, userEnergy map[string]int) {
+	switch e.Type {
+	case StructureSpawn:
+		tickSpawn(e, userEnergy)
+	case TypeSource:
+		tickSource(e, w)
+	case StructureController:
+		tickController(e, w, room)
+	case StructureRoad:
+		tickRoad(e, w)
+	case StructureContainer:
+		tickContainer(e, w, roomOwned)
+	case StructureRampart:
+		tickRampart(e, w)
+	case TypeResource:
+		tickResource(e, id, room)
+	case TypeTombstone:
+		tickTombstone(e, w, id, room)
+	case TypeCreep:
+		tickCreep(e, w, id, room)
+	}
+}
+
+func removeDestroyedStructure(w *World, room *Room, e *Entity, id string) {
+	// Remove destroyed structures.
+	if e.IsStructure() && e.HitsMax > 0 && e.Hits <= 0 {
+		if e.Type == StructureSpawn && e.SpawningInfo != nil {
+			// Remove orphaned in-progress spawning creep so its name is not permanently leaked.
+			delete(room.Entities, e.SpawningInfo.CreepID)
+			e.SpawningInfo = nil
+		}
+		if e.Type == StructureSpawn || e.Type == StructureTower || e.Type == StructureStorage || e.Type == StructureExtension {
+			label := e.Type
+			if e.Name != "" {
+				label = e.Name
+			}
+			w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s %s destroyed", w.userNameLocked(e.User), label))
+		}
+		delete(room.Entities, id)
 	}
 }

@@ -105,128 +105,21 @@ func (h *astarHeap) Pop() any {
 
 // SearchPath runs A* over a 50x50 room grid from (startX, startY) to the nearest Goal.
 func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) PathResult {
-	if room == nil || !InBounds(startX, startY) || len(goals) == 0 {
+	if !validPathRequest(room, startX, startY, goals) {
 		return PathResult{Incomplete: true}
 	}
 
-	plainCost := opts.PlainCost
-	if plainCost == 0 {
-		plainCost = 2
-	}
-	swampCost := opts.SwampCost
-	if swampCost == 0 {
-		swampCost = 10
-	}
-	maxOps := opts.MaxOps
-	if maxOps <= 0 {
-		maxOps = 2000
-	}
+	plainCost, swampCost, maxOps := defaultPathCosts(opts)
 
 	// Precompute tile costs for fast lookup during A*.
-	var tileCost [RoomSize * RoomSize]uint8
-	for i := 0; i < RoomSize*RoomSize; i++ {
-		switch room.Terrain[i] {
-		case TerrainMaskWall:
-			tileCost[i] = 255
-		case TerrainMaskSwamp:
-			tileCost[i] = swampCost
-		default:
-			tileCost[i] = plainCost
-		}
-	}
-
-	// Overlay entities (roads and obstacles).
-	for _, e := range room.Entities {
-		if !InBounds(e.X, e.Y) {
-			continue
-		}
-		idx := e.Y*RoomSize + e.X
-		if e.Type == StructureRoad {
-			if !opts.IgnoreRoads && tileCost[idx] < 255 {
-				tileCost[idx] = 1
-			}
-			continue
-		}
-		if e.Type == TypeCreep && opts.IgnoreCreeps {
-			continue
-		}
-		if e.IsObstacle(opts.MoverUser) {
-			tileCost[idx] = 255
-		}
-	}
-
-	// Apply explicit CostMatrix overrides last.
-	if opts.CostMatrix != nil {
-		for i := 0; i < RoomSize*RoomSize; i++ {
-			if c := opts.CostMatrix.Bits[i]; c != 0 {
-				tileCost[i] = c
-			}
-		}
-	}
+	tileCost := buildMovementCosts(room, swampCost, plainCost, opts)
 
 	// Minimum possible step cost for admissible heuristic.
-	minStepCost := int(plainCost)
-	if int(swampCost) < minStepCost {
-		minStepCost = int(swampCost)
-	}
-	if !opts.IgnoreRoads && minStepCost > 1 {
-		minStepCost = 1
-	}
-	if opts.CostMatrix != nil && minStepCost > 1 {
-		for i := 0; i < RoomSize*RoomSize; i++ {
-			if c := opts.CostMatrix.Bits[i]; c > 0 && c < 255 && int(c) < minStepCost {
-				minStepCost = int(c)
-				if minStepCost == 1 {
-					break
-				}
-			}
-		}
-	}
-	if minStepCost < 1 {
-		minStepCost = 1
-	}
+	minStepCost := minimumStepCost(plainCost, swampCost, opts)
 
-	heuristic := func(x, y int) int {
-		if opts.Flee {
-			// Want to reach at least g.Range away from every goal.
-			rem := 0
-			for _, g := range goals {
-				d := ChebyshevDist(x, y, g.X, g.Y)
-				if d < g.Range && g.Range-d > rem {
-					rem = g.Range - d
-				}
-			}
-			return rem * minStepCost
-		}
-		best := 1 << 30
-		for _, g := range goals {
-			d := ChebyshevDist(x, y, g.X, g.Y) - g.Range
-			if d < 0 {
-				d = 0
-			}
-			if d < best {
-				best = d
-			}
-		}
-		return best * minStepCost
-	}
+	heuristic := goalHeuristic(opts, goals, minStepCost)
 
-	isGoal := func(x, y int) bool {
-		if opts.Flee {
-			for _, g := range goals {
-				if ChebyshevDist(x, y, g.X, g.Y) < g.Range {
-					return false
-				}
-			}
-			return true
-		}
-		for _, g := range goals {
-			if ChebyshevDist(x, y, g.X, g.Y) <= g.Range {
-				return true
-			}
-		}
-		return false
-	}
+	isGoal := goalPredicate(opts, goals)
 
 	if isGoal(startX, startY) {
 		return PathResult{}
@@ -245,19 +138,7 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 	gScore[startIdx] = 0
 	startH := heuristic(startX, startY)
 
-	tieBreak := func(x, y int) int {
-		best := 1 << 30
-		for _, g := range goals {
-			d := abs(x-g.X) + abs(y-g.Y)
-			if d < best {
-				best = d
-			}
-		}
-		if opts.Flee {
-			return -best
-		}
-		return best
-	}
+	tieBreak := pathTieBreaker(goals, opts)
 
 	open := &astarHeap{{idx: startIdx, g: 0, f: startH, tie: tieBreak(startX, startY)}}
 	heap.Init(open)
@@ -321,6 +202,155 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 	}
 }
 
+func defaultPathCosts(opts PathOpts) (uint8, uint8, int) {
+	plainCost := opts.PlainCost
+	if plainCost == 0 {
+		plainCost = 2
+	}
+	swampCost := opts.SwampCost
+	if swampCost == 0 {
+		swampCost = 10
+	}
+	maxOps := opts.MaxOps
+	if maxOps <= 0 {
+		maxOps = 2000
+	}
+	return plainCost, swampCost, maxOps
+}
+
+func buildMovementCosts(room *Room, swampCost uint8, plainCost uint8, opts PathOpts) [RoomSize * RoomSize]uint8 {
+	var tileCost [RoomSize * RoomSize]uint8
+	for i := 0; i < RoomSize*RoomSize; i++ {
+		switch room.Terrain[i] {
+		case TerrainMaskWall:
+			tileCost[i] = 255
+		case TerrainMaskSwamp:
+			tileCost[i] = swampCost
+		default:
+			tileCost[i] = plainCost
+		}
+	}
+
+	// Overlay entities (roads and obstacles).
+	for _, e := range room.Entities {
+		if !InBounds(e.X, e.Y) {
+			continue
+		}
+		idx := e.Y*RoomSize + e.X
+		if e.Type == StructureRoad {
+			if !opts.IgnoreRoads && tileCost[idx] < 255 {
+				tileCost[idx] = 1
+			}
+			continue
+		}
+		if e.Type == TypeCreep && opts.IgnoreCreeps {
+			continue
+		}
+		if e.IsObstacle(opts.MoverUser) {
+			tileCost[idx] = 255
+		}
+	}
+
+	// Apply explicit CostMatrix overrides last.
+	if opts.CostMatrix != nil {
+		for i := 0; i < RoomSize*RoomSize; i++ {
+			if c := opts.CostMatrix.Bits[i]; c != 0 {
+				tileCost[i] = c
+			}
+		}
+	}
+	return tileCost
+}
+
+func minimumStepCost(plainCost uint8, swampCost uint8, opts PathOpts) int {
+	minStepCost := int(plainCost)
+	if int(swampCost) < minStepCost {
+		minStepCost = int(swampCost)
+	}
+	if !opts.IgnoreRoads && minStepCost > 1 {
+		minStepCost = 1
+	}
+	if opts.CostMatrix != nil && minStepCost > 1 {
+		for i := 0; i < RoomSize*RoomSize; i++ {
+			if c := opts.CostMatrix.Bits[i]; c > 0 && c < 255 && int(c) < minStepCost {
+				minStepCost = int(c)
+				if minStepCost == 1 {
+					break
+				}
+			}
+		}
+	}
+	if minStepCost < 1 {
+		minStepCost = 1
+	}
+	return minStepCost
+}
+
+func goalHeuristic(opts PathOpts, goals []Goal, minStepCost int) func(x, y int) int {
+	heuristic := func(x, y int) int {
+		if opts.Flee {
+			// Want to reach at least g.Range away from every goal.
+			rem := 0
+			for _, g := range goals {
+				d := ChebyshevDist(x, y, g.X, g.Y)
+				if d < g.Range && g.Range-d > rem {
+					rem = g.Range - d
+				}
+			}
+			return rem * minStepCost
+		}
+		best := 1 << 30
+		for _, g := range goals {
+			d := ChebyshevDist(x, y, g.X, g.Y) - g.Range
+			if d < 0 {
+				d = 0
+			}
+			if d < best {
+				best = d
+			}
+		}
+		return best * minStepCost
+	}
+	return heuristic
+}
+
+func goalPredicate(opts PathOpts, goals []Goal) func(x, y int) bool {
+	isGoal := func(x, y int) bool {
+		if opts.Flee {
+			for _, g := range goals {
+				if ChebyshevDist(x, y, g.X, g.Y) < g.Range {
+					return false
+				}
+			}
+			return true
+		}
+		for _, g := range goals {
+			if ChebyshevDist(x, y, g.X, g.Y) <= g.Range {
+				return true
+			}
+		}
+		return false
+	}
+	return isGoal
+}
+
+func pathTieBreaker(goals []Goal, opts PathOpts) func(x, y int) int {
+	tieBreak := func(x, y int) int {
+		best := 1 << 30
+		for _, g := range goals {
+			d := abs(x-g.X) + abs(y-g.Y)
+			if d < best {
+				best = d
+			}
+		}
+		if opts.Flee {
+			return -best
+		}
+		return best
+	}
+	return tieBreak
+}
+
 func reconstructPath(startIdx, endIdx int, parent []int) []PathStep {
 	if endIdx == startIdx || endIdx < 0 {
 		return nil
@@ -377,4 +407,8 @@ func FindDirectionFor(room *Room, fromX, fromY, toX, toY int, ignoreCreeps bool,
 		return 0
 	}
 	return res.Path[0].Direction
+}
+
+func validPathRequest(room *Room, x, y int, goals []Goal) bool {
+	return room != nil && InBounds(x, y) && len(goals) > 0
 }

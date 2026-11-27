@@ -28,25 +28,7 @@ func TestMovementFatigueAndCollisions(t *testing.T) {
 
 	// Load energy so PartCarry part becomes heavy (heavy=2), move onto swamp (12,10): 2*10 - 2 = 18 fatigue.
 	c.AddStore(ResourceEnergy, 10)
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != OK {
-		t.Fatalf("move onto swamp failed: %d", code)
-	}
-	w.Step()
-	if c.X != 12 || c.Y != 10 || c.Fatigue != 18 {
-		t.Fatalf("expected (12,10) fatigue 18, got (%d,%d) fatigue %d", c.X, c.Y, c.Fatigue)
-	}
-	// Attempting to move while tired returns ErrTired.
-	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != ErrTired {
-		t.Fatalf("expected ERR_TIRED, got %d", code)
-	}
-
-	// Step 9 ticks to clear 18 fatigue (2 per tick).
-	for i := 0; i < 9; i++ {
-		w.Step()
-	}
-	if c.Fatigue != 0 {
-		t.Fatalf("expected fatigue 0 after decay, got %d", c.Fatigue)
-	}
+	checkSwampFatigueRecovery(t, w, user, c)
 
 	// Move onto road (13,10) with heavy=2: 2*1 - 2 = 0 fatigue!
 	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != OK {
@@ -75,6 +57,28 @@ func TestMovementFatigueAndCollisions(t *testing.T) {
 	w.Step()
 	if c1.X != 25 || c2.X != 26 {
 		t.Fatalf("expected c1 (lower ID) to win (25,25) and c2 stay at 26; got c1=%d c2=%d", c1.X, c2.X)
+	}
+}
+
+func checkSwampFatigueRecovery(t *testing.T, w *World, user string, c *Entity) {
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != OK {
+		t.Fatalf("move onto swamp failed: %d", code)
+	}
+	w.Step()
+	if c.X != 12 || c.Y != 10 || c.Fatigue != 18 {
+		t.Fatalf("expected (12,10) fatigue 18, got (%d,%d) fatigue %d", c.X, c.Y, c.Fatigue)
+	}
+	// Attempting to move while tired returns ErrTired.
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: Right}); code != ErrTired {
+		t.Fatalf("expected ERR_TIRED, got %d", code)
+	}
+
+	// Step 9 ticks to clear 18 fatigue (2 per tick).
+	for i := 0; i < 9; i++ {
+		w.Step()
+	}
+	if c.Fatigue != 0 {
+		t.Fatalf("expected fatigue 0 after decay, got %d", c.Fatigue)
 	}
 }
 
