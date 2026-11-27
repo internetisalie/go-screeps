@@ -23,9 +23,9 @@ func towerEffectPower(basePower, dist int) int {
 	return int(float64(basePower) * (1.0 - TowerFalloff*ratio))
 }
 
-func processTowers(w *World, intents []towerAction, deltas *combatDeltas) {
+func processTowers(w *World, intents []TowerAction, deltas *combatDeltas) {
 	// One action per tower per tick (last wins).
-	byTower := make(map[string]towerAction, len(intents))
+	byTower := make(map[string]TowerAction, len(intents))
 	order := make([]string, 0, len(intents))
 	for _, in := range intents {
 		id := in.endpoints().actorID

@@ -2,10 +2,6 @@ package engine
 
 type TowerAttackRequest struct{ ActorID, TargetID string }
 
-func (w *World) QueueTowerAttack(user string, r TowerAttackRequest) int {
-	return w.queueTower(user, r)
-}
-
 func (r TowerAttackRequest) endpoints() towerEndpoints { return towerEndpoints{r.ActorID, r.TargetID} }
 
 func (r TowerAttackRequest) validate(v actorContext) int {
@@ -39,10 +35,6 @@ func (r TowerAttackRequest) applyTower(w *World, room *Room, tower, target *Enti
 
 type TowerHealRequest struct{ ActorID, TargetID string }
 
-func (w *World) QueueTowerHeal(user string, r TowerHealRequest) int {
-	return w.queueTower(user, r)
-}
-
 func (r TowerHealRequest) endpoints() towerEndpoints { return towerEndpoints{r.ActorID, r.TargetID} }
 
 func (r TowerHealRequest) validate(v actorContext) int {
@@ -73,10 +65,6 @@ func (r TowerHealRequest) applyTower(w *World, room *Room, tower, target *Entity
 }
 
 type TowerRepairRequest struct{ ActorID, TargetID string }
-
-func (w *World) QueueTowerRepair(user string, r TowerRepairRequest) int {
-	return w.queueTower(user, r)
-}
 
 func (r TowerRepairRequest) endpoints() towerEndpoints { return towerEndpoints{r.ActorID, r.TargetID} }
 

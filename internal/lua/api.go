@@ -440,23 +440,23 @@ func (vm *BotVM) initMetatables() {
 	vm.creepMT = makeMT(map[string]methodSpec{
 		"move":              {vm.creepMove, 2},
 		"moveTo":            {vm.creepMoveTo, 4},
-		"harvest":           {targetAction(vm, (*engine.World).QueueHarvest), 2},
+		"harvest":           {targetAction(vm, queueCreepTarget[engine.HarvestRequest]), 2},
 		"transfer":          {vm.creepTransfer, 4},
 		"withdraw":          {vm.creepWithdraw, 4},
-		"pickup":            {targetAction(vm, (*engine.World).QueuePickup), 2},
+		"pickup":            {targetAction(vm, queueCreepTarget[engine.PickupRequest]), 2},
 		"drop":              {vm.creepDrop, 3},
-		"build":             {targetAction(vm, (*engine.World).QueueBuild), 2},
-		"repair":            {targetAction(vm, (*engine.World).QueueRepair), 2},
-		"upgradeController": {targetAction(vm, (*engine.World).QueueUpgradeController), 2},
-		"claimController":   {targetAction(vm, (*engine.World).QueueClaimController), 2},
-		"reserveController": {targetAction(vm, (*engine.World).QueueReserveController), 2},
-		"attackController":  {targetAction(vm, (*engine.World).QueueAttackController), 2},
-		"attack":            {targetAction(vm, (*engine.World).QueueAttack), 2},
-		"rangedAttack":      {targetAction(vm, (*engine.World).QueueRangedAttack), 2},
+		"build":             {targetAction(vm, queueCreepTarget[engine.BuildRequest]), 2},
+		"repair":            {targetAction(vm, queueCreepTarget[engine.RepairRequest]), 2},
+		"upgradeController": {targetAction(vm, queueCreepTarget[engine.UpgradeControllerRequest]), 2},
+		"claimController":   {targetAction(vm, queueCreepTarget[engine.ClaimControllerRequest]), 2},
+		"reserveController": {targetAction(vm, queueCreepTarget[engine.ReserveControllerRequest]), 2},
+		"attackController":  {targetAction(vm, queueCreepTarget[engine.AttackControllerRequest]), 2},
+		"attack":            {targetAction(vm, queueCreepTarget[engine.AttackRequest]), 2},
+		"rangedAttack":      {targetAction(vm, queueCreepTarget[engine.RangedAttackRequest]), 2},
 		"rangedMassAttack":  {vm.creepRangedMassAttack, 1},
-		"heal":              {targetAction(vm, (*engine.World).QueueHeal), 2},
-		"rangedHeal":        {targetAction(vm, (*engine.World).QueueRangedHeal), 2},
-		"dismantle":         {targetAction(vm, (*engine.World).QueueDismantle), 2},
+		"heal":              {targetAction(vm, queueCreepTarget[engine.HealRequest]), 2},
+		"rangedHeal":        {targetAction(vm, queueCreepTarget[engine.RangedHealRequest]), 2},
+		"dismantle":         {targetAction(vm, queueCreepTarget[engine.DismantleRequest]), 2},
 		"say":               {vm.creepSay, 2},
 	})
 
@@ -465,9 +465,9 @@ func (vm *BotVM) initMetatables() {
 	})
 
 	vm.towerMT = makeMT(map[string]methodSpec{
-		"attack": {targetAction(vm, (*engine.World).QueueTowerAttack), 2},
-		"heal":   {targetAction(vm, (*engine.World).QueueTowerHeal), 2},
-		"repair": {targetAction(vm, (*engine.World).QueueTowerRepair), 2},
+		"attack": {targetAction(vm, queueTowerTarget[engine.TowerAttackRequest]), 2},
+		"heal":   {targetAction(vm, queueTowerTarget[engine.TowerHealRequest]), 2},
+		"repair": {targetAction(vm, queueTowerTarget[engine.TowerRepairRequest]), 2},
 	})
 
 	vm.linkMT = makeMT(map[string]methodSpec{
@@ -1863,6 +1863,14 @@ func chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, 
 	return dir, false
 }
 
+func queueCreepTarget[R engine.CreepAction](w *engine.World, user string, r R) int {
+	return w.QueueCreepAction(user, r)
+}
+
+func queueTowerTarget[R engine.TowerAction](w *engine.World, user string, r R) int {
+	return w.QueueTowerAction(user, r)
+}
+
 func targetAction[R ~struct{ ActorID, TargetID string }](vm *BotVM, queue func(*engine.World, string, R) int) rt.GoFunctionFunc {
 	return func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		actorID, ok := extractTargetID(argAt(c, 0))
@@ -1892,7 +1900,7 @@ func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
-	code := vm.world.QueueTransfer(vm.UserID, engine.TransferRequest{
+	code := vm.world.QueueCreepAction(vm.UserID, engine.TransferRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -1912,7 +1920,7 @@ func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
-	code := vm.world.QueueWithdraw(vm.UserID, engine.WithdrawRequest{
+	code := vm.world.QueueCreepAction(vm.UserID, engine.WithdrawRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -1928,7 +1936,7 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 1, engine.ResourceEnergy)
 	amount := optInt(c, 2)
-	code := vm.world.QueueDrop(vm.UserID, engine.DropRequest{
+	code := vm.world.QueueCreepAction(vm.UserID, engine.DropRequest{
 		ActorID:      actorID,
 		ResourceType: resType,
 		Amount:       amount,
@@ -1941,7 +1949,7 @@ func (vm *BotVM) creepRangedMassAttack(t *rt.Thread, c *rt.GoCont) (rt.Cont, err
 	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	code := vm.world.QueueRangedMassAttack(vm.UserID, engine.RangedMassAttackRequest{ActorID: actorID})
+	code := vm.world.QueueCreepAction(vm.UserID, engine.RangedMassAttackRequest{ActorID: actorID})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
@@ -1951,7 +1959,7 @@ func (vm *BotVM) creepSay(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	msg := optString(c, 1, "")
-	code := vm.world.QueueSay(vm.UserID, engine.SayRequest{
+	code := vm.world.QueueCreepAction(vm.UserID, engine.SayRequest{
 		ActorID: actorID,
 		Message: msg,
 	})

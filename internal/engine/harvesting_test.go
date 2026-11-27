@@ -20,7 +20,7 @@ func TestHarvestBuildUpgradeAndActions(t *testing.T) {
 
 	// Place harvester adjacent to source.
 	h := addTestCreep(w, room, user, "H1", src.X+1, src.Y, []string{PartWork, PartWork, PartCarry, PartMove})
-	if code := w.QueueHarvest(user, HarvestRequest{ActorID: h.ID, TargetID: src.ID}); code != OK {
+	if code := w.QueueCreepAction(user, HarvestRequest{ActorID: h.ID, TargetID: src.ID}); code != OK {
 		t.Fatalf("harvest failed: %d", code)
 	}
 	w.Step()
@@ -53,7 +53,7 @@ func TestHarvestBuildUpgradeAndActions(t *testing.T) {
 	})
 	upgrader.AddStore(ResourceEnergy, 200)
 	for i := 0; i < 20; i++ {
-		if c := w.QueueUpgradeController(user, UpgradeControllerRequest{ActorID: upgrader.ID, TargetID: ctrl.ID}); c != OK {
+		if c := w.QueueCreepAction(user, UpgradeControllerRequest{ActorID: upgrader.ID, TargetID: ctrl.ID}); c != OK {
 			t.Fatalf("upgrade tick %d failed: %d", i, c)
 		}
 		w.Step()
@@ -69,7 +69,7 @@ func TestHarvestBuildUpgradeAndActions(t *testing.T) {
 }
 
 func checkResourceDropAndPickup(t *testing.T, w *World, user string, h *Entity, room *Room) {
-	if code := w.QueueDrop(user, DropRequest{ActorID: h.ID, ResourceType: ResourceEnergy, Amount: 4}); code != OK {
+	if code := w.QueueCreepAction(user, DropRequest{ActorID: h.ID, ResourceType: ResourceEnergy, Amount: 4}); code != OK {
 		t.Fatalf("drop failed: %d", code)
 	}
 	w.Step()
@@ -83,7 +83,7 @@ func checkResourceDropAndPickup(t *testing.T, w *World, user string, h *Entity, 
 	if resEnt == nil || resEnt.Amount < 3 {
 		t.Fatalf("expected dropped resource, got %+v", resEnt)
 	}
-	if code := w.QueuePickup(user, PickupRequest{ActorID: h.ID, TargetID: resEnt.ID}); code != OK {
+	if code := w.QueueCreepAction(user, PickupRequest{ActorID: h.ID, TargetID: resEnt.ID}); code != OK {
 		t.Fatalf("pickup failed: %d", code)
 	}
 	w.Step()
@@ -93,14 +93,14 @@ func checkResourceDropAndPickup(t *testing.T, w *World, user string, h *Entity, 
 }
 
 func checkCreepStoreTransfers(t *testing.T, w *World, user string, h *Entity, spawn *Entity) {
-	if code := w.QueueTransfer(user, TransferRequest{ActorID: h.ID, TargetID: spawn.ID, ResourceType: ResourceEnergy}); code != OK {
+	if code := w.QueueCreepAction(user, TransferRequest{ActorID: h.ID, TargetID: spawn.ID, ResourceType: ResourceEnergy}); code != OK {
 		t.Fatalf("transfer failed: %d", code)
 	}
 	w.Step()
 	if h.UsedCapacity(ResourceEnergy) != 0 {
 		t.Fatal("expected creep energy transferred to spawn")
 	}
-	if code := w.QueueWithdraw(user, WithdrawRequest{ActorID: h.ID, TargetID: spawn.ID, ResourceType: ResourceEnergy, Amount: 50}); code != OK {
+	if code := w.QueueCreepAction(user, WithdrawRequest{ActorID: h.ID, TargetID: spawn.ID, ResourceType: ResourceEnergy, Amount: 50}); code != OK {
 		t.Fatalf("withdraw failed: %d", code)
 	}
 	w.Step()
@@ -125,7 +125,7 @@ func checkRoadConstruction(t *testing.T, w *World, user string, room *Room, spaw
 	})
 	builder.AddStore(ResourceEnergy, 300)
 	for i := 0; i < 6; i++ {
-		if c := w.QueueBuild(user, BuildRequest{ActorID: builder.ID, TargetID: siteID}); c != OK {
+		if c := w.QueueCreepAction(user, BuildRequest{ActorID: builder.ID, TargetID: siteID}); c != OK {
 			t.Fatalf("build tick %d failed: %d", i, c)
 		}
 		w.Step()
@@ -148,7 +148,7 @@ func checkRoadRepair(t *testing.T, room *Room, spawn *Entity, road *Entity, buil
 	}
 	road.Hits = 4000
 	builder.AddStore(ResourceEnergy, 50)
-	if c := w.QueueRepair(user, RepairRequest{ActorID: builder.ID, TargetID: road.ID}); c != OK {
+	if c := w.QueueCreepAction(user, RepairRequest{ActorID: builder.ID, TargetID: road.ID}); c != OK {
 		t.Fatalf("repair failed: %d", c)
 	}
 	w.Step()

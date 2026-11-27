@@ -240,7 +240,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 
 	// Hostile creep at optimal range (23,20) dist=3 -> 600 damage!
 	enemy := addTestCreep(w, room, invader, "Inv1", 23, 20, []string{PartTough, PartTough, PartTough, PartTough, PartTough, PartTough, PartAttack, PartMove})
-	if code := w.QueueTowerAttack(alice, TowerAttackRequest{ActorID: tower.ID, TargetID: enemy.ID}); code != OK {
+	if code := w.QueueTowerAction(alice, TowerAttackRequest{ActorID: tower.ID, TargetID: enemy.ID}); code != OK {
 		t.Fatalf("tower attack failed: %d", code)
 	}
 	w.Step()
@@ -254,7 +254,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	// Friendly creep at far range (40,20) dist=20 -> 25% of 400 = 100 heal!
 	ally := addTestCreep(w, room, alice, "Ally1", 40, 20, []string{PartTough, PartTough, PartMove})
 	ally.TakeDamage(150)
-	if code := w.QueueTowerHeal(alice, TowerHealRequest{ActorID: tower.ID, TargetID: ally.ID}); code != OK {
+	if code := w.QueueTowerAction(alice, TowerHealRequest{ActorID: tower.ID, TargetID: ally.ID}); code != OK {
 		t.Fatalf("tower heal failed: %d", code)
 	}
 	w.Step()
@@ -265,7 +265,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	// Tower repair on wall at mid range (32,20) dist=12.
 	wall := &Entity{ID: "wall1", Type: StructureWall, Room: "W2N2", X: 32, Y: 20, Hits: 100, HitsMax: 300000000}
 	room.Entities[wall.ID] = wall
-	if code := w.QueueTowerRepair(alice, TowerRepairRequest{ActorID: tower.ID, TargetID: wall.ID}); code != OK {
+	if code := w.QueueTowerAction(alice, TowerRepairRequest{ActorID: tower.ID, TargetID: wall.ID}); code != OK {
 		t.Fatalf("tower repair failed: %d", code)
 	}
 	w.Step()
@@ -278,10 +278,10 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 
 	// Creep melee/ranged combat, heal, dismantle, say.
 	fighter := addTestCreep(w, room, alice, "Fighter", 24, 20, []string{PartAttack, PartRangedAttack, PartHeal, PartWork, PartCarry, PartMove})
-	w.QueueAttack(alice, AttackRequest{ActorID: fighter.ID, TargetID: enemy.ID})
-	w.QueueRangedAttack(alice, RangedAttackRequest{ActorID: fighter.ID, TargetID: enemy.ID})
-	w.QueueHeal(alice, HealRequest{ActorID: fighter.ID, TargetID: fighter.ID})
-	w.QueueSay(alice, SayRequest{ActorID: fighter.ID, Message: "gg"})
+	w.QueueCreepAction(alice, AttackRequest{ActorID: fighter.ID, TargetID: enemy.ID})
+	w.QueueCreepAction(alice, RangedAttackRequest{ActorID: fighter.ID, TargetID: enemy.ID})
+	w.QueueCreepAction(alice, HealRequest{ActorID: fighter.ID, TargetID: fighter.ID})
+	w.QueueCreepAction(alice, SayRequest{ActorID: fighter.ID, Message: "gg"})
 	w.Step()
 	if fighter.SayText != "gg" || enemy.Hits != 160 {
 		t.Fatalf("expected say=gg and enemy hits=160, got say=%q hits=%d", fighter.SayText, enemy.Hits)
@@ -469,25 +469,25 @@ func checkInvalidSpawnRequests(t *testing.T, w *World, user string, other string
 }
 
 func checkInvalidCreepActions(t *testing.T, w *World, user string, c *Entity, spawn *Entity) {
-	if code := w.QueueHarvest(user, HarvestRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueCreepAction(user, HarvestRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for harvest, got %d", code)
 	}
-	if code := w.QueueAttack(user, AttackRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueCreepAction(user, AttackRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for attack, got %d", code)
 	}
-	if code := w.QueueRangedAttack(user, RangedAttackRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueCreepAction(user, RangedAttackRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for rangedAttack, got %d", code)
 	}
-	if code := w.QueueHeal(user, HealRequest{ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
+	if code := w.QueueCreepAction(user, HealRequest{ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for heal, got %d", code)
 	}
-	if code := w.QueueRangedHeal(user, RangedHealRequest{ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
+	if code := w.QueueCreepAction(user, RangedHealRequest{ActorID: c.ID, TargetID: c.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for rangedHeal, got %d", code)
 	}
-	if code := w.QueueDismantle(user, DismantleRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
+	if code := w.QueueCreepAction(user, DismantleRequest{ActorID: c.ID, TargetID: spawn.ID}); code != ErrNoBodyPart {
 		t.Fatalf("expected ERR_NO_BODYPART for dismantle, got %d", code)
 	}
-	if code := w.QueueDrop(user, DropRequest{ActorID: c.ID}); code != ErrNotEnoughResources {
+	if code := w.QueueCreepAction(user, DropRequest{ActorID: c.ID}); code != ErrNotEnoughResources {
 		t.Fatalf("expected ERR_NOT_ENOUGH_RESOURCES for drop, got %d", code)
 	}
 }
@@ -516,7 +516,7 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 		site.Progress = site.ProgressTotal - 1
 		worker.X, worker.Y = x, y-1
 		worker.AddStore(ResourceEnergy, 10)
-		if c := w.QueueBuild(user, BuildRequest{ActorID: worker.ID, TargetID: siteID}); c != OK {
+		if c := w.QueueCreepAction(user, BuildRequest{ActorID: worker.ID, TargetID: siteID}); c != OK {
 			t.Fatalf("build %s failed: %d", st, c)
 		}
 		w.Step()
@@ -531,10 +531,10 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	injured := addTestCreep(w, room, user, "Injured", worker.X+2, worker.Y, []string{PartTough, PartMove})
 	injured.TakeDamage(50)
 
-	if c := w.QueueDismantle(user, DismantleRequest{ActorID: worker.ID, TargetID: wall.ID}); c != OK {
+	if c := w.QueueCreepAction(user, DismantleRequest{ActorID: worker.ID, TargetID: wall.ID}); c != OK {
 		t.Fatalf("dismantle failed: %d", c)
 	}
-	if c := w.QueueRangedHeal(user, RangedHealRequest{ActorID: worker.ID, TargetID: injured.ID}); c != OK {
+	if c := w.QueueCreepAction(user, RangedHealRequest{ActorID: worker.ID, TargetID: injured.ID}); c != OK {
 		t.Fatalf("rangedHeal failed: %d", c)
 	}
 	w.Step()
@@ -552,7 +552,7 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	}
 	worker.X, worker.Y = minEnt.X+1, minEnt.Y
 	prevAmt := minEnt.MineralAmount
-	if c := w.QueueHarvest(user, HarvestRequest{ActorID: worker.ID, TargetID: minEnt.ID}); c != OK {
+	if c := w.QueueCreepAction(user, HarvestRequest{ActorID: worker.ID, TargetID: minEnt.ID}); c != OK {
 		t.Fatalf("mineral harvest failed: %d", c)
 	}
 	w.Step()

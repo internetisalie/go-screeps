@@ -45,10 +45,10 @@ func TestSafeModeAndRampartBlockDismantleAndTowerAttack(t *testing.T) {
 	dismantler := addTestCreep(w, room, bob, "Breaker", 21, 20, []string{PartWork, PartCarry, PartMove})
 
 	// Under Safe Mode: dismantle and towerAttack must deal 0 damage and grant 0 energy.
-	if code := w.QueueDismantle(bob, DismantleRequest{ActorID: dismantler.ID, TargetID: targetSpawn.ID}); code != OK {
+	if code := w.QueueCreepAction(bob, DismantleRequest{ActorID: dismantler.ID, TargetID: targetSpawn.ID}); code != OK {
 		t.Fatalf("QueueIntent dismantle: %d", code)
 	}
-	if code := w.QueueTowerAttack(bob, TowerAttackRequest{ActorID: bobTower.ID, TargetID: targetSpawn.ID}); code != OK {
+	if code := w.QueueTowerAction(bob, TowerAttackRequest{ActorID: bobTower.ID, TargetID: targetSpawn.ID}); code != OK {
 		t.Fatalf("QueueIntent towerAttack: %d", code)
 	}
 	w.Step()
@@ -61,8 +61,8 @@ func TestSafeModeAndRampartBlockDismantleAndTowerAttack(t *testing.T) {
 
 	// Expire Safe Mode: damage must redirect to the covering friendly Rampart, not the Spawn.
 	ctrl.SafeMode = 0
-	w.QueueDismantle(bob, DismantleRequest{ActorID: dismantler.ID, TargetID: targetSpawn.ID})
-	w.QueueTowerAttack(bob, TowerAttackRequest{ActorID: bobTower.ID, TargetID: targetSpawn.ID})
+	w.QueueCreepAction(bob, DismantleRequest{ActorID: dismantler.ID, TargetID: targetSpawn.ID})
+	w.QueueTowerAction(bob, TowerAttackRequest{ActorID: bobTower.ID, TargetID: targetSpawn.ID})
 	w.Step()
 	if targetSpawn.Hits != 5000 {
 		t.Fatalf("Rampart bypassed: spawn hits=%d, want 5000", targetSpawn.Hits)
@@ -149,10 +149,10 @@ func TestWithdrawRejectsResourceAndCreep(t *testing.T) {
 	}
 	room.Entities[res.ID] = res
 
-	if code := w.QueueWithdraw(alice, WithdrawRequest{ActorID: c1.ID, TargetID: res.ID, ResourceType: ResourceEnergy}); code != ErrInvalidTarget {
+	if code := w.QueueCreepAction(alice, WithdrawRequest{ActorID: c1.ID, TargetID: res.ID, ResourceType: ResourceEnergy}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET withdrawing from dropped resource, got %d", code)
 	}
-	if code := w.QueueWithdraw(alice, WithdrawRequest{ActorID: c1.ID, TargetID: c2.ID, ResourceType: ResourceEnergy}); code != ErrInvalidTarget {
+	if code := w.QueueCreepAction(alice, WithdrawRequest{ActorID: c1.ID, TargetID: c2.ID, ResourceType: ResourceEnergy}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET withdrawing from creep, got %d", code)
 	}
 }
@@ -168,18 +168,18 @@ func TestSelfAttackSpawningTargetAndConflictGroups(t *testing.T) {
 	spawning := addTestCreep(w, room, bob, "SpawningB", 20, 21, []string{PartMove})
 	spawning.Spawning = true
 
-	if code := w.QueueAttack(alice, AttackRequest{ActorID: a.ID, TargetID: a.ID}); code != ErrInvalidTarget {
+	if code := w.QueueCreepAction(alice, AttackRequest{ActorID: a.ID, TargetID: a.ID}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET on self-attack, got %d", code)
 	}
-	if code := w.QueueAttack(alice, AttackRequest{ActorID: a.ID, TargetID: spawning.ID}); code != ErrInvalidTarget {
+	if code := w.QueueCreepAction(alice, AttackRequest{ActorID: a.ID, TargetID: spawning.ID}); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET attacking spawning creep, got %d", code)
 	}
 
 	// Order-independent duel: both creeps at 30 HP kill each other simultaneously.
 	a.Hits = 30
 	b.Hits = 30
-	w.QueueAttack(alice, AttackRequest{ActorID: a.ID, TargetID: b.ID})
-	w.QueueAttack(bob, AttackRequest{ActorID: b.ID, TargetID: a.ID})
+	w.QueueCreepAction(alice, AttackRequest{ActorID: a.ID, TargetID: b.ID})
+	w.QueueCreepAction(bob, AttackRequest{ActorID: b.ID, TargetID: a.ID})
 	w.Step()
 	if _, aliveA := room.Entities[a.ID]; aliveA {
 		t.Fatalf("expected creep A to die in simultaneous duel")
@@ -284,7 +284,7 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 	bobAttacker := addTestCreep(w, r2, bob, "Disruptor", ctrl2.X-1, ctrl2.Y, []string{PartClaim, PartMove})
 
 	// GCL 1 only allows 1 owned room -> claimController must return ErrGCLNotEnough.
-	if code := w.QueueClaimController(alice, ClaimControllerRequest{ActorID: claimer.ID, TargetID: ctrl2.ID}); code != ErrGCLNotEnough {
+	if code := w.QueueCreepAction(alice, ClaimControllerRequest{ActorID: claimer.ID, TargetID: ctrl2.ID}); code != ErrGCLNotEnough {
 		t.Fatalf("expected ERR_GCL_NOT_ENOUGH at GCL 1, got %d", code)
 	}
 
@@ -293,7 +293,7 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 
 	// Grant Alice GCL 2 progress -> claimController succeeds.
 	w.UserGCL[alice] = GCLMultiply + 1
-	if code := w.QueueClaimController(alice, ClaimControllerRequest{ActorID: claimer.ID, TargetID: ctrl2.ID}); code != OK {
+	if code := w.QueueCreepAction(alice, ClaimControllerRequest{ActorID: claimer.ID, TargetID: ctrl2.ID}); code != OK {
 		t.Fatalf("claimController at GCL 2 failed: %d", code)
 	}
 	w.Step()
@@ -303,7 +303,7 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 
 	// Bob attacks Alice's controller -> reduces DowngradeTime and sets UpgradeBlocked.
 	prevDowngrade := ctrl2.DowngradeTime
-	if code := w.QueueAttackController(bob, AttackControllerRequest{ActorID: bobAttacker.ID, TargetID: ctrl2.ID}); code != OK {
+	if code := w.QueueCreepAction(bob, AttackControllerRequest{ActorID: bobAttacker.ID, TargetID: ctrl2.ID}); code != OK {
 		t.Fatalf("attackController failed: %d", code)
 	}
 	w.Step()
@@ -316,7 +316,7 @@ func TestControllerClaimReserveAttackAndGCL(t *testing.T) {
 }
 
 func checkReservationAndSourceCapacity(t *testing.T, w *World, alice string, claimer *Entity, ctrl2 *Entity, r2 *Room) {
-	if code := w.QueueReserveController(alice, ReserveControllerRequest{ActorID: claimer.ID, TargetID: ctrl2.ID}); code != OK {
+	if code := w.QueueCreepAction(alice, ReserveControllerRequest{ActorID: claimer.ID, TargetID: ctrl2.ID}); code != OK {
 		t.Fatalf("reserveController failed: %d", code)
 	}
 	w.Step()
@@ -343,7 +343,7 @@ func TestRangedMassAttackFalloff(t *testing.T) {
 	e4 := addTestCreep(w, room, bob, "Out", 24, 20, []string{PartTough, PartMove})      // dist 4 -> 0
 	ally := addTestCreep(w, room, alice, "Ally", 19, 20, []string{PartTough, PartMove}) // friendly -> 0
 
-	if code := w.QueueRangedMassAttack(alice, RangedMassAttackRequest{ActorID: archer.ID}); code != OK {
+	if code := w.QueueCreepAction(alice, RangedMassAttackRequest{ActorID: archer.ID}); code != OK {
 		t.Fatalf("QueueIntent rangedMassAttack: %d", code)
 	}
 	w.Step()

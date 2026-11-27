@@ -3,8 +3,8 @@ package engine
 // Step drains these queues together, then resolves each phase in simulation order.
 type pendingRequests struct {
 	moves     []MoveRequest
-	creeps    []creepAction
-	towers    []towerAction
+	creeps    []CreepAction
+	towers    []TowerAction
 	links     []LinkTransferRequest
 	spawns    []authorized[SpawnCreepRequest]
 	safeModes []authorized[ActivateSafeModeRequest]
@@ -60,7 +60,7 @@ type creepContext struct {
 	deltas *combatDeltas
 }
 
-type creepAction interface {
+type CreepAction interface {
 	key() creepActionKey
 	validate(actorContext) int
 	apply(creepContext)
@@ -86,11 +86,11 @@ type creepActionKey struct {
 	slot    actionSlot
 }
 
-func (w *World) queueCreepAction(user string, action creepAction) int {
+func (w *World) QueueCreepAction(user string, action CreepAction) int {
 	return w.queueActor(user, action.key().actorID, true, action.validate, func() { w.pending.creeps = append(w.pending.creeps, action) })
 }
 
-type towerAction interface {
+type TowerAction interface {
 	endpoints() towerEndpoints
 	validate(actorContext) int
 	applyTower(*World, *Room, *Entity, *Entity, *combatDeltas)
@@ -100,6 +100,6 @@ type towerEndpoints struct {
 	actorID, targetID string
 }
 
-func (w *World) queueTower(user string, action towerAction) int {
+func (w *World) QueueTowerAction(user string, action TowerAction) int {
 	return w.queueActor(user, action.endpoints().actorID, false, action.validate, func() { w.pending.towers = append(w.pending.towers, action) })
 }

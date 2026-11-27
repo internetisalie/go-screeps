@@ -69,9 +69,9 @@ func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeReques
 	}
 }
 
-func processCreepActions(w *World, intents []creepAction, deltas *combatDeltas) {
+func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) {
 	// Keep one intent per (actorID, conflictGroup) — last intent wins.
-	dedup := make(map[creepActionKey]creepAction, len(intents))
+	dedup := make(map[creepActionKey]CreepAction, len(intents))
 	order := make([]creepActionKey, 0, len(intents))
 	for _, in := range intents {
 		k := in.key()
