@@ -288,7 +288,7 @@ func (s *viewerState) buildSB1ColonyCard(bs lua.BotSummary, isPrimary bool, th *
 										},
 									},
 									basic.Text{
-										Content: fmt.Sprintf("%s • %d/%d E • %d creeps", bs.HomeRoom, bs.EnergyAvail, bs.EnergyCap, totalCreeps),
+										Content: fmt.Sprintf("%s • %d creeps", bs.HomeRoom, totalCreeps),
 										Style:   th.Text.Caption.WithSize(11).WithColor(colTextMuted),
 									},
 								},
@@ -296,6 +296,7 @@ func (s *viewerState) buildSB1ColonyCard(bs lua.BotSummary, isPrimary bool, th *
 						},
 					},
 				},
+				compact.gauge("Energy", fmt.Sprintf("%d / %d", bs.EnergyAvail, bs.EnergyCap), bs.EnergyAvail, bs.EnergyCap, colAmber, th),
 				basic.Text{
 					Content: "● " + statusLine,
 					Style:   th.Text.Caption.WithColor(statusCol),

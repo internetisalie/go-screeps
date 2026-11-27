@@ -560,25 +560,25 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 
 	isCreep := obj.Type == "creep" || obj.Type == "powerCreep"
 	if isCreep && obj.HitsMax > 0 {
-		dynRows = append(dynRows, creepGauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
+		dynRows = append(dynRows, compact.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
 	} else if obj.HitsMax > 0 {
-		dynRows = append(dynRows, metricBar(fmt.Sprintf("HP  %d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
+		dynRows = append(dynRows, stacked.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
 	}
 
 	switch obj.Type {
 	case "controller":
 		if p, ok := intField(obj.Raw, "progress"); ok {
 			if pt, ok2 := intField(obj.Raw, "progressTotal"); ok2 && pt > 0 {
-				dynRows = append(dynRows, metricBar(fmt.Sprintf("Progress  %d / %d", p, pt), p, pt, geom.Hex(0x26a69a), th))
+				dynRows = append(dynRows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", p, pt), p, pt, geom.Hex(0x26a69a), th))
 			}
 		}
 		if dg, ok := intField(obj.Raw, "downgradeTime"); ok && gameTime > 0 {
 			rem := max(0, dg-int(gameTime))
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Downgrade  %d ticks", rem), rem, 20000, geom.Hex(0x78909c), th))
+			dynRows = append(dynRows, stacked.gauge("Downgrade", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x78909c), th))
 		}
 		if sm, ok := intField(obj.Raw, "safeMode"); ok && int64(sm) > gameTime {
 			rem := sm - int(gameTime)
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Safe Mode  %d ticks", rem), rem, 20000, geom.Hex(0x66bb6a), th))
+			dynRows = append(dynRows, stacked.gauge("Safe Mode", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x66bb6a), th))
 		} else if smAvail, ok := intField(obj.Raw, "safeModeAvailable"); ok {
 			dynRows = append(dynRows, basic.Text{
 				Content: fmt.Sprintf("Safe Mode Available: %d", smAvail),
@@ -592,7 +592,7 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 					resOwner = u
 				}
 				rem := resEnd - int(gameTime)
-				dynRows = append(dynRows, metricBar(fmt.Sprintf("Reserved (%s)  %d ticks", resOwner, rem), rem, 5000, geom.Hex(0x26c6da), th))
+				dynRows = append(dynRows, stacked.gauge(fmt.Sprintf("Reserved (%s)", resOwner), fmt.Sprintf("%d ticks", rem), rem, 5000, geom.Hex(0x26c6da), th))
 			}
 		}
 		if ub, ok := intField(obj.Raw, "upgradeBlocked"); ok && int64(ub) > gameTime {
@@ -604,15 +604,15 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 	case "source":
 		cap, _ := intField(obj.Raw, "energyCapacity")
 		if cap > 0 {
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Energy  %d / %d", obj.Energy, cap), obj.Energy, cap, geom.Hex(0xffca28), th))
+			dynRows = append(dynRows, stacked.gauge("Energy", fmt.Sprintf("%d / %d", obj.Energy, cap), obj.Energy, cap, geom.Hex(0xffca28), th))
 		}
 		if regenAt, ok := intField(obj.Raw, "nextRegenerationTime"); ok && gameTime > 0 {
 			rem := max(0, regenAt-int(gameTime))
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Regen  %d ticks", rem), 300-min(300, rem), 300, geom.Hex(0xffa726), th))
+			dynRows = append(dynRows, stacked.gauge("Regen", fmt.Sprintf("%d ticks", rem), 300-min(300, rem), 300, geom.Hex(0xffa726), th))
 		}
 	case "mineral":
 		if amt, ok := intField(obj.Raw, "mineralAmount"); ok {
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Amount  %d", amt), amt, 100000, geom.Hex(0x4dd0e1), th))
+			dynRows = append(dynRows, stacked.gauge("Amount", fmt.Sprintf("%d", amt), amt, 100000, geom.Hex(0x4dd0e1), th))
 		}
 	case "spawn":
 		if len(obj.Spawning) > 0 {
@@ -621,11 +621,11 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 			spawnAt, _ := intField(obj.Spawning, "spawnTime")
 			rem := max(0, spawnAt-int(gameTime))
 			done := max(0, need-rem)
-			dynRows = append(dynRows, metricBar(fmt.Sprintf("Spawning  %s (%d/%d)", name, done, need), done, max(1, need), geom.Hex(0x38bdf8), th))
+			dynRows = append(dynRows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", name, done, need), done, max(1, need), geom.Hex(0x38bdf8), th))
 		}
 	case "creep", "powerCreep":
 		fat, _ := intField(obj.Raw, "fatigue")
-		dynRows = append(dynRows, creepGauge("Fatigue", fmt.Sprint(fat), fat, 50, geom.Hex(0xffa726), th))
+		dynRows = append(dynRows, compact.gauge("Fatigue", fmt.Sprint(fat), fat, 50, geom.Hex(0xffa726), th))
 	}
 
 	cap := storeCapacity(obj, carryParts)
@@ -649,9 +649,9 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 			value = fmt.Sprintf("%d / %d", used, cap)
 		}
 		if isCreep {
-			dynRows = append(dynRows, creepGauge("Store", value, used, cap, geom.Hex(0xffe082), th))
+			dynRows = append(dynRows, compact.gauge("Store", value, used, cap, geom.Hex(0xffe082), th))
 		} else {
-			dynRows = append(dynRows, metricBar("Store  "+value, used, cap, geom.Hex(0xffe082), th))
+			dynRows = append(dynRows, stacked.gauge("Store", value, used, cap, geom.Hex(0xffe082), th))
 		}
 		dynRows = append(dynRows, overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(colTextMuted).WithMaxLines(1)}})
 	}
@@ -706,7 +706,7 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 
 	if decayAt, ok := intField(obj.Raw, "nextDecayTime"); ok && gameTime > 0 {
 		rem := max(0, decayAt-int(gameTime))
-		dynRows = append(dynRows, metricBar(fmt.Sprintf("Decay  %d ticks", rem), rem, 1000, geom.Hex(0x90a4ae), th))
+		dynRows = append(dynRows, stacked.gauge("Decay", fmt.Sprintf("%d ticks", rem), rem, 1000, geom.Hex(0x90a4ae), th))
 	}
 
 	children := append([]core.Widget{}, staticRows...)
@@ -904,63 +904,6 @@ func storeCapacity(obj screeps.RoomObject, carryParts int) int {
 		return carryParts * 50
 	}
 	return 0
-}
-
-// Match the three columns across gauges even when a value crosses a digit boundary.
-func creepGauge(label, value string, val, capacity int, fill geom.Color, th *theme.Theme) core.Widget {
-	const width = 104
-	ratio := geom.Clamp32(float32(val)/float32(max(1, capacity)), 0, 1)
-	ink := colTextBright
-	if val == 0 {
-		ink = colTextMuted
-	}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
-		basic.SizedBox{Width: 44, Child: basic.Text{Content: label, Style: th.Text.Caption.WithColor(colTextMuted)}},
-		basic.SizedBox{Width: width, Height: 7, Child: basic.Container{Color: geom.Hex(0x1b2636), Radius: 3.5, Child: basic.Align{Alignment: layout.AlignCenterLeft, Child: basic.SizedBox{Width: width * ratio, Height: 7, Child: basic.Container{Color: fill, Radius: 3.5}}}}},
-		basic.Expanded{Child: basic.Align{Alignment: layout.AlignCenterRight, Child: basic.Text{Content: value, Style: th.Text.Caption.WithColor(ink).WithMaxLines(1)}}},
-	}}
-}
-
-func metricBar(label string, val, maxVal int, fill geom.Color, th *theme.Theme) core.Widget {
-	ratio := float32(0)
-	if maxVal > 0 {
-		ratio = geom.Clamp32(float32(val)/float32(maxVal), 0, 1)
-	}
-	const barW = float32(274)
-	var header core.Widget
-	if left, right, ok := strings.Cut(label, "  "); ok {
-		header = basic.Row{
-			Cross: layout.CrossCenter,
-			Children: []core.Widget{
-				basic.Expanded{
-					Child: basic.Text{Content: left, Style: th.Text.Caption.WithColor(colTextMuted)},
-				},
-				basic.Text{Content: right, Style: th.Text.Caption.WithColor(colTextBright)},
-			},
-		}
-	} else {
-		header = basic.Text{Content: label, Style: th.Text.Caption.WithColor(colTextBright)}
-	}
-	return basic.Column{
-		Size:    layout.MainMin,
-		Cross:   layout.CrossStretch,
-		Spacing: 3,
-		Children: []core.Widget{
-			header,
-			basic.Container{
-				Color:  geom.Hex(0x1b2636),
-				Radius: 3.5,
-				Child: basic.Align{
-					Alignment: layout.AlignCenterLeft,
-					Child: basic.SizedBox{
-						Width:  barW * ratio,
-						Height: 7,
-						Child:  basic.Container{Color: fill, Radius: 3.5},
-					},
-				},
-			},
-		},
-	}
 }
 
 func objectBadgeColor(typ string) geom.Color {
