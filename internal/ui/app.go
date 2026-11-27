@@ -124,6 +124,7 @@ func Run() error {
 	tick := flag.Duration("tick", 250*time.Millisecond, "Tick period in -local mode")
 	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
+	profile := flag.Bool("pprof", false, "Serve Go CPU and allocation profiles on 127.0.0.1:6060")
 	flag.Parse()
 	if err := checkLaunchModeFlags(*local, *botSpec); err != nil {
 		return err
@@ -144,6 +145,13 @@ func Run() error {
 		}
 	}
 
+	if *profile {
+		stop, err := startViewerProfiler()
+		if err != nil {
+			return err
+		}
+		defer stop()
+	}
 	var launch launchMode = remoteLaunch{serverURL: *server, username: *user, password: *pass}
 	if *local {
 		var source worldSource = generatedWorld{}
