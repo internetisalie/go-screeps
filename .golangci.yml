@@ -1,8 +1,10 @@
 version: "2"
 
 formatters:
-  enable: [gofmt, goimports]
+  enable: [gofumpt, goimports]
   settings:
+    gofumpt:
+      module-path: go-screeps
     goimports:
       local-prefixes: [go-screeps]
 

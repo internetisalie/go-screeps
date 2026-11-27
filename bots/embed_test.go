@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"go-screeps/internal/engine"
+
 	"github.com/arnodel/golua/lib"
 	"github.com/arnodel/golua/lib/base"
 	"github.com/arnodel/golua/lib/mathlib"
@@ -15,7 +17,6 @@ import (
 	"github.com/arnodel/golua/lib/utf8lib"
 	rt "github.com/arnodel/golua/runtime"
 
-	"go-screeps/internal/engine"
 	botlua "go-screeps/internal/lua"
 )
 

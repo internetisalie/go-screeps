@@ -6,8 +6,10 @@ import (
 )
 
 // Body-part colors are semantic tokens shared by all views of a creep.
-type chipColors struct{ fill, ink geom.Color }
-type bodyPalette map[string]chipColors
+type (
+	chipColors  struct{ fill, ink geom.Color }
+	bodyPalette map[string]chipColors
+)
 
 type bodyPartSpec struct {
 	letter string

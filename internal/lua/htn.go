@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	rt "github.com/arnodel/golua/runtime"
-
 	"go-screeps/internal/htn"
+
+	rt "github.com/arnodel/golua/runtime"
 )
 
 type PlanningStats struct{ Calls, Units, Methods, BudgetStops uint64 }

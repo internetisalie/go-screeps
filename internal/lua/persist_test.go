@@ -8,9 +8,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	rt "github.com/arnodel/golua/runtime"
-
 	"go-screeps/internal/engine"
+
+	rt "github.com/arnodel/golua/runtime"
 )
 
 func TestPersistRoundTripWorldAndMemory(t *testing.T) {

@@ -3,9 +3,8 @@ package ui
 import (
 	"fmt"
 
-	"go-screeps/internal/ui/icons"
-
 	"go-screeps/internal/engine"
+	"go-screeps/internal/ui/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -95,11 +94,12 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 		},
 	)
-	return interact.GestureDetector{OnTap: func() {
-		if r.onSelect != nil {
-			r.onSelect(ev)
-		}
-	},
+	return interact.GestureDetector{
+		OnTap: func() {
+			if r.onSelect != nil {
+				r.onSelect(ev)
+			}
+		},
 		Child: basic.Container{
 			Color:   sty.Surface.Card,
 			Padding: geom.Symmetric(7, 4),

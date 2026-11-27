@@ -118,7 +118,7 @@ func TestLoadFromDBJSON(t *testing.T) {
 	}`
 
 	tmp := filepath.Join(t.TempDir(), "db.json")
-	if err := os.WriteFile(tmp, []byte(dbJSON), 0644); err != nil {
+	if err := os.WriteFile(tmp, []byte(dbJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
 

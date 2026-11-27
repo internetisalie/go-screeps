@@ -6,8 +6,10 @@ import (
 	"go-screeps/internal/screeps"
 )
 
-type launchMode interface{ start(*viewerState, string) }
-type remoteLaunch struct{ serverURL, username, password string }
+type (
+	launchMode   interface{ start(*viewerState, string) }
+	remoteLaunch struct{ serverURL, username, password string }
+)
 
 func (r remoteLaunch) start(s *viewerState, room string) {
 	client := screeps.NewClient(r.serverURL, r.username, r.password, s.session.onUpdate)
@@ -25,18 +27,22 @@ type localLaunch struct {
 
 func (l localLaunch) start(s *viewerState, room string) { s.localConfig = &l; s.startLocalSim(false) }
 
-type worldSource interface{ worldSource() }
-type generatedWorld struct{}
-type roomDatabase string
-type migratedDatabase string
+type (
+	worldSource      interface{ worldSource() }
+	generatedWorld   struct{}
+	roomDatabase     string
+	migratedDatabase string
+)
 
 func (generatedWorld) worldSource()   {}
 func (roomDatabase) worldSource()     {}
 func (migratedDatabase) worldSource() {}
 
-type botRoster interface{ botRoster() }
-type embeddedBots struct{ rival string }
-type directoryBots string
+type (
+	botRoster     interface{ botRoster() }
+	embeddedBots  struct{ rival string }
+	directoryBots string
+)
 
 func (embeddedBots) botRoster()  {}
 func (directoryBots) botRoster() {}

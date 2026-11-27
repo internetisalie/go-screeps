@@ -10,6 +10,7 @@ import (
 func (s *viewerState) worldSurface() core.Widget {
 	return interact.MouseRegion{OnHover: s.hoverWorld, OnExit: s.leaveWorld, Child: interact.Listener{OnPointer: s.handlePointer, Child: control.CustomPaint{Painter: s.painter, Repaint: &s.signal}}}
 }
+
 func (s *viewerState) hoverWorld(pos geom.Offset) {
 	if s.dragging || s.orbiting || s.painter.LastSize.W <= 0 {
 		return
@@ -27,6 +28,7 @@ func (s *viewerState) hoverWorld(pos geom.Offset) {
 		s.signal.Notify()
 	}
 }
+
 func (s *viewerState) leaveWorld() {
 	if s.cam.HoverX >= 0 || s.cam.HoverY >= 0 {
 		s.SetState(func() {

@@ -57,6 +57,7 @@ func (c botBrainCard) Build(core.BuildContext) core.Widget {
 		},
 	}
 }
+
 func (c botBrainCard) header() core.Widget {
 	bs := c.summary
 	roomLabel := bs.HomeRoom
@@ -71,6 +72,7 @@ func (c botBrainCard) header() core.Widget {
 	jump := control.Button{Label: "Go", Size: control.ButtonSmall, OnPress: func() { c.onRoom(bs.HomeRoom) }}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space4, Children: []core.Widget{title, jump}}
 }
+
 func economySummary(bs lua.BotSummary) string {
 	spawnLine := fmt.Sprintf("Energy: %d/%d", bs.EnergyAvail, bs.EnergyCap)
 	if bs.NextSpawn != "" {
@@ -78,6 +80,7 @@ func economySummary(bs lua.BotSummary) string {
 	}
 	return spawnLine
 }
+
 func roleSummary(bs lua.BotSummary) string {
 	roleSet := make(map[string]struct{})
 	for r := range bs.RoleCounts {
@@ -109,6 +112,7 @@ func roleSummary(bs lua.BotSummary) string {
 	}
 	return ""
 }
+
 func raidSummary(bs lua.BotSummary) string {
 	var raidParts []string
 	if bs.RaidTarget != "" {

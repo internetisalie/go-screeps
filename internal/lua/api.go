@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	rt "github.com/arnodel/golua/runtime"
-
 	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
+
+	rt "github.com/arnodel/golua/runtime"
 )
 
 // --- Pre-interned rt.Value string keys & table helpers ---

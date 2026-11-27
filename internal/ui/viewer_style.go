@@ -20,17 +20,19 @@ type viewerStyle struct {
 	Surface       styleSurface
 	Text          styleText
 }
-type styleBadgeFallback struct{ Ink geom.Color }
-type styleControl struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
-type styleDanger struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
-type styleEmblem struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
-type styleGauge struct{ Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
-type styleMap struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Wall geom.Color }
-type styleOwner struct{ Border, Surface, Text geom.Color }
-type stylePlayback struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
-type styleStatus struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
-type styleSurface struct{ Background, Bar, Border, Card, Focus, Hover, HoverBorder, Panel, Properties, RoomBadge geom.Color }
-type styleText struct{ Primary, Secondary, Watermark geom.Color }
+type (
+	styleBadgeFallback struct{ Ink geom.Color }
+	styleControl       struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
+	styleDanger        struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
+	styleEmblem        struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
+	styleGauge         struct{ Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
+	styleMap           struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Wall geom.Color }
+	styleOwner         struct{ Border, Surface, Text geom.Color }
+	stylePlayback      struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
+	styleStatus        struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
+	styleSurface       struct{ Background, Bar, Border, Card, Focus, Hover, HoverBorder, Panel, Properties, RoomBadge geom.Color }
+	styleText          struct{ Primary, Secondary, Watermark geom.Color }
+)
 
 var defaultViewerStyle = &viewerStyle{
 	Metrics: styleMetrics{PillRadius: 5, SegmentRadius: 4, PillPadding: geom.Symmetric(9, 4), IconPadding: geom.Symmetric(8, 4), GaugeHeight: 7, GaugeLabelWidth: 44},
@@ -169,6 +171,7 @@ func (s *viewerStyle) segment(selected bool) controlPaint {
 	}
 	return p
 }
+
 func viewerTheme() theme.Set {
 	set := theme.WithExtensionPair(theme.Default(), defaultBodyPalette, defaultBodyPalette)
 	set = theme.WithExtensionPair(set, defaultViewerStyle, defaultViewerStyle)

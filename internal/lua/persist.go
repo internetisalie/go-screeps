@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strconv"
 
-	rt "github.com/arnodel/golua/runtime"
-
 	"go-screeps/internal/engine"
+
+	rt "github.com/arnodel/golua/runtime"
 )
 
 const (

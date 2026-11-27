@@ -22,12 +22,14 @@ type creepMotion struct {
 func newCreepMotion(period time.Duration) creepMotion {
 	return creepMotion{tickPeriod: period, creepPos: make(map[string][2]float32)}
 }
+
 func (s *creepMotion) reset() {
 	clear(s.creepPos)
 	s.anims = nil
 	s.tickAt = time.Time{}
 	s.lastTick = 0
 }
+
 func (s *creepMotion) observe(newSnap screeps.RoomSnapshot, neighbors []*screeps.RoomSnapshot, now time.Time) {
 	if newSnap.GameTime != s.lastTick && newSnap.GameTime > 0 {
 		if !s.tickAt.IsZero() && s.lastTick > 0 && newSnap.GameTime > s.lastTick {
@@ -69,6 +71,7 @@ func (s *creepMotion) observe(newSnap screeps.RoomSnapshot, neighbors []*screeps
 		}
 	}
 }
+
 func (s *creepMotion) advance(now time.Time) bool {
 	if len(s.anims) == 0 || s.tickAt.IsZero() {
 		return false

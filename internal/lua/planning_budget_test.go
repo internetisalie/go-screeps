@@ -7,9 +7,9 @@ import (
 	"testing/fstest"
 	"time"
 
-	rt "github.com/arnodel/golua/runtime"
-
 	"go-screeps/internal/engine"
+
+	rt "github.com/arnodel/golua/runtime"
 )
 
 func TestPlanningCallbackInTick(t *testing.T) {

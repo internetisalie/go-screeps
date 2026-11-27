@@ -4,9 +4,8 @@ import (
 	"math"
 	"strings"
 
-	"go-screeps/internal/ui/icons"
-
 	"go-screeps/internal/screeps"
+	"go-screeps/internal/ui/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"

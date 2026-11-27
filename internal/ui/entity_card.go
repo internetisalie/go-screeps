@@ -193,6 +193,7 @@ func (c entityCard) telemetryRows() []core.Widget {
 	}
 	return rows
 }
+
 func (c entityCard) resourceRows() []core.Widget {
 	sty := styleOf(c.th)
 	d, th := c.details, c.th

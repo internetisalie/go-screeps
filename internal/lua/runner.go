@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	rt "github.com/arnodel/golua/runtime"
-
 	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
+
+	rt "github.com/arnodel/golua/runtime"
 )
 
 // EmpireStats holds high-level telemetry for the top Empire bar (UC-4.2).

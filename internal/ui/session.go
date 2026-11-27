@@ -51,6 +51,7 @@ func (s *viewerSession) startTicks(period time.Duration) {
 	s.simCancel = cancel
 	s.localRunner.Start(ctx, period, s.onUpdate)
 }
+
 func roomSeed(baseSeed int64, roomName string) int64 {
 	h := baseSeed*1099511628211 ^ 1469598103934665603
 	for i := 0; i < len(roomName); i++ {
@@ -123,6 +124,7 @@ func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) strin
 	}
 	return fallbackAny
 }
+
 func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) (*lua.LocalRunner, *lua.ViewerState) {
 	s.stopLocal(ignoreSaved)
 	roomName := strings.ToUpper(strings.TrimSpace(room))

@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
-	rt "github.com/arnodel/golua/runtime"
-
 	"go-screeps/internal/engine"
+
+	rt "github.com/arnodel/golua/runtime"
 )
 
 const maxTelemetryScan = 2048

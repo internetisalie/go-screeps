@@ -36,6 +36,7 @@ func (p propertyInspector) Build(ctx core.BuildContext) core.Widget {
 	}
 	return basic.Container{Color: styleOf(p.th).Surface.Properties, Padding: geom.All(8), Radius: 6, Border: paint.Stroke{Width: 1, Color: styleOf(p.th).Surface.Border}, Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: children}}
 }
+
 func (p propertyInspector) header(ctx core.BuildContext, n int) core.Widget {
 	sty := styleOf(p.th)
 	style := p.th.Text.Caption.WithSize(10.5).WithMaxLines(1)
@@ -56,12 +57,14 @@ func (p propertyInspector) header(ctx core.BuildContext, n int) core.Widget {
 	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: header}
 }
 
-type property struct{ key, value string }
-type propertySnapshot struct {
-	fields  map[string]json.RawMessage
-	ordered []property
-	empty   string
-}
+type (
+	property         struct{ key, value string }
+	propertySnapshot struct {
+		fields  map[string]json.RawMessage
+		ordered []property
+		empty   string
+	}
+)
 
 func describeProperties(raw string, first []string, expanded bool) propertySnapshot {
 	fields := make(map[string]json.RawMessage)

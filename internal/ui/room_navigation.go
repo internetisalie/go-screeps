@@ -34,6 +34,7 @@ func (n roomNavigation) Build(ctx core.BuildContext) core.Widget {
 	}
 	return basic.Stack{Children: pills}
 }
+
 func compassArrow(sx, sy float32) string {
 	ang := math.Atan2(float64(sy), float64(sx)) * 180 / math.Pi
 	if ang < 0 {
@@ -58,6 +59,7 @@ func compassArrow(sx, sy float32) string {
 		return "↗"
 	}
 }
+
 func roomEdges(room string, cam iso.Camera, sz geom.Size) []roomEdge {
 	var edges []roomEdge
 	cosY, sinY := cam.YawCosSin()
