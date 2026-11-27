@@ -9,14 +9,19 @@ import (
 
 // entityDetails interprets one snapshot for both the hover and selected cards.
 type entityDetails struct {
-	obj     screeps.RoomObject
-	tick    int64
-	creep   bool
-	fatigue int
-	action  string
-	body    []any
-	ttl     int
-	store   *storeDetails
+	obj    screeps.RoomObject
+	tick   int64
+	creep  *creepDetails
+	action string
+	store  *storeDetails
+}
+type creepDetails struct {
+	fatigue, ttl, carryParts int
+	body                     []bodyPartDetail
+}
+type bodyPartDetail struct {
+	typ  string
+	dead bool
 }
 type storeDetails struct {
 	used, capacity int
@@ -24,21 +29,42 @@ type storeDetails struct {
 }
 
 func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
-	d := entityDetails{obj: obj, tick: tick, creep: obj.Type == "creep" || obj.Type == "powerCreep", action: formatActionLog(obj), ttl: -1}
+	d := entityDetails{obj: obj, tick: tick, action: formatActionLog(obj), creep: describeCreep(obj, tick)}
 	carry := 0
-	if d.creep {
-		d.fatigue, _ = intField(obj.Raw, "fatigue")
-		d.body, _ = obj.Raw["body"].([]any)
-		for _, item := range d.body {
-			m, _ := item.(map[string]any)
-			if m["type"] == "carry" {
-				carry++
-			}
+	if d.creep != nil {
+		carry = d.creep.carryParts
+	}
+	d.store = describeStore(obj, carry)
+	return d
+}
+
+func describeCreep(obj screeps.RoomObject, tick int64) *creepDetails {
+	if obj.Type != "creep" && obj.Type != "powerCreep" {
+		return nil
+	}
+	c := &creepDetails{ttl: -1}
+	c.fatigue, _ = intField(obj.Raw, "fatigue")
+	if age, ok := intField(obj.Raw, "ageTime"); ok && tick > 0 {
+		c.ttl = max(0, age-int(tick))
+	}
+	body, _ := obj.Raw["body"].([]any)
+	for _, item := range body {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
 		}
-		if age, ok := intField(obj.Raw, "ageTime"); ok && tick > 0 {
-			d.ttl = max(0, age-int(tick))
+		typ, _ := m["type"].(string)
+		hits, known := intField(m, "hits")
+		c.body = append(c.body, bodyPartDetail{typ: typ, dead: known && hits <= 0})
+		if typ == "carry" {
+			c.carryParts++
 		}
 	}
+	sort.SliceStable(c.body, func(i, j int) bool { return bodyPartOrder(c.body[i].typ) < bodyPartOrder(c.body[j].typ) })
+	return c
+}
+
+func describeStore(obj screeps.RoomObject, carry int) *storeDetails {
 	if capacity := storeCapacity(obj, carry); capacity > 0 || len(obj.Store) > 0 {
 		st := &storeDetails{capacity: capacity, contents: "Empty"}
 		var resources []string
@@ -53,7 +79,7 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 			sort.Strings(resources)
 			st.contents = strings.Join(resources, ", ")
 		}
-		d.store = st
+		return st
 	}
-	return d
+	return nil
 }

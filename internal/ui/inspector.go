@@ -71,7 +71,7 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 			Style:   th.Text.Caption.WithColor(geom.Hex(0x66bb6a)),
 		})
 	}
-	if act := describeEntity(top, s.snap.GameTime).action; act != "" {
+	if act := formatActionLog(top); act != "" {
 		rows = append(rows, basic.Text{
 			Content: act,
 			Style:   th.Text.Caption.WithColor(geom.Hex(0x4fc3f7)),
@@ -425,7 +425,7 @@ func (s *viewerState) followButton(id string) core.Widget {
 
 func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
 	card := entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
-	if card.details.creep && s.session.localRunner != nil {
+	if card.details.creep != nil && s.session.localRunner != nil {
 		open := s.openMemoryID == obj.ID
 		card.memory = propertyInspector{title: "Memory", path: fmt.Sprintf("Memory.creeps[%q]", obj.Name), raw: creepMemJSON, first: []string{"role", "room", "targetRoom"}, open: open, th: th, toggle: func() {
 			s.SetState(func() {

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"go-screeps/internal/screeps"
@@ -111,7 +110,7 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 	// 2. Dynamic Live Telemetry (uniform metric bars)
 	var dynRows []core.Widget
 
-	isCreep := d.creep
+	isCreep := d.creep != nil
 	if isCreep && obj.HitsMax > 0 {
 		dynRows = append(dynRows, compact.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
 	} else if obj.HitsMax > 0 {
@@ -177,7 +176,7 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 			dynRows = append(dynRows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", name, done, need), done, max(1, need), geom.Hex(0x38bdf8), th))
 		}
 	case "creep", "powerCreep":
-		fat := d.fatigue
+		fat := d.creep.fatigue
 		dynRows = append(dynRows, compact.gauge("Fatigue", fmt.Sprint(fat), fat, 50, geom.Hex(0xffa726), th))
 	}
 
@@ -194,8 +193,8 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 		}
 		dynRows = append(dynRows, overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(colTextMuted).WithMaxLines(1)}})
 	}
-	if len(d.body) > 0 {
-		dynRows = append(dynRows, inspectorSection(bodyPartsGraph(d.body, d.ttl, th)))
+	if isCreep && len(d.creep.body) > 0 {
+		dynRows = append(dynRows, inspectorSection(bodyPartsGraph(d.creep.body, d.creep.ttl, th)))
 	}
 	if isCreep {
 		act := d.action
@@ -288,28 +287,7 @@ func bodyPartLetter(typ string) (string, geom.Color) {
 	}
 }
 
-func bodyPartsGraph(body []any, ttl int, th *theme.Theme) core.Widget {
-	type partInfo struct {
-		typ  string
-		dead bool
-	}
-	parts := make([]partInfo, 0, len(body))
-	for _, item := range body {
-		m, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		typ, _ := m["type"].(string)
-		dead := false
-		if hits, ok := intField(m, "hits"); ok && hits <= 0 {
-			dead = true
-		}
-		parts = append(parts, partInfo{typ: typ, dead: dead})
-	}
-	sort.SliceStable(parts, func(i, j int) bool {
-		return bodyPartOrder(parts[i].typ) < bodyPartOrder(parts[j].typ)
-	})
-
+func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widget {
 	var cells []core.Widget
 	for _, p := range parts {
 		col := bodyPartColor(p.typ)
