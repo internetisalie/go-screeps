@@ -16,6 +16,7 @@ type disclosureHeader struct {
 	style    text.Style
 	expanded bool
 	toggle   func()
+	leading  core.Widget
 	trailing core.Widget
 }
 
@@ -24,7 +25,11 @@ func (h disclosureHeader) Build(core.BuildContext) core.Widget {
 	if h.expanded {
 		arrow = "▾ "
 	}
-	children := []core.Widget{basic.Expanded{Child: basic.Text{Content: arrow + h.title, Style: h.style.WithMaxLines(1)}}}
+	var children []core.Widget
+	if h.leading != nil {
+		children = append(children, h.leading)
+	}
+	children = append(children, basic.Expanded{Child: basic.Text{Content: arrow + h.title, Style: h.style.WithMaxLines(1)}})
 	if h.trailing != nil {
 		children = append(children, h.trailing)
 	}

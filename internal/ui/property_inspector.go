@@ -21,6 +21,7 @@ import (
 type propertyInspector struct {
 	core.StatelessBase
 	title, path, raw string
+	leading          core.Widget
 	first            []string
 	open             bool
 	toggle           func()
@@ -43,7 +44,7 @@ func (p propertyInspector) Build(ctx core.BuildContext) core.Widget {
 		count = "1 field"
 	}
 	header := []core.Widget{basic.Expanded{Child: overlay.Tooltip{Message: p.path, Child: disclosureHeader{
-		title: p.title, expanded: p.open, toggle: p.toggle, style: style.WithColor(sty.Text.Primary), trailing: basic.Text{Content: count, Style: style.WithColor(sty.Text.Secondary)},
+		title: p.title, leading: p.leading, expanded: p.open, toggle: p.toggle, style: style.WithColor(sty.Text.Primary), trailing: basic.Text{Content: count, Style: style.WithColor(sty.Text.Secondary)},
 	}}}}
 	if p.open && p.raw != "" {
 		header = append(header, overlay.Tooltip{Message: "Copy JSON", Child: control.Button{
