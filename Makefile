@@ -6,9 +6,12 @@ HLSL_INC := $(GOWAKU_DIR)/internal/shadertool/hlsl
 SHADER_DIR := internal/iso/shaders
 SHADERS := terrain objects
 
-.PHONY: all build test bench shaders snapshot clean
+.PHONY: all build test bench shaders snapshot clean run
 
 all: build
+
+run: build
+	./go-screeps -local -room W9N7
 
 build:
 	go build -o go-screeps .
