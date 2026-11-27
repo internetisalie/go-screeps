@@ -1,0 +1,161 @@
+package ui
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bankai-tensei/gowaku"
+)
+
+var (
+	mainWinMu sync.RWMutex
+	mainWin   *gowaku.WindowHandle
+)
+
+func setMainWindow(w *gowaku.WindowHandle) {
+	mainWinMu.Lock()
+	mainWin = w
+	mainWinMu.Unlock()
+}
+
+func activateMainWindow() {
+	gowaku.Post(func() {
+		mainWinMu.RLock()
+		w := mainWin
+		mainWinMu.RUnlock()
+		if w != nil {
+			w.Show()
+			w.Activate()
+		}
+	})
+}
+
+// acquireSingleInstance uses a Linux abstract Unix domain socket so the kernel
+// automatically cleans it up on exit/crash (no stale lock files). If another
+func defaultStatePath() string {
+	// Prefer a local world_state.json if one already exists in the working directory.
+	if _, err := os.Stat("world_state.json"); err == nil {
+		if abs, absErr := filepath.Abs("world_state.json"); absErr == nil {
+			return abs
+		}
+		return "world_state.json"
+	}
+	if dir, err := os.UserConfigDir(); err == nil && dir != "" {
+		return filepath.Join(dir, "go-screeps", "world_state.json")
+	}
+	return "world_state.json"
+}
+
+func singleInstanceSocket() string {
+	if runtime.GOOS == "linux" {
+		return fmt.Sprintf("@go-screeps-instance-%d", os.Getuid())
+	}
+	return filepath.Join(os.TempDir(), fmt.Sprintf("go-screeps-%d.sock", os.Getuid()))
+}
+
+// acquireSingleInstance enforces a single running instance via a Unix domain socket.
+// If another instance is already running, it signals it to activate and returns (nil, false).
+func acquireSingleInstance() (net.Listener, bool) {
+	socketName := singleInstanceSocket()
+	ln, err := net.Listen("unix", socketName)
+	if err == nil {
+		go func() {
+			for {
+				conn, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				_ = conn.Close()
+				activateMainWindow()
+			}
+		}()
+		return ln, true
+	}
+	// Another instance is running: nudge it to raise/activate its window.
+	if conn, dialErr := net.DialTimeout("unix", socketName, 500*time.Millisecond); dialErr == nil {
+		_, _ = conn.Write([]byte("ACTIVATE\n"))
+		_ = conn.Close()
+		return nil, false
+	}
+	// On non-Linux Unix (e.g. macOS), a crashed process can leave a stale socket file behind.
+	if runtime.GOOS != "linux" && !strings.HasPrefix(socketName, "@") {
+		_ = os.Remove(socketName)
+		if ln2, err2 := net.Listen("unix", socketName); err2 == nil {
+			go func() {
+				for {
+					conn, err := ln2.Accept()
+					if err != nil {
+						return
+					}
+					_ = conn.Close()
+					activateMainWindow()
+				}
+			}()
+			return ln2, true
+		}
+	}
+	return nil, true
+}
+
+// Run parses the viewer flags and opens the desktop application.
+func Run() error {
+	server := flag.String("server", "http://localhost:21025", "Screeps server base URL")
+	user := flag.String("user", "StarterBot", "Screeps username/email")
+	pass := flag.String("pass", "screeps123", "Screeps password")
+	room := flag.String("room", "W9N7", "Initial room name")
+	local := flag.Bool("local", false, "Run embedded Go engine + Lua bot locally (no Node.js server required)")
+	migrate := flag.Bool("migrate", false, "Import full live state (structures, creeps, GameTime) from -db in -local mode")
+	dbPath := flag.String("db", "", "Optional path to Screeps db.json to import rooms from in -local mode")
+	statePath := flag.String("state", defaultStatePath(), "Path to auto-save/load local world + Lua Memory state (empty disables persistence)")
+	botSpec := flag.String("bot", "", "Optional comma-separated Name=Dir@Room bots for -local mode")
+	rival := flag.String("rival", "auto", "Rival room for competing embedded raider Lua bot in -local mode ('auto' picks a connected neighbor, '' disables)")
+	tick := flag.Duration("tick", 250*time.Millisecond, "Tick period in -local mode")
+	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
+	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
+	flag.Parse()
+
+	if *migrate && strings.TrimSpace(*dbPath) == "" {
+		return fmt.Errorf("-migrate requires an explicit -db path")
+	}
+
+	if !*multi {
+		if ln, ok := acquireSingleInstance(); !ok {
+			log.Printf("go-screeps is already running; activated existing window")
+			return nil
+		} else if ln != nil {
+			defer func() {
+				_ = ln.Close()
+			}()
+		}
+	}
+
+	app := gowaku.App{
+		Title:     "Go-Screeps",
+		Width:     1280,
+		Height:    800,
+		ThemeMode: gowaku.ThemeDark,
+		Home: viewerApp{
+			serverURL:  *server,
+			username:   *user,
+			password:   *pass,
+			room:       *room,
+			local:      *local,
+			migrate:    *migrate,
+			dbPath:     *dbPath,
+			statePath:  *statePath,
+			botSpec:    *botSpec,
+			rival:      *rival,
+			tickPeriod: *tick,
+			seed:       *seed,
+		},
+	}
+	return gowaku.Run(app)
+}

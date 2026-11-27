@@ -1,6 +1,6 @@
 # Go-Screeps Desktop UI Roadmap — Batches 2 & 3
 
-This document captures the implementation plan for the remaining four storyboard screens in [docs/mockups/](mockups/), building directly on the completed **Batch 1 (SB-1 + SB-2)** foundation (`ui_sb1.go`, `assets/icons/{events,entities}/`, `internal/iso`, `internal/lua`).
+This document captures the implementation plan for the remaining four storyboard screens in [docs/mockups/](mockups/), building directly on the completed **Batch 1 (SB-1 + SB-2)** foundation (`internal/ui/tactical.go`, `internal/ui/icons/{events,entities}/`, `internal/iso`, `internal/lua`).
 
 ---
 
@@ -30,7 +30,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
 
 ### 1. SB-3: Colony Dashboard & Filtered Event Feed ([SB-3.jpg](mockups/SB-3.jpg))
 
-**Target file**: `ui_sb3.go` (plus small telemetry helpers in `internal/lua/telemetry.go` and `main.go`).
+**Target file**: `internal/ui/dashboard.go` (plus small telemetry helpers in `internal/lua/telemetry.go` and `internal/ui/viewer.go`).
 
 #### Layout (3-Column Full-Window View below Top Empire Bar)
 1. **Left Rail (`240px`) — Room Directory & Bookmarks**:
@@ -47,7 +47,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
    - **5×5 Sector Minimap + Legend**:
      - Interactive 5×5 room sector panel (reusing `minimapPainter` / sector data) paired with a crisp color/icon Legend (`Owned`, `Active`, `Neutral`, `Remote`, `Expansion`, `Combat/Raid`, `Bookmarked`).
 3. **Right Column (`360px`) — Filtered Colony Event Feed + Detail Preview**:
-   - **Category Filter Pills** (radio/filter strip): `All | Combat | Raid | RCL | Build | Danger | Spawn` using the embedded SVG icons from `assets/icons/events/`.
+   - **Category Filter Pills** (radio/filter strip): `All | Combat | Raid | RCL | Build | Danger | Spawn` using the embedded SVG icons from `internal/ui/icons/events/`.
    - **Scrollable Event List**: `[tick]`, `#ROOM`, embedded event SVG icon, message, and clickable `Jump →` button (switches room + returns to Tactical view). Clicking a row selects it into the preview card below.
    - **Selected Event Detail Card** (bottom-right): Event icon + title, tick badge, Room / Type / Actor metadata, full description, and `Center Camera` / `Open in Viewport` action buttons.
 
@@ -60,7 +60,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
 
 ### 2. SB-6: Keyboard Shortcuts Overlay & Global Hotkeys ([SB-6.jpg](mockups/SB-6.jpg))
 
-**Target file**: `ui_sb6.go` (plus keyboard handler wiring in `main.go`).
+**Target file**: `internal/ui/shortcuts.go` (plus keyboard handler wiring in `internal/ui/viewer.go`).
 
 #### Global Hotkey Bindings (disabled automatically when a text `field.Input` has focus)
 | Category | Key | Action |
@@ -85,7 +85,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
 | | `G` (or `Shift+G`) | Toggle Grid |
 | | `D` | Toggle Tower DPS heatmap |
 
-#### Overlay Modal (`ui_sb6.go`)
+#### Overlay Modal (`internal/ui/shortcuts.go`)
 - Translucent dark backdrop over the current view, centered floating panel (`max ~980×620px`) with `Esc to close` pill + `×` button.
 - 6 structured category cards (`PLAYBACK`, `CAMERA`, `SELECTION`, `PANELS & UI`, `OVERLAYS (LAYERS)`, `SESSION & BOTS`) with styled keycap badges (`Space`, `1`..`6`, `W A S D`, etc.).
 - Bottom strip: 3 **Focus Flows** (`Inspect an event`, `Debug a creep`, `Analyze tower pressure`) + **Legend** card.
@@ -100,7 +100,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
 
 ### 3. SB-4: Bot Dev Workbench ([SB-4.jpg](mockups/SB-4.jpg))
 
-**Target files**: `ui_sb4.go`, `internal/lua/workbench.go` (metrics ring buffer, REPL eval, hot-reload, structured memory tree).
+**Target files**: `internal/ui/workbench.go`, `internal/lua/workbench.go` (metrics ring buffer, REPL eval, hot-reload, structured memory tree).
 
 #### Layout (3-Column Developer Workspace)
 1. **Top Sandbox Error Banner** (conditional, dismissible):
@@ -132,7 +132,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
 
 ### 4. SB-5: Session & Bots Manager ([SB-5.jpg](mockups/SB-5.jpg))
 
-**Target files**: `ui_sb5.go`, `internal/lua/snapshots.go`.
+**Target files**: `internal/ui/session.go`, `internal/lua/snapshots.go`.
 
 #### Layout (3-Column Control Center + Top Mode Sub-Tabs)
 1. **Header Strip**: `Session & Bots` title, active mode pill (`Local Simulation` vs `Remote Server`), and current session/autosave label (`autosave (t2400)`).
@@ -153,7 +153,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
 #### Backend Additions (`internal/lua/`)
 - Named snapshot save/load/list/delete helpers in `internal/lua/snapshots.go` (reusing the existing `SaveState` JSON format with metadata header for fast listing without full deserialization).
 - `LocalRunner.RemoveBot(username string)` and `LocalRunner.SwapBotScript(username, templateOrDir string)` under `stepMu`.
-- Live runtime switching between `LocalRunner` and `screeps.Client` in `viewerState` (`main.go`).
+- Live runtime switching between `LocalRunner` and `screeps.Client` in `viewerState` (`internal/ui/viewer.go`).
 
 #### Batch 3 Verification
 - Unit tests in `internal/lua/` for REPL sandboxing/CPU cap, hot-reload preserving `Memory`, snapshot save/list/load/delete, and bot slot add/swap/remove (`go test -race -count=1 ./...`).

@@ -1,0 +1,281 @@
+package ui
+
+import (
+	"go-screeps/internal/engine"
+	"go-screeps/internal/iso"
+
+	"github.com/bankai-tensei/gowaku/core"
+	"github.com/bankai-tensei/gowaku/geom"
+	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/theme"
+	"github.com/bankai-tensei/gowaku/widgets/basic"
+	"github.com/bankai-tensei/gowaku/widgets/control"
+	"github.com/bankai-tensei/gowaku/widgets/interact"
+)
+
+type minimapPainter struct {
+	state *viewerState
+}
+
+func mmFill(col geom.Color) paint.Paint {
+	return paint.Paint{Color: col}
+}
+
+func mmStroke(w float32, col geom.Color) paint.Paint {
+	return paint.Paint{Stroke: &paint.Stroke{Width: w, Color: col}}
+}
+
+func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
+	if sz.W <= 0 || sz.H <= 0 {
+		return
+	}
+	const gridN = 5
+	cellW := sz.W / gridN
+	cellH := sz.H / gridN
+
+	// Deep tactical radar backdrop.
+	c.DrawRect(geom.Rect{W: sz.W, H: sz.H}, mmFill(geom.Hex(0x09111a)))
+
+	var w *engine.World
+	var primaryOwner string
+	if p.state.localRunner != nil {
+		w = p.state.localRunner.World()
+		if sums := p.state.localRunner.BotSummaries(); len(sums) > 0 {
+			primaryOwner = sums[0].Username
+		}
+	}
+
+	if w != nil {
+		w.RLock()
+	}
+
+	// Render terrain + territory + entity blips for each room in the 5x5 sector.
+	const subN = 10 // 10x10 downsampled terrain blocks per 50x50 room
+	subW := cellW / subN
+	subH := cellH / subN
+	step := iso.GridSize / subN
+
+	for dy := -2; dy <= 2; dy++ {
+		for dx := -2; dx <= 2; dx++ {
+			col := dx + 2
+			row := dy + 2
+			ox := float32(col) * cellW
+			oy := float32(row) * cellH
+
+			rName, ok := engine.AdjacentRoomName(p.state.snap.Room, dx, dy)
+			if !ok {
+				continue
+			}
+
+			var rm *engine.Room
+			if w != nil {
+				rm = w.Rooms[rName]
+			}
+			if rm != nil && len(rm.Terrain) >= iso.GridSize*iso.GridSize {
+				// Downsample 50x50 terrain into 10x10 glowing emerald/slate radar cells.
+				for sy := 0; sy < subN; sy++ {
+					for sx := 0; sx < subN; sx++ {
+						walls, swamps := 0, 0
+						for ty := sy * step; ty < (sy+1)*step; ty++ {
+							base := ty * iso.GridSize
+							for tx := sx * step; tx < (sx+1)*step; tx++ {
+								t := rm.Terrain[base+tx]
+								if t&engine.TERRAIN_MASK_WALL != 0 {
+									walls++
+								} else if t&engine.TERRAIN_MASK_SWAMP != 0 {
+									swamps++
+								}
+							}
+						}
+						// Low-brightness terrain palette so buildings (medium) and units (high) pop clearly.
+						var tileCol geom.Color
+						switch {
+						case walls >= (step*step)/2:
+							tileCol = geom.Hex(0x070b11) // very dark wall mass
+						case swamps >= 5:
+							tileCol = geom.Hex(0x132b22) // muted dark emerald swamp
+						case swamps > 0:
+							tileCol = geom.Hex(0x0f201b)
+						default:
+							tileCol = geom.Hex(0x0d1520) // dark walkable plain
+						}
+						c.DrawRect(geom.Rect{
+							X: ox + float32(sx)*subW,
+							Y: oy + float32(sy)*subH,
+							W: subW + 0.4,
+							H: subH + 0.4,
+						}, mmFill(tileCol))
+					}
+				}
+
+				// Subtle territory wash for owned rooms.
+				if ctrl := rm.FindController(); ctrl != nil && ctrl.User != "" {
+					ownerName := w.Users[ctrl.User]
+					wash := geom.RGBA(0.66, 0.33, 0.97, 0.16) // rival purple
+					if ownerName == primaryOwner {
+						wash = geom.RGBA(0.22, 0.74, 0.97, 0.12) // friendly cyan
+					}
+					c.DrawRect(geom.Rect{X: ox, Y: oy, W: cellW, H: cellH}, mmFill(wash))
+				}
+
+				// Pass 1: Medium-brightness buildings & muted sources.
+				for _, e := range rm.Entities {
+					if e.Type == engine.TYPE_CREEP {
+						continue
+					}
+					px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
+					py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
+					var blipCol geom.Color
+					var bsz float32 = 2.2
+					switch e.Type {
+					case engine.TYPE_SOURCE:
+						blipCol = geom.Hex(0x9a7820) // muted gold
+						bsz = 2.0
+					case engine.STRUCTURE_SPAWN, engine.STRUCTURE_CONTROLLER:
+						bsz = 3.2
+						if e.User == "" {
+							blipCol = geom.Hex(0x475569)
+						} else if w.Users[e.User] == primaryOwner {
+							blipCol = geom.Hex(0x2b82c9) // medium-bright blue
+						} else {
+							blipCol = geom.Hex(0x8e44c9) // medium-bright purple
+						}
+					case engine.STRUCTURE_TOWER, engine.STRUCTURE_EXTENSION, engine.STRUCTURE_STORAGE,
+						engine.STRUCTURE_CONTAINER, engine.STRUCTURE_LINK, engine.STRUCTURE_EXTRACTOR:
+						bsz = 2.2
+						if w.Users[e.User] == primaryOwner {
+							blipCol = geom.Hex(0x1f6f99)
+						} else if e.User != "" {
+							blipCol = geom.Hex(0x7332a8)
+						} else {
+							blipCol = geom.Hex(0x3b4d63)
+						}
+					default:
+						continue
+					}
+					c.DrawRect(geom.Rect{X: px - bsz/2, Y: py - bsz/2, W: bsz, H: bsz}, mmFill(blipCol))
+				}
+
+				// Pass 2: High-brightness units (creeps) drawn on top so they pop immediately.
+				for _, e := range rm.Entities {
+					if e.Type != engine.TYPE_CREEP {
+						continue
+					}
+					px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
+					py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
+					var unitCol geom.Color
+					if w.Users[e.User] == primaryOwner {
+						unitCol = geom.Hex(0x7efca0) // high-brightness neon green/cyan
+					} else {
+						unitCol = geom.Hex(0xff6b7a) // high-brightness crimson/coral
+					}
+					c.DrawRect(geom.Rect{X: px - 1.5, Y: py - 1.5, W: 3.0, H: 3.0}, mmFill(unitCol))
+				}
+			}
+
+			// Hover highlight cell.
+			if rName != "" && rName == p.state.hoverMinimapRoom {
+				c.DrawRect(geom.Rect{X: ox + 0.5, Y: oy + 0.5, W: cellW - 1, H: cellH - 1},
+					mmStroke(1, geom.RGBA(0.58, 0.80, 0.99, 0.65)))
+			}
+		}
+	}
+
+	if w != nil {
+		w.RUnlock()
+	}
+
+	// Faint tactical radar gridlines (room boundaries + subtle 2x sub-lines).
+	subGrid := mmFill(geom.RGBA(0.18, 0.30, 0.44, 0.22))
+	roomGrid := mmFill(geom.RGBA(0.22, 0.36, 0.52, 0.50))
+	for i := 1; i < gridN*2; i++ {
+		pt := subGrid
+		if i%2 == 0 {
+			pt = roomGrid
+		}
+		x := float32(i) * (cellW / 2)
+		y := float32(i) * (cellH / 2)
+		c.DrawRect(geom.Rect{X: x, Y: 0, W: 1, H: sz.H}, pt)
+		c.DrawRect(geom.Rect{X: 0, Y: y, W: sz.W, H: 1}, pt)
+	}
+
+	// Glowing cyan viewport reticle centered on the active room (dx=0, dy=0), matching SB-1.jpg.
+	cx := 2 * cellW
+	cy := 2 * cellH
+	c.DrawRect(geom.Rect{X: cx, Y: cy, W: cellW, H: cellH}, mmFill(geom.RGBA(0.22, 0.74, 0.97, 0.14)))
+	c.DrawRect(geom.Rect{X: cx + 1, Y: cy + 1, W: cellW - 2, H: cellH - 2}, mmStroke(1.5, colCyan))
+
+	// Bright cyan corner brackets & edge crosshair ticks on active room reticle.
+	tickCol := mmFill(geom.Hex(0x7dd3fc))
+	const brk = float32(7)
+	const thk = float32(2)
+	// Top-left bracket
+	c.DrawRect(geom.Rect{X: cx, Y: cy, W: brk, H: thk}, tickCol)
+	c.DrawRect(geom.Rect{X: cx, Y: cy, W: thk, H: brk}, tickCol)
+	// Top-right bracket
+	c.DrawRect(geom.Rect{X: cx + cellW - brk, Y: cy, W: brk, H: thk}, tickCol)
+	c.DrawRect(geom.Rect{X: cx + cellW - thk, Y: cy, W: thk, H: brk}, tickCol)
+	// Bottom-left bracket
+	c.DrawRect(geom.Rect{X: cx, Y: cy + cellH - thk, W: brk, H: thk}, tickCol)
+	c.DrawRect(geom.Rect{X: cx, Y: cy + cellH - brk, W: thk, H: brk}, tickCol)
+	// Bottom-right bracket
+	c.DrawRect(geom.Rect{X: cx + cellW - brk, Y: cy + cellH - thk, W: brk, H: thk}, tickCol)
+	c.DrawRect(geom.Rect{X: cx + cellW - thk, Y: cy + cellH - brk, W: thk, H: brk}, tickCol)
+	// 4 outer edge crosshair ticks
+	c.DrawRect(geom.Rect{X: cx + cellW/2 - 1, Y: cy - 4, W: 2, H: 4}, tickCol)
+	c.DrawRect(geom.Rect{X: cx + cellW/2 - 1, Y: cy + cellH, W: 2, H: 4}, tickCol)
+	c.DrawRect(geom.Rect{X: cx - 4, Y: cy + cellH/2 - 1, W: 4, H: 2}, tickCol)
+	c.DrawRect(geom.Rect{X: cx + cellW, Y: cy + cellH/2 - 1, W: 4, H: 2}, tickCol)
+}
+
+func (s *viewerState) buildSB1Minimap(th *theme.Theme) core.Widget {
+	const mmW = float32(266)
+	const mmH = float32(216)
+
+	roomAt := func(pos geom.Offset) string {
+		if pos.X < 0 || pos.Y < 0 || pos.X >= mmW || pos.Y >= mmH {
+			return ""
+		}
+		dx := int(pos.X/(mmW/5)) - 2
+		dy := int(pos.Y/(mmH/5)) - 2
+		if rName, ok := engine.AdjacentRoomName(s.snap.Room, dx, dy); ok {
+			return rName
+		}
+		return ""
+	}
+
+	return basic.Container{
+		Color:  geom.Hex(0x09111a),
+		Radius: 7,
+		Border: paint.Stroke{Width: 1, Color: colBorderDim},
+		Child: basic.SizedBox{
+			Width:  mmW,
+			Height: mmH,
+			Child: interact.MouseRegion{
+				OnHover: func(pos geom.Offset) {
+					if hr := roomAt(pos); hr != s.hoverMinimapRoom {
+						s.SetState(func() { s.hoverMinimapRoom = hr })
+					}
+				},
+				OnExit: func() {
+					if s.hoverMinimapRoom != "" {
+						s.SetState(func() { s.hoverMinimapRoom = "" })
+					}
+				},
+				Child: interact.Listener{
+					OnPointer: func(e *core.PointerEvent) {
+						if e.Kind == core.PointerDown {
+							if target := roomAt(e.Pos); target != "" && target != s.snap.Room {
+								s.switchRoom(target)
+							}
+						}
+					},
+					Child: control.CustomPaint{
+						Painter: &minimapPainter{state: s},
+						Repaint: &s.signal,
+					},
+				},
+			},
+		},
+	}
+}
