@@ -238,23 +238,31 @@ func (r *LocalRunner) StepTick() {
 		r.stepTimed(window, start)
 		return
 	}
-	r.runBotsLocked()
+	r.runBotsLocked(nil)
 	r.world.Step()
 	r.refreshSummariesLocked()
 	r.autosaveLocked()
 }
 
-func (r *LocalRunner) runBotsLocked() {
+func (r *LocalRunner) runBotsLocked(samples []botSample) {
+	run := func(i int) {
+		vm := r.bots[i]
+		if samples == nil {
+			_ = vm.RunTick(r.world)
+			return
+		}
+		samples[i].run(vm, r.world)
+	}
 	if len(r.bots) == 1 {
-		_ = r.bots[0].RunTick(r.world)
+		run(0)
 	} else if len(r.bots) > 1 {
 		var wg sync.WaitGroup
 		wg.Add(len(r.bots))
-		for _, vm := range r.bots {
-			go func(b *BotVM) {
+		for i := range r.bots {
+			go func() {
 				defer wg.Done()
-				_ = b.RunTick(r.world)
-			}(vm)
+				run(i)
+			}()
 		}
 		wg.Wait()
 	}
