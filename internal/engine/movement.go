@@ -423,3 +423,77 @@ func terrainFatigueMultiplier(room *Room, x, y int) int {
 	}
 	return 2
 }
+
+// Movement directions (1..8, clockwise starting from TOP).
+const (
+	TOP          = 1
+	TOP_RIGHT    = 2
+	RIGHT        = 3
+	BOTTOM_RIGHT = 4
+	BOTTOM       = 5
+	BOTTOM_LEFT  = 6
+	LEFT         = 7
+	TOP_LEFT     = 8
+)
+
+// DirDX and DirDY map direction (1..8) to (dx, dy) tile offsets.
+var (
+	DirDX = [9]int{0, 0, 1, 1, 1, 0, -1, -1, -1}
+	DirDY = [9]int{0, -1, -1, 0, 1, 1, 1, 0, -1}
+)
+
+// ChebyshevDist returns the Screeps tile range max(|ax-bx|, |ay-by|).
+func ChebyshevDist(ax, ay, bx, by int) int {
+	dx := ax - bx
+	if dx < 0 {
+		dx = -dx
+	}
+	dy := ay - by
+	if dy < 0 {
+		dy = -dy
+	}
+	if dx > dy {
+		return dx
+	}
+	return dy
+}
+
+// DirectionTo returns the Screeps direction (1..8) from (fx, fy) toward (tx, ty), or 0 if same tile.
+func DirectionTo(fx, fy, tx, ty int) int {
+	dx := tx - fx
+	dy := ty - fy
+	if dx == 0 && dy == 0 {
+		return 0
+	}
+	if dx > 0 {
+		dx = 1
+	} else if dx < 0 {
+		dx = -1
+	}
+	if dy > 0 {
+		dy = 1
+	} else if dy < 0 {
+		dy = -1
+	}
+	for d := TOP; d <= TOP_LEFT; d++ {
+		if DirDX[d] == dx && DirDY[d] == dy {
+			return d
+		}
+	}
+	return 0
+}
+
+// IsObstacle reports whether this entity blocks creep movement.
+func (e *Entity) IsObstacle(moverUser string) bool {
+	switch e.Type {
+	case STRUCTURE_ROAD, STRUCTURE_CONTAINER, TYPE_CONSTRUCTION_SITE, TYPE_RESOURCE, TYPE_TOMBSTONE:
+		return false
+	case STRUCTURE_RAMPART:
+		return moverUser != "" && e.User != "" && e.User != moverUser
+	case TYPE_CREEP:
+		return !e.Spawning
+	default:
+		// spawn, extension, wall, tower, storage, link, controller, source, mineral, extractor
+		return true
+	}
+}

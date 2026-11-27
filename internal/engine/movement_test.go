@@ -1,0 +1,112 @@
+package engine
+
+import (
+	"testing"
+)
+
+func TestMovementFatigueAndCollisions(t *testing.T) {
+	w := NewWorld()
+	room := &Room{Name: "W0N0", Entities: make(map[string]*Entity)}
+	w.Rooms["W0N0"] = room
+	user := w.EnsureUser("Bob")
+
+	// Set (12,10) to swamp and (13,10) to road.
+	room.Terrain[10*RoomSize+12] = TERRAIN_MASK_SWAMP
+	room.Entities["road1"] = &Entity{ID: "road1", Type: STRUCTURE_ROAD, Room: "W0N0", X: 13, Y: 10}
+
+	// Creep with 1 WORK, 1 CARRY (empty), 1 MOVE -> 1 heavy part when empty, 2 heavy parts when carrying energy.
+	c := addTestCreep(w, room, user, "worker", 10, 10, []string{WORK, CARRY, MOVE})
+
+	// Move onto plain (11,10): heavy=1 * plain(2) - 2*move(1) = 0 fatigue.
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: RIGHT}); code != OK {
+		t.Fatalf("move onto plain failed: %d", code)
+	}
+	w.Step()
+	if c.X != 11 || c.Y != 10 || c.Fatigue != 0 {
+		t.Fatalf("expected (11,10) fatigue 0, got (%d,%d) fatigue %d", c.X, c.Y, c.Fatigue)
+	}
+
+	// Load energy so CARRY part becomes heavy (heavy=2), move onto swamp (12,10): 2*10 - 2 = 18 fatigue.
+	c.AddStore(RESOURCE_ENERGY, 10)
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: RIGHT}); code != OK {
+		t.Fatalf("move onto swamp failed: %d", code)
+	}
+	w.Step()
+	if c.X != 12 || c.Y != 10 || c.Fatigue != 18 {
+		t.Fatalf("expected (12,10) fatigue 18, got (%d,%d) fatigue %d", c.X, c.Y, c.Fatigue)
+	}
+	// Attempting to move while tired returns ERR_TIRED.
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: RIGHT}); code != ERR_TIRED {
+		t.Fatalf("expected ERR_TIRED, got %d", code)
+	}
+
+	// Step 9 ticks to clear 18 fatigue (2 per tick).
+	for i := 0; i < 9; i++ {
+		w.Step()
+	}
+	if c.Fatigue != 0 {
+		t.Fatalf("expected fatigue 0 after decay, got %d", c.Fatigue)
+	}
+
+	// Move onto road (13,10) with heavy=2: 2*1 - 2 = 0 fatigue!
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: RIGHT}); code != OK {
+		t.Fatalf("move onto road failed: %d", code)
+	}
+	w.Step()
+	if c.X != 13 || c.Y != 10 || c.Fatigue != 0 {
+		t.Fatalf("expected (13,10) fatigue 0 on road, got (%d,%d) fatigue %d", c.X, c.Y, c.Fatigue)
+	}
+
+	// Test swap between two creeps A(20,20) and B(21,20).
+	a := addTestCreep(w, room, user, "A", 20, 20, []string{MOVE})
+	b := addTestCreep(w, room, user, "B", 21, 20, []string{MOVE})
+	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: a.ID, Direction: RIGHT})
+	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: b.ID, Direction: LEFT})
+	w.Step()
+	if a.X != 21 || b.X != 20 {
+		t.Fatalf("expected swap A->21, B->20; got A=%d, B=%d", a.X, b.X)
+	}
+
+	// Test collision: two creeps targeting same empty tile (25,25).
+	c1 := addTestCreep(w, room, user, "C1", 24, 25, []string{MOVE})
+	c2 := addTestCreep(w, room, user, "C2", 26, 25, []string{MOVE})
+	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c1.ID, Direction: RIGHT})
+	w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c2.ID, Direction: LEFT})
+	w.Step()
+	if c1.X != 25 || c2.X != 26 {
+		t.Fatalf("expected c1 (lower ID) to win (25,25) and c2 stay at 26; got c1=%d c2=%d", c1.X, c2.X)
+	}
+}
+
+func TestCrossRoomMovement(t *testing.T) {
+	w := NewWorld()
+	south := &Room{Name: "W9N7", Entities: make(map[string]*Entity)}
+	north := &Room{Name: "W9N8", Entities: make(map[string]*Entity)}
+	w.Rooms["W9N7"] = south
+	w.Rooms["W9N8"] = north
+
+	user := w.EnsureUser("ScoutUser")
+	c := addTestCreep(w, south, user, "S1", 25, 1, []string{MOVE})
+
+	// Move north onto y=0 -> should transition to W9N8 at (25, 49).
+	if code := w.QueueIntent(user, Intent{Type: IntentMove, ActorID: c.ID, Direction: TOP}); code != OK {
+		t.Fatalf("queue move failed: %d", code)
+	}
+	w.Step()
+
+	if c.Room != "W9N8" || c.X != 25 || c.Y != RoomSize-1 {
+		t.Fatalf("expected creep in W9N8@(25,49), got %s@(%d,%d)", c.Room, c.X, c.Y)
+	}
+	if _, inSouth := south.Entities[c.ID]; inSouth {
+		t.Fatal("creep should have been removed from W9N7")
+	}
+	if _, inNorth := north.Entities[c.ID]; !inNorth {
+		t.Fatal("creep should exist in W9N8")
+	}
+
+	// Next tick with no move intent should NOT bounce back to W9N7.
+	w.Step()
+	if c.Room != "W9N8" || c.X != 25 || c.Y != RoomSize-1 {
+		t.Fatalf("creep bounced unexpectedly: %s@(%d,%d)", c.Room, c.X, c.Y)
+	}
+}

@@ -13,22 +13,6 @@ import (
 	"go-screeps/internal/screeps"
 )
 
-// BodyPart represents a single body part of a creep.
-type BodyPart struct {
-	Type  string
-	Hits  int
-	Boost string
-}
-
-// SpawningInfo holds active spawning state on a StructureSpawn.
-type SpawningInfo struct {
-	Name       string
-	NeedTime   int
-	SpawnTime  int64
-	CreepID    string
-	Directions []int
-}
-
 // ActionTarget records the target tile of an action performed during the tick.
 type ActionTarget struct {
 	X int
@@ -102,208 +86,12 @@ type Entity struct {
 	ActionLog map[string]ActionTarget
 }
 
-// UsedCapacity returns the stored amount of resource, or total stored across all resources if resource == "".
-func (e *Entity) UsedCapacity(resource string) int {
-	if e.Store == nil {
-		return 0
-	}
-	if resource != "" {
-		return e.Store[resource]
-	}
-	total := 0
-	for _, v := range e.Store {
-		total += v
-	}
-	return total
-}
-
-// Capacity returns the store capacity for the given resource (or general capacity if resource == "").
-func (e *Entity) Capacity(resource string) int {
-	if e.StoreCapacityResource != nil {
-		if resource == "" {
-			total := 0
-			for _, v := range e.StoreCapacityResource {
-				total += v
-			}
-			return total
-		}
-		return e.StoreCapacityResource[resource]
-	}
-	return e.StoreCapacity
-}
-
-// FreeCapacity returns remaining capacity for resource (or general remaining capacity if resource == "").
-func (e *Entity) FreeCapacity(resource string) int {
-	if e.StoreCapacityResource != nil {
-		if resource == "" {
-			rem := e.Capacity("") - e.UsedCapacity("")
-			if rem < 0 {
-				return 0
-			}
-			return rem
-		}
-		capRes, ok := e.StoreCapacityResource[resource]
-		if !ok {
-			return 0
-		}
-		rem := capRes - e.UsedCapacity(resource)
-		if rem < 0 {
-			return 0
-		}
-		return rem
-	}
-	rem := e.StoreCapacity - e.UsedCapacity("")
-	if rem < 0 {
-		return 0
-	}
-	return rem
-}
-
-// AddStore adds up to amount of resource to the entity's store and returns the actual amount added.
-func (e *Entity) AddStore(resource string, amount int) int {
-	if amount <= 0 {
-		return 0
-	}
-	free := e.FreeCapacity(resource)
-	if free <= 0 {
-		return 0
-	}
-	add := amount
-	if add > free {
-		add = free
-	}
-	if e.Store == nil {
-		e.Store = make(map[string]int)
-	}
-	e.Store[resource] += add
-	e.syncEnergyField()
-	return add
-}
-
-// SubStore removes up to amount of resource from the entity's store and returns the actual amount removed.
-func (e *Entity) SubStore(resource string, amount int) int {
-	if amount <= 0 || e.Store == nil {
-		return 0
-	}
-	cur := e.Store[resource]
-	if cur <= 0 {
-		return 0
-	}
-	sub := amount
-	if sub > cur {
-		sub = cur
-	}
-	e.Store[resource] -= sub
-	if e.Store[resource] == 0 && resource != RESOURCE_ENERGY {
-		delete(e.Store, resource)
-	}
-	e.syncEnergyField()
-	return sub
-}
-
-func (e *Entity) syncEnergyField() {
-	switch e.Type {
-	case STRUCTURE_SPAWN, STRUCTURE_EXTENSION, STRUCTURE_TOWER, STRUCTURE_LINK:
-		e.Energy = e.Store[RESOURCE_ENERGY]
-	}
-}
-
-// CountActiveParts returns the number of body parts of partType with Hits > 0.
-func (e *Entity) CountActiveParts(partType string) int {
-	n := 0
-	for _, p := range e.Body {
-		if p.Type == partType && p.Hits > 0 {
-			n++
-		}
-	}
-	return n
-}
-
-// TakeDamage applies damage to the entity, damaging creep body parts front-to-back.
-func (e *Entity) TakeDamage(amount int) {
-	if amount <= 0 || e.HitsMax <= 0 {
-		return
-	}
-	e.Hits -= amount
-	if e.Hits < 0 {
-		e.Hits = 0
-	}
-	if e.Type == TYPE_CREEP && len(e.Body) > 0 {
-		rem := amount
-		for i := range e.Body {
-			if rem <= 0 {
-				break
-			}
-			if e.Body[i].Hits > 0 {
-				dmg := rem
-				if dmg > e.Body[i].Hits {
-					dmg = e.Body[i].Hits
-				}
-				e.Body[i].Hits -= dmg
-				rem -= dmg
-			}
-		}
-	}
-}
-
-// HealDamage restores hits to the entity, healing creep body parts back-to-front.
-func (e *Entity) HealDamage(amount int) {
-	if amount <= 0 || e.HitsMax <= 0 {
-		return
-	}
-	e.Hits += amount
-	if e.Hits > e.HitsMax {
-		e.Hits = e.HitsMax
-	}
-	if e.Type == TYPE_CREEP && len(e.Body) > 0 {
-		rem := amount
-		for i := len(e.Body) - 1; i >= 0 && rem > 0; i-- {
-			missing := 100 - e.Body[i].Hits
-			if missing > 0 {
-				heal := rem
-				if heal > missing {
-					heal = missing
-				}
-				e.Body[i].Hits += heal
-				rem -= heal
-			}
-		}
-	}
-}
-
 // SetAction logs an action target for the current tick (used by viewer action beams).
 func (e *Entity) SetAction(action string, x, y int) {
 	if e.ActionLog == nil {
 		e.ActionLog = make(map[string]ActionTarget)
 	}
 	e.ActionLog[action] = ActionTarget{X: x, Y: y}
-}
-
-// IsObstacle reports whether this entity blocks creep movement.
-func (e *Entity) IsObstacle(moverUser string) bool {
-	switch e.Type {
-	case STRUCTURE_ROAD, STRUCTURE_CONTAINER, TYPE_CONSTRUCTION_SITE, TYPE_RESOURCE, TYPE_TOMBSTONE:
-		return false
-	case STRUCTURE_RAMPART:
-		return moverUser != "" && e.User != "" && e.User != moverUser
-	case TYPE_CREEP:
-		return !e.Spawning
-	default:
-		// spawn, extension, wall, tower, storage, link, controller, source, mineral, extractor
-		return true
-	}
-}
-
-// IsStructure reports whether this entity is a built structure (including controller).
-func (e *Entity) IsStructure() bool {
-	switch e.Type {
-	case STRUCTURE_SPAWN, STRUCTURE_EXTENSION, STRUCTURE_ROAD, STRUCTURE_WALL,
-		STRUCTURE_RAMPART, STRUCTURE_LINK, STRUCTURE_STORAGE, STRUCTURE_TOWER,
-		STRUCTURE_CONTAINER, STRUCTURE_CONTROLLER, STRUCTURE_EXTRACTOR:
-		return true
-	default:
-		return false
-	}
 }
 
 // Room holds the 50x50 terrain grid, entities, and visuals for a single Screeps room.
@@ -313,111 +101,6 @@ type Room struct {
 	Entities       map[string]*Entity
 	Visuals        []screeps.VisualOp
 	pendingVisuals []screeps.VisualOp
-}
-
-// TerrainAt returns the terrain code (0=plain, 1=wall, 2=swamp) at (x, y). Out-of-bounds returns wall.
-func (r *Room) TerrainAt(x, y int) uint8 {
-	if !InBounds(x, y) {
-		return TERRAIN_MASK_WALL
-	}
-	return r.Terrain[y*RoomSize+x]
-}
-
-// TerrainString encodes the 50x50 terrain grid as a 2500-char string ('0', '1', '2').
-func (r *Room) TerrainString() string {
-	buf := make([]byte, RoomSize*RoomSize)
-	for i, t := range r.Terrain {
-		switch t {
-		case TERRAIN_MASK_WALL:
-			buf[i] = '1'
-		case TERRAIN_MASK_SWAMP:
-			buf[i] = '2'
-		default:
-			buf[i] = '0'
-		}
-	}
-	return string(buf)
-}
-
-// EntitiesAt returns all entities located at (x, y) sorted deterministically by ID.
-func (r *Room) EntitiesAt(x, y int) []*Entity {
-	var out []*Entity
-	for _, e := range r.Entities {
-		if e.X == x && e.Y == y {
-			out = append(out, e)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
-}
-
-// HasRoad reports whether there is a built road at (x, y).
-func (r *Room) HasRoad(x, y int) bool {
-	for _, e := range r.Entities {
-		if e.Type == STRUCTURE_ROAD && e.X == x && e.Y == y {
-			return true
-		}
-	}
-	return false
-}
-
-// IsWalkable reports whether (x, y) is passable terrain with no blocking structures (and optionally no creeps).
-func (r *Room) IsWalkable(x, y int, ignoreCreeps bool) bool {
-	return r.IsWalkableFor(x, y, "", ignoreCreeps)
-}
-
-// IsWalkableFor reports whether (x, y) is passable for moverUser.
-func (r *Room) IsWalkableFor(x, y int, moverUser string, ignoreCreeps bool) bool {
-	if !InBounds(x, y) {
-		return false
-	}
-	if r.TerrainAt(x, y) == TERRAIN_MASK_WALL {
-		return false
-	}
-	for _, e := range r.Entities {
-		if e.X != x || e.Y != y {
-			continue
-		}
-		if e.Type == TYPE_CREEP && ignoreCreeps {
-			continue
-		}
-		if e.IsObstacle(moverUser) {
-			return false
-		}
-	}
-	return true
-}
-
-// FindController returns the room's controller entity, or nil if none.
-func (r *Room) FindController() *Entity {
-	for _, e := range r.Entities {
-		if e.Type == STRUCTURE_CONTROLLER {
-			return e
-		}
-	}
-	return nil
-}
-
-// EnergyAvailable returns total energy across all spawns and extensions owned by user in this room.
-func (r *Room) EnergyAvailable(user string) int {
-	total := 0
-	for _, e := range r.Entities {
-		if e.User == user && (e.Type == STRUCTURE_SPAWN || e.Type == STRUCTURE_EXTENSION) {
-			total += e.UsedCapacity(RESOURCE_ENERGY)
-		}
-	}
-	return total
-}
-
-// EnergyCapacityAvailable returns total energy capacity across all spawns and extensions owned by user.
-func (r *Room) EnergyCapacityAvailable(user string) int {
-	total := 0
-	for _, e := range r.Entities {
-		if e.User == user && (e.Type == STRUCTURE_SPAWN || e.Type == STRUCTURE_EXTENSION) {
-			total += e.Capacity(RESOURCE_ENERGY)
-		}
-	}
-	return total
 }
 
 // World holds the complete simulation state across all rooms.
@@ -503,45 +186,6 @@ func NewWorld() *World {
 		UserGCL: make(map[string]int),
 		Status:  "Local Simulation",
 	}
-}
-
-// UserGCLInfoLocked computes (level, progressInLevel, progressTotalForNextLevel) for userID.
-// Caller must hold w.mu.RLock() or w.mu.Lock().
-func (w *World) UserGCLInfoLocked(userID string) (level, progress, progressTotal int) {
-	total := 0
-	if w.UserGCL != nil {
-		total = w.UserGCL[userID]
-	}
-	if total < 0 {
-		total = 0
-	}
-	level = int(math.Floor(math.Pow(float64(total)/float64(GCL_MULTIPLY), 1.0/GCL_POW))) + 1
-	if level < 1 {
-		level = 1
-	}
-	curThreshold := int(math.Floor(math.Pow(float64(level-1), GCL_POW) * float64(GCL_MULTIPLY)))
-	nextThreshold := int(math.Floor(math.Pow(float64(level), GCL_POW) * float64(GCL_MULTIPLY)))
-	progress = total - curThreshold
-	if progress < 0 {
-		progress = 0
-	}
-	progressTotal = nextThreshold - curThreshold
-	if progressTotal <= 0 {
-		progressTotal = GCL_MULTIPLY
-	}
-	return level, progress, progressTotal
-}
-
-// OwnedRoomCountLocked returns how many rooms currently have a controller owned by userID.
-// Caller must hold w.mu.RLock() or w.mu.Lock().
-func (w *World) OwnedRoomCountLocked(userID string) int {
-	n := 0
-	for _, r := range w.Rooms {
-		if ctrl := r.FindController(); ctrl != nil && ctrl.User == userID && ctrl.Level > 0 {
-			n++
-		}
-	}
-	return n
 }
 
 // RLock acquires the world's read lock.
@@ -2099,3 +1743,13 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 
 	return obj
 }
+
+// Non-structure entity type constants.
+const (
+	TYPE_CREEP             = "creep"
+	TYPE_SOURCE            = "source"
+	TYPE_MINERAL           = "mineral"
+	TYPE_CONSTRUCTION_SITE = "constructionSite"
+	TYPE_RESOURCE          = "resource"
+	TYPE_TOMBSTONE         = "tombstone"
+)
