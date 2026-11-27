@@ -22,7 +22,7 @@ func main() {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() && path != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "vendor") {
+		if skipDirectory(path, entry) {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || !strings.HasSuffix(path, ".go") {
@@ -37,33 +37,11 @@ func main() {
 		if err != nil {
 			return err
 		}
-		if ast.IsGenerated(file) {
-			return nil
+		offsets := spacingOffsets(src, set, file, *write)
+		if len(offsets) > 0 && !*write {
+			failed = true
 		}
-		var offsets []int
-		for i := 1; i < len(file.Decls); i++ {
-			prev, a := file.Decls[i-1].(*ast.GenDecl)
-			next, b := file.Decls[i].(*ast.GenDecl)
-			if !a || !b || prev.Tok != token.TYPE || next.Tok != token.TYPE {
-				continue
-			}
-			pos := func(p token.Pos) token.Position { return set.PositionFor(p, false) }
-			if pos(prev.Pos()).Line == pos(prev.End()).Line && pos(next.Pos()).Line == pos(next.End()).Line {
-				continue
-			}
-			start := next.Pos()
-			if next.Doc != nil {
-				start = next.Doc.Pos()
-			}
-			if pos(start).Line != pos(prev.End()).Line+1 {
-				continue
-			}
-			offsets = append(offsets, bytes.LastIndexByte(src[:pos(start).Offset], '\n')+1)
-			if !*write {
-				fmt.Fprintf(os.Stderr, "%s: separate multiline type declarations with a blank line\n", pos(start))
-				failed = true
-			}
-		}
+
 		if *write && len(offsets) > 0 {
 			var out bytes.Buffer
 			last := 0
@@ -84,4 +62,38 @@ func main() {
 	if failed {
 		os.Exit(1)
 	}
+}
+
+func spacingOffsets(src []byte, set *token.FileSet, file *ast.File, write bool) []int {
+	if ast.IsGenerated(file) {
+		return nil
+	}
+	var offsets []int
+	for i := 1; i < len(file.Decls); i++ {
+		prev, a := file.Decls[i-1].(*ast.GenDecl)
+		next, b := file.Decls[i].(*ast.GenDecl)
+		if !a || !b || prev.Tok != token.TYPE || next.Tok != token.TYPE {
+			continue
+		}
+		pos := func(p token.Pos) token.Position { return set.PositionFor(p, false) }
+		if pos(prev.Pos()).Line == pos(prev.End()).Line && pos(next.Pos()).Line == pos(next.End()).Line {
+			continue
+		}
+		start := next.Pos()
+		if next.Doc != nil {
+			start = next.Doc.Pos()
+		}
+		if pos(start).Line != pos(prev.End()).Line+1 {
+			continue
+		}
+		offsets = append(offsets, bytes.LastIndexByte(src[:pos(start).Offset], '\n')+1)
+		if !write {
+			fmt.Fprintf(os.Stderr, "%s: separate multiline type declarations with a blank line\n", pos(start))
+		}
+	}
+	return offsets
+}
+
+func skipDirectory(path string, entry fs.DirEntry) bool {
+	return entry.IsDir() && path != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "vendor")
 }
