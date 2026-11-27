@@ -2,6 +2,7 @@
 -- Coordinates defense, links, spawning, remote mining, counter-assaults, planning, and HUD visuals.
 
 local screeps <const> = require("screeps")
+local scanRoom <const> = require("room_scan")
 
 local RoomPlanner <const> = require("planner")
 local DefenseManager <const> = require("defense")
@@ -341,7 +342,7 @@ function Colony:countRoles()
         return counts
     end
 
-    local myCreeps = self.room:find(screeps.FIND.MY_CREEPS) or {} ---@type Creep[]
+    local myCreeps = scanRoom(self.room, screeps.FIND.MY_CREEPS) ---@type Creep[]
     for _, creep in ipairs(myCreeps) do
         counts.total = counts.total + 1
         local role = (creep.memory and creep.memory.role) or "harvester"
@@ -501,7 +502,7 @@ end
 ---@param sources Source[]
 ---@return integer
 function Colony:countSourceContainers(sources)
-    local structs = self.room:find(screeps.FIND.STRUCTURES) or {} ---@type Structure[]
+    local structs = scanRoom(self.room, screeps.FIND.STRUCTURES) ---@type Structure[]
     local ready = 0
     for _, src in ipairs(sources) do
         if src.pos then
@@ -523,10 +524,10 @@ end
 function Colony:computeTargetRoster(energyCap)
     local room = self.room
     local rcl = self.rcl
-    local sources = room:find(screeps.FIND.SOURCES) or {} ---@type Source[]
-    local sites = room:find(screeps.FIND.CONSTRUCTION_SITES) or {} ---@type ConstructionSite[]
-    local structures = room:find(screeps.FIND.STRUCTURES) or {} ---@type Structure[]
-    local dropped = room:find(screeps.FIND.DROPPED_RESOURCES) or {} ---@type Resource[]
+    local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
+    local sites = scanRoom(room, screeps.FIND.CONSTRUCTION_SITES) ---@type ConstructionSite[]
+    local structures = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
+    local dropped = scanRoom(room, screeps.FIND.DROPPED_RESOURCES) ---@type Resource[]
 
     local sourceCount = math.max(1, #sources)
     local srcContainers = self:countSourceContainers(sources)
@@ -640,7 +641,7 @@ function Colony:computeTargetRoster(energyCap)
             end
         end
         if hasExtractor and hasStorage then
-            local minerals = room:find(screeps.FIND.MINERALS) or {} ---@type Mineral[]
+            local minerals = scanRoom(room, screeps.FIND.MINERALS) ---@type Mineral[]
             if minerals[1] and (minerals[1].mineralAmount or 0) > 0 then
                 targets.mineralHarvester = 1
             end
@@ -803,7 +804,7 @@ end
 ---Execute automated link energy transfers (source links -> controller link / hub link).
 function Colony:runLinks()
     local room = self.room
-    local myStructs = room:find(screeps.FIND.MY_STRUCTURES) ---@type Structure[]
+    local myStructs = scanRoom(room, screeps.FIND.MY_STRUCTURES) ---@type Structure[]
     if not myStructs or #myStructs == 0 then
         return
     end
@@ -824,7 +825,7 @@ function Colony:runLinks()
     end
 
     local ctrl = room.controller
-    local sources = room:find(screeps.FIND.SOURCES) or {} ---@type Source[]
+    local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
     ---@type StructureLink|nil
     local ctrlLink = nil
     ---@type StructureLink|nil
@@ -955,7 +956,7 @@ function Colony:drawVisuals()
     if remoteRoom and spawn and spawn.pos then
         local exitDir = self:getExitDirForVisual(remoteRoom)
         if exitDir then
-            local exitTiles = room:find(exitDir) or {}
+            local exitTiles = scanRoom(room, exitDir)
             if #exitTiles > 0 then
                 local mid = exitTiles[math.max(1, (#exitTiles + 1) // 2)]
                 if mid and mid.x and mid.y then

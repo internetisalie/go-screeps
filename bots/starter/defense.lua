@@ -1,6 +1,7 @@
 -- defense.lua: Object-oriented room threat tracking, tower focus-fire, Safe Mode, and combat body builders.
 
 local screeps <const> = require("screeps")
+local scanRoom <const> = require("room_scan")
 
 ---@class ThreatState
 ---@field level integer 0=none, 1=weak (<=60), 2=normal (<=200), 3=strong (>200)
@@ -103,7 +104,7 @@ end
 ---Select the most critical structure for tower repair.
 ---@return Structure|nil
 function DefenseManager:selectTowerRepairTarget()
-    local structures = self.room:find(screeps.FIND.STRUCTURES) ---@type Structure[]
+    local structures = scanRoom(self.room, screeps.FIND.STRUCTURES) ---@type Structure[]
     if not structures or #structures == 0 then
         return nil
     end
@@ -159,7 +160,7 @@ end
 ---@return Creep[] hostiles
 function DefenseManager:assessThreat()
     local room = self.room
-    local hostiles = room:find(screeps.FIND.HOSTILE_CREEPS) or {} ---@type Creep[]
+    local hostiles = scanRoom(room, screeps.FIND.HOSTILE_CREEPS) ---@type Creep[]
     local count = #hostiles
     local enemyStrength = 0
     local level = 0
@@ -213,7 +214,7 @@ end
 ---Run coordinated tower actions: focus-fire hostiles -> heal friendlies -> repair critical structures.
 function DefenseManager:runTowers()
     local room = self.room
-    local myStructures = room:find(screeps.FIND.MY_STRUCTURES) ---@type Structure[]
+    local myStructures = scanRoom(room, screeps.FIND.MY_STRUCTURES) ---@type Structure[]
     if not myStructures or #myStructures == 0 then
         return
     end
@@ -231,7 +232,7 @@ function DefenseManager:runTowers()
 
     -- 1. Coordinated focus-fire on hostiles.
     if #self.hostiles > 0 then
-        local spawns = room:find(screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
+        local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
         local anchor = (spawns and spawns[1] and spawns[1].pos) or towers[1].pos
         local primaryTarget = DefenseManager.selectFocusHostile(self.hostiles, anchor)
 
@@ -251,7 +252,7 @@ function DefenseManager:runTowers()
     end
 
     -- 2. Heal most injured friendly creep.
-    local myCreeps = room:find(screeps.FIND.MY_CREEPS) or {} ---@type Creep[]
+    local myCreeps = scanRoom(room, screeps.FIND.MY_CREEPS) ---@type Creep[]
     local mostInjured = nil
     local lowestRatio = 1.0
     for _, c in ipairs(myCreeps) do
@@ -318,7 +319,7 @@ function DefenseManager:checkSafeMode(defenderCount)
         return false
     end
 
-    local spawns = room:find(screeps.FIND.MY_SPAWNS) or {} ---@type StructureSpawn[]
+    local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
     local spawn = spawns[1]
     if not spawn then
         return false

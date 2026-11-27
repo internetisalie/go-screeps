@@ -168,6 +168,7 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		path    string
 	}{
 		{"roles", "starter/roles.lua"},
+		{"room_scan", "starter/room_scan.lua"},
 		{"planner", "starter/planner.lua"},
 		{"defense", "starter/defense.lua"},
 		{"colony", "starter/colony.lua"},

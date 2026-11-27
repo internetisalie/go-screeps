@@ -2,6 +2,7 @@
 -- Modules: colony.lua, defense.lua, planner.lua, roles.lua.
 
 local screeps <const> = require("screeps")
+local scanRoom <const> = require("room_scan")
 
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
@@ -103,7 +104,7 @@ function Hivemind:run()
         for _, room in pairs(self.game.rooms) do
             CreepAgent.recordRoomIntel(room)
             local isMyRoom = (room.controller and room.controller.my)
-                or (#(room:find(screeps.FIND.MY_SPAWNS) or {}) > 0)
+                or (#(scanRoom(room, screeps.FIND.MY_SPAWNS)) > 0)
             if isMyRoom then
                 Colony.new(room):run()
             end

@@ -1,6 +1,7 @@
 -- planner.lua: Object-oriented RCL 1-8 automated room planner for Screeps.
 
 local screeps <const> = require("screeps")
+local scanRoom <const> = require("room_scan")
 
 ---@class PlanCoord
 ---@field x integer
@@ -134,7 +135,7 @@ end
 ---@param room Room
 ---@return StructureSpawn|nil
 function RoomPlanner.getPrimarySpawn(room)
-    local spawns = room:find(screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
+    local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
     if not spawns or #spawns == 0 then
         return nil
     end
@@ -213,12 +214,12 @@ function RoomPlanner:scanRoomState()
         end
     end
 
-    local structs = self.room:find(screeps.FIND.STRUCTURES) or {} ---@type Structure[]
+    local structs = scanRoom(self.room, screeps.FIND.STRUCTURES) ---@type Structure[]
     for _, s in ipairs(structs) do
         record(s.pos, s.structureType)
     end
 
-    local sites = self.room:find(screeps.FIND.CONSTRUCTION_SITES) or {} ---@type ConstructionSite[]
+    local sites = scanRoom(self.room, screeps.FIND.CONSTRUCTION_SITES) ---@type ConstructionSite[]
     for _, s in ipairs(sites) do
         record(s.pos, s.structureType)
     end
@@ -618,8 +619,8 @@ function RoomPlanner:ensurePlan()
     end
 
     local sx, sy = spawn.pos.x, spawn.pos.y
-    local sources = self.room:find(screeps.FIND.SOURCES) or {} ---@type Source[]
-    local minerals = self.room:find(screeps.FIND.MINERALS) or {} ---@type Mineral[]
+    local sources = scanRoom(self.room, screeps.FIND.SOURCES) ---@type Source[]
+    local minerals = scanRoom(self.room, screeps.FIND.MINERALS) ---@type Mineral[]
     local ctrlPos = self.room.controller and self.room.controller.pos or nil
 
     ---@type RoomPlan
@@ -949,7 +950,7 @@ function RoomPlanner:plan(rcl)
     end
 
     local state = self:scanRoomState()
-    local sources = room:find(screeps.FIND.SOURCES) or {} ---@type Source[]
+    local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
 
     -- 1. Source and controller containers (RCL >= 2).
     if plan and plan.containers and #plan.containers > 0 then
@@ -1167,11 +1168,11 @@ function RoomPlanner:drawVisuals()
         end
     end
 
-    local structs = room:find(screeps.FIND.STRUCTURES) or {} ---@type Structure[]
+    local structs = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
     for _, s in ipairs(structs) do
         markOccupied(s.pos, s.structureType)
     end
-    local sites = room:find(screeps.FIND.CONSTRUCTION_SITES) or {} ---@type ConstructionSite[]
+    local sites = scanRoom(room, screeps.FIND.CONSTRUCTION_SITES) ---@type ConstructionSite[]
     for _, s in ipairs(sites) do
         markOccupied(s.pos, s.structureType)
     end
@@ -1284,11 +1285,11 @@ function RoomPlanner.placeInitialSpawn(room)
     if not room or not room.controller or not room.controller.my then
         return
     end
-    local spawns = room:find(screeps.FIND.MY_SPAWNS) or {} ---@type StructureSpawn[]
+    local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
     if #spawns > 0 then
         return
     end
-    local sites = room:find(screeps.FIND.MY_CONSTRUCTION_SITES) or {} ---@type ConstructionSite[]
+    local sites = scanRoom(room, screeps.FIND.MY_CONSTRUCTION_SITES) ---@type ConstructionSite[]
     for _, s in ipairs(sites) do
         if s.structureType == screeps.STRUCTURE.SPAWN then
             return
@@ -1298,7 +1299,7 @@ function RoomPlanner.placeInitialSpawn(room)
     if not terrain then
         return
     end
-    local sources = room:find(screeps.FIND.SOURCES) or {} ---@type Source[]
+    local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
     local ctrlPos = room.controller.pos
     local bestX, bestY = nil, nil
     local bestScore = math.maxinteger
@@ -1356,14 +1357,14 @@ function RoomPlanner.planRemoteRoom(room, homeRoomName)
     if not terrain then
         return
     end
-    local sites = room:find(screeps.FIND.MY_CONSTRUCTION_SITES) or {} ---@type ConstructionSite[]
+    local sites = scanRoom(room, screeps.FIND.MY_CONSTRUCTION_SITES) ---@type ConstructionSite[]
     if #sites >= MAX_REMOTE_SITES then
         return
     end
 
     local planner = RoomPlanner.new(room)
     local state = planner:scanRoomState()
-    local sources = room:find(screeps.FIND.SOURCES) or {} ---@type Source[]
+    local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
     if #sources == 0 then
         return
     end
@@ -1372,7 +1373,7 @@ function RoomPlanner.planRemoteRoom(room, homeRoomName)
     local exitDir = room:findExitTo(homeRoomName)
     local exitAnchor = { x = 25, y = 25 } ---@type PlanCoord
     if type(exitDir) == "number" and exitDir > 0 then
-        local exits = room:find(exitDir) or {} ---@type RoomPosition[]
+        local exits = scanRoom(room, exitDir) ---@type RoomPosition[]
         if #exits > 0 then
             local mid = exits[(#exits + 1) // 2]
             exitAnchor = { x = mid.x, y = mid.y }
