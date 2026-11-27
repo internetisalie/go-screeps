@@ -2,14 +2,10 @@ package ui
 
 import (
 	"context"
-	"errors"
-	"log"
 	"math"
-	"os"
 	"strings"
 	"time"
 
-	"go-screeps/bots"
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
 	"go-screeps/internal/lua"
@@ -59,20 +55,15 @@ type viewerApp struct {
 
 type viewerState struct {
 	core.StateBase
-	cfg         viewerApp
-	appCtx      context.Context
-	simCancel   context.CancelFunc
-	onUpdate    func()
-	provider    worldProvider
-	localRunner *lua.LocalRunner
-	cancel      context.CancelFunc
-	snap        screeps.RoomSnapshot
-	cam         iso.Camera
-	painter     *iso.Painter
-	signal      layout.RepaintSignal
-	roomCtrl    *field.InputController
-	initRoom    string
-	speedIdx    int
+	cfg      viewerApp
+	session  viewerSession
+	snap     screeps.RoomSnapshot
+	cam      iso.Camera
+	painter  *iso.Painter
+	signal   layout.RepaintSignal
+	roomCtrl *field.InputController
+	initRoom string
+	speedIdx int
 
 	motion creepMotion
 
@@ -117,24 +108,24 @@ func (v viewerApp) CreateState() core.State {
 	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.motion.creepPos, ShowVisuals: true}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	s.appCtx = ctx
-	s.cancel = cancel
+	s.session.appCtx = ctx
+	s.session.cancel = cancel
 
 	scheduler := &refreshScheduler{ctx: ctx, apply: func() {
 		s.SetState(func() {
-			if s.provider != nil {
-				s.applySnapshot(s.provider.Snapshot())
+			if s.session.provider != nil {
+				s.applySnapshot(s.session.provider.Snapshot())
 			}
 		})
 		s.signal.Notify()
 	}}
-	s.onUpdate = scheduler.request
+	s.session.onUpdate = scheduler.request
 
 	if v.local {
 		s.startLocalSim(false)
 	} else {
-		client := screeps.NewClient(v.serverURL, v.username, v.password, s.onUpdate)
-		s.provider = client
+		client := screeps.NewClient(v.serverURL, v.username, v.password, s.session.onUpdate)
+		s.session.provider = client
 		go client.Start(ctx, v.room)
 	}
 
@@ -162,26 +153,6 @@ func (v viewerApp) CreateState() core.State {
 	return s
 }
 
-func roomSeed(baseSeed int64, roomName string) int64 {
-	h := baseSeed*1099511628211 ^ 1469598103934665603
-	for i := 0; i < len(roomName); i++ {
-		h ^= int64(roomName[i])
-		h *= 1099511628211
-	}
-	return h
-}
-
-func ensureNeighborhood(w *engine.World, centerRoom string, baseSeed int64, radius int) {
-	if w.GetRoom(centerRoom) == nil {
-		w.GenerateRoom(centerRoom, roomSeed(baseSeed, centerRoom))
-	}
-	for _, rn := range iso.NeighborRoomNames(centerRoom, radius) {
-		if w.GetRoom(rn) == nil {
-			w.GenerateRoom(rn, roomSeed(baseSeed, rn))
-		}
-	}
-}
-
 func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	v := s.cfg
 	if ignoreSaved && !v.migrate && strings.TrimSpace(v.dbPath) == "" {
@@ -190,168 +161,25 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 		v = s.cfg
 	}
 
-	if s.simCancel != nil {
-		s.simCancel()
-		s.simCancel = nil
-	}
-	if s.localRunner != nil {
-		if ignoreSaved {
-			// Clear savePath before closing so Close() doesn't re-write the old state.
-			s.localRunner.SetStatePath("", 0)
+	runner, vs := s.session.openLocal(v, ignoreSaved)
+	if vs != nil {
+		if vs.Room != "" && runner.World().GetRoom(vs.Room) != nil {
+			runner.SwitchRoom(vs.Room)
+			s.initRoom = vs.Room
 		}
-		s.localRunner.Close()
-		s.localRunner = nil
-	}
-
-	roomName := strings.ToUpper(strings.TrimSpace(v.room))
-	if roomName == "" {
-		roomName = "W9N7"
-	}
-	world := engine.NewWorld()
-	statePath := strings.TrimSpace(v.statePath)
-	if ignoreSaved && statePath != "" {
-		_ = os.Remove(statePath)
-	}
-
-	var loadedSave *lua.SaveFile
-	if !ignoreSaved && statePath != "" {
-		sf, err := lua.LoadSaveFile(statePath)
-		if err == nil {
-			if err := world.ImportState(sf.World); err != nil {
-				log.Printf("failed to restore state from %q: %v", statePath, err)
-			} else {
-				loadedSave = sf
-				log.Printf("restored world state from %q (tick %d, rooms %d)", statePath, world.GameTime, len(world.Rooms))
-			}
-		} else if !errors.Is(err, os.ErrNotExist) {
-			log.Printf("failed to load state file %q: %v (starting fresh)", statePath, err)
+		if vs.SpeedIdx >= 0 && vs.SpeedIdx < len(localSpeeds) {
+			s.speedIdx = vs.SpeedIdx
+			s.motion.tickPeriod = localSpeeds[vs.SpeedIdx].period
 		}
-	}
-
-	if loadedSave == nil {
-		dbPath := strings.TrimSpace(v.dbPath)
-		if v.migrate {
-			if dbPath == "" {
-				log.Printf("local -migrate requires an explicit -db path (falling back to generated room)")
-			} else if err := world.ImportFullDBJSON(dbPath); err != nil {
-				log.Printf("local db migrate %q failed: %v (falling back to generated room)", dbPath, err)
-			}
-		} else if dbPath != "" {
-			if err := world.LoadFromDBJSON(dbPath); err != nil {
-				log.Printf("local db load %q failed: %v (falling back to generated room)", dbPath, err)
-			}
+		runner.SetPaused(vs.Paused)
+		s.painter.ShowVisuals = vs.ShowVisuals
+		if vs.Zoom > 0 {
+			s.cam.PanX = vs.PanX
+			s.cam.PanY = vs.PanY
+			s.cam.Zoom = vs.Zoom
+			s.cam.SetYaw(vs.Yaw)
+			s.cam.Fitted = true
 		}
-	}
-	if world.GetRoom(roomName) == nil {
-		ensureNeighborhood(world, roomName, v.seed, 2)
-	} else {
-		// Ensure full 5x5 neighborhood exists around the starting room (seamless multi-room rendering).
-		ensureNeighborhood(world, roomName, v.seed, 2)
-	}
-
-	runner := lua.NewLocalRunner(world, roomName)
-	attachExisting := v.migrate || loadedSave != nil
-	if strings.TrimSpace(v.botSpec) == "" {
-		primaryOwner := "LuaBot"
-		if attachExisting {
-			_, ownerName := world.RoomOwner(roomName)
-			if ownerName != "" {
-				primaryOwner = ownerName
-			}
-			if err := runner.AttachEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-				log.Printf("failed to attach embedded starter bot for %q in %s: %v", primaryOwner, roomName, err)
-			}
-		} else {
-			if err := runner.AddEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-				log.Printf("failed to spawn embedded starter bot: %v", err)
-			}
-		}
-
-		// Optional competing Raider Lua bot in an adjacent connected room (default: "auto").
-		if rivalSpec := strings.TrimSpace(v.rival); rivalSpec != "" {
-			rivalRoom := ""
-			if strings.EqualFold(rivalSpec, "auto") {
-				rivalRoom = pickAutoRivalRoom(world, roomName, primaryOwner)
-			} else {
-				rivalRoom = strings.ToUpper(rivalSpec)
-			}
-			if rivalRoom != "" && rivalRoom != roomName {
-				if world.GetRoom(rivalRoom) == nil {
-					world.GenerateRoom(rivalRoom, roomSeed(v.seed, rivalRoom))
-				}
-				_, rivalOwner := world.RoomOwner(rivalRoom)
-				if rivalOwner == "" || rivalOwner == primaryOwner {
-					rivalOwner = "RaiderBot"
-				}
-				if err := runner.AttachEmbeddedBot(rivalOwner, rivalRoom, bots.RaiderFS, "raider"); err != nil {
-					log.Printf("failed to attach competing raider bot for %q in %s: %v", rivalOwner, rivalRoom, err)
-				} else {
-					log.Printf("competing raider bot %q active in %s", rivalOwner, rivalRoom)
-				}
-			}
-		}
-	} else {
-		for _, raw := range strings.Split(v.botSpec, ",") {
-			entry := strings.TrimSpace(raw)
-			if entry == "" {
-				continue
-			}
-			eqIdx := strings.IndexByte(entry, '=')
-			if eqIdx <= 0 || eqIdx == len(entry)-1 {
-				log.Printf("ignoring malformed -bot entry %q (expected Name=Dir@Room)", entry)
-				continue
-			}
-			botName := strings.TrimSpace(entry[:eqIdx])
-			rest := strings.TrimSpace(entry[eqIdx+1:])
-			botDir := rest
-			botRoom := roomName
-			if atIdx := strings.LastIndexByte(rest, '@'); atIdx >= 0 {
-				botDir = strings.TrimSpace(rest[:atIdx])
-				if r := strings.ToUpper(strings.TrimSpace(rest[atIdx+1:])); r != "" {
-					botRoom = r
-				}
-			}
-			if world.GetRoom(botRoom) == nil {
-				world.GenerateRoom(botRoom, v.seed)
-			}
-			if attachExisting {
-				if err := runner.AttachDirBot(botName, botRoom, botDir); err != nil {
-					log.Printf("failed to attach bot %q (%s@%s): %v", botName, botDir, botRoom, err)
-				}
-			} else {
-				if err := runner.AddDirBot(botName, botRoom, botDir); err != nil {
-					log.Printf("failed to add bot %q (%s@%s): %v", botName, botDir, botRoom, err)
-				}
-			}
-		}
-	}
-
-	if loadedSave != nil {
-		for uname, mem := range loadedSave.Memories {
-			runner.ApplyBotMemory(uname, mem)
-		}
-		if vs := loadedSave.Viewer; vs != nil {
-			if vs.Room != "" && world.GetRoom(vs.Room) != nil {
-				runner.SwitchRoom(vs.Room)
-				s.initRoom = vs.Room
-			}
-			if vs.SpeedIdx >= 0 && vs.SpeedIdx < len(localSpeeds) {
-				s.speedIdx = vs.SpeedIdx
-				s.motion.tickPeriod = localSpeeds[vs.SpeedIdx].period
-			}
-			runner.SetPaused(vs.Paused)
-			s.painter.ShowVisuals = vs.ShowVisuals
-			if vs.Zoom > 0 {
-				s.cam.PanX = vs.PanX
-				s.cam.PanY = vs.PanY
-				s.cam.Zoom = vs.Zoom
-				s.cam.SetYaw(vs.Yaw)
-				s.cam.Fitted = true
-			}
-		}
-	}
-	if statePath != "" {
-		runner.SetStatePath(statePath, 100)
 	}
 
 	s.cam.SelectedX = -1
@@ -360,41 +188,37 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	s.motion.reset()
 	s.painter.ClearUnitTracking()
 
-	simCtx, simCancel := context.WithCancel(s.appCtx)
-	s.simCancel = simCancel
-	s.localRunner = runner
-	s.provider = runner
 	runner.RefreshSummaries()
 	s.syncViewerState()
 	s.applySnapshot(runner.Snapshot())
-	runner.Start(simCtx, s.motion.tickPeriod, s.onUpdate)
+	s.session.startTicks(s.motion.tickPeriod)
 }
 
 func (s *viewerState) syncViewerState() {
-	if s.localRunner == nil {
+	if s.session.localRunner == nil {
 		return
 	}
 	room := s.snap.Room
 	if room == "" {
 		room = s.initRoom
 	}
-	s.localRunner.SetViewerState(lua.ViewerState{
+	s.session.localRunner.SetViewerState(lua.ViewerState{
 		Room:        room,
 		PanX:        s.cam.PanX,
 		PanY:        s.cam.PanY,
 		Zoom:        s.cam.Zoom,
 		Yaw:         s.cam.YawRadians(),
 		SpeedIdx:    s.speedIdx,
-		Paused:      s.localRunner.Paused(),
+		Paused:      s.session.localRunner.Paused(),
 		ShowVisuals: s.painter.ShowVisuals,
 	})
 }
 
 func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 	s.snap = newSnap
-	if s.localRunner != nil {
+	if s.session.localRunner != nil {
 		s.syncViewerState()
-		w := s.localRunner.World()
+		w := s.session.localRunner.World()
 		names := iso.NeighborRoomNames(newSnap.Room, 2)
 		neighbors := make([]*screeps.RoomSnapshot, 0, len(names))
 		for _, rn := range names {
@@ -425,8 +249,8 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 			}
 		}
 		if !found {
-			if s.followCam && s.localRunner != nil {
-				if nextRoom := s.localRunner.FindEntityRoom(s.cam.FollowID); nextRoom != "" && nextRoom != s.snap.Room {
+			if s.followCam && s.session.localRunner != nil {
+				if nextRoom := s.session.localRunner.FindEntityRoom(s.cam.FollowID); nextRoom != "" && nextRoom != s.snap.Room {
 					followID := s.cam.FollowID
 					s.switchRoom(nextRoom)
 					s.cam.FollowID = followID
@@ -441,18 +265,10 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 }
 
 func (s *viewerState) Dispose() {
-	if s.localRunner != nil {
+	if s.session.localRunner != nil {
 		s.syncViewerState()
 	}
-	if s.simCancel != nil {
-		s.simCancel()
-	}
-	if s.cancel != nil {
-		s.cancel()
-	}
-	if s.localRunner != nil {
-		s.localRunner.Close()
-	}
+	s.session.close()
 }
 
 func (s *viewerState) switchRoom(name string) {
@@ -465,17 +281,17 @@ func (s *viewerState) switchRoom(name string) {
 	s.cam.FollowID = ""
 	s.motion.reset()
 	s.painter.ClearUnitTracking()
-	s.provider.SwitchRoom(name)
-	if s.localRunner != nil {
+	s.session.provider.SwitchRoom(name)
+	if s.session.localRunner != nil {
 		s.SetState(func() {
-			s.applySnapshot(s.provider.Snapshot())
+			s.applySnapshot(s.session.provider.Snapshot())
 		})
 		s.signal.Notify()
 	}
 }
 
 func (s *viewerState) recenterOnPan() {
-	if s.localRunner == nil || s.snap.Room == "" {
+	if s.session.localRunner == nil || s.snap.Room == "" {
 		return
 	}
 	rdx, rdy := s.cam.ViewportRoomShift()
@@ -486,15 +302,15 @@ func (s *viewerState) recenterOnPan() {
 	if !ok || newRoom == "" || newRoom == s.snap.Room {
 		return
 	}
-	w := s.localRunner.World()
+	w := s.session.localRunner.World()
 	ensureNeighborhood(w, newRoom, s.cfg.seed, 2)
 	s.cam.ShiftByRooms(rdx, rdy)
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1
 	s.cam.FollowID = ""
-	s.provider.SwitchRoom(newRoom)
+	s.session.provider.SwitchRoom(newRoom)
 	s.SetState(func() {
-		s.applySnapshot(s.provider.Snapshot())
+		s.applySnapshot(s.session.provider.Snapshot())
 	})
 }
 
@@ -632,57 +448,4 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	}
 	th := basic.ThemeOf(ctx)
 	return s.buildSB1(th)
-}
-
-func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) string {
-	r := world.GetRoom(homeRoom)
-	if r == nil {
-		return ""
-	}
-	dirs := []struct {
-		exitC int
-		dx    int
-		dy    int
-	}{
-		{engine.FIND_EXIT_TOP, 0, -1},
-		{engine.FIND_EXIT_RIGHT, 1, 0},
-		{engine.FIND_EXIT_BOTTOM, 0, 1},
-		{engine.FIND_EXIT_LEFT, -1, 0},
-	}
-	var fallbackWithCtrl string
-	var fallbackAny string
-	for _, d := range dirs {
-		if !r.RoomHasExitEdge(d.exitC) {
-			continue
-		}
-		adj, ok := engine.AdjacentRoomName(homeRoom, d.dx, d.dy)
-		if !ok {
-			continue
-		}
-		if fallbackAny == "" {
-			fallbackAny = adj
-		}
-		nr := world.GetRoom(adj)
-		if nr == nil {
-			continue
-		}
-		_, owner := world.RoomOwner(adj)
-		if owner != "" && owner != primaryOwner {
-			return adj
-		}
-		if fallbackWithCtrl == "" {
-			world.RLock()
-			for _, e := range nr.Entities {
-				if e.Type == engine.STRUCTURE_CONTROLLER {
-					fallbackWithCtrl = adj
-					break
-				}
-			}
-			world.RUnlock()
-		}
-	}
-	if fallbackWithCtrl != "" {
-		return fallbackWithCtrl
-	}
-	return fallbackAny
 }

@@ -309,8 +309,8 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 				lines = append(lines, s.followButton(selObj.ID))
 			}
 			var creepMem string
-			if s.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
-				creepMem = s.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
+			if s.session.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
+				creepMem = s.session.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
 			}
 			lines = append(lines, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, nil, th))
 		} else {
@@ -321,8 +321,8 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 		}
 	}
 
-	if s.localRunner != nil {
-		if summaries := s.localRunner.BotSummaries(); len(summaries) > 0 {
+	if s.session.localRunner != nil {
+		if summaries := s.session.localRunner.BotSummaries(); len(summaries) > 0 {
 			brainWidgets := make([]core.Widget, 0, len(summaries)+1)
 			brainWidgets = append(brainWidgets, basic.Text{
 				Content: "Bot Brains",
@@ -338,7 +338,7 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 			})
 		}
 
-		if events := s.localRunner.World().RecentEvents(8); len(events) > 0 {
+		if events := s.session.localRunner.World().RecentEvents(8); len(events) > 0 {
 			evWidgets := make([]core.Widget, 0, len(events)+1)
 			evWidgets = append(evWidgets, basic.Text{
 				Content: "Colony Events",
@@ -376,7 +376,7 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 			})
 		}
 
-		if logs := s.localRunner.Logs(); len(logs) > 0 {
+		if logs := s.session.localRunner.Logs(); len(logs) > 0 {
 			const maxLines = 6
 			if len(logs) > maxLines {
 				logs = logs[len(logs)-maxLines:]
@@ -425,7 +425,7 @@ func (s *viewerState) followButton(id string) core.Widget {
 
 func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
 	card := entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
-	if card.details.creep && s.localRunner != nil {
+	if card.details.creep && s.session.localRunner != nil {
 		open := s.openMemoryID == obj.ID
 		card.memory = propertyInspector{title: "Memory", path: fmt.Sprintf("Memory.creeps[%q]", obj.Name), raw: creepMemJSON, first: []string{"role", "room", "targetRoom"}, open: open, th: th, toggle: func() {
 			s.SetState(func() {
@@ -526,8 +526,8 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 			followToggle = s.followButton(selObj.ID)
 		}
 		var creepMem string
-		if s.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
-			creepMem = s.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
+		if s.session.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
+			creepMem = s.session.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
 		}
 		rows = append(rows, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, followToggle, th))
 	} else {

@@ -70,7 +70,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	tpsBg := geom.Hex(0x112b20)
 	tpsBd := geom.Hex(0x226646)
 	tpsFg := colGreen
-	if s.localRunner != nil && s.localRunner.Paused() {
+	if s.session.localRunner != nil && s.session.localRunner.Paused() {
 		tpsText = "PAUSED"
 		tpsBg = geom.Hex(0x2b2212)
 		tpsBd = geom.Hex(0x7c5c1f)
@@ -104,8 +104,8 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		},
 	}
 
-	if s.localRunner != nil {
-		emp := s.localRunner.EmpireStats()
+	if s.session.localRunner != nil {
+		emp := s.session.localRunner.EmpireStats()
 		ratio := float32(0)
 		pct := 0
 		if emp.GCLTotal > 0 {
@@ -177,19 +177,19 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 	var children []core.Widget
 
-	if s.localRunner != nil {
-		paused := s.localRunner.Paused()
+	if s.session.localRunner != nil {
+		paused := s.session.localRunner.Paused()
 		// Unified playback icon radio group: Pause | Play | Step
 		children = append(children, sbRadioGroup(
 			sbRadioIconItem(sbIconPause, "Pause (Space)", paused, func() {
-				s.SetState(func() { s.localRunner.SetPaused(true) })
+				s.SetState(func() { s.session.localRunner.SetPaused(true) })
 			}),
 			sbRadioIconItem(sbIconPlay, "Play (Space)", !paused, func() {
-				s.SetState(func() { s.localRunner.SetPaused(false) })
+				s.SetState(func() { s.session.localRunner.SetPaused(false) })
 			}),
 			sbRadioIconItem(sbIconStep, "Step +1 tick (.)", false, func() {
-				s.localRunner.StepTick()
-				s.SetState(func() { s.applySnapshot(s.provider.Snapshot()) })
+				s.session.localRunner.StepTick()
+				s.SetState(func() { s.applySnapshot(s.session.provider.Snapshot()) })
 				s.signal.Notify()
 			}),
 		))
@@ -202,7 +202,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			speedItems = append(speedItems, sbRadioTextItem(sp.label, s.speedIdx == i, func() {
 				s.SetState(func() {
 					s.speedIdx = i
-					s.localRunner.SetTickPeriod(sp.period)
+					s.session.localRunner.SetTickPeriod(sp.period)
 					s.motion.tickPeriod = sp.period
 				})
 			}, th))
@@ -314,11 +314,11 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		Content: "Colonies",
 		Style:   th.Text.Body.WithWeight(600).WithColor(colTextBright),
 	})
-	if s.localRunner != nil {
-		sums := s.localRunner.BotSummaries()
+	if s.session.localRunner != nil {
+		sums := s.session.localRunner.BotSummaries()
 		if len(sums) == 0 {
-			s.localRunner.RefreshSummaries()
-			sums = s.localRunner.BotSummaries()
+			s.session.localRunner.RefreshSummaries()
+			sums = s.session.localRunner.BotSummaries()
 		}
 		for idx, bs := range sums {
 			sections = append(sections, colonyCard{summary: bs, primary: idx == 0, active: bs.HomeRoom != "" && bs.HomeRoom == s.snap.Room, onRoom: s.switchRoom, th: th})
@@ -344,8 +344,8 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		title: "Event Feed (Live)", style: headingStyle, expanded: !s.collapseEvents,
 		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
 	}})
-	if !s.collapseEvents && s.localRunner != nil {
-		sections = append(sections, eventFeed{events: s.localRunner.World().RecentEvents(6), th: th, onSelect: func(ev engine.WorldEvent) {
+	if !s.collapseEvents && s.session.localRunner != nil {
+		sections = append(sections, eventFeed{events: s.session.localRunner.World().RecentEvents(6), th: th, onSelect: func(ev engine.WorldEvent) {
 			if ev.Room != "" {
 				s.switchRoom(ev.Room)
 			}

@@ -229,9 +229,9 @@ func (s *viewerState) sidebarMinimap() core.Widget {
 		}
 	}}
 	m.sector.center, m.sector.hovered = s.snap.Room, s.hoverMinimapRoom
-	if s.localRunner != nil {
-		m.sector.world = s.localRunner.World()
-		if summaries := s.localRunner.BotSummaries(); len(summaries) > 0 {
+	if s.session.localRunner != nil {
+		m.sector.world = s.session.localRunner.World()
+		if summaries := s.session.localRunner.BotSummaries(); len(summaries) > 0 {
 			m.sector.primaryOwner = summaries[0].Username
 		}
 	}
