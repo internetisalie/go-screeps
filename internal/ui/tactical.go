@@ -340,20 +340,11 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sections = append(sections, basic.Container{Color: colBorderDim, Height: 1})
 
 	// 2. Event Feed (Live) — collapsible
-	evArrow := "▾ "
-	if s.collapseEvents {
-		evArrow = "▸ "
-	}
-	sections = append(sections, interact.GestureDetector{
-		OnTap: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
-		Child: basic.Container{
-			Padding: geom.Symmetric(2, 2),
-			Child: basic.Text{
-				Content: evArrow + "Event Feed (Live)",
-				Style:   th.Text.Body.WithWeight(600).WithColor(colTextBright),
-			},
-		},
-	})
+	headingStyle := th.Text.Body.WithWeight(600).WithColor(colTextBright)
+	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
+		title: "Event Feed (Live)", style: headingStyle, expanded: !s.collapseEvents,
+		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
+	}})
 	if !s.collapseEvents && s.localRunner != nil {
 		events := s.localRunner.World().RecentEvents(6)
 		var evRows []core.Widget
@@ -434,35 +425,15 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sections = append(sections, basic.Container{Color: colBorderDim, Height: 1})
 
 	// 3. Minimap (Empire) — collapsible graphical 5x5 sector radar centered on s.snap.Room
-	mmArrow := "▾ "
-	if s.collapseMinimap {
-		mmArrow = "▸ "
-	}
 	mmLabel := s.hoverMinimapRoom
 	if mmLabel == "" {
 		mmLabel = s.snap.Room
 	}
-	sections = append(sections, interact.GestureDetector{
-		OnTap: func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
-		Child: basic.Container{
-			Padding: geom.Symmetric(2, 2),
-			Child: basic.Row{
-				Cross: layout.CrossCenter,
-				Children: []core.Widget{
-					basic.Expanded{
-						Child: basic.Text{
-							Content: mmArrow + "Minimap (Empire)",
-							Style:   th.Text.Body.WithWeight(600).WithColor(colTextBright),
-						},
-					},
-					basic.Text{
-						Content: mmLabel,
-						Style:   th.Text.Caption.WithColor(colCyan),
-					},
-				},
-			},
-		},
-	})
+	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
+		title: "Minimap (Empire)", style: headingStyle, expanded: !s.collapseMinimap,
+		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
+		trailing: basic.Text{Content: mmLabel, Style: th.Text.Caption.WithColor(colCyan)},
+	}})
 	if !s.collapseMinimap {
 		sections = append(sections, s.buildSB1Minimap(th))
 	}

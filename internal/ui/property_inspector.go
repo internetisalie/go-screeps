@@ -13,7 +13,6 @@ import (
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
@@ -38,17 +37,13 @@ func (p propertyInspector) Build(ctx core.BuildContext) core.Widget {
 		fields = map[string]json.RawMessage{"(value)": json.RawMessage(p.raw)}
 	}
 	style := p.th.Text.Caption.WithSize(10.5).WithMaxLines(1)
-	arrow := "▸"
-	if p.open {
-		arrow = "▾"
-	}
 	count := fmt.Sprintf("%d fields", len(fields))
 	if len(fields) == 1 {
 		count = "1 field"
 	}
-	header := []core.Widget{basic.Expanded{Child: overlay.Tooltip{Message: p.path, Child: interact.GestureDetector{OnTap: p.toggle, Child: basic.Row{Spacing: 6, Cross: layout.CrossCenter, Children: []core.Widget{
-		basic.Expanded{Child: basic.Text{Content: arrow + " " + p.title, Style: style.WithColor(colTextBright)}}, basic.Text{Content: count, Style: style.WithColor(colTextMuted)},
-	}}}}}}
+	header := []core.Widget{basic.Expanded{Child: overlay.Tooltip{Message: p.path, Child: disclosureHeader{
+		title: p.title, expanded: p.open, toggle: p.toggle, style: style.WithColor(colTextBright), trailing: basic.Text{Content: count, Style: style.WithColor(colTextMuted)},
+	}}}}
 	if p.open && p.raw != "" {
 		header = append(header, overlay.Tooltip{Message: "Copy JSON", Child: control.Button{
 			Label: "Copy JSON", Icon: icons.Copy(), HideLabel: true,
