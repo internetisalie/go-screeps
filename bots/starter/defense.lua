@@ -266,12 +266,14 @@ function DefenseManager:runTowers()
     end
 
     -- 3. Repair critical structures while keeping an energy reserve for defense.
-    local repairTarget = self:selectTowerRepairTarget()
-    if repairTarget then
-        for _, tower in ipairs(towers) do
-            if DefenseManager.getUsedEnergy(tower.store) > 300 then
-                tower:repair(repairTarget)
+    local repairTarget
+    for _, tower in ipairs(towers) do
+        if DefenseManager.getUsedEnergy(tower.store) > 300 then
+            if not repairTarget then
+                repairTarget = self:selectTowerRepairTarget()
+                if not repairTarget then return end
             end
+            tower:repair(repairTarget)
         end
     end
 end
