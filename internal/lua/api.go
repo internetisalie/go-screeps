@@ -809,8 +809,12 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 	}
 
 	vm.world.RLock()
-	var e *engine.Entity
-	e = lookupVisibleEntity(vm, id, e)
+	roomName, visible := vm.entityRoom[id]
+	if !visible {
+		vm.world.RUnlock()
+		return nil
+	}
+	e := vm.world.Rooms[roomName].Entities[id]
 	if e == nil {
 		vm.world.RUnlock()
 		return nil
@@ -833,38 +837,13 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 		storeTbl = vm.newStore(e)
 	}
 	vm.world.RUnlock()
-	t := rt.NewTable()
+	t := rt.NewTableWithCapacity(0, 16)
 	vm.objCache[id] = t
 	tblSet(t, "id", rt.StringValue(id))
 	tblSet(t, "pos", rt.TableValue(vm.newRoomPosition(snap.X, snap.Y, snap.Room)))
 	attachCommonEntityFields(vm, snap.Room, t, snap.Name, snap.HitsMax, snap.Hits, snap.User, ownerName, storeTbl, snap.IsStructure(), snap.Type, snap.NextDecayTime, gameTime)
 	vm.bindEntityFields(t, &snap, gameTime, resOwnerName)
 	return t
-}
-
-func lookupVisibleEntity(vm *BotVM, id string, e *engine.Entity) *engine.Entity {
-	if rn, ok := vm.entityRoom[id]; ok {
-		if vm.visibleRooms[rn] {
-			if r := vm.world.Rooms[rn]; r != nil {
-				e = r.Entities[id]
-			}
-		}
-	}
-	if e == nil {
-		for rName, r := range vm.world.Rooms {
-			if !vm.visibleRooms[rName] {
-				continue
-			}
-			if found, ok := r.Entities[id]; ok {
-				e = found
-				if vm.entityRoom != nil {
-					vm.entityRoom[id] = r.Name
-				}
-				break
-			}
-		}
-	}
-	return e
 }
 
 func entityHasStore(e *engine.Entity, typ string) bool {
@@ -2271,22 +2250,23 @@ func (vm *BotVM) ownedEntitiesLocked(world *engine.World, visibleRooms []string)
 	for _, rName := range visibleRooms {
 		r := world.Rooms[rName]
 		ids := make([]string, 0, len(r.Entities))
-		for id := range r.Entities {
-			ids = append(ids, id)
+		for id, e := range r.Entities {
+			vm.entityRoom[id] = rName
+			if e.User == vm.UserID {
+				ids = append(ids, id)
+			}
 		}
 		sort.Strings(ids)
 		for _, id := range ids {
 			e := r.Entities[id]
-			if e.User == vm.UserID {
-				ownedEntities = append(ownedEntities, entitySnap{
-					id:       e.ID,
-					roomName: rName,
-					typ:      e.Type,
-					name:     e.Name,
-					user:     e.User,
-					isStruct: e.IsStructure(),
-				})
-			}
+			ownedEntities = append(ownedEntities, entitySnap{
+				id:       e.ID,
+				roomName: rName,
+				typ:      e.Type,
+				name:     e.Name,
+				user:     e.User,
+				isStruct: e.IsStructure(),
+			})
 		}
 	}
 	return ownedEntities
@@ -2445,9 +2425,9 @@ func (vm *BotVM) bindCreep(t *rt.Table, e *engine.Entity, gameTime int64) {
 		ttl := max(e.AgeTime-gameTime, 0)
 		tblSet(t, "ticksToLive", rt.IntValue(ttl))
 	}
-	bodyTbl := rt.NewTable()
+	bodyTbl := rt.NewTableWithCapacity(len(e.Body), 0)
 	for i, bp := range e.Body {
-		bt := rt.NewTable()
+		bt := rt.NewTableWithCapacity(0, 2)
 		tblSet(bt, "type", rt.StringValue(bp.Type))
 		tblSet(bt, "hits", rt.IntValue(int64(bp.Hits)))
 		if bp.Boost != "" {
