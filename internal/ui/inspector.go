@@ -331,7 +331,7 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 				Style:   th.Text.Body.WithColor(th.Color.Accent),
 			})
 			for _, bs := range summaries {
-				brainWidgets = append(brainWidgets, s.buildBotBrainCard(bs, th))
+				brainWidgets = append(brainWidgets, botBrainCard{summary: bs, activeRoom: s.snap.Room, onRoom: s.switchRoom, th: th})
 			}
 			lines = append(lines, basic.Column{
 				Cross:    layout.CrossStretch,
