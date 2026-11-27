@@ -3,8 +3,8 @@ package engine
 // Step drains these queues together, then resolves each phase in simulation order.
 type pendingRequests struct {
 	moves     []MoveRequest
-	creeps    []queuedCreepAction
-	towers    []queuedTowerAction
+	creeps    []creepAction
+	towers    []towerAction
 	links     []LinkTransferRequest
 	spawns    []authorized[SpawnCreepRequest]
 	safeModes []authorized[ActivateSafeModeRequest]
@@ -61,29 +61,45 @@ type creepContext struct {
 }
 
 type creepAction interface {
+	key() creepActionKey
 	validate(actorContext) int
 	apply(creepContext)
 }
 
-type queuedCreepAction struct {
-	actorID, group string
-	action         creepAction
+// Actions sharing a slot compete for the same creep's turn within a tick.
+type actionSlot uint8
+
+const (
+	slotWork actionSlot = iota
+	slotPickup
+	slotDrop
+	slotTransfer
+	slotWithdraw
+	slotAttack
+	slotRanged
+	slotHeal
+	slotSay
+)
+
+type creepActionKey struct {
+	actorID string
+	slot    actionSlot
 }
 
-func (w *World) queueCreepAction(user, id, group string, action creepAction) int {
-	return w.queueActor(user, id, true, action.validate, func() { w.pending.creeps = append(w.pending.creeps, queuedCreepAction{id, group, action}) })
+func (w *World) queueCreepAction(user string, action creepAction) int {
+	return w.queueActor(user, action.key().actorID, true, action.validate, func() { w.pending.creeps = append(w.pending.creeps, action) })
 }
 
 type towerAction interface {
+	endpoints() towerEndpoints
 	validate(actorContext) int
 	applyTower(*World, *Room, *Entity, *Entity, *combatDeltas)
 }
 
-type queuedTowerAction struct {
+type towerEndpoints struct {
 	actorID, targetID string
-	action            towerAction
 }
 
-func (w *World) queueTower(user, id, targetID string, action towerAction) int {
-	return w.queueActor(user, id, false, action.validate, func() { w.pending.towers = append(w.pending.towers, queuedTowerAction{id, targetID, action}) })
+func (w *World) queueTower(user string, action towerAction) int {
+	return w.queueActor(user, action.endpoints().actorID, false, action.validate, func() { w.pending.towers = append(w.pending.towers, action) })
 }

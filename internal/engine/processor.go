@@ -69,16 +69,12 @@ func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeReques
 	}
 }
 
-func processCreepActions(w *World, intents []queuedCreepAction, deltas *combatDeltas) {
+func processCreepActions(w *World, intents []creepAction, deltas *combatDeltas) {
 	// Keep one intent per (actorID, conflictGroup) — last intent wins.
-	type key struct {
-		actor string
-		group string
-	}
-	dedup := make(map[key]queuedCreepAction, len(intents))
-	order := make([]key, 0, len(intents))
+	dedup := make(map[creepActionKey]creepAction, len(intents))
+	order := make([]creepActionKey, 0, len(intents))
 	for _, in := range intents {
-		k := key{actor: in.actorID, group: in.group}
+		k := in.key()
 		if _, exists := dedup[k]; !exists {
 			order = append(order, k)
 		}
@@ -87,7 +83,7 @@ func processCreepActions(w *World, intents []queuedCreepAction, deltas *combatDe
 
 	for _, k := range order {
 		in := dedup[k]
-		actor := w.getEntityLocked(in.actorID)
+		actor := w.getEntityLocked(k.actorID)
 		if actor == nil || actor.Type != TypeCreep || actor.Spawning || actor.Hits <= 0 {
 			continue
 		}
@@ -96,7 +92,7 @@ func processCreepActions(w *World, intents []queuedCreepAction, deltas *combatDe
 			continue
 		}
 
-		in.action.apply(creepContext{w, room, actor, deltas})
+		in.apply(creepContext{w, room, actor, deltas})
 	}
 }
 

@@ -30,7 +30,11 @@ func (r MoveRequest) validate(v actorContext) int {
 type HarvestRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueHarvest(user string, r HarvestRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r HarvestRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r HarvestRequest) validate(v actorContext) int {
@@ -61,7 +65,11 @@ func (r HarvestRequest) apply(a creepContext) {
 type PickupRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueuePickup(user string, r PickupRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "pickup", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r PickupRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotPickup}
 }
 
 func (r PickupRequest) validate(v actorContext) int {
@@ -100,7 +108,11 @@ type DropRequest struct {
 }
 
 func (w *World) QueueDrop(user string, r DropRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "drop", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r DropRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotDrop}
 }
 
 func (r DropRequest) validate(v actorContext) int {
@@ -137,7 +149,11 @@ type TransferRequest struct {
 }
 
 func (w *World) QueueTransfer(user string, r TransferRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "transfer", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r TransferRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotTransfer}
 }
 
 func (r TransferRequest) validate(v actorContext) int {
@@ -199,7 +215,11 @@ type WithdrawRequest struct {
 }
 
 func (w *World) QueueWithdraw(user string, r WithdrawRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "withdraw", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r WithdrawRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWithdraw}
 }
 
 func (r WithdrawRequest) validate(v actorContext) int {
@@ -254,7 +274,11 @@ func (r WithdrawRequest) apply(a creepContext) {
 type BuildRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueBuild(user string, r BuildRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r BuildRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r BuildRequest) validate(v actorContext) int {
@@ -307,7 +331,11 @@ func (r BuildRequest) apply(a creepContext) {
 type RepairRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueRepair(user string, r RepairRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r RepairRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r RepairRequest) validate(v actorContext) int {
@@ -367,7 +395,11 @@ func (r RepairRequest) apply(a creepContext) {
 type UpgradeControllerRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueUpgradeController(user string, r UpgradeControllerRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r UpgradeControllerRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r UpgradeControllerRequest) validate(v actorContext) int {
@@ -427,7 +459,11 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 type ClaimControllerRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueClaimController(user string, r ClaimControllerRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r ClaimControllerRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r ClaimControllerRequest) validate(v actorContext) int {
@@ -486,7 +522,11 @@ func (r ClaimControllerRequest) apply(a creepContext) {
 type ReserveControllerRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueReserveController(user string, r ReserveControllerRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r ReserveControllerRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r ReserveControllerRequest) validate(v actorContext) int {
@@ -538,7 +578,11 @@ func (r ReserveControllerRequest) apply(a creepContext) {
 type AttackControllerRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueAttackController(user string, r AttackControllerRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r AttackControllerRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r AttackControllerRequest) validate(v actorContext) int {
@@ -593,7 +637,11 @@ func (r AttackControllerRequest) apply(a creepContext) {
 type AttackRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueAttack(user string, r AttackRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "attack", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r AttackRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotAttack}
 }
 
 func (r AttackRequest) validate(v actorContext) int {
@@ -629,7 +677,11 @@ func (r AttackRequest) apply(a creepContext) {
 type RangedAttackRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueRangedAttack(user string, r RangedAttackRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "ranged", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r RangedAttackRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotRanged}
 }
 
 func (r RangedAttackRequest) validate(v actorContext) int {
@@ -665,7 +717,11 @@ func (r RangedAttackRequest) apply(a creepContext) {
 type RangedMassAttackRequest struct{ ActorID string }
 
 func (w *World) QueueRangedMassAttack(user string, r RangedMassAttackRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "ranged", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r RangedMassAttackRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotRanged}
 }
 
 func (r RangedMassAttackRequest) validate(v actorContext) int {
@@ -703,7 +759,11 @@ func (r RangedMassAttackRequest) apply(a creepContext) {
 type HealRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueHeal(user string, r HealRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "heal", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r HealRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotHeal}
 }
 
 func (r HealRequest) validate(v actorContext) int {
@@ -737,7 +797,11 @@ func (r HealRequest) apply(a creepContext) {
 type RangedHealRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueRangedHeal(user string, r RangedHealRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "heal", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r RangedHealRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotHeal}
 }
 
 func (r RangedHealRequest) validate(v actorContext) int {
@@ -771,7 +835,11 @@ func (r RangedHealRequest) apply(a creepContext) {
 type DismantleRequest struct{ ActorID, TargetID string }
 
 func (w *World) QueueDismantle(user string, r DismantleRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "work", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r DismantleRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotWork}
 }
 
 func (r DismantleRequest) validate(v actorContext) int {
@@ -823,7 +891,11 @@ func (r DismantleRequest) apply(a creepContext) {
 type SayRequest struct{ ActorID, Message string }
 
 func (w *World) QueueSay(user string, r SayRequest) int {
-	return w.queueCreepAction(user, r.ActorID, "say", r)
+	return w.queueCreepAction(user, r)
+}
+
+func (r SayRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, slotSay}
 }
 
 func (r SayRequest) validate(v actorContext) int {

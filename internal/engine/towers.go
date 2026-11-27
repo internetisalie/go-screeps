@@ -23,15 +23,16 @@ func towerEffectPower(basePower, dist int) int {
 	return int(float64(basePower) * (1.0 - TowerFalloff*ratio))
 }
 
-func processTowers(w *World, intents []queuedTowerAction, deltas *combatDeltas) {
+func processTowers(w *World, intents []towerAction, deltas *combatDeltas) {
 	// One action per tower per tick (last wins).
-	byTower := make(map[string]queuedTowerAction, len(intents))
+	byTower := make(map[string]towerAction, len(intents))
 	order := make([]string, 0, len(intents))
 	for _, in := range intents {
-		if _, exists := byTower[in.actorID]; !exists {
-			order = append(order, in.actorID)
+		id := in.endpoints().actorID
+		if _, exists := byTower[id]; !exists {
+			order = append(order, id)
 		}
-		byTower[in.actorID] = in
+		byTower[id] = in
 	}
 
 	for _, tid := range order {
@@ -47,11 +48,11 @@ func processTowers(w *World, intents []queuedTowerAction, deltas *combatDeltas) 
 		if room == nil {
 			continue
 		}
-		target := room.Entities[in.targetID]
+		target := room.Entities[in.endpoints().targetID]
 		if target == nil {
 			continue
 		}
 
-		in.action.applyTower(w, room, tower, target, deltas)
+		in.applyTower(w, room, tower, target, deltas)
 	}
 }
