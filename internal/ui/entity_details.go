@@ -9,13 +9,15 @@ import (
 
 // entityDetails interprets one snapshot for both the hover and selected cards.
 type entityDetails struct {
-	obj        screeps.RoomObject
-	tick       int64
-	creep      *creepDetails
-	action     string
-	store      *storeDetails
-	controller *controllerDetails
-	spawning   *spawnDetails
+	obj                         screeps.RoomObject
+	energyCapacity              int
+	regen, mineralAmount, decay *int
+	mineralType                 *string
+	creep                       *creepDetails
+	action                      string
+	store                       *storeDetails
+	controller                  *controllerDetails
+	spawning                    *spawnDetails
 }
 type creepDetails struct {
 	fatigue, ttl, carryParts int
@@ -31,13 +33,31 @@ type storeDetails struct {
 }
 
 func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
-	d := entityDetails{obj: obj, tick: tick, action: formatActionLog(obj), creep: describeCreep(obj, tick)}
+	d := entityDetails{obj: obj, action: formatActionLog(obj), creep: describeCreep(obj, tick)}
+	remaining := func(key string) *int {
+		if end, ok := intField(obj.Raw, key); ok && tick > 0 {
+			n := max(0, end-int(tick))
+			return &n
+		}
+		return nil
+	}
+	d.decay = remaining("nextDecayTime")
 	carry := 0
 	if d.creep != nil {
 		carry = d.creep.carryParts
 	}
 	d.store = describeStore(obj, carry)
 	switch obj.Type {
+	case "source":
+		d.energyCapacity, _ = intField(obj.Raw, "energyCapacity")
+		d.regen = remaining("nextRegenerationTime")
+	case "mineral":
+		if n, ok := intField(obj.Raw, "mineralAmount"); ok {
+			d.mineralAmount = &n
+		}
+		if name, ok := obj.Raw["mineralType"].(string); ok {
+			d.mineralType = &name
+		}
 	case "controller":
 		d.controller = describeController(obj, tick)
 	case "spawn":

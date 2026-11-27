@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 
 	"go-screeps/internal/screeps"
 
@@ -12,8 +11,6 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
 // entityCard composes live readouts with optional controls supplied by its host.
@@ -27,205 +24,22 @@ type entityCard struct {
 
 func (c entityCard) Build(core.BuildContext) core.Widget {
 	d := c.details
-	obj, gameTime, users, trailing, th := d.obj, d.tick, c.users, c.trailing, c.th
-	// 1. Static Identity & Specs
-	headerIcon := entityIconBadge(obj, 26, 16)
-	if headerIcon == nil {
-		headerIcon = basic.Container{
-			Color:   objectBadgeColor(obj.Type),
-			Padding: geom.Symmetric(6, 2),
-			Radius:  th.Radius.Control,
-			Child: basic.Text{
-				Content: strings.ToUpper(obj.Type),
-				Style:   th.Text.Caption.WithColor(geom.Hex(0x0f1216)),
-			},
-		}
-	}
-	headerRowChildren := []core.Widget{
-		headerIcon,
-		basic.Expanded{
-			Child: basic.Column{
-				Size:    layout.MainMin,
-				Cross:   layout.CrossStart,
-				Spacing: 1,
-				Children: []core.Widget{
-					basic.Text{
-						Content: func() string {
-							if obj.Name != "" {
-								return obj.Name
-							}
-							return obj.ID
-						}(),
-						Style: th.Text.Body.WithWeight(600).WithColor(th.Color.Ink),
-					},
-					basic.Text{
-						Content: obj.Type,
-						Style:   th.Text.Caption.WithSize(10).WithColor(th.Color.Ink2),
-					},
-				},
-			},
-		},
-	}
-	if obj.User != "" {
-		owner := obj.User
-		if u, ok := users[obj.User]; ok {
-			owner = u
-		}
-		headerRowChildren = append(headerRowChildren, basic.Container{
-			Color:   geom.Hex(0x111c2b),
-			Padding: geom.Symmetric(7, 3),
-			Radius:  5,
-			Border:  paint.Stroke{Width: 1, Color: geom.Hex(0x2a3f5c)},
-			Child: basic.Text{
-				Content: owner,
-				Style:   th.Text.Caption.WithSize(10.5).WithColor(geom.Hex(0xe2e8f0)),
-			},
-		})
-	}
-	if trailing != nil {
-		headerRowChildren = append(headerRowChildren, trailing)
-	}
-	staticRows := []core.Widget{
-		basic.Row{
-			Cross:    layout.CrossCenter,
-			Spacing:  6,
-			Children: headerRowChildren,
-		},
-	}
+	obj, th := d.obj, c.th
+	staticRows := []core.Widget{entityHeader{obj: obj, users: c.users, trailing: c.trailing, th: th}.build()}
 	if ctrl := d.controller; ctrl != nil {
 		staticRows = append(staticRows, basic.Text{
 			Content: fmt.Sprintf("Level: RCL %d", ctrl.level),
 			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
 		})
 	}
-	if obj.Type == "mineral" {
-		if mt, ok := obj.Raw["mineralType"].(string); ok {
-			staticRows = append(staticRows, basic.Text{
-				Content: "Type: " + mt,
-				Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-			})
-		}
+	if mt := d.mineralType; mt != nil {
+		staticRows = append(staticRows, basic.Text{
+			Content: "Type: " + *mt,
+			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+		})
 	}
 
-	// 2. Dynamic Live Telemetry (uniform metric bars)
-	var dynRows []core.Widget
-
-	isCreep := d.creep != nil
-	if isCreep && obj.HitsMax > 0 {
-		dynRows = append(dynRows, compact.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
-	} else if obj.HitsMax > 0 {
-		dynRows = append(dynRows, stacked.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
-	}
-
-	switch obj.Type {
-	case "controller":
-		ctrl := d.controller
-		if p, pt := ctrl.progress, ctrl.progressTotal; pt > 0 {
-			dynRows = append(dynRows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", p, pt), p, pt, geom.Hex(0x26a69a), th))
-		}
-		if ctrl.downgrade != nil {
-			rem := *ctrl.downgrade
-			dynRows = append(dynRows, stacked.gauge("Downgrade", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x78909c), th))
-		}
-		if rem := ctrl.safeMode; rem > 0 {
-			dynRows = append(dynRows, stacked.gauge("Safe Mode", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x66bb6a), th))
-		} else if ctrl.safeModeAvailable != nil {
-			dynRows = append(dynRows, basic.Text{
-				Content: fmt.Sprintf("Safe Mode Available: %d", *ctrl.safeModeAvailable),
-				Style:   th.Text.Caption.WithColor(th.Color.Ink2),
-			})
-		}
-		if rem := ctrl.reserved; rem > 0 {
-			resOwner := ctrl.reservationUser
-			if u := users[resOwner]; u != "" {
-				resOwner = u
-			}
-			dynRows = append(dynRows, stacked.gauge(fmt.Sprintf("Reserved (%s)", resOwner), fmt.Sprintf("%d ticks", rem), rem, 5000, geom.Hex(0x26c6da), th))
-		}
-		if ctrl.upgradeBlocked > 0 {
-			dynRows = append(dynRows, basic.Text{
-				Content: fmt.Sprintf("Upgrade Blocked: %d ticks", ctrl.upgradeBlocked),
-				Style:   th.Text.Caption.WithColor(geom.Hex(0xff5252)),
-			})
-		}
-	case "source":
-		cap, _ := intField(obj.Raw, "energyCapacity")
-		if cap > 0 {
-			dynRows = append(dynRows, stacked.gauge("Energy", fmt.Sprintf("%d / %d", obj.Energy, cap), obj.Energy, cap, geom.Hex(0xffca28), th))
-		}
-		if regenAt, ok := intField(obj.Raw, "nextRegenerationTime"); ok && gameTime > 0 {
-			rem := max(0, regenAt-int(gameTime))
-			dynRows = append(dynRows, stacked.gauge("Regen", fmt.Sprintf("%d ticks", rem), 300-min(300, rem), 300, geom.Hex(0xffa726), th))
-		}
-	case "mineral":
-		if amt, ok := intField(obj.Raw, "mineralAmount"); ok {
-			dynRows = append(dynRows, stacked.gauge("Amount", fmt.Sprintf("%d", amt), amt, 100000, geom.Hex(0x4dd0e1), th))
-		}
-	case "spawn":
-		if sp := d.spawning; sp != nil {
-			dynRows = append(dynRows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), geom.Hex(0x38bdf8), th))
-		}
-	case "creep", "powerCreep":
-		fat := d.creep.fatigue
-		dynRows = append(dynRows, compact.gauge("Fatigue", fmt.Sprint(fat), fat, 50, geom.Hex(0xffa726), th))
-	}
-
-	if st := d.store; st != nil {
-		used, cap, detail := st.used, st.capacity, st.contents
-		value := fmt.Sprint(used)
-		if cap > 0 {
-			value = fmt.Sprintf("%d / %d", used, cap)
-		}
-		if isCreep {
-			dynRows = append(dynRows, compact.gauge("Store", value, used, cap, geom.Hex(0xffe082), th))
-		} else {
-			dynRows = append(dynRows, stacked.gauge("Store", value, used, cap, geom.Hex(0xffe082), th))
-		}
-		dynRows = append(dynRows, overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(colTextMuted).WithMaxLines(1)}})
-	}
-	if isCreep && len(d.creep.body) > 0 {
-		dynRows = append(dynRows, inspectorSection(bodyPartsGraph(d.creep.body, d.creep.ttl, th)))
-	}
-	if isCreep {
-		act := d.action
-		if act == "" {
-			act = "No action logged"
-		}
-		{
-			actVal := strings.TrimPrefix(act, "Action: ")
-			dynRows = append(dynRows, inspectorSection(basic.Row{
-				Size:    layout.MainMin,
-				Cross:   layout.CrossCenter,
-				Spacing: 5,
-				Children: []core.Widget{
-					basic.SizedBox{
-						Width:  14,
-						Height: 14,
-						Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconTarget, color: colCyan}},
-					},
-					basic.Text{
-						Content: "Action:",
-						Style:   th.Text.Caption.WithColor(colTextMuted),
-					},
-					basic.Expanded{
-						Child: basic.Text{
-							Content: actVal,
-							Style:   th.Text.Caption.WithColor(colCyan).WithMaxLines(1),
-						},
-					},
-				},
-			}))
-		}
-		if c.memory != nil {
-			dynRows = append(dynRows, inspectorSection(c.memory))
-		}
-	}
-
-	if decayAt, ok := intField(obj.Raw, "nextDecayTime"); ok && gameTime > 0 {
-		rem := max(0, decayAt-int(gameTime))
-		dynRows = append(dynRows, stacked.gauge("Decay", fmt.Sprintf("%d ticks", rem), rem, 1000, geom.Hex(0x90a4ae), th))
-	}
-
+	dynRows := c.telemetryRows()
 	children := append([]core.Widget{}, staticRows...)
 	if len(dynRows) > 0 {
 		children = append(children, basic.Container{
@@ -431,4 +245,54 @@ func intField(raw map[string]any, key string) (int, bool) {
 	}
 	v, ok := raw[key].(float64)
 	return int(v), ok
+}
+
+// telemetryRows composes the capabilities in their stable display order.
+func (c entityCard) telemetryRows() []core.Widget {
+	d, th := c.details, c.th
+	mode := stacked
+	if d.creep != nil {
+		mode = compact
+	}
+	var rows []core.Widget
+	if obj := d.obj; obj.HitsMax > 0 {
+		rows = append(rows, mode.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
+	}
+	if d.controller != nil {
+		rows = append(rows, controllerSection{ctrl: d.controller, users: c.users, th: th}.rows()...)
+	}
+	rows = append(rows, c.resourceRows()...)
+	if sp := d.spawning; sp != nil {
+		rows = append(rows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), geom.Hex(0x38bdf8), th))
+	}
+	if cr := d.creep; cr != nil {
+		rows = append(rows, compact.gauge("Fatigue", fmt.Sprint(cr.fatigue), cr.fatigue, 50, geom.Hex(0xffa726), th))
+	}
+	if d.store != nil {
+		rows = append(rows, storeSection{store: d.store, mode: mode, th: th}.rows()...)
+	}
+	if d.creep != nil {
+		rows = append(rows, creepActivitySection{creep: d.creep, action: d.action, memory: c.memory, th: th}.rows()...)
+	}
+	if d.decay != nil {
+		rem := *d.decay
+		rows = append(rows, stacked.gauge("Decay", fmt.Sprintf("%d ticks", rem), rem, 1000, geom.Hex(0x90a4ae), th))
+	}
+	return rows
+}
+func (c entityCard) resourceRows() []core.Widget {
+	d, th := c.details, c.th
+	var rows []core.Widget
+	if cap := d.energyCapacity; cap > 0 {
+		rows = append(rows, stacked.gauge("Energy", fmt.Sprintf("%d / %d", d.obj.Energy, cap), d.obj.Energy, cap, geom.Hex(0xffca28), th))
+	}
+	if d.regen != nil {
+		rem := *d.regen
+		rows = append(rows, stacked.gauge("Regen", fmt.Sprintf("%d ticks", rem), 300-min(300, rem), 300, geom.Hex(0xffa726), th))
+	}
+	if d.mineralAmount != nil {
+		amt := *d.mineralAmount
+		rows = append(rows, stacked.gauge("Amount", fmt.Sprint(amt), amt, 100000, geom.Hex(0x4dd0e1), th))
+	}
+	return rows
 }
