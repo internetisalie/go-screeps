@@ -73,7 +73,7 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 			Style:   th.Text.Caption.WithColor(geom.Hex(0x66bb6a)),
 		})
 	}
-	if act := formatActionLog(top); act != "" {
+	if act := describeEntity(top, s.snap.GameTime).action; act != "" {
 		rows = append(rows, basic.Text{
 			Content: act,
 			Style:   th.Text.Caption.WithColor(geom.Hex(0x4fc3f7)),
@@ -536,29 +536,12 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 		}
 	}
 
-	var carryParts int
-	var bodyWidget core.Widget
-	if (obj.Type == "creep" || obj.Type == "powerCreep") && obj.Raw != nil {
-		if body, ok := obj.Raw["body"].([]any); ok && len(body) > 0 {
-			for _, item := range body {
-				if m, ok := item.(map[string]any); ok {
-					if t, ok := m["type"].(string); ok && t == "carry" {
-						carryParts++
-					}
-				}
-			}
-			ttl := -1
-			if ageAt, ok := intField(obj.Raw, "ageTime"); ok && gameTime > 0 {
-				ttl = max(0, ageAt-int(gameTime))
-			}
-			bodyWidget = bodyPartsGraph(body, ttl, th)
-		}
-	}
+	d := describeEntity(obj, gameTime)
 
 	// 2. Dynamic Live Telemetry (uniform metric bars)
 	var dynRows []core.Widget
 
-	isCreep := obj.Type == "creep" || obj.Type == "powerCreep"
+	isCreep := d.creep
 	if isCreep && obj.HitsMax > 0 {
 		dynRows = append(dynRows, compact.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
 	} else if obj.HitsMax > 0 {
@@ -624,26 +607,12 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 			dynRows = append(dynRows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", name, done, need), done, max(1, need), geom.Hex(0x38bdf8), th))
 		}
 	case "creep", "powerCreep":
-		fat, _ := intField(obj.Raw, "fatigue")
+		fat := d.fatigue
 		dynRows = append(dynRows, compact.gauge("Fatigue", fmt.Sprint(fat), fat, 50, geom.Hex(0xffa726), th))
 	}
 
-	cap := storeCapacity(obj, carryParts)
-	if cap > 0 || len(obj.Store) > 0 {
-		var used int
-		var contents []string
-		for k := range obj.Store {
-			n, _ := intField(obj.Store, k)
-			used += n
-			if n > 0 {
-				contents = append(contents, fmt.Sprintf("%s: %d", k, n))
-			}
-		}
-		sort.Strings(contents)
-		detail := strings.Join(contents, ", ")
-		if detail == "" {
-			detail = "Empty"
-		}
+	if st := d.store; st != nil {
+		used, cap, detail := st.used, st.capacity, st.contents
 		value := fmt.Sprint(used)
 		if cap > 0 {
 			value = fmt.Sprintf("%d / %d", used, cap)
@@ -655,11 +624,11 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 		}
 		dynRows = append(dynRows, overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(colTextMuted).WithMaxLines(1)}})
 	}
-	if bodyWidget != nil {
-		dynRows = append(dynRows, inspectorSection(bodyWidget))
+	if len(d.body) > 0 {
+		dynRows = append(dynRows, inspectorSection(bodyPartsGraph(d.body, d.ttl, th)))
 	}
 	if isCreep {
-		act := formatActionLog(obj)
+		act := d.action
 		if act == "" {
 			act = "No action logged"
 		}
