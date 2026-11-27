@@ -10,7 +10,7 @@ formatters:
 
 linters:
   default: standard
-  enable: [depguard, misspell, unconvert, whitespace]
+  enable: [depguard, gocyclo, misspell, revive, unconvert, whitespace]
   exclusions:
     rules:
       # The detailed inspector is retained for the dashboard storyboard; the
@@ -21,6 +21,12 @@ linters:
         text: '(buildInspector|selectAndCenter) is unused'
         linters: [unused]
   settings:
+    gocyclo:
+      min-complexity: 15
+    revive:
+      enable-default-rules: false
+      rules:
+        - name: var-naming
     depguard:
       rules:
         simulation:
