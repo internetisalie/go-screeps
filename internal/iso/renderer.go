@@ -285,28 +285,9 @@ func (cam Camera) ScreenToWorldTile(pos geom.Offset, sz geom.Size, center *scree
 	wgx0, wgy0 := unrotateYawF(frx0, fry0, cosY, sinY)
 
 	// Index loaded rooms by (offX/50, offY/50) for O(1) lookup.
-	byGrid := make(map[[2]int]*worldRoom, len(rooms))
+	byGrid := make(roomGridIndex, len(rooms))
 	for _, r := range rooms {
 		byGrid[[2]int{r.offX / GridSize, r.offY / GridSize}] = r
-	}
-	lookupTile := func(wx, wy int) (*worldRoom, int, int, bool) {
-		rx := wx / GridSize
-		if wx < 0 {
-			rx = (wx+1)/GridSize - 1
-		}
-		ry := wy / GridSize
-		if wy < 0 {
-			ry = (wy+1)/GridSize - 1
-		}
-		r, found := byGrid[[2]int{rx, ry}]
-		if !found {
-			return nil, 0, 0, false
-		}
-		lx, ly := wx-r.offX, wy-r.offY
-		if lx < 0 || lx >= GridSize || ly < 0 || ly >= GridSize {
-			return nil, 0, 0, false
-		}
-		return r, lx, ly, true
 	}
 
 	// Test extruded objects & walls near the click ray front-to-back (highest rotated rx+ry first).
@@ -334,28 +315,11 @@ func (cam Camera) ScreenToWorldTile(pos geom.Offset, sz geom.Size, center *scree
 					continue
 				}
 				seen[[2]int{wx, wy}] = true
-				r, lx, ly, found := lookupTile(wx, wy)
+				r, lx, ly, found := byGrid.lookupTile(wx, wy)
 				if !found {
 					continue
 				}
-				var maxH, sc float32
-				if r.hasTerr {
-					t := r.snap.Terrain[ly*GridSize+lx]
-					if t == '1' || t == '3' {
-						maxH = wallHeightFromDepth(wallDepth(r.snap.Terrain, lx, ly), cam.Zoom)
-						sc = 1.0
-					}
-				}
-				for _, obj := range r.snap.Objects {
-					if obj.X == lx && obj.Y == ly && !isSpawningCreep(obj) {
-						if oh, osc := objectBoxMetrics(obj.Type, cam.Zoom); oh > 0 {
-							maxH += oh
-							if osc > sc {
-								sc = osc
-							}
-						}
-					}
-				}
+				maxH, sc := pickExtrusionBounds(r, ly, lx, cam)
 				if maxH > 0 {
 					rx, ry := rotateYawF(float32(wx), float32(wy), cosY, sinY)
 					cands = append(cands, cand{
@@ -382,10 +346,32 @@ func (cam Camera) ScreenToWorldTile(pos geom.Offset, sz geom.Size, center *scree
 	// Fall back to the ground tile directly under the click.
 	wx := int(math.Floor(float64(wgx0) + 0.5))
 	wy := int(math.Floor(float64(wgy0) + 0.5))
-	if r, lx, ly, found := lookupTile(wx, wy); found {
+	if r, lx, ly, found := byGrid.lookupTile(wx, wy); found {
 		return r.snap.Room, lx, ly, true
 	}
 	return "", 0, 0, false
+}
+
+func pickExtrusionBounds(r *worldRoom, ly int, lx int, cam Camera) (float32, float32) {
+	var maxH, sc float32
+	if r.hasTerr {
+		t := r.snap.Terrain[ly*GridSize+lx]
+		if t == '1' || t == '3' {
+			maxH = wallHeightFromDepth(wallDepth(r.snap.Terrain, lx, ly), cam.Zoom)
+			sc = 1.0
+		}
+	}
+	for _, obj := range r.snap.Objects {
+		if obj.X == lx && obj.Y == ly && !isSpawningCreep(obj) {
+			if oh, osc := objectBoxMetrics(obj.Type, cam.Zoom); oh > 0 {
+				maxH += oh
+				if osc > sc {
+					sc = osc
+				}
+			}
+		}
+	}
+	return maxH, sc
 }
 
 // ScreenToTile maps a logical pixel position inside the canvas to a room tile (0..49),
@@ -716,104 +702,176 @@ func drawRoomBorderYaw(cv *paint.Canvas, p *paint.Path, r *worldRoom, originX, o
 	cv.DrawPath(p, paint.Paint{Stroke: &paint.Stroke{Width: width, Color: col}})
 }
 
-// Paint renders the 50x50 isometric terrain (plus any loaded neighbor rooms) and live objects back-to-front.
+type creepDraw struct {
+	obj   screeps.RoomObject
+	room  *worldRoom
+	fx    float32
+	fy    float32
+	gfx   float32
+	gfy   float32
+	depth float32
+}
+
+type roadNode struct {
+	cx, cy float32
+	wx, wy float32
+	deg    int
+}
+
+type roadSeg struct {
+	x1, y1, x2, y2 float32
+}
+
+type drawItem struct {
+	depth   float32
+	tieKey  string
+	isCreep bool
+	r       *worldRoom
+	x, y    int
+	cx, cy  float32
+	creep   creepDraw
+}
+
+type renderFrame struct {
+	p                                                                              *Painter
+	cv                                                                             *paint.Canvas
+	sz                                                                             geom.Size
+	cam                                                                            *Camera
+	snap                                                                           *screeps.RoomSnapshot
+	halfW, halfH, originX, originY, cosY, sinY, extMargin, objCos, objSin, animSec float32
+	objYaw, diffMin, diffMax                                                       float64
+	animDur                                                                        time.Duration
+	rooms, visRooms                                                                []*worldRoom
+	roomByOffset                                                                   map[[2]int]*worldRoom
+	multiRoom                                                                      bool
+	globalMinSum, globalMaxSum, sumStart, sumEnd                                   int
+	allCreeps                                                                      []creepDraw
+	path                                                                           paint.Path
+	roadNodes                                                                      []roadNode
+	roadSegs                                                                       []roadSeg
+	items                                                                          []drawItem
+}
+
 func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
-	if p.Cam != nil && sz.W > 0 && sz.H > 0 {
-		if !p.Cam.Fitted {
-			p.Cam.FitToSize(sz)
-		} else if p.LastSize.W > 0 && p.LastSize.H > 0 && (sz.W != p.LastSize.W || sz.H != p.LastSize.H) {
-			oldFit := fitZoomFor(p.LastSize)
-			newFit := fitZoomFor(sz)
+	f := renderFrame{p: p, cv: cv, sz: sz}
+	f.draw()
+}
+
+func (f *renderFrame) draw() {
+	f.fitCamera()
+	f.p.LastSize = f.sz
+	f.cv.Save()
+	f.cv.ClipRect(geom.Rect{W: f.sz.W, H: f.sz.H})
+
+	// Background
+	f.cv.DrawRect(geom.Rect{W: f.sz.W, H: f.sz.H}, paint.Paint{Color: geom.Hex(0x0f1216)})
+
+	f.snap = f.p.Snap
+	f.cam = f.p.Cam
+	if f.snap == nil || f.cam == nil {
+		f.cv.Restore()
+		return
+	}
+
+	f.halfW = (BaseW / 2) * f.cam.Zoom
+	f.halfH = (BaseH / 2) * f.cam.Zoom
+	f.originX = f.sz.W/2 + f.cam.PanX
+	f.originY = f.sz.H/2 + f.cam.PanY
+
+	f.rooms = buildWorldRooms(f.snap, f.p.Neighbors, f.cam.Rot)
+	if len(f.rooms) == 0 {
+		f.cv.Restore()
+		return
+	}
+	f.multiRoom = len(f.rooms) > 1
+
+	f.pruneFacing()
+	f.prepareRooms()
+	f.indexObjects()
+	f.clipBounds()
+	f.prepareAnimation()
+	f.drawGround()
+	f.drawGrid()
+	f.drawTowerZones()
+	f.drawHover()
+	f.drawSelection()
+	f.collectRoads()
+	f.drawRoads()
+	f.collectStructures()
+	f.collectCreeps()
+	f.drawItems()
+	f.drawBorders()
+	f.drawBeams()
+	f.drawVisuals()
+	f.cv.Restore()
+}
+
+func (f *renderFrame) fitCamera() {
+	if f.p.Cam != nil && f.sz.W > 0 && f.sz.H > 0 {
+		if !f.p.Cam.Fitted {
+			f.p.Cam.FitToSize(f.sz)
+		} else if f.p.LastSize.W > 0 && f.p.LastSize.H > 0 && (f.sz.W != f.p.LastSize.W || f.sz.H != f.p.LastSize.H) {
+			oldFit := fitZoomFor(f.p.LastSize)
+			newFit := fitZoomFor(f.sz)
 			if oldFit > 0 {
 				ratio := newFit / oldFit
-				p.Cam.Zoom = geom.Clamp32(p.Cam.Zoom*ratio, 0.15, 4.0)
-				p.Cam.PanX *= ratio
-				p.Cam.PanY *= ratio
+				f.p.Cam.Zoom = geom.Clamp32(f.p.Cam.Zoom*ratio, 0.15, 4.0)
+				f.p.Cam.PanX *= ratio
+				f.p.Cam.PanY *= ratio
 			}
 		}
 	}
-	p.LastSize = sz
-	cv.Save()
-	cv.ClipRect(geom.Rect{W: sz.W, H: sz.H})
+}
 
-	// Background
-	cv.DrawRect(geom.Rect{W: sz.W, H: sz.H}, paint.Paint{Color: geom.Hex(0x0f1216)})
-
-	snap := p.Snap
-	cam := p.Cam
-	if snap == nil || cam == nil {
-		cv.Restore()
-		return
-	}
-
-	halfW := (BaseW / 2) * cam.Zoom
-	halfH := (BaseH / 2) * cam.Zoom
-	originX := sz.W/2 + cam.PanX
-	originY := sz.H/2 + cam.PanY
-
-	rooms := buildWorldRooms(snap, p.Neighbors, cam.Rot)
-	if len(rooms) == 0 {
-		cv.Restore()
-		return
-	}
-	multiRoom := len(rooms) > 1
-
+func (f *renderFrame) pruneFacing() {
 	// Prune dead creep/tower IDs from facing & movement history maps so they don't grow unbounded.
-	if len(p.creepFacing) > 0 || len(p.creepLastPos) > 0 {
-		liveUnits := make(map[string]struct{}, len(p.creepFacing))
-		for _, r := range rooms {
+	if len(f.p.creepFacing) > 0 || len(f.p.creepLastPos) > 0 {
+		liveUnits := make(map[string]struct{}, len(f.p.creepFacing))
+		for _, r := range f.rooms {
 			for _, obj := range r.snap.Objects {
 				if obj.Type == "creep" || obj.Type == "powerCreep" || obj.Type == "tower" {
 					liveUnits[obj.ID] = struct{}{}
 				}
 			}
 		}
-		for id := range p.creepFacing {
+		for id := range f.p.creepFacing {
 			if _, ok := liveUnits[id]; !ok {
-				delete(p.creepFacing, id)
+				delete(f.p.creepFacing, id)
 			}
 		}
-		for id := range p.creepLastPos {
+		for id := range f.p.creepLastPos {
 			if _, ok := liveUnits[id]; !ok {
-				delete(p.creepLastPos, id)
+				delete(f.p.creepLastPos, id)
 			}
 		}
 	}
+}
 
-	cosY, sinY := cam.YawCosSin()
+func (f *renderFrame) prepareRooms() {
+	f.cosY, f.sinY = f.cam.YawCosSin()
 
 	// Filter to rooms overlapping the viewport (with generous margin for tall extrusions).
-	extMargin := 40*cam.Zoom + halfH*4
-	visRooms := make([]*worldRoom, 0, len(rooms))
-	roomByOffset := make(map[[2]int]*worldRoom, len(rooms))
-	globalMinSum := math.MaxInt
-	globalMaxSum := math.MinInt
-	for _, r := range rooms {
-		roomByOffset[[2]int{r.offX, r.offY}] = r
-		if roomVisibleYaw(r, originX, originY, halfW, halfH, extMargin, cosY, sinY, sz) {
-			visRooms = append(visRooms, r)
-			if r.minSum < globalMinSum {
-				globalMinSum = r.minSum
+	f.extMargin = 40*f.cam.Zoom + f.halfH*4
+	f.visRooms = make([]*worldRoom, 0, len(f.rooms))
+	f.roomByOffset = make(map[[2]int]*worldRoom, len(f.rooms))
+	f.globalMinSum = math.MaxInt
+	f.globalMaxSum = math.MinInt
+	for _, r := range f.rooms {
+		f.roomByOffset[[2]int{r.offX, r.offY}] = r
+		if roomVisibleYaw(r, f.originX, f.originY, f.halfW, f.halfH, f.extMargin, f.cosY, f.sinY, f.sz) {
+			f.visRooms = append(f.visRooms, r)
+			if r.minSum < f.globalMinSum {
+				f.globalMinSum = r.minSum
 			}
-			if r.maxSum > globalMaxSum {
-				globalMaxSum = r.maxSum
+			if r.maxSum > f.globalMaxSum {
+				f.globalMaxSum = r.maxSum
 			}
 		}
 	}
+}
 
-	// Index static objects by tile coordinate per room and creeps by continuous depth (frx + fry).
-	type creepDraw struct {
-		obj   screeps.RoomObject
-		room  *worldRoom
-		fx    float32
-		fy    float32
-		gfx   float32
-		gfy   float32
-		depth float32
-	}
-	var allCreeps []creepDraw
-
-	for _, r := range visRooms {
+func (f *renderFrame) indexObjects() {
+	for _, r := range f.visRooms {
 		r.byTile = make(map[int][]screeps.RoomObject, len(r.snap.Objects))
 		for _, obj := range r.snap.Objects {
 			if isSpawningCreep(obj) {
@@ -823,24 +881,7 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 				r.hasRoad[obj.Y*GridSize+obj.X] = true
 			}
 			if obj.Type == "creep" || obj.Type == "powerCreep" {
-				fx, fy := float32(obj.X), float32(obj.Y)
-				if p.CreepPos != nil {
-					if pos, ok := p.CreepPos[obj.ID]; ok {
-						fx, fy = pos[0], pos[1]
-					}
-				}
-				gfx := float32(r.offX) + fx
-				gfy := float32(r.offY) + fy
-				frx, fry := rotateYawF(gfx, gfy, cosY, sinY)
-				allCreeps = append(allCreeps, creepDraw{
-					obj:   obj,
-					room:  r,
-					fx:    fx,
-					fy:    fy,
-					gfx:   gfx,
-					gfy:   gfy,
-					depth: frx + fry,
-				})
+				indexInterpolatedCreep(obj, f, r)
 				continue
 			}
 			if obj.X >= 0 && obj.X < GridSize && obj.Y >= 0 && obj.Y < GridSize {
@@ -848,342 +889,367 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 				r.byTile[key] = append(r.byTile[key], obj)
 			}
 		}
-		for k, list := range r.byTile {
-			if len(list) > 1 {
-				sort.Slice(list, func(i, j int) bool {
-					return layerOrder(list[i].Type) < layerOrder(list[j].Type)
-				})
-				r.byTile[k] = list
-			}
+
+		sortTileLayers(r)
+	}
+}
+
+func indexInterpolatedCreep(obj screeps.RoomObject, f *renderFrame, r *worldRoom) {
+	fx, fy := float32(obj.X), float32(obj.Y)
+	if f.p.CreepPos != nil {
+		if pos, ok := f.p.CreepPos[obj.ID]; ok {
+			fx, fy = pos[0], pos[1]
 		}
 	}
+	gfx := float32(r.offX) + fx
+	gfy := float32(r.offY) + fy
+	frx, fry := rotateYawF(gfx, gfy, f.cosY, f.sinY)
+	f.allCreeps = append(f.allCreeps, creepDraw{
+		obj:   obj,
+		room:  r,
+		fx:    fx,
+		fy:    fy,
+		gfx:   gfx,
+		gfy:   gfy,
+		depth: frx + fry,
+	})
+}
 
-	// Reusable path to avoid per-tile allocations.
-	var path paint.Path
+func sortTileLayers(r *worldRoom) {
+	for k, list := range r.byTile {
+		if len(list) > 1 {
+			sort.Slice(list, func(i, j int) bool {
+				return layerOrder(list[i].Type) < layerOrder(list[j].Type)
+			})
+			r.byTile[k] = list
+		}
+	}
+}
 
-	// Compute viewport-clipped sum and horizontal diff bounds so zoomed-in rendering is O(visible tiles).
-	var sumStart, sumEnd int
-	var diffMin, diffMax float64
-	if len(visRooms) > 0 && halfH > 0 && halfW > 0 {
-		visMinSum := int(math.Floor(float64((-40-halfH*4-originY)/halfH))) - 1
-		visMaxSum := int(math.Ceil(float64((sz.H+40+extMargin-originY)/halfH))) + 1
-		sumStart = max(globalMinSum, visMinSum)
-		sumEnd = min(globalMaxSum, visMaxSum)
-		diffMin = float64((-20 - halfW - originX) / halfW)
-		diffMax = float64((sz.W + 20 + halfW - originX) / halfW)
+func (f *renderFrame) clipBounds() {
+	if len(f.visRooms) > 0 && f.halfH > 0 && f.halfW > 0 {
+		visMinSum := int(math.Floor(float64((-40-f.halfH*4-f.originY)/f.halfH))) - 1
+		visMaxSum := int(math.Ceil(float64((f.sz.H+40+f.extMargin-f.originY)/f.halfH))) + 1
+		f.sumStart = max(f.globalMinSum, visMinSum)
+		f.sumEnd = min(f.globalMaxSum, visMaxSum)
+		f.diffMin = float64((-20 - f.halfW - f.originX) / f.halfW)
+		f.diffMax = float64((f.sz.W + 20 + f.halfW - f.originX) / f.halfW)
 	} else {
-		sumStart = 1
-		sumEnd = 0
+		f.sumStart = 1
+		f.sumEnd = 0
 	}
+}
 
-	drawWallAt := func(dst *paint.Canvas, r *worldRoom, rx, ry, x, y int, cx, cy float32) {
-		d := wallDepth(r.snap.Terrain, x, y)
-		wh := wallHeightFromDepth(d, cam.Zoom)
-		topCol := geom.Hex(0x3a404d)
-		if d == 2 {
-			topCol = geom.Hex(0x434a59)
-		} else if d >= 3 {
-			topCol = geom.Hex(0x4d5566)
-		}
-		leftCol := geom.Hex(0x2b303a)
-		rightCol := geom.Hex(0x21252d)
-		if !r.isCenter {
-			topCol = darken(topCol, 0.80)
-			leftCol = darken(leftCol, 0.80)
-			rightCol = darken(rightCol, 0.80)
-		}
-		// Hidden-face culling: skip left/right faces when occluded by an adjacent foreground wall of >= height.
-		drawLeft := true
-		if lx, ly := unrotateCoord(rx, ry+1, cam.Rot); lx >= r.offX && lx < r.offX+GridSize && ly >= r.offY && ly < r.offY+GridSize {
-			if wallDepth(r.snap.Terrain, lx-r.offX, ly-r.offY) >= d {
-				drawLeft = false
-			}
-		}
-		drawRight := true
-		if rx2, ry2 := unrotateCoord(rx+1, ry, cam.Rot); rx2 >= r.offX && rx2 < r.offX+GridSize && ry2 >= r.offY && ry2 < r.offY+GridSize {
-			if wallDepth(r.snap.Terrain, rx2-r.offX, ry2-r.offY) >= d {
-				drawRight = false
-			}
-		}
-		drawIsoBoxCulled(dst, &path, cx, cy, halfW, halfH, wh, topCol, leftCol, rightCol, drawLeft, drawRight)
+func (f *renderFrame) drawWallAt(dst *paint.Canvas, r *worldRoom, rx, ry, x, y int, cx, cy float32) {
+	d := wallDepth(r.snap.Terrain, x, y)
+	wh := wallHeightFromDepth(d, f.cam.Zoom)
+	topCol := geom.Hex(0x3a404d)
+	if d == 2 {
+		topCol = geom.Hex(0x434a59)
+	} else if d >= 3 {
+		topCol = geom.Hex(0x4d5566)
 	}
-
-	renderStaticTerrainAndWalls := func(dst *paint.Canvas, cached bool) {
-		var swampPath paint.Path
-		var gridPath paint.Path
-		for _, r := range visRooms {
-			// 1) Single filled quad for the entire 50x50 room floor (replaces 2,500 individual plain diamonds).
-			minX := float32(r.rMinX) - 0.5
-			maxX := float32(r.rMaxX) + 0.5
-			minY := float32(r.rMinY) - 0.5
-			maxY := float32(r.rMaxY) + 0.5
-			isoCorner := func(frx, fry float32) (float32, float32) {
-				return originX + (frx-fry)*halfW, originY + (frx+fry)*halfH
-			}
-			x0, y0 := isoCorner(minX, minY)
-			x1, y1 := isoCorner(maxX, minY)
-			x2, y2 := isoCorner(maxX, maxY)
-			x3, y3 := isoCorner(minX, maxY)
-			baseFill := geom.Hex(0x1b1f26)
-			if cached {
-				baseFill = geom.Hex(0x1a1e25)
-			}
-			if !r.isCenter {
-				baseFill = darken(baseFill, 0.78)
-			}
-			path.Reset()
-			path.MoveTo(x0, y0)
-			path.LineTo(x1, y1)
-			path.LineTo(x2, y2)
-			path.LineTo(x3, y3)
-			path.Close()
-			dst.DrawPath(&path, paint.Paint{Color: baseFill})
-
-			// 2) Batched swamp tiles (1 DrawPath per room).
-			if r.hasTerr {
-				swampPath.Reset()
-				hasSwamp := false
-				for y := 0; y < GridSize; y++ {
-					rowOff := y * GridSize
-					for x := 0; x < GridSize; x++ {
-						t := r.snap.Terrain[rowOff+x]
-						if t != '2' && t != '3' {
-							continue
-						}
-						rx, ry := rotateCoord(r.offX+x, r.offY+y, cam.Rot)
-						cx := originX + float32(rx-ry)*halfW
-						cy := originY + float32(rx+ry)*halfH
-						if cx+halfW < -20 || cx-halfW > sz.W+20 || cy+halfH < -40 || cy-halfH > sz.H+40 {
-							continue
-						}
-						swampPath.MoveTo(cx, cy-halfH)
-						swampPath.LineTo(cx+halfW, cy)
-						swampPath.LineTo(cx, cy+halfH)
-						swampPath.LineTo(cx-halfW, cy)
-						swampPath.Close()
-						hasSwamp = true
-					}
-				}
-				if hasSwamp {
-					swampCol := geom.Hex(0x1c3125)
-					if !r.isCenter {
-						swampCol = darken(swampCol, 0.78)
-					}
-					dst.DrawPath(&swampPath, paint.Paint{Color: swampCol})
-				}
-			}
-
-			// 3) Batched subtle grid lines (1 DrawPath per room, only when zoomed in enough to see tiles).
-			if halfW >= 5.0 {
-				gridPath.Reset()
-				for i := 1; i < GridSize; i++ {
-					fi := float32(r.rMinX+i) - 0.5
-					gx0, gy0 := isoCorner(fi, minY)
-					gx1, gy1 := isoCorner(fi, maxY)
-					gridPath.MoveTo(gx0, gy0)
-					gridPath.LineTo(gx1, gy1)
-
-					fj := float32(r.rMinY+i) - 0.5
-					hx0, hy0 := isoCorner(minX, fj)
-					hx1, hy1 := isoCorner(maxX, fj)
-					gridPath.MoveTo(hx0, hy0)
-					gridPath.LineTo(hx1, hy1)
-				}
-				gridCol := hexAlpha(0x0b0e13, 0.35)
-				if !r.isCenter {
-					gridCol = hexAlpha(0x0b0e13, 0.22)
-				}
-				dst.DrawPath(&gridPath, paint.Paint{Stroke: &paint.Stroke{Width: 0.75, Color: gridCol}})
-			}
+	leftCol := geom.Hex(0x2b303a)
+	rightCol := geom.Hex(0x21252d)
+	if !r.isCenter {
+		topCol = darken(topCol, 0.80)
+		leftCol = darken(leftCol, 0.80)
+		rightCol = darken(rightCol, 0.80)
+	}
+	// Hidden-face culling: skip left/right faces when occluded by an adjacent foreground wall of >= height.
+	drawLeft := true
+	if lx, ly := unrotateCoord(rx, ry+1, f.cam.Rot); lx >= r.offX && lx < r.offX+GridSize && ly >= r.offY && ly < r.offY+GridSize {
+		if wallDepth(r.snap.Terrain, lx-r.offX, ly-r.offY) >= d {
+			drawLeft = false
 		}
+	}
+	drawRight := true
+	if rx2, ry2 := unrotateCoord(rx+1, ry, f.cam.Rot); rx2 >= r.offX && rx2 < r.offX+GridSize && ry2 >= r.offY && ry2 < r.offY+GridSize {
+		if wallDepth(r.snap.Terrain, rx2-r.offX, ry2-r.offY) >= d {
+			drawRight = false
+		}
+	}
+	drawIsoBoxCulled(dst, &f.path, cx, cy, f.halfW, f.halfH, wh, topCol, leftCol, rightCol, drawLeft, drawRight)
+}
 
-		// 4) Static terrain walls baked into the cached layer (hidden-face culled).
-		// When zoomed out (halfW < 10), batch all wall faces per room into 5 DrawPath calls
-		// (left, right, depth-1/2/3 tops) instead of thousands of individual DrawPath calls.
-		if halfW < 10 {
-			for _, r := range visRooms {
-				if !r.hasTerr {
+func (f *renderFrame) renderStaticTerrainAndWalls(dst *paint.Canvas, cached bool) {
+	for _, r := range f.visRooms {
+		f.drawRoomBase(dst, r, cached)
+		f.drawSwamps(dst, r)
+		f.drawTerrainGrid(dst, r)
+	}
+	if f.halfW < 10 {
+		f.drawBatchedWalls(dst)
+	} else {
+		f.drawVisibleWalls(dst)
+	}
+}
+
+func (f *renderFrame) drawRoomBase(dst *paint.Canvas, r *worldRoom, cached bool) {
+	// 1) Single filled quad for the entire 50x50 room floor (replaces 2,500 individual plain diamonds).
+	minX := float32(r.rMinX) - 0.5
+	maxX := float32(r.rMaxX) + 0.5
+	minY := float32(r.rMinY) - 0.5
+	maxY := float32(r.rMaxY) + 0.5
+	x0, y0 := f.isoCorner(minX, minY)
+	x1, y1 := f.isoCorner(maxX, minY)
+	x2, y2 := f.isoCorner(maxX, maxY)
+	x3, y3 := f.isoCorner(minX, maxY)
+	baseFill := geom.Hex(0x1b1f26)
+	if cached {
+		baseFill = geom.Hex(0x1a1e25)
+	}
+	if !r.isCenter {
+		baseFill = darken(baseFill, 0.78)
+	}
+	f.path.Reset()
+	f.path.MoveTo(x0, y0)
+	f.path.LineTo(x1, y1)
+	f.path.LineTo(x2, y2)
+	f.path.LineTo(x3, y3)
+	f.path.Close()
+	dst.DrawPath(&f.path, paint.Paint{Color: baseFill})
+}
+
+func (f *renderFrame) drawSwamps(dst *paint.Canvas, r *worldRoom) {
+	var swampPath paint.Path
+	// 2) Batched swamp tiles (1 DrawPath per room).
+	if r.hasTerr {
+		swampPath.Reset()
+		hasSwamp := false
+		for y := 0; y < GridSize; y++ {
+			rowOff := y * GridSize
+			for x := 0; x < GridSize; x++ {
+				t := r.snap.Terrain[rowOff+x]
+				if t != '2' && t != '3' {
 					continue
 				}
-				var leftP, rightP, top1P, top2P, top3P paint.Path
-				hasL, hasR, hasT1, hasT2, hasT3 := false, false, false, false, false
-				for y := 0; y < GridSize; y++ {
-					rowOff := y * GridSize
-					for x := 0; x < GridSize; x++ {
-						t := r.snap.Terrain[rowOff+x]
-						if t != '1' && t != '3' {
-							continue
-						}
-						rx, ry := rotateCoord(r.offX+x, r.offY+y, cam.Rot)
-						cx := originX + float32(rx-ry)*halfW
-						cy := originY + float32(rx+ry)*halfH
-						if cx+halfW < -20 || cx-halfW > sz.W+20 || cy+halfH*4 < -40 || cy-extMargin > sz.H+40 {
-							continue
-						}
-						d := wallDepth(r.snap.Terrain, x, y)
-						h := wallHeightFromDepth(d, cam.Zoom)
-
-						drawLeft := true
-						if lx, ly := unrotateCoord(rx, ry+1, cam.Rot); lx >= r.offX && lx < r.offX+GridSize && ly >= r.offY && ly < r.offY+GridSize {
-							if wallDepth(r.snap.Terrain, lx-r.offX, ly-r.offY) >= d {
-								drawLeft = false
-							}
-						}
-						if drawLeft {
-							leftP.MoveTo(cx-halfW, cy-h)
-							leftP.LineTo(cx, cy+halfH-h)
-							leftP.LineTo(cx, cy+halfH)
-							leftP.LineTo(cx-halfW, cy)
-							leftP.Close()
-							hasL = true
-						}
-
-						drawRight := true
-						if rx2, ry2 := unrotateCoord(rx+1, ry, cam.Rot); rx2 >= r.offX && rx2 < r.offX+GridSize && ry2 >= r.offY && ry2 < r.offY+GridSize {
-							if wallDepth(r.snap.Terrain, rx2-r.offX, ry2-r.offY) >= d {
-								drawRight = false
-							}
-						}
-						if drawRight {
-							rightP.MoveTo(cx, cy+halfH-h)
-							rightP.LineTo(cx+halfW, cy-h)
-							rightP.LineTo(cx+halfW, cy)
-							rightP.LineTo(cx, cy+halfH)
-							rightP.Close()
-							hasR = true
-						}
-
-						var tp *paint.Path
-						if d >= 3 {
-							tp = &top3P
-							hasT3 = true
-						} else if d == 2 {
-							tp = &top2P
-							hasT2 = true
-						} else {
-							tp = &top1P
-							hasT1 = true
-						}
-						tp.MoveTo(cx, cy-halfH-h)
-						tp.LineTo(cx+halfW, cy-h)
-						tp.LineTo(cx, cy+halfH-h)
-						tp.LineTo(cx-halfW, cy-h)
-						tp.Close()
-					}
+				rx, ry := rotateCoord(r.offX+x, r.offY+y, f.cam.Rot)
+				cx := f.originX + float32(rx-ry)*f.halfW
+				cy := f.originY + float32(rx+ry)*f.halfH
+				if cx+f.halfW < -20 || cx-f.halfW > f.sz.W+20 || cy+f.halfH < -40 || cy-f.halfH > f.sz.H+40 {
+					continue
 				}
-				leftCol := geom.Hex(0x2b303a)
-				rightCol := geom.Hex(0x21252d)
-				top1Col := geom.Hex(0x3a404d)
-				top2Col := geom.Hex(0x434a59)
-				top3Col := geom.Hex(0x4d5566)
-				if !r.isCenter {
-					leftCol = darken(leftCol, 0.80)
-					rightCol = darken(rightCol, 0.80)
-					top1Col = darken(top1Col, 0.80)
-					top2Col = darken(top2Col, 0.80)
-					top3Col = darken(top3Col, 0.80)
-				}
-				if hasL {
-					dst.DrawPath(&leftP, paint.Paint{Color: leftCol})
-				}
-				if hasR {
-					dst.DrawPath(&rightP, paint.Paint{Color: rightCol})
-				}
-				if hasT1 {
-					dst.DrawPath(&top1P, paint.Paint{Color: top1Col})
-				}
-				if hasT2 {
-					dst.DrawPath(&top2P, paint.Paint{Color: top2Col})
-				}
-				if hasT3 {
-					dst.DrawPath(&top3P, paint.Paint{Color: top3Col})
-				}
+				swampPath.MoveTo(cx, cy-f.halfH)
+				swampPath.LineTo(cx+f.halfW, cy)
+				swampPath.LineTo(cx, cy+f.halfH)
+				swampPath.LineTo(cx-f.halfW, cy)
+				swampPath.Close()
+				hasSwamp = true
 			}
-		} else {
-			for sum := sumStart; sum <= sumEnd; sum++ {
-				visRxMin := int(math.Floor((float64(sum)+diffMin)/2.0)) - 1
-				visRxMax := int(math.Ceil((float64(sum)+diffMax)/2.0)) + 1
-				for _, r := range visRooms {
-					if !r.hasTerr || sum < r.minSum || sum > r.maxSum {
-						continue
-					}
-					rxMin := max(r.rMinX, max(sum-r.rMaxY, visRxMin))
-					rxMax := min(r.rMaxX, min(sum-r.rMinY, visRxMax))
-					for rx := rxMin; rx <= rxMax; rx++ {
-						ry := sum - rx
-						globX, globY := unrotateCoord(rx, ry, cam.Rot)
-						x := globX - r.offX
-						y := globY - r.offY
-						t := r.snap.Terrain[y*GridSize+x]
-						if t != '1' && t != '3' {
-							continue
-						}
-						cx := originX + float32(rx-ry)*halfW
-						cy := originY + float32(rx+ry)*halfH
-						if cx+halfW < -20 || cx-halfW > sz.W+20 || cy+halfH*4 < -40 || cy-extMargin > sz.H+40 {
-							continue
-						}
-						drawWallAt(dst, r, rx, ry, x, y, cx, cy)
-					}
+		}
+		if hasSwamp {
+			swampCol := geom.Hex(0x1c3125)
+			if !r.isCenter {
+				swampCol = darken(swampCol, 0.78)
+			}
+			dst.DrawPath(&swampPath, paint.Paint{Color: swampCol})
+		}
+	}
+}
+
+func (f *renderFrame) drawTerrainGrid(dst *paint.Canvas, r *worldRoom) {
+	var gridPath paint.Path
+	minX, minY := float32(r.rMinX)-0.5, float32(r.rMinY)-0.5
+	maxX, maxY := float32(r.rMaxX)+0.5, float32(r.rMaxY)+0.5
+	// 3) Batched subtle grid lines (1 DrawPath per room, only when zoomed in enough to see tiles).
+	if f.halfW >= 5.0 {
+		gridPath.Reset()
+		for i := 1; i < GridSize; i++ {
+			fi := float32(r.rMinX+i) - 0.5
+			gx0, gy0 := f.isoCorner(fi, minY)
+			gx1, gy1 := f.isoCorner(fi, maxY)
+			gridPath.MoveTo(gx0, gy0)
+			gridPath.LineTo(gx1, gy1)
+
+			fj := float32(r.rMinY+i) - 0.5
+			hx0, hy0 := f.isoCorner(minX, fj)
+			hx1, hy1 := f.isoCorner(maxX, fj)
+			gridPath.MoveTo(hx0, hy0)
+			gridPath.LineTo(hx1, hy1)
+		}
+		gridCol := hexAlpha(0x0b0e13, 0.35)
+		if !r.isCenter {
+			gridCol = hexAlpha(0x0b0e13, 0.22)
+		}
+		dst.DrawPath(&gridPath, paint.Paint{Stroke: &paint.Stroke{Width: 0.75, Color: gridCol}})
+	}
+}
+
+func (f *renderFrame) drawBatchedWalls(dst *paint.Canvas) {
+	for _, r := range f.visRooms {
+		if !r.hasTerr {
+			continue
+		}
+		var faces [5]paint.Path
+		var visible [5]bool
+
+		for y := 0; y < GridSize; y++ {
+			rowOff := y * GridSize
+			for x := 0; x < GridSize; x++ {
+				t := r.snap.Terrain[rowOff+x]
+				if t != '1' && t != '3' {
+					continue
 				}
+				rx, ry := rotateCoord(r.offX+x, r.offY+y, f.cam.Rot)
+				cx := f.originX + float32(rx-ry)*f.halfW
+				cy := f.originY + float32(rx+ry)*f.halfH
+				if cx+f.halfW < -20 || cx-f.halfW > f.sz.W+20 || cy+f.halfH*4 < -40 || cy-f.extMargin > f.sz.H+40 {
+					continue
+				}
+				d, h, drawLeft := leftWallVisibility(r, x, y, f, rx, ry)
+				if drawLeft {
+					faces[0].MoveTo(cx-f.halfW, cy-h)
+					faces[0].LineTo(cx, cy+f.halfH-h)
+					faces[0].LineTo(cx, cy+f.halfH)
+					faces[0].LineTo(cx-f.halfW, cy)
+					faces[0].Close()
+					visible[0] = true
+				}
+
+				drawRight := rightWallVisibility(rx, ry, f, r, d)
+				if drawRight {
+					faces[1].MoveTo(cx, cy+f.halfH-h)
+					faces[1].LineTo(cx+f.halfW, cy-h)
+					faces[1].LineTo(cx+f.halfW, cy)
+					faces[1].LineTo(cx, cy+f.halfH)
+					faces[1].Close()
+					visible[1] = true
+				}
+
+				var tp *paint.Path
+				if d >= 3 {
+					tp = &faces[4]
+					visible[4] = true
+				} else if d == 2 {
+					tp = &faces[3]
+					visible[3] = true
+				} else {
+					tp = &faces[2]
+					visible[2] = true
+				}
+				tp.MoveTo(cx, cy-f.halfH-h)
+				tp.LineTo(cx+f.halfW, cy-h)
+				tp.LineTo(cx, cy+f.halfH-h)
+				tp.LineTo(cx-f.halfW, cy-h)
+				tp.Close()
+			}
+		}
+		drawWallFaces(dst, &faces, visible, r.isCenter)
+	}
+}
+
+func leftWallVisibility(r *worldRoom, x int, y int, f *renderFrame, rx int, ry int) (int, float32, bool) {
+	d := wallDepth(r.snap.Terrain, x, y)
+	h := wallHeightFromDepth(d, f.cam.Zoom)
+
+	drawLeft := true
+	if lx, ly := unrotateCoord(rx, ry+1, f.cam.Rot); lx >= r.offX && lx < r.offX+GridSize && ly >= r.offY && ly < r.offY+GridSize {
+		if wallDepth(r.snap.Terrain, lx-r.offX, ly-r.offY) >= d {
+			drawLeft = false
+		}
+	}
+	return d, h, drawLeft
+}
+
+func rightWallVisibility(rx int, ry int, f *renderFrame, r *worldRoom, d int) bool {
+	drawRight := true
+	if rx2, ry2 := unrotateCoord(rx+1, ry, f.cam.Rot); rx2 >= r.offX && rx2 < r.offX+GridSize && ry2 >= r.offY && ry2 < r.offY+GridSize {
+		if wallDepth(r.snap.Terrain, rx2-r.offX, ry2-r.offY) >= d {
+			drawRight = false
+		}
+	}
+	return drawRight
+}
+
+func (f *renderFrame) drawVisibleWalls(dst *paint.Canvas) {
+	for sum := f.sumStart; sum <= f.sumEnd; sum++ {
+		visRxMin := int(math.Floor((float64(sum)+f.diffMin)/2.0)) - 1
+		visRxMax := int(math.Ceil((float64(sum)+f.diffMax)/2.0)) + 1
+		for _, r := range f.visRooms {
+			if !r.hasTerr || sum < r.minSum || sum > r.maxSum {
+				continue
+			}
+			rxMin := max(r.rMinX, max(sum-r.rMaxY, visRxMin))
+			rxMax := min(r.rMaxX, min(sum-r.rMinY, visRxMax))
+			for rx := rxMin; rx <= rxMax; rx++ {
+				ry := sum - rx
+				globX, globY := unrotateCoord(rx, ry, f.cam.Rot)
+				x := globX - r.offX
+				y := globY - r.offY
+				t := r.snap.Terrain[y*GridSize+x]
+				if t != '1' && t != '3' {
+					continue
+				}
+				cx := f.originX + float32(rx-ry)*f.halfW
+				cy := f.originY + float32(rx+ry)*f.halfH
+				if cx+f.halfW < -20 || cx-f.halfW > f.sz.W+20 || cy+f.halfH*4 < -40 || cy-f.extMargin > f.sz.H+40 {
+					continue
+				}
+				f.drawWallAt(dst, r, rx, ry, x, y, cx, cy)
 			}
 		}
 	}
+}
 
-	if p.startTime.IsZero() {
-		p.startTime = time.Now()
+func (f *renderFrame) prepareAnimation() {
+	if f.p.startTime.IsZero() {
+		f.p.startTime = time.Now()
 	}
-	animDur := time.Since(p.startTime)
-	animSec := float32(animDur.Seconds())
+	f.animDur = time.Since(f.p.startTime)
+	f.animSec = float32(f.animDur.Seconds())
 
 	// Object-local 3D axes align with the isometric tile grid (rotated 45 deg from screen X/Y).
-	objYaw := float64(cam.YawRadians()) + math.Pi/4
-	objCos, objSin := float32(math.Cos(objYaw)), float32(math.Sin(objYaw))
+	f.objYaw = float64(f.cam.YawRadians()) + math.Pi/4
+	f.objCos, f.objSin = float32(math.Cos(f.objYaw)), float32(math.Sin(f.objYaw))
+}
 
+func (f *renderFrame) drawGround() {
 	// Pass 1: Static terrain floor + 2.5D walls rendered in a single GPU fragment shader pass.
 	// Falls back to cached vector paint.Layer only if shader/texture is unavailable.
-	if img := p.ensureTerrainImage(rooms); img != nil && shaders.Terrain != nil {
+	if img := f.p.ensureTerrainImage(f.rooms); img != nil && shaders.Terrain != nil {
 		var mr float32
-		if multiRoom {
+		if f.multiRoom {
 			mr = 1
 		}
-		cv.DrawShader(geom.Rect{W: sz.W, H: sz.H}, paint.ShaderCall{
+		f.cv.DrawShader(geom.Rect{W: f.sz.W, H: f.sz.H}, paint.ShaderCall{
 			Shader: shaders.Terrain,
-			Time:   animDur,
+			Time:   f.animDur,
 			Params: paint.ShaderParams{
-				originX, originY, halfW, halfH,
-				cam.Zoom, cosY, sinY, mr,
+				f.originX, f.originY, f.halfW, f.halfH,
+				f.cam.Zoom, f.cosY, f.sinY, mr,
 			},
 			Tex0: paint.ShaderTexture{Image: img},
 		})
-	} else if cv.CanDrawLayer() {
+	} else if f.cv.CanDrawLayer() {
 		key := groundCacheKey{
-			roomHash:  hashWorldRooms(rooms),
-			roomCount: len(rooms),
-			rot:       cam.Rot,
-			zoom:      cam.Zoom,
-			panX:      cam.PanX,
-			panY:      cam.PanY,
-			w:         sz.W,
-			h:         sz.H,
+			roomHash:  hashWorldRooms(f.rooms),
+			roomCount: len(f.rooms),
+			rot:       f.cam.Rot,
+			zoom:      f.cam.Zoom,
+			panX:      f.cam.PanX,
+			panY:      f.cam.PanY,
+			w:         f.sz.W,
+			h:         f.sz.H,
 		}
-		if !p.groundValid || p.groundKey != key {
-			lcv := p.groundLayer.Begin()
-			lcv.DrawRect(geom.Rect{W: sz.W, H: sz.H}, paint.Paint{Color: geom.Hex(0x0f1216)})
-			renderStaticTerrainAndWalls(lcv, true)
-			p.groundLayer.End()
-			p.groundKey = key
-			p.groundValid = true
+		if !f.p.groundValid || f.p.groundKey != key {
+			lcv := f.p.groundLayer.Begin()
+			lcv.DrawRect(geom.Rect{W: f.sz.W, H: f.sz.H}, paint.Paint{Color: geom.Hex(0x0f1216)})
+			f.renderStaticTerrainAndWalls(lcv, true)
+			f.p.groundLayer.End()
+			f.p.groundKey = key
+			f.p.groundValid = true
 		}
-		cv.DrawLayer(&p.groundLayer, geom.Offset{})
+		f.cv.DrawLayer(&f.p.groundLayer, geom.Offset{})
 	} else {
-		renderStaticTerrainAndWalls(cv, false)
+		f.renderStaticTerrainAndWalls(f.cv, false)
 	}
+}
 
-	// Pass 1b: Dynamic ground overlays (grid, Tower DPS rings, hover/selection, roads, ramparts, construction sites)
-	if p.ShowGrid {
+func (f *renderFrame) drawGrid() {
+	if f.p.ShowGrid {
 		step := 5
-		if cam.Zoom >= 1.25 {
+		if f.cam.Zoom >= 1.25 {
 			step = 1
 		}
 		for i := 0; i <= GridSize; i += step {
@@ -1193,24 +1259,26 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 			}
 			col := hexAlpha(0x4fc3f7, alpha)
 			// Vertical grid line x = i - 0.5
-			x0, y0 := rotateYawF(float32(i)-0.5, -0.5, cosY, sinY)
-			x1, y1 := rotateYawF(float32(i)-0.5, float32(GridSize)-0.5, cosY, sinY)
-			path.Reset()
-			path.MoveTo(originX+(x0-y0)*halfW, originY+(x0+y0)*halfH)
-			path.LineTo(originX+(x1-y1)*halfW, originY+(x1+y1)*halfH)
-			cv.DrawPath(&path, paint.Paint{Stroke: &paint.Stroke{Width: 0.75, Color: col}})
+			x0, y0 := rotateYawF(float32(i)-0.5, -0.5, f.cosY, f.sinY)
+			x1, y1 := rotateYawF(float32(i)-0.5, float32(GridSize)-0.5, f.cosY, f.sinY)
+			f.path.Reset()
+			f.path.MoveTo(f.originX+(x0-y0)*f.halfW, f.originY+(x0+y0)*f.halfH)
+			f.path.LineTo(f.originX+(x1-y1)*f.halfW, f.originY+(x1+y1)*f.halfH)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 0.75, Color: col}})
 
 			// Horizontal grid line y = i - 0.5
-			x2, y2 := rotateYawF(-0.5, float32(i)-0.5, cosY, sinY)
-			x3, y3 := rotateYawF(float32(GridSize)-0.5, float32(i)-0.5, cosY, sinY)
-			path.Reset()
-			path.MoveTo(originX+(x2-y2)*halfW, originY+(x2+y2)*halfH)
-			path.LineTo(originX+(x3-y3)*halfW, originY+(x3+y3)*halfH)
-			cv.DrawPath(&path, paint.Paint{Stroke: &paint.Stroke{Width: 0.75, Color: col}})
+			x2, y2 := rotateYawF(-0.5, float32(i)-0.5, f.cosY, f.sinY)
+			x3, y3 := rotateYawF(float32(GridSize)-0.5, float32(i)-0.5, f.cosY, f.sinY)
+			f.path.Reset()
+			f.path.MoveTo(f.originX+(x2-y2)*f.halfW, f.originY+(x2+y2)*f.halfH)
+			f.path.LineTo(f.originX+(x3-y3)*f.halfW, f.originY+(x3+y3)*f.halfH)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 0.75, Color: col}})
 		}
 	}
+}
 
-	if p.ShowTowerDPS {
+func (f *renderFrame) drawTowerZones() {
+	if f.p.ShowTowerDPS {
 		type dpsZone struct {
 			radius float32
 			hex    uint32
@@ -1223,7 +1291,7 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 			{10.5, 0xff9800, 0.07, 0.42},
 			{5.5, 0xef5350, 0.12, 0.65},
 		}
-		for _, r := range visRooms {
+		for _, r := range f.visRooms {
 			for _, obj := range r.snap.Objects {
 				if obj.Type != "tower" {
 					continue
@@ -1237,115 +1305,110 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 						{tx + z.radius, ty + z.radius},
 						{tx - z.radius, ty + z.radius},
 					}
-					path.Reset()
+					f.path.Reset()
 					for i, c := range corners {
-						rx, ry := rotateYawF(c[0], c[1], cosY, sinY)
-						px := originX + (rx-ry)*halfW
-						py := originY + (rx+ry)*halfH
+						rx, ry := rotateYawF(c[0], c[1], f.cosY, f.sinY)
+						px := f.originX + (rx-ry)*f.halfW
+						py := f.originY + (rx+ry)*f.halfH
 						if i == 0 {
-							path.MoveTo(px, py)
+							f.path.MoveTo(px, py)
 						} else {
-							path.LineTo(px, py)
+							f.path.LineTo(px, py)
 						}
 					}
-					path.Close()
-					cv.DrawPath(&path, paint.Paint{Color: hexAlpha(z.hex, z.fillA)})
-					cv.DrawPath(&path, paint.Paint{Stroke: &paint.Stroke{Width: 1.1, Color: hexAlpha(z.hex, z.lineA)}})
+					f.path.Close()
+					f.cv.DrawPath(&f.path, paint.Paint{Color: hexAlpha(z.hex, z.fillA)})
+					f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 1.1, Color: hexAlpha(z.hex, z.lineA)}})
 				}
 			}
 		}
 	}
+}
 
-	if cam.HoverX >= 0 && cam.HoverX < GridSize && cam.HoverY >= 0 && cam.HoverY < GridSize &&
-		(cam.HoverX != cam.SelectedX || cam.HoverY != cam.SelectedY) {
-		hx, hy := float32(cam.HoverX), float32(cam.HoverY)
+func (f *renderFrame) drawHover() {
+	if f.cam.HoverX >= 0 && f.cam.HoverX < GridSize && f.cam.HoverY >= 0 && f.cam.HoverY < GridSize &&
+		(f.cam.HoverX != f.cam.SelectedX || f.cam.HoverY != f.cam.SelectedY) {
+		hx, hy := float32(f.cam.HoverX), float32(f.cam.HoverY)
 		corners := [4][2]float32{
 			{hx - 0.5, hy - 0.5},
 			{hx + 0.5, hy - 0.5},
 			{hx + 0.5, hy + 0.5},
 			{hx - 0.5, hy + 0.5},
 		}
-		path.Reset()
+		f.path.Reset()
 		for i, c := range corners {
-			rx, ry := rotateYawF(c[0], c[1], cosY, sinY)
-			px := originX + (rx-ry)*halfW
-			py := originY + (rx+ry)*halfH
+			rx, ry := rotateYawF(c[0], c[1], f.cosY, f.sinY)
+			px := f.originX + (rx-ry)*f.halfW
+			py := f.originY + (rx+ry)*f.halfH
 			if i == 0 {
-				path.MoveTo(px, py)
+				f.path.MoveTo(px, py)
 			} else {
-				path.LineTo(px, py)
+				f.path.LineTo(px, py)
 			}
 		}
-		path.Close()
-		cv.DrawPath(&path, paint.Paint{Color: hexAlpha(0x80deea, 0.14)})
-		cv.DrawPath(&path, paint.Paint{Stroke: &paint.Stroke{Width: 1.0, Color: hexAlpha(0x80deea, 0.65)}})
+		f.path.Close()
+		f.cv.DrawPath(&f.path, paint.Paint{Color: hexAlpha(0x80deea, 0.14)})
+		f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 1.0, Color: hexAlpha(0x80deea, 0.65)}})
 	}
+}
 
-	if cam.SelectedX >= 0 && cam.SelectedX < GridSize && cam.SelectedY >= 0 && cam.SelectedY < GridSize {
-		sx, sy := float32(cam.SelectedX), float32(cam.SelectedY)
+func (f *renderFrame) drawSelection() {
+	if f.cam.SelectedX >= 0 && f.cam.SelectedX < GridSize && f.cam.SelectedY >= 0 && f.cam.SelectedY < GridSize {
+		sx, sy := float32(f.cam.SelectedX), float32(f.cam.SelectedY)
 		corners := [4][2]float32{
 			{sx - 0.5, sy - 0.5},
 			{sx + 0.5, sy - 0.5},
 			{sx + 0.5, sy + 0.5},
 			{sx - 0.5, sy + 0.5},
 		}
-		path.Reset()
+		f.path.Reset()
 		for i, c := range corners {
-			rx, ry := rotateYawF(c[0], c[1], cosY, sinY)
-			px := originX + (rx-ry)*halfW
-			py := originY + (rx+ry)*halfH
+			rx, ry := rotateYawF(c[0], c[1], f.cosY, f.sinY)
+			px := f.originX + (rx-ry)*f.halfW
+			py := f.originY + (rx+ry)*f.halfH
 			if i == 0 {
-				path.MoveTo(px, py)
+				f.path.MoveTo(px, py)
 			} else {
-				path.LineTo(px, py)
+				f.path.LineTo(px, py)
 			}
 		}
-		path.Close()
-		cv.DrawPath(&path, paint.Paint{Color: hexAlpha(0x4fc3f7, 0.25)})
-		cv.DrawPath(&path, paint.Paint{Stroke: &paint.Stroke{Width: 1.2, Color: geom.Hex(0x4fc3f7)}})
+		f.path.Close()
+		f.cv.DrawPath(&f.path, paint.Paint{Color: hexAlpha(0x4fc3f7, 0.25)})
+		f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 1.2, Color: geom.Hex(0x4fc3f7)}})
 	}
+}
 
-	type roadNode struct {
-		cx, cy float32
-		wx, wy float32
-		deg    int
+func (f *renderFrame) hasRoadAt(r *worldRoom, nx, ny int) bool {
+	if nx >= 0 && nx < GridSize && ny >= 0 && ny < GridSize {
+		return r.hasRoad[ny*GridSize+nx]
 	}
-	type roadSeg struct {
-		x1, y1, x2, y2 float32
-	}
-	var roadNodes []roadNode
-	var roadSegs []roadSeg
-
-	hasRoadAt := func(r *worldRoom, nx, ny int) bool {
-		if nx >= 0 && nx < GridSize && ny >= 0 && ny < GridSize {
-			return r.hasRoad[ny*GridSize+nx]
-		}
-		if !multiRoom {
-			return false
-		}
-		dxRoom, lnx := 0, nx
-		if lnx < 0 {
-			dxRoom = -GridSize
-			lnx += GridSize
-		} else if lnx >= GridSize {
-			dxRoom = GridSize
-			lnx -= GridSize
-		}
-		dyRoom, lny := 0, ny
-		if lny < 0 {
-			dyRoom = -GridSize
-			lny += GridSize
-		} else if lny >= GridSize {
-			dyRoom = GridSize
-			lny -= GridSize
-		}
-		if nr, ok := roomByOffset[[2]int{r.offX + dxRoom, r.offY + dyRoom}]; ok {
-			return nr.hasRoad[lny*GridSize+lnx]
-		}
+	if !f.multiRoom {
 		return false
 	}
+	dxRoom, lnx := 0, nx
+	if lnx < 0 {
+		dxRoom = -GridSize
+		lnx += GridSize
+	} else if lnx >= GridSize {
+		dxRoom = GridSize
+		lnx -= GridSize
+	}
+	dyRoom, lny := 0, ny
+	if lny < 0 {
+		dyRoom = -GridSize
+		lny += GridSize
+	} else if lny >= GridSize {
+		dyRoom = GridSize
+		lny -= GridSize
+	}
+	if nr, ok := f.roomByOffset[[2]int{r.offX + dxRoom, r.offY + dyRoom}]; ok {
+		return nr.hasRoad[lny*GridSize+lnx]
+	}
+	return false
+}
 
-	for _, r := range visRooms {
+func (f *renderFrame) collectRoads() {
+	for _, r := range f.visRooms {
 		for _, obj := range r.snap.Objects {
 			if obj.X < 0 || obj.X >= GridSize || obj.Y < 0 || obj.Y >= GridSize {
 				continue
@@ -1353,92 +1416,98 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 			if obj.Type != "road" && obj.Type != "rampart" && obj.Type != "constructionSite" {
 				continue
 			}
-			rx, ry := rotateYawF(float32(r.offX+obj.X), float32(r.offY+obj.Y), cosY, sinY)
-			cx := originX + (rx-ry)*halfW
-			cy := originY + (rx+ry)*halfH
-			if cx+halfW < -20 || cx-halfW > sz.W+20 || cy+halfH*4 < -40 || cy-halfH*4 > sz.H+40 {
+			rx, ry := rotateYawF(float32(r.offX+obj.X), float32(r.offY+obj.Y), f.cosY, f.sinY)
+			cx := f.originX + (rx-ry)*f.halfW
+			cy := f.originY + (rx+ry)*f.halfH
+			if cx+f.halfW < -20 || cx-f.halfW > f.sz.W+20 || cy+f.halfH*4 < -40 || cy-f.halfH*4 > f.sz.H+40 {
 				continue
 			}
 			if obj.Type == "road" {
-				deg := 0
-				for _, d := range [8][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}} {
-					if hasRoadAt(r, obj.X+d[0], obj.Y+d[1]) {
-						deg++
-					}
-				}
-				roadNodes = append(roadNodes, roadNode{cx: cx, cy: cy, wx: float32(r.offX + obj.X), wy: float32(r.offY + obj.Y), deg: deg})
-				for _, d := range [4][2]int{{1, 0}, {0, 1}, {1, 1}, {1, -1}} {
-					nx, ny := obj.X+d[0], obj.Y+d[1]
-					if hasRoadAt(r, nx, ny) {
-						nrx2, nry2 := rotateYawF(float32(r.offX+nx), float32(r.offY+ny), cosY, sinY)
-						roadSegs = append(roadSegs, roadSeg{
-							x1: cx, y1: cy,
-							x2: originX + (nrx2-nry2)*halfW,
-							y2: originY + (nrx2+nry2)*halfH,
-						})
-					}
-				}
+				collectRoadSegments(f, r, obj, cx, cy)
 			} else {
-				drawObject(cv, &path, cx, cy, halfW, halfH, cam.Zoom, objCos, objSin, animDur, animSec, obj, !p.HideHPBars)
+				drawObject(f.cv, &f.path, cx, cy, f.halfW, f.halfH, f.cam.Zoom, f.objCos, f.objSin, f.animDur, f.animSec, obj, !f.p.HideHPBars)
 			}
 		}
 	}
+}
 
+func collectRoadSegments(f *renderFrame, r *worldRoom, obj screeps.RoomObject, cx float32, cy float32) {
+	deg := 0
+	for _, d := range [8][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}} {
+		if f.hasRoadAt(r, obj.X+d[0], obj.Y+d[1]) {
+			deg++
+		}
+	}
+	f.roadNodes = append(f.roadNodes, roadNode{cx: cx, cy: cy, wx: float32(r.offX + obj.X), wy: float32(r.offY + obj.Y), deg: deg})
+	for _, d := range [4][2]int{{1, 0}, {0, 1}, {1, 1}, {1, -1}} {
+		nx, ny := obj.X+d[0], obj.Y+d[1]
+		if f.hasRoadAt(r, nx, ny) {
+			nrx2, nry2 := rotateYawF(float32(r.offX+nx), float32(r.offY+ny), f.cosY, f.sinY)
+			f.roadSegs = append(f.roadSegs, roadSeg{
+				x1: cx, y1: cy,
+				x2: f.originX + (nrx2-nry2)*f.halfW,
+				y2: f.originY + (nrx2+nry2)*f.halfH,
+			})
+		}
+	}
+}
+
+func (f *renderFrame) drawRoads() {
 	// Draw connected sci-fi roadways in 4 clean layers so curbs and intersections merge seamlessly:
 	// 1) Outer dark shadow casing  2) Steel-silver curb rails  3) Dark asphalt roadbed  4) Warm-gold dashes & junction diamonds
-	if len(roadNodes) > 0 {
-		roadW := max(float32(2.0), halfH*0.64)
+	if len(f.roadNodes) > 0 {
+		roadW := max(float32(2.0), f.halfH*0.64)
 		shadowStroke := &paint.Stroke{Width: roadW * 1.34, Color: hexAlpha(0x0b0e14, 0.72)}
 		curbStroke := &paint.Stroke{Width: roadW * 1.08, Color: geom.Hex(0x6d7d94)}
 		bedStroke := &paint.Stroke{Width: roadW * 0.76, Color: geom.Hex(0x212835)}
 
 		// Layer 1: Outer shadow casing
-		for _, n := range roadNodes {
-			drawIsoEllipse(cv, &path, n.cx, n.cy, halfW*0.42, halfH*0.42, hexAlpha(0x0b0e14, 0.65), nil)
+		for _, n := range f.roadNodes {
+			drawIsoEllipse(f.cv, &f.path, n.cx, n.cy, f.halfW*0.42, f.halfH*0.42, hexAlpha(0x0b0e14, 0.65), nil)
 		}
-		for _, s := range roadSegs {
-			path.Reset()
-			path.MoveTo(s.x1, s.y1)
-			path.LineTo(s.x2, s.y2)
-			cv.DrawPath(&path, paint.Paint{Stroke: shadowStroke})
+		for _, s := range f.roadSegs {
+			f.path.Reset()
+			f.path.MoveTo(s.x1, s.y1)
+			f.path.LineTo(s.x2, s.y2)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: shadowStroke})
 		}
 
 		// Layer 2: Steel-silver outer curb rails
-		for _, n := range roadNodes {
-			drawIsoEllipse(cv, &path, n.cx, n.cy, halfW*0.35, halfH*0.35, geom.Hex(0x6d7d94), nil)
+		for _, n := range f.roadNodes {
+			drawIsoEllipse(f.cv, &f.path, n.cx, n.cy, f.halfW*0.35, f.halfH*0.35, geom.Hex(0x6d7d94), nil)
 		}
-		for _, s := range roadSegs {
-			path.Reset()
-			path.MoveTo(s.x1, s.y1)
-			path.LineTo(s.x2, s.y2)
-			cv.DrawPath(&path, paint.Paint{Stroke: curbStroke})
+		for _, s := range f.roadSegs {
+			f.path.Reset()
+			f.path.MoveTo(s.x1, s.y1)
+			f.path.LineTo(s.x2, s.y2)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: curbStroke})
 		}
 
 		// Layer 3: Dark metallic asphalt roadbed
-		for _, n := range roadNodes {
-			drawIsoEllipse(cv, &path, n.cx, n.cy, halfW*0.26, halfH*0.26, geom.Hex(0x212835), nil)
+		for _, n := range f.roadNodes {
+			drawIsoEllipse(f.cv, &f.path, n.cx, n.cy, f.halfW*0.26, f.halfH*0.26, geom.Hex(0x212835), nil)
 		}
-		for _, s := range roadSegs {
-			path.Reset()
-			path.MoveTo(s.x1, s.y1)
-			path.LineTo(s.x2, s.y2)
-			cv.DrawPath(&path, paint.Paint{Stroke: bedStroke})
+		for _, s := range f.roadSegs {
+			f.path.Reset()
+			f.path.MoveTo(s.x1, s.y1)
+			f.path.LineTo(s.x2, s.y2)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: bedStroke})
 		}
 
 		// Layer 4: Dashed warm-gold centerline & glowing intersection diamond pads
-		if halfW >= 7 {
+		if f.halfW >= 7 {
 			dashStroke := &paint.Stroke{Width: max(float32(1.0), roadW*0.13), Color: hexAlpha(0xffd56b, 0.85)}
-			for _, s := range roadSegs {
+			for _, s := range f.roadSegs {
 				dx, dy := s.x2-s.x1, s.y2-s.y1
-				path.Reset()
-				path.MoveTo(s.x1+dx*0.22, s.y1+dy*0.22)
-				path.LineTo(s.x1+dx*0.42, s.y1+dy*0.42)
-				path.MoveTo(s.x1+dx*0.58, s.y1+dy*0.58)
-				path.LineTo(s.x1+dx*0.78, s.y1+dy*0.78)
-				cv.DrawPath(&path, paint.Paint{Stroke: dashStroke})
+				f.path.Reset()
+				f.path.MoveTo(s.x1+dx*0.22, s.y1+dy*0.22)
+				f.path.LineTo(s.x1+dx*0.42, s.y1+dy*0.42)
+				f.path.MoveTo(s.x1+dx*0.58, s.y1+dy*0.58)
+				f.path.LineTo(s.x1+dx*0.78, s.y1+dy*0.78)
+				f.cv.DrawPath(&f.path, paint.Paint{Stroke: dashStroke})
 			}
 			juncStroke := &paint.Stroke{Width: max(float32(1.1), roadW*0.14), Color: hexAlpha(0xd8f3ff, 0.90)}
-			for _, n := range roadNodes {
+			for _, n := range f.roadNodes {
 				if n.deg < 3 {
 					continue
 				}
@@ -1449,37 +1518,27 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 					{n.wx + rj, n.wy + rj},
 					{n.wx - rj, n.wy + rj},
 				}
-				path.Reset()
+				f.path.Reset()
 				for i, c := range corners {
-					rx, ry := rotateYawF(c[0], c[1], cosY, sinY)
-					px := originX + (rx-ry)*halfW
-					py := originY + (rx+ry)*halfH
+					rx, ry := rotateYawF(c[0], c[1], f.cosY, f.sinY)
+					px := f.originX + (rx-ry)*f.halfW
+					py := f.originY + (rx+ry)*f.halfH
 					if i == 0 {
-						path.MoveTo(px, py)
+						f.path.MoveTo(px, py)
 					} else {
-						path.LineTo(px, py)
+						f.path.LineTo(px, py)
 					}
 				}
-				path.Close()
-				cv.DrawPath(&path, paint.Paint{Color: geom.Hex(0x283242)})
-				cv.DrawPath(&path, paint.Paint{Stroke: juncStroke})
+				f.path.Close()
+				f.cv.DrawPath(&f.path, paint.Paint{Color: geom.Hex(0x283242)})
+				f.cv.DrawPath(&f.path, paint.Paint{Stroke: juncStroke})
 			}
 		}
 	}
+}
 
-	// Pass 2: Dynamic 3D structures and interpolated creeps sorted back-to-front by continuous depth (frx + fry).
-	type drawItem struct {
-		depth   float32
-		tieKey  string
-		isCreep bool
-		r       *worldRoom
-		x, y    int
-		cx, cy  float32
-		creep   creepDraw
-	}
-	var items []drawItem
-
-	for _, r := range visRooms {
+func (f *renderFrame) collectStructures() {
+	for _, r := range f.visRooms {
 		for key, objs := range r.byTile {
 			has3D := false
 			for _, obj := range objs {
@@ -1492,13 +1551,13 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 				continue
 			}
 			x, y := key%GridSize, key/GridSize
-			rx, ry := rotateYawF(float32(r.offX+x), float32(r.offY+y), cosY, sinY)
-			cx := originX + (rx-ry)*halfW
-			cy := originY + (rx+ry)*halfH
-			if cx+halfW < -20 || cx-halfW > sz.W+20 || cy+halfH*4 < -40 || cy-extMargin > sz.H+40 {
+			rx, ry := rotateYawF(float32(r.offX+x), float32(r.offY+y), f.cosY, f.sinY)
+			cx := f.originX + (rx-ry)*f.halfW
+			cy := f.originY + (rx+ry)*f.halfH
+			if cx+f.halfW < -20 || cx-f.halfW > f.sz.W+20 || cy+f.halfH*4 < -40 || cy-f.extMargin > f.sz.H+40 {
 				continue
 			}
-			items = append(items, drawItem{
+			f.items = append(f.items, drawItem{
 				depth:  rx + ry,
 				tieKey: r.snap.Room + ":" + strconv.Itoa(key),
 				r:      r,
@@ -1509,14 +1568,17 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 			})
 		}
 	}
-	for _, c := range allCreeps {
-		frx, fry := rotateYawF(c.gfx, c.gfy, cosY, sinY)
-		ocx := originX + (frx-fry)*halfW
-		ocy := originY + (frx+fry)*halfH
-		if ocx+halfW < -20 || ocx-halfW > sz.W+20 || ocy+halfH*4 < -40 || ocy-extMargin > sz.H+40 {
+}
+
+func (f *renderFrame) collectCreeps() {
+	for _, c := range f.allCreeps {
+		frx, fry := rotateYawF(c.gfx, c.gfy, f.cosY, f.sinY)
+		ocx := f.originX + (frx-fry)*f.halfW
+		ocy := f.originY + (frx+fry)*f.halfH
+		if ocx+f.halfW < -20 || ocx-f.halfW > f.sz.W+20 || ocy+f.halfH*4 < -40 || ocy-f.extMargin > f.sz.H+40 {
 			continue
 		}
-		items = append(items, drawItem{
+		f.items = append(f.items, drawItem{
 			depth:   c.depth,
 			tieKey:  c.obj.ID,
 			isCreep: true,
@@ -1525,32 +1587,21 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 			creep:   c,
 		})
 	}
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].depth != items[j].depth {
-			return items[i].depth < items[j].depth
+	sort.Slice(f.items, func(i, j int) bool {
+		if f.items[i].depth != f.items[j].depth {
+			return f.items[i].depth < f.items[j].depth
 		}
-		if items[i].isCreep != items[j].isCreep {
-			return !items[i].isCreep
+		if f.items[i].isCreep != f.items[j].isCreep {
+			return !f.items[i].isCreep
 		}
-		return items[i].tieKey < items[j].tieKey
+		return f.items[i].tieKey < f.items[j].tieKey
 	})
+}
 
-	for _, it := range items {
+func (f *renderFrame) drawItems() {
+	for _, it := range f.items {
 		if it.isCreep {
-			c := it.creep
-			var stackH float32
-			tx := int(math.Round(float64(c.fx)))
-			ty := int(math.Round(float64(c.fy)))
-			if tx >= 0 && tx < GridSize && ty >= 0 && ty < GridSize {
-				for _, st := range c.room.byTile[ty*GridSize+tx] {
-					if h, _ := objectBoxMetrics(st.Type, cam.Zoom); h > 0 {
-						stackH += h * 0.65
-					}
-				}
-			}
-			facing := p.resolveUnitFacing(c.obj, c.fx, c.fy, c.gfx, c.gfy)
-			cYaw := objYaw + facing
-			drawObject(cv, &path, it.cx, it.cy-stackH, halfW, halfH, cam.Zoom, float32(math.Cos(cYaw)), float32(math.Sin(cYaw)), animDur, animSec, c.obj, !p.HideHPBars)
+			drawRaisedCreep(it, f)
 			continue
 		}
 		if objs, ok := it.r.byTile[it.y*GridSize+it.x]; ok {
@@ -1559,38 +1610,59 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 				if obj.Type == "road" || obj.Type == "rampart" || obj.Type == "constructionSite" {
 					continue
 				}
-				oCos, oSin := objCos, objSin
+				oCos, oSin := f.objCos, f.objSin
 				if obj.Type == "tower" {
-					if ang, ok := p.resolveTowerFacing(obj); ok {
-						tYaw := objYaw + ang
+					if ang, ok := f.p.resolveTowerFacing(obj); ok {
+						tYaw := f.objYaw + ang
 						oCos, oSin = float32(math.Cos(tYaw)), float32(math.Sin(tYaw))
 					}
 				}
-				drawObject(cv, &path, it.cx, it.cy-stackH, halfW, halfH, cam.Zoom, oCos, oSin, animDur, animSec, obj, !p.HideHPBars)
-				if h, _ := objectBoxMetrics(obj.Type, cam.Zoom); h > 0 {
+				drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, oCos, oSin, f.animDur, f.animSec, obj, !f.p.HideHPBars)
+				if h, _ := objectBoxMetrics(obj.Type, f.cam.Zoom); h > 0 {
 					stackH += h * 0.65
 				}
 			}
 		}
 	}
+}
 
-	// Room Boundary Delineation: crisp translucent borders along every rendered 50x50 room
-	if multiRoom {
-		for _, r := range visRooms {
-			if !r.isCenter {
-				drawRoomBorderYaw(cv, &path, r, originX, originY, halfW, halfH, cosY, sinY, hexAlpha(0x78909c, 0.35), 1.0)
-			}
-		}
-		for _, r := range visRooms {
-			if r.isCenter {
-				drawRoomBorderYaw(cv, &path, r, originX, originY, halfW, halfH, cosY, sinY, hexAlpha(0x4fc3f7, 0.55), 1.5)
+func drawRaisedCreep(it drawItem, f *renderFrame) {
+	c := it.creep
+	var stackH float32
+	tx := int(math.Round(float64(c.fx)))
+	ty := int(math.Round(float64(c.fy)))
+	if tx >= 0 && tx < GridSize && ty >= 0 && ty < GridSize {
+		for _, st := range c.room.byTile[ty*GridSize+tx] {
+			if h, _ := objectBoxMetrics(st.Type, f.cam.Zoom); h > 0 {
+				stackH += h * 0.65
 			}
 		}
 	}
+	facing := f.p.resolveUnitFacing(c.obj, c.fx, c.fy, c.gfx, c.gfy)
+	cYaw := f.objYaw + facing
+	drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, float32(math.Cos(cYaw)), float32(math.Sin(cYaw)), f.animDur, f.animSec, c.obj, !f.p.HideHPBars)
+}
 
+func (f *renderFrame) drawBorders() {
+	// Room Boundary Delineation: crisp translucent borders along every rendered 50x50 room
+	if f.multiRoom {
+		for _, r := range f.visRooms {
+			if !r.isCenter {
+				drawRoomBorderYaw(f.cv, &f.path, r, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, hexAlpha(0x78909c, 0.35), 1.0)
+			}
+		}
+		for _, r := range f.visRooms {
+			if r.isCenter {
+				drawRoomBorderYaw(f.cv, &f.path, r, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, hexAlpha(0x4fc3f7, 0.55), 1.5)
+			}
+		}
+	}
+}
+
+func (f *renderFrame) drawBeams() {
 	// Pass 3: Action beams (harvest, upgrade, build, repair, attack, heal)
-	if !p.HideBeams {
-		for _, r := range visRooms {
+	if !f.p.HideBeams {
+		for _, r := range f.visRooms {
 			for _, obj := range r.snap.Objects {
 				if obj.Raw == nil {
 					continue
@@ -1600,33 +1672,33 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 					continue
 				}
 				sx, sy := float32(obj.X), float32(obj.Y)
-				if (obj.Type == "creep" || obj.Type == "powerCreep") && p.CreepPos != nil {
-					if pos, ok := p.CreepPos[obj.ID]; ok {
+				if (obj.Type == "creep" || obj.Type == "powerCreep") && f.p.CreepPos != nil {
+					if pos, ok := f.p.CreepPos[obj.ID]; ok {
 						sx, sy = pos[0], pos[1]
 					}
 				}
-				srx, sry := rotateYawF(float32(r.offX)+sx, float32(r.offY)+sy, cosY, sinY)
-				scx := originX + (srx-sry)*halfW
-				scy := originY + (srx+sry)*halfH - 5*cam.Zoom
+				srx, sry := rotateYawF(float32(r.offX)+sx, float32(r.offY)+sy, f.cosY, f.sinY)
+				scx := f.originX + (srx-sry)*f.halfW
+				scy := f.originY + (srx+sry)*f.halfH - 5*f.cam.Zoom
 
-				drawActionBeam(cv, &path, scx, scy, originX, originY, halfW, halfH, cam.Zoom, cosY, sinY, r.offX, r.offY, r.byTile, al)
+				drawActionBeam(f.cv, &f.path, scx, scy, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, r.offX, r.offY, r.byTile, al)
 			}
 		}
 	}
+}
 
+func (f *renderFrame) drawVisuals() {
 	// Pass 4: RoomVisual overlay (if enabled)
-	if p.ShowVisuals {
-		for _, r := range visRooms {
+	if f.p.ShowVisuals {
+		for _, r := range f.visRooms {
 			if len(r.snap.Visuals) == 0 {
 				continue
 			}
 			for _, v := range r.snap.Visuals {
-				drawVisualOp(cv, &path, originX, originY, halfW, halfH, cam.Zoom, cosY, sinY, float32(r.offX), float32(r.offY), v)
+				drawVisualOp(f.cv, &f.path, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, float32(r.offX), float32(r.offY), v)
 			}
 		}
 	}
-
-	cv.Restore()
 }
 
 func drawIsoEllipse(cv *paint.Canvas, p *paint.Path, cx, cy, rx, ry float32, fill geom.Color, stroke *paint.Stroke) {
@@ -1804,50 +1876,7 @@ func creepRoleFlag(obj screeps.RoomObject) float32 {
 	case strings.Contains(lower, "harvester"), strings.Contains(lower, "miner"):
 		return 0
 	}
-	// Fallback: infer from body parts.
-	var hasMelee, hasRanged, hasHeal, hasWork, hasCarry, hasClaim, hasTough bool
-	if obj.Raw != nil {
-		if body, ok := obj.Raw["body"].([]any); ok {
-			for _, raw := range body {
-				if m, ok := raw.(map[string]any); ok {
-					switch m["type"] {
-					case "attack":
-						hasMelee = true
-					case "ranged_attack":
-						hasRanged = true
-					case "heal":
-						hasHeal = true
-					case "work":
-						hasWork = true
-					case "carry":
-						hasCarry = true
-					case "claim":
-						hasClaim = true
-					case "tough":
-						hasTough = true
-					}
-				}
-			}
-		}
-	}
-	switch {
-	case hasClaim:
-		return 9
-	case hasHeal && !hasMelee && !hasRanged:
-		return 7
-	case hasRanged && !hasMelee:
-		return 8
-	case hasWork && hasTough && !hasCarry && !hasMelee:
-		return 6
-	case hasMelee || hasRanged || hasHeal:
-		return 5
-	case !hasWork && !hasCarry:
-		return 4
-	case hasCarry && !hasWork:
-		return 1
-	default:
-		return 0
-	}
+	return inferBodyRole(obj)
 }
 
 func objectActionAngle(obj screeps.RoomObject, fx, fy float32) (float64, bool) {
@@ -1948,40 +1977,8 @@ func (p *Painter) resolveTowerFacing(obj screeps.RoomObject) (float64, bool) {
 }
 
 func sdfObjectKind(typ string) (kind float32, padX, padTop, padBot float32, ok bool) {
-	switch typ {
-	case "spawn":
-		return 1, 1.65, 1.95, 0.85, true
-	case "controller":
-		return 2, 1.65, 2.55, 0.85, true
-	case "source":
-		return 3, 1.50, 1.75, 0.80, true
-	case "mineral":
-		return 4, 1.50, 1.75, 0.80, true
-	case "extension":
-		return 5, 1.30, 1.45, 0.75, true
-	case "tower":
-		return 6, 1.60, 1.90, 0.85, true
-	case "storage", "factory":
-		return 7, 1.60, 1.85, 0.85, true
-	case "container":
-		return 8, 1.25, 1.35, 0.72, true
-	case "creep", "powerCreep":
-		return 9, 1.45, 1.72, 0.76, true
-	case "resource":
-		return 10, 1.10, 1.20, 0.65, true
-	case "constructedWall":
-		return 11, 1.35, 1.40, 0.72, true
-	case "tombstone", "ruin":
-		return 12, 1.30, 1.65, 0.72, true
-	case "extractor":
-		return 13, 1.55, 1.95, 0.82, true
-	case "link":
-		return 14, 1.32, 1.35, 0.72, true
-	case "terminal":
-		return 15, 1.50, 1.95, 0.80, true
-	default:
-		return 0, 0, 0, 0, false
-	}
+	m, ok := sdfModels[typ]
+	return m.kind, m.x, m.top, m.bottom, ok
 }
 
 func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, animSec float32, obj screeps.RoomObject, showHP bool) {
@@ -2025,270 +2022,58 @@ func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY f
 		return
 	}
 
-	// Render true 3D raymarched SDF models on the GPU when available.
-	if shaders.Objects != nil {
-		if kind, pX, pTop, pBot, ok := sdfObjectKind(obj.Type); ok {
-			var factionCol geom.Color
-			switch obj.Type {
-			case "source", "resource":
-				factionCol = geom.Hex(0xffb300)
-			case "mineral":
-				factionCol = geom.Hex(0x00acc1)
-			case "controller":
-				if obj.User != "" {
-					factionCol = mixColor(geom.Hex(0x80cbc4), userColor(obj.User), 0.55)
-				} else {
-					factionCol = geom.Hex(0x90a4ae)
-				}
-			case "spawn":
-				factionCol = mixColor(geom.Hex(0x66bb6a), userColor(obj.User), 0.55)
-			case "tower":
-				factionCol = mixColor(geom.Hex(0xef5350), userColor(obj.User), 0.40)
-			case "storage", "terminal", "factory":
-				factionCol = geom.Hex(0xab47bc)
-			case "container":
-				factionCol = geom.Hex(0x8d6e63)
-			case "constructedWall":
-				factionCol = geom.Hex(0x607d8b)
-			default:
-				factionCol = userColor(obj.User)
-			}
-
-			en, capVal := objEnergy(obj)
-			var enRatio float32
-			if capVal > 0 {
-				enRatio = geom.Clamp32(float32(en)/float32(capVal), 0, 1)
-			} else if en > 0 {
-				enRatio = 1
-			}
-
-			var flags float32
-			if obj.Type == "spawn" && len(obj.Spawning) > 0 {
-				flags = 4
-			} else if obj.Type == "creep" || obj.Type == "powerCreep" {
-				flags = creepRoleFlag(obj)
-			}
-
-			rx := hw * pX
-			rTop := hw * pTop
-			rBot := hw * pBot
-			rect := geom.Rect{
-				X: cx - rx,
-				Y: cy - rTop,
-				W: rx * 2,
-				H: rTop + rBot,
-			}
-			cv.DrawShader(rect, paint.ShaderCall{
-				Shader: shaders.Objects,
-				Time:   animDur,
-				Params: paint.ShaderParams{
-					kind, cosY, sinY, enRatio,
-					factionCol.R, factionCol.G, factionCol.B, flags,
-					rx, rTop, hw, 0,
-				},
-			})
-
-			// Crisp HP bar above damaged creeps
-			if showHP && (obj.Type == "creep" || obj.Type == "powerCreep") && obj.HitsMax > 0 && obj.Hits < obj.HitsMax {
-				h, _ := objectBoxMetrics(obj.Type, z)
-				ratio := geom.Clamp32(float32(obj.Hits)/float32(obj.HitsMax), 0, 1)
-				barW := hw * 1.1
-				barH := max(float32(2), 2.5*z)
-				bx := cx - barW/2
-				by := cy - hh - (h + 5*z)
-				hpCol := geom.Hex(0x66bb6a)
-				if ratio < 0.35 {
-					hpCol = geom.Hex(0xef5350)
-				} else if ratio < 0.70 {
-					hpCol = geom.Hex(0xffb74d)
-				}
-				cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW, H: barH}, paint.Paint{Color: geom.Hex(0x1a2228)})
-				cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW * ratio, H: barH}, paint.Paint{Color: hpCol})
-			}
-			return
-		}
+	if drawObjectShader(cv, cx, cy, hw, hh, z, cosY, sinY, animDur, obj, showHP) {
+		return
 	}
 
-	h, sc := objectBoxMetrics(obj.Type, z)
+	drawFallbackObject(cv, p, cx, cy, hw, hh, z, animSec, obj, showHP)
+}
+
+func objectFactionColor(obj screeps.RoomObject) geom.Color {
+	var factionCol geom.Color
 	switch obj.Type {
-	case "constructedWall":
-		drawSoftShadow(cv, p, cx, cy, hw*0.88, hh*0.88)
-		drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
-			geom.Hex(0x5a6270), geom.Hex(0x404652), geom.Hex(0x2d323b))
-	case "source":
-		// Soft warm glow + shadow + dark volcanic pedestal + 3 glowing golden crystal spires
-		pulse := float32(0.5 + 0.5*math.Sin(float64(animSec)*2.2+float64(obj.X)))
-		drawSoftShadow(cv, p, cx, cy, hw*0.85, hh*0.85)
-		drawIsoEllipse(cv, p, cx, cy, hw*0.98, hh*0.98, hexAlpha(0xffb300, 0.10+0.06*pulse), nil)
-		bTop, bLeft, bRight := tintedBase(geom.Hex(0xffb300))
-		drawIsoOctagon(cv, p, cx, cy, hw*0.76, hh*0.76, 2.4*z, bTop, bLeft, bRight)
-		drawIsoPyramid(cv, p, cx-hw*0.18, cy-2*z, hw*0.36, hh*0.36, (11.2+0.6*pulse)*z,
-			geom.Hex(0xffe082), geom.Hex(0xffb300), geom.Hex(0xe65100))
-		drawIsoPyramid(cv, p, cx+hw*0.18, cy-2*z, hw*0.30, hh*0.30, 8.5*z,
-			geom.Hex(0xfff59d), geom.Hex(0xfbc02d), geom.Hex(0xf57f17))
-		drawIsoPyramid(cv, p, cx+hw*0.02, cy+hh*0.15-2*z, hw*0.24, hh*0.24, 6.5*z,
-			geom.Hex(0xffecb3), geom.Hex(0xffca28), geom.Hex(0xef6c00))
+	case "source", "resource":
+		factionCol = geom.Hex(0xffb300)
 	case "mineral":
-		drawSoftShadow(cv, p, cx, cy, hw*0.78, hh*0.78)
-		drawIsoEllipse(cv, p, cx, cy, hw*0.92, hh*0.92, hexAlpha(0x00e5ff, 0.10), nil)
-		bTop, bLeft, bRight := tintedBase(geom.Hex(0x00acc1))
-		drawIsoOctagon(cv, p, cx, cy, hw*0.72, hh*0.72, 2.4*z, bTop, bLeft, bRight)
-		drawIsoPyramid(cv, p, cx-hw*0.06, cy-2*z, hw*0.42, hh*0.42, 12*z,
-			geom.Hex(0x80deea), geom.Hex(0x00acc1), geom.Hex(0x006064))
-		drawIsoPyramid(cv, p, cx+hw*0.22, cy-1.5*z, hw*0.22, hh*0.22, 6.5*z,
-			geom.Hex(0xb2ebf2), geom.Hex(0x26c6da), geom.Hex(0x00838f))
+		factionCol = geom.Hex(0x00acc1)
 	case "controller":
-		bob := float32(math.Sin(float64(animSec)*2.0)) * 1.1 * z
-		drawSoftShadow(cv, p, cx, cy, hw*0.94, hh*0.94)
-		top := geom.Hex(0x90a4ae)
-		left := geom.Hex(0x607d8b)
-		right := geom.Hex(0x455a64)
-		core := geom.Hex(0xb0bec5)
 		if obj.User != "" {
-			uCol := userColor(obj.User)
-			top = mixColor(geom.Hex(0x80cbc4), uCol, 0.55)
-			left = darken(top, 0.78)
-			right = darken(top, 0.58)
-			core = mixColor(top, geom.Hex(0xffffff), 0.45)
-			aura := uCol
-			aura.A = 0.14
-			drawIsoEllipse(cv, p, cx, cy, hw*1.08, hh*1.08, aura, nil)
+			factionCol = mixColor(geom.Hex(0x80cbc4), userColor(obj.User), 0.55)
+		} else {
+			factionCol = geom.Hex(0x90a4ae)
 		}
-		bTop, bLeft, bRight := tintedBase(top)
-		drawIsoOctagon(cv, p, cx, cy, hw*0.88, hh*0.88, 3.5*z, bTop, bLeft, bRight)
-		drawIsoPyramid(cv, p, cx, cy-3.5*z, hw*0.52, hh*0.52, 13.5*z, top, left, right)
-		drawIsoPyramid(cv, p, cx, cy-17.5*z+bob, hw*0.24, hh*0.24, 4.5*z, core, darken(core, 0.8), darken(core, 0.6))
 	case "spawn":
-		uCol := userColor(obj.User)
-		ringCol := mixColor(geom.Hex(0x66bb6a), uCol, 0.50)
-		spawning := len(obj.Spawning) > 0
-		pulse := float32(0.5 + 0.5*math.Sin(float64(animSec)*5.0))
-		if spawning {
-			ringCol = mixColor(ringCol, geom.Hex(0x00e676), 0.45+0.25*pulse)
-		}
-		drawSoftShadow(cv, p, cx, cy, hw*0.96, hh*0.96)
-		if spawning {
-			glow := ringCol
-			glow.A = 0.16 + 0.08*pulse
-			drawIsoEllipse(cv, p, cx, cy, hw*1.12, hh*1.12, glow, nil)
-		}
-		bTop, bLeft, bRight := tintedBase(ringCol)
-		drawIsoOctagon(cv, p, cx, cy, hw*0.88, hh*0.88, 4.5*z, bTop, bLeft, bRight)
-		drawIsoOctagon(cv, p, cx, cy-4.5*z, hw*0.64, hh*0.64, 2.5*z,
-			ringCol, darken(ringCol, 0.78), darken(ringCol, 0.62))
-		// Inner dark reactor well + proportional golden energy core
-		drawIsoEllipse(cv, p, cx, cy-7.1*z, hw*0.36, hh*0.36, geom.Hex(0x161d22), nil)
-		en, capVal := objEnergy(obj)
-		if capVal <= 0 {
-			capVal = 300
-		}
-		if en > 0 {
-			ratio := geom.Clamp32(float32(en)/float32(capVal), 0.2, 1.0)
-			drawIsoEllipse(cv, p, cx, cy-7.2*z, hw*0.30*ratio, hh*0.30*ratio, geom.Hex(0xffe082), nil)
-		}
-	case "extension":
-		en, capVal := objEnergy(obj)
-		if capVal <= 0 {
-			capVal = 50
-		}
-		ratio := geom.Clamp32(float32(en)/float32(capVal), 0, 1)
-		capCol := mixColor(geom.Hex(0x525742), geom.Hex(0xffee58), ratio)
-		drawSoftShadow(cv, p, cx, cy, hw*0.64, hh*0.64)
-		if ratio > 0.8 {
-			drawIsoEllipse(cv, p, cx, cy, hw*0.74, hh*0.74, hexAlpha(0xffee58, 0.10), nil)
-		}
-		bTop, bLeft, bRight := tintedBase(capCol)
-		drawIsoOctagon(cv, p, cx, cy, hw*0.58, hh*0.58, 2.4*z, bTop, bLeft, bRight)
-		drawIsoOctagon(cv, p, cx, cy-2.4*z, hw*(0.24+0.18*ratio), hh*(0.24+0.18*ratio), (1.2+1.0*ratio)*z,
-			capCol, darken(capCol, 0.82), darken(capCol, 0.68))
+		factionCol = mixColor(geom.Hex(0x66bb6a), userColor(obj.User), 0.55)
 	case "tower":
-		uCol := userColor(obj.User)
-		turretCol := mixColor(geom.Hex(0xef5350), uCol, 0.35)
-		drawSoftShadow(cv, p, cx, cy, hw*0.86, hh*0.86)
-		bTop, bLeft, bRight := tintedBase(turretCol)
-		drawIsoOctagon(cv, p, cx, cy, hw*0.78, hh*0.78, 4.5*z, bTop, bLeft, bRight)
-		drawIsoOctagon(cv, p, cx, cy-4.5*z, hw*0.48, hh*0.48, 6.2*z,
-			turretCol, darken(turretCol, 0.82), darken(turretCol, 0.62))
-		// Metallic cannon barrel + bright muzzle tip
-		p.Reset()
-		p.MoveTo(cx, cy-9.5*z)
-		p.LineTo(cx+hw*0.62, cy-7.5*z)
-		p.LineTo(cx+hw*0.62, cy-5.6*z)
-		p.LineTo(cx, cy-7.6*z)
-		p.Close()
-		cv.DrawPath(p, paint.Paint{Color: geom.Hex(0xcfd8dc)})
-		drawIsoEllipse(cv, p, cx+hw*0.62, cy-6.5*z, hw*0.10, hh*0.10, geom.Hex(0xffab40), nil)
+		factionCol = mixColor(geom.Hex(0xef5350), userColor(obj.User), 0.40)
 	case "storage", "terminal", "factory":
-		bTop, bLeft, bRight := tintedBase(geom.Hex(0xab47bc))
-		drawSoftShadow(cv, p, cx, cy, hw*0.92, hh*0.92)
-		drawIsoBox(cv, p, cx, cy, hw*0.84, hh*0.84, 5*z, bTop, bLeft, bRight)
-		drawIsoOctagon(cv, p, cx, cy-5*z, hw*0.60, hh*0.60, 6.5*z,
-			geom.Hex(0xab47bc), geom.Hex(0x8e24aa), geom.Hex(0x6a1b9a))
+		factionCol = geom.Hex(0xab47bc)
 	case "container":
-		drawSoftShadow(cv, p, cx, cy, hw*0.68, hh*0.68)
-		drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
-			geom.Hex(0x8d6e63), geom.Hex(0x6d4c41), geom.Hex(0x4e342e))
-		en, capVal := objEnergy(obj)
-		if capVal <= 0 {
-			capVal = 2000
-		}
-		if en > 0 {
-			ratio := geom.Clamp32(float32(en)/float32(capVal), 0.15, 1.0)
-			drawDiamond(cv, p, cx, cy-h-0.3*z, hw*sc*0.68*ratio, hh*sc*0.68*ratio, geom.Hex(0xffd54f), geom.Color{})
-		}
-	case "resource":
-		drawSoftShadow(cv, p, cx, cy, hw*0.42, hh*0.42)
-		drawIsoEllipse(cv, p, cx, cy, hw*0.52, hh*0.52, hexAlpha(0xfff176, 0.16), nil)
-		drawIsoPyramid(cv, p, cx, cy, hw*0.36, hh*0.36, 4.5*z,
-			geom.Hex(0xfff176), geom.Hex(0xfbc02d), geom.Hex(0xf57f17))
-	case "tombstone", "ruin":
-		drawSoftShadow(cv, p, cx, cy, hw*0.55, hh*0.55)
-		drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
-			geom.Hex(0x78909c), geom.Hex(0x546e7a), geom.Hex(0x37474f))
-	case "creep", "powerCreep":
-		col := userColor(obj.User)
-		bTop, bLeft, bRight := tintedBase(col)
-		hasAttack, hasHeal, _, _ := creepRoleFlags(obj)
-		en, _ := objEnergy(obj)
-
-		drawSoftShadow(cv, p, cx, cy, hw*0.62, hh*0.62)
-		if hasAttack {
-			// Crisp tactical combat ring around brawlers/defenders/skirmishers
-			drawIsoEllipse(cv, p, cx, cy, hw*0.70, hh*0.70, hexAlpha(0xff5252, 0.12),
-				&paint.Stroke{Width: max(float32(0.8), 0.75*z), Color: hexAlpha(0xff8a65, 0.70)})
-		} else if hasHeal {
-			drawIsoEllipse(cv, p, cx, cy, hw*0.70, hh*0.70, hexAlpha(0x66bb6a, 0.14),
-				&paint.Stroke{Width: max(float32(0.8), 0.75*z), Color: hexAlpha(0x66bb6a, 0.75)})
-		}
-		drawIsoOctagon(cv, p, cx, cy, hw*0.56, hh*0.56, 2.2*z, bTop, bLeft, bRight)
-		drawIsoOctagon(cv, p, cx, cy-2.2*z, hw*0.44, hh*0.44, 2.8*z,
-			col, darken(col, 0.78), darken(col, 0.62))
-		coreCol := mixColor(col, geom.Hex(0xffffff), 0.65)
-		if en > 0 {
-			coreCol = geom.Hex(0xffe082) // glowing gold core when carrying energy
-		}
-		drawIsoOctagon(cv, p, cx, cy-5.0*z, hw*0.21, hh*0.21, 1.0*z,
-			coreCol, darken(coreCol, 0.85), darken(coreCol, 0.7))
-
-		if obj.HitsMax > 0 && obj.Hits < obj.HitsMax {
-			ratio := geom.Clamp32(float32(obj.Hits)/float32(obj.HitsMax), 0, 1)
-			barW := hw * 1.1
-			barH := max(float32(2), 2.5*z)
-			bx := cx - barW/2
-			by := cy - hh - (h + 5*z)
-			hpCol := geom.Hex(0x66bb6a)
-			if ratio < 0.35 {
-				hpCol = geom.Hex(0xef5350)
-			} else if ratio < 0.70 {
-				hpCol = geom.Hex(0xffb74d)
-			}
-			cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW, H: barH}, paint.Paint{Color: geom.Hex(0x1a2228)})
-			cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW * ratio, H: barH}, paint.Paint{Color: hpCol})
-		}
+		factionCol = geom.Hex(0x8d6e63)
+	case "constructedWall":
+		factionCol = geom.Hex(0x607d8b)
 	default:
-		drawSoftShadow(cv, p, cx, cy, hw*0.70, hh*0.70)
-		drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
-			geom.Hex(0xb0bec5), geom.Hex(0x78909c), geom.Hex(0x546e7a))
+		factionCol = userColor(obj.User)
+	}
+	return factionCol
+}
+
+func drawDamagedCreepHealth(showHP bool, obj screeps.RoomObject, z float32, hw float32, cx float32, cy float32, hh float32, cv *paint.Canvas) {
+	if showHP && (obj.Type == "creep" || obj.Type == "powerCreep") && obj.HitsMax > 0 && obj.Hits < obj.HitsMax {
+		h, _ := objectBoxMetrics(obj.Type, z)
+		ratio := geom.Clamp32(float32(obj.Hits)/float32(obj.HitsMax), 0, 1)
+		barW := hw * 1.1
+		barH := max(float32(2), 2.5*z)
+		bx := cx - barW/2
+		by := cy - hh - (h + 5*z)
+		hpCol := geom.Hex(0x66bb6a)
+		if ratio < 0.35 {
+			hpCol = geom.Hex(0xef5350)
+		} else if ratio < 0.70 {
+			hpCol = geom.Hex(0xffb74d)
+		}
+		cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW, H: barH}, paint.Paint{Color: geom.Hex(0x1a2228)})
+		cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW * ratio, H: barH}, paint.Paint{Color: hpCol})
 	}
 }
 
@@ -2480,11 +2265,11 @@ func drawVisualOp(cv *paint.Canvas, p *paint.Path, originX, originY, hw, hh, z, 
 	}
 	opac := geom.Clamp32(v.Opac, 0.1, 1.0)
 	var fillCol geom.Color
-	if v.Fill != "" && !strings.EqualFold(v.Fill, "transparent") && !strings.EqualFold(v.Fill, "none") {
+	if hasVisualColor(v.Fill) {
 		fillCol = parseHexColor(v.Fill, geom.Hex(0xffffff), opac)
 	}
 	var strokeCol geom.Color
-	if v.Col != "" && !strings.EqualFold(v.Col, "transparent") && !strings.EqualFold(v.Col, "none") {
+	if hasVisualColor(v.Col) {
 		strokeCol = parseHexColor(v.Col, geom.Hex(0xffffff), opac)
 	} else if fillCol.A == 0 {
 		strokeCol = parseHexColor("", geom.Hex(0xffffff), opac)
@@ -2590,4 +2375,395 @@ func darken(c geom.Color, factor float32) geom.Color {
 		B: c.B * factor,
 		A: c.A,
 	}
+}
+
+func (f *renderFrame) isoCorner(frx, fry float32) (float32, float32) {
+	return f.originX + (frx-fry)*f.halfW, f.originY + (frx+fry)*f.halfH
+}
+
+type sdfDimensions struct{ kind, x, top, bottom float32 }
+
+var sdfModels = map[string]sdfDimensions{
+	"spawn":           {1, 1.65, 1.95, 0.85},
+	"controller":      {2, 1.65, 2.55, 0.85},
+	"source":          {3, 1.50, 1.75, 0.80},
+	"mineral":         {4, 1.50, 1.75, 0.80},
+	"extension":       {5, 1.30, 1.45, 0.75},
+	"tower":           {6, 1.60, 1.90, 0.85},
+	"storage":         {7, 1.60, 1.85, 0.85},
+	"factory":         {7, 1.60, 1.85, 0.85},
+	"container":       {8, 1.25, 1.35, 0.72},
+	"creep":           {9, 1.45, 1.72, 0.76},
+	"powerCreep":      {9, 1.45, 1.72, 0.76},
+	"resource":        {10, 1.10, 1.20, 0.65},
+	"constructedWall": {11, 1.35, 1.40, 0.72},
+	"tombstone":       {12, 1.30, 1.65, 0.72},
+	"ruin":            {12, 1.30, 1.65, 0.72},
+	"extractor":       {13, 1.55, 1.95, 0.82},
+	"link":            {14, 1.32, 1.35, 0.72},
+	"terminal":        {15, 1.50, 1.95, 0.80},
+}
+
+func inferBodyRole(obj screeps.RoomObject) float32 {
+	// Fallback: infer from body parts.
+	parts := bodyPartSet(obj)
+	hasMelee, hasRanged, hasHeal, hasWork, hasCarry, hasClaim, hasTough := parts["attack"], parts["ranged_attack"], parts["heal"], parts["work"], parts["carry"], parts["claim"], parts["tough"]
+
+	if role, ok := combatRole(hasClaim, hasHeal, hasMelee, hasRanged, hasWork, hasTough, hasCarry); ok {
+		return role
+	}
+	switch {
+	case !hasWork && !hasCarry:
+		return 4
+	case hasCarry && !hasWork:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func drawFallbackConstructedWall(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, h float32, sc float32) {
+	drawSoftShadow(cv, p, cx, cy, hw*0.88, hh*0.88)
+	drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
+		geom.Hex(0x5a6270), geom.Hex(0x404652), geom.Hex(0x2d323b))
+}
+
+func drawFallbackSource(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, animSec float32, obj screeps.RoomObject) {
+	// Soft warm glow + shadow + dark volcanic pedestal + 3 glowing golden crystal spires
+	pulse := float32(0.5 + 0.5*math.Sin(float64(animSec)*2.2+float64(obj.X)))
+	drawSoftShadow(cv, p, cx, cy, hw*0.85, hh*0.85)
+	drawIsoEllipse(cv, p, cx, cy, hw*0.98, hh*0.98, hexAlpha(0xffb300, 0.10+0.06*pulse), nil)
+	bTop, bLeft, bRight := tintedBase(geom.Hex(0xffb300))
+	drawIsoOctagon(cv, p, cx, cy, hw*0.76, hh*0.76, 2.4*z, bTop, bLeft, bRight)
+	drawIsoPyramid(cv, p, cx-hw*0.18, cy-2*z, hw*0.36, hh*0.36, (11.2+0.6*pulse)*z,
+		geom.Hex(0xffe082), geom.Hex(0xffb300), geom.Hex(0xe65100))
+	drawIsoPyramid(cv, p, cx+hw*0.18, cy-2*z, hw*0.30, hh*0.30, 8.5*z,
+		geom.Hex(0xfff59d), geom.Hex(0xfbc02d), geom.Hex(0xf57f17))
+	drawIsoPyramid(cv, p, cx+hw*0.02, cy+hh*0.15-2*z, hw*0.24, hh*0.24, 6.5*z,
+		geom.Hex(0xffecb3), geom.Hex(0xffca28), geom.Hex(0xef6c00))
+}
+
+func drawFallbackMineral(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32) {
+	drawSoftShadow(cv, p, cx, cy, hw*0.78, hh*0.78)
+	drawIsoEllipse(cv, p, cx, cy, hw*0.92, hh*0.92, hexAlpha(0x00e5ff, 0.10), nil)
+	bTop, bLeft, bRight := tintedBase(geom.Hex(0x00acc1))
+	drawIsoOctagon(cv, p, cx, cy, hw*0.72, hh*0.72, 2.4*z, bTop, bLeft, bRight)
+	drawIsoPyramid(cv, p, cx-hw*0.06, cy-2*z, hw*0.42, hh*0.42, 12*z,
+		geom.Hex(0x80deea), geom.Hex(0x00acc1), geom.Hex(0x006064))
+	drawIsoPyramid(cv, p, cx+hw*0.22, cy-1.5*z, hw*0.22, hh*0.22, 6.5*z,
+		geom.Hex(0xb2ebf2), geom.Hex(0x26c6da), geom.Hex(0x00838f))
+}
+
+func drawFallbackController(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, animSec float32, obj screeps.RoomObject) {
+	bob := float32(math.Sin(float64(animSec)*2.0)) * 1.1 * z
+	drawSoftShadow(cv, p, cx, cy, hw*0.94, hh*0.94)
+	top := geom.Hex(0x90a4ae)
+	left := geom.Hex(0x607d8b)
+	right := geom.Hex(0x455a64)
+	core := geom.Hex(0xb0bec5)
+	if obj.User != "" {
+		uCol := userColor(obj.User)
+		top = mixColor(geom.Hex(0x80cbc4), uCol, 0.55)
+		left = darken(top, 0.78)
+		right = darken(top, 0.58)
+		core = mixColor(top, geom.Hex(0xffffff), 0.45)
+		aura := uCol
+		aura.A = 0.14
+		drawIsoEllipse(cv, p, cx, cy, hw*1.08, hh*1.08, aura, nil)
+	}
+	bTop, bLeft, bRight := tintedBase(top)
+	drawIsoOctagon(cv, p, cx, cy, hw*0.88, hh*0.88, 3.5*z, bTop, bLeft, bRight)
+	drawIsoPyramid(cv, p, cx, cy-3.5*z, hw*0.52, hh*0.52, 13.5*z, top, left, right)
+	drawIsoPyramid(cv, p, cx, cy-17.5*z+bob, hw*0.24, hh*0.24, 4.5*z, core, darken(core, 0.8), darken(core, 0.6))
+}
+
+func drawFallbackSpawn(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, animSec float32, obj screeps.RoomObject) {
+	uCol := userColor(obj.User)
+	ringCol := mixColor(geom.Hex(0x66bb6a), uCol, 0.50)
+	spawning := len(obj.Spawning) > 0
+	pulse := float32(0.5 + 0.5*math.Sin(float64(animSec)*5.0))
+	if spawning {
+		ringCol = mixColor(ringCol, geom.Hex(0x00e676), 0.45+0.25*pulse)
+	}
+	drawSoftShadow(cv, p, cx, cy, hw*0.96, hh*0.96)
+	if spawning {
+		glow := ringCol
+		glow.A = 0.16 + 0.08*pulse
+		drawIsoEllipse(cv, p, cx, cy, hw*1.12, hh*1.12, glow, nil)
+	}
+	bTop, bLeft, bRight := tintedBase(ringCol)
+	drawIsoOctagon(cv, p, cx, cy, hw*0.88, hh*0.88, 4.5*z, bTop, bLeft, bRight)
+	drawIsoOctagon(cv, p, cx, cy-4.5*z, hw*0.64, hh*0.64, 2.5*z,
+		ringCol, darken(ringCol, 0.78), darken(ringCol, 0.62))
+	// Inner dark reactor well + proportional golden energy core
+	drawIsoEllipse(cv, p, cx, cy-7.1*z, hw*0.36, hh*0.36, geom.Hex(0x161d22), nil)
+	en, capVal := objEnergy(obj)
+	if capVal <= 0 {
+		capVal = 300
+	}
+	if en > 0 {
+		ratio := geom.Clamp32(float32(en)/float32(capVal), 0.2, 1.0)
+		drawIsoEllipse(cv, p, cx, cy-7.2*z, hw*0.30*ratio, hh*0.30*ratio, geom.Hex(0xffe082), nil)
+	}
+}
+
+func drawFallbackExtension(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, obj screeps.RoomObject) {
+	en, capVal := objEnergy(obj)
+	if capVal <= 0 {
+		capVal = 50
+	}
+	ratio := geom.Clamp32(float32(en)/float32(capVal), 0, 1)
+	capCol := mixColor(geom.Hex(0x525742), geom.Hex(0xffee58), ratio)
+	drawSoftShadow(cv, p, cx, cy, hw*0.64, hh*0.64)
+	if ratio > 0.8 {
+		drawIsoEllipse(cv, p, cx, cy, hw*0.74, hh*0.74, hexAlpha(0xffee58, 0.10), nil)
+	}
+	bTop, bLeft, bRight := tintedBase(capCol)
+	drawIsoOctagon(cv, p, cx, cy, hw*0.58, hh*0.58, 2.4*z, bTop, bLeft, bRight)
+	drawIsoOctagon(cv, p, cx, cy-2.4*z, hw*(0.24+0.18*ratio), hh*(0.24+0.18*ratio), (1.2+1.0*ratio)*z,
+		capCol, darken(capCol, 0.82), darken(capCol, 0.68))
+}
+
+func drawFallbackTower(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, obj screeps.RoomObject) {
+	uCol := userColor(obj.User)
+	turretCol := mixColor(geom.Hex(0xef5350), uCol, 0.35)
+	drawSoftShadow(cv, p, cx, cy, hw*0.86, hh*0.86)
+	bTop, bLeft, bRight := tintedBase(turretCol)
+	drawIsoOctagon(cv, p, cx, cy, hw*0.78, hh*0.78, 4.5*z, bTop, bLeft, bRight)
+	drawIsoOctagon(cv, p, cx, cy-4.5*z, hw*0.48, hh*0.48, 6.2*z,
+		turretCol, darken(turretCol, 0.82), darken(turretCol, 0.62))
+	// Metallic cannon barrel + bright muzzle tip
+	p.Reset()
+	p.MoveTo(cx, cy-9.5*z)
+	p.LineTo(cx+hw*0.62, cy-7.5*z)
+	p.LineTo(cx+hw*0.62, cy-5.6*z)
+	p.LineTo(cx, cy-7.6*z)
+	p.Close()
+	cv.DrawPath(p, paint.Paint{Color: geom.Hex(0xcfd8dc)})
+	drawIsoEllipse(cv, p, cx+hw*0.62, cy-6.5*z, hw*0.10, hh*0.10, geom.Hex(0xffab40), nil)
+}
+
+func drawFallbackStorage(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32) {
+	bTop, bLeft, bRight := tintedBase(geom.Hex(0xab47bc))
+	drawSoftShadow(cv, p, cx, cy, hw*0.92, hh*0.92)
+	drawIsoBox(cv, p, cx, cy, hw*0.84, hh*0.84, 5*z, bTop, bLeft, bRight)
+	drawIsoOctagon(cv, p, cx, cy-5*z, hw*0.60, hh*0.60, 6.5*z,
+		geom.Hex(0xab47bc), geom.Hex(0x8e24aa), geom.Hex(0x6a1b9a))
+}
+
+func drawFallbackContainer(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, h float32, sc float32, obj screeps.RoomObject) {
+	drawSoftShadow(cv, p, cx, cy, hw*0.68, hh*0.68)
+	drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
+		geom.Hex(0x8d6e63), geom.Hex(0x6d4c41), geom.Hex(0x4e342e))
+	en, capVal := objEnergy(obj)
+	if capVal <= 0 {
+		capVal = 2000
+	}
+	if en > 0 {
+		ratio := geom.Clamp32(float32(en)/float32(capVal), 0.15, 1.0)
+		drawDiamond(cv, p, cx, cy-h-0.3*z, hw*sc*0.68*ratio, hh*sc*0.68*ratio, geom.Hex(0xffd54f), geom.Color{})
+	}
+}
+
+func drawFallbackResource(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32) {
+	drawSoftShadow(cv, p, cx, cy, hw*0.42, hh*0.42)
+	drawIsoEllipse(cv, p, cx, cy, hw*0.52, hh*0.52, hexAlpha(0xfff176, 0.16), nil)
+	drawIsoPyramid(cv, p, cx, cy, hw*0.36, hh*0.36, 4.5*z,
+		geom.Hex(0xfff176), geom.Hex(0xfbc02d), geom.Hex(0xf57f17))
+}
+
+func drawFallbackTombstone(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, h float32, sc float32) {
+	drawSoftShadow(cv, p, cx, cy, hw*0.55, hh*0.55)
+	drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
+		geom.Hex(0x78909c), geom.Hex(0x546e7a), geom.Hex(0x37474f))
+}
+
+func drawFallbackCreep(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, h float32, obj screeps.RoomObject) {
+	col := userColor(obj.User)
+	bTop, bLeft, bRight := tintedBase(col)
+	hasAttack, hasHeal, _, _ := creepRoleFlags(obj)
+	en, _ := objEnergy(obj)
+
+	drawSoftShadow(cv, p, cx, cy, hw*0.62, hh*0.62)
+	if hasAttack {
+		// Crisp tactical combat ring around brawlers/defenders/skirmishers
+		drawIsoEllipse(cv, p, cx, cy, hw*0.70, hh*0.70, hexAlpha(0xff5252, 0.12),
+			&paint.Stroke{Width: max(float32(0.8), 0.75*z), Color: hexAlpha(0xff8a65, 0.70)})
+	} else if hasHeal {
+		drawIsoEllipse(cv, p, cx, cy, hw*0.70, hh*0.70, hexAlpha(0x66bb6a, 0.14),
+			&paint.Stroke{Width: max(float32(0.8), 0.75*z), Color: hexAlpha(0x66bb6a, 0.75)})
+	}
+	drawIsoOctagon(cv, p, cx, cy, hw*0.56, hh*0.56, 2.2*z, bTop, bLeft, bRight)
+	drawIsoOctagon(cv, p, cx, cy-2.2*z, hw*0.44, hh*0.44, 2.8*z,
+		col, darken(col, 0.78), darken(col, 0.62))
+	coreCol := mixColor(col, geom.Hex(0xffffff), 0.65)
+	if en > 0 {
+		coreCol = geom.Hex(0xffe082) // glowing gold core when carrying energy
+	}
+	drawIsoOctagon(cv, p, cx, cy-5.0*z, hw*0.21, hh*0.21, 1.0*z,
+		coreCol, darken(coreCol, 0.85), darken(coreCol, 0.7))
+
+	if obj.HitsMax > 0 && obj.Hits < obj.HitsMax {
+		ratio := geom.Clamp32(float32(obj.Hits)/float32(obj.HitsMax), 0, 1)
+		barW := hw * 1.1
+		barH := max(float32(2), 2.5*z)
+		bx := cx - barW/2
+		by := cy - hh - (h + 5*z)
+		hpCol := geom.Hex(0x66bb6a)
+		if ratio < 0.35 {
+			hpCol = geom.Hex(0xef5350)
+		} else if ratio < 0.70 {
+			hpCol = geom.Hex(0xffb74d)
+		}
+		cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW, H: barH}, paint.Paint{Color: geom.Hex(0x1a2228)})
+		cv.DrawRect(geom.Rect{X: bx, Y: by, W: barW * ratio, H: barH}, paint.Paint{Color: hpCol})
+	}
+}
+
+func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, animSec float32, obj screeps.RoomObject, showHP bool) {
+	h, sc := objectBoxMetrics(obj.Type, z)
+	switch obj.Type {
+	case "constructedWall":
+		drawFallbackConstructedWall(cv, p, cx, cy, hw, hh, h, sc)
+	case "source":
+		drawFallbackSource(cv, p, cx, cy, hw, hh, z, animSec, obj)
+	case "mineral":
+		drawFallbackMineral(cv, p, cx, cy, hw, hh, z)
+	case "controller":
+		drawFallbackController(cv, p, cx, cy, hw, hh, z, animSec, obj)
+	case "spawn":
+		drawFallbackSpawn(cv, p, cx, cy, hw, hh, z, animSec, obj)
+	case "extension":
+		drawFallbackExtension(cv, p, cx, cy, hw, hh, z, obj)
+	case "tower":
+		drawFallbackTower(cv, p, cx, cy, hw, hh, z, obj)
+	case "storage", "terminal", "factory":
+		drawFallbackStorage(cv, p, cx, cy, hw, hh, z)
+	case "container":
+		drawFallbackContainer(cv, p, cx, cy, hw, hh, z, h, sc, obj)
+	case "resource":
+		drawFallbackResource(cv, p, cx, cy, hw, hh, z)
+	case "tombstone", "ruin":
+		drawFallbackTombstone(cv, p, cx, cy, hw, hh, h, sc)
+	case "creep", "powerCreep":
+		drawFallbackCreep(cv, p, cx, cy, hw, hh, z, h, obj)
+
+	default:
+		drawSoftShadow(cv, p, cx, cy, hw*0.70, hh*0.70)
+		drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
+			geom.Hex(0xb0bec5), geom.Hex(0x78909c), geom.Hex(0x546e7a))
+	}
+}
+
+func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, obj screeps.RoomObject, showHP bool) bool {
+	// Render true 3D raymarched SDF models on the GPU when available.
+	if shaders.Objects != nil {
+		if kind, pX, pTop, pBot, ok := sdfObjectKind(obj.Type); ok {
+			factionCol := objectFactionColor(obj)
+
+			en, capVal := objEnergy(obj)
+			var enRatio float32
+			if capVal > 0 {
+				enRatio = geom.Clamp32(float32(en)/float32(capVal), 0, 1)
+			} else if en > 0 {
+				enRatio = 1
+			}
+
+			var flags float32
+			if obj.Type == "spawn" && len(obj.Spawning) > 0 {
+				flags = 4
+			} else if obj.Type == "creep" || obj.Type == "powerCreep" {
+				flags = creepRoleFlag(obj)
+			}
+
+			rx := hw * pX
+			rTop := hw * pTop
+			rBot := hw * pBot
+			rect := geom.Rect{
+				X: cx - rx,
+				Y: cy - rTop,
+				W: rx * 2,
+				H: rTop + rBot,
+			}
+			cv.DrawShader(rect, paint.ShaderCall{
+				Shader: shaders.Objects,
+				Time:   animDur,
+				Params: paint.ShaderParams{
+					kind, cosY, sinY, enRatio,
+					factionCol.R, factionCol.G, factionCol.B, flags,
+					rx, rTop, hw, 0,
+				},
+			})
+
+			// Crisp HP bar above damaged creeps
+			drawDamagedCreepHealth(showHP, obj, z, hw, cx, cy, hh, cv)
+			return true
+		}
+	}
+	return false
+}
+
+func hasVisualColor(color string) bool {
+	return color != "" && !strings.EqualFold(color, "transparent") && !strings.EqualFold(color, "none")
+}
+
+type roomGridIndex map[[2]int]*worldRoom
+
+func (byGrid roomGridIndex) lookupTile(wx, wy int) (*worldRoom, int, int, bool) {
+	rx, ry := wx/GridSize, wy/GridSize
+	if wx < 0 {
+		rx = (wx+1)/GridSize - 1
+	}
+	if wy < 0 {
+		ry = (wy+1)/GridSize - 1
+	}
+	r := byGrid[[2]int{rx, ry}]
+	if r == nil {
+		return nil, 0, 0, false
+	}
+	lx, ly := wx-r.offX, wy-r.offY
+	if lx < 0 || lx >= GridSize || ly < 0 || ly >= GridSize {
+		return nil, 0, 0, false
+	}
+	return r, lx, ly, true
+}
+
+func drawWallFaces(dst *paint.Canvas, faces *[5]paint.Path, visible [5]bool, center bool) {
+	for i, col := range [...]geom.Color{geom.Hex(0x2b303a), geom.Hex(0x21252d), geom.Hex(0x3a404d), geom.Hex(0x434a59), geom.Hex(0x4d5566)} {
+		if !visible[i] {
+			continue
+		}
+		if !center {
+			col = darken(col, .8)
+		}
+		dst.DrawPath(&faces[i], paint.Paint{Color: col})
+	}
+}
+
+func bodyPartSet(obj screeps.RoomObject) map[string]bool {
+	parts := map[string]bool{}
+	body, _ := obj.Raw["body"].([]any)
+	for _, raw := range body {
+		m, _ := raw.(map[string]any)
+		if k, ok := m["type"].(string); ok {
+			parts[k] = true
+		}
+	}
+	return parts
+}
+
+func combatRole(claim, heal, melee, ranged, work, tough, carry bool) (float32, bool) {
+	switch {
+	case claim:
+		return 9, true
+	case heal && !melee && !ranged:
+		return 7, true
+	case ranged && !melee:
+		return 8, true
+	case work && tough && !carry && !melee:
+		return 6, true
+	case melee || ranged || heal:
+		return 5, true
+	}
+	return 0, false
 }

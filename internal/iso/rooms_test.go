@@ -120,10 +120,7 @@ func TestScreenToWorldTile(t *testing.T) {
 		}
 
 		// Backward-compatible ScreenToTile on center room
-		sx, sy, sok := cam.ScreenToTile(posC, sz, center)
-		if !sok || sx != 24 || sy != 17 {
-			t.Errorf("rot=%d ScreenToTile = (%d, %d, %v), want (24, 17, true)", rot, sx, sy, sok)
-		}
+		checkLegacyPicking(t, cam, posC, sz, center, rot)
 
 		// Pick tile in East neighbor room W8N7 (offX=+50, offY=0)
 		posE := project(GridSize, 0, 12, 33)
@@ -143,5 +140,12 @@ func TestScreenToWorldTile(t *testing.T) {
 		if r, x, y, hit := cam.ScreenToWorldTile(geom.Offset{X: -5000, Y: -5000}, sz, center, neighbors); hit {
 			t.Errorf("rot=%d far outside hit = (%q, %d, %d), want miss", rot, r, x, y)
 		}
+	}
+}
+
+func checkLegacyPicking(t *testing.T, cam Camera, posC geom.Offset, sz geom.Size, center *screeps.RoomSnapshot, rot int) {
+	sx, sy, sok := cam.ScreenToTile(posC, sz, center)
+	if !sok || sx != 24 || sy != 17 {
+		t.Errorf("rot=%d ScreenToTile = (%d, %d, %v), want (24, 17, true)", rot, sx, sy, sok)
 	}
 }

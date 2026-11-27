@@ -254,6 +254,10 @@ func (c *Client) runSession(ctx context.Context) error {
 
 	// Wait briefly for auth ok, then subscribe to current room.
 	subscribed := false
+	return readRoomUpdates(ctx, conn, c, subscribed)
+}
+
+func readRoomUpdates(ctx context.Context, conn *websocket.Conn, c *Client, subscribed bool) error {
 	for {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -485,38 +489,24 @@ func parseVisuals(raw string) []VisualOp {
 		if txt, ok := m["text"].(string); ok {
 			op.Text = txt
 		}
-		if pts, ok := m["points"].([]any); ok {
-			for _, pt := range pts {
-				if pair, ok := pt.([]any); ok && len(pair) >= 2 {
-					px, _ := pair[0].(float64)
-					py, _ := pair[1].(float64)
-					op.Pts = append(op.Pts, [2]float32{float32(px), float32(py)})
-				}
-			}
-		}
-		if s, ok := m["s"].(map[string]any); ok {
-			if r, ok := s["radius"].(float64); ok {
-				op.R = float32(r)
-			}
-			if f, ok := s["fill"].(string); ok {
-				op.Fill = f
-			}
-			if c, ok := s["stroke"].(string); ok {
-				op.Col = c
-			}
-			if c, ok := s["color"].(string); ok && op.Col == "" {
-				op.Col = c
-			}
-			if o, ok := s["opacity"].(float64); ok {
-				op.Opac = float32(o)
-			}
-			if sw, ok := s["strokeWidth"].(float64); ok {
-				op.SW = float32(sw)
-			}
-		}
+		readVisualPoints(m, &op)
+		readVisualStyle(m, &op)
+
 		out = append(out, op)
 	}
 	return out
+}
+
+func readVisualPoints(m map[string]any, op *VisualOp) {
+	if pts, ok := m["points"].([]any); ok {
+		for _, pt := range pts {
+			if pair, ok := pt.([]any); ok && len(pair) >= 2 {
+				px, _ := pair[0].(float64)
+				py, _ := pair[1].(float64)
+				op.Pts = append(op.Pts, [2]float32{float32(px), float32(py)})
+			}
+		}
+	}
 }
 
 func deepCopyMap(m map[string]any) map[string]any {
@@ -591,4 +581,27 @@ func parseRoomObject(id string, raw map[string]any) RoomObject {
 		obj.Spawning = v
 	}
 	return obj
+}
+
+func readVisualStyle(m map[string]any, op *VisualOp) {
+	if s, ok := m["s"].(map[string]any); ok {
+		if r, ok := s["radius"].(float64); ok {
+			op.R = float32(r)
+		}
+		if f, ok := s["fill"].(string); ok {
+			op.Fill = f
+		}
+		if c, ok := s["stroke"].(string); ok {
+			op.Col = c
+		}
+		if c, ok := s["color"].(string); ok && op.Col == "" {
+			op.Col = c
+		}
+		if o, ok := s["opacity"].(float64); ok {
+			op.Opac = float32(o)
+		}
+		if sw, ok := s["strokeWidth"].(float64); ok {
+			op.SW = float32(sw)
+		}
+	}
 }
