@@ -25,6 +25,7 @@ type eventFeed struct {
 }
 
 func (f eventFeed) Build(core.BuildContext) core.Widget {
+	sty := styleOf(f.th)
 	th := f.th
 	var evRows []core.Widget
 	for _, ev := range f.events {
@@ -33,7 +34,7 @@ func (f eventFeed) Build(core.BuildContext) core.Widget {
 	if len(evRows) == 0 {
 		evRows = append(evRows, basic.Text{
 			Content: "No events yet.",
-			Style:   th.Text.Caption.WithColor(colTextMuted),
+			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 		})
 	}
 	return basic.Column{
@@ -52,8 +53,9 @@ type eventRow struct {
 }
 
 func (r eventRow) Build(core.BuildContext) core.Widget {
+	sty := styleOf(r.th)
 	ev, th := r.event, r.th
-	evCol := colTextMuted
+	evCol := sty.Text.Secondary
 	var evIconWidget core.Widget
 	if spec, ok := icons.Event(ev.Kind); ok {
 		evCol = spec.Color
@@ -65,15 +67,15 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 	} else {
 		switch ev.Kind {
 		case "danger":
-			evCol = colRed
+			evCol = sty.Status.Danger
 		case "combat":
-			evCol = colAmber
+			evCol = sty.Status.Warning
 		case "raid":
-			evCol = geom.Hex(0xc084fc)
+			evCol = sty.Status.Raid
 		case "rcl", "spawn":
-			evCol = colGreen
+			evCol = sty.Status.Success
 		case "build":
-			evCol = colCyan
+			evCol = sty.Status.Accent
 		}
 	}
 	rowChildren := make([]core.Widget, 0, 3)
@@ -89,7 +91,7 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 		},
 		basic.Text{
 			Content: "#" + ev.Room,
-			Style:   th.Text.Caption.WithColor(colTextMuted),
+			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 		},
 	)
 	return interact.GestureDetector{OnTap: func() {
@@ -98,10 +100,10 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 		}
 	},
 		Child: basic.Container{
-			Color:   colCardBg,
+			Color:   sty.Surface.Card,
 			Padding: geom.Symmetric(7, 4),
 			Radius:  4,
-			Border:  paint.Stroke{Width: 1, Color: colBorderDim},
+			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
 			Child: basic.Row{
 				Cross:    layout.CrossCenter,
 				Spacing:  6,

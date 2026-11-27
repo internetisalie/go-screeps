@@ -21,6 +21,7 @@ import (
 )
 
 func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	topBar := s.buildEmpireBar(th)
 	viewport := s.buildSB1Viewport(th)
 
@@ -44,7 +45,7 @@ func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
 	bodyChildren = append(bodyChildren, basic.Expanded{Child: mainCol})
 
 	return basic.Container{
-		Color: colBgDeep,
+		Color: sty.Surface.Background,
 		Child: basic.Column{
 			Cross: layout.CrossStretch,
 			Children: []core.Widget{
@@ -62,35 +63,36 @@ func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
 
 // Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, Room Jump).
 func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	tps := 0.0
 	if s.motion.tickPeriod > 0 {
 		tps = 1.0 / s.motion.tickPeriod.Seconds()
 	}
 	tpsText := fmt.Sprintf("%.0f t/s", tps)
-	tpsBg := geom.Hex(0x112b20)
-	tpsBd := geom.Hex(0x226646)
-	tpsFg := colGreen
+	tpsBg := sty.Playback.Running
+	tpsBd := sty.Playback.RunningBorder
+	tpsFg := sty.Status.Success
 	if s.session.localRunner != nil && s.session.localRunner.Paused() {
 		tpsText = "PAUSED"
-		tpsBg = geom.Hex(0x2b2212)
-		tpsBd = geom.Hex(0x7c5c1f)
-		tpsFg = colAmber
+		tpsBg = sty.Playback.Paused
+		tpsBd = sty.Playback.PausedBorder
+		tpsFg = sty.Status.Warning
 	}
 
 	children := []core.Widget{
 		basic.Container{
-			Color:   geom.Hex(0x14263d),
+			Color:   sty.Surface.RoomBadge,
 			Padding: geom.Symmetric(8, 3),
 			Radius:  5,
-			Border:  paint.Stroke{Width: 1, Color: colBorderFocus},
+			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Focus},
 			Child: basic.Text{
 				Content: s.snap.Room,
-				Style:   th.Text.Caption.WithColor(colCyan),
+				Style:   th.Text.Caption.WithColor(sty.Status.Accent),
 			},
 		},
 		basic.Text{
 			Content: fmt.Sprintf("Tick %d", s.snap.GameTime),
-			Style:   th.Text.Caption.WithColor(colTextBright),
+			Style:   th.Text.Caption.WithColor(sty.Text.Primary),
 		},
 		basic.Container{
 			Color:   tpsBg,
@@ -117,25 +119,25 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 			Width:  gclBarW,
 			Height: 7,
 			Child: basic.Container{
-				Color:  geom.Hex(0x1c293b),
+				Color:  sty.Gauge.Track,
 				Radius: 3,
 				Child: basic.Align{
 					Alignment: layout.AlignCenterLeft,
 					Child: basic.SizedBox{
 						Width:  max(float32(3), gclBarW*ratio),
 						Height: 7,
-						Child:  basic.Container{Color: colCyan, Radius: 3},
+						Child:  basic.Container{Color: sty.Status.Accent, Radius: 3},
 					},
 				},
 			},
 		}
 		children = append(children,
-			basic.Text{Content: fmt.Sprintf("GCL %d", emp.GCLLevel), Style: th.Text.Caption.WithColor(colTextBright)},
+			basic.Text{Content: fmt.Sprintf("GCL %d", emp.GCLLevel), Style: th.Text.Caption.WithColor(sty.Text.Primary)},
 			gclBar,
-			basic.Text{Content: fmt.Sprintf("%d%%", pct), Style: th.Text.Caption.WithColor(colTextMuted)},
+			basic.Text{Content: fmt.Sprintf("%d%%", pct), Style: th.Text.Caption.WithColor(sty.Text.Secondary)},
 			basic.Text{
 				Content: fmt.Sprintf("•  Colonies %d   Rooms %d   Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps),
-				Style:   th.Text.Caption.WithColor(colTextMuted),
+				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 			},
 		)
 	}
@@ -162,9 +164,9 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	}
 
 	return basic.Container{
-		Color:   colBarBg,
+		Color:   sty.Surface.Bar,
 		Padding: geom.Symmetric(10, 6),
-		Border:  paint.Stroke{Width: 1, Color: colBorderDim},
+		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
 		Child: basic.Row{
 			Cross:    layout.CrossCenter,
 			Spacing:  theme.Space8,
@@ -175,19 +177,20 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 
 // Row 2 (right of left sidebar): Pause, Step, segmented 1x..Max speed pills, Reset, Yaw, Zoom, Reset Cam, Zen (H).
 func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	var children []core.Widget
 
 	if s.session.localRunner != nil {
 		paused := s.session.localRunner.Paused()
 		// Unified playback icon radio group: Pause | Play | Step
-		children = append(children, sbRadioGroup(
-			sbRadioIconItem(sbIconPause, "Pause (Space)", paused, func() {
+		children = append(children, sbRadioGroup(th,
+			sbRadioIconItem(th, sbIconPause, "Pause (Space)", paused, func() {
 				s.SetState(func() { s.session.localRunner.SetPaused(true) })
 			}),
-			sbRadioIconItem(sbIconPlay, "Play (Space)", !paused, func() {
+			sbRadioIconItem(th, sbIconPlay, "Play (Space)", !paused, func() {
 				s.SetState(func() { s.session.localRunner.SetPaused(false) })
 			}),
-			sbRadioIconItem(sbIconStep, "Step +1 tick (.)", false, func() {
+			sbRadioIconItem(th, sbIconStep, "Step +1 tick (.)", false, func() {
 				s.session.localRunner.StepTick()
 				s.SetState(func() { s.applySnapshot(s.session.provider.Snapshot()) })
 				s.signal.Notify()
@@ -207,7 +210,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 				})
 			}, th))
 		}
-		children = append(children, sbRadioGroup(speedItems...))
+		children = append(children, sbRadioGroup(th, speedItems...))
 
 		// Reset icon button
 		children = append(children, overlay.Tooltip{
@@ -218,14 +221,14 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 					s.signal.Notify()
 				},
 				Child: basic.Container{
-					Color:   colPillIdleBg,
+					Color:   sty.Control.Idle,
 					Padding: geom.Symmetric(8, 5),
 					Radius:  5,
-					Border:  paint.Stroke{Width: 1, Color: colPillIdleBd},
+					Border:  paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
 					Child: basic.Icon{
 						Path:  sbIconReset,
 						Size:  14,
-						Color: colTextBright,
+						Color: sty.Text.Primary,
 						Label: "Reset simulation",
 					},
 				},
@@ -256,9 +259,9 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 	)
 
 	return basic.Container{
-		Color:   colBarBg,
+		Color:   sty.Surface.Bar,
 		Padding: geom.Symmetric(10, 5),
-		Border:  paint.Stroke{Width: 1, Color: colBorderDim},
+		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
 		Child: basic.Row{
 			Cross:    layout.CrossCenter,
 			Spacing:  theme.Space8,
@@ -269,8 +272,9 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 
 // Row 3: Layers Bar (Visuals, Beams, HP Bars, Grid, Tower DPS).
 func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	children := []core.Widget{
-		basic.Text{Content: "Layers:", Style: th.Text.Caption.WithColor(colTextMuted)},
+		basic.Text{Content: "Layers:", Style: th.Text.Caption.WithColor(sty.Text.Secondary)},
 		sbPill("Visuals", s.painter.ShowVisuals, func() {
 			s.SetState(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals })
 			s.signal.Notify()
@@ -294,9 +298,9 @@ func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
 	}
 
 	return basic.Container{
-		Color:   colBgDeep,
+		Color:   sty.Surface.Background,
 		Padding: geom.Symmetric(10, 5),
-		Border:  paint.Stroke{Width: 1, Color: colBorderDim},
+		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
 		Child: basic.Row{
 			Cross:    layout.CrossCenter,
 			Spacing:  6,
@@ -307,12 +311,13 @@ func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
 
 // Left Sidebar (276px): Colonies, collapsible Event Feed (Live), collapsible 5x5 Empire Minimap.
 func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	var sections []core.Widget
 
 	// 1. Colonies section
 	sections = append(sections, basic.Text{
 		Content: "Colonies",
-		Style:   th.Text.Body.WithWeight(600).WithColor(colTextBright),
+		Style:   th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary),
 	})
 	if s.session.localRunner != nil {
 		sums := s.session.localRunner.BotSummaries()
@@ -325,21 +330,21 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		}
 	} else {
 		sections = append(sections, basic.Container{
-			Color:   colCardBg,
+			Color:   sty.Surface.Card,
 			Padding: geom.All(8),
 			Radius:  6,
-			Border:  paint.Stroke{Width: 1, Color: colBorderDim},
+			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
 			Child: basic.Text{
 				Content: fmt.Sprintf("Remote Room %s (%d objs)", s.snap.Room, len(s.snap.Objects)),
-				Style:   th.Text.Caption.WithColor(colTextMuted),
+				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 			},
 		})
 	}
 
-	sections = append(sections, basic.Container{Color: colBorderDim, Height: 1})
+	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
 
 	// 2. Event Feed (Live) — collapsible
-	headingStyle := th.Text.Body.WithWeight(600).WithColor(colTextBright)
+	headingStyle := th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary)
 	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
 		title: "Event Feed (Live)", style: headingStyle, expanded: !s.collapseEvents,
 		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
@@ -352,7 +357,7 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		}})
 	}
 
-	sections = append(sections, basic.Container{Color: colBorderDim, Height: 1})
+	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
 
 	// 3. Minimap (Empire) — collapsible graphical 5x5 sector radar centered on s.snap.Room
 	mmLabel := s.hoverMinimapRoom
@@ -362,7 +367,7 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
 		title: "Minimap (Empire)", style: headingStyle, expanded: !s.collapseMinimap,
 		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
-		trailing: basic.Text{Content: mmLabel, Style: th.Text.Caption.WithColor(colCyan)},
+		trailing: basic.Text{Content: mmLabel, Style: th.Text.Caption.WithColor(sty.Status.Accent)},
 	}})
 	if !s.collapseMinimap {
 		sections = append(sections, s.sidebarMinimap())
@@ -371,9 +376,9 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	return basic.SizedBox{
 		Width: 288,
 		Child: basic.Container{
-			Color:   colBarBg,
+			Color:   sty.Surface.Bar,
 			Padding: geom.All(10),
-			Border:  paint.Stroke{Width: 1, Color: colBorderDim},
+			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
 			Child: basic.Scroll{
 				Child: basic.Column{
 					Size:     layout.MainMin,
@@ -388,6 +393,7 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 
 // Viewport with edge neighbor-room pills, top-right Tower DPS legend, bottom-left Hover card, and bottom-right floating Selection card.
 func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	layers := []core.Widget{
 		interact.MouseRegion{
 			OnHover: func(pos geom.Offset) {
@@ -431,7 +437,7 @@ func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 			Padding: geom.All(12),
 			Child: basic.Text{
 				Content: s.snap.Room,
-				Style:   th.Text.Title.WithColor(geom.Hex(0x475a75)),
+				Style:   th.Text.Title.WithColor(sty.Text.Watermark),
 			},
 		},
 	})
@@ -443,10 +449,10 @@ func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 			Child: basic.Container{
 				Padding: geom.All(12),
 				Child: basic.Container{
-					Color:   geom.Hex(0x1b141a),
+					Color:   sty.Danger.Surface,
 					Padding: geom.All(8),
 					Radius:  6,
-					Border:  paint.Stroke{Width: 1, Color: geom.Hex(0x8c353d)},
+					Border:  paint.Stroke{Width: 1, Color: sty.Danger.Border},
 					Child: basic.Column{
 						Size:    layout.MainMin,
 						Cross:   layout.CrossStart,
@@ -454,22 +460,22 @@ func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 						Children: []core.Widget{
 							basic.Text{
 								Content: "Tower DPS: 600 (r≤5) → 150 (r≥20)",
-								Style:   th.Text.Caption.WithColor(geom.Hex(0xfca5a5)),
+								Style:   th.Text.Caption.WithColor(sty.Danger.Text),
 							},
 							basic.Row{
 								Size:    layout.MainMin,
 								Cross:   layout.CrossCenter,
 								Spacing: 2,
 								Children: []core.Widget{
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: geom.Hex(0xef5350), Radius: 2}},
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: geom.Hex(0xff9800), Radius: 2}},
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: geom.Hex(0xffca28), Radius: 2}},
-									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: geom.Hex(0x66bb6a), Radius: 2}},
+									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.High, Radius: 2}},
+									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.Medium, Radius: 2}},
+									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.Low, Radius: 2}},
+									basic.SizedBox{Width: 44, Height: 6, Child: basic.Container{Color: sty.Danger.Safe, Radius: 2}},
 								},
 							},
 							basic.Text{
 								Content: "600       450       300       150",
-								Style:   th.Text.Caption.WithColor(colTextMuted),
+								Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 							},
 						},
 					},
@@ -577,22 +583,23 @@ func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 
 // Bottom Hotkey Hint Strip matching SB-1.jpg.
 func (s *viewerState) buildHintBar(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	return basic.Container{
-		Color:   colBarBg,
+		Color:   sty.Surface.Bar,
 		Padding: geom.Symmetric(10, 4),
-		Border:  paint.Stroke{Width: 1, Color: colBorderDim},
+		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
 		Child: basic.Row{
 			Cross:   layout.CrossCenter,
 			Spacing: theme.Space12,
 			Children: []core.Widget{
 				basic.Text{
 					Content: "Drag: Pan   •   Wheel: Zoom   •   Right-Drag: Orbit   •   Click: Inspect   •   Zen: H",
-					Style:   th.Text.Caption.WithColor(colTextMuted),
+					Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 				},
 				basic.Expanded{Child: basic.SizedBox{}},
 				basic.Text{
 					Content: strings.TrimSpace(s.snap.Status),
-					Style:   th.Text.Caption.WithColor(colTextMuted),
+					Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 				},
 			},
 		},

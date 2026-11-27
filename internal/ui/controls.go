@@ -11,43 +11,17 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
-// SB-1 dark sci-fi telemetry palette matching docs/mockups/SB-1.jpg.
-var (
-	colBgDeep      = geom.Hex(0x0b1017)
-	colBarBg       = geom.Hex(0x101722)
-	colPanelBg     = geom.Hex(0x131c29)
-	colCardBg      = geom.Hex(0x162131)
-	colBorderDim   = geom.Hex(0x233249)
-	colBorderFocus = geom.Hex(0x2f81f7)
-	colPillIdleBg  = geom.Hex(0x172233)
-	colPillIdleBd  = geom.Hex(0x273852)
-	colPillActBg   = geom.Hex(0x1f6feb)
-	colPillActBd   = geom.Hex(0x58a6ff)
-	colTextBright  = geom.Hex(0xe6edf3)
-	colTextMuted   = geom.Hex(0x8b9bb4)
-	colCyan        = geom.Hex(0x38bdf8)
-	colGreen       = geom.Hex(0x4ade80)
-	colAmber       = geom.Hex(0xfbbf24)
-	colRed         = geom.Hex(0xf87171)
-)
-
 func sbPill(label string, active bool, onTap func(), th *theme.Theme) core.Widget {
-	bg := colPillIdleBg
-	bd := colPillIdleBd
-	fg := colTextBright
-	if active {
-		bg = colPillActBg
-		bd = colPillActBd
-		fg = geom.Hex(0xffffff)
-	}
+	sty := styleOf(th)
+	p := sty.pill(active, sty.Text.Primary)
 	pill := basic.Container{
-		Color:   bg,
-		Padding: geom.Symmetric(9, 4),
-		Radius:  5,
-		Border:  paint.Stroke{Width: 1, Color: bd},
+		Color:   p.surface,
+		Padding: sty.Metrics.PillPadding,
+		Radius:  sty.Metrics.PillRadius,
+		Border:  paint.Stroke{Width: 1, Color: p.border},
 		Child: basic.Text{
 			Content: label,
-			Style:   th.Text.Caption.WithColor(fg),
+			Style:   th.Text.Caption.WithColor(p.ink),
 		},
 	}
 	if onTap == nil {
@@ -61,12 +35,13 @@ func sbPill(label string, active bool, onTap func(), th *theme.Theme) core.Widge
 
 // sbRadioGroup wraps segments inside a single unified recessed track container
 // so they read unmistakably as a mutually-exclusive segmented radio control.
-func sbRadioGroup(items ...core.Widget) core.Widget {
+func sbRadioGroup(th *theme.Theme, items ...core.Widget) core.Widget {
+	sty := styleOf(th)
 	return basic.Container{
-		Color:   geom.Hex(0x0d1520),
+		Color:   sty.Control.Track,
 		Padding: geom.All(2),
 		Radius:  6,
-		Border:  paint.Stroke{Width: 1, Color: colPillIdleBd},
+		Border:  paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
 		Child: basic.Row{
 			Size:     layout.MainMin,
 			Cross:    layout.CrossCenter,
@@ -77,45 +52,37 @@ func sbRadioGroup(items ...core.Widget) core.Widget {
 }
 
 func sbRadioTextItem(label string, active bool, onTap func(), th *theme.Theme) core.Widget {
-	bg := geom.Color{}
-	fg := colTextMuted
-	if active {
-		bg = colPillActBg
-		fg = geom.Hex(0xffffff)
-	}
+	sty := styleOf(th)
+	p := sty.segment(active)
 	return interact.GestureDetector{
 		OnTap: onTap,
 		Child: basic.Container{
-			Color:   bg,
-			Padding: geom.Symmetric(9, 4),
-			Radius:  4,
+			Color:   p.surface,
+			Padding: sty.Metrics.PillPadding,
+			Radius:  sty.Metrics.SegmentRadius,
 			Child: basic.Text{
 				Content: label,
-				Style:   th.Text.Caption.WithColor(fg),
+				Style:   th.Text.Caption.WithColor(p.ink),
 			},
 		},
 	}
 }
 
-func sbRadioIconItem(icon *paint.Path, tooltip string, active bool, onTap func()) core.Widget {
-	bg := geom.Color{}
-	fg := colTextMuted
-	if active {
-		bg = colPillActBg
-		fg = geom.Hex(0xffffff)
-	}
+func sbRadioIconItem(th *theme.Theme, icon *paint.Path, tooltip string, active bool, onTap func()) core.Widget {
+	sty := styleOf(th)
+	p := sty.segment(active)
 	return overlay.Tooltip{
 		Message: tooltip,
 		Child: interact.GestureDetector{
 			OnTap: onTap,
 			Child: basic.Container{
-				Color:   bg,
-				Padding: geom.Symmetric(8, 4),
-				Radius:  4,
+				Color:   p.surface,
+				Padding: sty.Metrics.IconPadding,
+				Radius:  sty.Metrics.SegmentRadius,
 				Child: basic.Icon{
 					Path:  icon,
 					Size:  14,
-					Color: fg,
+					Color: p.ink,
 					Label: tooltip,
 				},
 			},

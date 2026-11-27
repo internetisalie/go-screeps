@@ -26,6 +26,7 @@ type entityHeader struct {
 }
 
 func (h entityHeader) build() core.Widget {
+	sty := styleOf(h.th)
 	obj, users, trailing, th := h.obj, h.users, h.trailing, h.th
 	headerIcon := entityIconBadge(obj, 26, 16)
 	if headerIcon == nil {
@@ -35,7 +36,7 @@ func (h entityHeader) build() core.Widget {
 			Radius:  th.Radius.Control,
 			Child: basic.Text{
 				Content: strings.ToUpper(obj.Type),
-				Style:   th.Text.Caption.WithColor(geom.Hex(0x0f1216)),
+				Style:   th.Text.Caption.WithColor(sty.BadgeFallback.Ink),
 			},
 		}
 	}
@@ -70,13 +71,13 @@ func (h entityHeader) build() core.Widget {
 			owner = u
 		}
 		headerRowChildren = append(headerRowChildren, basic.Container{
-			Color:   geom.Hex(0x111c2b),
+			Color:   sty.Owner.Surface,
 			Padding: geom.Symmetric(7, 3),
 			Radius:  5,
-			Border:  paint.Stroke{Width: 1, Color: geom.Hex(0x2a3f5c)},
+			Border:  paint.Stroke{Width: 1, Color: sty.Owner.Border},
 			Child: basic.Text{
 				Content: owner,
-				Style:   th.Text.Caption.WithSize(10.5).WithColor(geom.Hex(0xe2e8f0)),
+				Style:   th.Text.Caption.WithSize(10.5).WithColor(sty.Owner.Text),
 			},
 		})
 	}
@@ -97,17 +98,18 @@ type controllerSection struct {
 }
 
 func (c controllerSection) rows() []core.Widget {
+	sty := styleOf(c.th)
 	ctrl, users, th := c.ctrl, c.users, c.th
 	var rows []core.Widget
 	if p, pt := ctrl.progress, ctrl.progressTotal; pt > 0 {
-		rows = append(rows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", p, pt), p, pt, geom.Hex(0x26a69a), th))
+		rows = append(rows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", p, pt), p, pt, sty.Gauge.Progress, th))
 	}
 	if ctrl.downgrade != nil {
 		rem := *ctrl.downgrade
-		rows = append(rows, stacked.gauge("Downgrade", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x78909c), th))
+		rows = append(rows, stacked.gauge("Downgrade", fmt.Sprintf("%d ticks", rem), rem, 20000, sty.Gauge.Downgrade, th))
 	}
 	if rem := ctrl.safeMode; rem > 0 {
-		rows = append(rows, stacked.gauge("Safe Mode", fmt.Sprintf("%d ticks", rem), rem, 20000, geom.Hex(0x66bb6a), th))
+		rows = append(rows, stacked.gauge("Safe Mode", fmt.Sprintf("%d ticks", rem), rem, 20000, sty.Gauge.SafeMode, th))
 	} else if ctrl.safeModeAvailable != nil {
 		rows = append(rows, basic.Text{
 			Content: fmt.Sprintf("Safe Mode Available: %d", *ctrl.safeModeAvailable),
@@ -119,12 +121,12 @@ func (c controllerSection) rows() []core.Widget {
 		if u := users[resOwner]; u != "" {
 			resOwner = u
 		}
-		rows = append(rows, stacked.gauge(fmt.Sprintf("Reserved (%s)", resOwner), fmt.Sprintf("%d ticks", rem), rem, 5000, geom.Hex(0x26c6da), th))
+		rows = append(rows, stacked.gauge(fmt.Sprintf("Reserved (%s)", resOwner), fmt.Sprintf("%d ticks", rem), rem, 5000, sty.Gauge.Reservation, th))
 	}
 	if ctrl.upgradeBlocked > 0 {
 		rows = append(rows, basic.Text{
 			Content: fmt.Sprintf("Upgrade Blocked: %d ticks", ctrl.upgradeBlocked),
-			Style:   th.Text.Caption.WithColor(geom.Hex(0xff5252)),
+			Style:   th.Text.Caption.WithColor(sty.Status.Danger),
 		})
 	}
 	return rows
@@ -137,13 +139,14 @@ type storeSection struct {
 }
 
 func (s storeSection) rows() []core.Widget {
+	sty := styleOf(s.th)
 	st, th := s.store, s.th
 	used, cap, detail := st.used, st.capacity, st.contents
 	value := fmt.Sprint(used)
 	if cap > 0 {
 		value = fmt.Sprintf("%d / %d", used, cap)
 	}
-	return []core.Widget{s.mode.gauge("Store", value, used, cap, geom.Hex(0xffe082), th), overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(colTextMuted).WithMaxLines(1)}}}
+	return []core.Widget{s.mode.gauge("Store", value, used, cap, sty.Gauge.Store, th), overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(sty.Text.Secondary).WithMaxLines(1)}}}
 }
 
 type creepActivitySection struct {
@@ -154,6 +157,7 @@ type creepActivitySection struct {
 }
 
 func (c creepActivitySection) rows() []core.Widget {
+	sty := styleOf(c.th)
 	var rows []core.Widget
 	th := c.th
 	if len(c.creep.body) > 0 {
@@ -172,16 +176,16 @@ func (c creepActivitySection) rows() []core.Widget {
 			basic.SizedBox{
 				Width:  14,
 				Height: 14,
-				Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconTarget, color: colCyan}},
+				Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconTarget, color: sty.Status.Accent}},
 			},
 			basic.Text{
 				Content: "Action:",
-				Style:   th.Text.Caption.WithColor(colTextMuted),
+				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 			},
 			basic.Expanded{
 				Child: basic.Text{
 					Content: actVal,
-					Style:   th.Text.Caption.WithColor(colCyan).WithMaxLines(1),
+					Style:   th.Text.Caption.WithColor(sty.Status.Accent).WithMaxLines(1),
 				},
 			},
 		},

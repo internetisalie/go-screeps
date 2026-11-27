@@ -14,6 +14,7 @@ import (
 )
 
 type minimapPainter struct {
+	style                         *viewerStyle
 	world                         *engine.World
 	center, hovered, primaryOwner string
 }
@@ -27,6 +28,7 @@ func mmStroke(w float32, col geom.Color) paint.Paint {
 }
 
 func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
+	sty := p.style
 	if sz.W <= 0 || sz.H <= 0 {
 		return
 	}
@@ -35,7 +37,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	cellH := sz.H / gridN
 
 	// Deep tactical radar backdrop.
-	c.DrawRect(geom.Rect{W: sz.W, H: sz.H}, mmFill(geom.Hex(0x09111a)))
+	c.DrawRect(geom.Rect{W: sz.W, H: sz.H}, mmFill(sty.Map.Background))
 
 	w, primaryOwner := p.world, p.primaryOwner
 
@@ -85,13 +87,13 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 						var tileCol geom.Color
 						switch {
 						case walls >= (step*step)/2:
-							tileCol = geom.Hex(0x070b11) // very dark wall mass
+							tileCol = sty.Map.Wall // very dark wall mass
 						case swamps >= 5:
-							tileCol = geom.Hex(0x132b22) // muted dark emerald swamp
+							tileCol = sty.Map.SwampDense // muted dark emerald swamp
 						case swamps > 0:
-							tileCol = geom.Hex(0x0f201b)
+							tileCol = sty.Map.Swamp
 						default:
-							tileCol = geom.Hex(0x0d1520) // dark walkable plain
+							tileCol = sty.Map.Plain // dark walkable plain
 						}
 						c.DrawRect(geom.Rect{
 							X: ox + float32(sx)*subW,
@@ -105,9 +107,9 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 				// Subtle territory wash for owned rooms.
 				if ctrl := rm.FindController(); ctrl != nil && ctrl.User != "" {
 					ownerName := w.Users[ctrl.User]
-					wash := geom.RGBA(0.66, 0.33, 0.97, 0.16) // rival purple
+					wash := sty.Map.RivalWash // rival purple
 					if ownerName == primaryOwner {
-						wash = geom.RGBA(0.22, 0.74, 0.97, 0.12) // friendly cyan
+						wash = sty.Map.HomeWash // friendly cyan
 					}
 					c.DrawRect(geom.Rect{X: ox, Y: oy, W: cellW, H: cellH}, mmFill(wash))
 				}
@@ -123,26 +125,26 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 					var bsz float32 = 2.2
 					switch e.Type {
 					case engine.TYPE_SOURCE:
-						blipCol = geom.Hex(0x9a7820) // muted gold
+						blipCol = sty.Map.Source // muted gold
 						bsz = 2.0
 					case engine.STRUCTURE_SPAWN, engine.STRUCTURE_CONTROLLER:
 						bsz = 3.2
 						if e.User == "" {
-							blipCol = geom.Hex(0x475569)
+							blipCol = sty.Map.NeutralBuilding
 						} else if w.Users[e.User] == primaryOwner {
-							blipCol = geom.Hex(0x2b82c9) // medium-bright blue
+							blipCol = sty.Map.HomeBuilding // medium-bright blue
 						} else {
-							blipCol = geom.Hex(0x8e44c9) // medium-bright purple
+							blipCol = sty.Map.RivalBuilding // medium-bright purple
 						}
 					case engine.STRUCTURE_TOWER, engine.STRUCTURE_EXTENSION, engine.STRUCTURE_STORAGE,
 						engine.STRUCTURE_CONTAINER, engine.STRUCTURE_LINK, engine.STRUCTURE_EXTRACTOR:
 						bsz = 2.2
 						if w.Users[e.User] == primaryOwner {
-							blipCol = geom.Hex(0x1f6f99)
+							blipCol = sty.Map.HomeStructure
 						} else if e.User != "" {
-							blipCol = geom.Hex(0x7332a8)
+							blipCol = sty.Map.RivalStructure
 						} else {
-							blipCol = geom.Hex(0x3b4d63)
+							blipCol = sty.Map.NeutralStructure
 						}
 					default:
 						continue
@@ -159,9 +161,9 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 					py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
 					var unitCol geom.Color
 					if w.Users[e.User] == primaryOwner {
-						unitCol = geom.Hex(0x7efca0) // high-brightness neon green/cyan
+						unitCol = sty.Map.HomeUnit // high-brightness neon green/cyan
 					} else {
-						unitCol = geom.Hex(0xff6b7a) // high-brightness crimson/coral
+						unitCol = sty.Map.RivalUnit // high-brightness crimson/coral
 					}
 					c.DrawRect(geom.Rect{X: px - 1.5, Y: py - 1.5, W: 3.0, H: 3.0}, mmFill(unitCol))
 				}
@@ -170,7 +172,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 			// Hover highlight cell.
 			if rName != "" && rName == p.hovered {
 				c.DrawRect(geom.Rect{X: ox + 0.5, Y: oy + 0.5, W: cellW - 1, H: cellH - 1},
-					mmStroke(1, geom.RGBA(0.58, 0.80, 0.99, 0.65)))
+					mmStroke(1, sty.Map.Hover))
 			}
 		}
 	}
@@ -180,8 +182,8 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	}
 
 	// Faint tactical radar gridlines (room boundaries + subtle 2x sub-lines).
-	subGrid := mmFill(geom.RGBA(0.18, 0.30, 0.44, 0.22))
-	roomGrid := mmFill(geom.RGBA(0.22, 0.36, 0.52, 0.50))
+	subGrid := mmFill(sty.Map.SubGrid)
+	roomGrid := mmFill(sty.Map.RoomGrid)
 	for i := 1; i < gridN*2; i++ {
 		pt := subGrid
 		if i%2 == 0 {
@@ -196,11 +198,11 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	// Glowing cyan viewport reticle centered on the active room (dx=0, dy=0), matching SB-1.jpg.
 	cx := 2 * cellW
 	cy := 2 * cellH
-	c.DrawRect(geom.Rect{X: cx, Y: cy, W: cellW, H: cellH}, mmFill(geom.RGBA(0.22, 0.74, 0.97, 0.14)))
-	c.DrawRect(geom.Rect{X: cx + 1, Y: cy + 1, W: cellW - 2, H: cellH - 2}, mmStroke(1.5, colCyan))
+	c.DrawRect(geom.Rect{X: cx, Y: cy, W: cellW, H: cellH}, mmFill(sty.Map.CenterWash))
+	c.DrawRect(geom.Rect{X: cx + 1, Y: cy + 1, W: cellW - 2, H: cellH - 2}, mmStroke(1.5, sty.Status.Accent))
 
 	// Bright cyan corner brackets & edge crosshair ticks on active room reticle.
-	tickCol := mmFill(geom.Hex(0x7dd3fc))
+	tickCol := mmFill(sty.Map.CenterTick)
 	const brk = float32(7)
 	const thk = float32(2)
 	// Top-left bracket
@@ -246,7 +248,9 @@ type sectorMinimap struct {
 	onHover, onSelect func(string)
 }
 
-func (m sectorMinimap) Build(core.BuildContext) core.Widget {
+func (m sectorMinimap) Build(ctx core.BuildContext) core.Widget {
+	sty := styleOf(basic.ThemeOf(ctx))
+	m.sector.style = sty
 	mmW, mmH := m.width, m.height
 
 	roomAt := func(pos geom.Offset) string {
@@ -262,9 +266,9 @@ func (m sectorMinimap) Build(core.BuildContext) core.Widget {
 	}
 
 	return basic.Container{
-		Color:  geom.Hex(0x09111a),
+		Color:  sty.Map.Background,
 		Radius: 7,
-		Border: paint.Stroke{Width: 1, Color: colBorderDim},
+		Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
 		Child: basic.SizedBox{
 			Width:  mmW,
 			Height: mmH,

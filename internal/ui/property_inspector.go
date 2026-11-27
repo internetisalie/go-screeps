@@ -28,6 +28,7 @@ type propertyInspector struct {
 }
 
 func (p propertyInspector) Build(ctx core.BuildContext) core.Widget {
+	sty := styleOf(p.th)
 	fields := make(map[string]json.RawMessage)
 	empty := "No fields"
 	if p.raw == "" {
@@ -42,7 +43,7 @@ func (p propertyInspector) Build(ctx core.BuildContext) core.Widget {
 		count = "1 field"
 	}
 	header := []core.Widget{basic.Expanded{Child: overlay.Tooltip{Message: p.path, Child: disclosureHeader{
-		title: p.title, expanded: p.open, toggle: p.toggle, style: style.WithColor(colTextBright), trailing: basic.Text{Content: count, Style: style.WithColor(colTextMuted)},
+		title: p.title, expanded: p.open, toggle: p.toggle, style: style.WithColor(sty.Text.Primary), trailing: basic.Text{Content: count, Style: style.WithColor(sty.Text.Secondary)},
 	}}}}
 	if p.open && p.raw != "" {
 		header = append(header, overlay.Tooltip{Message: "Copy JSON", Child: control.Button{
@@ -83,14 +84,14 @@ func (p propertyInspector) Build(ctx core.BuildContext) core.Widget {
 				}
 			}
 			rows = append(rows, basic.SizedBox{Height: rowHeight, Child: basic.Row{Spacing: 6, Cross: layout.CrossCenter, Children: []core.Widget{
-				basic.SizedBox{Width: 92, Child: overlay.Tooltip{Message: k, Child: basic.Text{Content: k, Style: style.WithColor(colTextMuted)}}},
-				basic.Expanded{Child: overlay.Tooltip{Message: value, Child: basic.Text{Content: value, Style: style.WithColor(colTextBright)}}},
+				basic.SizedBox{Width: 92, Child: overlay.Tooltip{Message: k, Child: basic.Text{Content: k, Style: style.WithColor(sty.Text.Secondary)}}},
+				basic.Expanded{Child: overlay.Tooltip{Message: value, Child: basic.Text{Content: value, Style: style.WithColor(sty.Text.Primary)}}},
 			}}})
 		}
 		if len(rows) == 0 {
-			rows = append(rows, basic.Text{Content: empty, Style: style.WithColor(colTextMuted)})
+			rows = append(rows, basic.Text{Content: empty, Style: style.WithColor(sty.Text.Secondary)})
 		}
 		children = append(children, basic.SizedBox{Height: 5 * rowHeight, Child: basic.Scroll{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Children: rows}}})
 	}
-	return basic.Container{Color: geom.Hex(0x0b111b), Padding: geom.All(8), Radius: 6, Border: paint.Stroke{Width: 1, Color: colBorderDim}, Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: children}}
+	return basic.Container{Color: sty.Surface.Properties, Padding: geom.All(8), Radius: 6, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border}, Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: children}}
 }

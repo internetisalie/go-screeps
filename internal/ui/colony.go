@@ -18,6 +18,7 @@ import (
 )
 
 func (s *viewerState) buildBotBrainCard(bs lua.BotSummary, th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	rows := make([]core.Widget, 0, 6)
 
 	roomLabel := bs.HomeRoom
@@ -102,14 +103,14 @@ func (s *viewerState) buildBotBrainCard(bs lua.BotSummary, th *theme.Theme) core
 	if bs.RemoteRoom != "" {
 		rows = append(rows, basic.Text{
 			Content: "Remote Mining: " + bs.RemoteRoom,
-			Style:   th.Text.Caption.WithColor(geom.Hex(0x4fc3f7)),
+			Style:   th.Text.Caption.WithColor(sty.Status.Info),
 		})
 	}
 
 	if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
 		rows = append(rows, basic.Text{
 			Content: fmt.Sprintf("Threat: Lvl %d (%d hostiles)", bs.ThreatLevel, bs.Hostiles),
-			Style:   th.Text.Caption.WithColor(geom.Hex(0xff5252)),
+			Style:   th.Text.Caption.WithColor(sty.Status.Danger),
 		})
 	}
 
@@ -127,7 +128,7 @@ func (s *viewerState) buildBotBrainCard(bs lua.BotSummary, th *theme.Theme) core
 		}
 		rows = append(rows, basic.Text{
 			Content: strings.Join(raidParts, " • "),
-			Style:   th.Text.Caption.WithColor(geom.Hex(0xffab40)),
+			Style:   th.Text.Caption.WithColor(sty.Status.Warning),
 		})
 	}
 
@@ -145,10 +146,12 @@ func (s *viewerState) buildBotBrainCard(bs lua.BotSummary, th *theme.Theme) core
 }
 
 type botIconPainter struct {
+	style   *viewerStyle
 	primary bool
 }
 
 func (p botIconPainter) Paint(c *paint.Canvas, sz geom.Size) {
+	sty := p.style
 	if sz.W <= 0 || sz.H <= 0 {
 		return
 	}
@@ -157,19 +160,19 @@ func (p botIconPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	r := min(sz.W, sz.H) * 0.44
 
 	// Subtle radial/rounded emblem backdrop.
-	bgCol := geom.RGBA(0.66, 0.33, 0.97, 0.16)
-	bdCol := geom.RGBA(0.66, 0.33, 0.97, 0.45)
-	topCol := geom.Hex(0xd8b4fe)
-	leftCol := geom.Hex(0x9333ea)
-	rightCol := geom.Hex(0x581c87)
-	accentCol := geom.Hex(0xf472b6)
+	bgCol := sty.Emblem.RivalBg
+	bdCol := sty.Emblem.RivalBorder
+	topCol := sty.Emblem.RivalTop
+	leftCol := sty.Emblem.RivalLeft
+	rightCol := sty.Emblem.RivalRight
+	accentCol := sty.Emblem.RivalAccent
 	if p.primary {
-		bgCol = geom.RGBA(0.22, 0.74, 0.97, 0.16)
-		bdCol = geom.RGBA(0.22, 0.74, 0.97, 0.45)
-		topCol = geom.Hex(0x7dd3fc)
-		leftCol = geom.Hex(0x2563eb)
-		rightCol = geom.Hex(0x1e3a8a)
-		accentCol = geom.Hex(0x38bdf8)
+		bgCol = sty.Emblem.HomeBg
+		bdCol = sty.Emblem.HomeBorder
+		topCol = sty.Emblem.HomeTop
+		leftCol = sty.Emblem.HomeLeft
+		rightCol = sty.Emblem.HomeRight
+		accentCol = sty.Emblem.HomeAccent
 	}
 
 	c.DrawRRect(geom.RRectAll(geom.Rect{W: sz.W, H: sz.H}, 6), mmFill(bgCol))
@@ -206,7 +209,7 @@ func (p botIconPainter) Paint(c *paint.Canvas, sz geom.Size) {
 		// Glowing cyan hive node in center of top face.
 		c.DrawRRect(geom.RRectAll(
 			geom.Rect{X: cx - 2.5, Y: cy - dy*1.25 - 1.5, W: 5, H: 3}, 1.5,
-		), mmFill(geom.Hex(0xe0f2fe)))
+		), mmFill(sty.Emblem.Highlight))
 	} else {
 		// Raider twin visor eyes on left/right faces.
 		c.DrawRect(geom.Rect{X: cx - dx*0.58, Y: cy + dy*0.05, W: 3.2, H: 2.2}, mmFill(accentCol))
@@ -223,10 +226,11 @@ type colonyCard struct {
 }
 
 func (c colonyCard) Build(core.BuildContext) core.Widget {
+	sty := styleOf(c.th)
 	bs, isPrimary, active, th := c.summary, c.primary, c.active, c.th
-	bd := colBorderDim
+	bd := sty.Surface.Border
 	if active {
-		bd = colBorderFocus
+		bd = sty.Surface.Focus
 	}
 
 	totalCreeps := 0
@@ -234,13 +238,13 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 		totalCreeps += n
 	}
 
-	statusCol := colGreen
+	statusCol := sty.Status.Success
 	statusLine := "Economy stable"
 	if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
-		statusCol = colRed
+		statusCol = sty.Status.Danger
 		statusLine = fmt.Sprintf("Threat L%d (%d hostiles)", bs.ThreatLevel, bs.Hostiles)
 	} else if bs.RaidTarget != "" {
-		statusCol = colAmber
+		statusCol = sty.Status.Warning
 		statusLine = fmt.Sprintf("Raid → %s", bs.RaidTarget)
 	} else if bs.NextSpawn != "" {
 		statusLine = bs.NextSpawn
@@ -249,12 +253,12 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	botIcon := basic.SizedBox{
 		Width:  30,
 		Height: 30,
-		Child:  control.CustomPaint{Painter: botIconPainter{primary: isPrimary}},
+		Child:  control.CustomPaint{Painter: botIconPainter{style: sty, primary: isPrimary}},
 	}
 
 	targetRoom := bs.HomeRoom
 	card := basic.Container{
-		Color:   colCardBg,
+		Color:   sty.Surface.Card,
 		Padding: geom.All(9),
 		Radius:  7,
 		Border:  paint.Stroke{Width: 1, Color: bd},
@@ -280,31 +284,31 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 											basic.Expanded{
 												Child: basic.Text{
 													Content: bs.Username,
-													Style:   th.Text.Body.WithWeight(600).WithColor(colTextBright),
+													Style:   th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary),
 												},
 											},
 											basic.Container{
-												Color:   geom.Hex(0x14263d),
+												Color:   sty.Surface.RoomBadge,
 												Padding: geom.Symmetric(6, 2),
 												Radius:  4,
-												Border:  paint.Stroke{Width: 1, Color: colPillIdleBd},
+												Border:  paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
 												Child: basic.Text{
 													Content: fmt.Sprintf("RCL %d", bs.RCL),
-													Style:   th.Text.Caption.WithSize(10).WithColor(colCyan),
+													Style:   th.Text.Caption.WithSize(10).WithColor(sty.Status.Accent),
 												},
 											},
 										},
 									},
 									basic.Text{
 										Content: fmt.Sprintf("%s • %d creeps", bs.HomeRoom, totalCreeps),
-										Style:   th.Text.Caption.WithSize(11).WithColor(colTextMuted),
+										Style:   th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary),
 									},
 								},
 							},
 						},
 					},
 				},
-				compact.gauge("Energy", fmt.Sprintf("%d / %d", bs.EnergyAvail, bs.EnergyCap), bs.EnergyAvail, bs.EnergyCap, colAmber, th),
+				compact.gauge("Energy", fmt.Sprintf("%d / %d", bs.EnergyAvail, bs.EnergyCap), bs.EnergyAvail, bs.EnergyCap, sty.Gauge.Energy, th),
 				basic.Text{
 					Content: "● " + statusLine,
 					Style:   th.Text.Caption.WithColor(statusCol),

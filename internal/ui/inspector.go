@@ -18,6 +18,7 @@ import (
 )
 
 func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	if s.cam.HoverX < 0 || s.cam.HoverY < 0 || s.cam.HoverX >= iso.GridSize || s.cam.HoverY >= iso.GridSize {
 		return nil
 	}
@@ -68,13 +69,13 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 	if top.HitsMax > 0 {
 		rows = append(rows, basic.Text{
 			Content: fmt.Sprintf("HP %d / %d", top.Hits, top.HitsMax),
-			Style:   th.Text.Caption.WithColor(geom.Hex(0x66bb6a)),
+			Style:   th.Text.Caption.WithColor(sty.Gauge.Health),
 		})
 	}
 	if act := formatActionLog(top); act != "" {
 		rows = append(rows, basic.Text{
 			Content: act,
-			Style:   th.Text.Caption.WithColor(geom.Hex(0x4fc3f7)),
+			Style:   th.Text.Caption.WithColor(sty.Status.Info),
 		})
 	}
 	if len(objs) > 1 {
@@ -84,10 +85,10 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 		})
 	}
 	return basic.Container{
-		Color:   geom.Hex(0x131b26),
+		Color:   sty.Surface.Hover,
 		Padding: geom.All(theme.Space8),
 		Radius:  th.Radius.Control,
-		Border:  paint.Stroke{Width: 1, Color: geom.Hex(0x4fc3f7)},
+		Border:  paint.Stroke{Width: 1, Color: sty.Surface.HoverBorder},
 		Child: basic.Column{
 			Size:     layout.MainMin,
 			Cross:    layout.CrossStart,
@@ -170,6 +171,7 @@ func (s *viewerState) selectAndCenter(obj screeps.RoomObject, follow bool) {
 }
 
 func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	var creepObjs []screeps.RoomObject
 	var landmarkObjs []screeps.RoomObject
 	spawns, sources := 0, 0
@@ -348,15 +350,15 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 				evCol := th.Color.Ink2
 				switch ev.Kind {
 				case "danger":
-					evCol = geom.Hex(0xff5252)
+					evCol = sty.Status.Danger
 				case "combat":
-					evCol = geom.Hex(0xff8a65)
+					evCol = sty.Status.Combat
 				case "raid":
-					evCol = geom.Hex(0xffab40)
+					evCol = sty.Status.Warning
 				case "rcl":
-					evCol = geom.Hex(0x4fc3f7)
+					evCol = sty.Status.Info
 				case "build":
-					evCol = geom.Hex(0x81c784)
+					evCol = sty.Status.Success
 				}
 				evWidgets = append(evWidgets, basic.Text{
 					Content: fmt.Sprintf("t%d [%s] %s", ev.Tick, ev.Room, ev.Message),
@@ -442,6 +444,7 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 
 // Floating Bottom-Right Location & Entity Detail Card (dismissible via ✕).
 func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	if s.cam.SelectedX < 0 || s.cam.SelectedY < 0 {
 		return nil
 	}
@@ -485,7 +488,7 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 				basic.Expanded{
 					Child: basic.Text{
 						Content: fmt.Sprintf("Location %s (%d, %d)", s.snap.Room, s.cam.SelectedX, s.cam.SelectedY),
-						Style:   th.Text.Body.WithColor(colTextBright),
+						Style:   th.Text.Body.WithColor(sty.Text.Primary),
 					},
 				},
 				sbPill("✕", false, func() {
@@ -501,7 +504,7 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 		},
 		basic.Text{
 			Content: fmt.Sprintf("Terrain: %s • Move Cost: %d", terrainName, moveCost),
-			Style:   th.Text.Caption.WithColor(colTextMuted),
+			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 		},
 	}
 
@@ -511,10 +514,10 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 		}
 		if len(tileObjs) > 1 {
 			rows = append(rows,
-				basic.Container{Color: colBorderDim, Height: 1},
+				basic.Container{Color: sty.Surface.Border, Height: 1},
 				basic.Text{
 					Content: "Entities on tile (Tab to cycle):",
-					Style:   th.Text.Caption.WithSize(10.5).WithColor(colTextMuted),
+					Style:   th.Text.Caption.WithSize(10.5).WithColor(sty.Text.Secondary),
 				},
 			)
 			rows = append(rows, s.stackTabs(tileObjs, th))
@@ -533,17 +536,17 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 	} else {
 		rows = append(rows, basic.Text{
 			Content: "Empty tile.",
-			Style:   th.Text.Caption.WithColor(colTextMuted),
+			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 		})
 	}
 
 	return basic.SizedBox{
 		Width: 312,
 		Child: basic.Container{
-			Color:   colPanelBg,
+			Color:   sty.Surface.Panel,
 			Padding: geom.All(10),
 			Radius:  8,
-			Border:  paint.Stroke{Width: 1, Color: colBorderFocus},
+			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Focus},
 			Child: basic.Column{
 				Size:     layout.MainMin,
 				Cross:    layout.CrossStretch,

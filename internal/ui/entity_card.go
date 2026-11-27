@@ -69,6 +69,7 @@ func inspectorSection(child core.Widget) core.Widget {
 }
 
 func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widget {
+	sty := styleOf(th)
 	palette := theme.ExtensionOr(th, defaultBodyPalette)
 	metrics := theme.ExtensionOr(th, defaultBodyChipMetrics)
 	var cells []core.Widget
@@ -104,14 +105,14 @@ func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widge
 		basic.Expanded{
 			Child: basic.Text{
 				Content: fmt.Sprintf("Body (%d parts)", len(cells)),
-				Style:   th.Text.Caption.WithColor(colTextMuted),
+				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 			},
 		},
 	}
 	if ttl >= 0 {
 		headerRow = append(headerRow, basic.Text{
 			Content: fmt.Sprintf("TTL %d", ttl),
-			Style:   th.Text.Caption.WithColor(colTextMuted),
+			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 		})
 	}
 
@@ -160,6 +161,7 @@ func intField(raw map[string]any, key string) (int, bool) {
 
 // telemetryRows composes the capabilities in their stable display order.
 func (c entityCard) telemetryRows() []core.Widget {
+	sty := styleOf(c.th)
 	d, th := c.details, c.th
 	mode := stacked
 	if d.creep != nil {
@@ -167,17 +169,17 @@ func (c entityCard) telemetryRows() []core.Widget {
 	}
 	var rows []core.Widget
 	if obj := d.obj; obj.HitsMax > 0 {
-		rows = append(rows, mode.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, geom.Hex(0x4ade80), th))
+		rows = append(rows, mode.gauge("HP", fmt.Sprintf("%d / %d", obj.Hits, obj.HitsMax), obj.Hits, obj.HitsMax, sty.Gauge.Health, th))
 	}
 	if d.controller != nil {
 		rows = append(rows, controllerSection{ctrl: d.controller, users: c.users, th: th}.rows()...)
 	}
 	rows = append(rows, c.resourceRows()...)
 	if sp := d.spawning; sp != nil {
-		rows = append(rows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), geom.Hex(0x38bdf8), th))
+		rows = append(rows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), sty.Gauge.Spawn, th))
 	}
 	if cr := d.creep; cr != nil {
-		rows = append(rows, compact.gauge("Fatigue", fmt.Sprint(cr.fatigue), cr.fatigue, 50, geom.Hex(0xffa726), th))
+		rows = append(rows, compact.gauge("Fatigue", fmt.Sprint(cr.fatigue), cr.fatigue, 50, sty.Gauge.Fatigue, th))
 	}
 	if d.store != nil {
 		rows = append(rows, storeSection{store: d.store, mode: mode, th: th}.rows()...)
@@ -187,23 +189,24 @@ func (c entityCard) telemetryRows() []core.Widget {
 	}
 	if d.decay != nil {
 		rem := *d.decay
-		rows = append(rows, stacked.gauge("Decay", fmt.Sprintf("%d ticks", rem), rem, 1000, geom.Hex(0x90a4ae), th))
+		rows = append(rows, stacked.gauge("Decay", fmt.Sprintf("%d ticks", rem), rem, 1000, sty.Gauge.Decay, th))
 	}
 	return rows
 }
 func (c entityCard) resourceRows() []core.Widget {
+	sty := styleOf(c.th)
 	d, th := c.details, c.th
 	var rows []core.Widget
 	if cap := d.energyCapacity; cap > 0 {
-		rows = append(rows, stacked.gauge("Energy", fmt.Sprintf("%d / %d", d.obj.Energy, cap), d.obj.Energy, cap, geom.Hex(0xffca28), th))
+		rows = append(rows, stacked.gauge("Energy", fmt.Sprintf("%d / %d", d.obj.Energy, cap), d.obj.Energy, cap, sty.Gauge.Energy, th))
 	}
 	if d.regen != nil {
 		rem := *d.regen
-		rows = append(rows, stacked.gauge("Regen", fmt.Sprintf("%d ticks", rem), 300-min(300, rem), 300, geom.Hex(0xffa726), th))
+		rows = append(rows, stacked.gauge("Regen", fmt.Sprintf("%d ticks", rem), 300-min(300, rem), 300, sty.Gauge.Regen, th))
 	}
 	if d.mineralAmount != nil {
 		amt := *d.mineralAmount
-		rows = append(rows, stacked.gauge("Amount", fmt.Sprint(amt), amt, 100000, geom.Hex(0x4dd0e1), th))
+		rows = append(rows, stacked.gauge("Amount", fmt.Sprint(amt), amt, 100000, sty.Gauge.Mineral, th))
 	}
 	return rows
 }

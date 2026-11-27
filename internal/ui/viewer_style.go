@@ -1,0 +1,177 @@
+package ui
+
+import (
+	"github.com/bankai-tensei/gowaku/geom"
+	"github.com/bankai-tensei/gowaku/theme"
+)
+
+// viewerStyle holds the application-specific semantic roles used alongside Gowaku typography and spacing.
+type viewerStyle struct {
+	Metrics       styleMetrics
+	BadgeFallback styleBadgeFallback
+	Control       styleControl
+	Danger        styleDanger
+	Emblem        styleEmblem
+	Gauge         styleGauge
+	Map           styleMap
+	Owner         styleOwner
+	Playback      stylePlayback
+	Status        styleStatus
+	Surface       styleSurface
+	Text          styleText
+}
+type styleBadgeFallback struct{ Ink geom.Color }
+type styleControl struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
+type styleDanger struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
+type styleEmblem struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
+type styleGauge struct{ Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
+type styleMap struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Wall geom.Color }
+type styleOwner struct{ Border, Surface, Text geom.Color }
+type stylePlayback struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
+type styleStatus struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
+type styleSurface struct{ Background, Bar, Border, Card, Focus, Hover, HoverBorder, Panel, Properties, RoomBadge geom.Color }
+type styleText struct{ Primary, Secondary, Watermark geom.Color }
+
+var defaultViewerStyle = &viewerStyle{
+	Metrics: styleMetrics{PillRadius: 5, SegmentRadius: 4, PillPadding: geom.Symmetric(9, 4), IconPadding: geom.Symmetric(8, 4), GaugeHeight: 7, GaugeLabelWidth: 44},
+	BadgeFallback: styleBadgeFallback{
+		Ink: geom.Hex(0x0f1216),
+	},
+	Control: styleControl{
+		Idle:           geom.Hex(0x172233),
+		IdleBorder:     geom.Hex(0x273852),
+		Selected:       geom.Hex(0x1f6feb),
+		SelectedBorder: geom.Hex(0x58a6ff),
+		SelectedInk:    geom.Hex(0xffffff),
+		Track:          geom.Hex(0x0d1520),
+	},
+	Danger: styleDanger{
+		Border:  geom.Hex(0x8c353d),
+		High:    geom.Hex(0xef5350),
+		Low:     geom.Hex(0xffca28),
+		Medium:  geom.Hex(0xff9800),
+		Safe:    geom.Hex(0x66bb6a),
+		Surface: geom.Hex(0x1b141a),
+		Text:    geom.Hex(0xfca5a5),
+	},
+	Emblem: styleEmblem{
+		Highlight:   geom.Hex(0xe0f2fe),
+		HomeAccent:  geom.Hex(0x38bdf8),
+		HomeBg:      geom.RGBA(0.22, 0.74, 0.97, 0.16),
+		HomeBorder:  geom.RGBA(0.22, 0.74, 0.97, 0.45),
+		HomeLeft:    geom.Hex(0x2563eb),
+		HomeRight:   geom.Hex(0x1e3a8a),
+		HomeTop:     geom.Hex(0x7dd3fc),
+		RivalAccent: geom.Hex(0xf472b6),
+		RivalBg:     geom.RGBA(0.66, 0.33, 0.97, 0.16),
+		RivalBorder: geom.RGBA(0.66, 0.33, 0.97, 0.45),
+		RivalLeft:   geom.Hex(0x9333ea),
+		RivalRight:  geom.Hex(0x581c87),
+		RivalTop:    geom.Hex(0xd8b4fe),
+	},
+	Gauge: styleGauge{
+		Decay:       geom.Hex(0x90a4ae),
+		Downgrade:   geom.Hex(0x78909c),
+		Energy:      geom.Hex(0xffca28),
+		Fatigue:     geom.Hex(0xffa726),
+		Health:      geom.Hex(0x4ade80),
+		Mineral:     geom.Hex(0x4dd0e1),
+		Progress:    geom.Hex(0x26a69a),
+		Regen:       geom.Hex(0xffa726),
+		Reservation: geom.Hex(0x26c6da),
+		SafeMode:    geom.Hex(0x66bb6a),
+		Spawn:       geom.Hex(0x38bdf8),
+		Store:       geom.Hex(0xffe082),
+		Track:       geom.Hex(0x1b2636),
+	},
+	Map: styleMap{
+		Background:       geom.Hex(0x09111a),
+		CenterTick:       geom.Hex(0x7dd3fc),
+		CenterWash:       geom.RGBA(0.22, 0.74, 0.97, 0.14),
+		HomeBuilding:     geom.Hex(0x2b82c9),
+		HomeStructure:    geom.Hex(0x1f6f99),
+		HomeUnit:         geom.Hex(0x7efca0),
+		HomeWash:         geom.RGBA(0.22, 0.74, 0.97, 0.12),
+		Hover:            geom.RGBA(0.58, 0.80, 0.99, 0.65),
+		NeutralBuilding:  geom.Hex(0x475569),
+		NeutralStructure: geom.Hex(0x3b4d63),
+		Plain:            geom.Hex(0x0d1520),
+		RivalBuilding:    geom.Hex(0x8e44c9),
+		RivalStructure:   geom.Hex(0x7332a8),
+		RivalUnit:        geom.Hex(0xff6b7a),
+		RivalWash:        geom.RGBA(0.66, 0.33, 0.97, 0.16),
+		RoomGrid:         geom.RGBA(0.22, 0.36, 0.52, 0.50),
+		Source:           geom.Hex(0x9a7820),
+		SubGrid:          geom.RGBA(0.18, 0.30, 0.44, 0.22),
+		Swamp:            geom.Hex(0x0f201b),
+		SwampDense:       geom.Hex(0x132b22),
+		Wall:             geom.Hex(0x070b11),
+	},
+	Owner: styleOwner{
+		Border:  geom.Hex(0x2a3f5c),
+		Surface: geom.Hex(0x111c2b),
+		Text:    geom.Hex(0xe2e8f0),
+	},
+	Playback: stylePlayback{
+		Paused:        geom.Hex(0x2b2212),
+		PausedBorder:  geom.Hex(0x7c5c1f),
+		Running:       geom.Hex(0x112b20),
+		RunningBorder: geom.Hex(0x226646),
+	},
+	Status: styleStatus{
+		Accent:  geom.Hex(0x38bdf8),
+		Combat:  geom.Hex(0xff8a65),
+		Danger:  geom.Hex(0xf87171),
+		Info:    geom.Hex(0x4fc3f7),
+		Raid:    geom.Hex(0xc084fc),
+		Success: geom.Hex(0x4ade80),
+		Warning: geom.Hex(0xfbbf24),
+	},
+	Surface: styleSurface{
+		Background:  geom.Hex(0x0b1017),
+		Bar:         geom.Hex(0x101722),
+		Border:      geom.Hex(0x233249),
+		Card:        geom.Hex(0x162131),
+		Focus:       geom.Hex(0x2f81f7),
+		Hover:       geom.Hex(0x131b26),
+		HoverBorder: geom.Hex(0x4fc3f7),
+		Panel:       geom.Hex(0x131c29),
+		Properties:  geom.Hex(0x0b111b),
+		RoomBadge:   geom.Hex(0x14263d),
+	},
+	Text: styleText{
+		Primary:   geom.Hex(0xe6edf3),
+		Secondary: geom.Hex(0x8b9bb4),
+		Watermark: geom.Hex(0x475a75),
+	},
+}
+
+func styleOf(th *theme.Theme) *viewerStyle { return theme.ExtensionOr(th, defaultViewerStyle) }
+
+type styleMetrics struct {
+	PillRadius, SegmentRadius, GaugeHeight, GaugeLabelWidth float32
+	PillPadding, IconPadding                                geom.Insets
+}
+
+type controlPaint struct{ surface, border, ink geom.Color }
+
+func (s *viewerStyle) pill(selected bool, idleInk geom.Color) controlPaint {
+	if selected {
+		return controlPaint{s.Control.Selected, s.Control.SelectedBorder, s.Control.SelectedInk}
+	}
+	return controlPaint{s.Control.Idle, s.Control.IdleBorder, idleInk}
+}
+
+func (s *viewerStyle) segment(selected bool) controlPaint {
+	p := s.pill(selected, s.Text.Secondary)
+	if !selected {
+		p.surface = geom.Color{}
+	}
+	return p
+}
+func viewerTheme() theme.Set {
+	set := theme.WithExtensionPair(theme.Default(), defaultBodyPalette, defaultBodyPalette)
+	set = theme.WithExtensionPair(set, defaultViewerStyle, defaultViewerStyle)
+	set = theme.WithExtensionPair(set, defaultBodyChipMetrics, defaultBodyChipMetrics)
+	return theme.WithExtensionPair(set, defaultBadgePalette, defaultBadgePalette)
+}

@@ -4,7 +4,6 @@ import (
 	"go-screeps/internal/screeps"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
@@ -24,6 +23,7 @@ type entityTabs struct {
 }
 
 func (t entityTabs) Build(core.BuildContext) core.Widget {
+	sty := styleOf(t.th)
 	tileObjs, th := t.objects, t.th
 	var tabs []core.Widget
 	for idx, obj := range tileObjs {
@@ -32,32 +32,24 @@ func (t entityTabs) Build(core.BuildContext) core.Widget {
 		if obj.Name != "" {
 			lbl = obj.Name
 		}
-		activeTab := i == t.selected
-		bg := colPillIdleBg
-		bd := colPillIdleBd
-		fg := colTextBright
-		if activeTab {
-			bg = colPillActBg
-			bd = colPillActBd
-			fg = geom.Hex(0xffffff)
-		}
+		p := sty.pill(i == t.selected, sty.Text.Primary)
 		tabChildren := make([]core.Widget, 0, 2)
 		if ico := entityIconWidget(obj, 13); ico != nil {
 			tabChildren = append(tabChildren, ico)
 		}
 		tabChildren = append(tabChildren, basic.Text{
 			Content: lbl,
-			Style:   th.Text.Caption.WithColor(fg),
+			Style:   th.Text.Caption.WithColor(p.ink),
 		})
 		tabs = append(tabs, interact.GestureDetector{
 			OnTap: func() {
 				t.selectIndex(i)
 			},
 			Child: basic.Container{
-				Color:   bg,
-				Padding: geom.Symmetric(8, 4),
-				Radius:  5,
-				Border:  paint.Stroke{Width: 1, Color: bd},
+				Color:   p.surface,
+				Padding: sty.Metrics.IconPadding,
+				Radius:  sty.Metrics.PillRadius,
+				Border:  paint.Stroke{Width: 1, Color: p.border},
 				Child: basic.Row{
 					Size:     layout.MainMin,
 					Cross:    layout.CrossCenter,
@@ -80,16 +72,12 @@ type followButton struct {
 	toggle    func()
 }
 
-func (b followButton) Build(core.BuildContext) core.Widget {
+func (b followButton) Build(ctx core.BuildContext) core.Widget {
+	sty := styleOf(basic.ThemeOf(ctx))
 	tip := "Follow creep"
-	bg := colPillIdleBg
-	bd := colPillIdleBd
-	fg := colTextMuted
+	p := sty.pill(b.following, sty.Text.Secondary)
 	if b.following {
 		tip = "Following creep (click to unfollow)"
-		bg = colPillActBg
-		bd = colPillActBd
-		fg = geom.Hex(0xffffff)
 	}
 	return overlay.Tooltip{
 		Message: tip,
@@ -99,15 +87,15 @@ func (b followButton) Build(core.BuildContext) core.Widget {
 				Width:  26,
 				Height: 26,
 				Child: basic.Container{
-					Color:  bg,
-					Radius: 5,
-					Border: paint.Stroke{Width: 1, Color: bd},
+					Color:  p.surface,
+					Radius: sty.Metrics.PillRadius,
+					Border: paint.Stroke{Width: 1, Color: p.border},
 					Child: basic.Align{
 						Alignment: layout.AlignCenter,
 						Child: basic.SizedBox{
 							Width:  16,
 							Height: 16,
-							Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconEye, color: fg}},
+							Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconEye, color: p.ink}},
 						},
 					},
 				},
