@@ -10,14 +10,14 @@ import (
 type IntentType string
 
 const (
-	IntentMove              IntentType = "move"
-	IntentHarvest           IntentType = "harvest"
-	IntentPickup            IntentType = "pickup"
-	IntentDrop              IntentType = "drop"
-	IntentTransfer          IntentType = "transfer"
-	IntentWithdraw          IntentType = "withdraw"
-	IntentBuild             IntentType = "build"
-	IntentRepair            IntentType = "repair"
+	IntentMove                   IntentType = "move"
+	IntentHarvest                IntentType = "harvest"
+	IntentPickup                 IntentType = "pickup"
+	IntentDrop                   IntentType = "drop"
+	IntentTransfer               IntentType = "transfer"
+	IntentWithdraw               IntentType = "withdraw"
+	IntentBuild                  IntentType = "build"
+	IntentRepair                 IntentType = "repair"
 	IntentUpgradeController      IntentType = "upgradeController"
 	IntentClaimController        IntentType = "claimController"
 	IntentReserveController      IntentType = "reserveController"
@@ -25,14 +25,14 @@ const (
 	IntentAttack                 IntentType = "attack"
 	IntentRangedAttack           IntentType = "rangedAttack"
 	IntentRangedMassAttack       IntentType = "rangedMassAttack"
-	IntentHeal              IntentType = "heal"
-	IntentRangedHeal        IntentType = "rangedHeal"
-	IntentDismantle         IntentType = "dismantle"
-	IntentSay               IntentType = "say"
-	IntentSpawnCreep        IntentType = "spawnCreep"
-	IntentTowerAttack       IntentType = "towerAttack"
-	IntentTowerHeal         IntentType = "towerHeal"
-	IntentTowerRepair       IntentType = "towerRepair"
+	IntentHeal                   IntentType = "heal"
+	IntentRangedHeal             IntentType = "rangedHeal"
+	IntentDismantle              IntentType = "dismantle"
+	IntentSay                    IntentType = "say"
+	IntentSpawnCreep             IntentType = "spawnCreep"
+	IntentTowerAttack            IntentType = "towerAttack"
+	IntentTowerHeal              IntentType = "towerHeal"
+	IntentTowerRepair            IntentType = "towerRepair"
 	IntentLinkTransfer           IntentType = "linkTransfer"
 	IntentActivateSafeMode       IntentType = "activateSafeMode"
 	IntentCreateConstructionSite IntentType = "createConstructionSite"
@@ -595,12 +595,13 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 	existingCount := 0
 	totalSites := 0
 	for _, e := range room.Entities {
-		if e.Type == TYPE_CONSTRUCTION_SITE {
+		switch e.Type {
+		case TYPE_CONSTRUCTION_SITE:
 			totalSites++
 			if e.User == userID && e.StructureType == structureType {
 				existingCount++
 			}
-		} else if e.Type == structureType {
+		case structureType:
 			if e.User == userID || structureType == STRUCTURE_ROAD || structureType == STRUCTURE_CONTAINER {
 				existingCount++
 			}

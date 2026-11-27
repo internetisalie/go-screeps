@@ -2,9 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"go-screeps/internal/screeps"
 	"sort"
 	"strings"
+
+	"go-screeps/internal/screeps"
 )
 
 // entityDetails interprets one snapshot for both the hover and selected cards.

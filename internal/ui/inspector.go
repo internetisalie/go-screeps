@@ -266,14 +266,16 @@ func (s *viewerState) buildInspector(th *theme.Theme) core.Widget {
 			}
 		}
 		exitTag := ""
-		if s.cam.SelectedX == 0 {
+		switch s.cam.SelectedX {
+		case 0:
 			exitTag += " [W-Exit]"
-		} else if s.cam.SelectedX == iso.GridSize-1 {
+		case iso.GridSize - 1:
 			exitTag += " [E-Exit]"
 		}
-		if s.cam.SelectedY == 0 {
+		switch s.cam.SelectedY {
+		case 0:
 			exitTag += " [N-Exit]"
-		} else if s.cam.SelectedY == iso.GridSize-1 {
+		case iso.GridSize - 1:
 			exitTag += " [S-Exit]"
 		}
 
@@ -421,7 +423,7 @@ func (s *viewerState) stackTabs(objects []screeps.RoomObject, th *theme.Theme) c
 
 func (s *viewerState) followButton(id string) core.Widget {
 	return followButton{following: s.followCam && s.cam.FollowID == id, toggle: func() {
-		s.SetState(func() { s.followCam = !(s.followCam && s.cam.FollowID == id); s.cam.FollowID = id })
+		s.SetState(func() { s.followCam = !s.followCam || s.cam.FollowID != id; s.cam.FollowID = id })
 	}}
 }
 

@@ -62,17 +62,17 @@ type EntityState struct {
 	MineralAmount int    `json:"mineralAmount,omitempty"`
 
 	// Controller / ConstructionSite fields
-	Level         int    `json:"level,omitempty"`
-	Progress      int    `json:"progress,omitempty"`
-	ProgressTotal int    `json:"progressTotal,omitempty"`
-	DowngradeTime     int64  `json:"downgradeTime,omitempty"`
+	Level              int    `json:"level,omitempty"`
+	Progress           int    `json:"progress,omitempty"`
+	ProgressTotal      int    `json:"progressTotal,omitempty"`
+	DowngradeTime      int64  `json:"downgradeTime,omitempty"`
 	SafeMode           int64  `json:"safeMode,omitempty"`
 	SafeModeAvailable  int    `json:"safeModeAvailable,omitempty"`
 	SafeModeCooldown   int64  `json:"safeModeCooldown,omitempty"`
 	ReservationUser    string `json:"reservationUser,omitempty"`
 	ReservationEndTime int64  `json:"reservationEndTime,omitempty"`
 	UpgradeBlocked     int64  `json:"upgradeBlocked,omitempty"`
-	StructureType     string `json:"structureType,omitempty"`
+	StructureType      string `json:"structureType,omitempty"`
 
 	// Dropped resource fields
 	ResourceType string `json:"resourceType,omitempty"`

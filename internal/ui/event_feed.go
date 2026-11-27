@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+
 	"go-screeps/internal/ui/icons"
 
 	"go-screeps/internal/engine"

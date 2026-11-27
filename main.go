@@ -1,8 +1,9 @@
 package main
 
 import (
-	"go-screeps/internal/ui"
 	"log"
+
+	"go-screeps/internal/ui"
 )
 
 func main() {

@@ -139,30 +139,30 @@ const (
 
 // Structure capacity, power, and decay constants.
 const (
-	SPAWN_ENERGY_START        = 300
-	SPAWN_ENERGY_CAPACITY     = 300
-	STORAGE_CAPACITY          = 1000000
-	CONTAINER_CAPACITY        = 2000
-	LINK_CAPACITY             = 800
-	LINK_COOLDOWN             = 1
-	LINK_LOSS_RATIO           = 0.03
-	TOWER_CAPACITY            = 1000
-	TOWER_ENERGY_COST         = 10
-	TOWER_POWER_ATTACK        = 600
-	TOWER_POWER_HEAL          = 400
-	TOWER_POWER_REPAIR        = 800
-	TOWER_OPTIMAL_RANGE       = 5
-	TOWER_FALLOFF_RANGE       = 20
-	TOWER_FALLOFF             = 0.75
-	ROAD_DECAY_AMOUNT         = 100
-	ROAD_DECAY_TIME           = 1000
-	CONTAINER_DECAY           = 5000
-	CONTAINER_DECAY_TIME      = 100
-	CONTAINER_DECAY_TIME_OWN  = 500
-	RAMPART_DECAY_AMOUNT      = 300
-	RAMPART_DECAY_TIME        = 100
-	TOMBSTONE_DECAY_PER_PART  = 5
-	ENERGY_DECAY              = 1000
+	SPAWN_ENERGY_START                = 300
+	SPAWN_ENERGY_CAPACITY             = 300
+	STORAGE_CAPACITY                  = 1000000
+	CONTAINER_CAPACITY                = 2000
+	LINK_CAPACITY                     = 800
+	LINK_COOLDOWN                     = 1
+	LINK_LOSS_RATIO                   = 0.03
+	TOWER_CAPACITY                    = 1000
+	TOWER_ENERGY_COST                 = 10
+	TOWER_POWER_ATTACK                = 600
+	TOWER_POWER_HEAL                  = 400
+	TOWER_POWER_REPAIR                = 800
+	TOWER_OPTIMAL_RANGE               = 5
+	TOWER_FALLOFF_RANGE               = 20
+	TOWER_FALLOFF                     = 0.75
+	ROAD_DECAY_AMOUNT                 = 100
+	ROAD_DECAY_TIME                   = 1000
+	CONTAINER_DECAY                   = 5000
+	CONTAINER_DECAY_TIME              = 100
+	CONTAINER_DECAY_TIME_OWN          = 500
+	RAMPART_DECAY_AMOUNT              = 300
+	RAMPART_DECAY_TIME                = 100
+	TOMBSTONE_DECAY_PER_PART          = 5
+	ENERGY_DECAY                      = 1000
 	CONSTRUCTION_SITE_MAX_NUM         = 100
 	SAFE_MODE_DURATION                = 20000
 	SAFE_MODE_COOLDOWN                = 50000
@@ -183,28 +183,28 @@ var RangedMassAttackPower = map[int]int{
 
 // FIND_* constants matching Screeps Room.find() API.
 const (
-	FIND_EXIT_TOP                  = 1
-	FIND_EXIT_RIGHT                = 3
-	FIND_EXIT_BOTTOM               = 5
-	FIND_EXIT_LEFT                 = 7
-	FIND_EXIT                      = 10
-	FIND_CREEPS                    = 101
-	FIND_MY_CREEPS                 = 102
-	FIND_HOSTILE_CREEPS            = 103
-	FIND_SOURCES_ACTIVE            = 104
-	FIND_SOURCES                   = 105
-	FIND_DROPPED_RESOURCES         = 106
-	FIND_STRUCTURES                = 107
-	FIND_MY_STRUCTURES             = 108
-	FIND_HOSTILE_STRUCTURES        = 109
-	FIND_FLAGS                     = 110
-	FIND_CONSTRUCTION_SITES        = 111
-	FIND_MY_SPAWNS                 = 112
-	FIND_HOSTILE_SPAWNS            = 113
-	FIND_MY_CONSTRUCTION_SITES     = 114
+	FIND_EXIT_TOP                   = 1
+	FIND_EXIT_RIGHT                 = 3
+	FIND_EXIT_BOTTOM                = 5
+	FIND_EXIT_LEFT                  = 7
+	FIND_EXIT                       = 10
+	FIND_CREEPS                     = 101
+	FIND_MY_CREEPS                  = 102
+	FIND_HOSTILE_CREEPS             = 103
+	FIND_SOURCES_ACTIVE             = 104
+	FIND_SOURCES                    = 105
+	FIND_DROPPED_RESOURCES          = 106
+	FIND_STRUCTURES                 = 107
+	FIND_MY_STRUCTURES              = 108
+	FIND_HOSTILE_STRUCTURES         = 109
+	FIND_FLAGS                      = 110
+	FIND_CONSTRUCTION_SITES         = 111
+	FIND_MY_SPAWNS                  = 112
+	FIND_HOSTILE_SPAWNS             = 113
+	FIND_MY_CONSTRUCTION_SITES      = 114
 	FIND_HOSTILE_CONSTRUCTION_SITES = 115
-	FIND_MINERALS                  = 116
-	FIND_TOMBSTONES                = 118
+	FIND_MINERALS                   = 116
+	FIND_TOMBSTONES                 = 118
 )
 
 // CONTROLLER_LEVELS maps current RCL (1..7) to the upgrade progress required for the next level.

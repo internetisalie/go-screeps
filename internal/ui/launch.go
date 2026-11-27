@@ -1,8 +1,9 @@
 package ui
 
 import (
-	"go-screeps/internal/screeps"
 	"time"
+
+	"go-screeps/internal/screeps"
 )
 
 type launchMode interface{ start(*viewerState, string) }

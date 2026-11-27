@@ -375,7 +375,7 @@ func (c *Client) signIn() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var res struct {
 		OK    int    `json:"ok"`
@@ -397,7 +397,7 @@ func (c *Client) fetchTerrain(room string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var res struct {
 		OK      int `json:"ok"`
@@ -437,7 +437,7 @@ func decodeGzip(b64 string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	out, err := io.ReadAll(r)
 	if err != nil {
 		return "", err

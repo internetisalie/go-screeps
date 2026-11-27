@@ -214,13 +214,6 @@ func wallHeightFromDepth(d int, z float32) float32 {
 	return float32(4+d*4) * z
 }
 
-func wallHeight(terrain string, x, y int, z float32) float32 {
-	d := wallDepth(terrain, x, y)
-	// Subtle deterministic per-tile height variation so ridges look organic.
-	jitter := float32(((x*73+y*137)%5)-2) * 0.45
-	return (float32(4+d*4) + jitter) * z
-}
-
 // ViewportRoomShift returns how many rooms (dx, dy) the viewport center has panned
 // away from the current active room [0..49]x[0..49]. Returns (0, 0) while inside.
 func (cam Camera) ViewportRoomShift() (dx, dy int) {
@@ -590,14 +583,6 @@ func hashWorldRooms(rooms []*worldRoom) uint64 {
 	return h
 }
 
-func roomVisible(r *worldRoom, originX, originY, halfW, halfH, extMargin float32, sz geom.Size) bool {
-	xMin := originX + float32(r.rMinX-r.rMaxY-1)*halfW
-	xMax := originX + float32(r.rMaxX-r.rMinY+1)*halfW
-	yMin := originY + float32(r.minSum-1)*halfH - extMargin
-	yMax := originY + float32(r.maxSum+1)*halfH
-	return !(xMax < -20 || xMin > sz.W+20 || yMax < -40 || yMin > sz.H+40)
-}
-
 type groundCacheKey struct {
 	roomHash  uint64
 	roomCount int
@@ -626,7 +611,6 @@ type Painter struct {
 	groundValid    bool
 	terrainImg     *paint.Image
 	terrainImgHash uint64
-	terrainImgRot  int
 	startTime      time.Time
 	creepFacing    map[string]float64    // remembered world-space facing angle (radians) per creep/tower ID
 	creepLastPos   map[string][2]float32 // last world-space (gfx, gfy) per creep ID for movement heading
@@ -706,20 +690,6 @@ func (p *Painter) ensureTerrainImage(rooms []*worldRoom) *paint.Image {
 	p.terrainImg = paint.NewImage(img)
 	p.terrainImgHash = h
 	return p.terrainImg
-}
-
-func rotateCoordF(fx, fy float32, rot int) (float32, float32) {
-	maxC := float32(GridSize - 1)
-	switch ((rot % 4) + 4) % 4 {
-	case 1:
-		return maxC - fy, fx
-	case 2:
-		return maxC - fx, maxC - fy
-	case 3:
-		return fy, maxC - fx
-	default:
-		return fx, fy
-	}
 }
 
 func drawRoomBorderYaw(cv *paint.Canvas, p *paint.Path, r *worldRoom, originX, originY, halfW, halfH, cosY, sinY float32, col geom.Color, width float32) {
@@ -1287,7 +1257,7 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 	}
 
 	if cam.HoverX >= 0 && cam.HoverX < GridSize && cam.HoverY >= 0 && cam.HoverY < GridSize &&
-		!(cam.HoverX == cam.SelectedX && cam.HoverY == cam.SelectedY) {
+		(cam.HoverX != cam.SelectedX || cam.HoverY != cam.SelectedY) {
 		hx, hy := float32(cam.HoverX), float32(cam.HoverY)
 		corners := [4][2]float32{
 			{hx - 0.5, hy - 0.5},

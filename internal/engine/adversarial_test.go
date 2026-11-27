@@ -335,10 +335,10 @@ func TestRangedMassAttackFalloff(t *testing.T) {
 	bob := w.EnsureUser("Bob")
 
 	archer := addTestCreep(w, room, alice, "Archer", 20, 20, []string{RANGED_ATTACK, RANGED_ATTACK, MOVE})
-	e1 := addTestCreep(w, room, bob, "Near", 21, 20, []string{TOUGH, MOVE})   // dist 1 -> 2*10 = 20
-	e2 := addTestCreep(w, room, bob, "Mid", 22, 20, []string{TOUGH, MOVE})    // dist 2 -> 2*4 = 8
-	e3 := addTestCreep(w, room, bob, "Far", 23, 20, []string{TOUGH, MOVE})    // dist 3 -> 2*1 = 2
-	e4 := addTestCreep(w, room, bob, "Out", 24, 20, []string{TOUGH, MOVE})    // dist 4 -> 0
+	e1 := addTestCreep(w, room, bob, "Near", 21, 20, []string{TOUGH, MOVE})     // dist 1 -> 2*10 = 20
+	e2 := addTestCreep(w, room, bob, "Mid", 22, 20, []string{TOUGH, MOVE})      // dist 2 -> 2*4 = 8
+	e3 := addTestCreep(w, room, bob, "Far", 23, 20, []string{TOUGH, MOVE})      // dist 3 -> 2*1 = 2
+	e4 := addTestCreep(w, room, bob, "Out", 24, 20, []string{TOUGH, MOVE})      // dist 4 -> 0
 	ally := addTestCreep(w, room, alice, "Ally", 19, 20, []string{TOUGH, MOVE}) // friendly -> 0
 
 	if code := w.QueueIntent(alice, Intent{Type: IntentRangedMassAttack, ActorID: archer.ID}); code != OK {

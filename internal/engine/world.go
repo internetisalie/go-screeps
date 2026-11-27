@@ -1401,31 +1401,31 @@ func (w *World) ImportFullDBJSON(path string) error {
 		}
 		for _, item := range col.Data {
 			var doc struct {
-				ID                    string          `json:"_id"`
-				Room                  string          `json:"room"`
-				Type                  string          `json:"type"`
-				X                     int             `json:"x"`
-				Y                     int             `json:"y"`
-				User                  string          `json:"user"`
-				Name                  string          `json:"name"`
-				Hits                  int             `json:"hits"`
-				HitsMax               int             `json:"hitsMax"`
-				Store                 map[string]int  `json:"store"`
-				StoreCapacity         int             `json:"storeCapacity"`
-				StoreCapacityResource map[string]int  `json:"storeCapacityResource"`
-				Energy                int             `json:"energy"`
-				EnergyCapacity        int             `json:"energyCapacity"`
-				NextRegenerationTime  int64           `json:"nextRegenerationTime"`
-				MineralType           string          `json:"mineralType"`
-				MineralAmount         int             `json:"mineralAmount"`
-				Level                 int             `json:"level"`
-				Progress              int             `json:"progress"`
-				ProgressTotal         int             `json:"progressTotal"`
-				DowngradeTime         int64           `json:"downgradeTime"`
-				SafeMode              int64           `json:"safeMode"`
-				SafeModeAvailable     int             `json:"safeModeAvailable"`
-				SafeModeCooldown      int64           `json:"safeModeCooldown"`
-				StructureType         string          `json:"structureType"`
+				ID                    string         `json:"_id"`
+				Room                  string         `json:"room"`
+				Type                  string         `json:"type"`
+				X                     int            `json:"x"`
+				Y                     int            `json:"y"`
+				User                  string         `json:"user"`
+				Name                  string         `json:"name"`
+				Hits                  int            `json:"hits"`
+				HitsMax               int            `json:"hitsMax"`
+				Store                 map[string]int `json:"store"`
+				StoreCapacity         int            `json:"storeCapacity"`
+				StoreCapacityResource map[string]int `json:"storeCapacityResource"`
+				Energy                int            `json:"energy"`
+				EnergyCapacity        int            `json:"energyCapacity"`
+				NextRegenerationTime  int64          `json:"nextRegenerationTime"`
+				MineralType           string         `json:"mineralType"`
+				MineralAmount         int            `json:"mineralAmount"`
+				Level                 int            `json:"level"`
+				Progress              int            `json:"progress"`
+				ProgressTotal         int            `json:"progressTotal"`
+				DowngradeTime         int64          `json:"downgradeTime"`
+				SafeMode              int64          `json:"safeMode"`
+				SafeModeAvailable     int            `json:"safeModeAvailable"`
+				SafeModeCooldown      int64          `json:"safeModeCooldown"`
+				StructureType         string         `json:"structureType"`
 				Body                  []struct {
 					Type  string `json:"type"`
 					Hits  int    `json:"hits"`

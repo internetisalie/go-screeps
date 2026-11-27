@@ -225,9 +225,7 @@ func sanitizeModulePath(modName string) (string, error) {
 	}
 
 	// Support optional ".lua" suffix; otherwise convert dots to slashes and append ".lua".
-	if strings.HasSuffix(name, ".lua") {
-		name = strings.TrimSuffix(name, ".lua")
-	}
+	name = strings.TrimSuffix(name, ".lua")
 	name = strings.ReplaceAll(name, ".", "/")
 	cleaned := path.Clean(name + ".lua")
 	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {

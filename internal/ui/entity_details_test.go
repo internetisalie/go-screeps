@@ -1,8 +1,9 @@
 package ui
 
 import (
-	"go-screeps/internal/screeps"
 	"testing"
+
+	"go-screeps/internal/screeps"
 )
 
 func TestDetailsKeepEmptyCreepComponents(t *testing.T) {

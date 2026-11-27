@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"go-screeps/internal/ui/icons"
 	"math"
 	"strings"
+
+	"go-screeps/internal/ui/icons"
 
 	"go-screeps/internal/screeps"
 
@@ -197,102 +198,5 @@ func iconReset() *paint.Path {
 	p.LineTo(9.5, 11.5)
 	p.LineTo(5.5, 16.8)
 	p.Close()
-	return p
-}
-
-func iconRotateLeft() *paint.Path {
-	// 90-degree CCW arc with arrowhead on top-left.
-	p := &paint.Path{}
-	const (
-		cx, cy = 12.0, 13.0
-		rOut   = 7.0
-		rIn    = 4.8
-		steps  = 12
-	)
-	startDeg := -90.0
-	endDeg := 135.0
-	for i := 0; i <= steps; i++ {
-		ang := (startDeg + (endDeg-startDeg)*float64(i)/steps) * math.Pi / 180
-		x := float32(cx + rOut*math.Cos(ang))
-		y := float32(cy + rOut*math.Sin(ang))
-		if i == 0 {
-			p.MoveTo(x, y)
-		} else {
-			p.LineTo(x, y)
-		}
-	}
-	for i := steps; i >= 0; i-- {
-		ang := (startDeg + (endDeg-startDeg)*float64(i)/steps) * math.Pi / 180
-		x := float32(cx + rIn*math.Cos(ang))
-		y := float32(cy + rIn*math.Sin(ang))
-		p.LineTo(x, y)
-	}
-	p.Close()
-	// Left-pointing arrowhead at top (12, 6)
-	p.MoveTo(7.5, 6.0)
-	p.LineTo(12.5, 2.8)
-	p.LineTo(12.5, 9.2)
-	p.Close()
-	return p
-}
-
-func iconRotateRight() *paint.Path {
-	// 90-degree CW arc with arrowhead on top-right.
-	p := &paint.Path{}
-	const (
-		cx, cy = 12.0, 13.0
-		rOut   = 7.0
-		rIn    = 4.8
-		steps  = 12
-	)
-	startDeg := 45.0
-	endDeg := 270.0
-	for i := 0; i <= steps; i++ {
-		ang := (startDeg + (endDeg-startDeg)*float64(i)/steps) * math.Pi / 180
-		x := float32(cx + rOut*math.Cos(ang))
-		y := float32(cy + rOut*math.Sin(ang))
-		if i == 0 {
-			p.MoveTo(x, y)
-		} else {
-			p.LineTo(x, y)
-		}
-	}
-	for i := steps; i >= 0; i-- {
-		ang := (startDeg + (endDeg-startDeg)*float64(i)/steps) * math.Pi / 180
-		x := float32(cx + rIn*math.Cos(ang))
-		y := float32(cy + rIn*math.Sin(ang))
-		p.LineTo(x, y)
-	}
-	p.Close()
-	// Right-pointing arrowhead at top (12, 6)
-	p.MoveTo(16.5, 6.0)
-	p.LineTo(11.5, 2.8)
-	p.LineTo(11.5, 9.2)
-	p.Close()
-	return p
-}
-
-func iconFitView() *paint.Path {
-	// Four corner brackets (fit-to-screen).
-	p := &paint.Path{}
-	addRect := func(x, y, w, h float32) {
-		p.MoveTo(x, y)
-		p.LineTo(x+w, y)
-		p.LineTo(x+w, y+h)
-		p.LineTo(x, y+h)
-		p.Close()
-	}
-	// Top-left
-	addRect(4, 4, 6, 2)
-	addRect(4, 4, 2, 6)
-	// Top-right
-	addRect(14, 4, 6, 2)
-	addRect(18, 4, 2, 6)
-	// Bottom-left
-	addRect(4, 18, 6, 2)
-	addRect(4, 14, 2, 6)
-	// Bottom-right
-	addRect(14, 18, 6, 2)
-	addRect(18, 14, 2, 6)
 	return p
 }

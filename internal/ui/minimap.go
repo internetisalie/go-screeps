@@ -122,7 +122,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 					px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
 					py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
 					var blipCol geom.Color
-					var bsz float32 = 2.2
+					var bsz float32
 					switch e.Type {
 					case engine.TYPE_SOURCE:
 						blipCol = sty.Map.Source // muted gold

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	rt "github.com/arnodel/golua/runtime"
+
 	"go-screeps/internal/engine"
 )
 
