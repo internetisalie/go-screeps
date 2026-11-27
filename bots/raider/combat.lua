@@ -797,6 +797,11 @@ function CombatAgent:handleRaidTransit()
             local energyCap = room.energyCapacityAvailable or 300
             local needMedic = (energyCap >= 550)
             local waveTarget = (energyCap >= 800) and 5 or ((energyCap >= 550) and 4 or 3)
+            local rm = screeps.Memory.rooms and screeps.Memory.rooms[homeRoom]
+            local op = rm and rm.raidOperation
+            if not screeps.Memory.legacyRaid and op and op.target == targetRoom then
+                waveTarget, needMedic = op.size, op.medic > 0
+            end
 
             if screeps.Memory.raidGatherStart == nil or #staged == 0 then
                 screeps.Memory.raidGatherStart = screeps.Game.time or 0
@@ -814,7 +819,19 @@ function CombatAgent:handleRaidTransit()
 
             local waveReady = (#staged >= waveTarget and (not needMedic or hasMedic))
                 or (waited >= 220 and #staged >= 2)
+            if not screeps.Memory.legacyRaid then
+                waveReady = false
+                if rm and rm.raidPlanActive and op and op.target == targetRoom then
+                    local present = {brawler=0, skirmisher=0, medic=0}
+                    for _, member in ipairs(staged) do
+                        local role = member.memory.role
+                        present[role] = present[role] + 1
+                    end
+                    waveReady = present.brawler >= op.brawler and present.skirmisher >= op.skirmisher and present.medic >= op.medic
+                end
+            end
             if waveReady then
+                if rm then rm.waveLaunches = (rm.waveLaunches or 0) + 1 end
                 for _, member in ipairs(staged) do
                     member.memory.state = "raid"
                 end

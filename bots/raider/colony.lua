@@ -176,17 +176,31 @@ function RaiderColony:manageSpawning()
     local wantScout = self:needsScout() and 1 or 0
 
     local ecoHealthy = (roomCounts.harvester >= 2 and energyCap >= 300)
+    -- Count transitions below the established workforce, excluding bootstrap.
+    if rmem.harvestersReady and roomCounts.harvester < wantHarvesters then
+        rmem.harvesterShortfalls = (rmem.harvesterShortfalls or 0) + 1
+    end
+    rmem.harvestersReady = roomCounts.harvester >= wantHarvesters
     local wantBrawlers, wantSkirmishers, wantMedics = 0, 0, 0
+    local op, reserve = nil, 0
     if ecoHealthy and self.threatLevel == 0 and screeps.Memory.raidTarget then
-        wantBrawlers = (energyCap >= 800) and 3 or 2
-        wantSkirmishers = (energyCap >= 550) and 2 or 1
-        if energyCap >= 800 then
-            wantMedics = 2
-        elseif energyCap >= 550 then
-            wantMedics = 1
+        if not screeps.Memory.legacyRaid then
+            local Raid = require("raid")
+            reserve = Raid.reserve(room, roomCounts, wantHarvesters, energyCap, RaiderColony.bodyCost, EconomyAgent.buildHarvesterBody)
+            op = Raid.choose(rmem, screeps.Memory.raidTarget, energyCap, reserve)
+            if op then wantBrawlers, wantSkirmishers, wantMedics = op.brawler, op.skirmisher, op.medic end
+        else
+            wantBrawlers = (energyCap >= 800) and 3 or 2
+            wantSkirmishers = (energyCap >= 550) and 2 or 1
+            if energyCap >= 800 then
+                wantMedics = 2
+            elseif energyCap >= 550 then
+                wantMedics = 1
+            end
         end
     end
 
+    rmem.raidPlanActive = op ~= nil
     rmem.desiredRoles = {
         harvester = wantHarvesters,
         hauler = wantHaulers,
@@ -221,8 +235,9 @@ function RaiderColony:manageSpawning()
         if roomCounts.defender == 0 and energyAvail >= 190 then
             budget = math.min(energyAvail, 550)
         end
-    elseif roomCounts.harvester < wantHarvesters then
+    elseif roomCounts.harvester < wantHarvesters or reserve > 0 then
         roleToSpawn = "harvester"
+        if reserve > 0 then budget = math.min(energyCap, 300) end
         if roomCounts.harvester < 2 and roomCounts.hauler == 0 then
             budget = math.min(energyAvail, 250)
         end
@@ -254,6 +269,10 @@ function RaiderColony:manageSpawning()
     end
 
     ---@type BodyPartType[]|nil
+    if op and (roleToSpawn == 'brawler' or roleToSpawn == 'skirmisher' or roleToSpawn == 'medic') then
+        local bodyBudget = op.budgets[roleToSpawn]
+        budget = math.min(bodyBudget, energyAvail - reserve)
+    end
     local body = nil
     if roleToSpawn == "harvester" then
         body = EconomyAgent.buildHarvesterBody(budget, roomCounts.hauler > 0)
@@ -279,6 +298,10 @@ function RaiderColony:manageSpawning()
     end
 
     local cost = RaiderColony.bodyCost(body)
+    if op and op[roleToSpawn] and cost > energyAvail - reserve then
+        rmem.nextSpawn = 'reserving for harvester'
+        return
+    end
     if energyAvail < cost then
         rmem.nextSpawn = string.format("saving for %s (%d/%d)", roleToSpawn, energyAvail, cost)
         return

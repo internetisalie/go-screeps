@@ -15,22 +15,24 @@ const maxTelemetryScan = 2048
 // BotSummary holds a high-level snapshot of one Lua bot's economy, planning,
 // and combat/raid strategy for display in the viewer's Bot Brain sidebar panel.
 type BotSummary struct {
-	Username     string
-	HomeRoom     string
-	RCL          int
-	EnergyAvail  int
-	EnergyCap    int
-	CreepCount   int
-	RoleCounts   map[string]int
-	DesiredRoles map[string]int
-	NextSpawn    string
-	ThreatLevel  int
-	Hostiles     int
-	RemoteRoom   string
-	RaidTarget   string
-	RaidActive   bool
-	ScoutedRooms []string
-	PlanSummary  string
+	Username                          string
+	HomeRoom                          string
+	RCL                               int
+	EnergyAvail                       int
+	EnergyCap                         int
+	CreepCount                        int
+	RoleCounts                        map[string]int
+	DesiredRoles                      map[string]int
+	NextSpawn                         string
+	ThreatLevel                       int
+	Hostiles                          int
+	RemoteRoom                        string
+	RaidTarget                        string
+	RaidActive                        bool
+	ScoutedRooms                      []string
+	PlanSummary                       string
+	Planning                          PlanningStats
+	WaveLaunches, HarvesterShortfalls int
 }
 
 // BotSummaries returns the most recently computed strategy summaries for all running bots.
@@ -66,6 +68,7 @@ func (r *LocalRunner) refreshSummariesLocked() {
 func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 	sum := BotSummary{
 		Username:     vm.Username,
+		Planning:     vm.planning,
 		RoleCounts:   make(map[string]int),
 		DesiredRoles: make(map[string]int),
 	}
@@ -179,6 +182,8 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 	if memTbl != nil && bestRoom != "" {
 		if mRooms, ok := tblGet(memTbl, "rooms").TryTable(); ok {
 			if rm, ok := tblGet(mRooms, bestRoom).TryTable(); ok {
+				sum.WaveLaunches, _ = asInt(tblGet(rm, "waveLaunches"))
+				sum.HarvesterShortfalls, _ = asInt(tblGet(rm, "harvesterShortfalls"))
 				if ns, ok := tblGet(rm, "nextSpawn").TryString(); ok && ns != "" {
 					sum.NextSpawn = ns
 				}

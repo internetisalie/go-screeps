@@ -20,6 +20,8 @@ func main() {
 	reportEvery := flag.Int("report", 2000, "Print status summary every N ticks")
 	homeRoom := flag.String("home", "W9N7", "Starter bot room")
 	rivalRoom := flag.String("rival", "W9N8", "Raider bot room")
+	legacy := flag.Bool("legacy-raid", false, "Use Raider's original squad policy for comparison")
+	knownTarget := flag.Bool("known-raid-target", false, "Initialize Raider with intel naming the starter room as its target")
 	flag.Parse()
 
 	world := engine.NewWorld()
@@ -54,6 +56,20 @@ func main() {
 	}
 
 	startTick := world.GameTime
+	for _, vm := range runner.Bots() {
+		if vm.Username == rivalOwner {
+			if *legacy {
+				if err := vm.DoString(`require('screeps').Memory.legacyRaid=true`); err != nil {
+					log.Fatal(err)
+				}
+			}
+			if *knownTarget {
+				if err := vm.DoString(fmt.Sprintf(`require('screeps').Memory.raidTarget=%q`, *homeRoom)); err != nil {
+					log.Fatal(err)
+				}
+			}
+		}
+	}
 	startWall := time.Now()
 	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, raider) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom)
 	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
@@ -82,6 +98,9 @@ func main() {
 				fmt.Printf(" | Raid->%s (active=%v)", bs.RaidTarget, bs.RaidActive)
 			}
 			fmt.Println()
+			if bs.Username == rivalOwner {
+				fmt.Printf("             HTN calls:%d cpu:%d methods:%d budget stops:%d | waves:%d harvester shortfalls:%d\n", bs.Planning.Calls, bs.Planning.Units, bs.Planning.Methods, bs.Planning.BudgetStops, bs.WaveLaunches, bs.HarvesterShortfalls)
+			}
 		}
 	}
 
