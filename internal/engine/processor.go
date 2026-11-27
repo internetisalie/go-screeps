@@ -405,6 +405,10 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			taken := actor.SubStore(res, amt)
 			if taken > 0 {
 				target.AddStore(res, taken)
+				actor.SetAction("transfer", target.X, target.Y)
+				if target.Type == TYPE_CREEP {
+					target.SetAction("receive", actor.X, actor.Y)
+				}
 			}
 
 		case IntentWithdraw:
@@ -427,6 +431,7 @@ func processCreepActions(w *World, intents []Intent, deltas *combatDeltas) {
 			taken := target.SubStore(res, amt)
 			if taken > 0 {
 				actor.AddStore(res, taken)
+				actor.SetAction("withdraw", target.X, target.Y)
 			}
 
 		case IntentBuild:

@@ -2444,6 +2444,8 @@ func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, h
 		col geom.Color
 	}{
 		{"harvest", geom.Hex(0xffd54f)},
+		{"transfer", geom.Hex(0xffe082)},
+		{"withdraw", geom.Hex(0xffe082)},
 		{"upgradeController", geom.Hex(0x4dd0e1)},
 		{"build", geom.Hex(0x81d4fa)},
 		{"repair", geom.Hex(0x81d4fa)},
