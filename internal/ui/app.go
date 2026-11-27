@@ -121,6 +121,28 @@ func Run() error {
 	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	flag.Parse()
+	var conflict error
+	flag.Visit(func(f *flag.Flag) {
+		if conflict != nil {
+			return
+		}
+		switch f.Name {
+		case "server", "user", "pass":
+			if *local {
+				conflict = fmt.Errorf("-%s is only valid for a remote session", f.Name)
+			}
+		case "migrate", "db", "state", "bot", "rival", "tick", "seed":
+			if !*local {
+				conflict = fmt.Errorf("-%s requires -local", f.Name)
+			}
+		}
+		if f.Name == "rival" && strings.TrimSpace(*botSpec) != "" {
+			conflict = fmt.Errorf("-rival configures embedded bots and cannot be combined with -bot")
+		}
+	})
+	if conflict != nil {
+		return conflict
+	}
 
 	if *migrate && strings.TrimSpace(*dbPath) == "" {
 		return fmt.Errorf("-migrate requires an explicit -db path")
@@ -137,26 +159,28 @@ func Run() error {
 		}
 	}
 
+	var launch launchMode = remoteLaunch{serverURL: *server, username: *user, password: *pass}
+	if *local {
+		var source worldSource = generatedWorld{}
+		path := strings.TrimSpace(*dbPath)
+		if *migrate {
+			source = migratedDatabase(path)
+		} else if path != "" {
+			source = roomDatabase(path)
+		}
+		var roster botRoster = embeddedBots{rival: *rival}
+		if spec := strings.TrimSpace(*botSpec); spec != "" {
+			roster = directoryBots(spec)
+		}
+		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, seed: *seed}
+	}
 	app := gowaku.App{
 		Title:     "Go-Screeps",
 		Width:     1280,
 		Height:    800,
 		ThemeMode: gowaku.ThemeDark,
 		Theme:     viewerTheme(),
-		Home: viewerApp{
-			serverURL:  *server,
-			username:   *user,
-			password:   *pass,
-			room:       *room,
-			local:      *local,
-			migrate:    *migrate,
-			dbPath:     *dbPath,
-			statePath:  *statePath,
-			botSpec:    *botSpec,
-			rival:      *rival,
-			tickPeriod: *tick,
-			seed:       *seed,
-		},
+		Home:      viewerApp{room: *room, launch: launch},
 	}
 	return gowaku.Run(app)
 }

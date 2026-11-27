@@ -123,9 +123,9 @@ func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) strin
 	}
 	return fallbackAny
 }
-func (s *viewerSession) openLocal(v viewerApp, ignoreSaved bool) (*lua.LocalRunner, *lua.ViewerState) {
+func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) (*lua.LocalRunner, *lua.ViewerState) {
 	s.stopLocal(ignoreSaved)
-	roomName := strings.ToUpper(strings.TrimSpace(v.room))
+	roomName := strings.ToUpper(strings.TrimSpace(room))
 	if roomName == "" {
 		roomName = "W9N7"
 	}
@@ -151,29 +151,24 @@ func (s *viewerSession) openLocal(v viewerApp, ignoreSaved bool) (*lua.LocalRunn
 	}
 
 	if loadedSave == nil {
-		dbPath := strings.TrimSpace(v.dbPath)
-		if v.migrate {
-			if dbPath == "" {
-				log.Printf("local -migrate requires an explicit -db path (falling back to generated room)")
-			} else if err := world.ImportFullDBJSON(dbPath); err != nil {
+		switch dbPath := v.source.(type) {
+		case migratedDatabase:
+			if err := world.ImportFullDBJSON(string(dbPath)); err != nil {
 				log.Printf("local db migrate %q failed: %v (falling back to generated room)", dbPath, err)
 			}
-		} else if dbPath != "" {
-			if err := world.LoadFromDBJSON(dbPath); err != nil {
+		case roomDatabase:
+			if err := world.LoadFromDBJSON(string(dbPath)); err != nil {
 				log.Printf("local db load %q failed: %v (falling back to generated room)", dbPath, err)
 			}
 		}
 	}
-	if world.GetRoom(roomName) == nil {
-		ensureNeighborhood(world, roomName, v.seed, 2)
-	} else {
-		// Ensure full 5x5 neighborhood exists around the starting room (seamless multi-room rendering).
-		ensureNeighborhood(world, roomName, v.seed, 2)
-	}
+	ensureNeighborhood(world, roomName, v.seed, 2)
 
 	runner := lua.NewLocalRunner(world, roomName)
-	attachExisting := v.migrate || loadedSave != nil
-	if strings.TrimSpace(v.botSpec) == "" {
+	_, migrated := v.source.(migratedDatabase)
+	attachExisting := migrated || loadedSave != nil
+	switch roster := v.bots.(type) {
+	case embeddedBots:
 		primaryOwner := "LuaBot"
 		if attachExisting {
 			_, ownerName := world.RoomOwner(roomName)
@@ -190,7 +185,7 @@ func (s *viewerSession) openLocal(v viewerApp, ignoreSaved bool) (*lua.LocalRunn
 		}
 
 		// Optional competing Raider Lua bot in an adjacent connected room (default: "auto").
-		if rivalSpec := strings.TrimSpace(v.rival); rivalSpec != "" {
+		if rivalSpec := strings.TrimSpace(roster.rival); rivalSpec != "" {
 			rivalRoom := ""
 			if strings.EqualFold(rivalSpec, "auto") {
 				rivalRoom = pickAutoRivalRoom(world, roomName, primaryOwner)
@@ -212,8 +207,8 @@ func (s *viewerSession) openLocal(v viewerApp, ignoreSaved bool) (*lua.LocalRunn
 				}
 			}
 		}
-	} else {
-		for _, raw := range strings.Split(v.botSpec, ",") {
+	case directoryBots:
+		for _, raw := range strings.Split(string(roster), ",") {
 			entry := strings.TrimSpace(raw)
 			if entry == "" {
 				continue

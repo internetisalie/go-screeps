@@ -39,31 +39,22 @@ var localSpeeds = []struct {
 
 type viewerApp struct {
 	core.StatefulBase
-	serverURL  string
-	username   string
-	password   string
-	room       string
-	local      bool
-	migrate    bool
-	dbPath     string
-	statePath  string
-	botSpec    string
-	rival      string
-	tickPeriod time.Duration
-	seed       int64
+	room   string
+	launch launchMode
 }
 
 type viewerState struct {
 	core.StateBase
-	cfg      viewerApp
-	session  viewerSession
-	snap     screeps.RoomSnapshot
-	cam      iso.Camera
-	painter  *iso.Painter
-	signal   layout.RepaintSignal
-	roomCtrl *field.InputController
-	initRoom string
-	speedIdx int
+	localConfig *localLaunch
+	session     viewerSession
+	snap        screeps.RoomSnapshot
+	cam         iso.Camera
+	painter     *iso.Painter
+	signal      layout.RepaintSignal
+	roomCtrl    *field.InputController
+	initRoom    string
+	launchRoom  string
+	speedIdx    int
 
 	motion creepMotion
 
@@ -86,8 +77,8 @@ type viewerState struct {
 
 func (v viewerApp) CreateState() core.State {
 	initTick := 250 * time.Millisecond
-	if v.local && v.tickPeriod > 0 {
-		initTick = v.tickPeriod
+	if local, ok := v.launch.(localLaunch); ok && local.tickPeriod > 0 {
+		initTick = local.tickPeriod
 	}
 	speedIdx := 0
 	for i, spd := range localSpeeds {
@@ -98,12 +89,12 @@ func (v viewerApp) CreateState() core.State {
 	}
 
 	s := &viewerState{
-		cfg:      v,
-		cam:      iso.NewCamera(),
-		roomCtrl: &field.InputController{},
-		initRoom: v.room,
-		speedIdx: speedIdx,
-		motion:   newCreepMotion(initTick),
+		cam:        iso.NewCamera(),
+		roomCtrl:   &field.InputController{},
+		initRoom:   v.room,
+		launchRoom: v.room,
+		speedIdx:   speedIdx,
+		motion:     newCreepMotion(initTick),
 	}
 	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.motion.creepPos, ShowVisuals: true}
 
@@ -121,13 +112,7 @@ func (v viewerApp) CreateState() core.State {
 	}}
 	s.session.onUpdate = scheduler.request
 
-	if v.local {
-		s.startLocalSim(false)
-	} else {
-		client := screeps.NewClient(v.serverURL, v.username, v.password, s.session.onUpdate)
-		s.session.provider = client
-		go client.Start(ctx, v.room)
-	}
+	v.launch.start(s, v.room)
 
 	// 60 FPS ease ticker when creeps are mid-step
 	go func() {
@@ -154,14 +139,13 @@ func (v viewerApp) CreateState() core.State {
 }
 
 func (s *viewerState) startLocalSim(ignoreSaved bool) {
-	v := s.cfg
-	if ignoreSaved && !v.migrate && strings.TrimSpace(v.dbPath) == "" {
+	v := s.localConfig
+	if _, procedural := v.source.(generatedWorld); ignoreSaved && procedural {
 		// Fresh procedural reset: advance seed so each Reset creates a new varied world.
-		s.cfg.seed = time.Now().UnixNano()
-		v = s.cfg
+		v.seed = time.Now().UnixNano()
 	}
 
-	runner, vs := s.session.openLocal(v, ignoreSaved)
+	runner, vs := s.session.openLocal(*v, s.launchRoom, ignoreSaved)
 	if vs != nil {
 		if vs.Room != "" && runner.World().GetRoom(vs.Room) != nil {
 			runner.SwitchRoom(vs.Room)
@@ -303,7 +287,7 @@ func (s *viewerState) recenterOnPan() {
 		return
 	}
 	w := s.session.localRunner.World()
-	ensureNeighborhood(w, newRoom, s.cfg.seed, 2)
+	ensureNeighborhood(w, newRoom, s.localConfig.seed, 2)
 	s.cam.ShiftByRooms(rdx, rdy)
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1
