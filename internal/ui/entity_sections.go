@@ -40,37 +40,23 @@ func (h entityHeader) build() core.Widget {
 			},
 		}
 	}
-	headerRowChildren := []core.Widget{
-		headerIcon,
-		basic.Expanded{
-			Child: basic.Column{
-				Size:    layout.MainMin,
-				Cross:   layout.CrossStart,
-				Spacing: 1,
-				Children: []core.Widget{
-					basic.Text{
-						Content: func() string {
-							if obj.Name != "" {
-								return obj.Name
-							}
-							return obj.ID
-						}(),
-						Style: th.Text.Body.WithWeight(600).WithColor(th.Color.Ink),
-					},
-					basic.Text{
-						Content: obj.Type,
-						Style:   th.Text.Caption.WithSize(10).WithColor(th.Color.Ink2),
-					},
-				},
-			},
-		},
+	name := obj.Name
+	if name == "" {
+		name = obj.ID
+	}
+	title := []core.Widget{basic.Expanded{Child: basic.Text{Content: name, Style: th.Text.Body.WithWeight(600).WithColor(th.Color.Ink)}}}
+	if trailing != nil {
+		title = append(title, trailing)
+	}
+	metadata := []core.Widget{
+		basic.Expanded{Child: basic.Text{Content: obj.Type, Style: th.Text.Caption.WithSize(10).WithColor(th.Color.Ink2)}},
 	}
 	if obj.User != "" {
 		owner := obj.User
 		if u, ok := users[obj.User]; ok {
 			owner = u
 		}
-		headerRowChildren = append(headerRowChildren, basic.Container{
+		metadata = append(metadata, basic.Container{
 			Color:   sty.Owner.Surface,
 			Padding: geom.Symmetric(7, 3),
 			Radius:  5,
@@ -81,13 +67,16 @@ func (h entityHeader) build() core.Widget {
 			},
 		})
 	}
-	if trailing != nil {
-		headerRowChildren = append(headerRowChildren, trailing)
-	}
 	return basic.Row{
-		Cross:    layout.CrossCenter,
-		Spacing:  6,
-		Children: headerRowChildren,
+		Cross:   layout.CrossCenter,
+		Spacing: theme.Space6,
+		Children: []core.Widget{headerIcon, basic.Expanded{Child: basic.Column{
+			Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 1,
+			Children: []core.Widget{
+				basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: title},
+				basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space6, Children: metadata},
+			},
+		}}},
 	}
 }
 
