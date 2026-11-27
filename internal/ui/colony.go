@@ -214,8 +214,16 @@ func (p botIconPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	}
 }
 
-func (s *viewerState) buildSB1ColonyCard(bs lua.BotSummary, isPrimary bool, th *theme.Theme) core.Widget {
-	active := bs.HomeRoom != "" && bs.HomeRoom == s.snap.Room
+type colonyCard struct {
+	core.StatelessBase
+	summary         lua.BotSummary
+	primary, active bool
+	onRoom          func(string)
+	th              *theme.Theme
+}
+
+func (c colonyCard) Build(core.BuildContext) core.Widget {
+	bs, isPrimary, active, th := c.summary, c.primary, c.active, c.th
 	bd := colBorderDim
 	if active {
 		bd = colBorderFocus
@@ -304,11 +312,11 @@ func (s *viewerState) buildSB1ColonyCard(bs lua.BotSummary, isPrimary bool, th *
 			},
 		},
 	}
-	if targetRoom == "" {
+	if targetRoom == "" || c.onRoom == nil {
 		return card
 	}
 	return interact.GestureDetector{
-		OnTap: func() { s.switchRoom(targetRoom) },
+		OnTap: func() { c.onRoom(targetRoom) },
 		Child: card,
 	}
 }

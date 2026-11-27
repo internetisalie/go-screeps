@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"go-screeps/internal/ui/icons"
 	"math"
 	"strings"
 
@@ -322,7 +321,7 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 			sums = s.localRunner.BotSummaries()
 		}
 		for idx, bs := range sums {
-			sections = append(sections, s.buildSB1ColonyCard(bs, idx == 0, th))
+			sections = append(sections, colonyCard{summary: bs, primary: idx == 0, active: bs.HomeRoom != "" && bs.HomeRoom == s.snap.Room, onRoom: s.switchRoom, th: th})
 		}
 	} else {
 		sections = append(sections, basic.Container{
@@ -346,80 +345,11 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
 	}})
 	if !s.collapseEvents && s.localRunner != nil {
-		events := s.localRunner.World().RecentEvents(6)
-		var evRows []core.Widget
-		for _, ev := range events {
-			targetRoom := ev.Room
-			evCol := colTextMuted
-			var evIconWidget core.Widget
-			if spec, ok := icons.Event(ev.Kind); ok {
-				evCol = spec.Color
-				evIconWidget = basic.SizedBox{
-					Width:  14,
-					Height: 14,
-					Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.Path, color: spec.Color}},
-				}
-			} else {
-				switch ev.Kind {
-				case "danger":
-					evCol = colRed
-				case "combat":
-					evCol = colAmber
-				case "raid":
-					evCol = geom.Hex(0xc084fc)
-				case "rcl", "spawn":
-					evCol = colGreen
-				case "build":
-					evCol = colCyan
-				}
+		sections = append(sections, eventFeed{events: s.localRunner.World().RecentEvents(6), th: th, onSelect: func(ev engine.WorldEvent) {
+			if ev.Room != "" {
+				s.switchRoom(ev.Room)
 			}
-			rowChildren := make([]core.Widget, 0, 3)
-			if evIconWidget != nil {
-				rowChildren = append(rowChildren, evIconWidget)
-			}
-			rowChildren = append(rowChildren,
-				basic.Expanded{
-					Child: basic.Text{
-						Content: fmt.Sprintf("[%d] %s", ev.Tick, ev.Message),
-						Style:   th.Text.Caption.WithMaxLines(1).WithColor(evCol),
-					},
-				},
-				basic.Text{
-					Content: "#" + ev.Room,
-					Style:   th.Text.Caption.WithColor(colTextMuted),
-				},
-			)
-			evRows = append(evRows, interact.GestureDetector{
-				OnTap: func() {
-					if targetRoom != "" {
-						s.switchRoom(targetRoom)
-					}
-				},
-				Child: basic.Container{
-					Color:   colCardBg,
-					Padding: geom.Symmetric(7, 4),
-					Radius:  4,
-					Border:  paint.Stroke{Width: 1, Color: colBorderDim},
-					Child: basic.Row{
-						Cross:    layout.CrossCenter,
-						Spacing:  6,
-						Children: rowChildren,
-					},
-				},
-			})
-		}
-		if len(evRows) == 0 {
-			evRows = append(evRows, basic.Text{
-				Content: "No events yet.",
-				Style:   th.Text.Caption.WithColor(colTextMuted),
-			})
-		}
-		sections = append(sections, basic.Column{
-			Size:     layout.MainMin,
-			Cross:    layout.CrossStretch,
-			Spacing:  3,
-			Children: evRows,
-		})
+		}})
 	}
 
 	sections = append(sections, basic.Container{Color: colBorderDim, Height: 1})
