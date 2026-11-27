@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"os"
+	"runtime/pprof"
 	"sort"
 	"strings"
 	"time"
@@ -17,6 +19,7 @@ func main() {
 	dbPath := flag.String("db", "", "Optional path to Screeps db.json (empty generates a procedural 5x5 world)")
 	seed := flag.Int64("seed", 42, "Procedural world seed when -db is empty")
 	ticks := flag.Int("ticks", 10000, "Number of ticks to simulate")
+	profile := flag.String("cpuprofile", "", "Write a CPU profile of the simulation loop to this file")
 	reportEvery := flag.Int("report", 2000, "Print status summary every N ticks")
 	homeRoom := flag.String("home", "W9N7", "Starter bot room")
 	rivalRoom := flag.String("rival", "W9N8", "Raider bot room")
@@ -57,6 +60,9 @@ func main() {
 
 	startTick := world.GameTime
 	seedRaiderPolicy(runner, rivalOwner, legacy, knownTarget, homeRoom)
+	if *profile != "" {
+		defer startCPUProfile(*profile)()
+	}
 	startWall := time.Now()
 	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, raider) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom)
 	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
@@ -74,6 +80,22 @@ func main() {
 	fmt.Printf("\n=== Finished %d ticks in %s (%.0f t/s) ===\n", *ticks, elapsed.Round(time.Millisecond), float64(*ticks)/elapsed.Seconds())
 
 	printFinalMatchEvents(world, runner)
+}
+
+func startCPUProfile(path string) func() {
+	f, err := os.Create(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := pprof.StartCPUProfile(f); err != nil {
+		log.Fatal(err)
+	}
+	return func() {
+		pprof.StopCPUProfile()
+		if err := f.Close(); err != nil {
+			log.Print(err)
+		}
+	}
 }
 
 func seedRaiderPolicy(runner *lua.LocalRunner, rivalOwner string, legacy *bool, knownTarget *bool, homeRoom *string) {

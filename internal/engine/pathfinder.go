@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"container/heap"
 	"slices"
 )
 
@@ -83,27 +82,52 @@ type astarNode struct {
 
 type astarHeap []astarNode
 
-func (h astarHeap) Len() int { return len(h) }
-func (h astarHeap) Less(i, j int) bool {
-	if h[i].f != h[j].f {
-		return h[i].f < h[j].f
+func (a astarNode) before(b astarNode) bool {
+	if a.f != b.f {
+		return a.f < b.f
 	}
-	if h[i].tie != h[j].tie {
-		return h[i].tie < h[j].tie
+	if a.tie != b.tie {
+		return a.tie < b.tie
 	}
-	if h[i].g != h[j].g {
-		return h[i].g > h[j].g
+	if a.g != b.g {
+		return a.g > b.g
 	}
-	return h[i].idx < h[j].idx
+	return a.idx < b.idx
 }
-func (h astarHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
-func (h *astarHeap) Push(x any)   { *h = append(*h, x.(astarNode)) }
-func (h *astarHeap) Pop() any {
-	old := *h
-	n := len(old)
-	item := old[n-1]
-	*h = old[:n-1]
-	return item
+
+func (h *astarHeap) push(node astarNode) {
+	i := len(*h)
+	nodes := append(*h, node)
+	for i > 0 {
+		parent := (i - 1) / 2
+		if !node.before(nodes[parent]) {
+			break
+		}
+		nodes[i] = nodes[parent]
+		i = parent
+	}
+	nodes[i] = node
+	*h = nodes
+}
+
+func (h *astarHeap) pop() astarNode {
+	nodes := *h
+	n := len(nodes) - 1
+	top, last := nodes[0], nodes[n]
+	i := 0
+	for child := 1; child < n; child = 2*i + 1 {
+		if child+1 < n && nodes[child+1].before(nodes[child]) {
+			child++
+		}
+		if !nodes[child].before(last) {
+			break
+		}
+		nodes[i] = nodes[child]
+		i = child
+	}
+	nodes[i] = last
+	*h = nodes[:n]
+	return top
 }
 
 // SearchPath runs A* over a 50x50 room grid from (startX, startY) to the nearest Goal.
@@ -143,15 +167,15 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 
 	tieBreak := pathTieBreaker(goals, opts)
 
-	open := &astarHeap{{idx: startIdx, g: 0, f: startH, tie: tieBreak(startX, startY)}}
-	heap.Init(open)
+	open := make(astarHeap, 1, 64)
+	open[0] = astarNode{idx: startIdx, f: startH, tie: tieBreak(startX, startY)}
 
 	bestIdx := startIdx
 	bestH := startH
 	ops := 0
 
-	for open.Len() > 0 && ops < maxOps {
-		cur := heap.Pop(open).(astarNode)
+	for len(open) > 0 && ops < maxOps {
+		cur := open.pop()
 		if closed[cur.idx] {
 			continue
 		}
@@ -191,7 +215,7 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 				gScore[nIdx] = ng
 				parent[nIdx] = cur.idx
 				nf := ng + heuristic(nx, ny)
-				heap.Push(open, astarNode{idx: nIdx, g: ng, f: nf, tie: tieBreak(nx, ny)})
+				open.push(astarNode{idx: nIdx, g: ng, f: nf, tie: tieBreak(nx, ny)})
 			}
 		}
 	}
