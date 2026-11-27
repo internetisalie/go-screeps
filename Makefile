@@ -18,6 +18,15 @@ test:
 	go vet ./...
 	go test -count=1 ./...
 
+# Build the pinned linter with the project's Go toolchain (export-data compatibility).
+GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+.PHONY: lint fmt
+lint:
+	$(GOLANGCI_LINT) run ./...
+
+fmt:
+	$(GOLANGCI_LINT) fmt ./...
+
 bench:
 	go run ./cmd/sim-bench -ticks 4000 -report 1000
 

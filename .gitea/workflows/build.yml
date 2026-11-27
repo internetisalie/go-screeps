@@ -26,8 +26,8 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Vet
-        run: go vet ./...
+      - name: Lint and check formatting
+        run: make lint
 
       - name: Test
         run: go test -count=1 -timeout 60s ./...

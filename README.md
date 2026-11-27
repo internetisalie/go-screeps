@@ -24,3 +24,8 @@ make test
 make bench
 make shaders
 ```
+
+Run `make fmt` to format Go files and group imports, then `make lint` to check
+the full Go module, including tests. CI uses the same pinned golangci-lint v2
+configuration. To use an installed v2.15.0 binary built with the project's Go
+toolchain, run `make lint GOLANGCI_LINT=golangci-lint`.

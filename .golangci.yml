@@ -1,0 +1,30 @@
+version: "2"
+
+formatters:
+  enable: [gofmt, goimports]
+  settings:
+    goimports:
+      local-prefixes: [go-screeps]
+
+linters:
+  default: standard
+  enable: [depguard, misspell, unconvert, whitespace]
+  exclusions:
+    rules:
+      # The detailed inspector is retained for the dashboard storyboard; the
+      # current tactical view uses the compact floating inspector instead.
+      - path: ^internal/ui/bot_brain_card\.go$
+        linters: [unused]
+      - path: ^internal/ui/inspector\.go$
+        text: '(buildInspector|selectAndCenter) is unused'
+        linters: [unused]
+  settings:
+    depguard:
+      rules:
+        simulation:
+          files:
+            - "${base-path}/internal/engine/**"
+            - "${base-path}/internal/htn/**"
+          deny:
+            - pkg: github.com/bankai-tensei/gowaku
+              desc: keep the simulation and planner independent of the desktop UI
