@@ -141,7 +141,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
    - Inputs: `Server URL`, `Email / Token`, `Initial Room`.
    - Collapsible `Connection Details` table (`Status`, `Latency`, `User`, `Rooms owned`, `Last Sync`).
    - Actions: `Reconnect` and `Switch to Local Sim` / `Connect Remote` buttons.
-3. **Column 2 — Simulation Snapshots (`UC-1.6`)**:
+3. **Simulation Snapshots (`UC-1.6`)** — the center panel of SB-5 is the reference for a standalone dialog. See the [implementation plan](uc-1.6-simulation-snapshots.md).
    - Quick action buttons: `Quicksave (F5)`, `Quickload (F9)`, `Save As...`, `Load...`.
    - Scrollable snapshot table (`Name`, `Tick`, `Size`, `Date`) scanning the user config snapshots directory (`~/.config/go-screeps/snapshots/*.json`).
    - Selected snapshot preview card (`Rooms`, `Creeps`, `GCL`, `Size`, `Created`) + `Load Selected` and `Delete` buttons.
