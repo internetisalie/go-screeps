@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	"go-screeps/internal/engine"
+	"go-screeps/internal/lua"
+
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
@@ -25,7 +28,24 @@ func dashboardPanel(th *theme.Theme, title string, children ...core.Widget) core
 	return basic.Container{Color: sty.Surface.Panel, Radius: 6, Border: paint.Stroke{Color: sty.Surface.Border, Width: 1}, Padding: geom.All(9), Child: dashboardColumn(append([]core.Widget{basic.Text{Content: title, Style: th.Text.Title}}, children...)...)}
 }
 
-func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom) core.Widget {
+func directoryReasons(colony string, bots []lua.BotSummary) map[string]string {
+	reasons := map[string]string{}
+	for dy := -2; dy <= 2; dy++ {
+		for dx := -2; dx <= 2; dx++ {
+			if name, ok := engine.AdjacentRoomName(colony, dx, dy); ok {
+				reasons[name] = "Nearby"
+			}
+		}
+	}
+	for _, bot := range bots {
+		for _, name := range bot.ScoutedRooms {
+			reasons[name] = "Scouted"
+		}
+	}
+	return reasons
+}
+
+func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom, bots []lua.BotSummary) core.Widget {
 	status := map[string]string{}
 	for _, r := range rooms {
 		status[r.name] = fmt.Sprintf("RCL %d", r.level)
@@ -46,11 +66,11 @@ func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom) core
 		rows = append(rows, s.directoryRow(th, r.name, status[r.name]))
 	}
 	names := s.session.localRunner.World().RoomNames()
-	section(fmt.Sprintf("Scouted / Nearby (%d)", len(names)-len(rooms)))
+	reasons := directoryReasons(s.selectedColony, bots)
+	names = slices.DeleteFunc(names, func(name string) bool { return status[name] != "" || reasons[name] == "" })
+	section(fmt.Sprintf("Scouted / Nearby (%d)", len(names)))
 	for _, n := range names {
-		if status[n] == "" {
-			rows = append(rows, s.directoryRow(th, n, "Neutral"))
-		}
+		rows = append(rows, s.directoryRow(th, n, reasons[n]))
 	}
 	jump := func(name string) {
 		name = strings.ToUpper(strings.TrimSpace(name))

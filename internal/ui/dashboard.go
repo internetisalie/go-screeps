@@ -119,7 +119,7 @@ func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 	}
 	cardsPanel := dashboardPanel(th, "Colony Dashboard", basic.Expanded{Child: basic.Scroll{Controller: &s.cardScroll, Child: dashboardColumn(cards...)}})
 	center := dashboardColumn(basic.Expanded{Child: cardsPanel}, dashboardPanel(th, "5×5 Sector Minimap   ·   "+centerName, s.dashboardSector(th, centerName, rooms)))
-	return basic.Container{Color: styleOf(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)}}}}
+	return basic.Container{Color: styleOf(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms, strategies)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)}}}}
 }
 
 func dashboardRoles(th *theme.Theme, s lua.BotSummary) core.Widget {
