@@ -168,7 +168,7 @@ func (c creepActivitySection) rows() []core.Widget {
 			basic.SizedBox{
 				Width:  14,
 				Height: 14,
-				Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: icons.Glyph("target"), color: sty.Status.Accent}},
+				Child:  control.CustomPaint{Painter: iconPainter{path: icons.Glyph("target"), color: sty.Status.Accent}},
 			},
 			basic.Text{
 				Content: "Action:",

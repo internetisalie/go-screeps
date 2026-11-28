@@ -96,7 +96,7 @@ func (b followButton) Build(ctx core.BuildContext) core.Widget {
 						Child: basic.SizedBox{
 							Width:  16,
 							Height: 16,
-							Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: icons.Glyph("eye"), color: p.ink}},
+							Child:  control.CustomPaint{Painter: iconPainter{path: icons.Glyph("eye"), color: p.ink}},
 						},
 					},
 				},

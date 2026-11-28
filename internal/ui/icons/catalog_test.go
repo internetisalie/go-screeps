@@ -1,11 +1,16 @@
 package icons
 
 import (
+	"encoding/xml"
 	"io/fs"
+	"math"
 	"path"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/bankai-tensei/gowaku/geom"
+	"github.com/bankai-tensei/gowaku/paint"
 )
 
 // TestLoadEveryGraphic loads every embedded .svg file through the loader and
@@ -84,20 +89,26 @@ func TestLoaderRejects(t *testing.T) {
 		t.Fatalf("good file: %v", err)
 	}
 	for name, src := range map[string]string{
-		"hex colour":      head + `<path d="M1 1 L2 2 Z" stroke="#38bdf8"/></svg>`,
-		"named colour":    head + `<path d="M1 1 L2 2 Z" fill="red"/></svg>`,
-		"style attribute": head + `<path d="M1 1 L2 2 Z" style="fill:red"/></svg>`,
-		"transform":       head + `<path d="M1 1 L2 2 Z" transform="scale(2)"/></svg>`,
-		"group":           head + `<g><path d="M1 1 L2 2 Z"/></g></svg>`,
-		"circle":          head + `<path d="M1 1 L2 2 Z"/><circle cx="1" cy="1" r="1"/></svg>`,
-		"two paths":       head + `<path d="M1 1 L2 2 Z"/><path d="M3 3 L4 4 Z"/></svg>`,
-		"no path":         head + `</svg>`,
-		"empty d":         head + `<path d=""/></svg>`,
-		"bad d":           head + `<path d="M1 1 X 2"/></svg>`,
-		"viewBox":         `<svg viewBox="0 0 16 16"><path d="M1 1 L2 2 Z"/></svg>`,
-		"root colour":     `<svg viewBox="0 0 24 24" fill="red"><path d="M1 1 L2 2 Z"/></svg>`,
-		"not svg":         `<g><path d="M1 1 L2 2 Z"/></g>`,
-		"malformed":       head + `<path d="M1 1 L2 2 Z"></svg>`,
+		"hex colour":              head + `<path d="M1 1 L2 2 Z" stroke="#38bdf8"/></svg>`,
+		"named colour":            head + `<path d="M1 1 L2 2 Z" fill="red"/></svg>`,
+		"style attribute":         head + `<path d="M1 1 L2 2 Z" style="fill:red"/></svg>`,
+		"transform":               head + `<path d="M1 1 L2 2 Z" transform="scale(2)"/></svg>`,
+		"group":                   head + `<g><path d="M1 1 L2 2 Z"/></g></svg>`,
+		"circle":                  head + `<path d="M1 1 L2 2 Z"/><circle cx="1" cy="1" r="1"/></svg>`,
+		"two paths":               head + `<path d="M1 1 L2 2 Z"/><path d="M3 3 L4 4 Z"/></svg>`,
+		"no path":                 head + `</svg>`,
+		"empty d":                 head + `<path d=""/></svg>`,
+		"bad d":                   head + `<path d="M1 1 X 2"/></svg>`,
+		"viewBox":                 `<svg viewBox="0 0 16 16"><path d="M1 1 L2 2 Z"/></svg>`,
+		"root colour":             `<svg viewBox="0 0 24 24" fill="red"><path d="M1 1 L2 2 Z"/></svg>`,
+		"not svg":                 `<g><path d="M1 1 L2 2 Z"/></g>`,
+		"malformed":               head + `<path d="M1 1 L2 2 Z"></svg>`,
+		"fill and stroke":         head + `<path d="M1 1 L2 2 Z" fill="currentColor" stroke="currentColor"/></svg>`,
+		"default fill and stroke": head + `<path d="M1 1 L2 2 Z" stroke="currentColor"/></svg>`,
+		"neither":                 head + `<path d="M1 1 L2 2 Z" fill="none"/></svg>`,
+		"bad width":               head + `<path d="M1 1 L2 2" fill="none" stroke="currentColor" stroke-width="0"/></svg>`,
+		"bad cap":                 head + `<path d="M1 1 L2 2" fill="none" stroke="currentColor" stroke-linecap="pointy"/></svg>`,
+		"bad join":                head + `<path d="M1 1 L2 2" fill="none" stroke="currentColor" stroke-linejoin="pointy"/></svg>`,
 	} {
 		if _, err := load(fstest.MapFS{"x/a.svg": {Data: []byte(src)}}, "x"); err == nil {
 			t.Errorf("%s: loaded without error", name)
@@ -105,5 +116,61 @@ func TestLoaderRejects(t *testing.T) {
 	}
 	if _, err := load(fstest.MapFS{}, "x"); err == nil {
 		t.Error("empty directory: loaded without error")
+	}
+}
+
+// A stroked path loads as the outline of its stroke, with the file's width
+// and caps, not as the bare path filled.
+func TestStrokedPathLoadsAsItsOutline(t *testing.T) {
+	const head = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`
+	for _, c := range []struct {
+		attrs string
+		want  geom.Rect
+	}{
+		{`stroke-width="2"`, geom.Rect{X: 4, Y: 11, W: 16, H: 2}},
+		{`stroke-width="2" stroke-linecap="round"`, geom.Rect{X: 3, Y: 11, W: 18, H: 2}},
+		{`stroke-linecap="square"`, geom.Rect{X: 3.5, Y: 11.5, W: 17, H: 1}}, // default width 1
+	} {
+		p, err := parseIcon([]byte(head + `<path d="M4 12 L20 12" fill="none" stroke="currentColor" ` + c.attrs + `/></svg>`))
+		if err != nil {
+			t.Fatalf("%s: %v", c.attrs, err)
+		}
+		b := p.Bounds()
+		if math.Abs(float64(b.X-c.want.X)) > 0.05 || math.Abs(float64(b.Y-c.want.Y)) > 0.05 || math.Abs(float64(b.W-c.want.W)) > 0.05 || math.Abs(float64(b.H-c.want.H)) > 0.05 {
+			t.Errorf("%s: bounds %+v, want %+v", c.attrs, b, c.want)
+		}
+	}
+}
+
+// Every stroked file in the catalog is drawn as its stroke: the loaded path
+// is never the file's bare d, which a fill would turn into a blob.
+func TestCatalogStrokesStrokedFiles(t *testing.T) {
+	stroked := 0
+	for dir, m := range map[string]map[string]*paint.Path{"events": events, "entities": entities, "glyphs": glyphs} {
+		names, _ := fs.Glob(files, path.Join(dir, "*.svg"))
+		for _, name := range names {
+			raw, _ := fs.ReadFile(files, name)
+			if !strings.Contains(string(raw), `stroke="currentColor"`) {
+				continue
+			}
+			stroked++
+			dec := xml.NewDecoder(strings.NewReader(string(raw)))
+			var d string
+			for tok, err := dec.Token(); err == nil; tok, err = dec.Token() {
+				if e, ok := tok.(xml.StartElement); ok && e.Name.Local == "path" {
+					d = attr(e, "d")
+				}
+			}
+			bare, err := paint.ParseSVGPath(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m[strings.TrimSuffix(path.Base(name), ".svg")].Equal(bare) {
+				t.Errorf("%s is stroked but loaded as its bare path, to be filled", name)
+			}
+		}
+	}
+	if stroked == 0 {
+		t.Fatal("found no stroked files; the check checks nothing")
 	}
 }

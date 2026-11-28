@@ -66,7 +66,7 @@ func entityIconWidget(th *theme.Theme, obj screeps.RoomObject, size float32) cor
 	return basic.SizedBox{
 		Width:  size,
 		Height: size,
-		Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.path, color: spec.color}},
+		Child:  control.CustomPaint{Painter: iconPainter{path: spec.path, color: spec.color}},
 	}
 }
 
@@ -91,28 +91,29 @@ func entityIconBadge(th *theme.Theme, obj screeps.RoomObject, boxSize, iconSize 
 				Child: basic.SizedBox{
 					Width:  iconSize,
 					Height: iconSize,
-					Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.path, color: spec.color}},
+					Child:  control.CustomPaint{Painter: iconPainter{path: spec.path, color: spec.color}},
 				},
 			},
 		},
 	}
 }
 
-type strokedEventIconPainter struct {
+// iconPainter fills an icon path from package icons, scaled from its 24-unit
+// grid to the box. Stroked icon files are already outlines (icons.paintOf), so
+// every icon is a fill, drawn as its file describes.
+type iconPainter struct {
 	path  *paint.Path
 	color geom.Color
 }
 
-func (p strokedEventIconPainter) Paint(c *paint.Canvas, sz geom.Size) {
+func (p iconPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	if p.path == nil || sz.W <= 0 || sz.H <= 0 {
 		return
 	}
 	scale := min(sz.W, sz.H) / 24.0
 	c.Save()
 	c.Scale(scale)
-	c.DrawPath(p.path, paint.Paint{
-		Stroke: &paint.Stroke{Width: 2.1, Color: p.color},
-	})
+	c.DrawPath(p.path, paint.Paint{Color: p.color})
 	c.Restore()
 }
 

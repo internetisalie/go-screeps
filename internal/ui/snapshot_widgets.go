@@ -71,7 +71,7 @@ type snapshotRow struct{ name, tick, size, date string }
 
 func (d *snapshotDialogState) header(th *theme.Theme) core.Widget {
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
-		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: icons.Glyph("memory"), color: styleOf(th).Status.Info}}},
+		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: iconPainter{path: icons.Glyph("memory"), color: styleOf(th).Status.Info}}},
 		basic.Expanded{Child: basic.Text{Content: "Simulation Snapshots", Style: th.Text.Title}},
 		overlay.Tooltip{Message: "Close (Esc)", Child: control.Button{Label: "Close Simulation Snapshots", Icon: icons.Glyph("close"), HideLabel: true, Style: control.ButtonQuiet, OnPress: d.dialog.close}},
 	}}

@@ -1,11 +1,16 @@
 // Package icons holds every vector graphic the viewer draws, one SVG file per
-// graphic, and parses them once into paint paths.
+// graphic, and parses them once into paint paths to fill.
 //
 // The files live in three sets, one directory each: events (event feed kinds),
 // entities (room object types and creep roles) and glyphs (toolbar, dashboard
 // and control icons). A file is named after its key. Each holds one <path> on a
 // 24-unit grid and no colour of its own: fill and stroke are "none" or
 // "currentColor", and the viewer chooses the colour from its style roles.
+//
+// A path is either filled or stroked, not both. A stroked path (fill="none"
+// stroke="currentColor", with stroke-width, stroke-linecap and
+// stroke-linejoin as in SVG) is turned into the outline of its stroke when it
+// loads, so every icon is drawn the same way, as a fill.
 //
 // A file that breaks those rules stops the program when the package loads,
 // rather than drawing an empty square.
@@ -21,6 +26,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/bankai-tensei/gowaku/paint"
@@ -103,6 +109,7 @@ func load(fsys fs.FS, dir string) (map[string]*paint.Path, error) {
 func parseIcon(raw []byte) (*paint.Path, error) {
 	dec := xml.NewDecoder(bytes.NewReader(raw))
 	var d string
+	var pathAttrs []xml.Attr
 	paths, depth := 0, 0
 	for {
 		tok, err := dec.Token()
@@ -130,6 +137,7 @@ func parseIcon(raw []byte) (*paint.Path, error) {
 			case depth == 2 && t.Name.Local == "path":
 				paths++
 				d = attr(t, "d")
+				pathAttrs = t.Attr
 				for _, a := range t.Attr {
 					if err := checkAttr(a); err != nil {
 						return nil, err
@@ -160,7 +168,57 @@ func parseIcon(raw []byte) (*paint.Path, error) {
 	if p.Empty() {
 		return nil, errors.New("<path> d draws nothing")
 	}
-	return p, nil
+	return paintOf(p, pathAttrs)
+}
+
+// paintOf applies the path's fill or stroke: a filled path is returned as it
+// is, a stroked one as the outline of its stroke. A missing fill is
+// currentColor and a missing stroke none, as in SVG.
+func paintOf(p *paint.Path, attrs []xml.Attr) (*paint.Path, error) {
+	get := func(name, def string) string {
+		for _, a := range attrs {
+			if a.Name.Local == name {
+				return a.Value
+			}
+		}
+		return def
+	}
+	filled, stroked := get("fill", "currentColor") != "none", get("stroke", "none") != "none"
+	switch {
+	case filled && stroked:
+		return nil, errors.New("<path> is both filled and stroked: an icon is one or the other")
+	case filled:
+		return p, nil
+	case !stroked:
+		return nil, errors.New("<path> has fill and stroke none: it draws nothing")
+	}
+	st := paint.StrokeStyle{Width: 1}
+	if w := get("stroke-width", ""); w != "" {
+		v, err := strconv.ParseFloat(w, 32)
+		if err != nil || v <= 0 {
+			return nil, fmt.Errorf("stroke-width=%q: want a positive number", w)
+		}
+		st.Width = float32(v)
+	}
+	switch c := get("stroke-linecap", "butt"); c {
+	case "butt":
+	case "round":
+		st.Cap = paint.CapRound
+	case "square":
+		st.Cap = paint.CapSquare
+	default:
+		return nil, fmt.Errorf("stroke-linecap=%q: want butt, round or square", c)
+	}
+	switch j := get("stroke-linejoin", "miter"); j {
+	case "miter":
+	case "round":
+		st.Join = paint.JoinRound
+	case "bevel":
+		st.Join = paint.JoinBevel
+	default:
+		return nil, fmt.Errorf("stroke-linejoin=%q: want miter, round or bevel", j)
+	}
+	return p.Stroke(st), nil
 }
 
 func attr(e xml.StartElement, name string) string {
