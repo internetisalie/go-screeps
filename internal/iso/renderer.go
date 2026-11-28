@@ -823,20 +823,16 @@ func (f *renderFrame) draw() {
 	f.cv.Restore()
 }
 
+// fitCamera fits a camera that has not been fitted yet. A fitted camera keeps
+// its zoom and pan when the viewport resizes: the pan is measured from the
+// viewport's centre, so the world point there stays put and a larger viewport
+// shows more of the world at the same scale. Rescaling the zoom instead made
+// a round trip through zen mode drift, since the zoom clamp breaks the
+// symmetry, and shifted the view whenever the clamp held the zoom but not the
+// pan.
 func (f *renderFrame) fitCamera() {
-	if f.p.Cam != nil && f.sz.W > 0 && f.sz.H > 0 {
-		if !f.p.Cam.Fitted {
-			f.p.Cam.FitToSize(f.sz)
-		} else if f.p.LastSize.W > 0 && f.p.LastSize.H > 0 && (f.sz.W != f.p.LastSize.W || f.sz.H != f.p.LastSize.H) {
-			oldFit := fitZoomFor(f.p.LastSize)
-			newFit := fitZoomFor(f.sz)
-			if oldFit > 0 {
-				ratio := newFit / oldFit
-				f.p.Cam.Zoom = geom.Clamp32(f.p.Cam.Zoom*ratio, 0.15, 4.0)
-				f.p.Cam.PanX *= ratio
-				f.p.Cam.PanY *= ratio
-			}
-		}
+	if f.p.Cam != nil && !f.p.Cam.Fitted && f.sz.W > 0 && f.sz.H > 0 {
+		f.p.Cam.FitToSize(f.sz)
 	}
 }
 
