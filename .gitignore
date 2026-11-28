@@ -10,3 +10,11 @@
 world_state.json
 world_state.json.tmp
 *.log
+
+# Editor and IDE settings
+/.idea/
+
+# High-resolution art masters stay local; git keeps the small copies the
+# docs and the UI use (docs/mockups/*.jpg, internal/ui/art/*.png).
+/docs/mockups/*.png
+/docs/art/
