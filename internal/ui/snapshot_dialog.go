@@ -124,17 +124,12 @@ func (d *snapshotDialogState) refresh() {
 
 func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
-	body := []core.Widget{basic.Text{Content: "LOCAL SIMULATION", Style: th.Text.Caption.WithColor(th.Color.AccentInk)}, d.quickActions(), d.snapshotList()}
-	if d.selected.ID != "" {
-		body = append(body, d.previewCard(th))
-	}
+	body := []core.Widget{d.header(th), d.quickActions(), d.snapshotList(), basic.SizedBox{Height: 74, Child: d.previewCard(th)}}
 	if d.naming {
 		body = append(body, field.Input{Placeholder: "Snapshot name", Label: "Save a named snapshot", Controller: &d.name, OnSubmit: func(string) { d.saveAs() }})
 	}
-	if d.message != "" {
-		body = append(body, basic.Text{Content: d.message})
-	}
-	return overlay.Dialog{Title: "Simulation Snapshots", Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: body}, Actions: d.actions()}
+	body = append(body, basic.Row{Spacing: 8, Children: d.actions()}, basic.Text{Content: d.message, Style: th.Text.Caption.WithMaxLines(1)})
+	return overlay.Dialog{Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: body}}
 }
 
 func (d *snapshotDialogState) actions() []core.Widget {
@@ -151,7 +146,7 @@ func (d *snapshotDialogState) actions() []core.Widget {
 	if d.naming {
 		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.naming = false; d.message = "" }) }}, control.Button{Label: "Save snapshot", Style: control.ButtonPrimary, OnPress: d.saveAs}}
 	}
-	return []core.Widget{control.Button{Label: "Close", Style: control.ButtonQuiet, OnPress: d.dialog.close}, control.Button{Label: "Delete", Style: control.ButtonDanger, OnPress: del}, control.Button{Label: "Load Selected", Style: control.ButtonPrimary, OnPress: load}}
+	return []core.Widget{basic.Expanded{Child: control.Button{Label: "Load Selected", Style: control.ButtonPrimary, OnPress: load}}, d.deleteButton(del)}
 }
 
 func (d *snapshotDialogState) ask(action string) {
