@@ -1,6 +1,6 @@
 # UC-1.6: Simulation Snapshots
 
-**Status:** Proposed implementation plan. **First review point:** F5/F9 round trip in a running local session.
+**Status:** Implemented. In a local session, open **Snapshots** on the playback toolbar, or use **F5** to quicksave and **F9** to quickload. Named snapshots and the quick slot live in the user config directory under `go-screeps/snapshots/`, independently of the autosave path.
 
 The [SB-5 wireframe](mockups/SB-5.jpg) groups three session-management tasks. Simulation Snapshots gets its own dialog over the map. The player can save a local simulation, identify a previous save, and resume it with the world, bot memories, camera, playback speed, and pause state restored. Restore uses the currently configured bot roster.
 

@@ -210,6 +210,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			}, th))
 		}
 		children = append(children, sbRadioGroup(th, speedItems...))
+		children = append(children, sbPill("Snapshots", false, s.openSnapshots, th))
 
 		// Reset icon button
 		children = append(children, overlay.Tooltip{

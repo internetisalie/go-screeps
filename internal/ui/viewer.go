@@ -149,6 +149,10 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	}
 
 	runner, vs := s.session.openLocal(*v, s.launchRoom, ignoreSaved)
+	s.activateLocal(runner, vs)
+}
+
+func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState) {
 	s.blueprintRoom = ""
 	s.painter.Blueprints = nil
 	if vs != nil {
@@ -174,6 +178,9 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1
 	s.cam.FollowID = ""
+	s.followCam = false
+	s.selectedStackIdx = 0
+	s.openMemoryID = ""
 	s.motion.reset()
 	s.painter.ClearUnitTracking()
 
@@ -363,7 +370,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 		setMainWindow(w)
 	}
 	th := basic.ThemeOf(ctx)
-	return s.buildSB1(th)
+	return s.snapshotShortcuts(s.buildSB1(th))
 }
 
 func (s *viewerState) pointerDown(e *core.PointerEvent) {
