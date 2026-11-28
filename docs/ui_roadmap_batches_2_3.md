@@ -30,6 +30,8 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
 
 ### 1. SB-3: Colony Dashboard & Filtered Event Feed ([SB-3.jpg](mockups/SB-3.jpg))
 
+See the [SB-3 implementation plan](sb-3-colony-dashboard.md) for navigation, selection, scroll behavior, delivery slices, and acceptance checks.
+
 **Target file**: `internal/ui/dashboard.go` (plus small telemetry helpers in `internal/lua/telemetry.go` and `internal/ui/viewer.go`).
 
 #### Layout (3-Column Full-Window View below Top Empire Bar)
@@ -39,7 +41,7 @@ Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (match
    - **My Rooms** (owned rooms with RCL pill and active-room indicator).
    - **Scouted / Nearby Rooms** (generated/scouted rooms with Neutral / Rival / Remote status).
 2. **Center Column (Flexible) — Colony Dashboard + 5×5 Sector Minimap**:
-   - **Expandable Colony Cards** (primary colony expanded by default, others collapsible):
+    - **Expandable Colony Cards** (first card in stable display order expanded on first entry; the list scrolls above the fixed minimap):
      - Header: Bot emblem icon, `Room — Username`, tag pill (`Home` / `Threat` / `Remote`), `RCL N` badge.
      - Economy row: Energy progress bar (`1,180 / 1,300` + `%`), Spawn HP (`3,000 / 3,000 HP`).
      - **Roles Grid (Actual / Desired)**: 2-column compact table (`harvester 2/2`, `hauler 2/2`, `upgrader 2/2`, `builder 1/1`, `defender 2/2`, `dismantler 1/1`, `healer 1/1`, etc.) sourced directly from `BotSummary.RoleCounts` & `BotSummary.DesiredRoles`.
