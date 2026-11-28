@@ -172,7 +172,14 @@ func (d *snapshotDialogState) beginSaveAs() {
 	s := d.dialog.viewer
 	s.syncViewerState()
 	draft := s.session.localRunner.CaptureSnapshot()
-	d.SetState(func() { d.draft = &draft; d.draftName = ""; d.browsing = false; d.confirm = ""; d.message = "" })
+	d.SetState(func() {
+		d.draft = &draft
+		d.draftName = defaultSnapshotName
+		d.browsing = false
+		d.confirm = ""
+		d.message = ""
+	})
+	d.name.SelectAll()
 	d.name.Focus()
 }
 

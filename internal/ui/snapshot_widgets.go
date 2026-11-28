@@ -109,13 +109,15 @@ func (d *snapshotDialogState) snapshotList() core.Widget {
 	}}}
 }
 
+const defaultSnapshotName = "New snapshot"
+
 func (d *snapshotDialogState) previewCard(th *theme.Theme) core.Widget {
 	p := d.selected
 	if d.draft != nil {
 		p = d.draft.Info
 		p.Name = d.draftName
 		if p.Name == "" {
-			p.Name = "New snapshot"
+			p.Name = defaultSnapshotName
 		}
 	} else if p.ID == "" {
 		return basic.Text{Content: "Select a snapshot to preview it, or use Save As… to create one."}
