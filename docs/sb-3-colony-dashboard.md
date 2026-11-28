@@ -2,7 +2,7 @@
 
 **Status:** Proposed. **Design reference:** [SB-3 wireframe](mockups/SB-3.jpg). **First review:** open Colonies with the mouse, select a colony, and scroll ten cards without moving the sector map.
 
-**Artwork:** The [four transparent PNGs](../internal/ui/art/) are ready for the colony cards and destroyed-tower event preview. [Thumbnail size check](captures/sb-3-asset-preview.png): Hivemind, Raider, and Expansion at 40 and 80 px; destroyed tower at 96 px.
+**Artwork:** The [original renders](art/sb-3/) are 1254 × 1254 transparent PNGs. The [UI thumbnails](../internal/ui/art/) are sized for 2× displays: 160 × 160 for colonies and 192 × 192 for the destroyed tower. [Thumbnail size check](captures/sb-3-asset-preview.png): colonies at 40 and 80 px; tower at 96 px.
 
 ## Navigation and selection
 
