@@ -76,7 +76,11 @@ type snapshotRow struct{ name, tick, size, date string }
 var snapshotCloseIcon = mustSVGPath("M5 6.4 L6.4 5 L12 10.6 L17.6 5 L19 6.4 L13.4 12 L19 17.6 L17.6 19 L12 13.4 L6.4 19 L5 17.6 L10.6 12 Z")
 
 func (d *snapshotDialogState) header(th *theme.Theme) core.Widget {
-	return basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: basic.Column{Cross: layout.CrossStart, Spacing: 4, Children: []core.Widget{basic.Text{Content: "Simulation Snapshots", Style: th.Text.Title}, basic.Text{Content: "LOCAL SIMULATION", Style: th.Text.Caption.WithColor(th.Color.AccentInk)}}}}, overlay.Tooltip{Message: "Close (Esc)", Child: control.Button{Label: "Close Simulation Snapshots", Icon: snapshotCloseIcon, HideLabel: true, Style: control.ButtonQuiet, OnPress: d.dialog.close}}}}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
+		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconMemory, color: styleOf(th).Status.Info}}},
+		basic.Expanded{Child: basic.Text{Content: "Simulation Snapshots", Style: th.Text.Title}},
+		overlay.Tooltip{Message: "Close (Esc)", Child: control.Button{Label: "Close Simulation Snapshots", Icon: snapshotCloseIcon, HideLabel: true, Style: control.ButtonQuiet, OnPress: d.dialog.close}},
+	}}
 }
 
 func (d *snapshotDialogState) deleteButton(del func()) core.Widget {
