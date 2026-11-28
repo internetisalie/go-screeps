@@ -78,21 +78,6 @@ func logMatches(e lua.LogEntry, query string) bool {
 	return false
 }
 
-// logFollowButton floats over the bottom of a log scrolled away from its end:
-// the usual round jump-to-latest arrow.
-func (s *viewerState) logFollowButton(th *theme.Theme, fresh int) core.Widget {
-	sty := styleOf(th)
-	tip := "Jump to the newest line"
-	if fresh > 0 {
-		tip = fmt.Sprintf("Jump to the newest line (%d new)", fresh)
-	}
-	return overlay.Tooltip{Message: tip, Child: interact.Pressable{Label: tip, OnPress: func() {
-		s.logsScroll.JumpToEnd()
-		s.SetState(func() { s.logsAway, s.logsHeld, s.logsHeldBot = false, nil, "" })
-	}, Child: basic.Container{Width: 34, Height: 34, Radius: 17, Color: sty.Surface.Card, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child: basic.Center{Child: basic.Icon{Path: icons.Glyph("follow"), Size: 18, Color: sty.Text.Primary}}}}}
-}
-
 // heldLogs picks the lines the Logs page shows. Following, it is the live
 // log. Held (scrolled away from the end), it is the lines shown when the view
 // left the end, so new lines and lines the ring buffer drops do not move what
@@ -120,12 +105,42 @@ func logBadge(e lua.LogEntry) string {
 	return ""
 }
 
-// workbenchLogs is the selected bot's log, newest last: its print() output,
-// its errors with their Lua tracebacks, and the engine's reports about it.
-func (s *viewerState) workbenchLogs(th *theme.Theme, bot string) core.Widget {
-	live := s.session.localRunner.BotLogs(bot)
-	entries, fresh := heldLogs(live, s.logsHeld, s.logsAway && s.logsHeldBot == bot)
-	shown := filterLogs(entries, s.logsLevel, s.logsQuery.Text(), s.logsCleared[bot])
+// logsModel is what the Logs page keeps while another page shows: the
+// filters, the scroll and what Clear hid. viewerState owns it.
+type logsModel struct {
+	query   field.InputController
+	search  string // the search box text, kept so the box shows it again
+	level   logFilter
+	cleared map[string]uint64 // per bot, the last log Seq Clear hid
+	scroll  basic.ScrollController
+	away    bool           // the log is scrolled away from its newest line
+	held    []lua.LogEntry // while away, the lines shown, so they hold still
+	heldBot string         // whose lines held are
+}
+
+// logsPane is the selected bot's log, newest last: its print() output, its
+// errors with their Lua tracebacks, and the engine's reports about it. It is
+// a widget of its own, so filtering, searching and scrolling rebuild only
+// the pane; the viewer rebuilds it with fresh lines as ticks arrive.
+type logsPane struct {
+	core.StatefulBase
+	model *logsModel
+	bot   string
+	live  []lua.LogEntry // the bot's log as the viewer last read it
+}
+
+func (logsPane) CreateState() core.State { return &logsPaneState{} }
+
+type logsPaneState struct {
+	core.StateOf[logsPane]
+}
+
+func (p *logsPaneState) Build(ctx core.BuildContext) core.Widget {
+	th := basic.ThemeOf(ctx)
+	w := p.Widget()
+	m, bot := w.model, w.bot
+	entries, fresh := heldLogs(w.live, m.held, m.away && m.heldBot == bot)
+	shown := filterLogs(entries, m.level, m.search, m.cleared[bot])
 
 	rows := make([]core.Widget, 0, max(len(shown), 1))
 	if len(shown) == 0 {
@@ -140,12 +155,12 @@ func (s *viewerState) workbenchLogs(th *theme.Theme, bot string) core.Widget {
 	}
 	// The log follows new lines while it is at its end. Scrolled up, it holds
 	// still and Follow brings it back.
-	body := basic.Scroll{StickToEnd: true, Controller: &s.logsScroll, OnScroll: func(p basic.ScrollPosition) {
-		if away := !p.AtEnd(); away != s.logsAway {
-			s.SetState(func() {
-				s.logsAway, s.logsHeld, s.logsHeldBot = away, nil, ""
+	body := basic.Scroll{StickToEnd: true, Controller: &m.scroll, OnScroll: func(pos basic.ScrollPosition) {
+		if away := !pos.AtEnd(); away != m.away {
+			p.SetState(func() {
+				m.away, m.held, m.heldBot = away, nil, ""
 				if away {
-					s.logsHeld, s.logsHeldBot = entries, bot
+					m.held, m.heldBot = entries, bot
 				}
 			})
 		}
@@ -153,35 +168,50 @@ func (s *viewerState) workbenchLogs(th *theme.Theme, bot string) core.Widget {
 
 	filters := make([]core.Widget, len(logFilters))
 	for i, f := range logFilters {
-		f := f
-		filters[i] = sbRadioTextItem(f.label, s.logsLevel == f.filter, func() { s.SetState(func() { s.logsLevel = f.filter }) }, th)
+		filters[i] = sbRadioTextItem(f.label, m.level == f.filter, func() { p.SetState(func() { m.level = f.filter }) }, th)
 	}
 	var last uint64
 	if len(entries) > 0 {
 		last = entries[len(entries)-1].Seq
 	}
 	clear := commandButton("Clear", "Hide the lines logged so far", icons.Glyph("close"), control.ButtonQuiet, func() {
-		s.SetState(func() {
-			if s.logsCleared == nil {
-				s.logsCleared = map[string]uint64{}
+		p.SetState(func() {
+			if m.cleared == nil {
+				m.cleared = map[string]uint64{}
 			}
-			s.logsCleared[bot] = last
+			m.cleared[bot] = last
 		})
 	})
 	bar := []core.Widget{
 		sbRadioGroup(th, filters...),
-		basic.Expanded{Child: field.Input{Controller: &s.logsQuery, Label: "Search logs", HideLabel: true, Placeholder: "Search logs…", OnChange: func(string) { s.SetState(func() {}) }}},
+		basic.Expanded{Child: field.Input{Controller: &m.query, Label: "Search logs", HideLabel: true, Placeholder: "Search logs…", Value: m.search, OnChange: func(v string) { p.SetState(func() { m.search = v }) }}},
+		clear,
 	}
-	bar = append(bar, clear)
 	// The Stack is there whether or not the button is, so the Scroll keeps
 	// its place in the tree (and its offset) when the button comes and goes.
 	layers := []core.Widget{body}
-	if s.logsAway {
+	if m.away {
 		layers = append(layers, basic.PositionedFill{Child: basic.Align{Alignment: layout.AlignBottomCenter,
-			Child: basic.Padding{Insets: geom.Insets{Bottom: 12}, Child: s.logFollowButton(th, fresh)}}})
+			Child: basic.Padding{Insets: geom.Insets{Bottom: 12}, Child: p.followButton(th, fresh)}}})
 	}
 	log := basic.Stack{Fit: layout.StackExpand, Children: layers}
 	return widgets.Panel(th, icons.Glyph("logs"), "Logs · "+bot, nil, basic.Expanded{Child: widgets.Column(basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: bar}, basic.Expanded{Child: log})})
+}
+
+// followButton floats over the bottom of a log scrolled away from its end:
+// the usual round jump-to-latest arrow.
+func (p *logsPaneState) followButton(th *theme.Theme, fresh int) core.Widget {
+	sty := styleOf(th)
+	m := p.Widget().model
+	tip := "Jump to the newest line"
+	if fresh > 0 {
+		tip = fmt.Sprintf("Jump to the newest line (%d new)", fresh)
+	}
+	return overlay.Tooltip{Message: tip, Child: interact.Pressable{Label: tip, OnPress: func() {
+		m.scroll.JumpToEnd()
+		p.SetState(func() { m.away, m.held, m.heldBot = false, nil, "" })
+	}, Child: basic.Container{Width: 34, Height: 34, Radius: 17, Color: sty.Surface.Card, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
+		Child: basic.Center{Child: basic.Icon{Path: icons.Glyph("follow"), Size: 18, Color: sty.Text.Primary}}}}}
 }
 
 // logRow is one entry: tick, level, message and room badge, with an error's

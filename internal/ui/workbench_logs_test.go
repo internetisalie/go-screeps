@@ -5,6 +5,9 @@ import (
 	"testing"
 
 	"go-screeps/internal/lua"
+
+	"github.com/bankai-tensei/gowaku/gowakutest"
+	"github.com/bankai-tensei/gowaku/semantics"
 )
 
 func TestFilterLogs(t *testing.T) {
@@ -81,5 +84,40 @@ func TestHeldLogs(t *testing.T) {
 	}
 	if shown, _ := heldLogs(live, nil, true); len(shown) != 3 {
 		t.Errorf("holding nothing: shown %v", shown)
+	}
+}
+
+// The Logs pane runs on its own, as a user drives it: the level filter, the
+// search box and Clear act on the model the viewer keeps between pages.
+func TestLogsPane(t *testing.T) {
+	var m logsModel
+	live := []lua.LogEntry{
+		{Seq: 1, Tick: 10, Level: lua.LogInfo, Message: "spawning upgrader", Room: "W9N7"},
+		{Seq: 2, Tick: 11, Level: lua.LogError, Message: "attempt to index nil"},
+	}
+	tt := gowakutest.New(t, logsPane{model: &m, bot: "Bot", live: live}, gowakutest.Options{Width: 900, Height: 500, Theme: viewerTheme(), Dark: true})
+	shows := func(label string) bool { _, ok := tt.Find(label); return ok }
+	if !shows("spawning upgrader") || !shows("attempt to index nil") || !shows("Logs · Bot") {
+		t.Fatalf("pane:\n%s", tt.Dump())
+	}
+	tt.Tap("Error")
+	if m.level != logErrorOnly || shows("spawning upgrader") || !shows("attempt to index nil") {
+		t.Errorf("Error filter: level %v\n%s", m.level, tt.Dump())
+	}
+	tt.Tap("All")
+	tt.Tap("Search logs")
+	tt.Type("upgrader")
+	if m.search != "upgrader" || !shows("spawning upgrader") || shows("attempt to index nil") {
+		t.Errorf("search %q:\n%s", m.search, tt.Dump())
+	}
+	// A page switch takes the pane out of the tree; built again, the box
+	// shows the search it still applies.
+	tt2 := gowakutest.New(t, logsPane{model: &m, bot: "Bot", live: live}, gowakutest.Options{Width: 900, Height: 500, Theme: viewerTheme(), Dark: true})
+	if n, ok := tt2.FindRole(semantics.RoleTextField, "Search logs"); !ok || n.Value != "upgrader" {
+		t.Errorf("search box after a rebuild: %+v\n%s", n, tt2.Dump())
+	}
+	tt.Tap("Clear")
+	if m.cleared["Bot"] != 2 || !shows("No log lines match.") {
+		t.Errorf("clear: %v\n%s", m.cleared, tt.Dump())
 	}
 }

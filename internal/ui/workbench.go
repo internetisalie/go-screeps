@@ -62,7 +62,8 @@ func (s *viewerState) workbench(th *theme.Theme, page viewerPage) core.Widget {
 	noBot := widgets.Empty(th, "No bot is loaded.")
 	switch {
 	case page == logsPage && selected < len(m.Bots):
-		main = s.workbenchLogs(th, m.Bots[selected].Username)
+		bot := m.Bots[selected].Username
+		main = logsPane{model: &s.logs, bot: bot, live: s.session.localRunner.BotLogs(bot)}
 	case page == logsPage:
 		main = widgets.Panel(th, icons.Glyph("logs"), "Logs", nil, noBot)
 	case page == consolePage && selected < len(m.Bots):

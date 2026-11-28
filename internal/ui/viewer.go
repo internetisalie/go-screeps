@@ -54,13 +54,7 @@ type viewerState struct {
 	bookmarks      []string
 	directoryInput field.InputController
 	consoleInput   field.InputController
-	logsQuery      field.InputController
-	logsLevel      logFilter
-	logsCleared    map[string]uint64 // per bot, the last log Seq Clear hid
-	logsScroll     basic.ScrollController
-	logsAway       bool           // the log is scrolled away from its newest line
-	logsHeld       []lua.LogEntry // while away, the lines shown, so they hold still
-	logsHeldBot    string         // whose lines logsHeld are
+	logs           logsModel      // the Logs page, kept while another page shows
 	memory         memoryTree     // the Console page's Memory tree
 	memoryWidth    float32        // the Memory tree's width, once its divider is dragged
 	console        []consoleEntry // workbench console transcript, oldest first
