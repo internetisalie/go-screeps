@@ -109,21 +109,21 @@ func (c roomCardLayout) status(label, value string, ink geom.Color) core.Widget 
 	return basic.Column{Cross: layout.CrossStart, Children: []core.Widget{basic.Text{Content: label, Style: c.th.Text.Caption.WithSize(10).WithColor(styleOf(c.th).Text.Secondary)}, basic.Text{Content: value, Style: c.th.Text.Caption.WithSize(11).WithColor(ink)}}}
 }
 
-func (s *viewerState) dashboardCard(th *theme.Theme, r dashboardRoom, kind string, expanded bool, index int) core.Widget {
+func (s *coloniesPaneState) dashboardCard(th *theme.Theme, r dashboardRoom, kind string, expanded bool, index int) core.Widget {
 	c := roomCardLayout{room: r, kind: kind, th: th, target: r.target}
 	size, height := float32(40), float32(summaryCardHeight)
 	cross := layout.CrossCenter
 	var content core.Widget
 	if expanded {
 		size, height, cross = 80, 0, layout.CrossStart
-		content = c.expanded(s.session.localRunner.RoomStrategy(r.owner, r.name, r.names))
+		content = c.expanded(s.Widget().runner.RoomStrategy(r.owner, r.name, r.names))
 	} else {
 		content = c.compact()
 	}
 	var art core.Widget = basic.Image{Source: colonyImages()["colony-"+kind], Width: size, Height: size}
 	if expanded {
 		label := "Open " + r.name + " in World"
-		art = overlay.Tooltip{Message: label, Child: interact.Pressable{Label: label, OnPress: func() { s.openWorldRoom(r.name) }, Child: art}}
+		art = overlay.Tooltip{Message: label, Child: interact.Pressable{Label: label, OnPress: func() { s.Widget().open(r.name) }, Child: art}}
 	}
 	card := widgets.Card(th, expanded, geom.All(7), basic.Row{Cross: cross, Spacing: 8, Children: []core.Widget{art, basic.Expanded{Child: content}}})
 	card.Height = height

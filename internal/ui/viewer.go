@@ -46,30 +46,24 @@ type viewerApp struct {
 
 type viewerState struct {
 	core.StateBase
-	page           viewerPage
-	selectedColony string
-	workbenchBot   string // bot shown in the profiler; empty selects the first
-	workbenchSpan  int    // profiler window in ticks; zero selects the default
-	sectorFocus    string
-	bookmarks      []string
-	directoryInput field.InputController
-	logs           logsModel    // the Logs page, kept while another page shows
-	console        consoleModel // the Console page, kept while another page shows
-	cardScroll     basic.ScrollController
-	eventFilter    string
-	previewID      uint64
-	localConfig    *localLaunch
-	session        viewerSession
-	snap           screeps.RoomSnapshot
-	cam            iso.Camera
-	painter        *iso.Painter
-	blueprintAt    time.Time
-	blueprintRoom  string
-	signal         layout.RepaintSignal
-	roomCtrl       *field.InputController
-	initRoom       string
-	launchRoom     string
-	speedIdx       int
+	page          viewerPage
+	workbenchBot  string        // bot shown in the profiler; empty selects the first
+	workbenchSpan int           // profiler window in ticks; zero selects the default
+	logs          logsModel     // the Logs page, kept while another page shows
+	console       consoleModel  // the Console page, kept while another page shows
+	colonies      coloniesModel // the Colonies page, kept while another page shows
+	localConfig   *localLaunch
+	session       viewerSession
+	snap          screeps.RoomSnapshot
+	cam           iso.Camera
+	painter       *iso.Painter
+	blueprintAt   time.Time
+	blueprintRoom string
+	signal        layout.RepaintSignal
+	roomCtrl      *field.InputController
+	initRoom      string
+	launchRoom    string
+	speedIdx      int
 
 	motion creepMotion
 
@@ -174,14 +168,15 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 }
 
 func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState) {
-	s.bookmarks = nil
-	s.selectedColony, s.previewID = "", 0
-	s.sectorFocus = ""
+	c := &s.colonies
+	c.bookmarks = nil
+	c.selectedColony, c.previewID = "", 0
+	c.sectorFocus = ""
 	s.blueprintRoom = ""
 	s.painter.Blueprints = nil
 	if vs != nil {
-		s.bookmarks = slices.Clone(vs.Bookmarks)
-		slices.Sort(s.bookmarks)
+		c.bookmarks = slices.Clone(vs.Bookmarks)
+		slices.Sort(c.bookmarks)
 		if vs.Room != "" && runner.World().GetRoom(vs.Room) != nil {
 			runner.SwitchRoom(vs.Room)
 			s.initRoom = vs.Room
@@ -225,7 +220,7 @@ func (s *viewerState) syncViewerState() {
 		room = s.initRoom
 	}
 	s.session.localRunner.SetViewerState(lua.ViewerState{
-		Bookmarks:   s.bookmarks,
+		Bookmarks:   s.colonies.bookmarks,
 		Room:        room,
 		PanX:        s.cam.PanX,
 		PanY:        s.cam.PanY,
@@ -400,7 +395,8 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	var body core.Widget
 	switch {
 	case s.page == coloniesPage && s.session.localRunner != nil:
-		body = s.coloniesOverview(th)
+		body = coloniesPane{model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room,
+			open: s.openWorldRoom, openTile: s.openWorldTile, saved: s.syncViewerState}
 	case s.page.devPage() && s.session.localRunner != nil:
 		body = s.workbench(th, s.page)
 	default:

@@ -15,6 +15,7 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
+	"github.com/bankai-tensei/gowaku/widgets/field"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
@@ -76,8 +77,8 @@ func ownedRoomCards(w *engine.World) []dashboardRoom {
 	return rooms
 }
 
-func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
-	runner := s.session.localRunner
+func (s *coloniesPaneState) coloniesOverview(th *theme.Theme) core.Widget {
+	runner := s.Widget().runner
 	rooms := ownedRoomCards(runner.World())
 	active := s.selectedColony
 	if len(rooms) == 0 {
@@ -114,7 +115,7 @@ func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 	}
 	centerName := active
 	if centerName == "" {
-		centerName = s.snap.Room
+		centerName = s.Widget().room
 	}
 	if s.sectorFocus != "" {
 		centerName = s.sectorFocus
@@ -158,3 +159,58 @@ func dashboardValue(text string) string {
 }
 
 func (s *viewerState) openWorldRoom(name string) { s.showPage(worldPage); s.switchRoom(name) }
+
+// openWorldTile opens room in World with the camera on tile (x, y).
+func (s *viewerState) openWorldTile(room string, x, y int) {
+	s.openWorldRoom(room)
+	s.cam.CenterOnTile(x, y)
+	s.cam.Fitted = true
+	s.syncViewerState()
+	s.signal.Notify()
+}
+
+// coloniesModel is what the Colonies page keeps while another page shows:
+// the selected colony, the sector in focus, the bookmarks, the event filter
+// and preview, and the Jump to Room box. viewerState owns it and saves the
+// bookmarks with the world.
+type coloniesModel struct {
+	selectedColony string
+	sectorFocus    string
+	bookmarks      []string // sorted
+	directoryInput field.InputController
+	directoryText  string // the Jump to Room box's text, kept so the box shows it again
+	cardScroll     basic.ScrollController
+	eventFilter    string
+	previewID      uint64
+}
+
+// coloniesPane is the Colonies page: the room directory, the colony cards
+// with the sector minimap, and the event feed. It is a widget of its own, so
+// picking a colony, an event or a filter redraws only the page. What leaves
+// the page goes through the viewer: open shows a room in World, openTile
+// centres the camera on a tile there, and saved stores the bookmarks.
+type coloniesPane struct {
+	core.StatefulBase
+	model    *coloniesModel
+	runner   *lua.LocalRunner
+	room     string // the room World shows, the sector's centre when no colony is
+	open     func(room string)
+	openTile func(room string, x, y int)
+	saved    func()
+}
+
+func (coloniesPane) CreateState() core.State { return &coloniesPaneState{} }
+
+// coloniesPaneState embeds the model, so the page's methods read its fields
+// as their own.
+type coloniesPaneState struct {
+	core.StateOf[coloniesPane]
+	*coloniesModel
+}
+
+func (s *coloniesPaneState) InitState()                  { s.coloniesModel = s.Widget().model }
+func (s *coloniesPaneState) DidUpdateWidget(core.Widget) { s.coloniesModel = s.Widget().model }
+
+func (s *coloniesPaneState) Build(ctx core.BuildContext) core.Widget {
+	return s.coloniesOverview(basic.ThemeOf(ctx))
+}

@@ -37,7 +37,7 @@ func directoryReasons(colony string, bots []lua.BotSummary) map[string]string {
 	return reasons
 }
 
-func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom, bots []lua.BotSummary) core.Widget {
+func (s *coloniesPaneState) roomDirectory(th *theme.Theme, rooms []dashboardRoom, bots []lua.BotSummary) core.Widget {
 	status := map[string]string{}
 	owner := ""
 	for _, r := range rooms {
@@ -75,7 +75,7 @@ func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom, bots
 	}
 	section(icons.Glyph("colonies"), fmt.Sprintf("%s (%d)", heading, len(owned)))
 	rows = append(rows, owned...)
-	names := s.session.localRunner.World().RoomNames()
+	names := s.Widget().runner.World().RoomNames()
 	reasons := directoryReasons(s.selectedColony, bots)
 	names = slices.DeleteFunc(names, func(name string) bool { return status[name] != "" || reasons[name] == "" })
 	section(icons.Glyph("eye"), fmt.Sprintf("Scouted / Nearby (%d)", len(names)))
@@ -84,15 +84,16 @@ func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom, bots
 	}
 	jump := func(name string) {
 		name = strings.ToUpper(strings.TrimSpace(name))
-		if s.session.localRunner.World().GetRoom(name) != nil {
+		if s.Widget().runner.World().GetRoom(name) != nil {
 			focus(name)
 		}
 	}
-	search := basic.Row{Spacing: 3, Children: []core.Widget{basic.Expanded{Child: field.Input{Controller: &s.directoryInput, Label: "Jump to Room", HideLabel: true, Placeholder: "Room name", OnSubmit: jump}}, sbPill("Go", false, func() { jump(s.directoryInput.Text()) }, th)}}
+	search := basic.Row{Spacing: 3, Children: []core.Widget{basic.Expanded{Child: field.Input{Controller: &s.directoryInput, Label: "Jump to Room", HideLabel: true, Placeholder: "Room name",
+		Value: s.directoryText, OnChange: func(v string) { s.SetState(func() { s.directoryText = v }) }, OnSubmit: jump}}, sbPill("Go", false, func() { jump(s.directoryText) }, th)}}
 	return widgets.Panel(th, icons.Glyph("world"), "Jump to Room", nil, search, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}})
 }
 
-func (s *viewerState) directoryRow(th *theme.Theme, name, status string, active bool, focus func(string)) core.Widget {
+func (s *coloniesPaneState) directoryRow(th *theme.Theme, name, status string, active bool, focus func(string)) core.Widget {
 	pinned := slices.Contains(s.bookmarks, name)
 	label := "Bookmark " + name
 	if pinned {
@@ -101,7 +102,7 @@ func (s *viewerState) directoryRow(th *theme.Theme, name, status string, active 
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 5, Children: []core.Widget{widgets.IconButton(label, "", gicons.Star(), pinned, func() { s.toggleBookmark(name) }), basic.Expanded{Child: sbPill(name, active, func() { focus(name) }, th)}, basic.Text{Content: status, Style: th.Text.Caption}}}
 }
 
-func (s *viewerState) toggleBookmark(name string) {
+func (s *coloniesPaneState) toggleBookmark(name string) {
 	s.SetState(func() {
 		i, found := slices.BinarySearch(s.bookmarks, name)
 		if found {
@@ -109,6 +110,6 @@ func (s *viewerState) toggleBookmark(name string) {
 		} else {
 			s.bookmarks = slices.Insert(s.bookmarks, i, name)
 		}
-		s.syncViewerState()
+		s.Widget().saved()
 	})
 }

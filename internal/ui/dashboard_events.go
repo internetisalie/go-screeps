@@ -18,13 +18,13 @@ import (
 	"go-screeps/internal/ui/widgets"
 )
 
-func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
+func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 	var filters, rows []core.Widget
 	for _, item := range []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}} {
 		filters = append(filters, sbRadioTextItem(item.label, s.eventFilter == item.kind, func() { s.SetState(func() { s.eventFilter = item.kind }) }, th))
 	}
 	var preview engine.WorldEvent
-	for _, ev := range s.session.localRunner.World().RecentEvents(0) {
+	for _, ev := range s.Widget().runner.World().RecentEvents(0) {
 		if s.selectedColony == "" || ev.Room != s.selectedColony || (s.eventFilter != "" && s.eventFilter != ev.Kind) {
 			continue
 		}
@@ -44,20 +44,20 @@ func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Row{Children: []core.Widget{sbRadioGroup(th, filters...)}}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
 }
 
-func (s *viewerState) selectDashboardEvent(ev engine.WorldEvent) {
+func (s *coloniesPaneState) selectDashboardEvent(ev engine.WorldEvent) {
 	s.SetState(func() { s.previewID = ev.ID })
 }
 
-func (s *viewerState) dashboardEventRow(th *theme.Theme, ev engine.WorldEvent) core.Widget {
+func (s *coloniesPaneState) dashboardEventRow(th *theme.Theme, ev engine.WorldEvent) core.Widget {
 	sty := styleOf(th)
 	preview := interact.Pressable{Label: fmt.Sprintf("Preview %s in %s at tick %d", ev.Message, ev.Room, ev.Tick), OnPress: func() { s.selectDashboardEvent(ev) }, Child: basic.Container{Padding: geom.Symmetric(7, 5), Child: basic.Row{Cross: layout.CrossCenter, Spacing: 7, Children: []core.Widget{
 		widgets.Muted(th, fmt.Sprintf("t%d", ev.Tick)), widgets.RoomTag(th, ev.Room), eventKindIcon(th, ev.Kind, 14), basic.Expanded{Child: basic.Text{Content: ev.Message, Style: th.Text.Caption.WithMaxLines(1)}},
 	}}}}
-	jump := interact.Pressable{Label: "Jump to " + ev.Room + " in World", OnPress: func() { s.openWorldRoom(ev.Room) }, Child: basic.Container{Padding: geom.Symmetric(7, 5), Child: basic.Text{Content: "Jump →", Style: th.Text.Caption.WithColor(sty.Status.Accent)}}}
+	jump := interact.Pressable{Label: "Jump to " + ev.Room + " in World", OnPress: func() { s.Widget().open(ev.Room) }, Child: basic.Container{Padding: geom.Symmetric(7, 5), Child: basic.Text{Content: "Jump →", Style: th.Text.Caption.WithColor(sty.Status.Accent)}}}
 	return widgets.Card(th, ev.ID == s.previewID, geom.Insets{}, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: preview}, jump}})
 }
 
-func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.Widget {
+func (s *coloniesPaneState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.Widget {
 	if ev.ID == 0 {
 		return widgets.Panel(th, icons.Glyph("pulse"), "Event Detail", nil, widgets.Empty(th, "Select an event to preview it."))
 	}
@@ -65,15 +65,9 @@ func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.W
 	tile := "No tile recorded"
 	if ev.HasTile {
 		tile = fmt.Sprintf("Tile (%d, %d)", ev.X, ev.Y)
-		center = func() {
-			s.openWorldRoom(ev.Room)
-			s.cam.CenterOnTile(ev.X, ev.Y)
-			s.cam.Fitted = true
-			s.syncViewerState()
-			s.signal.Notify()
-		}
+		center = func() { s.Widget().openTile(ev.Room, ev.X, ev.Y) }
 	}
-	actions := basic.Wrap{Spacing: 4, RunSpacing: 3, Cross: layout.CrossCenter, Children: []core.Widget{basic.Text{Content: tile, Style: th.Text.Caption}, control.Button{Label: "Center Camera", Size: control.ButtonSmall, OnPress: center}, control.Button{Label: "Open in Viewport", Size: control.ButtonSmall, OnPress: func() { s.openWorldRoom(ev.Room) }}}}
+	actions := basic.Wrap{Spacing: 4, RunSpacing: 3, Cross: layout.CrossCenter, Children: []core.Widget{basic.Text{Content: tile, Style: th.Text.Caption}, control.Button{Label: "Center Camera", Size: control.ButtonSmall, OnPress: center}, control.Button{Label: "Open in Viewport", Size: control.ButtonSmall, OnPress: func() { s.Widget().open(ev.Room) }}}}
 	return eventDetailCard(th, ev, actions)
 }
 

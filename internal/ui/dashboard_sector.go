@@ -20,7 +20,7 @@ type sectorMark struct {
 	ink           geom.Color
 }
 
-func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []dashboardRoom) core.Widget {
+func (s *coloniesPaneState) dashboardSector(th *theme.Theme, center string, rooms []dashboardRoom) core.Widget {
 	const tileHeight, gap, side = 40, 3, 5
 	sty := styleOf(th)
 	neutral := sectorMark{"·", "Neutral / unscouted", sty.Text.Secondary}
@@ -30,7 +30,7 @@ func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []da
 	selected := sectorMark{"□", "Selected", sty.Surface.Focus}
 	pinned := sectorMark{"★", "Bookmarked", sty.Status.Warning}
 	marks := map[string]sectorMark{}
-	for _, bot := range s.session.localRunner.BotSummaries() {
+	for _, bot := range s.Widget().runner.BotSummaries() {
 		marks[bot.RemoteRoom] = remote
 		if bot.RaidActive {
 			marks[bot.RaidTarget] = raid
@@ -77,7 +77,7 @@ func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []da
 	return basic.SizedBox{Height: side*tileHeight + (side-1)*gap, Child: basic.Row{Cross: layout.CrossStretch, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 2, Child: basic.Column{Cross: layout.CrossStretch, Spacing: gap, Children: lines}}, basic.Expanded{Child: box}}}}
 }
 
-func (s *viewerState) focusSectorRoom(name string, rooms []dashboardRoom) {
+func (s *coloniesPaneState) focusSectorRoom(name string, rooms []dashboardRoom) {
 	s.SetState(func() {
 		s.sectorFocus = name
 		for i, r := range rooms {
