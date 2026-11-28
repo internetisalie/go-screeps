@@ -97,6 +97,9 @@ func (d *snapshotDialogState) deleteButton(del func()) core.Widget {
 	// Reserve the confirmation label's width so arming Delete never moves Load Selected.
 	return basic.Container{Width: 126, Radius: th.Radius.Control, Border: paint.Stroke{Color: border, Width: 1}, Child: interact.Pressable{Label: label, OnPress: del, Build: func(s interact.PressState) core.Widget {
 		ink, fill := sty.Danger.Text, sty.Danger.Surface
+		if d.confirm == "delete" {
+			ink, fill = sty.Surface.Background, sty.Status.Danger
+		}
 		if !s.Enabled {
 			ink, fill = th.Color.Ink3, sty.Control.Track
 		} else if s.Hovered || s.Pressed {

@@ -166,7 +166,7 @@ func (d *snapshotDialogState) actions() []core.Widget {
 	if d.confirm == "delete" {
 		primary = interact.Action{Label: "Cancel", OnInvoke: func() { d.SetState(func() { d.confirm = "" }) }}
 	}
-	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), primary, nil, true)}, d.deleteButton(del)}
+	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), primary, nil, d.confirm != "delete")}, d.deleteButton(del)}
 }
 
 func (d *snapshotDialogState) deleteSelected() {
