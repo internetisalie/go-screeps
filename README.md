@@ -1,31 +1,130 @@
 # go-screeps
 
-Pure-Go, zero-CGO Screeps simulation engine, parallel Lua 5.4 (`arnodel/golua`) autonomous colony AI runtime, and Vulkan/Metal GPU-accelerated 3D isometric renderer (built with `gowaku`).
+A desktop Screeps simulator in pure Go. It runs a Screeps engine in-process,
+plays Lua 5.4 bots against it under the game's CPU rules, and draws the world
+in an isometric GPU viewer built with [gowaku](https://github.com/bankai-tensei/gowaku).
+No Node.js server and no CGO are needed.
 
-## Features
-- **Embedded Go Screeps Engine** (`internal/engine`): tick-based world simulation with harvesting, building, upgrading, tower combat, rampart damage absorption, safe mode, cross-room exits, passive spawn regen, and JSON state persistence.
-- **Parallel Lua 5.4 Bot Runtime** (`internal/lua`, `bots/`): runs multiple isolated `arnodel/golua` bot VMs concurrently (`starter`/Hivemind and `raider`) with native hard-limit CPU sandboxing, coordinated multi-unit assault waves, remote mining, blueprint planning, persistent `Memory`, and a Lunar/LuaLS type definition package (`bots/types/`).
-- **Vulkan (Linux) & Metal (macOS) GPU Isometric Renderer** (`internal/iso`, `internal/iso/shaders/`):
-  - Single-source HLSL shaders compiled to Vulkan SPIR-V (`.spv`) and macOS Metal MSL (`.metal`) via `make shaders`, embedded per-OS via Go build tags.
-  - 5×5 multi-room 2D DDA terrain heightfield shader (`terrain.hlsl`) with continuous 360° yaw orbit and infinite seamless scrolling.
-  - 3D raymarched SDF models (`objects.hlsl`) with ACES filmic lighting, analytic 1-pixel silhouette AA, translucent glass holo-panels, and smooth 3D unit/tower facing.
-  - 4-layer curb-lit sci-fi roads with dashed centerlines and junction diamonds.
-- **Headless Battle Benchmark** (`cmd/sim-bench`): cross-platform CLI runner (~230+ ticks/sec) for testing bot matchups.
+The bots are written against the Screeps API and idioms — `Game`, `Memory`,
+`room.find`, `creep.moveTo`, the CPU bucket — so what they do here is what
+they would do on a server. The engine changes only in ways that keep that API's
+meaning.
 
-## Quick Start
+## Quick start
+
 ```bash
 make build
 ./go-screeps -local -room W9N7
 ```
 
-Run tests, headless benchmark, or recompile shaders:
+This generates a world around W9N7, starts the starter bot there and a Raider
+bot in a connected neighbour, and opens the viewer. The world and the bots'
+`Memory` are saved every 100 ticks and on exit, to `world_state.json` in the
+working directory if one exists there, otherwise under the user config
+directory (`go-screeps/world_state.json`); the next launch resumes from it.
+
+Without `-local` the viewer connects to a Screeps private server instead
+(`-server`, `-user`, `-pass`) and shows its rooms on the World page only.
+
+## The viewer
+
+A toolbar along the top switches pages. The pages other than World need a
+local simulation.
+
+| Page | Key | What it shows |
+| --- | --- | --- |
+| World | F1 | The isometric map of the current room and its neighbours, playback and layer controls, the bots' colonies, a live event feed, the empire minimap, and cards for the tile under the pointer and the selected tile. |
+| Colonies | F2 | Every colony in the world, a sector map, bookmarks, a room directory, and each colony's recent events. |
+| Profiler | F3 | A bot's CPU per tick and the spans that make it up. |
+| Logs | F4 | A bot's console output. |
+| Console | F6 | A Lua prompt in a bot's VM and a browser for its `Memory`. |
+
+F5 quicksaves and F9 quickloads; **Snapshots** in the top bar keeps named
+saves. See [Simulation Snapshots](docs/uc-1.6-simulation-snapshots.md).
+
+On the World page:
+
+- **Drag** pans, **right-drag** orbits, the **wheel** zooms, and a **click**
+  selects a tile. Clicking a creep follows it.
+- **Space** plays or pauses, **.** steps one tick while paused, and the speed
+  buttons run from 1× (4 ticks a second) to Max.
+- **H** toggles zen mode, which hides everything but the map and the top bar.
+- **Tab** cycles the entities on the selected tile when there is more than one.
+
+## Command-line flags
+
+| Flag | Default | |
+| --- | --- | --- |
+| `-local` | off | Run the embedded engine and Lua bots. |
+| `-room` | `W9N7` | The room to open, and the starter bot's home in a new world. |
+| `-state` | see above | Save file for the world and bot memories; empty disables saving. |
+| `-seed` | `42` | Seed for a generated world. |
+| `-tick` | `250ms` | Initial tick period. |
+| `-rival` | `auto` | Room for the Raider bot; `auto` picks a connected neighbour, empty disables it. |
+| `-bot` | | Comma-separated `Name=Dir@Room` bots loaded from directories, in place of the embedded pair. |
+| `-db` | | Import rooms from a Screeps `db.json`. |
+| `-migrate` | off | With `-db`, import the full live state: structures, creeps and game time. |
+| `-tick-timings` | `0` | Log the time spent in each tick phase every N ticks. |
+| `-server`, `-user`, `-pass` | | Private server connection, without `-local`. |
+| `-multi` | off | Allow more than one viewer window. |
+| `-pprof` | off | Serve CPU and allocation profiles on `127.0.0.1:6060`. |
+
+## The bots
+
+Two bots are embedded in the binary (`bots/`):
+
+- **starter** — an economy bot: harvesting, logistics, building from room
+  plans, upgrading, remote mining and defence, with its work scheduled
+  against the CPU bucket. Its design is in
+  [Bot architecture](docs/hivemind-bot-architecture.md).
+- **raider** — an aggressive bot that builds an economy and sends assault
+  waves at its neighbours.
+
+Both share `bots/shared/hive.lua`. `bots/types/` holds LuaLS type
+definitions for the API, including the HTN planner that bots reach through
+`require('htn')` ([guide](docs/htn/raider-pilot.md)).
+
+Each bot runs in its own sandboxed VM. CPU is metered, not timed: Lua
+instructions plus fixed charges for API work, one CPU being one millisecond of
+metered work. A turn that overruns its limit and bucket is interrupted, as on
+a server.
+
+## Repository layout
+
+| Path | |
+| --- | --- |
+| `main.go` | Starts the viewer. |
+| `internal/engine` | The simulation: world state, intents, movement and path finding, harvesting, building, spawning, combat, towers, links, decay, room generation and persistence. |
+| `internal/lua` | The bot runtime: the Screeps API in Lua, CPU metering and sandboxing, `Memory`, telemetry, logs, the console REPL and save files. |
+| `internal/htn` | The budgeted HTN planner behind `require('htn')`. |
+| `internal/iso` | The isometric renderer: camera, hit-testing, and the terrain and object shaders. |
+| `internal/screeps` | Client for a Screeps private server. |
+| `internal/ui` | The viewer application. See [its README](internal/ui/README.md). |
+| `bots/` | The embedded Lua bots and their type definitions. |
+| `cmd/sim-bench` | Headless runner for bot matchups and engine profiling. |
+| `cmd/type-spacing` | Lint check for spacing between Go type declarations. |
+| `docs/` | Design notes, storyboards and captures. |
+
+## Development
+
 ```bash
-make test
-make bench
-make shaders
+make test      # go vet and go test
+make lint      # golangci-lint v2.15.0 and the type-spacing check
+make fmt       # format Go files and group imports
+make bench     # sim-bench: 4000 ticks, a report every 1000
+make shaders   # rebuild the SPIR-V and Metal shaders from HLSL
 ```
 
-Run `make fmt` to format Go files and group imports, then `make lint` to check
-the full Go module, including tests. CI uses the same pinned golangci-lint v2
-configuration. To use an installed v2.15.0 binary built with the project's Go
-toolchain, run `make lint GOLANGCI_LINT=golangci-lint`.
+`make lint` builds the pinned linter with the project's Go toolchain. To use
+an installed v2.15.0 binary built with the same toolchain instead, run
+`make lint GOLANGCI_LINT=golangci-lint`. CI runs the same configuration.
+
+`make shaders` needs `dxc` and `spirv-cross`. The shaders are written once in
+HLSL (`internal/iso/shaders/`), compiled to SPIR-V for Vulkan on Linux and to
+MSL for Metal on macOS, and the outputs are committed, so an ordinary build
+does not need either tool.
+
+`cmd/sim-bench` runs a matchup without the viewer, from a generated world, a
+`db.json` (`-db`) or a viewer save (`-state`). `-outcomes` reports per-bot turn
+percentiles and action counts, `-cpuprofile` profiles the simulation loop, and
+`-trace-creep` follows one creep's routing. Run it with `-h` for the rest.
