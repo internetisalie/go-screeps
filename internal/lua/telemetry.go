@@ -33,6 +33,9 @@ type BotSummary struct {
 	PlanSummary                       string
 	Planning                          PlanningStats
 	WaveLaunches, HarvesterShortfalls int
+	// Failure is the bot's latest run of failed turns (TurnFailure.ID zero
+	// when it has never failed).
+	Failure TurnFailure
 }
 
 // BotSummaries returns the most recently computed strategy summaries for all running bots.
@@ -69,6 +72,7 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 	sum := BotSummary{
 		Username:     vm.Username,
 		Planning:     vm.planning,
+		Failure:      vm.Failure(),
 		RoleCounts:   make(map[string]int),
 		DesiredRoles: make(map[string]int),
 	}

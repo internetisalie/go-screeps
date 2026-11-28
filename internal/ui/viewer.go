@@ -228,5 +228,18 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	default:
 		body = worldPane{model: &s.world, scene: &s.worldScene, reset: func() { s.startLocalSim(true) }, openConsole: s.openMemory}
 	}
-	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), basic.Expanded{Child: body}}})
+	var failures []lua.TurnFailure
+	if s.session.localRunner != nil {
+		failures = botFailures(s.session.localRunner.BotSummaries())
+	}
+	banners := failureBanners{failures: failures, openLogs: s.openLogs}
+	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), banners, basic.Expanded{Child: body}}})
+}
+
+// openLogs shows bot's log on the Logs page.
+func (s *viewerState) openLogs(bot string) {
+	s.SetState(func() {
+		s.workbench.bot = bot
+		s.page = logsPage
+	})
 }

@@ -104,7 +104,8 @@ return function(game, memory)
     pcall(error, "caught")
     combat.runCombat(memory)
 end
-`})
+`,
+	})
 	runner.StepTick()
 	runner.StepTick()
 	if vm.trace != nil {
@@ -183,5 +184,78 @@ end
 	}
 	if len(spawned) != 1 || spawned[0].Room != "W3N3" || spawned[0].Level != LogInfo || spawned[0].Tick == 0 {
 		t.Fatalf("spawn events in the log = %+v", spawned)
+	}
+}
+
+// isRun reports whether f is no run ("none"), a run that started with the
+// latest turn ("new"), or prev's run, ended or carried on by it ("same").
+func isRun(run string, f, prev TurnFailure) bool {
+	switch run {
+	case "none":
+		return f.ID == 0
+	case "new":
+		return f.ID != 0 && f.ID != prev.ID && f.FirstTick == f.Entry.Tick && f.Entry.Trace != nil
+	case "same":
+		return f.ID == prev.ID && f.FirstTick == prev.FirstTick && (!f.Ongoing || f.Entry.Seq > prev.Entry.Seq)
+	}
+	return false
+}
+
+// A run of failures is the same failure on consecutive turns. A different
+// failure, or one after a turn that succeeds, starts a new run. CPU
+// interrupts are one run although their message names a limit that moves
+// with the bucket.
+func TestTurnFailureRuns(t *testing.T) {
+	vm, w := newCPUTestBot(t, `
+local plan, calls = { "ok", "a", "a", "ok", "a", "b", "cpu", "cpu" }, 0
+return function(game, memory)
+    calls = calls + 1
+    local step = plan[calls]
+    if step == "a" then error("boom a")
+    elseif step == "b" then error("boom b")
+    elseif step == "cpu" then while true do end
+    end
+end
+`)
+	vm.CPU.Limit = 5
+	// Each turn leaves no run, a new run or the previous one.
+	steps := []struct {
+		step, run string
+		bucket    float64
+		count     int
+		ongoing   bool
+	}{
+		{"ok", "none", 0, 0, false},
+		{"a", "new", 0, 1, true},
+		{"a", "same", 0, 2, true},
+		{"ok", "same", 0, 2, false}, // the run ends but is kept
+		{"a", "new", 0, 1, true},    // after a clean turn
+		{"b", "new", 0, 1, true},
+		{"cpu", "new", 0, 1, true},
+		{"cpu", "same", 3, 2, true}, // a higher bucket, so another limit in the message
+	}
+	var prev, cpu TurnFailure
+	for i, st := range steps {
+		vm.Bucket = st.bucket
+		_ = vm.RunTick(w)
+		w.Step()
+		f := vm.Failure()
+		if !isRun(st.run, f, prev) || f.Count != st.count || f.Ongoing != st.ongoing {
+			t.Fatalf("turn %d (%s) = %+v after %+v, want %s run, count %d, ongoing %v", i, st.step, f, prev, st.run, st.count, st.ongoing)
+		}
+		if st.step == "cpu" && st.run == "same" && f.Entry.Message == cpu.Entry.Message {
+			t.Fatalf("both CPU interrupts say %q; the test needs two limits", f.Entry.Message)
+		}
+		if st.step == "cpu" {
+			cpu = f
+		}
+		prev = f
+	}
+
+	r := NewLocalRunner(w, "W3N3")
+	r.bots = []*BotVM{vm}
+	r.RefreshSummaries()
+	if got := r.BotSummaries(); len(got) != 1 || got[0].Failure.ID != prev.ID {
+		t.Fatalf("BotSummaries failure = %+v, want run %d", got, prev.ID)
 	}
 }

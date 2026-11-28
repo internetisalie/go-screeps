@@ -60,7 +60,11 @@ type BotVM struct {
 	LastCPU   time.Duration
 	LastError string
 	// Interrupts counts turns cut short at tickLimit.
-	Interrupts     int
+	Interrupts int
+	// failure is the latest run of failed turns, under statsMu; failureKind
+	// tells a repeat of it from a new failure (see logError).
+	failure        TurnFailure
+	failureKind    string
 	loadLimit      time.Duration // overrides loadTimeLimit in tests
 	turnWall       time.Duration // overrides a turn's wall backstop in tests
 	turnLimit      float64
@@ -285,6 +289,11 @@ func (vm *BotVM) Close() {
 
 // AppendEntry adds an entry to the VM's log ring buffer.
 func (vm *BotVM) AppendEntry(e LogEntry) {
+	vm.appendEntry(e)
+}
+
+// appendEntry adds e to the log and returns it as stored, numbered.
+func (vm *BotVM) appendEntry(e LogEntry) LogEntry {
 	vm.logMu.Lock()
 	defer vm.logMu.Unlock()
 	if vm.maxLogs <= 0 {
@@ -298,6 +307,7 @@ func (vm *BotVM) AppendEntry(e LogEntry) {
 	} else {
 		vm.logs = append(vm.logs, e)
 	}
+	return e
 }
 
 // LogEntries returns a thread-safe copy of the buffered log, oldest first.
@@ -370,7 +380,8 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	if vm.dirPath != "" {
 		if _, err := vm.CheckReload(); err != nil {
 			vm.setStats(0, err.Error())
-			vm.logError("reload error: " + luaErrorText(err))
+			msg := "reload error: " + luaErrorText(err)
+			vm.logError(msg, msg)
 			return err
 		}
 	}
@@ -410,11 +421,14 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 		turn.Used = unitsCPU(ctx.UsedResources().Cpu)
 	}
 	logMsg := ""
+	kind := ""
 	if err != nil {
 		logMsg = luaErrorText(err)
+		kind = logMsg
 		var termErr rt.ContextTerminationError
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
 			logMsg = fmt.Sprintf("CPU limit exceeded (%.0f CPU); turn stopped, Memory changes discarded", limit)
+			kind = "cpu limit"
 			if vm.trace == nil {
 				// The kill unwinds past the message handler; the thread
 				// still points at the frame that was running.
@@ -439,10 +453,11 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 
 	if err != nil {
 		vm.setStats(elapsed, err.Error())
-		vm.logError(logMsg)
+		vm.logError(kind, logMsg)
 		return err
 	}
 
 	vm.setStats(elapsed, "")
+	vm.turnSucceeded()
 	return nil
 }

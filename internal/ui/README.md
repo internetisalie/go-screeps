@@ -66,7 +66,7 @@ pages need a local runner; a remote session always shows World.
 | World page | `world_page.go` (the pane, its model, the H, Space, `.` and Tab keys); `tactical.go` (the playback and layer bars, the sidebar, the viewport and hint bar); `world_surface.go` (pointer: pan, orbit, zoom, select); `inspector.go`, `entity_*.go` (the hover and selection cards); `minimap.go`; `event_feed.go`; `room_navigation.go` (the neighbour-room pills); `tower_legend.go` |
 | Colonies page | `dashboard.go` (the pane and its model); `dashboard_card.go`, `dashboard_directory.go`, `dashboard_events.go`, `dashboard_sector.go` |
 | Profiler, Logs, Console | `workbench.go` (the shared bot rail and the Profiler page); `workbench_logs.go`; `workbench_console.go`, `workbench_memory.go` (the REPL and the `Memory` tree) |
-| Top bar and pages | `main_toolbar.go` (pages and their F-keys); `tactical.go` (`buildEmpireBar`) |
+| Top bar and pages | `main_toolbar.go` (pages and their F-keys); `tactical.go` (`buildEmpireBar`); `failure_banner.go` (the banner under the top bar for a bot whose turns fail) |
 | Snapshots | `snapshot_dialog.go`, `snapshot_widgets.go` (the dialog, F5 and F9) |
 | Blueprints | `blueprints.go` (a bot's planned structures, drawn on the map) |
 | Diagnostics | `profiler.go` (the `-pprof` server); `refresh_scheduler.go` |

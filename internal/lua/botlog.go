@@ -94,11 +94,52 @@ func (vm *BotVM) printEntry(msg string) LogEntry {
 	return e
 }
 
-// logError records a failed turn or load with the Lua stack captured when the
-// error was raised, if any.
-func (vm *BotVM) logError(msg string) {
-	vm.AppendEntry(LogEntry{Tick: vm.gameTime, Level: LogError, Bot: vm.Username, Room: roomNameRE.FindString(msg), Message: msg, Trace: vm.trace})
+// TurnFailure is a bot's latest run of failed turns: one failure, or the same
+// failure on consecutive turns. A turn that succeeds ends the run.
+type TurnFailure struct {
+	// ID is the Seq of the run's first log entry. It is zero when the bot has
+	// never failed, and changes only when a new run starts.
+	ID uint64
+	// Entry is the run's latest error, with its Lua stack.
+	Entry LogEntry
+	// FirstTick is the tick of the run's first failure; Count is how many
+	// turns the run has failed.
+	FirstTick int64
+	Count     int
+	// Ongoing is true while the bot's latest turn is part of this run.
+	Ongoing bool
+}
+
+// logError records a failed turn with the Lua stack captured when the error
+// was raised, if any. kind names the failure for TurnFailure: consecutive
+// failures of the same kind are one run. It is the message itself, except for
+// a CPU interrupt, whose message carries a limit that moves with the bucket.
+func (vm *BotVM) logError(kind, msg string) {
+	e := vm.appendEntry(LogEntry{Tick: vm.gameTime, Level: LogError, Bot: vm.Username, Room: roomNameRE.FindString(msg), Message: msg, Trace: vm.trace})
 	vm.trace = nil
+	vm.statsMu.Lock()
+	defer vm.statsMu.Unlock()
+	f := &vm.failure
+	if !f.Ongoing || vm.failureKind != kind {
+		*f = TurnFailure{ID: e.Seq, FirstTick: e.Tick}
+		vm.failureKind = kind
+	}
+	f.Entry, f.Count, f.Ongoing = e, f.Count+1, true
+}
+
+// turnSucceeded ends the current run of failures, if there is one.
+func (vm *BotVM) turnSucceeded() {
+	vm.statsMu.Lock()
+	vm.failure.Ongoing = false
+	vm.statsMu.Unlock()
+}
+
+// Failure returns the bot's latest run of failed turns; its ID is zero when
+// the bot has never failed.
+func (vm *BotVM) Failure() TurnFailure {
+	vm.statsMu.RLock()
+	defer vm.statsMu.RUnlock()
+	return vm.failure
 }
 
 // logSystem records an engine line about this bot.
