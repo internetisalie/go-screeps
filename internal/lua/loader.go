@@ -100,7 +100,7 @@ func (vm *BotVM) loadMain() error {
 	var retVal rt.Value
 	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() error {
 		var callErr error
-		retVal, callErr = rt.Call1(vm.R.MainThread(), rt.FunctionValue(clos))
+		retVal, callErr = callRoot(vm.R.MainThread(), rt.FunctionValue(clos))
 		return callErr
 	})
 	if err != nil {

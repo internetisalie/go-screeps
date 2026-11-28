@@ -1,6 +1,9 @@
 package lua
 
 import (
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -129,6 +132,95 @@ end
 	}
 	if !strings.Contains(e.Trace[0], "evaluateTargets") && !strings.Contains(e.Trace[1], "evaluateTargets") {
 		t.Errorf("trace is not innermost first:\n%s", trace)
+	}
+}
+
+// A trace holds the failing turn's own frames, however many turns failed
+// before it: each turn is called from a fresh root, not from where the last
+// failed turn stopped.
+func TestBotLogTraceIsOneTurn(t *testing.T) {
+	runner, vm := logRunner(t, map[string]string{"main.lua": `
+local function deeper(memory)
+    if memory.spin then
+        while true do end
+    end
+    local spawn = nil
+    return spawn.name
+end
+local function plan(memory)
+    local name = deeper(memory) -- not a tail call, which Lua drops
+    return name
+end
+return function(game, memory)
+    plan(memory)
+end
+`})
+	vm.CPU = CPUConfig{Limit: 5, TickLimitMax: 5, BucketMax: 0}
+	vm.Bucket = 0
+	vm.turnWall = 10 * time.Second
+	want := []string{"main.lua:7: in function 'deeper'", "main.lua:10: in function 'plan'", "main.lua:14: in function <anonymous>"}
+	for turn := 1; turn <= 3; turn++ {
+		runner.StepTick()
+		if e := lastEntry(t, vm, notSystem); !slices.Equal(e.Trace, want) {
+			t.Fatalf("turn %d trace:\n%s\nwant:\n%s", turn, strings.Join(e.Trace, "\n"), strings.Join(want, "\n"))
+		}
+	}
+	// A CPU interrupt reads the trace from where the thread stopped, which
+	// must not lead back into the turns that failed before it.
+	if err := vm.DoString("require('screeps').Memory.spin = true"); err != nil {
+		t.Fatal(err)
+	}
+	runner.StepTick()
+	if e := lastEntry(t, vm, notSystem); !strings.Contains(e.Message, "CPU limit") || len(e.Trace) != len(want) ||
+		!strings.HasSuffix(e.Trace[0], "in function 'deeper'") || !slices.Equal(e.Trace[1:], want[1:]) {
+		t.Fatalf("CPU interrupt %q trace:\n%s\nwant:\n%s", e.Message, strings.Join(e.Trace, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A hot reload that fails is traced from its own load, not from the turn that
+// failed before it.
+func TestBotLogReloadTraceIsOneLoad(t *testing.T) {
+	dir := t.TempDir()
+	mainPath := filepath.Join(dir, "main.lua")
+	write := func(src string, at time.Time) {
+		t.Helper()
+		if err := os.WriteFile(mainPath, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(mainPath, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`
+local function plan(memory)
+    local spawn = nil
+    local name = spawn.name
+    return name
+end
+return { loop = function(game, memory) plan(memory) end }
+`, time.Now())
+	vm, w := newCPUTestBot(t, `return { loop = function() end }`)
+	if err := vm.LoadDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := vm.RunTick(w); err == nil {
+		t.Fatal("the turn did not fail")
+	}
+
+	write(`
+local function setup()
+    error("bad config")
+end
+setup()
+return { loop = function() end }
+`, time.Now().Add(2*time.Second))
+	if err := vm.RunTick(w); err == nil {
+		t.Fatal("the reload did not fail")
+	}
+	e := lastEntry(t, vm, notSystem)
+	trace := strings.Join(e.Trace, "\n")
+	if !strings.Contains(e.Message, "reload error") || !strings.Contains(trace, "in function 'setup'") || strings.Contains(trace, "plan") {
+		t.Fatalf("reload error %q trace:\n%s", e.Message, trace)
 	}
 }
 

@@ -262,7 +262,7 @@ func (vm *BotVM) DoString(src string) error {
 		return err
 	}
 	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() error {
-		_, callErr := rt.Call1(vm.R.MainThread(), rt.FunctionValue(clos))
+		_, callErr := callRoot(vm.R.MainThread(), rt.FunctionValue(clos))
 		return callErr
 	})
 	if err != nil {
@@ -363,6 +363,19 @@ func (vm *BotVM) luaPrint(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.Next(), nil
 }
 
+// callRoot calls fn from a root of its own, as a turn, a load or a console
+// command starts. rt.Call1 roots a call at the thread's current continuation,
+// which after a call that failed is still the frame that failed: the next
+// call's stack would lead back into it, so its traceback would go on into the
+// last failure's frames, and keep them alive.
+func callRoot(th *rt.Thread, fn rt.Value, args ...rt.Value) (rt.Value, error) {
+	term := rt.NewTerminationWith(nil, 1, false)
+	if err := rt.Call(th, fn, args, term); err != nil {
+		return rt.NilValue, err
+	}
+	return term.Get(0), nil
+}
+
 // RunTick executes one tick of the bot's exported loop(Game, Memory) function against world.
 // The whole turn, Game preparation included, is metered against Game.cpu.tickLimit
 // (see cpu.go). An interrupted turn keeps its intents and loses its Memory changes.
@@ -410,7 +423,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 		if vm.loopFn == nil {
 			return nil
 		}
-		_, callErr := rt.Call1(th, rt.FunctionValue(vm.loopFn), tblGet(vm.screepsMod, "Game"), tblGet(vm.screepsMod, "Memory"))
+		_, callErr := callRoot(th, rt.FunctionValue(vm.loopFn), tblGet(vm.screepsMod, "Game"), tblGet(vm.screepsMod, "Memory"))
 		return callErr
 	})
 	elapsed := time.Since(vm.tickStart)
