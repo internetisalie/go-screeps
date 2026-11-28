@@ -162,11 +162,10 @@ func (d *snapshotDialogState) actions() []core.Widget {
 		}
 		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, basic.SizedBox{Width: 160, Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: label, OnInvoke: d.saveAs}, nil, true)}}
 	}
-	primary := interact.Action{Label: "Load Selected", OnInvoke: load}
 	if d.confirm == "delete" {
-		primary = interact.Action{Label: "Cancel", OnInvoke: func() { d.SetState(func() { d.confirm = "" }) }}
+		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = "" }) }}, basic.Expanded{Child: basic.SizedBox{}}, d.deleteButton(del)}
 	}
-	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), primary, nil, d.confirm != "delete")}, d.deleteButton(del)}
+	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.deleteButton(del)}
 }
 
 func (d *snapshotDialogState) deleteSelected() {
