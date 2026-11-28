@@ -7,6 +7,7 @@ local scanRoom <const> = require("room_scan")
 local Colony <const> = require("colony")
 local Hive <const> = require("hive")
 local CreepAgent <const> = require("roles")
+local CpuBudget <const> = require("cpu_budget")
 
 -- Screeps' bucket idiom. A full bucket pays for turns above Game.cpu.limit;
 -- as it drains, work that can wait is shed so turns fall back under the limit
@@ -150,6 +151,9 @@ end
 ---@param memory Memory
 function Hivemind.loop(game, memory)
     Hivemind.new(game, memory):run()
+    if game.cpu and game.cpu.getUsed then
+        CpuBudget.record(memory, game.cpu.getUsed())
+    end
 end
 
 return {

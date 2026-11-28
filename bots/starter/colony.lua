@@ -10,6 +10,7 @@ local DefenseManager <const> = require("defense")
 
 local runProcess <const> = require("process")
 local energyPlan <const> = require("energy_plan")
+local CpuBudget <const> = require("cpu_budget")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 
@@ -429,6 +430,8 @@ function Colony:findRoomNeedingScout()
 end
 
 ---Select up to 1 adjacent unowned, safe room with sources for remote mining.
+---A colony takes on its first remote only when CPU leaves room for it; one
+---that already mines a remote may keep it, or move to a better one.
 ---@return string|nil
 function Colony:updateRemoteRoom()
     local adj = Colony.getAdjacentRoomNames(self.room.name)
@@ -448,11 +451,20 @@ function Colony:updateRemoteRoom()
             end
         end
     end
+    if chosen and not (self.memory.remoteEstablished or self.memory.remoteRoom) then
+        if not CpuBudget.canGrowNow() then
+            chosen = nil
+        end
+    end
     self.memory.remoteRoom = chosen
+    if chosen then
+        self.memory.remoteEstablished = true
+    end
     return chosen
 end
 
----Select an adjacent unowned, safe 2-source room for GCL expansion when GCL permits.
+---Select an adjacent unowned, safe 2-source room for GCL expansion when GCL
+---permits and CPU leaves room for it. A target already chosen is kept.
 ---@return string|nil
 function Colony:updateExpandRoom()
     local gclLevel = (screeps.Game.gcl and screeps.Game.gcl.level) or 1
@@ -477,7 +489,7 @@ function Colony:updateExpandRoom()
             return cur
         end
     end
-    if ownedCount >= gclLevel then
+    if ownedCount >= gclLevel or not (cur or CpuBudget.canGrowNow()) then
         self.memory.expandRoom = nil
         return nil
     end
