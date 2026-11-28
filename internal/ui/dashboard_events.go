@@ -21,7 +21,7 @@ import (
 func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 	var filters, rows []core.Widget
 	for _, item := range []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}} {
-		filters = append(filters, sbPill(item.label, s.eventFilter == item.kind, func() { s.SetState(func() { s.eventFilter = item.kind }) }, th))
+		filters = append(filters, sbRadioTextItem(item.label, s.eventFilter == item.kind, func() { s.SetState(func() { s.eventFilter = item.kind }) }, th))
 	}
 	var preview engine.WorldEvent
 	for _, ev := range s.session.localRunner.World().RecentEvents(0) {
@@ -41,7 +41,7 @@ func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 	if s.selectedColony != "" {
 		title += " · " + s.selectedColony
 	}
-	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
+	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Row{Children: []core.Widget{sbRadioGroup(th, filters...)}}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
 }
 
 func (s *viewerState) selectDashboardEvent(ev engine.WorldEvent) {

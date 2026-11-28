@@ -52,6 +52,14 @@ func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
 }
 
 // Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, Room Jump).
+// Minimum widths of the empire bar's changing labels: "Tick 9999999",
+// "999 t/s" or "PAUSED" in its badge, and "100%".
+const (
+	tickLabelWidth    = 76
+	rateBadgeWidth    = 62
+	percentLabelWidth = 32
+)
+
 func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	// A local simulation shows the rate it achieves; a remote one, the
@@ -78,20 +86,22 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 
 	children := []core.Widget{
 		widgets.RoomTag(th, s.snap.Room),
-		basic.Text{
+		// The tick and rate change every tick; minimum widths give them room
+		// to grow so the rest of the bar holds still.
+		basic.ConstrainedBox{MinWidth: tickLabelWidth, Child: basic.Text{
 			Content: fmt.Sprintf("Tick %d", s.snap.GameTime),
 			Style:   th.Text.Caption.WithColor(sty.Text.Primary),
-		},
-		overlay.Tooltip{Message: tpsTip, Child: basic.Container{
+		}},
+		overlay.Tooltip{Message: tpsTip, Child: basic.ConstrainedBox{MinWidth: rateBadgeWidth, Child: basic.Container{
 			Color:   tpsBg,
 			Padding: geom.Symmetric(7, 2),
 			Radius:  5,
 			Border:  paint.Stroke{Width: 1, Color: tpsBd},
-			Child: basic.Text{
+			Child: basic.Center{Child: basic.Text{
 				Content: tpsText,
 				Style:   th.Text.Caption.WithColor(tpsFg),
-			},
-		}},
+			}},
+		}}},
 	}
 
 	if s.session.localRunner != nil {
@@ -122,7 +132,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		children = append(children,
 			basic.Text{Content: fmt.Sprintf("GCL %d", emp.GCLLevel), Style: th.Text.Caption.WithColor(sty.Text.Primary)},
 			gclBar,
-			widgets.Muted(th, fmt.Sprintf("%d%%", pct)),
+			basic.ConstrainedBox{MinWidth: percentLabelWidth, Child: widgets.Muted(th, fmt.Sprintf("%d%%", pct))},
 			widgets.Muted(th, fmt.Sprintf("•  Colonies %d   Rooms %d   Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps)),
 		)
 	}
@@ -168,6 +178,16 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 
 	if s.session.localRunner != nil {
 		paused := s.session.localRunner.Paused()
+		// Step advances a paused simulation; while it plays there is
+		// nothing to step, so the button is disabled.
+		stepTip, step := "Step +1 tick (.)", func() {
+			s.session.localRunner.StepTick()
+			s.SetState(func() { s.applySnapshot(s.session.provider.Snapshot()) })
+			s.signal.Notify()
+		}
+		if !paused {
+			stepTip, step = "Step +1 tick (pause first)", nil
+		}
 		// Unified playback icon radio group: Pause | Play | Step
 		children = append(children, sbRadioGroup(th,
 			sbRadioIconItem(th, icons.Glyph("pause"), "Pause (Space)", paused, func() {
@@ -176,11 +196,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			sbRadioIconItem(th, icons.Glyph("play"), "Play (Space)", !paused, func() {
 				s.SetState(func() { s.session.localRunner.SetPaused(false) })
 			}),
-			sbRadioIconItem(th, icons.Glyph("step"), "Step +1 tick (.)", false, func() {
-				s.session.localRunner.StepTick()
-				s.SetState(func() { s.applySnapshot(s.session.provider.Snapshot()) })
-				s.signal.Notify()
-			}),
+			sbRadioIconItem(th, icons.Glyph("step"), stepTip, false, step),
 		))
 
 		// Unified segmented speed radio group: 1x | 2x | 5x | 10x | 25x | Max
@@ -239,9 +255,9 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			})
 			s.signal.Notify()
 		}, th),
-		sbPill("Zen (H)", s.zenMode, func() {
+		widgets.IconButton("Zen mode", "Zen mode: hide the panels (H)", icons.Glyph("fullscreen"), s.zenMode, func() {
 			s.SetState(func() { s.zenMode = !s.zenMode })
-		}, th),
+		}),
 	)
 
 	return basic.Container{
@@ -261,23 +277,23 @@ func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
 		widgets.Muted(th, "Layers:"),
-		sbPill("Visuals", s.painter.ShowVisuals, func() {
+		sbIconPill(icons.Glyph("visuals"), "Visuals", s.painter.ShowVisuals, func() {
 			s.SetState(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals; s.refreshBlueprints(true) })
 			s.signal.Notify()
 		}, th),
-		sbPill("Beams", !s.painter.HideBeams, func() {
+		sbIconPill(icons.Glyph("beams"), "Beams", !s.painter.HideBeams, func() {
 			s.SetState(func() { s.painter.HideBeams = !s.painter.HideBeams })
 			s.signal.Notify()
 		}, th),
-		sbPill("HP Bars", !s.painter.HideHPBars, func() {
+		sbIconPill(icons.Glyph("hpbars"), "HP Bars", !s.painter.HideHPBars, func() {
 			s.SetState(func() { s.painter.HideHPBars = !s.painter.HideHPBars })
 			s.signal.Notify()
 		}, th),
-		sbPill("Grid", s.painter.ShowGrid, func() {
+		sbIconPill(icons.Glyph("grid"), "Grid", s.painter.ShowGrid, func() {
 			s.SetState(func() { s.painter.ShowGrid = !s.painter.ShowGrid })
 			s.signal.Notify()
 		}, th),
-		sbPill("Tower DPS", s.painter.ShowTowerDPS, func() {
+		sbIconPill(icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
 			s.SetState(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
 			s.signal.Notify()
 		}, th),
