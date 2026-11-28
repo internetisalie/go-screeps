@@ -11,11 +11,14 @@ import (
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
+	"github.com/bankai-tensei/gowaku/widgets/collection"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 )
 
-// eventFeed is a read-only view of the supplied events. Selection policy belongs to the page.
+// eventFeed is a read-only view of the supplied events, newest first. It
+// takes all the height it is given and scrolls the rest, so it must sit in an
+// Expanded or a sized box. Selection policy belongs to the page.
 type eventFeed struct {
 	core.StatelessBase
 	events   []engine.WorldEvent
@@ -24,19 +27,15 @@ type eventFeed struct {
 }
 
 func (f eventFeed) Build(core.BuildContext) core.Widget {
-	th := f.th
-	var evRows []core.Widget
-	for _, ev := range f.events {
-		evRows = append(evRows, eventRow{event: ev, onSelect: f.onSelect, th: th})
+	if len(f.events) == 0 {
+		return basic.Align{Alignment: layout.AlignTopLeft, Child: widgets.Empty(f.th, "No events yet.")}
 	}
-	if len(evRows) == 0 {
-		evRows = append(evRows, widgets.Empty(th, "No events yet."))
-	}
-	return basic.Column{
-		Size:     layout.MainMin,
-		Cross:    layout.CrossStretch,
-		Spacing:  3,
-		Children: evRows,
+	return collection.List{
+		ItemCount:    len(f.events),
+		MeasureItems: true,
+		ItemBuilder: func(i int) core.Widget {
+			return basic.Padding{Insets: geom.Insets{Bottom: 3}, Child: eventRow{event: f.events[i], onSelect: f.onSelect, th: f.th}}
+		},
 	}
 }
 

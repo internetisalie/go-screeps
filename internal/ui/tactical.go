@@ -305,7 +305,11 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	}
 }
 
-// Left Sidebar (276px): Colonies, collapsible Event Feed (Live), collapsible 5x5 Empire Minimap.
+// buildLeftSidebar is the World page's 288px sidebar: the bot cards at their
+// natural height, the Event Feed (Live) filling what is left and scrolling
+// inside itself, and the 5x5 Empire Minimap pinned to the bottom. Either of
+// the last two collapses to its header; a collapsed feed leaves its space
+// empty so the minimap stays at the bottom.
 func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	var sections []core.Widget
@@ -339,13 +343,15 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		title: "Event Feed (Live)", style: headingStyle, expanded: !s.collapseEvents,
 		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
 	}})
+	var feed core.Widget = basic.SizedBox{}
 	if !s.collapseEvents && s.session.localRunner != nil {
-		sections = append(sections, eventFeed{events: s.session.localRunner.World().RecentEvents(6), th: th, onSelect: func(ev engine.WorldEvent) {
+		feed = eventFeed{events: s.session.localRunner.World().RecentEvents(0), th: th, onSelect: func(ev engine.WorldEvent) {
 			if ev.Room != "" {
 				s.switchRoom(ev.Room)
 			}
-		}})
+		}}
 	}
+	sections = append(sections, basic.Expanded{Child: feed})
 
 	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
 
@@ -369,13 +375,10 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 			Color:   sty.Surface.Bar,
 			Padding: geom.All(10),
 			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-			Child: basic.Scroll{
-				Child: basic.Column{
-					Size:     layout.MainMin,
-					Cross:    layout.CrossStretch,
-					Spacing:  theme.Space8,
-					Children: sections,
-				},
+			Child: basic.Column{
+				Cross:    layout.CrossStretch,
+				Spacing:  theme.Space8,
+				Children: sections,
 			},
 		},
 	}
