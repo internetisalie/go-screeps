@@ -40,7 +40,7 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 		d.SetState(func() { d.naming = true; d.browsing = false; d.confirm = ""; d.message = "" })
 		d.name.Focus()
 	}}
-	files := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, saveAs, nil, false)}, basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, nil, false)}}}
+	files := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, saveAs, saveGlyph, false)}, basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, loadGlyph, false)}}}
 	return interact.Actions{Actions: []interact.Action{save, load}, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{quick, files}}}
 }
 
@@ -58,12 +58,16 @@ func snapshotButton(th *theme.Theme, action interact.Action, icon *paint.Path, p
 		case s.Hovered:
 			look.surface = theme.Over(look.surface, look.ink, .08)
 		}
-		cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.ink)}}
-		var title core.Widget = basic.Center{Child: basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.ink)}}
+		var label core.Widget = basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.ink)}
 		if icon != nil {
-			// Matching end slots keep the title on the button's centerline.
+			label = basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.Icon{Path: icon, Color: look.ink, Size: 16}, label}}
+		}
+		var title core.Widget = basic.Center{Child: label}
+		if key != "" {
+			cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.ink)}}
+			// Balance the keycap so the icon and label stay centered as a pair.
 			const endWidth = 30
-			title = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterLeft, Child: basic.Icon{Path: icon, Color: look.ink, Size: 16}}}, basic.Expanded{Child: title}, basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: cap}}}}
+			title = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.SizedBox{Width: endWidth}, basic.Expanded{Child: title}, basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: cap}}}}
 		}
 		body := basic.Container{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.surface, Border: paint.Stroke{Width: 1, Color: look.border}, Child: title}
 		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body}
