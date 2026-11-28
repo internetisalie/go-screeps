@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/bankai-tensei/gowaku"
+
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
@@ -60,6 +62,10 @@ func (s *viewerState) loadSnapshot(store lua.SnapshotStore, id string) (string, 
 	if err != nil {
 		return "", err
 	}
+	return s.restoreSnapshot(sf)
+}
+
+func (s *viewerState) restoreSnapshot(sf *lua.SaveFile) (string, error) {
 	next, err := s.session.localRunner.PrepareRestore(sf, s.launchRoom)
 	if err != nil {
 		return "", err
@@ -100,6 +106,8 @@ type snapshotDialogState struct {
 	slots            []lua.SnapshotInfo
 	selected         lua.SnapshotInfo
 	name             field.InputController
+	filePath         field.InputController
+	browsing         bool
 	table            collection.TableController
 	naming           bool
 	confirm, message string
@@ -128,11 +136,17 @@ func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 	if d.naming {
 		body = append(body, field.Input{Placeholder: "Snapshot name", Label: "Save a named snapshot", Controller: &d.name, OnSubmit: func(string) { d.saveAs() }})
 	}
+	if d.browsing {
+		body = append(body, field.Input{Label: "Snapshot file path", Placeholder: "/path/to/world_state.json", Controller: &d.filePath, OnSubmit: d.loadPath})
+	}
 	body = append(body, basic.Row{Spacing: 8, Children: d.actions()}, basic.Text{Content: d.message, Style: th.Text.Caption.WithMaxLines(1)})
 	return overlay.Dialog{Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: body}}
 }
 
 func (d *snapshotDialogState) actions() []core.Widget {
+	if d.browsing {
+		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.browsing = false; d.message = "" }) }}, control.Button{Label: "Load file", Style: control.ButtonPrimary, OnPress: func() { d.loadPath(d.filePath.Text()) }}}
+	}
 	if d.confirm != "" {
 		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = ""; d.message = "" }) }}, control.Button{Label: "Confirm " + d.confirm, OnPress: d.confirmAction}}
 	}
@@ -197,6 +211,40 @@ func (d *snapshotDialogState) load() {
 
 func (d *snapshotDialogState) loadID(id string) {
 	message, err := d.dialog.viewer.loadSnapshot(d.dialog.store, id)
+	d.finishLoad(message, err)
+}
+
+func (d *snapshotDialogState) browseSnapshot() {
+	d.SetState(func() { d.naming = false; d.confirm = ""; d.message = "" })
+	gowaku.ShowFileDialog(d.Context(), gowaku.FileDialog{Title: "Load simulation snapshot", Filters: []gowaku.FileFilter{{Name: "Simulation snapshots", Patterns: []string{"*.json"}}, {Name: "All files", Patterns: []string{"*"}}}}, func(paths []string, err error) {
+		if !d.Mounted() {
+			return
+		}
+		if errors.Is(err, gowaku.ErrNoFileDialog) {
+			d.SetState(func() { d.browsing = true })
+			d.filePath.Focus()
+			return
+		}
+		if err != nil {
+			d.result("", err)
+			return
+		}
+		if len(paths) > 0 {
+			d.loadPath(paths[0])
+		}
+	})
+}
+
+func (d *snapshotDialogState) loadPath(path string) {
+	sf, err := lua.LoadSaveFile(path)
+	if err != nil {
+		d.result("", err)
+		return
+	}
+	d.finishLoad(d.dialog.viewer.restoreSnapshot(sf))
+}
+
+func (d *snapshotDialogState) finishLoad(message string, err error) {
 	if err != nil {
 		d.result("", err)
 		return

@@ -35,8 +35,13 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 	}
 	save := interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { d.save(lua.QuickSlot, "Quicksave") }}
 	load := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: quickload}
-	row := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, saveGlyph, true)}, basic.Expanded{Child: snapshotButton(th, load, loadGlyph, false)}, control.Button{Label: "Save As…", OnPress: func() { d.SetState(func() { d.naming = true; d.confirm = ""; d.message = "" }); d.name.Focus() }}}}
-	return interact.Actions{Actions: []interact.Action{save, load}, Child: row}
+	quick := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, saveGlyph, true)}, basic.Expanded{Child: snapshotButton(th, load, loadGlyph, false)}}}
+	saveAs := interact.Action{Label: "Save As…", OnInvoke: func() {
+		d.SetState(func() { d.naming = true; d.browsing = false; d.confirm = ""; d.message = "" })
+		d.name.Focus()
+	}}
+	files := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, saveAs, nil, false)}, basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, nil, false)}}}
+	return interact.Actions{Actions: []interact.Action{save, load}, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{quick, files}}}
 }
 
 // The keycap is part of the button's single click and focus target.
