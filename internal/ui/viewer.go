@@ -177,6 +177,15 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 	s.session.startTicks(s.motion.tickPeriod)
 }
 
+// openMemory shows bot's Memory on the Console page, the tree open at path.
+func (s *viewerState) openMemory(bot string, path lua.MemoryPath) {
+	s.SetState(func() {
+		s.workbench.bot = bot
+		s.workbench.console.showMemory(bot, path)
+		s.page = consolePage
+	})
+}
+
 func (s *viewerState) syncViewerState() {
 	if s.session.localRunner == nil {
 		return
@@ -218,7 +227,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	case s.page.devPage() && s.session.localRunner != nil:
 		body = workbenchPane{model: &s.workbench, runner: s.session.localRunner, page: s.page, speed: s.speedIdx}
 	default:
-		body = worldPane{model: &s.world, scene: &s.worldScene, reset: func() { s.startLocalSim(true) }}
+		body = worldPane{model: &s.world, scene: &s.worldScene, reset: func() { s.startLocalSim(true) }, openConsole: s.openMemory}
 	}
 	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), basic.Expanded{Child: body}}})
 }

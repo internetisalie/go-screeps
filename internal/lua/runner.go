@@ -2,7 +2,6 @@ package lua
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"log"
@@ -13,8 +12,6 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
-
-	rt "github.com/arnodel/golua/runtime"
 )
 
 // EmpireStats holds high-level telemetry for the top Empire bar (UC-4.2).
@@ -473,44 +470,6 @@ func (r *LocalRunner) FindEntityRoom(entityID string) string {
 		if _, ok := rm.Entities[entityID]; ok {
 			return name
 		}
-	}
-	return ""
-}
-
-// CreepMemoryJSON returns a compact JSON representation of Memory.creeps[creepName] for userID.
-func (r *LocalRunner) CreepMemoryJSON(userID, creepName string) string {
-	if userID == "" || creepName == "" {
-		return ""
-	}
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
-	for _, vm := range r.bots {
-		if vm.UserID != userID {
-			continue
-		}
-		memTbl, ok := vm.screepsMod.Get(rt.StringValue("Memory")).TryTable()
-		if !ok {
-			return ""
-		}
-		creepsTbl, ok := memTbl.Get(rt.StringValue("creeps")).TryTable()
-		if !ok {
-			return ""
-		}
-		cmVal := creepsTbl.Get(rt.StringValue(creepName))
-		if cmVal.IsNil() {
-			return ""
-		}
-		visited := make(map[*rt.Table]bool)
-		budget := 256
-		goVal, ok := luaValueToGo(cmVal, visited, 0, &budget)
-		if !ok {
-			return ""
-		}
-		raw, err := json.Marshal(goVal)
-		if err != nil {
-			return ""
-		}
-		return string(raw)
 	}
 	return ""
 }

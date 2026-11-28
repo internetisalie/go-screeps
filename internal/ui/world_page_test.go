@@ -3,6 +3,7 @@ package ui
 import (
 	"testing"
 
+	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
 
 	"github.com/bankai-tensei/gowaku/core"
@@ -14,8 +15,9 @@ import (
 // redraws the page when the scene changes.
 type worldHost struct {
 	core.StatefulBase
-	model *worldModel
-	scene *worldScene
+	model       *worldModel
+	scene       *worldScene
+	openConsole func(bot string, path lua.MemoryPath)
 }
 
 func (worldHost) CreateState() core.State { return &worldHostState{} }
@@ -28,7 +30,7 @@ func (h *worldHostState) InitState() {
 }
 
 func (h *worldHostState) Build(core.BuildContext) core.Widget {
-	return worldPane{model: h.Widget().model, scene: h.Widget().scene, reset: func() {}}
+	return worldPane{model: h.Widget().model, scene: h.Widget().scene, reset: func() {}, openConsole: h.Widget().openConsole}
 }
 
 // The World page's keys do what its tooltips say, and what the page keeps

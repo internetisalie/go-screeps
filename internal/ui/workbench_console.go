@@ -72,6 +72,7 @@ func (s *consolePaneState) model() *consoleModel { return s.Widget().model }
 func (s *consolePaneState) InitState() {
 	c := s.model()
 	c.pane, c.runner = s, s.Widget().runner
+	c.readMemory(false) // the tree may have been pointed somewhere while hidden
 }
 
 func (s *consolePaneState) DidUpdateWidget(core.Widget) {

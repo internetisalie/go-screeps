@@ -79,6 +79,16 @@ func (m *memoryTree) reset(bot string) {
 	m.values, m.seeking, m.status, m.failed = 0, false, "", false
 }
 
+// showMemory points the tree at bot and goes to path, as if typed in the
+// search box. The pane reads Memory when it next mounts or updates.
+func (c *consoleModel) showMemory(bot string, path lua.MemoryPath) {
+	m := &c.memory
+	m.reset(bot)
+	m.search = path.Lua()
+	m.seek, m.seeking = path, true
+	m.last = time.Time{}
+}
+
 // openPaths lists the open tables that show: Memory, and each open table
 // whose parent shows open.
 func (m *memoryTree) openPaths() []lua.MemoryPath {

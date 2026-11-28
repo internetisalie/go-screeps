@@ -7,14 +7,12 @@ import (
 
 	"go-screeps/internal/iso"
 	"go-screeps/internal/screeps"
-	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 )
 
 func (s *worldPaneState) buildHoverCard(th *theme.Theme) core.Widget {
@@ -162,12 +160,11 @@ func (s *worldPaneState) followButton(id string) core.Widget {
 	}}
 }
 
-func (s *worldPaneState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, trailing core.Widget, th *theme.Theme) core.Widget {
 	card := entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
 	if card.details.creep != nil && s.session.localRunner != nil {
 		open := s.openMemoryID == obj.ID
-		icon := basic.SizedBox{Width: theme.Space12, Height: theme.Space12, Child: control.CustomPaint{Painter: iconPainter{path: icons.Glyph("memory"), color: styleOf(th).Status.Info}}}
-		card.memory = propertyInspector{title: "Memory", leading: icon, path: fmt.Sprintf("Memory.creeps[%q]", obj.Name), raw: creepMemJSON, first: []string{"role", "room", "targetRoom"}, open: open, th: th, toggle: func() {
+		section := creepMemorySection{path: creepMemoryPath(obj), open: open, th: th, toggle: func() {
 			s.SetState(func() {
 				if open {
 					s.openMemoryID = ""
@@ -175,7 +172,16 @@ func (s *worldPaneState) buildObjectCard(obj screeps.RoomObject, users map[strin
 					s.openMemoryID = obj.ID
 				}
 			})
+			s.readCreepMemory(true)
 		}}
+		if s.creepMemory.read && s.creepMemory.id == obj.ID {
+			section.memory = &s.creepMemory
+		}
+		if open := s.Widget().openConsole; open != nil {
+			bot, path := users[obj.User], section.path
+			section.openConsole = func() { open(bot, path) }
+		}
+		card.memory = section
 	}
 	return card
 }
@@ -235,11 +241,7 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		if selObj.Type == "creep" || selObj.Type == "powerCreep" {
 			followToggle = s.followButton(selObj.ID)
 		}
-		var creepMem string
-		if s.session.localRunner != nil && (selObj.Type == "creep" || selObj.Type == "powerCreep") {
-			creepMem = s.session.localRunner.CreepMemoryJSON(selObj.User, selObj.Name)
-		}
-		rows = append(rows, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, followToggle, th))
+		rows = append(rows, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, followToggle, th))
 	} else {
 		rows = append(rows, widgets.Empty(th, "Empty tile."))
 	}
