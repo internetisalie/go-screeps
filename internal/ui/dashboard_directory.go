@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"go-screeps/internal/engine"
-
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
@@ -15,7 +13,6 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/field"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
@@ -84,32 +81,4 @@ func (s *viewerState) toggleBookmark(name string) {
 		}
 		s.syncViewerState()
 	})
-}
-
-func (s *viewerState) sectorLegend(th *theme.Theme, sector sectorMinimap) core.Widget {
-	palette := styleOf(th).Map
-	var labels []core.Widget
-	for _, item := range []struct {
-		name  string
-		color geom.Color
-	}{{"Selected", palette.CenterTick}, {"Owned", palette.HomeBuilding}, {"Rival", palette.RivalBuilding}, {"Neutral", palette.NeutralBuilding}, {"Source", palette.Source}} {
-		labels = append(labels, basic.Text{Content: "■  " + item.name, Style: th.Text.Caption.WithColor(item.color)})
-	}
-	labels = append(labels, basic.Text{Content: "★  Bookmarked", Style: th.Text.Caption})
-	tiles := []core.Widget{sector}
-	cw, ch := sector.width/5, sector.height/5
-	for row := range 5 {
-		for col := range 5 {
-			name, ok := engine.AdjacentRoomName(sector.sector.center, col-2, row-2)
-			if !ok {
-				continue
-			}
-			label := name
-			if slices.Contains(s.bookmarks, name) {
-				label = "★" + label
-			}
-			tiles = append(tiles, basic.Positioned{Left: float32(col) * cw, Top: float32(row) * ch, Width: cw, Height: ch, Child: interact.Pressable{Label: "Open " + name, OnPress: func() { s.openWorldRoom(name) }, Child: basic.Center{Child: basic.Container{Color: styleOf(th).Surface.Panel, Radius: 3, Padding: geom.Symmetric(2, 1), Child: basic.Text{Content: label, Style: th.Text.Caption.WithMaxLines(1)}}}}})
-		}
-	}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.SizedBox{Width: sector.width, Height: sector.height, Child: basic.Stack{Children: tiles}}, basic.Expanded{Child: dashboardColumn(labels...)}}}
 }

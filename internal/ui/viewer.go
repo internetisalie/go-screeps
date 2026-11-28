@@ -48,6 +48,7 @@ type viewerState struct {
 	core.StateBase
 	page           viewerPage
 	selectedColony string
+	sectorFocus    string
 	bookmarks      []string
 	directoryInput field.InputController
 	cardScroll     basic.ScrollController
@@ -163,6 +164,7 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState) {
 	s.bookmarks = nil
 	s.selectedColony, s.previewID = "", 0
+	s.sectorFocus = ""
 	s.blueprintRoom = ""
 	s.painter.Blueprints = nil
 	if vs != nil {

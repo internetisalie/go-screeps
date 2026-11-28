@@ -78,7 +78,6 @@ func ownedRoomCards(w *engine.World) []dashboardRoom {
 func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 	runner := s.session.localRunner
 	rooms := ownedRoomCards(runner.World())
-	bots := runner.BotSummaries()
 	active := s.selectedColony
 	if len(rooms) == 0 {
 		active = ""
@@ -102,17 +101,16 @@ func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 	if len(cards) == 0 {
 		cards = append(cards, basic.Text{Content: "No owned colonies."})
 	}
-	sector := sectorMinimap{width: 266, height: 216, repaint: &s.signal, onSelect: s.openWorldRoom}
-	sector.sector.world = runner.World()
-	sector.sector.center = active
-	if len(rooms) == 0 {
-		sector.sector.center = s.snap.Room
+	centerName := active
+	if centerName == "" {
+		centerName = s.snap.Room
 	}
-	if len(bots) > 0 {
-		sector.sector.primaryOwner = bots[0].Username
+	if s.sectorFocus != "" {
+		centerName = s.sectorFocus
 	}
-	center := dashboardPanel(th, "Colony Dashboard", basic.Expanded{Child: basic.Scroll{Controller: &s.cardScroll, Child: dashboardColumn(cards...)}}, basic.Text{Content: "5×5 Sector Minimap   ·   " + sector.sector.center, Style: th.Text.Body.WithWeight(600)}, s.sectorLegend(th, sector))
-	return basic.Container{Color: styleOf(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{basic.SizedBox{Width: 220, Child: s.roomDirectory(th, rooms)}, basic.Expanded{Child: center}, basic.SizedBox{Width: 360, Child: s.dashboardEvents(th)}}}}
+	cardsPanel := dashboardPanel(th, "Colony Dashboard", basic.Expanded{Child: basic.Scroll{Controller: &s.cardScroll, Child: dashboardColumn(cards...)}})
+	center := dashboardColumn(basic.Expanded{Child: cardsPanel}, dashboardPanel(th, "5×5 Sector Minimap   ·   "+centerName, s.dashboardSector(th, centerName, rooms)))
+	return basic.Container{Color: styleOf(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)}}}}
 }
 
 func (s *viewerState) dashboardCard(th *theme.Theme, r dashboardRoom, kind string, expanded bool, index int) core.Widget {
@@ -129,12 +127,12 @@ func (s *viewerState) dashboardCard(th *theme.Theme, r dashboardRoom, kind strin
 	if expanded {
 		size = 80
 		color = sty.Surface.Focus
-		details = append(details, compact.gauge("Energy", fmt.Sprintf("%d / %d", r.energy, r.capacity), r.energy, r.capacity, sty.Gauge.Energy, th))
+		details = append(details, stacked.gauge("Energy", fmt.Sprintf("%d / %d   ·   %d%%", r.energy, r.capacity, 100*r.energy/max(1, r.capacity)), r.energy, r.capacity, sty.Status.Success, th))
 		strategy := s.session.localRunner.RoomStrategy(r.owner, r.name, r.names)
 		status := dashboardColumn(basic.Text{Content: fmt.Sprintf("Creeps   %d   ·   Hostiles   %d", r.creeps, r.hostiles), Style: th.Text.Caption}, basic.Text{Content: "Next spawn   " + dashboardValue(strategy.NextSpawn), Style: th.Text.Caption}, basic.Text{Content: "Target   " + dashboardValue(strategy.RemoteRoom), Style: th.Text.Caption}, sbPill("Open in World", false, func() { s.openWorldRoom(r.name) }, th))
 		details = append(details, basic.Text{Content: fmt.Sprintf("Spawn HP   %d / %d", r.spawnHP, r.spawnMax), Style: th.Text.Caption}, basic.Row{Cross: layout.CrossStart, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 2, Child: dashboardRoles(th, strategy)}, basic.Expanded{Child: status}}})
 	} else {
-		details = append(details, basic.Text{Content: fmt.Sprintf("Energy   %d / %d     ·     Creeps %d     ·     Hostiles %d", r.energy, r.capacity, r.creeps, r.hostiles), Style: th.Text.Caption})
+		details = append(details, basic.Row{Cross: layout.CrossCenter, Spacing: 12, Children: []core.Widget{basic.Expanded{Child: stacked.gauge("Energy", fmt.Sprintf("%d / %d", r.energy, r.capacity), r.energy, r.capacity, sty.Status.Success, th)}, basic.Text{Content: fmt.Sprintf("Creeps %d", r.creeps), Style: th.Text.Caption}, basic.Text{Content: fmt.Sprintf("Hostiles %d", r.hostiles), Style: th.Text.Caption}}})
 	}
 	const compactHeight = 66
 	var height float32
@@ -142,7 +140,7 @@ func (s *viewerState) dashboardCard(th *theme.Theme, r dashboardRoom, kind strin
 		height = compactHeight
 	}
 	return interact.Pressable{Label: r.name, OnPress: func() {
-		s.SetState(func() { s.selectedColony = r.name })
+		s.SetState(func() { s.selectedColony = r.name; s.sectorFocus = "" })
 		if !expanded {
 			s.cardScroll.JumpTo(float64(index * (compactHeight + 6)))
 		}
