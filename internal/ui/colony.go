@@ -153,7 +153,7 @@ func (c colonyCard) header() core.Widget {
 	for _, count := range bs.RoleCounts {
 		total += count
 	}
-	detail := basic.Text{Content: fmt.Sprintf("%s • %d creeps", bs.HomeRoom, total), Style: c.th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)}
+	detail := basic.Text{Content: fmt.Sprintf("%s • %d creeps total", bs.HomeRoom, total), Style: c.th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)}
 	identity := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space2, Children: []core.Widget{title, detail}}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: []core.Widget{emblem, basic.Expanded{Child: identity}}}
 }

@@ -302,9 +302,12 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	var sections []core.Widget
 
-	// 1. Colonies section
+	heading := "Room overview"
+	if s.session.localRunner != nil {
+		heading = "Bots · highest-RCL colony"
+	}
 	sections = append(sections, basic.Text{
-		Content: "Colonies",
+		Content: heading,
 		Style:   th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary),
 	})
 	if s.session.localRunner != nil {
