@@ -1,0 +1,112 @@
+package lua
+
+import (
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"go-screeps/internal/engine"
+)
+
+// The ring keeps the newest ringSize entries, oldest first.
+func TestMetricsRingKeepsNewest(t *testing.T) {
+	var r ring[int]
+	for i := range ringSize + 7 {
+		r.push(i)
+	}
+	got := r.last(3)
+	if len(got) != 3 || got[0] != ringSize+4 || got[2] != ringSize+6 {
+		t.Fatalf("last(3) = %v", got)
+	}
+	all := r.last(2 * ringSize)
+	if len(all) != ringSize || all[0] != 7 || all[len(all)-1] != ringSize+6 {
+		t.Fatalf("last(all) = [%d .. %d] len %d", all[0], all[len(all)-1], len(all))
+	}
+}
+
+// Each stepped tick records its phases and one turn per bot, with the CPU
+// and bucket the engine metered for that turn.
+func TestRunnerRecordsTickAndTurnMetrics(t *testing.T) {
+	w := engine.NewWorld()
+	w.GenerateRoom("W3N3", 3)
+	runner := NewLocalRunner(w, "W3N3")
+	defer runner.Close()
+	if err := runner.AddEmbeddedBot("Meter", "W3N3", cpuTestFS(`
+local n = 0
+return function(game, memory)
+    n = n + 1
+    if n == 2 then while true do end end
+end
+`), "bot"); err != nil {
+		t.Fatal(err)
+	}
+	vm := runner.Bots()[0]
+	vm.CPU.Limit, vm.Bucket = 5, 0
+
+	for range 3 {
+		runner.StepTick()
+	}
+	m := runner.Metrics(MetricsCapacity)
+	if len(m.Ticks) != 3 || len(m.Bots) != 1 || len(m.Bots[0].Turns) != 3 {
+		t.Fatalf("metrics = %d ticks, %+v", len(m.Ticks), m.Bots)
+	}
+	for i, tk := range m.Ticks {
+		if tk.Tick != m.Bots[0].Turns[i].Tick || tk.End.Before(tk.Start) || tk.Bots <= 0 {
+			t.Fatalf("tick %d = %+v, turn %+v", i, tk, m.Bots[0].Turns[i])
+		}
+	}
+	turns := m.Bots[0].Turns
+	if turns[0].Interrupted || !turns[1].Interrupted || !turns[1].Failed || turns[2].Interrupted {
+		t.Fatalf("turns = %+v; want only the second interrupted", turns)
+	}
+	// Turn 1 banks limit minus its cost, so turn 2 may run past the limit.
+	if want := 5 + turns[0].Bucket; turns[1].TickLimit != want || turns[1].CPU != want || turns[1].Limit != 5 || turns[1].Bucket != 0 {
+		t.Fatalf("interrupted turn = %+v; want the whole tickLimit %v charged and an empty bucket", turns[1], want)
+	}
+	if s := SummarizeTurns(turns); s.Interrupted != 1 || s.Peak != turns[1].CPU || s.Turns != 3 || s.BucketMin != 0 {
+		t.Fatalf("summary = %+v", s)
+	}
+}
+
+// A bot whose turn never reached the meter (here, a closed VM) adds no turn.
+func TestMetricsSkipUnmeteredTurns(t *testing.T) {
+	w := engine.NewWorld()
+	w.GenerateRoom("W3N3", 3)
+	runner := NewLocalRunner(w, "W3N3")
+	defer runner.Close()
+	if err := runner.AddEmbeddedBot("Meter", "W3N3", cpuTestFS(`return function() end`), "bot"); err != nil {
+		t.Fatal(err)
+	}
+	runner.StepTick()
+	runner.Bots()[0].Close()
+	runner.StepTick()
+	m := runner.Metrics(MetricsCapacity)
+	if len(m.Ticks) != 2 || len(m.Bots[0].Turns) != 1 {
+		t.Fatalf("ticks %d, turns %d; want 2 ticks and 1 turn", len(m.Ticks), len(m.Bots[0].Turns))
+	}
+}
+
+func TestSummarizeTicks(t *testing.T) {
+	t0 := time.Unix(1000, 0)
+	ms := time.Millisecond
+	// Three ticks ending 4 ms apart, each busy 3 ms: 1 ms between ticks.
+	var ticks []TickSample
+	for i := range 3 {
+		end := t0.Add(time.Duration(i) * 4 * ms)
+		ticks = append(ticks, TickSample{Tick: int64(i), Start: end.Add(-3 * ms), End: end, Bots: 2 * ms, World: ms})
+	}
+	s := SummarizeTicks(ticks)
+	if s.Ticks != 2 || s.Wall != 4*ms || s.Between != ms || s.Bots != 2*ms || s.World != ms || s.TPS != 250 {
+		t.Fatalf("summary = %+v", s)
+	}
+	if got := TicksPerSecond(ticks, t0.Add(8*ms)); got != 250 {
+		t.Fatalf("TicksPerSecond = %v, want 250", got)
+	}
+	if got := TicksPerSecond(ticks, t0.Add(3*time.Second)); got != 0 {
+		t.Fatalf("TicksPerSecond after a stall = %v, want 0", got)
+	}
+}
+
+func cpuTestFS(src string) fstest.MapFS {
+	return fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}
+}

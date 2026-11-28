@@ -33,6 +33,7 @@ type LocalRunner struct {
 
 	stepMu  sync.Mutex
 	timings atomic.Pointer[tickWindow]
+	metrics runnerMetrics
 	bots    []*BotVM
 
 	stateMu     sync.RWMutex
@@ -230,25 +231,40 @@ func (r *LocalRunner) StepTick() {
 	r.step(false)
 }
 
+// step runs one tick, timing each phase for the profiler (Metrics) and, when
+// enabled, the -tick-timings log.
 func (r *LocalRunner) step(background bool) bool {
-	window := r.timings.Load()
-	var start time.Time
-	if window != nil {
-		start = time.Now()
-	}
+	start := time.Now()
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
 	if background && r.Paused() {
 		return false
 	}
+	locked := time.Now()
+	r.world.RLock()
+	tick := r.world.GameTime
+	r.world.RUnlock()
+	window := r.timings.Load()
+	var samples []botSample
 	if window != nil {
-		r.stepTimed(window, start)
-		return true
+		for len(window.perBot) < len(r.bots) {
+			window.perBot = append(window.perBot, botSample{})
+		}
+		samples = window.perBot
 	}
-	r.runBotsLocked(nil)
+	r.runBotsLocked(samples)
+	botsDone := time.Now()
 	r.world.Step()
+	worldDone := time.Now()
 	r.refreshSummariesLocked()
-	r.autosaveLocked()
+	summariesDone := time.Now()
+	saved := r.autosaveLocked()
+	end := time.Now()
+	sample := TickSample{Tick: tick, Start: start, End: end, Lock: locked.Sub(start), Bots: botsDone.Sub(locked), World: worldDone.Sub(botsDone), Summaries: summariesDone.Sub(worldDone), Autosave: end.Sub(summariesDone)}
+	r.metrics.record(sample, r.bots)
+	if window != nil {
+		window.add(sample, saved)
+	}
 	return true
 }
 

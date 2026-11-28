@@ -61,6 +61,7 @@ func (c CPUConfig) normalized() CPUConfig {
 
 // CPUTurn records the metered cost of the bot's last turn.
 type CPUTurn struct {
+	Seq         uint64  // counts the bot's metered turns, from 1
 	Used        float64 // CPU charged to the turn, including Game preparation
 	TickLimit   float64 // hard budget the turn ran under
 	Bucket      float64 // bucket after the turn
@@ -114,7 +115,7 @@ func (vm *BotVM) usedCPU() float64 {
 const (
 	chargeTurn       = 5_000 // Game table, cpu/map helpers
 	chargeEntityWrap = 100   // first lookup of a game object in a turn; ~45 measured warm
-	chargeRoomWrap   = 400 // first lookup of a room in a turn; ~330 measured
+	chargeRoomWrap   = 400   // first lookup of a room in a turn; ~330 measured
 	chargeFindCall   = 500
 	chargeFindID     = 10
 	chargeMoveCall   = 800 // moveTo or PathFinder.search, before node expansions

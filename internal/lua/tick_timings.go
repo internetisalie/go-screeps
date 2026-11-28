@@ -44,16 +44,16 @@ func (s *botSample) run(vm *BotVM, world *engine.World) {
 		s.name = vm.Username
 		s.labels = pprof.Labels("bot", s.name)
 	}
-	before := vm.tickStart
+	before := vm.Turn().Seq
 	start := time.Now()
 	pprof.Do(context.Background(), s.labels, func(context.Context) { _ = vm.RunTick(world) })
 	s.finished = time.Now()
 	s.total += s.finished.Sub(start)
 	s.runs++
-	if vm.tickStart == before {
+	turn := vm.Turn()
+	if turn.Seq == before {
 		return // closed or failed to reload: no turn was metered
 	}
-	turn := vm.Turn()
 	if s.metered == 0 || turn.Bucket < s.bucketMin {
 		s.bucketMin = turn.Bucket
 	}
@@ -89,38 +89,26 @@ func (w *tickWindow) recordLastBot() {
 	w.perBot[last].last++
 }
 
-func (r *LocalRunner) stepTimed(w *tickWindow, start time.Time) {
-	locked := time.Now()
-	for len(w.perBot) < len(r.bots) {
-		w.perBot = append(w.perBot, botSample{})
-	}
-	r.runBotsLocked(w.perBot)
-	botsDone := time.Now()
-	r.world.Step()
-	worldDone := time.Now()
-	r.refreshSummariesLocked()
-	summariesDone := time.Now()
-	saved := r.autosaveLocked()
-	end := time.Now()
+// add counts one tick toward the window and logs it when the window is full.
+func (w *tickWindow) add(t TickSample, saved bool) {
 	if w.start.IsZero() {
-		w.start = start
+		w.start = t.Start
 	}
 	w.count++
 	w.recordLastBot()
-	w.lock += locked.Sub(start)
-	w.bots += botsDone.Sub(locked)
-	w.world += worldDone.Sub(botsDone)
-	w.summaries += summariesDone.Sub(worldDone)
-	save := end.Sub(summariesDone)
-	w.saveChecks += save
+	w.lock += t.Lock
+	w.bots += t.Bots
+	w.world += t.World
+	w.summaries += t.Summaries
+	w.saveChecks += t.Autosave
 	if saved {
 		w.saves++
-		w.saveTotal += save
-		w.slowestSave = max(w.slowestSave, save)
+		w.saveTotal += t.Autosave
+		w.slowestSave = max(w.slowestSave, t.Autosave)
 	}
 	if w.count == w.size {
-		w.report(end)
-		*w = tickWindow{size: w.size, start: end}
+		w.report(t.End)
+		*w = tickWindow{size: w.size, start: t.End}
 	}
 }
 

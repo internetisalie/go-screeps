@@ -64,6 +64,7 @@ type BotVM struct {
 	loadLimit  time.Duration // overrides loadTimeLimit in tests
 	turnWall   time.Duration // overrides a turn's wall backstop in tests
 	turnLimit  float64
+	turnSeq    uint64
 	mem        memSnapshot
 
 	// Built-in screeps module table and bot tick entrypoint.
@@ -374,7 +375,8 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	})
 	elapsed := time.Since(vm.tickStart)
 
-	turn := CPUTurn{TickLimit: limit}
+	vm.turnSeq++
+	turn := CPUTurn{Seq: vm.turnSeq, TickLimit: limit}
 	if ctx != nil {
 		turn.Used = unitsCPU(ctx.UsedResources().Cpu)
 	}
