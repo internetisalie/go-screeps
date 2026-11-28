@@ -7,7 +7,6 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -16,6 +15,7 @@ import (
 	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
@@ -34,14 +34,14 @@ func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 		rows = append(rows, s.dashboardEventRow(th, ev))
 	}
 	if len(rows) == 0 {
-		rows = append(rows, basic.Text{Content: "No matching events.", Style: th.Text.Caption})
+		rows = append(rows, widgets.Empty(th, "No matching events."))
 	}
 	s.previewID = preview.ID
 	title := "Colony Event Feed"
 	if s.selectedColony != "" {
 		title += " · " + s.selectedColony
 	}
-	return dashboardPanel(th, icons.Glyph("pulse"), title, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}}, s.eventPreview(th, preview))
+	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
 }
 
 func (s *viewerState) selectDashboardEvent(ev engine.WorldEvent) {
@@ -50,21 +50,16 @@ func (s *viewerState) selectDashboardEvent(ev engine.WorldEvent) {
 
 func (s *viewerState) dashboardEventRow(th *theme.Theme, ev engine.WorldEvent) core.Widget {
 	sty := styleOf(th)
-	border, fill := sty.Surface.Border, sty.Surface.Card
-	if ev.ID == s.previewID {
-		border = sty.Surface.Focus
-		fill = theme.Over(fill, border, .15)
-	}
 	preview := interact.Pressable{Label: fmt.Sprintf("Preview %s in %s at tick %d", ev.Message, ev.Room, ev.Tick), OnPress: func() { s.selectDashboardEvent(ev) }, Child: basic.Container{Padding: geom.Symmetric(7, 5), Child: basic.Row{Cross: layout.CrossCenter, Spacing: 7, Children: []core.Widget{
-		basic.Text{Content: fmt.Sprintf("t%d", ev.Tick), Style: th.Text.Caption.WithColor(sty.Text.Secondary)}, sbPill(ev.Room, false, nil, th), eventKindIcon(th, ev.Kind, 14), basic.Expanded{Child: basic.Text{Content: ev.Message, Style: th.Text.Caption.WithMaxLines(1)}},
+		widgets.Muted(th, fmt.Sprintf("t%d", ev.Tick)), widgets.RoomTag(th, ev.Room), eventKindIcon(th, ev.Kind, 14), basic.Expanded{Child: basic.Text{Content: ev.Message, Style: th.Text.Caption.WithMaxLines(1)}},
 	}}}}
 	jump := interact.Pressable{Label: "Jump to " + ev.Room + " in World", OnPress: func() { s.openWorldRoom(ev.Room) }, Child: basic.Container{Padding: geom.Symmetric(7, 5), Child: basic.Text{Content: "Jump →", Style: th.Text.Caption.WithColor(sty.Status.Accent)}}}
-	return basic.Container{Color: fill, Radius: 4, Border: paint.Stroke{Color: border, Width: 1}, Child: basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: preview}, jump}}}
+	return widgets.Card(th, ev.ID == s.previewID, geom.Insets{}, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: preview}, jump}})
 }
 
 func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.Widget {
 	if ev.ID == 0 {
-		return dashboardPanel(th, icons.Glyph("pulse"), "Event Detail", basic.Text{Content: "Select an event to preview it.", Style: th.Text.Caption})
+		return widgets.Panel(th, icons.Glyph("pulse"), "Event Detail", nil, widgets.Empty(th, "Select an event to preview it."))
 	}
 	var center func()
 	tile := "No tile recorded"
@@ -107,8 +102,8 @@ func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget)
 	header := basic.Row{Spacing: 6, Cross: layout.CrossCenter, Children: []core.Widget{eventKindIcon(th, ev.Kind, 18), basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Body.WithWeight(600)}}, sbPill(fmt.Sprintf("t%d", ev.Tick), false, nil, th)}}
 	var fields []core.Widget
 	for _, f := range []struct{ label, value string }{{"Room", ev.Room}, {"Type", ev.Kind}, {"Actor", ev.Actor}} {
-		fields = append(fields, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 3, Children: []core.Widget{basic.Text{Content: f.label, Style: th.Text.Caption.WithColor(sty.Text.Secondary)}, sbPill(dashboardValue(strings.TrimSpace(f.value)), false, nil, th)}})
+		fields = append(fields, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 3, Children: []core.Widget{widgets.Muted(th, f.label), sbPill(dashboardValue(strings.TrimSpace(f.value)), false, nil, th)}})
 	}
-	detail := dashboardColumn(header, basic.Wrap{Spacing: 7, RunSpacing: 3, Children: fields}, basic.Container{Color: sty.Surface.Border, Height: 1}, basic.Text{Content: ev.Message, Style: th.Text.Body}, actions)
-	return basic.Container{Color: sty.Surface.Card, Radius: 6, Padding: geom.All(8), Child: basic.Row{Cross: layout.CrossStart, Spacing: 9, Children: []core.Widget{basic.SizedBox{Width: 96, Height: 96, Child: image}, basic.Expanded{Child: detail}}}}
+	detail := widgets.Column(header, basic.Wrap{Spacing: 7, RunSpacing: 3, Children: fields}, basic.Container{Color: sty.Surface.Border, Height: 1}, basic.Text{Content: ev.Message, Style: th.Text.Body}, actions)
+	return widgets.Box(th, sty.Surface.Card, sty.Surface.Border, basic.Row{Cross: layout.CrossStart, Spacing: 9, Children: []core.Widget{basic.SizedBox{Width: 96, Height: 96, Child: image}, basic.Expanded{Child: detail}}})
 }

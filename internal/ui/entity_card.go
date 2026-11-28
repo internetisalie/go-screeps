@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"go-screeps/internal/screeps"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -69,7 +70,6 @@ func inspectorSection(child core.Widget) core.Widget {
 }
 
 func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widget {
-	sty := styleOf(th)
 	palette := theme.ExtensionOr(th, defaultBodyPalette)
 	metrics := theme.ExtensionOr(th, defaultBodyChipMetrics)
 	var cells []core.Widget
@@ -103,17 +103,11 @@ func bodyPartsGraph(parts []bodyPartDetail, ttl int, th *theme.Theme) core.Widge
 
 	headerRow := []core.Widget{
 		basic.Expanded{
-			Child: basic.Text{
-				Content: fmt.Sprintf("Body (%d parts)", len(cells)),
-				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-			},
+			Child: widgets.Muted(th, fmt.Sprintf("Body (%d parts)", len(cells))),
 		},
 	}
 	if ttl >= 0 {
-		headerRow = append(headerRow, basic.Text{
-			Content: fmt.Sprintf("TTL %d", ttl),
-			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-		})
+		headerRow = append(headerRow, widgets.Muted(th, fmt.Sprintf("TTL %d", ttl)))
 	}
 
 	return basic.Column{

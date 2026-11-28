@@ -9,6 +9,7 @@ import (
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -76,16 +77,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	}
 
 	children := []core.Widget{
-		basic.Container{
-			Color:   sty.Surface.RoomBadge,
-			Padding: geom.Symmetric(8, 3),
-			Radius:  5,
-			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Focus},
-			Child: basic.Text{
-				Content: s.snap.Room,
-				Style:   th.Text.Caption.WithColor(sty.Status.Accent),
-			},
-		},
+		widgets.RoomTag(th, s.snap.Room),
 		basic.Text{
 			Content: fmt.Sprintf("Tick %d", s.snap.GameTime),
 			Style:   th.Text.Caption.WithColor(sty.Text.Primary),
@@ -130,11 +122,8 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		children = append(children,
 			basic.Text{Content: fmt.Sprintf("GCL %d", emp.GCLLevel), Style: th.Text.Caption.WithColor(sty.Text.Primary)},
 			gclBar,
-			basic.Text{Content: fmt.Sprintf("%d%%", pct), Style: th.Text.Caption.WithColor(sty.Text.Secondary)},
-			basic.Text{
-				Content: fmt.Sprintf("•  Colonies %d   Rooms %d   Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps),
-				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-			},
+			widgets.Muted(th, fmt.Sprintf("%d%%", pct)),
+			widgets.Muted(th, fmt.Sprintf("•  Colonies %d   Rooms %d   Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps)),
 		)
 	}
 
@@ -271,7 +260,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
-		basic.Text{Content: "Layers:", Style: th.Text.Caption.WithColor(sty.Text.Secondary)},
+		widgets.Muted(th, "Layers:"),
 		sbPill("Visuals", s.painter.ShowVisuals, func() {
 			s.SetState(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals; s.refreshBlueprints(true) })
 			s.signal.Notify()
@@ -329,16 +318,7 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 			sections = append(sections, colonyCard{summary: bs, primary: idx == 0, active: bs.HomeRoom != "" && bs.HomeRoom == s.snap.Room, onRoom: s.switchRoom, th: th})
 		}
 	} else {
-		sections = append(sections, basic.Container{
-			Color:   sty.Surface.Card,
-			Padding: geom.All(8),
-			Radius:  6,
-			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-			Child: basic.Text{
-				Content: fmt.Sprintf("Remote Room %s (%d objs)", s.snap.Room, len(s.snap.Objects)),
-				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-			},
-		})
+		sections = append(sections, widgets.Box(th, sty.Surface.Card, sty.Surface.Border, widgets.Muted(th, fmt.Sprintf("Remote Room %s (%d objs)", s.snap.Room, len(s.snap.Objects)))))
 	}
 
 	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
@@ -434,15 +414,9 @@ func (s *viewerState) buildHintBar(th *theme.Theme) core.Widget {
 			Cross:   layout.CrossCenter,
 			Spacing: theme.Space12,
 			Children: []core.Widget{
-				basic.Text{
-					Content: "Drag: Pan   •   Wheel: Zoom   •   Right-Drag: Orbit   •   Click: Inspect   •   Zen: H",
-					Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-				},
+				widgets.Muted(th, "Drag: Pan   •   Wheel: Zoom   •   Right-Drag: Orbit   •   Click: Inspect   •   Zen: H"),
 				basic.Expanded{Child: basic.SizedBox{}},
-				basic.Text{
-					Content: strings.TrimSpace(s.snap.Status),
-					Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-				},
+				widgets.Muted(th, strings.TrimSpace(s.snap.Status)),
 			},
 		},
 	}

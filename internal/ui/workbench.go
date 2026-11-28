@@ -18,6 +18,7 @@ import (
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 // The Bot Dev Workbench (SB-4): the Profiler, Logs and Console pages, which
@@ -53,22 +54,22 @@ func (s *viewerState) workbench(th *theme.Theme, page viewerPage) core.Widget {
 		cards = append(cards, s.workbenchBotCard(th, b, i == selected))
 	}
 	if len(cards) == 0 {
-		cards = append(cards, basic.Text{Content: "No bots are loaded.", Style: th.Text.Caption.WithColor(sty.Text.Secondary)})
+		cards = append(cards, widgets.Empty(th, "No bots are loaded."))
 	}
-	left := basic.SizedBox{Width: 240, Child: dashboardPanel(th, icons.Glyph("bots"), "Bots", cards...)}
+	left := basic.SizedBox{Width: 240, Child: widgets.Panel(th, icons.Glyph("bots"), "Bots", nil, cards...)}
 
 	var main core.Widget
-	noBot := basic.Text{Content: "No bot is loaded.", Style: th.Text.Caption.WithColor(sty.Text.Secondary)}
+	noBot := widgets.Empty(th, "No bot is loaded.")
 	switch {
 	case page == logsPage && selected < len(m.Bots):
 		main = s.workbenchLogs(th, m.Bots[selected].Username)
 	case page == logsPage:
-		main = dashboardPanel(th, icons.Glyph("logs"), "Logs", noBot)
+		main = widgets.Panel(th, icons.Glyph("logs"), "Logs", nil, noBot)
 	case page == consolePage && selected < len(m.Bots):
 		bot := m.Bots[selected].Username
 		main = s.consoleSplit(s.workbenchConsole(th, bot), s.workbenchMemory(th, bot))
 	case page == consolePage:
-		main = dashboardPanel(th, icons.Glyph("console"), "Console", noBot)
+		main = widgets.Panel(th, icons.Glyph("console"), "Console", nil, noBot)
 	default:
 		var profiler core.Widget
 		if selected < len(m.Bots) {
@@ -76,9 +77,9 @@ func (s *viewerState) workbench(th *theme.Theme, page viewerPage) core.Widget {
 			b.Turns = b.Turns[max(0, len(b.Turns)-span):] // the extra tick is only for engine intervals
 			profiler = s.workbenchProfiler(th, b, span)
 		} else {
-			profiler = dashboardPanel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler")
+			profiler = widgets.Panel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler", nil)
 		}
-		main = dashboardColumn(basic.Expanded{Flex: 3, Child: profiler}, basic.Expanded{Flex: 2, Child: s.workbenchEngine(th, m.Ticks, span)})
+		main = widgets.Column(basic.Expanded{Flex: 3, Child: profiler}, basic.Expanded{Flex: 2, Child: s.workbenchEngine(th, m.Ticks, span)})
 	}
 	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: main}}}}
 }
@@ -121,10 +122,6 @@ func (s *viewerState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, select
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
 	dot, status := botHealth(sty, st)
-	border := sty.Surface.Border
-	if selected {
-		border = sty.Surface.Focus
-	}
 	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
 	name := basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
 		basic.Text{Content: "●", Style: th.Text.Caption.WithColor(dot)},
@@ -137,7 +134,7 @@ func (s *viewerState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, select
 		basic.Text{Content: "Bucket " + groupDigits(st.Bucket), Style: caption},
 	}}
 	return interact.Pressable{Label: b.Username, OnPress: func() { s.SetState(func() { s.workbenchBot = b.Username }) },
-		Child: basic.Container{Color: sty.Surface.Card, Padding: geom.All(8), Radius: 6, Border: paint.Stroke{Color: border, Width: 1}, Child: body}}
+		Child: widgets.Card(th, selected, geom.All(8), body)}
 }
 
 func (s *viewerState) workbenchSpanPicker(th *theme.Theme, span int) core.Widget {
@@ -152,21 +149,11 @@ func (s *viewerState) workbenchSpanPicker(th *theme.Theme, span int) core.Widget
 	return sbRadioGroup(th, items...)
 }
 
-func workbenchPanel(th *theme.Theme, icon *paint.Path, title string, trailing core.Widget, body core.Widget) core.Widget {
-	sty := styleOf(th)
-	heading := []core.Widget{basic.Icon{Path: icon, Size: 16, Color: sty.Text.Secondary}, basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Title}}}
-	if trailing != nil {
-		heading = append(heading, trailing)
-	}
-	return basic.Container{Color: sty.Surface.Panel, Radius: 6, Border: paint.Stroke{Color: sty.Surface.Border, Width: 1}, Padding: geom.All(9),
-		Child: dashboardColumn(basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: heading}, basic.Expanded{Child: body})}
-}
-
 // statBlock is a large figure with its label above and a note below.
 func statBlock(th *theme.Theme, label, value, note string, ink geom.Color) core.Widget {
 	sty := styleOf(th)
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: []core.Widget{
-		basic.Text{Content: label, Style: th.Text.Caption.WithColor(sty.Text.Secondary)},
+		widgets.Muted(th, label),
 		basic.Text{Content: value, Style: th.Text.Title.WithSize(26).WithWeight(700).WithColor(ink)},
 		basic.Text{Content: note, Style: th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)},
 	}}
@@ -178,7 +165,7 @@ func statRows(th *theme.Theme, rows ...[2]string) core.Widget {
 	children := make([]core.Widget, 0, len(rows))
 	for _, r := range rows {
 		children = append(children, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
-			basic.SizedBox{Width: 86, Child: basic.Text{Content: r[0], Style: th.Text.Caption.WithColor(sty.Text.Secondary)}},
+			basic.SizedBox{Width: 86, Child: widgets.Muted(th, r[0])},
 			basic.Text{Content: r[1], Style: th.Text.Caption.WithColor(sty.Text.Primary)},
 		}})
 	}
@@ -214,14 +201,14 @@ func (s *viewerState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics, span 
 		statBlock(th, "Bucket", groupDigits(st.Bucket), "lowest "+groupDigits(st.BucketMin)+" of "+groupDigits(st.BucketMax), sty.Chart.Bucket),
 	}}}
 	cpuTop := float32(max(st.Peak, st.Limit) * 1.15)
-	charts := dashboardColumn(
+	charts := widgets.Column(
 		chartTitle(th, "CPU", fmt.Sprintf("limit %s · peak %.2f", trimFloat(st.Limit), st.Peak)),
 		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: cpu, top: cpuTop, ref: float32(st.Limit), marks: cut, style: sty, line: sty.Chart.CPU}}},
 		chartTitle(th, "Bucket", "0 – "+groupDigits(st.BucketMax)),
 		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: bucket, top: float32(max(st.BucketMax, 1)), style: sty, line: sty.Chart.Bucket}}},
 	)
 	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: charts}}}
-	return workbenchPanel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler ("+b.Username+")", s.workbenchSpanPicker(th, span), body)
+	return widgets.Panel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler ("+b.Username+")", s.workbenchSpanPicker(th, span), basic.Expanded{Child: body})
 }
 
 func (s *viewerState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, span int) core.Widget {
@@ -252,7 +239,7 @@ func (s *viewerState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, s
 		bar.colors = append(bar.colors, p.ink)
 		legend = append(legend, basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
 			basic.Text{Content: "■", Style: th.Text.Caption.WithColor(p.ink)},
-			basic.SizedBox{Width: 110, Child: basic.Text{Content: p.name, Style: th.Text.Caption.WithColor(sty.Text.Secondary)}},
+			basic.SizedBox{Width: 110, Child: widgets.Muted(th, p.name)},
 			basic.Text{Content: fmt.Sprintf("%s  (%s)", formatMs(p.d), percent(float64(p.d), float64(st.Wall))), Style: th.Text.Caption},
 		}})
 	}
@@ -272,7 +259,7 @@ func (s *viewerState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, s
 		statBlock(th, "Measured", fmt.Sprintf("%.0f t/s", st.TPS), requested, sty.Status.Success),
 		statRows(th, [2]string{"wall / tick", formatMs(st.Wall)}, [2]string{"ticks", strconv.Itoa(st.Ticks)}),
 	}}}
-	right := dashboardColumn(
+	right := widgets.Column(
 		chartTitle(th, "Where a tick goes", "mean over the window"),
 		basic.SizedBox{Height: 12, Child: control.CustomPaint{Painter: bar}},
 		basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 2, Children: legend},
@@ -281,7 +268,7 @@ func (s *viewerState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, s
 	)
 	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: right}}}
 	note := basic.Text{Content: fmt.Sprintf("all bots · last %s ticks", groupDigits(float64(span))), Style: th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)}
-	return workbenchPanel(th, icons.Glyph("pulse"), "Engine Timing", note, body)
+	return widgets.Panel(th, icons.Glyph("pulse"), "Engine Timing", note, basic.Expanded{Child: body})
 }
 
 // sparkline draws one value per tick as a filled area, oldest at the left.

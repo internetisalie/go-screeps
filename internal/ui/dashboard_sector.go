@@ -12,6 +12,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/ui/widgets"
 )
 
 type sectorMark struct {
@@ -72,7 +73,7 @@ func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []da
 		}
 		lines = append(lines, basic.Row{Spacing: gap, Children: cells})
 	}
-	box := basic.Container{Radius: 4, Color: sty.Surface.Background, Border: paint.Stroke{Color: sty.Surface.Border, Width: 1}, Padding: geom.All(8), Child: dashboardColumn(append([]core.Widget{basic.Text{Content: "Legend", Style: th.Text.Body.WithWeight(600)}}, legend...)...)}
+	box := widgets.Box(th, sty.Surface.Background, sty.Surface.Border, widgets.Column(append([]core.Widget{basic.Text{Content: "Legend", Style: th.Text.Body.WithWeight(600)}}, legend...)...))
 	return basic.SizedBox{Height: side*tileHeight + (side-1)*gap, Child: basic.Row{Cross: layout.CrossStretch, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 2, Child: basic.Column{Cross: layout.CrossStretch, Spacing: gap, Children: lines}}, basic.Expanded{Child: box}}}}
 }
 

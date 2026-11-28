@@ -15,6 +15,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/widgets"
 )
 
 const summaryCardHeight = 66
@@ -72,7 +73,7 @@ func (c roomCardLayout) compact() core.Widget {
 	threat, ink := c.threat(0)
 	header := basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(c.room.level, th)}}
 	metrics := basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Child: c.summaryEnergy()}, c.text(fmt.Sprintf("Creeps  %d", c.room.creeps))}}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 3, Child: dashboardColumn(header, metrics)}, basic.Expanded{Child: dashboardColumn(basic.Text{Content: "△  " + threat, Style: th.Text.Caption.WithColor(ink)}, c.text("◎  "+dashboardValue(c.target)))}, c.text("⌄")}}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 3, Child: widgets.Column(header, metrics)}, basic.Expanded{Child: widgets.Column(basic.Text{Content: "△  " + threat, Style: th.Text.Caption.WithColor(ink)}, c.text("◎  "+dashboardValue(c.target)))}, c.text("⌄")}}
 }
 
 func (c roomCardLayout) expanded(strategy lua.BotSummary) core.Widget {
@@ -99,9 +100,9 @@ func (c roomCardLayout) expanded(strategy lua.BotSummary) core.Widget {
 	if desired > 0 {
 		count = fmt.Sprintf("%d / %d", r.creeps, desired)
 	}
-	left := dashboardColumn(c.energy(), c.text(fmt.Sprintf("⬡  Spawn    %d / %d HP", r.spawnHP, r.spawnMax)), basic.Container{Height: 1, Color: sty.Surface.Border}, basic.Row{Cross: layout.CrossStart, Spacing: 7, Children: []core.Widget{basic.Column{Cross: layout.CrossStart, Children: []core.Widget{c.text("Creeps"), c.text(count)}}, basic.Expanded{Child: dashboardRoles(th, strategy)}}})
-	status := dashboardColumn(c.status("▸  Next Spawn", dashboardValue(next), sty.Text.Primary), c.status("▤  Saving", dashboardValue(saving), sty.Text.Primary), c.status("△  Threat", threat, ink), c.status("◎  Targets", dashboardValue(target), sty.Text.Primary))
-	return dashboardColumn(basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(r.level, th)}}, basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{basic.Expanded{Flex: 5, Child: left}, basic.Container{Width: 1, Height: 120, Color: sty.Surface.Border}, basic.Expanded{Flex: 2, Child: status}}})
+	left := widgets.Column(c.energy(), c.text(fmt.Sprintf("⬡  Spawn    %d / %d HP", r.spawnHP, r.spawnMax)), basic.Container{Height: 1, Color: sty.Surface.Border}, basic.Row{Cross: layout.CrossStart, Spacing: 7, Children: []core.Widget{basic.Column{Cross: layout.CrossStart, Children: []core.Widget{c.text("Creeps"), c.text(count)}}, basic.Expanded{Child: dashboardRoles(th, strategy)}}})
+	status := widgets.Column(c.status("▸  Next Spawn", dashboardValue(next), sty.Text.Primary), c.status("▤  Saving", dashboardValue(saving), sty.Text.Primary), c.status("△  Threat", threat, ink), c.status("◎  Targets", dashboardValue(target), sty.Text.Primary))
+	return widgets.Column(basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(r.level, th)}}, basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{basic.Expanded{Flex: 5, Child: left}, basic.Container{Width: 1, Height: 120, Color: sty.Surface.Border}, basic.Expanded{Flex: 2, Child: status}}})
 }
 
 func (c roomCardLayout) status(label, value string, ink geom.Color) core.Widget {
@@ -109,14 +110,12 @@ func (c roomCardLayout) status(label, value string, ink geom.Color) core.Widget 
 }
 
 func (s *viewerState) dashboardCard(th *theme.Theme, r dashboardRoom, kind string, expanded bool, index int) core.Widget {
-	sty := styleOf(th)
 	c := roomCardLayout{room: r, kind: kind, th: th, target: r.target}
 	size, height := float32(40), float32(summaryCardHeight)
-	color := sty.Surface.Border
 	cross := layout.CrossCenter
 	var content core.Widget
 	if expanded {
-		size, height, color, cross = 80, 0, sty.Surface.Focus, layout.CrossStart
+		size, height, cross = 80, 0, layout.CrossStart
 		content = c.expanded(s.session.localRunner.RoomStrategy(r.owner, r.name, r.names))
 	} else {
 		content = c.compact()
@@ -126,10 +125,12 @@ func (s *viewerState) dashboardCard(th *theme.Theme, r dashboardRoom, kind strin
 		label := "Open " + r.name + " in World"
 		art = overlay.Tooltip{Message: label, Child: interact.Pressable{Label: label, OnPress: func() { s.openWorldRoom(r.name) }, Child: art}}
 	}
+	card := widgets.Card(th, expanded, geom.All(7), basic.Row{Cross: cross, Spacing: 8, Children: []core.Widget{art, basic.Expanded{Child: content}}})
+	card.Height = height
 	return interact.Pressable{Label: r.name, OnPress: func() {
 		s.SetState(func() { s.selectedColony = r.name; s.sectorFocus = "" })
 		if !expanded {
 			s.cardScroll.JumpTo(float64(index * (summaryCardHeight + 6)))
 		}
-	}, Child: basic.Container{Height: height, Color: sty.Surface.Card, Padding: geom.All(7), Radius: 6, Border: paint.Stroke{Color: color, Width: 1}, Child: basic.Row{Cross: cross, Spacing: 8, Children: []core.Widget{art, basic.Expanded{Child: content}}}}}
+	}, Child: card}
 }

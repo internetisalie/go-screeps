@@ -19,6 +19,7 @@ import (
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 //go:embed art/*.png
@@ -109,7 +110,7 @@ func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 		cards = append(cards, s.dashboardCard(th, r, kind, r.name == active, i))
 	}
 	if len(cards) == 0 {
-		cards = append(cards, basic.Text{Content: "No owned colonies."})
+		cards = append(cards, widgets.Empty(th, "No owned colonies."))
 	}
 	centerName := active
 	if centerName == "" {
@@ -118,8 +119,8 @@ func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 	if s.sectorFocus != "" {
 		centerName = s.sectorFocus
 	}
-	cardsPanel := dashboardPanel(th, icons.Glyph("colonies"), "Colony Dashboard", basic.Expanded{Child: basic.Scroll{Controller: &s.cardScroll, Child: dashboardColumn(cards...)}})
-	center := dashboardColumn(basic.Expanded{Child: cardsPanel}, dashboardPanel(th, icons.Glyph("sector"), "5×5 Sector Minimap   ·   "+centerName, s.dashboardSector(th, centerName, rooms)))
+	cardsPanel := widgets.Panel(th, icons.Glyph("colonies"), "Colony Dashboard", nil, basic.Expanded{Child: basic.Scroll{Controller: &s.cardScroll, Child: widgets.Column(cards...)}})
+	center := widgets.Column(basic.Expanded{Child: cardsPanel}, widgets.Panel(th, icons.Glyph("sector"), "5×5 Sector Minimap   ·   "+centerName, nil, s.dashboardSector(th, centerName, rooms)))
 	return basic.Container{Color: styleOf(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms, strategies)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)}}}}
 }
 
@@ -146,7 +147,7 @@ func dashboardRoles(th *theme.Theme, s lua.BotSummary) core.Widget {
 	for _, col := range columns {
 		cells = append(cells, basic.Expanded{Child: basic.Text{Content: strings.Join(col, "\n"), Style: th.Text.Caption.WithSize(10)}})
 	}
-	return dashboardColumn(basic.Text{Content: "Roles (actual / desired)", Style: th.Text.Caption.WithWeight(600)}, basic.Row{Cross: layout.CrossStart, Spacing: 4, Children: cells})
+	return widgets.Column(basic.Text{Content: "Roles (actual / desired)", Style: th.Text.Caption.WithWeight(600)}, basic.Row{Cross: layout.CrossStart, Spacing: 4, Children: cells})
 }
 
 func dashboardValue(text string) string {

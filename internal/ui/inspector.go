@@ -8,11 +8,10 @@ import (
 	"go-screeps/internal/iso"
 	"go-screeps/internal/screeps"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -80,18 +79,12 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
 		})
 	}
-	return basic.Container{
-		Color:   sty.Surface.Hover,
-		Padding: geom.All(theme.Space8),
-		Radius:  th.Radius.Control,
-		Border:  paint.Stroke{Width: 1, Color: sty.Surface.HoverBorder},
-		Child: basic.Column{
-			Size:     layout.MainMin,
-			Cross:    layout.CrossStart,
-			Spacing:  2,
-			Children: rows,
-		},
-	}
+	return widgets.Box(th, sty.Surface.Hover, sty.Surface.HoverBorder, basic.Column{
+		Size:     layout.MainMin,
+		Cross:    layout.CrossStart,
+		Spacing:  2,
+		Children: rows,
+	})
 }
 
 func hoverTileObjects(s *viewerState) []screeps.RoomObject {
@@ -236,10 +229,7 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 				}, th),
 			},
 		},
-		basic.Text{
-			Content: fmt.Sprintf("Terrain: %s • Move Cost: %d", terrainName, moveCost),
-			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-		},
+		widgets.Muted(th, fmt.Sprintf("Terrain: %s • Move Cost: %d", terrainName, moveCost)),
 	}
 
 	if len(tileObjs) > 0 {
@@ -268,26 +258,17 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 		}
 		rows = append(rows, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, creepMem, followToggle, th))
 	} else {
-		rows = append(rows, basic.Text{
-			Content: "Empty tile.",
-			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-		})
+		rows = append(rows, widgets.Empty(th, "Empty tile."))
 	}
 
 	return basic.SizedBox{
 		Width: 312,
-		Child: basic.Container{
-			Color:   sty.Surface.Panel,
-			Padding: geom.All(10),
-			Radius:  8,
-			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Focus},
-			Child: basic.Column{
-				Size:     layout.MainMin,
-				Cross:    layout.CrossStretch,
-				Spacing:  6,
-				Children: rows,
-			},
-		},
+		Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Focus, basic.Column{
+			Size:     layout.MainMin,
+			Cross:    layout.CrossStretch,
+			Spacing:  6,
+			Children: rows,
+		}),
 	}
 }
 

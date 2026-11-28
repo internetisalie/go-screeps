@@ -13,15 +13,15 @@ import (
 
 func sbPill(label string, active bool, onTap func(), th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	p := sty.pill(active, sty.Text.Primary)
+	p := sty.Pill(active, sty.Text.Primary)
 	pill := basic.Container{
-		Color:   p.surface,
+		Color:   p.Surface,
 		Padding: sty.Metrics.PillPadding,
 		Radius:  sty.Metrics.PillRadius,
-		Border:  paint.Stroke{Width: 1, Color: p.border},
+		Border:  paint.Stroke{Width: 1, Color: p.Border},
 		Child: basic.Text{
 			Content: label,
-			Style:   th.Text.Caption.WithColor(p.ink),
+			Style:   th.Text.Caption.WithColor(p.Ink),
 		},
 	}
 	if onTap == nil {
@@ -53,16 +53,16 @@ func sbRadioGroup(th *theme.Theme, items ...core.Widget) core.Widget {
 
 func sbRadioTextItem(label string, active bool, onTap func(), th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	p := sty.segment(active)
+	p := sty.Segment(active)
 	return interact.GestureDetector{
 		OnTap: onTap,
 		Child: basic.Container{
-			Color:   p.surface,
+			Color:   p.Surface,
 			Padding: sty.Metrics.PillPadding,
 			Radius:  sty.Metrics.SegmentRadius,
 			Child: basic.Text{
 				Content: label,
-				Style:   th.Text.Caption.WithColor(p.ink),
+				Style:   th.Text.Caption.WithColor(p.Ink),
 			},
 		},
 	}
@@ -70,19 +70,19 @@ func sbRadioTextItem(label string, active bool, onTap func(), th *theme.Theme) c
 
 func sbRadioIconItem(th *theme.Theme, icon *paint.Path, tooltip string, active bool, onTap func()) core.Widget {
 	sty := styleOf(th)
-	p := sty.segment(active)
+	p := sty.Segment(active)
 	return overlay.Tooltip{
 		Message: tooltip,
 		Child: interact.GestureDetector{
 			OnTap: onTap,
 			Child: basic.Container{
-				Color:   p.surface,
+				Color:   p.Surface,
 				Padding: sty.Metrics.IconPadding,
 				Radius:  sty.Metrics.SegmentRadius,
 				Child: basic.Icon{
 					Path:  icon,
 					Size:  14,
-					Color: p.ink,
+					Color: p.Ink,
 					Label: tooltip,
 				},
 			},

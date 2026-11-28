@@ -13,7 +13,6 @@ import (
 	gicons "github.com/bankai-tensei/gowaku/icons"
 	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/text"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
@@ -25,6 +24,7 @@ import (
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 // memoryRefresh is how often the open tables of the Memory tree are read
@@ -576,7 +576,7 @@ func (s *viewerState) workbenchMemory(th *theme.Theme, bot string) core.Widget {
 				s.readMemory(true)
 			}
 		})
-		return workbenchPanel(th, icons.Glyph("memory"), "Memory · "+bot, nil, basic.Text{Content: "Reading Memory…", Style: th.Text.Caption.WithColor(sty.Text.Secondary)})
+		return widgets.Panel(th, icons.Glyph("memory"), "Memory · "+bot, nil, widgets.Empty(th, "Reading Memory…"))
 	}
 	rows := m.rows()
 	list := basic.LayoutBuilder{Content: func(_ core.BuildContext, c layout.Constraints) core.Widget {
@@ -608,7 +608,7 @@ func (s *viewerState) workbenchMemory(th *theme.Theme, bot string) core.Widget {
 		}
 		body = append(body, basic.Text{Content: m.status, Style: th.Text.Caption.WithColor(ink).WithMaxLines(2)})
 	}
-	return workbenchPanel(th, icons.Glyph("memory"), "Memory · "+bot, nil, dashboardColumn(body...))
+	return widgets.Panel(th, icons.Glyph("memory"), "Memory · "+bot, nil, basic.Expanded{Child: widgets.Column(body...)})
 }
 
 // memoryRow is one line of the tree. The selected line, and the line under
@@ -638,24 +638,15 @@ func (s *viewerState) memoryRow(th *theme.Theme, r memoryRow) core.Widget {
 	p := m.paths[r.id]
 	if selected || hovered {
 		line = append(line,
-			overlay.Tooltip{Message: "Copy as JSON", Child: basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
-				return control.Button{Label: "Copy as JSON", Icon: gicons.Copy(), HideLabel: true, Style: control.ButtonQuiet, Size: control.ButtonSmall,
-					OnPress: func() { s.copyMemoryJSON(ctx, p) }}
-			}}},
 			basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
-				return control.Button{Label: "More actions", Icon: gicons.More(), HideLabel: true, Style: control.ButtonQuiet, Size: control.ButtonSmall,
-					OnPress: func() { overlay.ShowPopupMenu(ctx, geom.Offset{Y: memoryRowHeight}, s.memoryMenu(ctx, p)) }}
+				return widgets.IconButton("Copy as JSON", "", gicons.Copy(), false, func() { s.copyMemoryJSON(ctx, p) })
+			}},
+			basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
+				return widgets.IconButton("More actions", "", gicons.More(), false, func() { overlay.ShowPopupMenu(ctx, geom.Offset{Y: memoryRowHeight}, s.memoryMenu(ctx, p)) })
 			}},
 		)
 	}
-	ground := basic.Container{Radius: 4, Padding: geom.Symmetric(4, 0),
-		Child: basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: line}}
-	switch {
-	case selected:
-		ground.Color, ground.Border = sty.Surface.RoomBadge, paint.Stroke{Width: 1, Color: sty.Surface.Focus}
-	case hovered:
-		ground.Color = sty.Surface.Hover
-	}
+	ground := widgets.Row(th, selected, hovered, geom.Symmetric(4, 0), basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: line})
 	if !node {
 		return ground
 	}

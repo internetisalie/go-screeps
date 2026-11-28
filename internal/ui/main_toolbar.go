@@ -10,6 +10,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 type viewerPage uint8
@@ -49,7 +50,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		if local || p == worldPage {
 			press = func() { s.showPage(p) }
 		}
-		return toolbarIcon(info.name, info.name+" ("+info.key+")", info.icon, s.page == p, press)
+		return widgets.IconButton(info.name, info.name+" ("+info.key+")", info.icon, s.page == p, press)
 	}
 	var snapshots func()
 	if local {
@@ -58,7 +59,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 	return toolGroups(th,
 		[]core.Widget{nav(worldPage), nav(coloniesPage)},
 		[]core.Widget{nav(profilerPage), nav(logsPage), nav(consolePage)},
-		[]core.Widget{toolbarIcon("Snapshots", "Snapshots (F5 quicksave · F9 quickload)", icons.Glyph("memory"), false, snapshots)},
+		[]core.Widget{widgets.IconButton("Snapshots", "Snapshots (F5 quicksave · F9 quickload)", icons.Glyph("memory"), false, snapshots)},
 	)
 }
 
@@ -75,15 +76,6 @@ func toolGroups(th *theme.Theme, groups ...[]core.Widget) core.Widget {
 		row = append(row, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 2, Children: g})
 	}
 	return basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 8, Children: row}
-}
-
-// toolbarIcon is an icon-only page button; name is what a screen reader says.
-func toolbarIcon(name, tip string, icon *paint.Path, active bool, press func()) core.Widget {
-	style := control.ButtonQuiet
-	if active {
-		style = control.ButtonPrimary
-	}
-	return overlay.Tooltip{Message: tip, Child: control.Button{Label: name, HideLabel: true, Icon: icon, Style: style, Size: control.ButtonSmall, OnPress: press}}
 }
 
 // commandButton is a button that does something rather than show a page: it

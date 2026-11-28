@@ -12,6 +12,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/field"
 
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 // consoleKeep is how many console commands the workbench remembers.
@@ -33,7 +34,7 @@ func (s *viewerState) workbenchConsole(th *theme.Theme, bot string) core.Widget 
 	code := th.Text.Code
 	lines := make([]core.Widget, 0, 2*len(s.console)+1)
 	if len(s.console) == 0 {
-		lines = append(lines, basic.Text{Content: "Runs Lua in the selected bot between ticks, paused or running. Game and Memory are globals; Memory changes persist into the next turn.", Style: th.Text.Caption.WithColor(sty.Text.Secondary)})
+		lines = append(lines, widgets.Muted(th, "Runs Lua in the selected bot between ticks, paused or running. Game and Memory are globals; Memory changes persist into the next turn."))
 	}
 	for _, e := range s.console {
 		lines = append(lines, basic.Text{Content: e.bot + "> " + e.cmd, Style: code.WithColor(sty.Text.Secondary)})
@@ -56,7 +57,7 @@ func (s *viewerState) workbenchConsole(th *theme.Theme, bot string) core.Widget 
 		commandButton("Run", "Run in "+bot+" (Enter)", icons.Glyph("play"), control.ButtonPrimary, func() { run(s.consoleInput.Text()) }),
 	}}
 	clear := commandButton("Clear", "Clear the transcript", icons.Glyph("close"), control.ButtonQuiet, func() { s.SetState(func() { s.console = nil }) })
-	return workbenchPanel(th, icons.Glyph("console"), "Console · "+bot, clear, dashboardColumn(basic.Expanded{Child: transcript}, input))
+	return widgets.Panel(th, icons.Glyph("console"), "Console · "+bot, clear, basic.Expanded{Child: widgets.Column(basic.Expanded{Child: transcript}, input)})
 }
 
 // runConsole starts cmd in bot and records its result when it returns.

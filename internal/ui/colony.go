@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -98,11 +99,6 @@ type colonyCard struct {
 func (c colonyCard) Build(core.BuildContext) core.Widget {
 	sty := styleOf(c.th)
 	bs, th := c.summary, c.th
-	bd := sty.Surface.Border
-	if c.active {
-		bd = sty.Surface.Focus
-	}
-
 	statusCol := sty.Status.Success
 	statusLine := "Economy stable"
 	if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
@@ -116,25 +112,19 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	}
 
 	targetRoom := bs.HomeRoom
-	card := basic.Container{
-		Color:   sty.Surface.Card,
-		Padding: geom.All(9),
-		Radius:  7,
-		Border:  paint.Stroke{Width: 1, Color: bd},
-		Child: basic.Column{
-			Size:    layout.MainMin,
-			Cross:   layout.CrossStretch,
-			Spacing: 5,
-			Children: []core.Widget{
-				c.header(),
-				compact.gauge("Energy", fmt.Sprintf("%d / %d", bs.EnergyAvail, bs.EnergyCap), bs.EnergyAvail, bs.EnergyCap, sty.Gauge.Energy, th),
-				basic.Text{
-					Content: "● " + statusLine,
-					Style:   th.Text.Caption.WithColor(statusCol),
-				},
+	card := widgets.Card(th, c.active, geom.All(9), basic.Column{
+		Size:    layout.MainMin,
+		Cross:   layout.CrossStretch,
+		Spacing: 5,
+		Children: []core.Widget{
+			c.header(),
+			compact.gauge("Energy", fmt.Sprintf("%d / %d", bs.EnergyAvail, bs.EnergyCap), bs.EnergyAvail, bs.EnergyCap, sty.Gauge.Energy, th),
+			basic.Text{
+				Content: "● " + statusLine,
+				Style:   th.Text.Caption.WithColor(statusCol),
 			},
 		},
-	}
+	})
 	if targetRoom == "" || c.onRoom == nil {
 		return card
 	}
@@ -160,9 +150,5 @@ func (c colonyCard) header() core.Widget {
 
 func rclBadge(level int, th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	return basic.Container{
-		Color: sty.Surface.RoomBadge, Padding: geom.Symmetric(theme.Space6, theme.Space2), Radius: 4,
-		Border: paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
-		Child:  basic.Text{Content: fmt.Sprintf("RCL %d", level), Style: th.Text.Caption.WithSize(10).WithColor(sty.Status.Accent)},
-	}
+	return widgets.Tag(th, fmt.Sprintf("RCL %d", level), sty.Status.Accent, sty.Control.IdleBorder)
 }

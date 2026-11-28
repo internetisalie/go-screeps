@@ -6,6 +6,7 @@ import (
 
 	"go-screeps/internal/screeps"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -170,10 +171,7 @@ func (c creepActivitySection) rows() []core.Widget {
 				Height: 14,
 				Child:  control.CustomPaint{Painter: iconPainter{path: icons.Glyph("target"), color: sty.Status.Accent}},
 			},
-			basic.Text{
-				Content: "Action:",
-				Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-			},
+			widgets.Muted(th, "Action:"),
 			basic.Expanded{
 				Child: basic.Text{
 					Content: actVal,

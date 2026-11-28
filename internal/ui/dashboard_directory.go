@@ -8,31 +8,17 @@ import (
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
+
+	gicons "github.com/bankai-tensei/gowaku/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/field"
-	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
-
-func dashboardColumn(children ...core.Widget) core.Widget {
-	return basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: children}
-}
-
-func dashboardPanel(th *theme.Theme, icon *paint.Path, title string, children ...core.Widget) core.Widget {
-	sty := styleOf(th)
-	header := dashboardHeading(th, icon, 16, basic.Text{Content: title, Style: th.Text.Title})
-	return basic.Container{Color: sty.Surface.Panel, Radius: 6, Border: paint.Stroke{Color: sty.Surface.Border, Width: 1}, Padding: geom.All(9), Child: dashboardColumn(append([]core.Widget{header}, children...)...)}
-}
-
-func dashboardHeading(th *theme.Theme, icon *paint.Path, size float32, title basic.Text) core.Widget {
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.Icon{Path: icon, Size: size, Color: styleOf(th).Text.Secondary}, basic.Expanded{Child: title}}}
-}
 
 func directoryReasons(colony string, bots []lua.BotSummary) map[string]string {
 	reasons := map[string]string{}
@@ -68,7 +54,7 @@ func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom, bots
 	row := func(name, detail string) core.Widget { return s.directoryRow(th, name, detail, active == name, focus) }
 	var rows []core.Widget
 	section := func(icon *paint.Path, title string) {
-		rows = append(rows, dashboardHeading(th, icon, 13, basic.Text{Content: title, Style: th.Text.Body.WithWeight(600)}))
+		rows = append(rows, widgets.Heading(th, icon, 13, basic.Text{Content: title, Style: th.Text.Body.WithWeight(600)}))
 	}
 	section(icons.Glyph("star"), "Bookmarked Rooms")
 	if len(s.bookmarks) == 0 {
@@ -103,16 +89,16 @@ func (s *viewerState) roomDirectory(th *theme.Theme, rooms []dashboardRoom, bots
 		}
 	}
 	search := basic.Row{Spacing: 3, Children: []core.Widget{basic.Expanded{Child: field.Input{Controller: &s.directoryInput, Label: "Jump to Room", HideLabel: true, Placeholder: "Room name", OnSubmit: jump}}, sbPill("Go", false, func() { jump(s.directoryInput.Text()) }, th)}}
-	return dashboardPanel(th, icons.Glyph("world"), "Jump to Room", search, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}})
+	return widgets.Panel(th, icons.Glyph("world"), "Jump to Room", nil, search, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}})
 }
 
 func (s *viewerState) directoryRow(th *theme.Theme, name, status string, active bool, focus func(string)) core.Widget {
 	pinned := slices.Contains(s.bookmarks, name)
-	star, label := "☆", "Bookmark "+name
+	label := "Bookmark " + name
 	if pinned {
-		star, label = "★", "Unpin "+name
+		label = "Unpin " + name
 	}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 5, Children: []core.Widget{overlay.Tooltip{Message: label, Child: control.Button{Label: star, Style: control.ButtonQuiet, Size: control.ButtonSmall, OnPress: func() { s.toggleBookmark(name) }}}, basic.Expanded{Child: sbPill(name, active, func() { focus(name) }, th)}, basic.Text{Content: status, Style: th.Text.Caption}}}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 5, Children: []core.Widget{widgets.IconButton(label, "", gicons.Star(), pinned, func() { s.toggleBookmark(name) }), basic.Expanded{Child: sbPill(name, active, func() { focus(name) }, th)}, basic.Text{Content: status, Style: th.Text.Caption}}}
 }
 
 func (s *viewerState) toggleBookmark(name string) {

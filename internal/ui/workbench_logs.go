@@ -18,6 +18,7 @@ import (
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 // logFilter is the Logs page's level filter.
@@ -122,7 +123,6 @@ func logBadge(e lua.LogEntry) string {
 // workbenchLogs is the selected bot's log, newest last: its print() output,
 // its errors with their Lua tracebacks, and the engine's reports about it.
 func (s *viewerState) workbenchLogs(th *theme.Theme, bot string) core.Widget {
-	sty := styleOf(th)
 	live := s.session.localRunner.BotLogs(bot)
 	entries, fresh := heldLogs(live, s.logsHeld, s.logsAway && s.logsHeldBot == bot)
 	shown := filterLogs(entries, s.logsLevel, s.logsQuery.Text(), s.logsCleared[bot])
@@ -133,7 +133,7 @@ func (s *viewerState) workbenchLogs(th *theme.Theme, bot string) core.Widget {
 		if len(entries) > 0 {
 			msg = "No log lines match."
 		}
-		rows = append(rows, basic.Text{Content: msg, Style: th.Text.Caption.WithColor(sty.Text.Secondary)})
+		rows = append(rows, widgets.Muted(th, msg))
 	}
 	for _, e := range shown {
 		rows = append(rows, logRow(th, e))
@@ -181,7 +181,7 @@ func (s *viewerState) workbenchLogs(th *theme.Theme, bot string) core.Widget {
 			Child: basic.Padding{Insets: geom.Insets{Bottom: 12}, Child: s.logFollowButton(th, fresh)}}})
 	}
 	log := basic.Stack{Fit: layout.StackExpand, Children: layers}
-	return workbenchPanel(th, icons.Glyph("logs"), "Logs · "+bot, nil, dashboardColumn(basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: bar}, basic.Expanded{Child: log}))
+	return widgets.Panel(th, icons.Glyph("logs"), "Logs · "+bot, nil, basic.Expanded{Child: widgets.Column(basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: bar}, basic.Expanded{Child: log})})
 }
 
 // logRow is one entry: tick, level, message and room badge, with an error's
@@ -208,8 +208,7 @@ func logRow(th *theme.Theme, e lua.LogEntry) core.Widget {
 		if e.Level == lua.LogError {
 			border = sty.Status.Danger
 		}
-		line = append(line, basic.Container{Padding: geom.Symmetric(6, 1), Radius: 4, Color: sty.Surface.RoomBadge, Border: paint.Stroke{Width: 1, Color: border},
-			Child: basic.Text{Content: badge, Style: th.Text.Caption.WithColor(ink)}})
+		line = append(line, widgets.Tag(th, badge, ink, border))
 	}
 	row := basic.Row{Cross: layout.CrossStart, Spacing: 6, Children: line}
 	if len(e.Trace) == 0 {

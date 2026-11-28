@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -24,17 +24,13 @@ type eventFeed struct {
 }
 
 func (f eventFeed) Build(core.BuildContext) core.Widget {
-	sty := styleOf(f.th)
 	th := f.th
 	var evRows []core.Widget
 	for _, ev := range f.events {
 		evRows = append(evRows, eventRow{event: ev, onSelect: f.onSelect, th: th})
 	}
 	if len(evRows) == 0 {
-		evRows = append(evRows, basic.Text{
-			Content: "No events yet.",
-			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-		})
+		evRows = append(evRows, widgets.Empty(th, "No events yet."))
 	}
 	return basic.Column{
 		Size:     layout.MainMin,
@@ -89,31 +85,18 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 				Style:   th.Text.Caption.WithMaxLines(1).WithColor(evCol),
 			},
 		},
-		basic.Text{
-			Content: "#" + ev.Room,
-			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
-		},
+		widgets.RoomTag(th, ev.Room),
 	)
-	border := sty.Surface.Border
-	if r.selected {
-		border = sty.Surface.Focus
-	}
 	return interact.GestureDetector{
 		OnTap: func() {
 			if r.onSelect != nil {
 				r.onSelect(ev)
 			}
 		},
-		Child: basic.Container{
-			Color:   sty.Surface.Card,
-			Padding: geom.Symmetric(7, 4),
-			Radius:  4,
-			Border:  paint.Stroke{Width: 1, Color: border},
-			Child: basic.Row{
-				Cross:    layout.CrossCenter,
-				Spacing:  6,
-				Children: rowChildren,
-			},
-		},
+		Child: widgets.Card(th, r.selected, geom.Symmetric(7, 4), basic.Row{
+			Cross:    layout.CrossCenter,
+			Spacing:  6,
+			Children: rowChildren,
+		}),
 	}
 }

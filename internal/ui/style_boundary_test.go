@@ -15,7 +15,7 @@ import (
 // colour either (package icons rejects it); their colours are Icon roles.
 // Walk subpackages too, so moving a widget doesn't exempt it from the rule.
 func TestViewerColorBoundary(t *testing.T) {
-	allowed := map[string]bool{"viewer_style.go": true, "body_palette.go": true, "badge_palette.go": true}
+	allowed := map[string]bool{"style/style.go": true, "body_palette.go": true, "badge_palette.go": true}
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

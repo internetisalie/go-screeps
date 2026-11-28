@@ -23,7 +23,7 @@ The loader enforces these, and the package panics on load if a file breaks them,
 - Exactly one `<path>` (optionally `<title>`/`<desc>`). Its `d` may use any SVG 1.1
   path command.
 - No colour in the file: `fill` and `stroke` are `none` or `currentColor`. Event and
-  entity colours are style roles in `internal/ui/viewer_style.go` (`Icon.Event`,
+  entity colours are style roles in `internal/ui/style/style.go` (`Icon.Event`,
   `Icon.Entity`); glyph colours come from the widget that draws them.
 - A path is filled or stroked, not both: `fill="currentColor"` (or no `fill`) with no
   `stroke`, or `fill="none" stroke="currentColor"`. A stroked path's `stroke-width`

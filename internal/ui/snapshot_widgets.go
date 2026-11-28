@@ -14,11 +14,11 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/collection"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
-	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 )
 
 func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
@@ -42,27 +42,27 @@ func snapshotButton(th *theme.Theme, action interact.Action, icon *paint.Path, p
 	sty := styleOf(th)
 	key := action.Shortcut.String()
 	return interact.Pressable{Label: action.Label, Value: key, OnPress: action.OnInvoke, Build: func(s interact.PressState) core.Widget {
-		look := sty.pill(primary, sty.Text.Primary)
+		look := sty.Pill(primary, sty.Text.Primary)
 		switch {
 		case !s.Enabled:
-			look = controlPaint{sty.Control.Track, sty.Surface.Border, th.Color.Ink3}
+			look = controlPaint{Surface: sty.Control.Track, Border: sty.Surface.Border, Ink: th.Color.Ink3}
 		case s.Pressed:
-			look.surface = theme.Over(look.surface, look.ink, .18)
+			look.Surface = theme.Over(look.Surface, look.Ink, .18)
 		case s.Hovered:
-			look.surface = theme.Over(look.surface, look.ink, .08)
+			look.Surface = theme.Over(look.Surface, look.Ink, .08)
 		}
-		var label core.Widget = basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.ink)}
+		var label core.Widget = basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.Ink)}
 		if icon != nil {
-			label = basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.Icon{Path: icon, Color: look.ink, Size: 16}, label}}
+			label = basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.Icon{Path: icon, Color: look.Ink, Size: 16}, label}}
 		}
 		var title core.Widget = basic.Center{Child: label}
 		if key != "" {
-			cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.ink)}}
+			cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.Border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.Ink)}}
 			// Balance the keycap so the icon and label stay centered as a pair.
 			const endWidth = 30
 			title = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.SizedBox{Width: endWidth}, basic.Expanded{Child: title}, basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: cap}}}}
 		}
-		body := basic.Container{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.surface, Border: paint.Stroke{Width: 1, Color: look.border}, Child: title}
+		body := basic.Container{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.Surface, Border: paint.Stroke{Width: 1, Color: look.Border}, Child: title}
 		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body}
 	}}
 }
@@ -73,7 +73,7 @@ func (d *snapshotDialogState) header(th *theme.Theme) core.Widget {
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
 		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: iconPainter{path: icons.Glyph("memory"), color: styleOf(th).Status.Info}}},
 		basic.Expanded{Child: basic.Text{Content: "Simulation Snapshots", Style: th.Text.Title}},
-		overlay.Tooltip{Message: "Close (Esc)", Child: control.Button{Label: "Close Simulation Snapshots", Icon: icons.Glyph("close"), HideLabel: true, Style: control.ButtonQuiet, OnPress: d.dialog.close}},
+		widgets.IconButton("Close Simulation Snapshots", "Close (Esc)", icons.Glyph("close"), false, d.dialog.close),
 	}}
 }
 
@@ -130,12 +130,12 @@ func (d *snapshotDialogState) previewCard(th *theme.Theme) core.Widget {
 			p.Name = defaultSnapshotName
 		}
 	} else if p.ID == "" {
-		return basic.Text{Content: "Select a snapshot to preview it, or use Save As… to create one."}
+		return widgets.Empty(th, "Select a snapshot to preview it, or use Save As… to create one.")
 	}
 	sty := styleOf(th)
 	details := fmt.Sprintf("Rooms: %d     Creeps: %d     GCL: %d", p.Rooms, p.Creeps, p.GCL)
 	if p.Problem != "" {
 		details = p.Problem
 	}
-	return basic.Container{Color: sty.Surface.Bar, Radius: 5, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border}, Padding: geom.All(12), Child: basic.Row{Spacing: 12, Cross: layout.CrossCenter, Children: []core.Widget{entityIconBadge(th, screeps.RoomObject{Type: "spawn"}, 48, 32), basic.Expanded{Child: basic.Column{Cross: layout.CrossStart, Spacing: 4, Children: []core.Widget{basic.Text{Content: p.Name, Style: th.Text.Title.WithMaxLines(1)}, basic.Text{Content: details, Style: th.Text.Caption.WithColor(sty.Text.Secondary)}}}}, basic.Text{Content: fmt.Sprintf("t%d", p.Tick), Style: th.Text.Caption.WithColor(sty.Status.Accent)}}}}
+	return widgets.Box(th, sty.Surface.Bar, sty.Surface.Border, basic.Row{Spacing: 12, Cross: layout.CrossCenter, Children: []core.Widget{entityIconBadge(th, screeps.RoomObject{Type: "spawn"}, 48, 32), basic.Expanded{Child: basic.Column{Cross: layout.CrossStart, Spacing: 4, Children: []core.Widget{basic.Text{Content: p.Name, Style: th.Text.Title.WithMaxLines(1)}, widgets.Muted(th, details)}}}, basic.Text{Content: fmt.Sprintf("t%d", p.Tick), Style: th.Text.Caption.WithColor(sty.Status.Accent)}}})
 }

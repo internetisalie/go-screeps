@@ -3,16 +3,15 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"go-screeps/internal/ui/widgets"
 	"sort"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/icons"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
@@ -34,7 +33,7 @@ func (p propertyInspector) Build(ctx core.BuildContext) core.Widget {
 	if p.open {
 		children = append(children, p.fieldList(data))
 	}
-	return basic.Container{Color: styleOf(p.th).Surface.Properties, Padding: geom.All(8), Radius: 6, Border: paint.Stroke{Width: 1, Color: styleOf(p.th).Surface.Border}, Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: children}}
+	return widgets.Box(p.th, styleOf(p.th).Surface.Properties, styleOf(p.th).Surface.Border, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: children})
 }
 
 func (p propertyInspector) header(ctx core.BuildContext, n int) core.Widget {
@@ -48,11 +47,7 @@ func (p propertyInspector) header(ctx core.BuildContext, n int) core.Widget {
 		title: p.title, leading: p.leading, expanded: p.open, toggle: p.toggle, style: style.WithColor(sty.Text.Primary), trailing: basic.Text{Content: count, Style: style.WithColor(sty.Text.Secondary)},
 	}}}}
 	if p.open && p.raw != "" {
-		header = append(header, overlay.Tooltip{Message: "Copy JSON", Child: control.Button{
-			Label: "Copy JSON", Icon: icons.Copy(), HideLabel: true,
-			Style: control.ButtonQuiet, Size: control.ButtonSmall,
-			OnPress: func() { ctx.Host().SetClipboardText(p.raw) },
-		}})
+		header = append(header, widgets.IconButton("Copy JSON", "", icons.Copy(), false, func() { ctx.Host().SetClipboardText(p.raw) }))
 	}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: header}
 }

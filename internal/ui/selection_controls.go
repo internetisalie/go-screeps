@@ -33,24 +33,24 @@ func (t entityTabs) Build(core.BuildContext) core.Widget {
 		if obj.Name != "" {
 			lbl = obj.Name
 		}
-		p := sty.pill(i == t.selected, sty.Text.Primary)
+		p := sty.Pill(i == t.selected, sty.Text.Primary)
 		tabChildren := make([]core.Widget, 0, 2)
 		if ico := entityIconWidget(th, obj, 13); ico != nil {
 			tabChildren = append(tabChildren, ico)
 		}
 		tabChildren = append(tabChildren, basic.Text{
 			Content: lbl,
-			Style:   th.Text.Caption.WithColor(p.ink),
+			Style:   th.Text.Caption.WithColor(p.Ink),
 		})
 		tabs = append(tabs, interact.GestureDetector{
 			OnTap: func() {
 				t.selectIndex(i)
 			},
 			Child: basic.Container{
-				Color:   p.surface,
+				Color:   p.Surface,
 				Padding: sty.Metrics.IconPadding,
 				Radius:  sty.Metrics.PillRadius,
-				Border:  paint.Stroke{Width: 1, Color: p.border},
+				Border:  paint.Stroke{Width: 1, Color: p.Border},
 				Child: basic.Row{
 					Size:     layout.MainMin,
 					Cross:    layout.CrossCenter,
@@ -76,7 +76,7 @@ type followButton struct {
 func (b followButton) Build(ctx core.BuildContext) core.Widget {
 	sty := styleOf(basic.ThemeOf(ctx))
 	tip := "Follow creep"
-	p := sty.pill(b.following, sty.Text.Secondary)
+	p := sty.Pill(b.following, sty.Text.Secondary)
 	if b.following {
 		tip = "Following creep (click to unfollow)"
 	}
@@ -88,15 +88,15 @@ func (b followButton) Build(ctx core.BuildContext) core.Widget {
 				Width:  26,
 				Height: 26,
 				Child: basic.Container{
-					Color:  p.surface,
+					Color:  p.Surface,
 					Radius: sty.Metrics.PillRadius,
-					Border: paint.Stroke{Width: 1, Color: p.border},
+					Border: paint.Stroke{Width: 1, Color: p.Border},
 					Child: basic.Align{
 						Alignment: layout.AlignCenter,
 						Child: basic.SizedBox{
 							Width:  16,
 							Height: 16,
-							Child:  control.CustomPaint{Painter: iconPainter{path: icons.Glyph("eye"), color: p.ink}},
+							Child:  control.CustomPaint{Painter: iconPainter{path: icons.Glyph("eye"), color: p.Ink}},
 						},
 					},
 				},
