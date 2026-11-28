@@ -15,7 +15,6 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
@@ -41,7 +40,7 @@ var colonyImages = sync.OnceValue(func() map[string]*paint.Image {
 })
 
 type dashboardRoom struct {
-	name, owner                     string
+	name, owner, target             string
 	level, creeps, energy, capacity int
 	spawnHP, spawnMax, hostiles     int
 	names                           []string
@@ -87,7 +86,17 @@ func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 	s.selectedColony = active
 	var cards []core.Widget
 	seen := map[string]bool{}
+	strategies := runner.BotSummaries()
 	for i, r := range rooms {
+		for _, b := range strategies {
+			if b.Username == r.owner && b.HomeRoom == r.name {
+				r.target = b.RemoteRoom
+				if b.RaidTarget != "" {
+					r.target = b.RaidTarget + " (raid)"
+				}
+				break
+			}
+		}
 		kind := "expansion"
 		if !seen[r.owner] {
 			kind = "hivemind"
@@ -113,40 +122,6 @@ func (s *viewerState) coloniesOverview(th *theme.Theme) core.Widget {
 	return basic.Container{Color: styleOf(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)}}}}
 }
 
-func (s *viewerState) dashboardCard(th *theme.Theme, r dashboardRoom, kind string, expanded bool, index int) core.Widget {
-	sty := styleOf(th)
-	size := float32(40)
-	color := sty.Surface.Border
-	tag := "Owned"
-	if r.hostiles > 0 {
-		tag = "Threat"
-	} else if kind == "expansion" {
-		tag = "Expansion"
-	}
-	details := []core.Widget{basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{basic.Expanded{Child: basic.Text{Content: r.name + " — " + r.owner, Style: th.Text.Body.WithWeight(600)}}, sbPill(tag, false, nil, th), rclBadge(r.level, th)}}}
-	if expanded {
-		size = 80
-		color = sty.Surface.Focus
-		details = append(details, stacked.gauge("Energy", fmt.Sprintf("%d / %d   ·   %d%%", r.energy, r.capacity, 100*r.energy/max(1, r.capacity)), r.energy, r.capacity, sty.Status.Success, th))
-		strategy := s.session.localRunner.RoomStrategy(r.owner, r.name, r.names)
-		status := dashboardColumn(basic.Text{Content: fmt.Sprintf("Creeps   %d   ·   Hostiles   %d", r.creeps, r.hostiles), Style: th.Text.Caption}, basic.Text{Content: "Next spawn   " + dashboardValue(strategy.NextSpawn), Style: th.Text.Caption}, basic.Text{Content: "Target   " + dashboardValue(strategy.RemoteRoom), Style: th.Text.Caption}, sbPill("Open in World", false, func() { s.openWorldRoom(r.name) }, th))
-		details = append(details, basic.Text{Content: fmt.Sprintf("Spawn HP   %d / %d", r.spawnHP, r.spawnMax), Style: th.Text.Caption}, basic.Row{Cross: layout.CrossStart, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 2, Child: dashboardRoles(th, strategy)}, basic.Expanded{Child: status}}})
-	} else {
-		details = append(details, basic.Row{Cross: layout.CrossCenter, Spacing: 12, Children: []core.Widget{basic.Expanded{Child: stacked.gauge("Energy", fmt.Sprintf("%d / %d", r.energy, r.capacity), r.energy, r.capacity, sty.Status.Success, th)}, basic.Text{Content: fmt.Sprintf("Creeps %d", r.creeps), Style: th.Text.Caption}, basic.Text{Content: fmt.Sprintf("Hostiles %d", r.hostiles), Style: th.Text.Caption}}})
-	}
-	const compactHeight = 66
-	var height float32
-	if !expanded {
-		height = compactHeight
-	}
-	return interact.Pressable{Label: r.name, OnPress: func() {
-		s.SetState(func() { s.selectedColony = r.name; s.sectorFocus = "" })
-		if !expanded {
-			s.cardScroll.JumpTo(float64(index * (compactHeight + 6)))
-		}
-	}, Child: basic.Container{Height: height, Padding: geom.All(8), Color: sty.Surface.Card, Border: paint.Stroke{Width: 1, Color: color}, Radius: 6, Child: basic.Row{Cross: layout.CrossCenter, Spacing: 10, Children: []core.Widget{basic.Image{Source: colonyImages()["colony-"+kind], Width: size, Height: size}, basic.Expanded{Child: basic.Column{Cross: layout.CrossStretch, Spacing: 4, Children: details}}}}}}
-}
-
 func dashboardRoles(th *theme.Theme, s lua.BotSummary) core.Widget {
 	roles := maps.Clone(s.RoleCounts)
 	if roles == nil {
@@ -168,7 +143,7 @@ func dashboardRoles(th *theme.Theme, s lua.BotSummary) core.Widget {
 	}
 	var cells []core.Widget
 	for _, col := range columns {
-		cells = append(cells, basic.Expanded{Child: basic.Text{Content: strings.Join(col, "\n"), Style: th.Text.Caption}})
+		cells = append(cells, basic.Expanded{Child: basic.Text{Content: strings.Join(col, "\n"), Style: th.Text.Caption.WithSize(10)}})
 	}
 	return dashboardColumn(basic.Text{Content: "Roles (actual / desired)", Style: th.Text.Caption.WithWeight(600)}, basic.Row{Cross: layout.CrossStart, Spacing: 4, Children: cells})
 }
