@@ -3,7 +3,6 @@ package ui
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
@@ -11,15 +10,10 @@ import (
 	"github.com/bankai-tensei/gowaku/gowakutest"
 )
 
-// The selection card reads a creep's Memory only while its section is open,
-// lists the entry's top level with role first, and hands the path to the
-// Console.
-func TestCreepMemorySection(t *testing.T) {
+// A creep's card has a Console button beside Follow, which hands the creep's
+// Memory path to the Console, and no Memory section of its own.
+func TestSelectionCardConsole(t *testing.T) {
 	sc, _, _ := testScene(t)
-	runner := sc.session.localRunner
-	if _, err := runner.EvalConsole("Alpha", `Memory.creeps = {x = {zz = "last", role = "miner", aim = {x = 1, y = 2}, path = {4, 5, 6}}}`); err != nil {
-		t.Fatal(err)
-	}
 	alpha := ""
 	for id, name := range sc.snap.Users {
 		if name == "Alpha" {
@@ -36,45 +30,20 @@ func TestCreepMemorySection(t *testing.T) {
 	var opened []string
 	host := worldHost{model: &m, scene: sc, openConsole: func(bot string, path lua.MemoryPath) { opened = append(opened, bot, path.Lua()) }}
 	tt := gowakutest.New(t, host, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
-	if _, ok := tt.Find("▸ Memory"); !ok {
-		t.Fatalf("no closed Memory section:\n%s", tt.Dump())
+	console, ok := tt.Find("Open Memory.creeps.x in the Console")
+	if !ok {
+		t.Fatalf("no Console button:\n%s", tt.Dump())
 	}
-	if m.creepMemory.reading || m.creepMemory.read {
-		t.Errorf("read Memory while the section was closed: %+v", m.creepMemory)
+	follow, ok := tt.Find("Follow creep")
+	if !ok || follow.Rect.X <= console.Rect.X {
+		t.Errorf("Follow at %+v, want it right of Console at %+v", follow.Rect, console.Rect)
 	}
-
-	tt.Tap("▸ Memory")
-	tt.WaitUntil(func() bool { return m.creepMemory.read }, 5*time.Second)
-	tt.Pump()
-	var ys []float32
-	for _, label := range []string{"role", "miner", "aim", "{2 fields}", "path", "[3]", "zz", "last", "4 fields"} {
-		n, ok := tt.Find(label)
-		if !ok {
-			t.Fatalf("no %q in the open section:\n%s", label, tt.Dump())
-		}
-		ys = append(ys, n.Rect.Y)
+	if _, ok := tt.Find("▸ Memory"); ok {
+		t.Errorf("the card still has a Memory section")
 	}
-	if ys[0] >= ys[2] {
-		t.Errorf("role at y=%v, after aim at y=%v", ys[0], ys[2])
-	}
-
-	// Another creep selected: the open section was the first creep's, so
-	// nothing is read until this one's is opened.
-	m.creepMemory.last = time.Time{}
-	sc.update(func() {
-		sc.snap.Objects = append(sc.snap.Objects, screeps.RoomObject{ID: "c2", Type: "creep", Name: "y", User: alpha, X: 7, Y: 7, Hits: 100, HitsMax: 100})
-		sc.cam.SelectedX, sc.cam.SelectedY = 7, 7
-	})
-	tt.Pump()
-	if m.creepMemory.reading || m.creepMemory.id != "c1" {
-		t.Errorf("read for another creep: %+v", m.creepMemory)
-	}
-	sc.update(func() { sc.cam.SelectedX, sc.cam.SelectedY = 5, 5 })
-	tt.Pump()
-
-	tt.Tap("Open in Console")
+	tt.Tap("Open Memory.creeps.x in the Console")
 	if !slices.Equal(opened, []string{"Alpha", "Memory.creeps.x"}) {
-		t.Errorf("Open in Console: %q", opened)
+		t.Errorf("Console button opened %q", opened)
 	}
 }
 

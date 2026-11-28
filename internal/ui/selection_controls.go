@@ -67,23 +67,39 @@ func (t entityTabs) Build(core.BuildContext) core.Widget {
 	}
 }
 
+// followButton toggles following a creep, lit while the camera follows it.
 type followButton struct {
 	core.StatelessBase
 	following bool
 	toggle    func()
 }
 
-func (b followButton) Build(ctx core.BuildContext) core.Widget {
-	sty := styleOf(basic.ThemeOf(ctx))
+func (b followButton) Build(core.BuildContext) core.Widget {
 	tip := "Follow creep"
-	p := sty.Pill(b.following, sty.Text.Secondary)
 	if b.following {
 		tip = "Following creep (click to unfollow)"
 	}
+	return cardIconButton{icon: icons.Glyph("eye"), tip: tip, active: b.following, press: b.toggle}
+}
+
+// cardIconButton is a square icon button in an entity card's header, lit
+// while active.
+type cardIconButton struct {
+	core.StatelessBase
+	icon   *paint.Path
+	tip    string
+	active bool
+	press  func()
+}
+
+func (b cardIconButton) Build(ctx core.BuildContext) core.Widget {
+	sty := styleOf(basic.ThemeOf(ctx))
+	p := sty.Pill(b.active, sty.Text.Secondary)
 	return overlay.Tooltip{
-		Message: tip,
-		Child: interact.GestureDetector{
-			OnTap: b.toggle,
+		Message: b.tip,
+		Child: interact.Pressable{
+			Label:   b.tip,
+			OnPress: b.press,
 			Child: basic.SizedBox{
 				Width:  26,
 				Height: 26,
@@ -96,7 +112,7 @@ func (b followButton) Build(ctx core.BuildContext) core.Widget {
 						Child: basic.SizedBox{
 							Width:  16,
 							Height: 16,
-							Child:  control.CustomPaint{Painter: iconPainter{path: icons.Glyph("eye"), color: p.Ink}},
+							Child:  control.CustomPaint{Painter: iconPainter{path: b.icon, color: p.Ink}},
 						},
 					},
 				},

@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/icons"
 	"sort"
 	"strings"
 
@@ -161,29 +163,29 @@ func (s *worldPaneState) followButton(id string) core.Widget {
 }
 
 func (s *worldPaneState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, trailing core.Widget, th *theme.Theme) core.Widget {
-	card := entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
-	if card.details.creep != nil && s.session.localRunner != nil {
-		open := s.openMemoryID == obj.ID
-		section := creepMemorySection{path: creepMemoryPath(obj), open: open, th: th, toggle: func() {
-			s.SetState(func() {
-				if open {
-					s.openMemoryID = ""
-				} else {
-					s.openMemoryID = obj.ID
-				}
-			})
-			s.readCreepMemory(true)
-		}}
-		if s.creepMemory.read && s.creepMemory.id == obj.ID {
-			section.memory = &s.creepMemory
-		}
-		if open := s.Widget().openConsole; open != nil {
-			bot, path := users[obj.User], section.path
-			section.openConsole = func() { open(bot, path) }
-		}
-		card.memory = section
+	return entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
+}
+
+// creepControls are a creep's card buttons: its Memory in the Console, when
+// the simulation is local, and Follow.
+func (s *worldPaneState) creepControls(obj screeps.RoomObject) core.Widget {
+	var buttons []core.Widget
+	if open := s.Widget().openConsole; open != nil && s.session.localRunner != nil {
+		bot, path := s.snap.Users[obj.User], creepMemoryPath(obj)
+		buttons = append(buttons, cardIconButton{icon: icons.Glyph("console"), tip: "Open " + path.Lua() + " in the Console", press: func() { open(bot, path) }})
 	}
-	return card
+	buttons = append(buttons, s.followButton(obj.ID))
+	return basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: theme.Space4, Children: buttons}
+}
+
+// creepMemoryPath is where a creep's Memory lives: Memory.creeps[name], or
+// Memory.powerCreeps[name] for a power creep.
+func creepMemoryPath(obj screeps.RoomObject) lua.MemoryPath {
+	table := "creeps"
+	if obj.Type == "powerCreep" {
+		table = "powerCreeps"
+	}
+	return lua.MemoryPath{{Name: table}, {Name: obj.Name}}
 }
 
 // Floating Bottom-Right Location & Entity Detail Card (dismissible via ✕).
@@ -239,7 +241,7 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		selObj := tileObjs[s.selectedStackIdx]
 		var followToggle core.Widget
 		if selObj.Type == "creep" || selObj.Type == "powerCreep" {
-			followToggle = s.followButton(selObj.ID)
+			followToggle = s.creepControls(selObj)
 		}
 		rows = append(rows, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, followToggle, th))
 	} else {

@@ -12,17 +12,14 @@ import (
 
 // worldModel is what the World page keeps while another page shows: zen
 // mode, the collapsed sidebar sections, the rooms under the pointer, the
-// entity picked on the selected tile, the open creep memory and the drag in
-// progress. viewerState owns it.
+// entity picked on the selected tile and the drag in progress. viewerState owns it.
 type worldModel struct {
 	zenMode          bool
 	collapseEvents   bool
 	collapseMinimap  bool
-	hoverRoom        string      // the room under the pointer in the viewport
-	hoverMinimapRoom string      // the room under the pointer on the minimap
-	selectedStackIdx int         // the entity picked among those on the selected tile
-	openMemoryID     string      // the creep whose memory is open in the selection card
-	creepMemory      creepMemory // that creep's Memory, as last read
+	hoverRoom        string // the room under the pointer in the viewport
+	hoverMinimapRoom string // the room under the pointer on the minimap
+	selectedStackIdx int    // the entity picked among those on the selected tile
 
 	dragging  bool
 	orbiting  bool
@@ -56,21 +53,11 @@ type worldPaneState struct {
 	*worldScene
 }
 
-// InitState and DidUpdateWidget also read the open creep's Memory again, if
-// it is due: the viewer rebuilds the page as ticks arrive.
-func (s *worldPaneState) InitState() {
-	s.worldModel, s.worldScene = s.Widget().model, s.Widget().scene
-	s.readCreepMemory(false)
-}
+func (s *worldPaneState) InitState() { s.worldModel, s.worldScene = s.Widget().model, s.Widget().scene }
 
 func (s *worldPaneState) DidUpdateWidget(core.Widget) {
 	s.worldModel, s.worldScene = s.Widget().model, s.Widget().scene
-	s.readCreepMemory(false)
 }
-
-// Dispose forgets a read in flight: its result is dropped with the page, and
-// the page that mounts next reads again.
-func (s *worldPaneState) Dispose() { s.creepMemory.reading = false }
 
 func (s *worldPaneState) Build(ctx core.BuildContext) core.Widget {
 	return s.shortcuts(s.buildSB1(basic.ThemeOf(ctx)))

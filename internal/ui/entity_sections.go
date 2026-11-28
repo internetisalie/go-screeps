@@ -145,7 +145,6 @@ func (s storeSection) rows() []core.Widget {
 type creepActivitySection struct {
 	creep  *creepDetails
 	action string
-	memory core.Widget
 	th     *theme.Theme
 }
 
@@ -180,8 +179,5 @@ func (c creepActivitySection) rows() []core.Widget {
 			},
 		},
 	}))
-	if c.memory != nil {
-		rows = append(rows, inspectorSection(c.memory))
-	}
 	return rows
 }

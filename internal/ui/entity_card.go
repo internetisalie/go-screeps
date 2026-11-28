@@ -17,10 +17,10 @@ import (
 // entityCard composes live readouts with optional controls supplied by its host.
 type entityCard struct {
 	core.StatelessBase
-	details          entityDetails
-	users            map[string]string
-	trailing, memory core.Widget
-	th               *theme.Theme
+	details  entityDetails
+	users    map[string]string
+	trailing core.Widget
+	th       *theme.Theme
 }
 
 func (c entityCard) Build(core.BuildContext) core.Widget {
@@ -179,7 +179,7 @@ func (c entityCard) telemetryRows() []core.Widget {
 		rows = append(rows, storeSection{store: d.store, mode: mode, th: th}.rows()...)
 	}
 	if d.creep != nil {
-		rows = append(rows, creepActivitySection{creep: d.creep, action: d.action, memory: c.memory, th: th}.rows()...)
+		rows = append(rows, creepActivitySection{creep: d.creep, action: d.action, th: th}.rows()...)
 	}
 	if d.decay != nil {
 		rem := *d.decay

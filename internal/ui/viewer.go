@@ -167,7 +167,6 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 	s.cam.FollowID = ""
 	s.followCam = false
 	s.world.selectedStackIdx = 0
-	s.world.openMemoryID = ""
 	s.motion.reset()
 	s.painter.ClearUnitTracking()
 

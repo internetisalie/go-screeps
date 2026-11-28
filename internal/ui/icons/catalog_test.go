@@ -174,3 +174,53 @@ func TestCatalogStrokesStrokedFiles(t *testing.T) {
 		t.Fatal("found no stroked files; the check checks nothing")
 	}
 }
+
+// filled reports whether pt is inside p under the nonzero rule, the rule the
+// painter fills icons with.
+func filled(p *paint.Path, pt geom.Offset) bool {
+	points, starts := p.Polygon()
+	winding := 0
+	for i, start := range starts {
+		end := len(points)
+		if i+1 < len(starts) {
+			end = starts[i+1]
+		}
+		ring := points[start:end]
+		for k := range ring {
+			a, b := ring[k], ring[(k+1)%len(ring)]
+			cross := (b.X-a.X)*(pt.Y-a.Y) - (pt.X-a.X)*(b.Y-a.Y)
+			switch {
+			case a.Y <= pt.Y && pt.Y < b.Y && cross > 0:
+				winding++
+			case b.Y <= pt.Y && pt.Y < a.Y && cross < 0:
+				winding--
+			}
+		}
+	}
+	return winding != 0
+}
+
+// A hole in a filled glyph is wound against its outline; wound the same way
+// it fills, and the eye, say, draws as a solid lens.
+func TestGlyphHoles(t *testing.T) {
+	for _, c := range []struct {
+		glyph        string
+		solid, empty []geom.Offset
+	}{
+		{"eye", []geom.Offset{{X: 12, Y: 12}, {X: 12, Y: 5.4}}, []geom.Offset{{X: 12, Y: 7.6}, {X: 6, Y: 12}}},
+		{"target", []geom.Offset{{X: 12, Y: 12}, {X: 12, Y: 5.5}, {X: 12, Y: 3}, {X: 3, Y: 12}}, []geom.Offset{{X: 12, Y: 8}, {X: 15, Y: 12}}},
+		{"bots", []geom.Offset{{X: 12, Y: 9}, {X: 12, Y: 19}}, []geom.Offset{{X: 8, Y: 12}, {X: 16, Y: 12}, {X: 12, Y: 16.75}}},
+	} {
+		p := Glyph(c.glyph)
+		for _, pt := range c.solid {
+			if !filled(p, pt) {
+				t.Errorf("%s: %v is empty, want it filled", c.glyph, pt)
+			}
+		}
+		for _, pt := range c.empty {
+			if filled(p, pt) {
+				t.Errorf("%s: %v is filled, want a hole", c.glyph, pt)
+			}
+		}
+	}
+}
