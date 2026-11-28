@@ -7,7 +7,6 @@ local scanRoom <const> = require("room_scan")
 local RoomPlanner <const> = require("planner")
 local DefenseManager <const> = require("defense")
 
-local PLANNER_INTERVAL <const> = 25
 local runProcess <const> = require("process")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
@@ -889,10 +888,11 @@ function Colony:run()
     self:runLinks()
     self:manageSpawning()
 
-    if (not self.memory.plan) or (screeps.Game.time and (screeps.Game.time % PLANNER_INTERVAL == 0)) then
-        RoomPlanner.planRoom(self.room, self.rcl)
-    end
+end
 
+function Colony:plan()
+    RoomPlanner.planRoom(self.room, self.rcl)
+    return not self.memory.layoutDraft
 end
 
 return Colony

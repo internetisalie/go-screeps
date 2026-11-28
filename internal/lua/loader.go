@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"go-screeps/bots/shared"
+
 	rt "github.com/arnodel/golua/runtime"
 )
 
@@ -127,6 +129,8 @@ func extractLoopFn(res rt.Value) rt.Callable {
 }
 
 func (vm *BotVM) clearUserModules() {
+	vm.plan.reset()
+	clear(vm.plan.pairs)
 	if vm.R == nil {
 		return
 	}
@@ -237,6 +241,14 @@ func sanitizeModulePath(modName string) (string, error) {
 }
 
 func (vm *BotVM) readBotFile(relPath string) ([]byte, error) {
+	data, err := vm.readLocalFile(relPath)
+	if relPath == "hive.lua" && errors.Is(err, fs.ErrNotExist) {
+		return shared.Kernel, nil
+	}
+	return data, err
+}
+
+func (vm *BotVM) readLocalFile(relPath string) ([]byte, error) {
 	if vm.fsys != nil {
 		full := relPath
 		if vm.subdir != "" {

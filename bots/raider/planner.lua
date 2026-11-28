@@ -364,6 +364,10 @@ function RaiderPlanner:ensurePlan()
     end
 
     local existing = rmem.raiderPlan ---@type RaiderPlan|nil
+    if rmem.layoutDraft then
+        local plan=require('hive').advanceRoads(rmem,'raiderPlan',spawn,function(pt)return self:computeRoadPath(spawn.pos,pt,pt.range) end)
+        if plan or rmem.layoutDraft then return plan end
+    end
     if existing and existing.spawnX == spawn.pos.x and existing.spawnY == spawn.pos.y then
         return existing
     end
@@ -470,14 +474,14 @@ function RaiderPlanner:ensurePlan()
 
     -- 5. Roads from spawn to sources and controller.
     ---@type table<string, boolean>
-    local roadSeen = {}
+    local draft={plan=plan,goals={},cursor=1,used={[sx..':'..sy]=true}}
     for _, src in ipairs(sources) do
         if src.pos then
-            self:addRoadPoints(plan, roadSeen, sx, sy, self:computeRoadPath(spawn.pos, src.pos, 1))
+            draft.goals[#draft.goals+1]={x=src.pos.x,y=src.pos.y,roomName=room.name,range=1}
         end
     end
     if room.controller and room.controller.pos then
-        self:addRoadPoints(plan, roadSeen, sx, sy, self:computeRoadPath(spawn.pos, room.controller.pos, 2))
+        draft.goals[#draft.goals+1]={x=room.controller.pos.x,y=room.controller.pos.y,roomName=room.name,range=2}
     end
 
     -- 6. Ramparts on primary spawn and planned towers.
@@ -486,8 +490,8 @@ function RaiderPlanner:ensurePlan()
         table.insert(plan.ramparts, { x = pt.x, y = pt.y })
     end
 
-    rmem.raiderPlan = plan
-    return plan
+    rmem.layoutDraft=draft
+    return existing
 end
 
 ---Place construction sites for the room according to priority order and RCL limits.

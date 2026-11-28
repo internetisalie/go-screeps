@@ -4,6 +4,7 @@
 local screeps <const> = require("screeps")
 
 local RaiderColony <const> = require("colony")
+local Hive <const> = require("hive")
 local EconomyAgent <const> = require("economy")
 local CombatAgent <const> = require("combat")
 
@@ -94,18 +95,22 @@ end
 
 ---Execute one full tick of the Raider colony AI.
 function RaiderBot:run()
+    Hive.begin(self.game)
     self:cleanupMemory()
     self:adoptUnassignedCreeps()
 
     local game = self.game
     local globalCounts = RaiderColony.countGlobalRoles()
 
+    local colonies={}
     if game.rooms then
         for _, room in pairs(game.rooms) do
             local isMyRoom = (room.controller and room.controller.my)
                 or (#(room:find(screeps.FIND.MY_SPAWNS) or {}) > 0)
             if isMyRoom then
-                RaiderColony.new(room, globalCounts):run()
+                local colony=RaiderColony.new(room,globalCounts)
+                colony:run()
+                colonies[#colonies+1]=colony
             else
                 CombatAgent.updateIntel(room)
             end
@@ -122,6 +127,7 @@ function RaiderBot:run()
             end
         end
     end
+    Hive.maintain(self.memory,game,colonies,RaiderColony.plan,20)
 end
 
 return {

@@ -329,10 +329,11 @@ function RaiderColony:run()
     CombatAgent.runTowers(self.room, self.hostiles)
     self:manageSpawning()
 
-    if (not self.memory.plan) or (screeps.Game.time and (screeps.Game.time % PLANNER_INTERVAL == 0)) then
-        RaiderPlanner.planRoom(self.room, self.rcl)
-    end
+end
 
+function RaiderColony:plan()
+    RaiderPlanner.planRoom(self.room,self.rcl)
+    return not self.memory.layoutDraft
 end
 
 return RaiderColony

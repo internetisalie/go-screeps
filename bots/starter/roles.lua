@@ -2,6 +2,7 @@
 -- Roles: harvester, miner, hauler, upgrader, builder, defender, scout, remoteHarvester, remoteHauler, remoteBuilder, mineralHarvester, assault, dismantler, healer.
 
 local screeps <const> = require("screeps")
+local Hive <const> = require("hive")
 local scanRoom <const> = require("room_scan")
 local runBuilderOrder <const> = require("builder_orders")
 local RoomPlanner <const> = require("planner")
@@ -622,9 +623,7 @@ function CreepAgent:upgradeRoomController()
     if not ctrl then
         return false
     end
-    if self.creep:upgradeController(ctrl) == screeps.ERR.NOT_IN_RANGE then
-        self.creep:moveTo(ctrl, travelOpts)
-    end
+    Hive.act(self.creep, "upgradeController", ctrl)
     return true
 end
 
@@ -642,9 +641,7 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         for _, s in ipairs(myStructs) do
             if s.structureType == screeps.STRUCTURE.LINK and s.pos and ctrl.pos:getRangeTo(s) <= 3 then
                 if CreepAgent.getUsedEnergy(s.store) > 0 then
-                    if creep:withdraw(s, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                        creep:moveTo(s, travelOpts)
-                    end
+                    Hive.act(creep, "withdraw", s)
                     return true
                 end
             end
@@ -653,42 +650,32 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         local ctrlContainers = CreepAgent.findContainersNear(room, ctrl.pos, 3, 1)
         local c = CreepAgent.findClosest(creep.pos, ctrlContainers)
         if c then
-            if creep:withdraw(c, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(c, travelOpts)
-            end
+            Hive.act(creep, "withdraw", c)
             return true
         end
     end
 
     local storage = CreepAgent.findRoomStorage(room)
     if storage and CreepAgent.getUsedEnergy(storage.store) >= 100 then
-        if creep:withdraw(storage, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(storage, travelOpts)
-        end
+        Hive.act(creep, "withdraw", storage)
         return true
     end
 
     local dropped = self:findDroppedEnergy()
     if dropped then
-        if creep:pickup(dropped) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(dropped, travelOpts)
-        end
+        Hive.act(creep, "pickup", dropped)
         return true
     end
 
     local container = self:findAnyEnergyContainer()
     if container then
-        if creep:withdraw(container, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(container, travelOpts)
-        end
+        Hive.act(creep, "withdraw", container)
         return true
     end
 
     local source = self:findNearestSource()
     if source then
-        if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(source, travelOpts)
-        end
+        Hive.act(creep, "harvest", source)
         return true
     end
 
@@ -702,9 +689,7 @@ function CreepAgent:harvester()
     if not self.memory.working then
         local source = self:findNearestSource()
         if source then
-            if self.creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
-                self.creep:moveTo(source, travelOpts)
-            end
+            Hive.act(self.creep, "harvest", source)
         end
         return
     end
@@ -714,9 +699,7 @@ function CreepAgent:harvester()
         includeContainers = true,
     })
     if target then
-        if self.creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            self.creep:moveTo(target, travelOpts)
-        end
+        Hive.act(self.creep, "transfer", target)
         return
     end
 
@@ -800,9 +783,7 @@ function CreepAgent:miner()
         end
     end
 
-    if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
-        creep:moveTo(source, travelOpts)
-    end
+    Hive.act(creep, "harvest", source)
 end
 
 ---3. Hauler: collects dropped energy, loots tombstones, withdraws from source containers/storage,
@@ -816,18 +797,14 @@ function CreepAgent:hauler()
         -- 1. Dropped energy.
         local dropped = self:findDroppedEnergy()
         if dropped then
-            if creep:pickup(dropped) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(dropped, travelOpts)
-            end
+            Hive.act(creep, "pickup", dropped)
             return
         end
 
         -- 2. Tombstones with energy.
         local tomb = self:findEnergyTombstone()
         if tomb then
-            if creep:withdraw(tomb, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(tomb, travelOpts)
-            end
+            Hive.act(creep, "withdraw", tomb)
             return
         end
 
@@ -838,9 +815,7 @@ function CreepAgent:hauler()
         end
         local srcContainer = CreepAgent.findClosest(creep.pos, srcContainers)
         if srcContainer then
-            if creep:withdraw(srcContainer, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(srcContainer, travelOpts)
-            end
+            Hive.act(creep, "withdraw", srcContainer)
             return
         end
 
@@ -849,9 +824,7 @@ function CreepAgent:hauler()
             local storage = CreepAgent.findRoomStorage(room)
             if storage and CreepAgent.getUsedEnergy(storage.store) > 0 then
                 self.memory.fromStorage = true
-                if creep:withdraw(storage, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                    creep:moveTo(storage, travelOpts)
-                end
+                Hive.act(creep, "withdraw", storage)
                 return
             end
         end
@@ -860,9 +833,7 @@ function CreepAgent:hauler()
         if CreepAgent.roomNeedsCriticalEnergy(room) then
             local anyC = self:findAnyEnergyContainer()
             if anyC then
-                if creep:withdraw(anyC, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                    creep:moveTo(anyC, travelOpts)
-                end
+                Hive.act(creep, "withdraw", anyC)
                 return
             end
         end
@@ -879,9 +850,7 @@ function CreepAgent:hauler()
         includeStorage = true,
     })
     if target then
-        if creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(target, travelOpts)
-        end
+        Hive.act(creep, "transfer", target)
         return
     end
 
@@ -900,9 +869,7 @@ function CreepAgent:hauler()
 
     local recipient = CreepAgent.findClosest(creep.pos, needy)
     if recipient then
-        if creep:transfer(recipient, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(recipient, travelOpts)
-        end
+        Hive.act(creep, "transfer", recipient)
         return
     end
 
@@ -1344,27 +1311,21 @@ function CreepAgent:remoteHauler()
         -- 1. Dropped energy in remote room.
         local dropped = self:findDroppedEnergy()
         if dropped then
-            if creep:pickup(dropped) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(dropped)
-            end
+            Hive.act(creep, "pickup", dropped)
             return
         end
 
         -- 2. Tombstones with energy.
         local tomb = self:findEnergyTombstone()
         if tomb then
-            if creep:withdraw(tomb, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(tomb)
-            end
+            Hive.act(creep, "withdraw", tomb)
             return
         end
 
         -- 3. Remote containers with energy.
         local container = self:findAnyEnergyContainer()
         if container then
-            if creep:withdraw(container, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(container)
-            end
+            Hive.act(creep, "withdraw", container)
             return
         end
 
@@ -1406,9 +1367,7 @@ function CreepAgent:remoteHauler()
         includeStorage = true,
     })
     if target then
-        if creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(target)
-        end
+        Hive.act(creep, "transfer", target)
         return
     end
 
@@ -1426,9 +1385,7 @@ function CreepAgent:remoteHauler()
     end
     local recipient = CreepAgent.findClosest(creep.pos, needy)
     if recipient then
-        if creep:transfer(recipient, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(recipient)
-        end
+        Hive.act(creep, "transfer", recipient)
         return
     end
 
@@ -1725,7 +1682,9 @@ function CreepAgent:remoteBuilder()
     end
 
     -- Periodically lay down remote source containers and roads back toward homeRoom.
-    if ((screeps.Game.time or 0) % 25) == 0 then
+    local now=screeps.Game.time or 0
+    if now >= (room.memory.nextRoadReview or 0) then
+        room.memory.nextRoadReview=now+25
         RoomPlanner.planRemoteRoom(room, homeRoom)
     end
 
@@ -1735,9 +1694,7 @@ function CreepAgent:remoteBuilder()
         if #sites > 0 then
             local target = CreepAgent.findClosest(creep.pos, sites)
             if target then
-                if creep:build(target) == screeps.ERR.NOT_IN_RANGE then
-                    creep:moveTo(target)
-                end
+                Hive.act(creep, "build", target)
                 return
             end
         end
@@ -1756,9 +1713,7 @@ function CreepAgent:remoteBuilder()
             end
         end
         if damaged then
-            if creep:repair(damaged) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(damaged)
-            end
+            Hive.act(creep, "repair", damaged)
             return
         end
         -- Nothing to build/repair: return home to help build locally.
@@ -1767,16 +1722,12 @@ function CreepAgent:remoteBuilder()
         -- Harvest or withdraw locally in the remote room.
         local dropped = self:findDroppedEnergy()
         if dropped then
-            if creep:pickup(dropped) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(dropped)
-            end
+            Hive.act(creep, "pickup", dropped)
             return
         end
         local src = self:findNearestSource()
         if src then
-            if creep:harvest(src) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(src)
-            end
+            Hive.act(creep, "harvest", src)
         end
     end
 end
@@ -1803,9 +1754,7 @@ function CreepAgent:mineralHarvester()
     end
 
     if (mineral.mineralAmount or 0) > 0 then
-        if creep:harvest(mineral) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(mineral)
-        end
+        Hive.act(creep, "harvest", mineral)
     elseif carried > 0 then
         if creep:transfer(storage, resType) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(storage)
@@ -1963,9 +1912,7 @@ function CreepAgent:pioneer()
         if #sites > 0 then
             local target = CreepAgent.findClosest(creep.pos, sites)
             if target then
-                if creep:build(target) == screeps.ERR.NOT_IN_RANGE then
-                    creep:moveTo(target)
-                end
+                Hive.act(creep, "build", target)
                 return
             end
         end
@@ -1976,9 +1923,7 @@ function CreepAgent:pioneer()
     else
         local src = self:findNearestSource()
         if src then
-            if creep:harvest(src) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(src)
-            end
+            Hive.act(creep, "harvest", src)
         end
     end
 end
@@ -2020,6 +1965,7 @@ function CreepAgent.run(creep)
     if creep.room then
         CreepAgent.recordRoomIntel(creep.room)
     end
+    if Hive.resume(creep) then return end
     CreepAgent.new(creep):execute()
 end
 

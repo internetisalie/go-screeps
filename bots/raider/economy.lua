@@ -2,6 +2,7 @@
 -- Roles: harvester, hauler, builder, upgrader.
 
 local screeps <const> = require("screeps")
+local Hive <const> = require("hive")
 
 ---@type table<StructureType, integer>
 local SITE_PRIORITY <const> = {
@@ -328,9 +329,7 @@ function EconomyAgent:acquireEnergy(allowHarvest, allowStorage)
     end
     if #goodDrops > 0 then
         local target = creep.pos:findClosestByRange(goodDrops) or goodDrops[1]
-        if creep:pickup(target) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(target)
-        end
+        Hive.act(creep, "pickup", target)
         return true
     end
 
@@ -346,9 +345,7 @@ function EconomyAgent:acquireEnergy(allowHarvest, allowStorage)
         end
         if #goodTombs > 0 then
             local target = creep.pos:findClosestByRange(goodTombs) or goodTombs[1]
-            if creep:withdraw(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(target)
-            end
+            Hive.act(creep, "withdraw", target)
             return true
         end
     end
@@ -368,17 +365,13 @@ function EconomyAgent:acquireEnergy(allowHarvest, allowStorage)
     end
     if #containers > 0 then
         local target = creep.pos:findClosestByRange(containers) or containers[1]
-        if creep:withdraw(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(target)
-        end
+        Hive.act(creep, "withdraw", target)
         return true
     end
 
     -- 4. Storage (when allowed).
     if storage then
-        if creep:withdraw(storage, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(storage)
-        end
+        Hive.act(creep, "withdraw", storage)
         return true
     end
 
@@ -387,9 +380,7 @@ function EconomyAgent:acquireEnergy(allowHarvest, allowStorage)
         local sources = room:find(screeps.FIND.SOURCES_ACTIVE) or room:find(screeps.FIND.SOURCES) or {} ---@type Source[]
         if #sources > 0 then
             local src = creep.pos:findClosestByRange(sources) or sources[1]
-            if creep:harvest(src) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(src)
-            end
+            Hive.act(creep, "harvest", src)
             return true
         end
     end
@@ -421,13 +412,9 @@ function EconomyAgent:runHarvester()
         end
 
         if free > 0 then
-            if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(source)
-            end
+            Hive.act(creep, "harvest", source)
         elseif container and EconomyAgent.getFreeEnergy(container.store) > 0 then
-            if creep:transfer(container, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(container)
-            end
+            Hive.act(creep, "transfer", container)
         elseif creep.drop then
             creep:drop(screeps.RESOURCE.ENERGY)
         end
@@ -442,19 +429,13 @@ function EconomyAgent:runHarvester()
     end
 
     if not self.memory.delivering then
-        if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(source)
-        end
+        Hive.act(creep, "harvest", source)
     else
         local target = self:findRefillTarget(true, false)
         if target then
-            if creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(target)
-            end
+            Hive.act(creep, "transfer", target)
         elseif room.controller and room.controller.my then
-            if creep:upgradeController(room.controller) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(room.controller)
-            end
+            Hive.act(creep, "upgradeController", room.controller)
         end
     end
 end
@@ -475,9 +456,7 @@ function EconomyAgent:runHauler()
     if self.memory.delivering then
         local target = self:findRefillTarget(true, true)
         if target then
-            if creep:transfer(target, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(target)
-            end
+            Hive.act(creep, "transfer", target)
             return
         end
         -- If everything is full, feed an upgrader creep near the controller.
@@ -491,9 +470,7 @@ function EconomyAgent:runHauler()
         end
         if #upgraders > 0 then
             local u = creep.pos:findClosestByRange(upgraders) or upgraders[1]
-            if creep:transfer(u, screeps.RESOURCE.ENERGY) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(u)
-            end
+            Hive.act(creep, "transfer", u)
         end
     else
         -- Only withdraw from storage if spawn/extensions/towers need refilling.
@@ -553,9 +530,7 @@ function EconomyAgent:runBuilder()
         end
     end
     if urgent then
-        if creep:repair(urgent) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(urgent)
-        end
+        Hive.act(creep, "repair", urgent)
         return
     end
 
@@ -575,9 +550,7 @@ function EconomyAgent:runBuilder()
                 bestDist = dist
             end
         end
-        if creep:build(bestSite) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(bestSite)
-        end
+        Hive.act(creep, "build", bestSite)
         return
     end
 
@@ -597,17 +570,13 @@ function EconomyAgent:runBuilder()
     end
     if #repairable > 0 then
         local target = creep.pos:findClosestByRange(repairable) or repairable[1]
-        if creep:repair(target) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(target)
-        end
+        Hive.act(creep, "repair", target)
         return
     end
 
     -- 4. Fallback: help upgrade controller so builders are never idle.
     if room.controller and room.controller.my then
-        if creep:upgradeController(room.controller) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(room.controller)
-        end
+        Hive.act(creep, "upgradeController", room.controller)
     end
 end
 
@@ -629,9 +598,7 @@ function EconomyAgent:runUpgrader()
     else
         local ctrl = room.controller
         if ctrl and ctrl.my then
-            if creep:upgradeController(ctrl) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(ctrl)
-            end
+            Hive.act(creep, "upgradeController", ctrl)
         end
     end
 end
@@ -656,6 +623,7 @@ function EconomyAgent.run(creep)
     if not creep or creep.spawning or not creep.memory then
         return
     end
+    if Hive.resume(creep) then return end
     EconomyAgent.new(creep):execute()
 end
 

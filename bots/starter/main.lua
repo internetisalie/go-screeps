@@ -5,6 +5,7 @@ local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
 
 local Colony <const> = require("colony")
+local Hive <const> = require("hive")
 local CreepAgent <const> = require("roles")
 
 ---@class Hivemind
@@ -97,16 +98,20 @@ end
 
 ---Execute one full tick across all owned colonies and creeps.
 function Hivemind:run()
+    Hive.begin(self.game)
     self:cleanupMemory()
     self:adoptUnassignedCreeps()
 
+    local colonies={}
     if self.game.rooms then
         for _, room in pairs(self.game.rooms) do
             CreepAgent.recordRoomIntel(room)
             local isMyRoom = (room.controller and room.controller.my)
                 or (#(scanRoom(room, screeps.FIND.MY_SPAWNS)) > 0)
             if isMyRoom then
-                Colony.new(room):run()
+                local colony=Colony.new(room)
+                colony:run()
+                colonies[#colonies+1]=colony
             end
         end
     end
@@ -116,6 +121,7 @@ function Hivemind:run()
             CreepAgent.run(creep)
         end
     end
+    Hive.maintain(self.memory,self.game,colonies,Colony.plan,25)
 end
 
 ---Main tick entry point invoked every tick by the Screeps Lua engine.

@@ -227,6 +227,10 @@ func (r *LocalRunner) AttachDirBot(username, roomName, dir string) error {
 
 // StepTick runs all bots for the current tick and then advances the simulation world by 1 tick.
 func (r *LocalRunner) StepTick() {
+	r.step(false)
+}
+
+func (r *LocalRunner) step(background bool) bool {
 	window := r.timings.Load()
 	var start time.Time
 	if window != nil {
@@ -234,14 +238,18 @@ func (r *LocalRunner) StepTick() {
 	}
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
+	if background && r.Paused() {
+		return false
+	}
 	if window != nil {
 		r.stepTimed(window, start)
-		return
+		return true
 	}
 	r.runBotsLocked(nil)
 	r.world.Step()
 	r.refreshSummariesLocked()
 	r.autosaveLocked()
+	return true
 }
 
 func (r *LocalRunner) runBotsLocked(samples []botSample) {
@@ -382,6 +390,8 @@ func (r *LocalRunner) SetTickPeriod(d time.Duration) {
 
 // SetPaused pauses or resumes the background simulation loop.
 func (r *LocalRunner) SetPaused(paused bool) {
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
 	r.stateMu.Lock()
 	r.paused = paused
 	r.stateMu.Unlock()
@@ -554,8 +564,7 @@ func (r *LocalRunner) waitPaused(ctx context.Context, period *time.Duration, tic
 }
 
 func (r *LocalRunner) stepAndNotify(onUpdate func()) {
-	r.StepTick()
-	if onUpdate != nil {
+	if r.step(true) && onUpdate != nil {
 		onUpdate()
 	}
 }

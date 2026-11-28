@@ -46,6 +46,7 @@ type storeRef struct {
 }
 
 type BotVM struct {
+	plan turnPlan
 	// MoveTrace is an optional replay observer, called on the bot's tick goroutine.
 	MoveTrace func(MoveSample)
 	Username  string
@@ -325,6 +326,11 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 
 	vm.world = world
 	vm.tickStart = time.Now()
+	if vm.continueTurn(world) {
+		vm.setStats(time.Since(vm.tickStart), "")
+		return nil
+	}
+	vm.plan.reset()
 	vm.refreshGame(world)
 
 	if vm.loopFn == nil {
@@ -350,6 +356,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
 			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
+		vm.plan.reset()
 		vm.setStats(elapsed, err.Error())
 		vm.AppendLog(fmt.Sprintf("[%s] error: %v", vm.Username, err))
 		return err

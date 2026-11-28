@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"go-screeps/bots/shared"
 	"go-screeps/internal/engine"
 
 	"github.com/arnodel/golua/lib"
@@ -136,6 +137,11 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 	if !ok {
 		t.Fatalf("package.preload table missing")
 	}
+	fn, err := r.CompileAndLoadLuaChunk("hive.lua", shared.Kernel, rt.TableValue(r.GlobalEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	preload.Set(rt.StringValue("hive"), rt.FunctionValue(fn))
 	return preload
 }
 
@@ -375,6 +381,9 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		local Memory, Game = screeps.Memory, screeps.Game
 		assert(Memory.creeps.dead_creep == nil, "dead_creep should be cleaned up")
 		assert(Memory.rooms.W1N1 ~= nil and Memory.rooms.W1N1.threat ~= nil, "threat memory should be populated")
+		assert(Memory.rooms.W1N1.layoutDraft and not Memory.rooms.W1N1.plan, "draft must not replace the active plan halfway through")
+		local Colony=require('colony');local hive=require('hive');local c=Colony.new(Game.rooms.W1N1)
+		for i=1,100 do Game.time=Game.time+1;hive.maintain(Memory,Game,{c},Colony.plan,25);if Memory.rooms.W1N1.plan then break end end
 		assert(Memory.rooms.W1N1.plan ~= nil, "planner memory should be populated")
 		assert(Game.rooms.W1N1.sitesCreated > 0, "planner should place construction sites at RCL 5")
 		assert(Game.rooms.W1N1.visual.circles == 0 and Game.rooms.W1N1.visual.lines == 0, "bot emitted visual commands")

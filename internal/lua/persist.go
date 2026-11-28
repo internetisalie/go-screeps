@@ -249,6 +249,8 @@ func (vm *BotVM) ImportMemory(mem map[string]any) {
 	if vm == nil || vm.R == nil || vm.screepsMod == nil {
 		return
 	}
+	vm.plan.reset()
+	clear(vm.plan.pairs)
 	tbl, ok := tblGet(vm.screepsMod, "Memory").TryTable()
 	if !ok {
 		tbl = rt.NewTable()

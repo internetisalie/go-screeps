@@ -613,6 +613,10 @@ function RoomPlanner:ensurePlan()
     end
 
     local existing = rmem.plan
+    if rmem.layoutDraft then
+        local plan=require('hive').advanceRoads(rmem,'plan',spawn,function(pt)return self:findRoadPath(spawn.pos,pt) end)
+        if plan or rmem.layoutDraft then return plan end
+    end
     if existing and existing.spawnX == spawn.pos.x and existing.spawnY == spawn.pos.y
         and type(existing.extensions) == "table" and type(existing.bays) == "table" then
         return existing
@@ -914,19 +918,12 @@ function RoomPlanner:ensurePlan()
         table.insert(targets, bay)
     end
 
-    for _, targetPos in ipairs(targets) do
-        local path = self:findRoadPath(spawn.pos, targetPos)
-        for _, step in ipairs(path) do
-            local key = RoomPlanner.tileKey(step.x, step.y)
-            if not roadSeen[key] and not reserved[key] and terrain:get(step.x, step.y) ~= 1 then
-                roadSeen[key] = true
-                table.insert(plan.roads, { x = step.x, y = step.y })
-            end
-        end
-    end
-
-    rmem.plan = plan
-    return plan
+    local draft={plan=plan,goals={},cursor=1,used={}}
+    for k in pairs(reserved) do draft.used[(k//50)..':'..(k%50)]=true end
+    for _,p in ipairs(plan.roads) do draft.used[p.x..':'..p.y]=true end
+    for _,p in ipairs(targets) do draft.goals[#draft.goals+1]={x=p.x,y=p.y,roomName=self.room.name} end
+    rmem.layoutDraft=draft
+    return existing
 end
 
 ---Plan structures and place construction sites for this room at the given RCL.
@@ -940,6 +937,7 @@ function RoomPlanner:plan(rcl)
     end
 
     local plan = self:ensurePlan()
+    if not plan and self.memory.layoutDraft then return end
     if plan then
         plan.lastTick = screeps.Game.time or 0
         plan.rcl = rcl

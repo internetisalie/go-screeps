@@ -179,6 +179,7 @@ func optInt(c *rt.GoCont, n int) int {
 func (vm *BotVM) initAPI() {
 	vm.initMetatables()
 	vm.screepsMod = vm.buildScreepsModule()
+	tblSet(vm.screepsMod, "continueOrders", rt.FunctionValue(vm.newGoFunc("continueOrders", vm.requestContinuations, 1, false)))
 	if pkg, ok := vm.R.GlobalEnv().Get(rt.StringValue("package")).TryTable(); ok {
 		if loaded, ok := pkg.Get(rt.StringValue("loaded")).TryTable(); ok {
 			loaded.Set(rt.StringValue("screeps"), rt.TableValue(vm.screepsMod))
@@ -1707,10 +1708,7 @@ func (vm *BotVM) creepMove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{
-		ActorID:   id,
-		Direction: dir,
-	})
+	code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{ActorID: id, Direction: dir})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
@@ -1745,17 +1743,14 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		MoverUser: vm.UserID,
 	}
 	hasRange, customRange, reuse := parseMoveOptions(optsVal, &pathOpts)
+	reuse = vm.plan.routeBudget(&pathOpts, reuse)
 
 	t.RequireCPU(500)
 	vm.world.RLock()
 	var actor *engine.Entity
-	var room *engine.Room
-	for _, r := range vm.world.Rooms {
-		if e, found := r.Entities[id]; found {
-			actor = e
-			room = r
-			break
-		}
+	room := vm.world.Rooms[vm.entityRoom[id]]
+	if room != nil {
+		actor = room.Entities[id]
 	}
 	if code := checkMoveActor(actor, room, tr, vm.UserID); code != engine.OK {
 		vm.world.RUnlock()
@@ -1768,6 +1763,10 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 
 	dir, inRange := vm.chooseMoveDirection(hasRange, customRange, room, tx, ty, actor, pathOpts, reuse)
+	if vm.plan.horizon > 0 && dir != 0 {
+		target, _ := extractTargetID(argAt(c, 1))
+		vm.plan.addMove(plannedMove{id: id, room: room.Name, target: target, x: tx, y: ty, hasRange: hasRange, rng: customRange, opts: pathOpts, reuse: reuse})
+	}
 	vm.world.RUnlock()
 	if inRange {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
@@ -1877,10 +1876,14 @@ func targetAction[R ~struct{ ActorID, TargetID string }](vm *BotVM, queue func(*
 		if !ok {
 			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
-		code := queue(vm.world, vm.UserID, R{
+		request := R{
 			ActorID:  actorID,
 			TargetID: targetID,
-		})
+		}
+		code := queue(vm.world, vm.UserID, request)
+		if vm.plan.horizon > 0 && (code == engine.OK || code == engine.ErrNotInRange) {
+			vm.plan.addTarget(any(request))
+		}
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 }
@@ -1896,7 +1899,7 @@ func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
-	code := vm.world.QueueCreepAction(vm.UserID, engine.TransferRequest{
+	code := vm.queueContinuable(engine.TransferRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -1916,7 +1919,7 @@ func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
-	code := vm.world.QueueCreepAction(vm.UserID, engine.WithdrawRequest{
+	code := vm.queueContinuable(engine.WithdrawRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -1932,7 +1935,7 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 1, engine.ResourceEnergy)
 	amount := optInt(c, 2)
-	code := vm.world.QueueCreepAction(vm.UserID, engine.DropRequest{
+	code := vm.queueContinuable(engine.DropRequest{
 		ActorID:      actorID,
 		ResourceType: resType,
 		Amount:       amount,
@@ -1945,7 +1948,7 @@ func (vm *BotVM) creepRangedMassAttack(t *rt.Thread, c *rt.GoCont) (rt.Cont, err
 	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	code := vm.world.QueueCreepAction(vm.UserID, engine.RangedMassAttackRequest{ActorID: actorID})
+	code := vm.queueContinuable(engine.RangedMassAttackRequest{ActorID: actorID})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
