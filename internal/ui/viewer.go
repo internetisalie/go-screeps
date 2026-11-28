@@ -113,14 +113,22 @@ func (v viewerApp) CreateState() core.State {
 	s.session.appCtx = ctx
 	s.session.cancel = cancel
 
-	scheduler := &refreshScheduler{ctx: ctx, apply: func() {
+	scheduler := &refreshScheduler{ctx: ctx}
+	scheduler.apply = func() {
+		// At Max several simulation turns occur per frame. Coalesce expensive
+		// world snapshots while keeping camera and animation repaints responsive.
+		if s.session.localRunner != nil && s.speedIdx == len(localSpeeds)-1 {
+			scheduler.interval.Store(int64(time.Second / 30))
+		} else {
+			scheduler.interval.Store(0)
+		}
 		s.SetState(func() {
 			if s.session.provider != nil {
 				s.applySnapshot(s.session.provider.Snapshot())
 			}
 		})
 		s.signal.Notify()
-	}}
+	}
 	s.session.onUpdate = scheduler.request
 
 	v.launch.start(s, v.room)
@@ -233,7 +241,7 @@ func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
 		names := iso.NeighborRoomNames(newSnap.Room, 2)
 		neighbors := make([]*screeps.RoomSnapshot, 0, len(names))
 		for _, rn := range names {
-			if rn == newSnap.Room {
+			if rn == newSnap.Room || (!s.session.localRunner.Paused() && !s.cam.RoomInView(newSnap.Room, rn, s.painter.LastSize)) {
 				continue
 			}
 			if w.GetRoom(rn) != nil {

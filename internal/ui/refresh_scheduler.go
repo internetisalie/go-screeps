@@ -16,6 +16,7 @@ type refreshScheduler struct {
 	uiTrailing atomic.Bool
 	uiDirty    atomic.Bool
 	lastUISync atomic.Int64 // unix nanos of last UI snapshot apply
+	interval   atomic.Int64 // world snapshots; input and animation use their own repaint paths
 }
 
 func (s *refreshScheduler) request() {
@@ -24,7 +25,7 @@ func (s *refreshScheduler) request() {
 	}
 	// Coalesce UI refreshes (leading + trailing) so high-speed simulation never backlogs
 	// Cocoa/Metal VSync while guaranteeing the latest snapshot is never silently dropped.
-	const minInterval = int64(16 * time.Millisecond)
+	minInterval := max(int64(16*time.Millisecond), s.interval.Load())
 	elapsed := time.Now().UnixNano() - s.lastUISync.Load()
 	if elapsed < minInterval {
 		if s.uiTrailing.CompareAndSwap(false, true) {

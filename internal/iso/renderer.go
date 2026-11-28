@@ -638,6 +638,22 @@ func roomVisibleYaw(r *worldRoom, originX, originY, halfW, halfH, extMargin, cos
 	return !(xMax < -20 || xMin > sz.W+20 || yMax < -40 || yMin-extMargin > sz.H+40)
 }
 
+// RoomInView uses the same projected bounds as the painter, before the
+// viewer allocates full object snapshots for surrounding rooms.
+func (cam Camera) RoomInView(center, neighbor string, sz geom.Size) bool {
+	if !cam.Fitted || sz.W <= 0 || sz.H <= 0 {
+		return true
+	}
+	cx, cy, ok := ParseRoomCoords(center)
+	nx, ny, valid := ParseRoomCoords(neighbor)
+	if !ok || !valid {
+		return true
+	}
+	cosY, sinY := cam.YawCosSin()
+	halfH := BaseH / 2 * cam.Zoom
+	return roomVisibleYaw(&worldRoom{offX: (nx - cx) * GridSize, offY: (ny - cy) * GridSize}, sz.W/2+cam.PanX, sz.H/2+cam.PanY, BaseW/2*cam.Zoom, halfH, 40*cam.Zoom+4*halfH, cosY, sinY, sz)
+}
+
 func (p *Painter) ensureTerrainImage(rooms []*worldRoom) *paint.Image {
 	h := hashWorldRooms(rooms)
 	if p.terrainImg != nil && p.terrainImgHash == h {
