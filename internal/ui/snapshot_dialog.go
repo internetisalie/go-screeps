@@ -109,7 +109,8 @@ type snapshotDialogState struct {
 	filePath         field.InputController
 	browsing         bool
 	table            collection.TableController
-	naming           bool
+	draft            *lua.SnapshotDraft
+	draftName        string
 	confirm, message string
 }
 
@@ -133,8 +134,8 @@ func (d *snapshotDialogState) refresh() {
 func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	body := []core.Widget{d.header(th), d.quickActions(th), d.snapshotList(), basic.SizedBox{Height: 74, Child: d.previewCard(th)}}
-	if d.naming {
-		body = append(body, field.Input{Placeholder: "Snapshot name", Label: "Save a named snapshot", Controller: &d.name, OnSubmit: func(string) { d.saveAs() }})
+	if d.draft != nil {
+		body = append(body, field.Input{Value: d.draftName, Placeholder: "Snapshot name", Label: "Save a named snapshot", Controller: &d.name, OnChange: func(name string) { d.SetState(func() { d.draftName = name; d.confirm = ""; d.message = "" }) }, OnSubmit: func(string) { d.saveAs() }})
 	}
 	if d.browsing {
 		body = append(body, field.Input{Label: "Snapshot file path", Placeholder: "/path/to/world_state.json", Controller: &d.filePath, OnSubmit: d.loadPath})
@@ -157,14 +158,22 @@ func (d *snapshotDialogState) actions() []core.Widget {
 			load = d.load
 		}
 	}
-	if d.naming {
-		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.naming = false; d.message = "" }) }}, control.Button{Label: "Save snapshot", Style: control.ButtonPrimary, OnPress: d.saveAs}}
+	if d.draft != nil {
+		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.message = "" }) }}, control.Button{Label: "Save snapshot", Style: control.ButtonPrimary, OnPress: d.saveAs}}
 	}
 	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.deleteButton(del)}
 }
 
 func (d *snapshotDialogState) ask(action string) {
 	d.SetState(func() { d.confirm = action; d.message = fmt.Sprintf("Confirm %s of %q?", action, d.selected.Name) })
+}
+
+func (d *snapshotDialogState) beginSaveAs() {
+	s := d.dialog.viewer
+	s.syncViewerState()
+	draft := s.session.localRunner.CaptureSnapshot()
+	d.SetState(func() { d.draft = &draft; d.draftName = ""; d.browsing = false; d.confirm = ""; d.message = "" })
+	d.name.Focus()
 }
 
 func (d *snapshotDialogState) saveAs() {
@@ -176,7 +185,21 @@ func (d *snapshotDialogState) saveAs() {
 			return
 		}
 	}
-	d.save("", name)
+	d.saveDraft("", name)
+}
+
+func (d *snapshotDialogState) saveDraft(id, name string) {
+	info, err := d.dialog.store.SaveDraft(*d.draft, id, name)
+	d.result(fmt.Sprintf("Saved %s at tick %d", info.Name, info.Tick), err)
+	if err == nil {
+		for i, p := range d.slots {
+			if p.ID == info.ID {
+				d.table.Select(i)
+				d.selected = p
+				break
+			}
+		}
+	}
 }
 
 func (d *snapshotDialogState) save(id, name string) {
@@ -192,14 +215,14 @@ func (d *snapshotDialogState) result(message string, err error) {
 			return
 		}
 		d.message = message
-		d.naming = false
+		d.draft = nil
 		d.refresh()
 	})
 }
 
 func (d *snapshotDialogState) confirmAction() {
 	if d.confirm == "overwrite" {
-		d.save(d.selected.ID, d.selected.Name)
+		d.saveDraft(d.selected.ID, d.selected.Name)
 		return
 	}
 	d.result("Snapshot deleted", d.dialog.store.Delete(d.selected.ID))
@@ -215,7 +238,7 @@ func (d *snapshotDialogState) loadID(id string) {
 }
 
 func (d *snapshotDialogState) browseSnapshot() {
-	d.SetState(func() { d.naming = false; d.confirm = ""; d.message = "" })
+	d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" })
 	gowaku.ShowFileDialog(d.Context(), gowaku.FileDialog{Title: "Load simulation snapshot", Filters: []gowaku.FileFilter{{Name: "Simulation snapshots", Patterns: []string{"*.json"}}, {Name: "All files", Patterns: []string{"*"}}}}, func(paths []string, err error) {
 		if !d.Mounted() {
 			return

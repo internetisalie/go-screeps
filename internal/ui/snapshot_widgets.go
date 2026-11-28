@@ -36,10 +36,7 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 	save := interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { d.save(lua.QuickSlot, "Quicksave") }}
 	load := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: quickload}
 	quick := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, saveGlyph, true)}, basic.Expanded{Child: snapshotButton(th, load, loadGlyph, false)}}}
-	saveAs := interact.Action{Label: "Save As…", OnInvoke: func() {
-		d.SetState(func() { d.naming = true; d.browsing = false; d.confirm = ""; d.message = "" })
-		d.name.Focus()
-	}}
+	saveAs := interact.Action{Label: "Save As…", OnInvoke: d.beginSaveAs}
 	files := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, saveAs, saveGlyph, false)}, basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, loadGlyph, false)}}}
 	return interact.Actions{Actions: []interact.Action{save, load}, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{quick, files}}}
 }
@@ -110,7 +107,13 @@ func (d *snapshotDialogState) snapshotList() core.Widget {
 
 func (d *snapshotDialogState) previewCard(th *theme.Theme) core.Widget {
 	p := d.selected
-	if p.ID == "" {
+	if d.draft != nil {
+		p = d.draft.Info
+		p.Name = d.draftName
+		if p.Name == "" {
+			p.Name = "New snapshot"
+		}
+	} else if p.ID == "" {
 		return basic.Text{Content: "Select a snapshot to preview it, or use Save As… to create one."}
 	}
 	sty := styleOf(th)

@@ -53,6 +53,16 @@ func (s SnapshotStore) path(id string) (string, error) {
 
 // Save creates a named slot if id is empty, or atomically replaces the specified slot.
 func (s SnapshotStore) Save(r *LocalRunner, id, name string) (SnapshotInfo, error) {
+	return s.SaveDraft(r.CaptureSnapshot(), id, name)
+}
+
+// SnapshotDraft holds the tick shown in the Save As preview while the user names it.
+type SnapshotDraft struct {
+	state SaveFile
+	Info  SnapshotInfo
+}
+
+func (s SnapshotStore) SaveDraft(d SnapshotDraft, id, name string) (SnapshotInfo, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 160 {
 		return SnapshotInfo{}, fmt.Errorf("enter a snapshot name (1–160 bytes)")
@@ -66,17 +76,18 @@ func (s SnapshotStore) Save(r *LocalRunner, id, name string) (SnapshotInfo, erro
 	if err != nil {
 		return SnapshotInfo{}, err
 	}
-	sf, info := r.snapshotCapture(id, name)
+	sf, info := d.state, d.Info
+	info.ID, info.Name = id, name
 	sf.Snapshot = &info
 	err = writeSaveFile(path, sf)
 	return info, err
 }
 
-func (r *LocalRunner) snapshotCapture(id, name string) (SaveFile, SnapshotInfo) {
+func (r *LocalRunner) CaptureSnapshot() SnapshotDraft {
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
 	sf := r.captureStateLocked()
-	info := SnapshotInfo{ID: id, Name: name, Tick: sf.World.GameTime, Created: time.Now(), Rooms: len(sf.World.Rooms), GCL: 1}
+	info := SnapshotInfo{Tick: sf.World.GameTime, Created: time.Now(), Rooms: len(sf.World.Rooms), GCL: 1}
 	for _, room := range sf.World.Rooms {
 		for _, e := range room.Entities {
 			if e.Type == engine.TypeCreep {
@@ -89,7 +100,7 @@ func (r *LocalRunner) snapshotCapture(id, name string) (SaveFile, SnapshotInfo) 
 		info.GCL, _, _ = r.world.UserGCLInfoLocked(r.bots[0].UserID)
 		r.world.RUnlock()
 	}
-	return sf, info
+	return SnapshotDraft{sf, info}
 }
 
 func (s SnapshotStore) Load(id string) (*SaveFile, error) {
