@@ -12,6 +12,7 @@ import (
 // Replay-only counters. Read the engine's applied action log after each step;
 // attempted Lua actions (including rejected ones) do not count as work.
 type outcomeProbe struct {
+	world   *engine.World
 	bots    []*lua.BotVM
 	turns   map[string][]time.Duration
 	errors  map[string]int
@@ -22,7 +23,8 @@ func startOutcomes(r *lua.LocalRunner, enabled bool) *outcomeProbe {
 	if !enabled {
 		return nil
 	}
-	return &outcomeProbe{bots: r.Bots(), turns: map[string][]time.Duration{}, errors: map[string]int{}, actions: map[string]map[string]int{}}
+	r.World().TrackOutput()
+	return &outcomeProbe{world: r.World(), bots: r.Bots(), turns: map[string][]time.Duration{}, errors: map[string]int{}, actions: map[string]map[string]int{}}
 }
 
 func (p *outcomeProbe) observe(w *engine.World) {
@@ -65,6 +67,7 @@ func (p *outcomeProbe) report() {
 			continue
 		}
 		slices.Sort(d)
+		fmt.Printf("bot=%q output=%+v\n", name, p.world.ColonyOutput(vm.UserID))
 		percentile := func(n int) time.Duration { return d[(len(d)*n+99)/100-1] }
 		fmt.Printf("bot=%q turns=%d errors=%d p50=%v p95=%v p99=%v applied_actions=%v\n", name, len(d), p.errors[name], percentile(50), percentile(95), percentile(99), p.actions[name])
 	}

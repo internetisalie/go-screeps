@@ -68,6 +68,9 @@ var StructureHitsMax = map[string]int{
 }
 
 func completeConstructionSite(w *World, room *Room, site *Entity) {
+	if o := w.output[site.User]; o != nil {
+		o.StructuresCompleted++
+	}
 	delete(room.Entities, site.ID)
 
 	st := site.StructureType

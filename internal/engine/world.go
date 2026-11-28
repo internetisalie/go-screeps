@@ -96,6 +96,7 @@ func (e *Entity) SetAction(action string, x, y int) {
 
 // Room holds the 50x50 terrain grid, entities, and visuals for a single Screeps room.
 type Room struct {
+	passiveIDs     []string // sorted, refreshed under the world write lock
 	Name           string
 	Terrain        [RoomSize * RoomSize]uint8 // 0=plain, 1=wall, 2=swamp
 	Entities       map[string]*Entity
@@ -105,6 +106,9 @@ type Room struct {
 
 // World holds the complete simulation state across all rooms.
 type World struct {
+	// Hints rebuilt while resetting per-tick action logs. Validate on lookup:
+	// movement, imports and tests may replace room contents between steps.
+	actorRooms map[string]string
 	mu         sync.RWMutex
 	GameTime   int64
 	Rooms      map[string]*Room
@@ -114,6 +118,7 @@ type World struct {
 	Status     string
 
 	nextID   uint64
+	output   map[string]*ColonyOutput
 	pending  pendingRequests
 	events   []WorldEvent
 	eventSeq uint64
@@ -288,6 +293,11 @@ func (w *World) GetEntity(id string) *Entity {
 }
 
 func (w *World) getEntityLocked(id string) *Entity {
+	if r := w.Rooms[w.actorRooms[id]]; r != nil {
+		if e := r.Entities[id]; e != nil {
+			return e
+		}
+	}
 	for _, r := range w.Rooms {
 		if e, ok := r.Entities[id]; ok {
 			return e

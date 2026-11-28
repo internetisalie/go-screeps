@@ -185,6 +185,9 @@ func (r TransferRequest) apply(a creepContext) {
 	taken := actor.SubStore(res, amt)
 	if taken > 0 {
 		target.AddStore(res, taken)
+		if o := a.w.output[actor.User]; o != nil && res == ResourceEnergy {
+			o.EnergyDelivered += int64(taken)
+		}
 		actor.SetAction("transfer", target.X, target.Y)
 		if target.Type == TypeCreep {
 			target.SetAction("receive", actor.X, actor.Y)
@@ -293,6 +296,9 @@ func (r BuildRequest) apply(a creepContext) {
 	actor.SubStore(ResourceEnergy, amt)
 	target.Progress += amt
 	actor.SetAction("build", target.X, target.Y)
+	if o := w.output[actor.User]; o != nil {
+		o.BuildProgress += int64(amt)
+	}
 	if target.Progress >= target.ProgressTotal {
 		completeConstructionSite(w, room, target)
 	}
@@ -405,6 +411,9 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 		w.UserGCL = make(map[string]int)
 	}
 	w.UserGCL[actor.User] += amt
+	if o := w.output[actor.User]; o != nil {
+		o.UpgradeProgress += int64(amt)
+	}
 	if dg, ok := ControllerDowngrade[target.Level]; ok {
 		target.DowngradeTime = w.GameTime + int64(dg)
 	}

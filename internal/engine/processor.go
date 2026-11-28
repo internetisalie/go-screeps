@@ -13,6 +13,11 @@ func (w *World) Step() {
 	defer w.mu.Unlock()
 
 	w.GameTime++
+	if w.actorRooms == nil {
+		w.actorRooms = map[string]string{}
+	} else {
+		clear(w.actorRooms)
+	}
 
 	// Clear previous tick's action logs / say text and promote pending visuals.
 	roomNames := make([]string, 0, len(w.Rooms))
@@ -21,6 +26,9 @@ func (w *World) Step() {
 		room.Visuals = room.pendingVisuals
 		room.pendingVisuals = nil
 		for _, e := range room.Entities {
+			if e.User != "" {
+				w.actorRooms[e.ID] = name
+			}
 			e.ActionLog = nil
 			e.SayText = ""
 		}
@@ -99,11 +107,7 @@ func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) 
 func processRoomPassives(w *World, roomNames []string) {
 	for _, rName := range roomNames {
 		room := w.Rooms[rName]
-		ids := make([]string, 0, len(room.Entities))
-		for id := range room.Entities {
-			ids = append(ids, id)
-		}
-		sort.Strings(ids)
+		ids := room.sortedPassiveIDs()
 
 		ctrl := room.FindController()
 		roomOwned := ctrl != nil && ctrl.User != ""
@@ -127,6 +131,27 @@ func processRoomPassives(w *World, roomNames []string) {
 			removeDestroyedStructure(w, room, e, id)
 		}
 	}
+}
+
+func (r *Room) sortedPassiveIDs() []string {
+	if len(r.passiveIDs) == len(r.Entities) {
+		valid := true
+		for _, id := range r.passiveIDs {
+			if r.Entities[id] == nil {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			return r.passiveIDs
+		}
+	}
+	r.passiveIDs = r.passiveIDs[:0]
+	for id := range r.Entities {
+		r.passiveIDs = append(r.passiveIDs, id)
+	}
+	sort.Strings(r.passiveIDs)
+	return r.passiveIDs
 }
 
 func tickSpawn(e *Entity, userEnergy map[string]int) {

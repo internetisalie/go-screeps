@@ -178,6 +178,9 @@ func completeSpawn(w *World, room *Room, spawn *Entity) {
 			creep.X = nx
 			creep.Y = ny
 			creep.Spawning = false
+			if o := w.output[creep.User]; o != nil {
+				o.CreepsSpawned++
+			}
 			ttl := int64(CreepLifeTime)
 			if creep.CountActiveParts(PartClaim) > 0 {
 				ttl = int64(CreepClaimLifeTime)
