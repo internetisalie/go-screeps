@@ -467,7 +467,7 @@ func (r ClaimControllerRequest) apply(a creepContext) {
 	target.ReservationUser = ""
 	target.ReservationEndTime = 0
 	syncRoomSourceCapacities(room, true)
-	w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s claimed %s!", w.userNameLocked(actor.User), room.Name))
+	w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s claimed %s!", w.userNameLocked(actor.User), room.Name), target)
 	actor.SetAction("claimController", target.X, target.Y)
 }
 

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"go-screeps/internal/engine"
@@ -23,14 +24,15 @@ const (
 // ViewerState captures the interactive viewer's camera and execution settings
 // so restarts resume at the exact same room, angle, zoom, speed, and pause state.
 type ViewerState struct {
-	Room        string  `json:"room,omitempty"`
-	PanX        float32 `json:"panX"`
-	PanY        float32 `json:"panY"`
-	Zoom        float32 `json:"zoom"`
-	Yaw         float32 `json:"yaw"`
-	SpeedIdx    int     `json:"speedIdx"`
-	Paused      bool    `json:"paused"`
-	ShowVisuals bool    `json:"showVisuals"`
+	Bookmarks   []string `json:"bookmarks,omitempty"`
+	Room        string   `json:"room,omitempty"`
+	PanX        float32  `json:"panX"`
+	PanY        float32  `json:"panY"`
+	Zoom        float32  `json:"zoom"`
+	Yaw         float32  `json:"yaw"`
+	SpeedIdx    int      `json:"speedIdx"`
+	Paused      bool     `json:"paused"`
+	ShowVisuals bool     `json:"showVisuals"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,
@@ -286,6 +288,7 @@ func (r *LocalRunner) SetStatePath(path string, saveEvery int) {
 // SetViewerState stores the latest viewer camera & execution settings to include in saves.
 func (r *LocalRunner) SetViewerState(vs ViewerState) {
 	cp := vs
+	cp.Bookmarks = slices.Clone(vs.Bookmarks)
 	r.stateMu.Lock()
 	r.viewerState = &cp
 	r.stateMu.Unlock()

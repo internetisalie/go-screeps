@@ -48,6 +48,7 @@ func (f eventFeed) Build(core.BuildContext) core.Widget {
 type eventRow struct {
 	core.StatelessBase
 	event    engine.WorldEvent
+	selected bool
 	onSelect func(engine.WorldEvent)
 	th       *theme.Theme
 }
@@ -94,6 +95,10 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 			Style:   th.Text.Caption.WithColor(sty.Text.Secondary),
 		},
 	)
+	border := sty.Surface.Border
+	if r.selected {
+		border = sty.Surface.Focus
+	}
 	return interact.GestureDetector{
 		OnTap: func() {
 			if r.onSelect != nil {
@@ -104,7 +109,7 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 			Color:   sty.Surface.Card,
 			Padding: geom.Symmetric(7, 4),
 			Radius:  4,
-			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
+			Border:  paint.Stroke{Width: 1, Color: border},
 			Child: basic.Row{
 				Cross:    layout.CrossCenter,
 				Spacing:  6,

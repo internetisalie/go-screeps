@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,6 +48,11 @@ type viewerState struct {
 	core.StateBase
 	page           viewerPage
 	selectedColony string
+	bookmarks      []string
+	directoryInput field.InputController
+	cardScroll     basic.ScrollController
+	eventFilter    string
+	previewID      uint64
 	localConfig    *localLaunch
 	session        viewerSession
 	snap           screeps.RoomSnapshot
@@ -155,9 +161,13 @@ func (s *viewerState) startLocalSim(ignoreSaved bool) {
 }
 
 func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState) {
+	s.bookmarks = nil
+	s.selectedColony, s.previewID = "", 0
 	s.blueprintRoom = ""
 	s.painter.Blueprints = nil
 	if vs != nil {
+		s.bookmarks = slices.Clone(vs.Bookmarks)
+		slices.Sort(s.bookmarks)
 		if vs.Room != "" && runner.World().GetRoom(vs.Room) != nil {
 			runner.SwitchRoom(vs.Room)
 			s.initRoom = vs.Room
@@ -201,6 +211,7 @@ func (s *viewerState) syncViewerState() {
 		room = s.initRoom
 	}
 	s.session.localRunner.SetViewerState(lua.ViewerState{
+		Bookmarks:   s.bookmarks,
 		Room:        room,
 		PanX:        s.cam.PanX,
 		PanY:        s.cam.PanY,

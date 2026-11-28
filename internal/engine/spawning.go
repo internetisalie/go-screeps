@@ -184,7 +184,7 @@ func completeSpawn(w *World, room *Room, spawn *Entity) {
 			}
 			creep.AgeTime = w.GameTime + ttl
 			spawn.SpawningInfo = nil
-			w.recordEventLocked(room.Name, "spawn", fmt.Sprintf("Spawned: %s", creep.Name))
+			w.recordEventLocked(room.Name, "spawn", fmt.Sprintf("Spawned: %s", creep.Name), creep)
 			placed = true
 			break
 		}

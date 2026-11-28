@@ -75,7 +75,7 @@ func checkControllerUpgrade(w *World, room *Room, ctrl *Entity) {
 		ctrl.Progress -= needed
 		ctrl.Level++
 		ctrl.SafeModeAvailable++
-		w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s reached RCL %d", w.userNameLocked(ctrl.User), ctrl.Level))
+		w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s reached RCL %d", w.userNameLocked(ctrl.User), ctrl.Level), ctrl)
 		ctrl.ProgressTotal = ControllerLevels[ctrl.Level]
 		if dg, ok := ControllerDowngrade[ctrl.Level]; ok {
 			ctrl.DowngradeTime = w.GameTime + int64(dg)

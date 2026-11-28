@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"testing/fstest"
 
@@ -27,7 +28,7 @@ func snapshotFixture(t *testing.T) (*LocalRunner, SnapshotStore, fstest.MapFS) {
 
 func TestSnapshotRoundTrip(t *testing.T) {
 	r, s, _ := snapshotFixture(t)
-	view := ViewerState{Room: "W1N1", Zoom: 2, PanX: 17, SpeedIdx: 4, Paused: true}
+	view := ViewerState{Room: "W1N1", Bookmarks: []string{"W1N1", "W2N1"}, Zoom: 2, PanX: 17, SpeedIdx: 4, Paused: true}
 	r.SetViewerState(view)
 	info, err := s.Save(r, QuickSlot, "Quicksave")
 	if err != nil {
@@ -43,7 +44,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer next.Close()
-	if next.world.GameTime != info.Tick || r.world.GameTime != info.Tick+1 || *sf.Viewer != view {
+	if next.world.GameTime != info.Tick || r.world.GameTime != info.Tick+1 || !reflect.DeepEqual(sf.Viewer, &view) {
 		t.Fatal("wrong checkpoint or active runner changed")
 	}
 	if err := next.bots[0].DoString(`assert(require('screeps').Memory.count==1)`); err != nil {

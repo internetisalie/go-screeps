@@ -113,28 +113,39 @@ type World struct {
 	UserGCL    map[string]int    // userID -> total upgrade energy contributed to GCL
 	Status     string
 
-	nextID  uint64
-	pending pendingRequests
-	events  []WorldEvent
+	nextID   uint64
+	pending  pendingRequests
+	events   []WorldEvent
+	eventSeq uint64
 }
 
 // WorldEvent records a high-signal colony or combat milestone in the simulation.
 type WorldEvent struct {
-	Tick    int64
-	Room    string
-	Kind    string // "combat", "raid", "build", "rcl", "danger"
-	Message string
+	ID                 uint64
+	Actor, SubjectType string
+	X, Y               int
+	HasTile            bool
+	Tick               int64
+	Room               string
+	Kind               string // "combat", "raid", "build", "rcl", "danger"
+	Message            string
 }
 
 const maxWorldEvents = 60
 
 // recordEventLocked appends an event to the rolling ring buffer (caller must hold w.mu.Lock).
-func (w *World) recordEventLocked(room, kind, msg string) {
+func (w *World) recordEventLocked(room, kind, msg string, subject *Entity) {
+	w.eventSeq++
 	ev := WorldEvent{
+		ID:      w.eventSeq,
 		Tick:    w.GameTime,
 		Room:    room,
 		Kind:    kind,
 		Message: msg,
+	}
+	if subject != nil {
+		ev.Actor, ev.SubjectType = w.userNameLocked(subject.User), subject.Type
+		ev.X, ev.Y, ev.HasTile = subject.X, subject.Y, true
 	}
 	w.events = append(w.events, ev)
 	if len(w.events) > maxWorldEvents {

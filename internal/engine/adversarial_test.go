@@ -242,7 +242,7 @@ func TestConstructionSiteExtractorAndRampartRules(t *testing.T) {
 func TestImportStateClearsEventsAndAdvancesNextID(t *testing.T) {
 	w := NewWorld()
 	w.GenerateRoom("W7N7", 15)
-	w.recordEventLocked("W7N7", "test", "old event")
+	w.recordEventLocked("W7N7", "test", "old event", nil)
 
 	st := w.ExportState()
 	st.NextID = 1 // Deliberately lower than existing entity IDs.

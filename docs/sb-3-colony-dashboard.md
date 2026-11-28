@@ -1,6 +1,6 @@
 # SB-3: Colony Dashboard
 
-**Status:** [Main toolbar and initial local dashboard implemented](captures/sb-3-toolbar.png). **Design reference:** [SB-3 wireframe](mockups/SB-3.jpg). **First review:** open Colonies with the mouse, select a colony, and scroll ten cards without moving the sector map.
+**Status:** Three-column local dashboard implemented. **Design reference:** [SB-3 wireframe](mockups/SB-3.jpg). **Running viewer:** [three colonies with a bookmarked room and a destroyed-tower preview](captures/sb-3-three-colonies.png); [last of ten cards expanded above the pinned sector map](captures/sb-3-ten-colonies.png). Captures use scratch review worlds. The Max-speed comparison and minimum-window-size check are still open.
 
 **Artwork:** The [original renders](art/sb-3/) are 1254 × 1254 transparent PNGs. The [UI thumbnails](../internal/ui/art/) are sized for 2× displays: 160 × 160 for colonies and 192 × 192 for the destroyed tower. [Thumbnail size check](captures/sb-3-asset-preview.png): colonies at 40 and 80 px; tower at 96 px.
 

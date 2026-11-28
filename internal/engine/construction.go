@@ -72,7 +72,7 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 
 	st := site.StructureType
 	if st == StructureSpawn || st == StructureTower || st == StructureStorage || st == StructureLink {
-		w.recordEventLocked(room.Name, "build", fmt.Sprintf("%s built %s", w.userNameLocked(site.User), st))
+		w.recordEventLocked(room.Name, "build", fmt.Sprintf("%s built %s", w.userNameLocked(site.User), st), site)
 	}
 	id := w.nextEntityID(st)
 	e := &Entity{

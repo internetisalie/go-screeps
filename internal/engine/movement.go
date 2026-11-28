@@ -527,7 +527,7 @@ func commitTransfers(w *World, transferIDs []string, pendingTransfers map[string
 		// Record cross-room incursion when a creep enters a room owned by another player.
 		for _, ent := range tr.toRoom.Entities {
 			if ent.Type == StructureController && ent.User != "" && ent.User != tr.creep.User {
-				w.recordEventLocked(tr.toRoom.Name, "raid", fmt.Sprintf("%s %s entered %s", w.userNameLocked(tr.creep.User), tr.creep.Name, tr.toRoom.Name))
+				w.recordEventLocked(tr.toRoom.Name, "raid", fmt.Sprintf("%s %s entered %s", w.userNameLocked(tr.creep.User), tr.creep.Name, tr.toRoom.Name), tr.creep)
 				break
 			}
 		}

@@ -405,7 +405,6 @@ func (r *LocalRunner) SwitchRoom(room string) {
 func (r *LocalRunner) EmpireStats() EmpireStats {
 	r.stepMu.Lock()
 	var primaryUser string
-	colonies := len(r.bots)
 	if len(r.bots) > 0 {
 		primaryUser = r.bots[0].UserID
 	}
@@ -415,7 +414,6 @@ func (r *LocalRunner) EmpireStats() EmpireStats {
 	defer r.world.RUnlock()
 
 	st := EmpireStats{
-		Colonies: colonies,
 		Rooms:    len(r.world.Rooms),
 		GCLLevel: 1,
 		GCLTotal: engine.GCLMultiply,
@@ -424,6 +422,8 @@ func (r *LocalRunner) EmpireStats() EmpireStats {
 		for _, e := range rm.Entities {
 			if e.Type == engine.TypeCreep {
 				st.Creeps++
+			} else if e.Type == engine.StructureController && e.User != "" {
+				st.Colonies++
 			}
 		}
 	}

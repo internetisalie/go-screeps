@@ -167,6 +167,38 @@ func summarizeRoomPlanTable(rm *rt.Table) string {
 	return strings.Join(parts, " • ")
 }
 
+// RoomStrategy reads room-specific goals and roles for the expanded dashboard card.
+// The viewer calls this on demand; no additional work runs in bot ticks.
+func (r *LocalRunner) RoomStrategy(owner, roomName string, creepNames []string) BotSummary {
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
+	for _, vm := range r.bots {
+		if vm.Username != owner {
+			continue
+		}
+		mem, ok := tblGet(vm.screepsMod, "Memory").TryTable()
+		if !ok {
+			break
+		}
+		sum := BotSummary{RoleCounts: map[string]int{}, DesiredRoles: map[string]int{}}
+		sum.readRoomMemory(mem, roomName)
+		creeps, ok := tblGet(mem, "creeps").TryTable()
+		for _, name := range creepNames {
+			role := "unassigned"
+			if ok {
+				if cm, found := tblGet(creeps, name).TryTable(); found {
+					if v, yes := tblGet(cm, "role").TryString(); yes && v != "" {
+						role = v
+					}
+				}
+			}
+			sum.RoleCounts[role]++
+		}
+		return sum
+	}
+	return BotSummary{}
+}
+
 func collectCreepRoles(memTbl *rt.Table, creepRoles map[string]string) {
 	if mc, ok := tblGet(memTbl, "creeps").TryTable(); ok {
 		scanned := 0

@@ -65,7 +65,7 @@ func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeReques
 		ctrl.SafeModeAvailable--
 		ctrl.SafeMode = w.GameTime + SafeModeDuration
 		ctrl.SafeModeCooldown = w.GameTime + SafeModeCooldown
-		w.recordEventLocked(ctrl.Room, "rcl", fmt.Sprintf("%s activated Safe Mode!", w.userNameLocked(ctrl.User)))
+		w.recordEventLocked(ctrl.Room, "rcl", fmt.Sprintf("%s activated Safe Mode!", w.userNameLocked(ctrl.User)), ctrl)
 	}
 }
 
@@ -157,7 +157,7 @@ func tickController(e *Entity, w *World, room *Room) {
 			ownerName := w.userNameLocked(ownerID)
 			e.Level--
 			if e.Level <= 0 {
-				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s lost controller (RCL 0)", ownerName))
+				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s lost controller (RCL 0)", ownerName), e)
 				e.Level = 0
 				e.User = ""
 				e.Progress = 0
@@ -165,7 +165,7 @@ func tickController(e *Entity, w *World, room *Room) {
 				e.DowngradeTime = 0
 				syncRoomSourceCapacities(room, false)
 			} else {
-				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level))
+				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level), e)
 				e.Progress = 0
 				e.ProgressTotal = ControllerLevels[e.Level]
 				e.DowngradeTime = w.GameTime + int64(ControllerDowngrade[e.Level])
@@ -228,7 +228,7 @@ func tickTombstone(e *Entity, w *World, id string, room *Room) {
 func tickCreep(e *Entity, w *World, id string, room *Room) {
 	if !e.Spawning && (e.Hits <= 0 || (e.AgeTime > 0 && w.GameTime >= e.AgeTime)) {
 		if e.Hits <= 0 {
-			w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(e.User), e.Name))
+			w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(e.User), e.Name), e)
 		}
 		spawnTombstone(w, room, e)
 		delete(room.Entities, id)
@@ -271,7 +271,7 @@ func removeDestroyedStructure(w *World, room *Room, e *Entity, id string) {
 			if e.Name != "" {
 				label = e.Name
 			}
-			w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s %s destroyed", w.userNameLocked(e.User), label))
+			w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s %s destroyed", w.userNameLocked(e.User), label), e)
 		}
 		delete(room.Entities, id)
 	}
