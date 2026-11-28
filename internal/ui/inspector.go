@@ -7,6 +7,7 @@ import (
 
 	"go-screeps/internal/iso"
 	"go-screeps/internal/screeps"
+	"go-screeps/internal/ui/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -42,7 +43,7 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 		}
 	}
 	titleRow := make([]core.Widget, 0, 3)
-	if ico := entityIconWidget(top, 15); ico != nil {
+	if ico := entityIconWidget(th, top, 15); ico != nil {
 		titleRow = append(titleRow, ico)
 	}
 	titleRow = append(titleRow,
@@ -189,7 +190,7 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 	card := entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
 	if card.details.creep != nil && s.session.localRunner != nil {
 		open := s.openMemoryID == obj.ID
-		icon := basic.SizedBox{Width: theme.Space12, Height: theme.Space12, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconMemory, color: styleOf(th).Status.Info}}}
+		icon := basic.SizedBox{Width: theme.Space12, Height: theme.Space12, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: icons.Glyph("memory"), color: styleOf(th).Status.Info}}}
 		card.memory = propertyInspector{title: "Memory", leading: icon, path: fmt.Sprintf("Memory.creeps[%q]", obj.Name), raw: creepMemJSON, first: []string{"role", "room", "targetRoom"}, open: open, th: th, toggle: func() {
 			s.SetState(func() {
 				if open {

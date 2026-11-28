@@ -18,11 +18,7 @@ import (
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
-)
-
-var (
-	saveGlyph = mustSVGPath("M3 3 H17 L21 7 V21 H3 Z M5 5 V19 H7 V13 H17 V19 H19 V8 L16 5 V10 H7 V5 Z M9 5 V8 H14 V5 Z M9 15 V19 H15 V15 Z")
-	loadGlyph = mustSVGPath("M2 5 H9 L11 7 H21 V10 H23 L20 20 H2 Z M4 7 V15 L6 10 H19 V9 H10 L8 7 Z M5 18 H18.5 L20.5 12 H7 Z")
+	"go-screeps/internal/ui/icons"
 )
 
 func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
@@ -35,9 +31,9 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 	}
 	save := interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { d.save(lua.QuickSlot, "Quicksave") }}
 	load := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: quickload}
-	quick := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, saveGlyph, true)}, basic.Expanded{Child: snapshotButton(th, load, loadGlyph, false)}}}
+	quick := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, icons.Glyph("save"), true)}, basic.Expanded{Child: snapshotButton(th, load, icons.Glyph("load"), false)}}}
 	saveAs := interact.Action{Label: "Save As…", OnInvoke: d.beginSaveAs}
-	files := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, saveAs, saveGlyph, false)}, basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, loadGlyph, false)}}}
+	files := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, saveAs, icons.Glyph("save"), false)}, basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, icons.Glyph("load"), false)}}}
 	return interact.Actions{Actions: []interact.Action{save, load}, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{quick, files}}}
 }
 
@@ -73,13 +69,11 @@ func snapshotButton(th *theme.Theme, action interact.Action, icon *paint.Path, p
 
 type snapshotRow struct{ name, tick, size, date string }
 
-var snapshotCloseIcon = mustSVGPath("M5 6.4 L6.4 5 L12 10.6 L17.6 5 L19 6.4 L13.4 12 L19 17.6 L17.6 19 L12 13.4 L6.4 19 L5 17.6 L10.6 12 Z")
-
 func (d *snapshotDialogState) header(th *theme.Theme) core.Widget {
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
-		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconMemory, color: styleOf(th).Status.Info}}},
+		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: icons.Glyph("memory"), color: styleOf(th).Status.Info}}},
 		basic.Expanded{Child: basic.Text{Content: "Simulation Snapshots", Style: th.Text.Title}},
-		overlay.Tooltip{Message: "Close (Esc)", Child: control.Button{Label: "Close Simulation Snapshots", Icon: snapshotCloseIcon, HideLabel: true, Style: control.ButtonQuiet, OnPress: d.dialog.close}},
+		overlay.Tooltip{Message: "Close (Esc)", Child: control.Button{Label: "Close Simulation Snapshots", Icon: icons.Glyph("close"), HideLabel: true, Style: control.ButtonQuiet, OnPress: d.dialog.close}},
 	}}
 }
 
@@ -143,5 +137,5 @@ func (d *snapshotDialogState) previewCard(th *theme.Theme) core.Widget {
 	if p.Problem != "" {
 		details = p.Problem
 	}
-	return basic.Container{Color: sty.Surface.Bar, Radius: 5, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border}, Padding: geom.All(12), Child: basic.Row{Spacing: 12, Cross: layout.CrossCenter, Children: []core.Widget{entityIconBadge(screeps.RoomObject{Type: "spawn"}, 48, 32), basic.Expanded{Child: basic.Column{Cross: layout.CrossStart, Spacing: 4, Children: []core.Widget{basic.Text{Content: p.Name, Style: th.Text.Title.WithMaxLines(1)}, basic.Text{Content: details, Style: th.Text.Caption.WithColor(sty.Text.Secondary)}}}}, basic.Text{Content: fmt.Sprintf("t%d", p.Tick), Style: th.Text.Caption.WithColor(sty.Status.Accent)}}}}
+	return basic.Container{Color: sty.Surface.Bar, Radius: 5, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border}, Padding: geom.All(12), Child: basic.Row{Spacing: 12, Cross: layout.CrossCenter, Children: []core.Widget{entityIconBadge(th, screeps.RoomObject{Type: "spawn"}, 48, 32), basic.Expanded{Child: basic.Column{Cross: layout.CrossStart, Spacing: 4, Children: []core.Widget{basic.Text{Content: p.Name, Style: th.Text.Title.WithMaxLines(1)}, basic.Text{Content: details, Style: th.Text.Caption.WithColor(sty.Text.Secondary)}}}}, basic.Text{Content: fmt.Sprintf("t%d", p.Tick), Style: th.Text.Caption.WithColor(sty.Status.Accent)}}}}
 }

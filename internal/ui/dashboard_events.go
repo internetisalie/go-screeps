@@ -41,7 +41,7 @@ func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 	if s.selectedColony != "" {
 		title += " · " + s.selectedColony
 	}
-	return dashboardPanel(th, pulseGlyph, title, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}}, s.eventPreview(th, preview))
+	return dashboardPanel(th, icons.Glyph("pulse"), title, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}}, s.eventPreview(th, preview))
 }
 
 func (s *viewerState) selectDashboardEvent(ev engine.WorldEvent) {
@@ -64,7 +64,7 @@ func (s *viewerState) dashboardEventRow(th *theme.Theme, ev engine.WorldEvent) c
 
 func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.Widget {
 	if ev.ID == 0 {
-		return dashboardPanel(th, pulseGlyph, "Event Detail", basic.Text{Content: "Select an event to preview it.", Style: th.Text.Caption})
+		return dashboardPanel(th, icons.Glyph("pulse"), "Event Detail", basic.Text{Content: "Select an event to preview it.", Style: th.Text.Caption})
 	}
 	var center func()
 	tile := "No tile recorded"
@@ -83,11 +83,11 @@ func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.W
 }
 
 func eventKindIcon(th *theme.Theme, kind string, size float32) core.Widget {
-	spec, ok := icons.Event(kind)
+	spec, ok := eventIcon(th, kind)
 	if !ok {
-		spec = icons.Spec{Path: sbIconMemory, Color: styleOf(th).Text.Secondary}
+		spec = iconSpec{path: icons.Glyph("memory"), color: styleOf(th).Text.Secondary}
 	}
-	return basic.SizedBox{Width: size, Height: size, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: spec.Path, color: spec.Color}}}
+	return basic.SizedBox{Width: size, Height: size, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: spec.path, color: spec.color}}}
 }
 
 func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget) core.Widget {
@@ -98,7 +98,7 @@ func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget)
 	}
 	var image core.Widget = basic.Center{Child: eventKindIcon(th, ev.Kind, 48)}
 	if ev.SubjectType != "" {
-		image = entityIconBadge(screeps.RoomObject{Type: ev.SubjectType, Name: ev.SubjectName}, 96, 54)
+		image = entityIconBadge(th, screeps.RoomObject{Type: ev.SubjectType, Name: ev.SubjectName}, 96, 54)
 	}
 	if ev.Kind == "danger" && ev.SubjectType == engine.StructureTower {
 		title = "Tower destroyed"

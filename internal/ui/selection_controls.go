@@ -2,6 +2,7 @@ package ui
 
 import (
 	"go-screeps/internal/screeps"
+	"go-screeps/internal/ui/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/layout"
@@ -34,7 +35,7 @@ func (t entityTabs) Build(core.BuildContext) core.Widget {
 		}
 		p := sty.pill(i == t.selected, sty.Text.Primary)
 		tabChildren := make([]core.Widget, 0, 2)
-		if ico := entityIconWidget(obj, 13); ico != nil {
+		if ico := entityIconWidget(th, obj, 13); ico != nil {
 			tabChildren = append(tabChildren, ico)
 		}
 		tabChildren = append(tabChildren, basic.Text{
@@ -95,7 +96,7 @@ func (b followButton) Build(ctx core.BuildContext) core.Widget {
 						Child: basic.SizedBox{
 							Width:  16,
 							Height: 16,
-							Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconEye, color: p.ink}},
+							Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: icons.Glyph("eye"), color: p.ink}},
 						},
 					},
 				},

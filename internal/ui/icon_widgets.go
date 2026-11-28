@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"math"
 	"strings"
 
 	"go-screeps/internal/screeps"
@@ -11,27 +10,36 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 )
 
-// Cached vector icon paths (kept stable for gowaku's icon atlas).
-var (
-	sbIconPlay   = iconPlay()
-	sbIconPause  = iconPause()
-	sbIconStep   = iconStep()
-	sbIconReset  = iconReset()
-	sbIconEye    = mustSVGPath("M2 12 C5 6.5 9 4.5 12 4.5 C15 4.5 19 6.5 22 12 C19 17.5 15 19.5 12 19.5 C9 19.5 5 17.5 2 12 Z M12 8.8 C13.8 8.8 15.2 10.2 15.2 12 C15.2 13.8 13.8 15.2 12 15.2 C10.2 15.2 8.8 13.8 8.8 12 C8.8 10.2 10.2 8.8 12 8.8 Z")
-	sbIconTarget = mustSVGPath("M12 4.5 C16.1 4.5 19.5 7.9 19.5 12 C19.5 16.1 16.1 19.5 12 19.5 C7.9 19.5 4.5 16.1 4.5 12 C4.5 7.9 7.9 4.5 12 4.5 Z M12 9.5 C13.4 9.5 14.5 10.6 14.5 12 C14.5 13.4 13.4 14.5 12 14.5 C10.6 14.5 9.5 13.4 9.5 12 C9.5 10.6 10.6 9.5 12 9.5 Z M12 2 L12 6 M12 18 L12 22 M2 12 L6 12 M18 12 L22 12")
-	sbIconMemory = mustSVGPath("M4.5 6.5 C4.5 4.6 7.9 3.2 12 3.2 C16.1 3.2 19.5 4.6 19.5 6.5 C19.5 8.4 16.1 9.8 12 9.8 C7.9 9.8 4.5 8.4 4.5 6.5 Z M4.5 6.5 L4.5 17.5 C4.5 19.4 7.9 20.8 12 20.8 C16.1 20.8 19.5 19.4 19.5 17.5 L19.5 6.5 M4.5 12 C4.5 13.9 7.9 15.3 12 15.3 C16.1 15.3 19.5 13.9 19.5 12")
-)
-
-func mustSVGPath(d string) *paint.Path {
-	p, _ := paint.ParseSVGPath(d)
-	return p
+// iconSpec is an icon path from package icons with the colour of its style role.
+type iconSpec struct {
+	path  *paint.Path
+	color geom.Color
 }
 
-// entityIconKey resolves a RoomObject to its entity_icons.json key (supporting creep role detection).
+// eventIcon looks up the icon of an event kind and its Icon.Event colour.
+func eventIcon(th *theme.Theme, kind string) (iconSpec, bool) {
+	p, ok := icons.Event(kind)
+	if !ok {
+		return iconSpec{}, false
+	}
+	return iconSpec{path: p, color: styleOf(th).Icon.Event[kind]}, true
+}
+
+// entityIcon looks up the icon of an entity key and its Icon.Entity colour.
+func entityIcon(th *theme.Theme, key string) (iconSpec, bool) {
+	p, ok := icons.Entity(key)
+	if !ok {
+		return iconSpec{}, false
+	}
+	return iconSpec{path: p, color: styleOf(th).Icon.Entity[key]}, true
+}
+
+// entityIconKey resolves a RoomObject to its icons.Entity key (supporting creep role detection).
 func entityIconKey(obj screeps.RoomObject) string {
 	if obj.Type == "creep" || obj.Type == "powerCreep" {
 		low := strings.ToLower(obj.Name)
@@ -50,26 +58,26 @@ func entityIconKey(obj screeps.RoomObject) string {
 	return "creep"
 }
 
-func entityIconWidget(obj screeps.RoomObject, size float32) core.Widget {
-	spec, ok := icons.Entity(entityIconKey(obj))
+func entityIconWidget(th *theme.Theme, obj screeps.RoomObject, size float32) core.Widget {
+	spec, ok := entityIcon(th, entityIconKey(obj))
 	if !ok {
 		return nil
 	}
 	return basic.SizedBox{
 		Width:  size,
 		Height: size,
-		Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.Path, color: spec.Color}},
+		Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.path, color: spec.color}},
 	}
 }
 
-func entityIconBadge(obj screeps.RoomObject, boxSize, iconSize float32) core.Widget {
-	spec, ok := icons.Entity(entityIconKey(obj))
+func entityIconBadge(th *theme.Theme, obj screeps.RoomObject, boxSize, iconSize float32) core.Widget {
+	spec, ok := entityIcon(th, entityIconKey(obj))
 	if !ok {
 		return nil
 	}
-	bg := spec.Color
+	bg := spec.color
 	bg.A = 0.14
-	bd := spec.Color
+	bd := spec.color
 	bd.A = 0.45
 	return basic.SizedBox{
 		Width:  boxSize,
@@ -83,7 +91,7 @@ func entityIconBadge(obj screeps.RoomObject, boxSize, iconSize float32) core.Wid
 				Child: basic.SizedBox{
 					Width:  iconSize,
 					Height: iconSize,
-					Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.Path, color: spec.Color}},
+					Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.path, color: spec.color}},
 				},
 			},
 		},
@@ -106,80 +114,6 @@ func (p strokedEventIconPainter) Paint(c *paint.Canvas, sz geom.Size) {
 		Stroke: &paint.Stroke{Width: 2.1, Color: p.color},
 	})
 	c.Restore()
-}
-
-func iconPlay() *paint.Path {
-	p := &paint.Path{}
-	p.MoveTo(8, 5)
-	p.LineTo(19, 12)
-	p.LineTo(8, 19)
-	p.Close()
-	return p
-}
-
-func iconPause() *paint.Path {
-	p := &paint.Path{}
-	p.MoveTo(6, 5)
-	p.LineTo(10, 5)
-	p.LineTo(10, 19)
-	p.LineTo(6, 19)
-	p.Close()
-	p.MoveTo(14, 5)
-	p.LineTo(18, 5)
-	p.LineTo(18, 19)
-	p.LineTo(14, 19)
-	p.Close()
-	return p
-}
-
-func iconStep() *paint.Path {
-	p := &paint.Path{}
-	p.MoveTo(5, 6)
-	p.LineTo(14, 12)
-	p.LineTo(5, 18)
-	p.Close()
-	p.MoveTo(16, 6)
-	p.LineTo(19, 6)
-	p.LineTo(19, 18)
-	p.LineTo(16, 18)
-	p.Close()
-	return p
-}
-
-func iconReset() *paint.Path {
-	// Circular counter-clockwise refresh arrow on a 24x24 grid.
-	p := &paint.Path{}
-	const (
-		cx, cy = 12.0, 12.0
-		rOut   = 7.5
-		rIn    = 5.2
-		steps  = 16
-	)
-	startDeg := 145.0
-	endDeg := 420.0
-	for i := 0; i <= steps; i++ {
-		ang := (startDeg + (endDeg-startDeg)*float64(i)/steps) * math.Pi / 180
-		x := float32(cx + rOut*math.Cos(ang))
-		y := float32(cy + rOut*math.Sin(ang))
-		if i == 0 {
-			p.MoveTo(x, y)
-		} else {
-			p.LineTo(x, y)
-		}
-	}
-	for i := steps; i >= 0; i-- {
-		ang := (startDeg + (endDeg-startDeg)*float64(i)/steps) * math.Pi / 180
-		x := float32(cx + rIn*math.Cos(ang))
-		y := float32(cy + rIn*math.Sin(ang))
-		p.LineTo(x, y)
-	}
-	p.Close()
-	// Arrowhead pointing down-left at ~145 deg
-	p.MoveTo(3.5, 11.5)
-	p.LineTo(9.5, 11.5)
-	p.LineTo(5.5, 16.8)
-	p.Close()
-	return p
 }
 
 var creepIconNames = []struct {

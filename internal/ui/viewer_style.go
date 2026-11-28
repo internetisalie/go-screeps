@@ -14,6 +14,7 @@ type viewerStyle struct {
 	Danger        styleDanger
 	Emblem        styleEmblem
 	Gauge         styleGauge
+	Icon          styleIcon
 	Map           styleMap
 	Owner         styleOwner
 	Playback      stylePlayback
@@ -31,6 +32,7 @@ type (
 	styleDanger   struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
 	styleEmblem   struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
 	styleGauge    struct{ Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
+	styleIcon     struct{ Event, Entity map[string]geom.Color }
 	styleMap      struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Wall geom.Color }
 	styleOwner    struct{ Border, Surface, Text geom.Color }
 	stylePlayback struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
@@ -102,6 +104,50 @@ var defaultViewerStyle = &viewerStyle{
 		Spawn:       geom.Hex(0x38bdf8),
 		Store:       geom.Hex(0xffe082),
 		Track:       geom.Hex(0x1b2636),
+	},
+	Icon: styleIcon{
+		Event: map[string]geom.Color{
+			"spawn":   geom.Hex(0x4ade80),
+			"build":   geom.Hex(0x38bdf8),
+			"rcl":     geom.Hex(0x38bdf8),
+			"combat":  geom.Hex(0xfbbf24),
+			"raid":    geom.Hex(0xc084fc),
+			"danger":  geom.Hex(0xf87171),
+			"plan":    geom.Hex(0xa855f7),
+			"economy": geom.Hex(0x94a3b8),
+		},
+		Entity: map[string]geom.Color{
+			"spawn":            geom.Hex(0x4ade80),
+			"controller":       geom.Hex(0x38bdf8),
+			"extension":        geom.Hex(0xfbbf24),
+			"tower":            geom.Hex(0xf87171),
+			"storage":          geom.Hex(0xf59e0b),
+			"container":        geom.Hex(0x94a3b8),
+			"road":             geom.Hex(0x64748b),
+			"constructedWall":  geom.Hex(0x64748b),
+			"rampart":          geom.Hex(0x4ade80),
+			"link":             geom.Hex(0x38bdf8),
+			"extractor":        geom.Hex(0xc084fc),
+			"terminal":         geom.Hex(0x818cf8),
+			"constructionSite": geom.Hex(0x38bdf8),
+			"keeperLair":       geom.Hex(0xef4444),
+			"creep":            geom.Hex(0x38bdf8),
+			"harvester":        geom.Hex(0xfbbf24),
+			"hauler":           geom.Hex(0xf59e0b),
+			"upgrader":         geom.Hex(0x38bdf8),
+			"builder":          geom.Hex(0x60a5fa),
+			"defender":         geom.Hex(0xf87171),
+			"skirmisher":       geom.Hex(0xfb923c),
+			"dismantler":       geom.Hex(0xef4444),
+			"healer":           geom.Hex(0x4ade80),
+			"claimer":          geom.Hex(0xc084fc),
+			"mineralHarvester": geom.Hex(0xa855f7),
+			"pioneer":          geom.Hex(0x2dd4bf),
+			"source":           geom.Hex(0xfbbf24),
+			"mineral":          geom.Hex(0xc084fc),
+			"tombstone":        geom.Hex(0x94a3b8),
+			"resource":         geom.Hex(0xfde047),
+		},
 	},
 	Map: styleMap{
 		Background:       geom.Hex(0x09111a),

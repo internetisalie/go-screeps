@@ -8,6 +8,7 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
+	"go-screeps/internal/ui/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -180,13 +181,13 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 		paused := s.session.localRunner.Paused()
 		// Unified playback icon radio group: Pause | Play | Step
 		children = append(children, sbRadioGroup(th,
-			sbRadioIconItem(th, sbIconPause, "Pause (Space)", paused, func() {
+			sbRadioIconItem(th, icons.Glyph("pause"), "Pause (Space)", paused, func() {
 				s.SetState(func() { s.session.localRunner.SetPaused(true) })
 			}),
-			sbRadioIconItem(th, sbIconPlay, "Play (Space)", !paused, func() {
+			sbRadioIconItem(th, icons.Glyph("play"), "Play (Space)", !paused, func() {
 				s.SetState(func() { s.session.localRunner.SetPaused(false) })
 			}),
-			sbRadioIconItem(th, sbIconStep, "Step +1 tick (.)", false, func() {
+			sbRadioIconItem(th, icons.Glyph("step"), "Step +1 tick (.)", false, func() {
 				s.session.localRunner.StepTick()
 				s.SetState(func() { s.applySnapshot(s.session.provider.Snapshot()) })
 				s.signal.Notify()
@@ -222,7 +223,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 					Radius:  5,
 					Border:  paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
 					Child: basic.Icon{
-						Path:  sbIconReset,
+						Path:  icons.Glyph("reset"),
 						Size:  14,
 						Color: sty.Text.Primary,
 						Label: "Reset simulation",

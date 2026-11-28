@@ -11,10 +11,11 @@ import (
 	"testing"
 )
 
-// Keep direct color construction at the theme and icon-import boundaries.
+// Keep direct color construction at the theme boundary. Icon files carry no
+// colour either (package icons rejects it); their colours are Icon roles.
 // Walk subpackages too, so moving a widget doesn't exempt it from the rule.
 func TestViewerColorBoundary(t *testing.T) {
-	allowed := map[string]bool{"viewer_style.go": true, "body_palette.go": true, "badge_palette.go": true, "icons/catalog.go": true}
+	allowed := map[string]bool{"viewer_style.go": true, "body_palette.go": true, "badge_palette.go": true}
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

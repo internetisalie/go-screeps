@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"go-screeps/internal/engine"
-	"go-screeps/internal/ui/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -58,12 +57,12 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 	ev, th := r.event, r.th
 	evCol := sty.Text.Secondary
 	var evIconWidget core.Widget
-	if spec, ok := icons.Event(ev.Kind); ok {
-		evCol = spec.Color
+	if spec, ok := eventIcon(th, ev.Kind); ok {
+		evCol = spec.color
 		evIconWidget = basic.SizedBox{
 			Width:  14,
 			Height: 14,
-			Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.Path, color: spec.Color}},
+			Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: spec.path, color: spec.color}},
 		}
 	} else {
 		switch ev.Kind {

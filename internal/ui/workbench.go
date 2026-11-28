@@ -17,6 +17,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 
 	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/icons"
 )
 
 // The Bot Dev Workbench profiler (SB-4, phase 1). CPU is the engine's metered
@@ -25,8 +26,6 @@ import (
 var (
 	workbenchSpans     = []int{60, 300, 1000}
 	defaultWorkbenchSp = 300
-	botsGlyph          = mustSVGPath("M9 2 H15 V4 H13 V6 H19 A2 2 0 0 1 21 8 V18 A2 2 0 0 1 19 20 H5 A2 2 0 0 1 3 18 V8 A2 2 0 0 1 5 6 H11 V4 H9 Z M8 10 A2 2 0 1 0 8 14 A2 2 0 1 0 8 10 Z M16 10 A2 2 0 1 0 16 14 A2 2 0 1 0 16 10 Z M8 16 H16 V17.5 H8 Z")
-	profilerGlyph      = mustSVGPath("M3 21 V3 H5 V19 H21 V21 Z M7 17 V11 H10 V17 Z M12 17 V6 H15 V17 Z M17 17 V13 H20 V17 Z")
 )
 
 // bucketLow is where StarterBot stops background planning; the workbench
@@ -54,7 +53,7 @@ func (s *viewerState) workbench(th *theme.Theme) core.Widget {
 	if len(cards) == 0 {
 		cards = append(cards, basic.Text{Content: "No bots are running.", Style: th.Text.Caption.WithColor(sty.Text.Secondary)})
 	}
-	left := basic.SizedBox{Width: 240, Child: dashboardPanel(th, botsGlyph, "Bots", cards...)}
+	left := basic.SizedBox{Width: 240, Child: dashboardPanel(th, icons.Glyph("bots"), "Bots", cards...)}
 
 	var profiler core.Widget
 	if selected < len(m.Bots) {
@@ -62,7 +61,7 @@ func (s *viewerState) workbench(th *theme.Theme) core.Widget {
 		b.Turns = b.Turns[max(0, len(b.Turns)-span):] // the extra tick is only for engine intervals
 		profiler = s.workbenchProfiler(th, b, span)
 	} else {
-		profiler = dashboardPanel(th, profilerGlyph, "CPU & Bucket Profiler")
+		profiler = dashboardPanel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler")
 	}
 	center := dashboardColumn(basic.Expanded{Flex: 3, Child: profiler}, basic.Expanded{Flex: 2, Child: s.workbenchEngine(th, m.Ticks, span)})
 	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: center}}}}
@@ -188,7 +187,7 @@ func (s *viewerState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics, span 
 		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: bucket, top: float32(max(st.BucketMax, 1)), style: sty, line: sty.Chart.Bucket}}},
 	)
 	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: charts}}}
-	return workbenchPanel(th, profilerGlyph, "CPU & Bucket Profiler ("+b.Username+")", s.workbenchSpanPicker(th, span), body)
+	return workbenchPanel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler ("+b.Username+")", s.workbenchSpanPicker(th, span), body)
 }
 
 func (s *viewerState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, span int) core.Widget {
@@ -248,7 +247,7 @@ func (s *viewerState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, s
 	)
 	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: right}}}
 	note := basic.Text{Content: fmt.Sprintf("all bots · last %s ticks", groupDigits(float64(span))), Style: th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)}
-	return workbenchPanel(th, pulseGlyph, "Engine Timing", note, body)
+	return workbenchPanel(th, icons.Glyph("pulse"), "Engine Timing", note, body)
 }
 
 // sparkline draws one value per tick as a filled area, oldest at the left.

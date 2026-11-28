@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"go-screeps/internal/screeps"
+	"go-screeps/internal/ui/icons"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -28,7 +29,7 @@ func (h entityHeader) build() core.Widget {
 	sty := styleOf(h.th)
 	obj, users, trailing, th := h.obj, h.users, h.trailing, h.th
 	const iconSize = 26
-	headerIcon := entityIconBadge(obj, iconSize, theme.Space16)
+	headerIcon := entityIconBadge(th, obj, iconSize, theme.Space16)
 	if headerIcon == nil {
 		headerIcon = basic.Container{
 			Color:   theme.ExtensionOr(th, defaultBadgePalette).color(obj.Type),
@@ -167,7 +168,7 @@ func (c creepActivitySection) rows() []core.Widget {
 			basic.SizedBox{
 				Width:  14,
 				Height: 14,
-				Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: sbIconTarget, color: sty.Status.Accent}},
+				Child:  control.CustomPaint{Painter: strokedEventIconPainter{path: icons.Glyph("target"), color: sty.Status.Accent}},
 			},
 			basic.Text{
 				Content: "Action:",

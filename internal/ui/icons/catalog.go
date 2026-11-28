@@ -1,68 +1,190 @@
+// Package icons holds every vector graphic the viewer draws, one SVG file per
+// graphic, and parses them once into paint paths.
+//
+// The files live in three sets, one directory each: events (event feed kinds),
+// entities (room object types and creep roles) and glyphs (toolbar, dashboard
+// and control icons). A file is named after its key. Each holds one <path> on a
+// 24-unit grid and no colour of its own: fill and stroke are "none" or
+// "currentColor", and the viewer chooses the colour from its style roles.
+//
+// A file that breaks those rules stops the program when the package loads,
+// rather than drawing an empty square.
 package icons
 
 import (
-	_ "embed"
-	"encoding/json"
-	"strconv"
+	"bytes"
+	"embed"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"path"
+	"slices"
 	"strings"
 
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/paint"
 )
 
-//go:embed events/event_icons.json
-var eventIconsJSON []byte
-
-//go:embed entities/entity_icons.json
-var entityIconsJSON []byte
-
-// Spec holds a cached vector path and its manifest color.
-type Spec struct {
-	Path  *paint.Path
-	Color geom.Color
-}
+//go:embed events/*.svg entities/*.svg glyphs/*.svg
+var files embed.FS
 
 var (
-	eventIconMap  = loadIconManifest(eventIconsJSON)
-	entityIconMap = loadIconManifest(entityIconsJSON)
+	events   = mustLoad(files, "events")
+	entities = mustLoad(files, "entities")
+	glyphs   = mustLoad(files, "glyphs")
 )
 
-func parseHexColor(s string, fallback geom.Color) geom.Color {
-	s = strings.TrimPrefix(strings.TrimSpace(s), "#")
-	if len(s) != 6 {
-		return fallback
+// Event looks up the icon of an event feed kind.
+func Event(kind string) (*paint.Path, bool) { p, ok := events[kind]; return p, ok }
+
+// Entity looks up the icon of a room object type or creep role. Keys are case
+// sensitive, as in constructedWall.
+func Entity(key string) (*paint.Path, bool) { p, ok := entities[key]; return p, ok }
+
+// Glyph returns a named glyph. Glyph names are fixed in code, so an unknown
+// name is a programming error and panics.
+func Glyph(name string) *paint.Path {
+	p, ok := glyphs[name]
+	if !ok {
+		panic(fmt.Sprintf("icons: no glyph %q in glyphs/", name))
 	}
-	v, err := strconv.ParseUint(s, 16, 32)
-	if err != nil {
-		return fallback
-	}
-	return geom.Hex(uint32(v))
+	return p
 }
 
-// Entity looks up an entity or creep-role icon.
-func Entity(key string) (Spec, bool) { s, ok := entityIconMap[key]; return s, ok }
+// EventKinds, EntityKeys and GlyphNames list the keys of each set, sorted.
+func EventKinds() []string { return keys(events) }
+func EntityKeys() []string { return keys(entities) }
+func GlyphNames() []string { return keys(glyphs) }
 
-// Event looks up an event feed icon by kind.
-func Event(key string) (Spec, bool) { s, ok := eventIconMap[key]; return s, ok }
+func keys(m map[string]*paint.Path) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
 
-func loadIconManifest(raw []byte) map[string]Spec {
-	var manifest struct {
-		Icons map[string]struct {
-			Color string `json:"color"`
-			Path  string `json:"path"`
-		} `json:"icons"`
+func mustLoad(fsys fs.FS, dir string) map[string]*paint.Path {
+	m, err := load(fsys, dir)
+	if err != nil {
+		panic(err)
 	}
-	out := make(map[string]Spec)
-	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return out
+	return m
+}
+
+// load parses every .svg file in dir, keyed by file name without extension.
+func load(fsys fs.FS, dir string) (map[string]*paint.Path, error) {
+	names, err := fs.Glob(fsys, path.Join(dir, "*.svg"))
+	if err != nil {
+		return nil, err
 	}
-	for k, v := range manifest.Icons {
-		if p, err := paint.ParseSVGPath(v.Path); err == nil && p != nil {
-			out[k] = Spec{
-				Path:  p,
-				Color: parseHexColor(v.Color, geom.Hex(0x8b9bb4)),
+	if len(names) == 0 {
+		return nil, fmt.Errorf("icons: no .svg files in %s", dir)
+	}
+	out := make(map[string]*paint.Path, len(names))
+	for _, name := range names {
+		raw, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return nil, err
+		}
+		p, err := parseIcon(raw)
+		if err != nil {
+			return nil, fmt.Errorf("icons: %s: %w", name, err)
+		}
+		out[strings.TrimSuffix(path.Base(name), ".svg")] = p
+	}
+	return out, nil
+}
+
+// parseIcon reads an icon file: an <svg> root with a 0 0 24 24 viewBox and a
+// single <path> child. Anything the loader would not draw is an error.
+func parseIcon(raw []byte) (*paint.Path, error) {
+	dec := xml.NewDecoder(bytes.NewReader(raw))
+	var d string
+	paths, depth := 0, 0
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			depth++
+			switch {
+			case depth == 1 && t.Name.Local == "svg":
+				if vb := attr(t, "viewBox"); vb != "0 0 24 24" {
+					return nil, fmt.Errorf("viewBox %q, want \"0 0 24 24\"", vb)
+				}
+				for _, a := range t.Attr {
+					switch a.Name.Local {
+					case "xmlns", "width", "height", "viewBox":
+					default:
+						return nil, fmt.Errorf("unsupported <svg> attribute %s", a.Name.Local)
+					}
+				}
+			case depth == 2 && t.Name.Local == "path":
+				paths++
+				d = attr(t, "d")
+				for _, a := range t.Attr {
+					if err := checkAttr(a); err != nil {
+						return nil, err
+					}
+				}
+			case depth == 2 && (t.Name.Local == "title" || t.Name.Local == "desc"):
+				if err := dec.Skip(); err != nil {
+					return nil, err
+				}
+				depth--
+			default:
+				return nil, fmt.Errorf("unsupported element <%s>: an icon is one <path> in an <svg>", t.Name.Local)
 			}
+		case xml.EndElement:
+			depth--
 		}
 	}
-	return out
+	if paths != 1 {
+		return nil, fmt.Errorf("%d <path> elements, want 1", paths)
+	}
+	if strings.TrimSpace(d) == "" {
+		return nil, errors.New("<path> has no d")
+	}
+	p, err := paint.ParseSVGPath(d)
+	if err != nil {
+		return nil, err
+	}
+	if p.Empty() {
+		return nil, errors.New("<path> d draws nothing")
+	}
+	return p, nil
+}
+
+func attr(e xml.StartElement, name string) string {
+	for _, a := range e.Attr {
+		if a.Name.Local == name {
+			return a.Value
+		}
+	}
+	return ""
+}
+
+// checkAttr rejects path attributes that would change the drawing but that the
+// loader ignores: colour, opacity, transforms and styles. Colour comes from the
+// viewer's style roles.
+func checkAttr(a xml.Attr) error {
+	switch a.Name.Local {
+	case "d", "stroke-width", "stroke-linecap", "stroke-linejoin":
+		return nil
+	case "fill", "stroke":
+		if a.Value == "none" || a.Value == "currentColor" {
+			return nil
+		}
+		return fmt.Errorf("%s=%q: use none or currentColor; colours belong to the viewer's style roles", a.Name.Local, a.Value)
+	default:
+		return fmt.Errorf("unsupported <path> attribute %s", a.Name.Local)
+	}
 }

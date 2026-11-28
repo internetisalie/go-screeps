@@ -6,4 +6,4 @@ Use Gowaku's active theme for typography, layout spacing, and standard controls.
 - Use `pill` or `segment` to resolve interactive states, including selected text and borders. Toolbar and inspector controls share the same selected style.
 - Use the control and gauge metrics for repeated dimensions; panel widths and map geometry belong to their layouts. For body-part chips, use the body palette and chip metrics.
 - Resolve styles when building a widget and pass them into custom painters. Treat palettes as read-only. To preview a variant, copy `*defaultViewerStyle`, change the desired roles, and register the copy with `theme.WithExtension`.
-- Icon manifests own the original icon artwork. `TestViewerColorBoundary` flags direct color construction in widget source files and painters; run it with `go test ./internal/ui`.
+- Vector icons are one `.svg` per graphic under `icons/` (see `icons/README.md`); the files hold geometry only, and event and entity icon colours are the `Icon.Event` and `Icon.Entity` roles. `TestViewerColorBoundary` flags direct color construction in widget source files and painters; run it with `go test ./internal/ui`.
