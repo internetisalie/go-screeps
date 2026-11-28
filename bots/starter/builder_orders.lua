@@ -1,6 +1,7 @@
 -- Durable builder assignments. Only IDs and plain values enter creep memory.
 local sc = require('screeps')
 local scan = require('room_scan')
+local structures = require('structures')
 local candidatesKey = {} -- room wrappers, unlike orders, live for one tick
 local workMove = { range = 3, maxOps = 500, reusePath = 5 }
 local function candidates(room, priority)
@@ -10,14 +11,12 @@ local function candidates(room, priority)
         list[#list+1] = {target=site, action='build', rank=priority(site.structureType)}
     end
     local cap = math.min(50000, ((room.controller and room.controller.level) or 1)*10000)
-    for _, s in ipairs(scan(room, sc.FIND.STRUCTURES)) do
-        if s.hitsMax and s.hitsMax > 0 and s.hits and s.hits < s.hitsMax then
-            local ratio = s.hits/s.hitsMax
-            if s.structureType == sc.STRUCTURE.RAMPART and s.hits < cap then
-                list[#list+1] = {target=s,action='repair',rank=102+s.hits/cap,limit=cap}
-            elseif s.structureType ~= sc.STRUCTURE.RAMPART and s.structureType ~= sc.STRUCTURE.WALL and ratio < 0.8 then
-                list[#list+1] = {target=s,action='repair',rank=100+ratio,limit=s.hitsMax*0.8}
-            end
+    for _, s in ipairs(structures.damaged(room)) do
+        local ratio = s.hits/s.hitsMax
+        if s.structureType == sc.STRUCTURE.RAMPART and s.hits < cap then
+            list[#list+1] = {target=s,action='repair',rank=102+s.hits/cap,limit=cap}
+        elseif s.structureType ~= sc.STRUCTURE.RAMPART and s.structureType ~= sc.STRUCTURE.WALL and ratio < 0.8 then
+            list[#list+1] = {target=s,action='repair',rank=100+ratio,limit=s.hitsMax*0.8}
         end
     end
     room[candidatesKey] = list

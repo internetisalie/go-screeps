@@ -10,7 +10,7 @@ func TestBuilderOrderSurvivesRefillAndSkipsBlockedTarget(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"builder_orders", "room_scan"} {
+	for _, name := range []string{"builder_orders", "room_scan", "structures"} {
 		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -63,6 +63,86 @@ game.time=11;tick(false);assert(calls==1,'existing roster remains usable')
 game.time=memory.processes.roster.due;tick(false);assert(calls==1,'defer optional work over budget')
 game.time=game.time+10;tick(false);assert(calls==2,'overload must not starve the room')
 game.time=game.time+1;tick(true);assert(calls==3,'threat changes bypass interval')
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Room plans are packed into strings in Memory; unpacking must restore them.
+func TestRoomPlanPackRoundTrip(t *testing.T) {
+	r := newTestLuaRuntime(t)
+	seedMockScreepsModule(t, r)
+	preload := preloadTable(t, r)
+	for _, name := range []string{"planner", "room_scan"} {
+		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		preload.Set(rt.StringValue(name), rt.FunctionValue(fn))
+	}
+	err := doLuaString(r, "plan-pack", `
+local P=require('planner')
+local plan={spawnX=14,spawnY=35,rcl=4,lastTick=9,
+  roads={{x=1,y=2},{x=49,y=0}}, perimeter={{x=11,y=2,stype='constructedWall'},{x=3,y=4,stype='rampart'}},
+  towers={}, storage={x=12,y=33}, odd={{x=1,y=1,roomName='W1N1'}}}
+local packed=P.packPlan(plan)
+assert(type(packed.roads)=='string' and type(packed.perimeter)=='string' and type(packed.odd)=='table', 'position lists pack, others stay')
+local back=P.unpackPlan(packed)
+local function same(a,b)
+  if type(a)~='table' or type(b)~='table' then return a==b end
+  for k,v in pairs(a) do if not same(v,b[k]) then return false end end
+  for k in pairs(b) do if a[k]==nil then return false end end
+  return true
+end
+assert(same(plan,back),'round trip must restore the plan')
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A site that completes is picked up by the structure index on the next tick,
+// even when another site is placed on that tick and the site count is unchanged.
+func TestStructureIndexSeesCompletedSite(t *testing.T) {
+	r := newTestLuaRuntime(t)
+	seedMockScreepsModule(t, r)
+	preload := preloadTable(t, r)
+	for _, name := range []string{"room_scan", "structures"} {
+		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		preload.Set(rt.StringValue(name), rt.FunctionValue(fn))
+	}
+	err := doLuaString(r, "index", `
+local sc=require('screeps'); local structuresOf=require('structures')
+local live={}
+sc.Game.getObjectById=function(id) return live[id] end
+local structures, sites = {}, {}
+local function room() -- room wrappers are rebuilt every tick
+    local rm={name='W1N1'}
+    function rm:find(kind)
+        if kind==sc.FIND.STRUCTURES then return structures end
+        if kind==sc.FIND.CONSTRUCTION_SITES then return sites end
+        return {}
+    end
+    return rm
+end
+local function add(id) local s={id=id,structureType=sc.STRUCTURE.CONTAINER,hits=1,hitsMax=1}; live[id]=s; structures[#structures+1]=s end
+add('c1'); sites={{id='siteA'}}
+sc.Game.time=1; assert(#structuresOf(room(), sc.STRUCTURE.CONTAINER)==1)
+-- siteA completes as c2 and the planner places siteB on the same tick.
+add('c2'); sites={{id='siteB'}}
+sc.Game.time=2; assert(#structuresOf(room(), sc.STRUCTURE.CONTAINER)==2, 'completed site missing from the index')
 `)
 	if err != nil {
 		t.Fatal(err)

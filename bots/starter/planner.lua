@@ -602,6 +602,104 @@ function RoomPlanner:planRoads(sources)
     end
 end
 
+-- Room plans are stored in Memory with each position list packed into one
+-- string ("x,y[,stype];..."), since every Memory value is paid for on every
+-- turn. The decoded plan is kept on the Lua heap, keyed by the Memory table.
+local planCache = setmetatable({}, { __mode = "k" }) ---@type table<table, RoomPlan>
+
+---@param t table
+---@return integer
+local function count(t)
+    local n = 0
+    for _ in pairs(t) do
+        n = n + 1
+    end
+    return n
+end
+
+-- A list packs only if every element is a position: x, y and optional stype.
+---@param list table[]
+---@return string|nil
+local function packPositions(list)
+    local parts = {}
+    for i, p in ipairs(list) do
+        for k in pairs(p) do
+            if k ~= "x" and k ~= "y" and k ~= "stype" then
+                return nil
+            end
+        end
+        parts[i] = p.stype and (p.x .. "," .. p.y .. "," .. p.stype) or (p.x .. "," .. p.y)
+    end
+    return table.concat(parts, ";")
+end
+
+---@param packed string
+---@return table[]
+local function unpackPositions(packed)
+    local list = {}
+    for item in string.gmatch(packed, "[^;]+") do
+        local x, y, stype = string.match(item, "^(%d+),(%d+),?(.*)$")
+        list[#list + 1] = { x = tonumber(x), y = tonumber(y), stype = stype ~= "" and stype or nil }
+    end
+    return list
+end
+
+---@param plan RoomPlan
+---@return table
+function RoomPlanner.packPlan(plan)
+    local packed, lists = {}, {}
+    for k, v in pairs(plan) do
+        local str = type(v) == "table" and #v == count(v) and packPositions(v)
+        if str then
+            packed[k] = str
+            lists[#lists + 1] = k
+        else
+            packed[k] = v
+        end
+    end
+    table.sort(lists)
+    packed.packedLists = table.concat(lists, ",")
+    return packed
+end
+
+---@param packed table
+---@return RoomPlan
+function RoomPlanner.unpackPlan(packed)
+    local plan = {}
+    for k, v in pairs(packed) do
+        if k ~= "packedLists" then
+            plan[k] = v
+        end
+    end
+    for k in string.gmatch(packed.packedLists, "[^,]+") do
+        plan[k] = unpackPositions(packed[k])
+    end
+    return plan
+end
+
+---Return the stored plan, packing a freshly published one into Memory.
+---@param rmem table
+---@return RoomPlan|nil
+local function storedPlan(rmem)
+    local stored = rmem.plan
+    if type(stored) ~= "table" then
+        return nil
+    end
+    if not stored.packedLists then
+        local plan = stored
+        stored = RoomPlanner.packPlan(plan)
+        rmem.plan = stored
+        planCache[stored] = plan
+        return plan
+    end
+    local plan = planCache[stored]
+    if not plan then
+        plan = RoomPlanner.unpackPlan(stored)
+        planCache[stored] = plan
+    end
+    return plan
+end
+
 ---Build and cache the full RCL 1-8 room blueprint in room.memory.plan.
 ---@return RoomPlan|nil
 function RoomPlanner:ensurePlan()
@@ -612,11 +710,11 @@ function RoomPlanner:ensurePlan()
         return nil
     end
 
-    local existing = rmem.plan
     if rmem.layoutDraft then
         local plan=require('hive').advanceRoads(rmem,'plan',spawn,function(pt)return self:findRoadPath(spawn.pos,pt) end)
-        if plan or rmem.layoutDraft then return plan end
+        if rmem.layoutDraft then return plan end
     end
+    local existing = storedPlan(rmem)
     if existing and existing.spawnX == spawn.pos.x and existing.spawnY == spawn.pos.y
         and type(existing.extensions) == "table" and type(existing.bays) == "table" then
         return existing
@@ -941,6 +1039,10 @@ function RoomPlanner:plan(rcl)
     if plan then
         plan.lastTick = screeps.Game.time or 0
         plan.rcl = rcl
+        local stored = self.memory.plan
+        if type(stored) == "table" then
+            stored.lastTick, stored.rcl = plan.lastTick, rcl
+        end
     end
 
     if rcl < 2 then

@@ -177,6 +177,7 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		{"process", "starter/process.lua"},
 		{"energy_plan", "starter/energy_plan.lua"},
 		{"room_scan", "starter/room_scan.lua"},
+		{"structures", "starter/structures.lua"},
 		{"planner", "starter/planner.lua"},
 		{"defense", "starter/defense.lua"},
 		{"colony", "starter/colony.lua"},

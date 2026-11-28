@@ -3,6 +3,7 @@
 
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
+local structuresOf <const> = require("structures")
 
 local RoomPlanner <const> = require("planner")
 local DefenseManager <const> = require("defense")
@@ -294,11 +295,9 @@ function Colony.new(room)
     return self
 end
 
----Count active (non-expiring) creeps belonging to this colony by role.
 ---@return RoleCounts
-function Colony:countRoles()
-    ---@type RoleCounts
-    local counts = {
+local function emptyCounts()
+    return {
         harvester = 0,
         miner = 0,
         hauler = 0,
@@ -318,23 +317,48 @@ function Colony:countRoles()
         pioneer = 0,
         total = 0,
     }
-    if screeps.Game.creeps then
-        for _, creep in pairs(screeps.Game.creeps) do
-            local home = (creep.memory and creep.memory.room) or (creep.room and creep.room.name)
-            if home == self.room.name then
-                counts.total = counts.total + 1
-                local role = (creep.memory and creep.memory.role) or "harvester"
-                local lead = PRESPAWN_TTL[role]
-                local expiring = lead and (not creep.spawning) and creep.ticksToLive and creep.ticksToLive <= lead
-                if counts[role] ~= nil and not expiring then
-                    counts[role] = counts[role] + 1
-                end
+end
+
+-- Role counts for every home room, computed in one pass over Game.creeps per
+-- tick rather than one pass per colony.
+local countsTick, countsByHome = nil, {} ---@type integer|nil, table<string, RoleCounts>
+
+local function countAllRoles()
+    local now = screeps.Game.time
+    if countsTick == now then
+        return countsByHome
+    end
+    countsTick, countsByHome = now, {}
+    for _, creep in pairs(screeps.Game.creeps) do
+        local home = (creep.memory and creep.memory.room) or (creep.room and creep.room.name)
+        if home then
+            local counts = countsByHome[home]
+            if not counts then
+                counts = emptyCounts()
+                countsByHome[home] = counts
+            end
+            counts.total = counts.total + 1
+            local role = (creep.memory and creep.memory.role) or "harvester"
+            local lead = PRESPAWN_TTL[role]
+            local expiring = lead and (not creep.spawning) and creep.ticksToLive and creep.ticksToLive <= lead
+            if counts[role] ~= nil and not expiring then
+                counts[role] = counts[role] + 1
             end
         end
+    end
+    return countsByHome
+end
+
+---Count active (non-expiring) creeps belonging to this colony by role.
+---@return RoleCounts
+function Colony:countRoles()
+    if screeps.Game.creeps then
+        local counts = countAllRoles()[self.room.name] or emptyCounts()
         self.counts = counts
         return counts
     end
 
+    local counts = emptyCounts()
     local myCreeps = scanRoom(self.room, screeps.FIND.MY_CREEPS) ---@type Creep[]
     for _, creep in ipairs(myCreeps) do
         counts.total = counts.total + 1
@@ -495,7 +519,7 @@ end
 ---@param sources Source[]
 ---@return integer
 function Colony:countSourceContainers(sources)
-    local structs = scanRoom(self.room, screeps.FIND.STRUCTURES) ---@type Structure[]
+    local structs = structuresOf(self.room, screeps.STRUCTURE.CONTAINER)
     local ready = 0
     for _, src in ipairs(sources) do
         if src.pos then
@@ -519,7 +543,7 @@ function Colony:computeTargetRoster(energyCap)
     local rcl = self.rcl
     local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
     local sites = scanRoom(room, screeps.FIND.CONSTRUCTION_SITES) ---@type ConstructionSite[]
-    local structures = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
+    local damaged = structuresOf.damaged(room)
     local dropped = scanRoom(room, screeps.FIND.DROPPED_RESOURCES) ---@type Resource[]
 
     local sourceCount = math.max(1, #sources)
@@ -528,8 +552,8 @@ function Colony:computeTargetRoster(energyCap)
     self.memory.energyPlan = nil -- retired cached plan from older saves
 
     local hasDamaged = false
-    for _, s in ipairs(structures) do
-        if s.hits and s.hitsMax and s.hitsMax > 0 and s.hits < s.hitsMax * 0.8 then
+    for _, s in ipairs(damaged) do
+        if s.hits < s.hitsMax * 0.8 then
             hasDamaged = true
             break
         end
@@ -612,15 +636,8 @@ function Colony:computeTargetRoster(energyCap)
 
     -- Mineral harvesting at RCL 6+ when an Extractor and Storage are built and mineral is active.
     if rcl >= 6 and energyCap >= 800 and self.defense.threatLevel == 0 then
-        local hasExtractor = false
-        local hasStorage = false
-        for _, s in ipairs(structures) do
-            if s.structureType == screeps.STRUCTURE.EXTRACTOR then
-                hasExtractor = true
-            elseif s.structureType == screeps.STRUCTURE.STORAGE then
-                hasStorage = true
-            end
-        end
+        local hasExtractor = #structuresOf(room, screeps.STRUCTURE.EXTRACTOR) > 0
+        local hasStorage = #structuresOf(room, screeps.STRUCTURE.STORAGE) > 0
         if hasExtractor and hasStorage then
             local minerals = scanRoom(room, screeps.FIND.MINERALS) ---@type Mineral[]
             if minerals[1] and (minerals[1].mineralAmount or 0) > 0 then

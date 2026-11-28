@@ -8,6 +8,22 @@ local Colony <const> = require("colony")
 local Hive <const> = require("hive")
 local CreepAgent <const> = require("roles")
 
+-- Screeps' bucket idiom. A full bucket pays for turns above Game.cpu.limit;
+-- as it drains, work that can wait is shed so turns fall back under the limit
+-- before the engine starts interrupting them:
+--   * below BUCKET_SAVE, background room planning does not run;
+--   * below BUCKET_CRITICAL, creeps whose work can wait also skip their turn.
+local BUCKET_SAVE <const> = 2000
+local BUCKET_CRITICAL <const> = 500
+local DEFERRABLE_ROLES <const> = {
+    scout = true,
+    claimer = true,
+    pioneer = true,
+    reserver = true,
+    remoteBuilder = true,
+    mineralHarvester = true,
+}
+
 ---@class Hivemind
 ---@field game Game
 ---@field memory Memory
@@ -115,12 +131,18 @@ function Hivemind:run()
         end
     end
 
+    local bucket = (self.game.cpu and self.game.cpu.bucket) or math.huge
     if self.game.creeps then
+        local critical = bucket < BUCKET_CRITICAL
         for _, creep in pairs(self.game.creeps) do
-            CreepAgent.run(creep)
+            if not (critical and creep.memory and DEFERRABLE_ROLES[creep.memory.role]) then
+                CreepAgent.run(creep)
+            end
         end
     end
-    Hive.maintain(self.memory,self.game,colonies,Colony.plan,25)
+    if bucket >= BUCKET_SAVE then
+        Hive.maintain(self.memory,self.game,colonies,Colony.plan,25)
+    end
 end
 
 ---Main tick entry point invoked every tick by the Screeps Lua engine.

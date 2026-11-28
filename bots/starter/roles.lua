@@ -4,9 +4,12 @@
 local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
 local scanRoom <const> = require("room_scan")
+local structuresOf <const> = require("structures")
 local runBuilderOrder <const> = require("builder_orders")
 local RoomPlanner <const> = require("planner")
 local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and hauler targets.
+local exitMoveOpts <const> = { range = 0, reusePath = 20 } -- Room crossings: long, static routes.
+local NO_PATH_BACKOFF <const> = 20 -- ticks before retrying an unreachable exit
 
 ---@class RoomIntelEntry
 ---@field owner? string
@@ -34,6 +37,61 @@ local EXIT_DIRS <const> = {
     [5] = screeps.FIND.EXIT_BOTTOM,
     [7] = screeps.FIND.EXIT_LEFT,
 }
+
+-- Room-wide answers that every creep in a room would otherwise recompute, held
+-- on the room table, which lives for one tick.
+local roomTickKey <const> = {}
+
+---@param room Room
+---@param key any
+---@param compute fun(): any
+local function perRoomTick(room, key, compute)
+    local memo = room[roomTickKey]
+    if not memo then
+        memo = {}
+        room[roomTickKey] = memo
+    end
+    local v = memo[key]
+    if v == nil then
+        v = compute()
+        memo[key] = v
+    end
+    return v
+end
+
+---@class RoomEnergyNeeds
+---@field fill Structure[] spawns and extensions with free capacity
+---@field towers Structure[] towers with more than 50 free
+---@field critical boolean fill is non-empty or a tower has more than 100 free
+---@field storage StructureStorage|false
+
+---@param room Room
+---@return RoomEnergyNeeds
+local function roomEnergyNeeds(room)
+    return perRoomTick(room, "energyNeeds", function()
+        local needs = { fill = {}, towers = {}, critical = false, storage = false }
+        for _, s in ipairs(scanRoom(room, screeps.FIND.MY_STRUCTURES)) do
+            local stype = s.structureType
+            if stype == screeps.STRUCTURE.SPAWN or stype == screeps.STRUCTURE.EXTENSION then
+                if s.store and (s.store:getFreeCapacity(screeps.RESOURCE.ENERGY) or 0) > 0 then
+                    needs.fill[#needs.fill + 1] = s
+                    needs.critical = true
+                end
+            elseif stype == screeps.STRUCTURE.TOWER then
+                local free = s.store and s.store:getFreeCapacity(screeps.RESOURCE.ENERGY) or 0
+                if free > 50 then
+                    needs.towers[#needs.towers + 1] = s
+                end
+                if free > 100 then
+                    needs.critical = true
+                end
+            elseif stype == screeps.STRUCTURE.STORAGE then
+                needs.storage = s --[[@as StructureStorage]]
+            end
+        end
+        return needs
+    end)
+end
 
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
@@ -197,16 +255,7 @@ end
 ---@param room Room
 ---@return StructureStorage|nil
 function CreepAgent.findRoomStorage(room)
-    local myStructs = scanRoom(room, screeps.FIND.MY_STRUCTURES) ---@type Structure[]
-    if not myStructs then
-        return nil
-    end
-    for _, s in ipairs(myStructs) do
-        if s.structureType == screeps.STRUCTURE.STORAGE then
-            return s --[[@as StructureStorage]]
-        end
-    end
-    return nil
+    return roomEnergyNeeds(room).storage or nil
 end
 
 ---@param room Room
@@ -218,7 +267,7 @@ function CreepAgent.findContainersNear(room, anchorPos, maxRange, minEnergy)
     if not anchorPos then
         return {}
     end
-    local structs = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
+    local structs = structuresOf(room, screeps.STRUCTURE.CONTAINER)
     ---@type StructureContainer[]
     local matches = {}
     for _, s in ipairs(structs) do
@@ -237,8 +286,17 @@ end
 ---@param minEnergy? integer
 ---@return StructureContainer[]
 function CreepAgent.findSourceContainers(room, minEnergy)
+    return perRoomTick(room, "sourceContainers:" .. tostring(minEnergy), function()
+        return CreepAgent.scanSourceContainers(room, minEnergy)
+    end)
+end
+
+---@param room Room
+---@param minEnergy? integer
+---@return StructureContainer[]
+function CreepAgent.scanSourceContainers(room, minEnergy)
     local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
-    local structs = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
+    local structs = structuresOf(room, screeps.STRUCTURE.CONTAINER)
     ---@type StructureContainer[]
     local matches = {}
 
@@ -260,19 +318,7 @@ end
 ---@param room Room
 ---@return boolean
 function CreepAgent.roomNeedsCriticalEnergy(room)
-    local myStructures = scanRoom(room, screeps.FIND.MY_STRUCTURES) ---@type Structure[]
-    for _, s in ipairs(myStructures) do
-        if s.structureType == screeps.STRUCTURE.SPAWN or s.structureType == screeps.STRUCTURE.EXTENSION then
-            if CreepAgent.getFreeEnergy(s.store) > 0 then
-                return true
-            end
-        elseif s.structureType == screeps.STRUCTURE.TOWER then
-            if CreepAgent.getFreeEnergy(s.store) > 100 then
-                return true
-            end
-        end
-    end
-    return false
+    return roomEnergyNeeds(room).critical
 end
 
 ---Construction site priority (lower number = higher priority).
@@ -428,12 +474,31 @@ function CreepAgent:moveAcrossExit(targetRoom, fallbackDir)
     if not exitDir then
         return false
     end
-    local exitTiles = scanRoom(room, exitDir)
-    if #exitTiles == 0 then
+    -- Keep the chosen exit tile while crossing this room: re-picking it each
+    -- tick breaks ties differently and defeats path reuse. An unreachable
+    -- exit floods the path search, so back off before trying again.
+    local mem = self.memory
+    local now = screeps.Game.time or 0
+    local exit = mem.exitTile
+    if exit and exit.retry then
+        if exit.room == room.name and exit.dir == exitDir and now < exit.retry then
+            return false
+        end
+        exit = nil
+    end
+    if not exit or exit.room ~= room.name or exit.dir ~= exitDir then
+        local exitTiles = scanRoom(room, exitDir)
+        if #exitTiles == 0 then
+            return false
+        end
+        local exitPos = creep.pos:findClosestByRange(exitTiles) or exitTiles[1]
+        exit = { room = room.name, dir = exitDir, x = exitPos.x, y = exitPos.y }
+        mem.exitTile = exit
+    end
+    if creep:moveTo(exit.x, exit.y, exitMoveOpts) == screeps.ERR.NO_PATH then
+        exit.retry = now + NO_PATH_BACKOFF
         return false
     end
-    local exitPos = creep.pos:findClosestByRange(exitTiles) or exitTiles[1]
-    creep:moveTo(exitPos, { range = 0 })
     return true
 end
 
@@ -472,29 +537,24 @@ end
 
 ---@return Resource|nil
 function CreepAgent:findDroppedEnergy()
-    local dropped = scanRoom(self.room, screeps.FIND.DROPPED_RESOURCES) ---@type Resource[]
-    if not dropped or #dropped == 0 then
-        return nil
-    end
-
-    ---@type Resource[]
-    local pile = {}
-    ---@type Resource[]
-    local small = {}
-    for _, res in ipairs(dropped) do
-        if res.resourceType == nil or res.resourceType == screeps.RESOURCE.ENERGY then
-            if res.amount == nil or res.amount >= 25 then
-                table.insert(pile, res)
-            else
-                table.insert(small, res)
+    local room = self.room
+    local energy = perRoomTick(room, "droppedEnergy", function()
+        ---@type Resource[]
+        local pile = {}
+        ---@type Resource[]
+        local small = {}
+        for _, res in ipairs(scanRoom(room, screeps.FIND.DROPPED_RESOURCES)) do
+            if res.resourceType == nil or res.resourceType == screeps.RESOURCE.ENERGY then
+                if res.amount == nil or res.amount >= 25 then
+                    pile[#pile + 1] = res
+                else
+                    small[#small + 1] = res
+                end
             end
         end
-    end
-
-    if #pile > 0 then
-        return CreepAgent.findClosest(self.creep.pos, pile)
-    end
-    return CreepAgent.findClosest(self.creep.pos, small)
+        return #pile > 0 and pile or small
+    end)
+    return CreepAgent.findClosest(self.creep.pos, energy)
 end
 
 ---@return Tombstone|nil
@@ -502,23 +562,23 @@ function CreepAgent:findEnergyTombstone()
     if not screeps.FIND.TOMBSTONES then
         return nil
     end
-    local tombs = scanRoom(self.room, screeps.FIND.TOMBSTONES) ---@type Tombstone[]
-    if not tombs or #tombs == 0 then
-        return nil
-    end
-    ---@type Tombstone[]
-    local rich = {}
-    for _, t in ipairs(tombs) do
-        if CreepAgent.getUsedEnergy(t.store) > 0 then
-            table.insert(rich, t)
+    local room = self.room
+    local rich = perRoomTick(room, "energyTombs", function()
+        ---@type Tombstone[]
+        local list = {}
+        for _, t in ipairs(scanRoom(room, screeps.FIND.TOMBSTONES)) do
+            if CreepAgent.getUsedEnergy(t.store) > 0 then
+                list[#list + 1] = t
+            end
         end
-    end
+        return list
+    end)
     return CreepAgent.findClosest(self.creep.pos, rich)
 end
 
 ---@return StructureContainer|nil
 function CreepAgent:findAnyEnergyContainer()
-    local structures = scanRoom(self.room, screeps.FIND.STRUCTURES) ---@type Structure[]
+    local structures = structuresOf(self.room, screeps.STRUCTURE.CONTAINER)
     if not structures or #structures == 0 then
         return nil
     end
@@ -551,29 +611,8 @@ function CreepAgent:findEnergyDeliveryTarget(opts)
     opts = opts or {}
     local creep = self.creep
     local room = self.room
-    local myStructures = scanRoom(room, screeps.FIND.MY_STRUCTURES) ---@type Structure[]
-    ---@type Structure[]
-    local spawnOrExt = {}
-    ---@type Structure[]
-    local towers = {}
-    ---@type StructureStorage|nil
-    local storage = nil
-
-    if myStructures then
-        for _, s in ipairs(myStructures) do
-            if s.structureType == screeps.STRUCTURE.SPAWN or s.structureType == screeps.STRUCTURE.EXTENSION then
-                if CreepAgent.getFreeEnergy(s.store) > 0 then
-                    table.insert(spawnOrExt, s)
-                end
-            elseif s.structureType == screeps.STRUCTURE.TOWER then
-                if CreepAgent.getFreeEnergy(s.store) > 50 then
-                    table.insert(towers, s)
-                end
-            elseif s.structureType == screeps.STRUCTURE.STORAGE then
-                storage = s --[[@as StructureStorage]]
-            end
-        end
-    end
+    local needs = roomEnergyNeeds(room)
+    local spawnOrExt, towers, storage = needs.fill, needs.towers, needs.storage or nil
 
     if #spawnOrExt > 0 then
         return CreepAgent.findClosest(creep.pos, spawnOrExt)
@@ -601,7 +640,7 @@ function CreepAgent:findEnergyDeliveryTarget(opts)
     end
 
     if opts.includeContainers then
-        local structures = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
+        local structures = structuresOf(room, screeps.STRUCTURE.CONTAINER)
         ---@type StructureContainer[]
         local containers = {}
         for _, s in ipairs(structures) do
@@ -748,7 +787,40 @@ function CreepAgent:resolveMinerSource()
     end
 
     self.memory.sourceId = chosen.id
+    self.memory.containerId, self.memory.containerScan = nil, nil
+    self.memory.linkId, self.memory.linkScan = nil, nil
     return chosen
+end
+
+---Return the object whose id is cached in creep memory under `key`, finding
+---it with `scan` when the id is missing or stale. A failed scan is retried
+---after `period` ticks rather than every tick.
+---@param key string
+---@param period integer
+---@param scan fun(): RoomObject|nil
+---@return RoomObject|nil
+function CreepAgent:cachedObject(key, period, scan)
+    local mem = self.memory
+    local id = mem[key]
+    if id then
+        local obj = screeps.Game.getObjectById(id)
+        if obj then
+            return obj
+        end
+        mem[key] = nil
+    end
+    local now = screeps.Game.time or 0
+    local scanKey = key .. "Scan"
+    if mem[scanKey] and now < mem[scanKey] then
+        return nil
+    end
+    local obj = scan()
+    if obj then
+        mem[key], mem[scanKey] = obj.id, nil
+    else
+        mem[scanKey] = now + period
+    end
+    return obj
 end
 
 ---2. Miner: high-WORK static source miner that sits on a source container and harvests continuously.
@@ -759,9 +831,10 @@ function CreepAgent:miner()
         return
     end
 
-    -- Locate a container adjacent to the assigned source.
-    local containers = CreepAgent.findContainersNear(self.room, source.pos, 1, nil)
-    local container = containers[1]
+    -- The container adjacent to the assigned source, cached by id.
+    local container = self:cachedObject("containerId", 50, function()
+        return CreepAgent.findContainersNear(self.room, source.pos, 1, nil)[1]
+    end) --[[@as StructureContainer|nil]]
 
     if container and container.pos then
         if creep.pos.x ~= container.pos.x or creep.pos.y ~= container.pos.y then
@@ -772,14 +845,15 @@ function CreepAgent:miner()
 
     -- If carrying energy and an adjacent source link has free capacity, dump into the link.
     if CreepAgent.getUsedEnergy(creep.store) > 0 then
-        local myStructs = scanRoom(self.room, screeps.FIND.MY_STRUCTURES) ---@type Structure[]
-        for _, s in ipairs(myStructs) do
-            if s.structureType == screeps.STRUCTURE.LINK and s.pos and creep.pos:getRangeTo(s) <= 1 then
-                if CreepAgent.getFreeEnergy(s.store) > 0 then
-                    creep:transfer(s, screeps.RESOURCE.ENERGY)
-                    break
+        local link = self:cachedObject("linkId", 50, function()
+            for _, s in ipairs(scanRoom(self.room, screeps.FIND.MY_STRUCTURES)) do
+                if s.structureType == screeps.STRUCTURE.LINK and s.pos and creep.pos:getRangeTo(s) <= 1 then
+                    return s
                 end
             end
+        end) --[[@as StructureLink|nil]]
+        if link and CreepAgent.getFreeEnergy(link.store) > 0 then
+            creep:transfer(link, screeps.RESOURCE.ENERGY)
         end
     end
 
@@ -1056,7 +1130,10 @@ function CreepAgent:scout()
         end
 
         if targetRoom then
-            self:moveAcrossExit(targetRoom, nil)
+            if not self:moveAcrossExit(targetRoom, nil) then
+                -- Unreachable for now: choose again next tick.
+                self.memory.targetRoom = nil
+            end
             return
         end
 
@@ -1700,7 +1777,7 @@ function CreepAgent:remoteBuilder()
             end
         end
         -- Maintain remote containers and roads.
-        local structs = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
+        local structs = structuresOf.damaged(room)
         local damaged = nil ---@type Structure|nil
         local lowestRatio = 0.85
         for _, s in ipairs(structs) do

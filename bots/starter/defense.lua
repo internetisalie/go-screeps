@@ -2,6 +2,7 @@
 
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
+local structuresOf <const> = require("structures")
 
 ---@class ThreatState
 ---@field level integer 0=none, 1=weak (<=60), 2=normal (<=200), 3=strong (>200)
@@ -103,8 +104,8 @@ end
 
 ---Select the most critical structure for tower repair.
 ---@return Structure|nil
-function DefenseManager:selectTowerRepairTarget()
-    local structures = scanRoom(self.room, screeps.FIND.STRUCTURES) ---@type Structure[]
+function DefenseManager:scanTowerRepairTarget()
+    local structures = structuresOf.damaged(self.room)
     if not structures or #structures == 0 then
         return nil
     end
@@ -141,6 +142,33 @@ function DefenseManager:selectTowerRepairTarget()
         return criticalRampart
     end
     return worstRegular
+end
+
+-- Scanning every structure is the expensive part of tower work. Keep the
+-- chosen target's id in room memory and rescan only every REPAIR_RESCAN
+-- ticks, or sooner once the target is repaired or gone.
+local REPAIR_RESCAN <const> = 10
+
+---@return Structure|nil
+function DefenseManager:selectTowerRepairTarget()
+    local mem = DefenseManager.ensureRoomMemory(self.room.name)
+    if not mem then
+        return self:scanTowerRepairTarget()
+    end
+    local now = screeps.Game.time or 0
+    if now < (mem.towerRepairScan or 0) then
+        if not mem.towerRepair then
+            return nil
+        end
+        local target = screeps.Game.getObjectById(mem.towerRepair) --[[@as Structure|nil]]
+        if target and target.hits and target.hitsMax and target.hits < target.hitsMax then
+            return target
+        end
+    end
+    local target = self:scanTowerRepairTarget()
+    mem.towerRepair = target and target.id or nil
+    mem.towerRepairScan = now + REPAIR_RESCAN
+    return target
 end
 
 ---Construct a DefenseManager bound to a specific owned Room.
