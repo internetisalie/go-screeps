@@ -23,7 +23,7 @@ func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 	}
 	var preview engine.WorldEvent
 	for _, ev := range s.session.localRunner.World().RecentEvents(0) {
-		if s.eventFilter != "" && s.eventFilter != ev.Kind {
+		if s.selectedColony == "" || ev.Room != s.selectedColony || (s.eventFilter != "" && s.eventFilter != ev.Kind) {
 			continue
 		}
 		if ev.ID == s.previewID {
@@ -35,7 +35,11 @@ func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 		rows = append(rows, basic.Text{Content: "No matching events.", Style: th.Text.Caption})
 	}
 	s.previewID = preview.ID
-	return dashboardPanel(th, "Colony Event Feed", basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}}, s.eventPreview(th, preview))
+	title := "Colony Event Feed"
+	if s.selectedColony != "" {
+		title += " · " + s.selectedColony
+	}
+	return dashboardPanel(th, title, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}}, s.eventPreview(th, preview))
 }
 
 func (s *viewerState) selectDashboardEvent(ev engine.WorldEvent) {
