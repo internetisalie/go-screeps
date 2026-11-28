@@ -1,0 +1,105 @@
+package ui
+
+import (
+	"testing"
+
+	"go-screeps/internal/screeps"
+
+	"github.com/bankai-tensei/gowaku/core"
+	"github.com/bankai-tensei/gowaku/gowakutest"
+	"github.com/bankai-tensei/gowaku/input"
+)
+
+// worldHost stands in for the viewer: it owns the World page's model and
+// redraws the page when the scene changes.
+type worldHost struct {
+	core.StatefulBase
+	model *worldModel
+	scene *worldScene
+}
+
+func (worldHost) CreateState() core.State { return &worldHostState{} }
+
+type worldHostState struct{ core.StateOf[worldHost] }
+
+func (h *worldHostState) InitState() {
+	sc, update := h.Widget().scene, h.Widget().scene.update
+	sc.update = func(fn func()) { update(func() {}); h.SetState(fn) }
+}
+
+func (h *worldHostState) Build(core.BuildContext) core.Widget {
+	return worldPane{model: h.Widget().model, scene: h.Widget().scene, reset: func() {}}
+}
+
+// The World page's keys do what its tooltips say, and what the page keeps
+// outlives a page switch.
+func TestWorldPane(t *testing.T) {
+	sc, updates, _ := testScene(t)
+	runner := sc.session.localRunner
+	var m worldModel
+	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
+	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
+	if !shows(tt, "Reset Cam") {
+		t.Fatalf("page:\n%s", tt.Dump())
+	}
+
+	tt.Key(input.KeyH, 0)
+	if !m.zenMode || shows(tt, "Reset Cam") {
+		t.Errorf("H: zen %v", m.zenMode)
+	}
+	tt.Key(input.KeyH, 0)
+	if m.zenMode || !shows(tt, "Reset Cam") {
+		t.Errorf("H again: zen %v", m.zenMode)
+	}
+	tt.Tap("Zen mode")
+	if !m.zenMode {
+		t.Errorf("Zen mode button: zen %v", m.zenMode)
+	}
+	tt.Key(input.KeyH, 0)
+
+	paused := runner.Paused()
+	tt.Key(input.KeySpace, 0)
+	if runner.Paused() == paused {
+		t.Errorf("Space left paused at %v", paused)
+	}
+	runner.SetPaused(true)
+	tick := sc.snap.GameTime
+	tt.Key(input.KeyPeriod, 0)
+	if sc.snap.GameTime != tick+1 {
+		t.Errorf("period: tick %d -> %d", tick, sc.snap.GameTime)
+	}
+	runner.SetPaused(false)
+	tt.Key(input.KeyPeriod, 0)
+	if sc.snap.GameTime != tick+1 {
+		t.Errorf("period while playing stepped: tick %d", sc.snap.GameTime)
+	}
+
+	// Two entities on the selected tile: Tab cycles them.
+	sc.update(func() {
+		sc.snap.Objects = []screeps.RoomObject{{ID: "a", Type: "road", X: 5, Y: 5}, {ID: "b", Type: "container", X: 5, Y: 5}}
+		sc.cam.SelectedX, sc.cam.SelectedY = 5, 5
+	})
+	tt.Pump()
+	tt.Key(input.KeyTab, 0)
+	if m.selectedStackIdx != 1 {
+		t.Errorf("Tab: entity %d\n%s", m.selectedStackIdx, tt.Dump())
+	}
+	tt.Key(input.KeyTab, 0)
+	if m.selectedStackIdx != 0 {
+		t.Errorf("Tab again: entity %d", m.selectedStackIdx)
+	}
+
+	// Collapsing a section is the page's alone.
+	before := *updates
+	tt.Tap("▾ Event Feed (Live)")
+	if !m.collapseEvents || *updates != before {
+		t.Errorf("collapse: %v, %d viewer redraws", m.collapseEvents, *updates-before)
+	}
+
+	m.zenMode = true
+	again := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
+	if shows(again, "Reset Cam") {
+		t.Errorf("zen mode lost on a rebuild")
+	}
+}

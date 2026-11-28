@@ -17,7 +17,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/control"
 )
 
-func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildHoverCard(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	if s.cam.HoverX < 0 || s.cam.HoverY < 0 || s.cam.HoverX >= iso.GridSize || s.cam.HoverY >= iso.GridSize {
 		return nil
@@ -87,7 +87,7 @@ func (s *viewerState) buildHoverCard(th *theme.Theme) core.Widget {
 	})
 }
 
-func hoverTileObjects(s *viewerState) []screeps.RoomObject {
+func hoverTileObjects(s *worldPaneState) []screeps.RoomObject {
 	var objs []screeps.RoomObject
 	for _, obj := range s.snap.Objects {
 		if obj.X == s.cam.HoverX && obj.Y == s.cam.HoverY {
@@ -152,34 +152,17 @@ func formatActionLog(obj screeps.RoomObject) string {
 	return ""
 }
 
-func (s *viewerState) selectAndCenter(obj screeps.RoomObject, follow bool) {
-	s.SetState(func() {
-		s.cam.SelectedX = obj.X
-		s.cam.SelectedY = obj.Y
-		s.selectedStackIdx = 0
-		if follow {
-			s.cam.FollowID = obj.ID
-			s.followCam = true
-		} else {
-			s.cam.FollowID = ""
-			s.followCam = false
-		}
-		s.cam.CenterOnTile(obj.X, obj.Y)
-	})
-	s.signal.Notify()
-}
-
-func (s *viewerState) stackTabs(objects []screeps.RoomObject, th *theme.Theme) core.Widget {
+func (s *worldPaneState) stackTabs(objects []screeps.RoomObject, th *theme.Theme) core.Widget {
 	return entityTabs{objects: objects, selected: s.selectedStackIdx, th: th, selectIndex: func(i int) { s.SetState(func() { s.selectedStackIdx = i }) }}
 }
 
-func (s *viewerState) followButton(id string) core.Widget {
+func (s *worldPaneState) followButton(id string) core.Widget {
 	return followButton{following: s.followCam && s.cam.FollowID == id, toggle: func() {
-		s.SetState(func() { s.followCam = !s.followCam || s.cam.FollowID != id; s.cam.FollowID = id })
+		s.update(func() { s.followCam = !s.followCam || s.cam.FollowID != id; s.cam.FollowID = id })
 	}}
 }
 
-func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, creepMemJSON string, trailing core.Widget, th *theme.Theme) core.Widget {
 	card := entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
 	if card.details.creep != nil && s.session.localRunner != nil {
 		open := s.openMemoryID == obj.ID
@@ -198,7 +181,7 @@ func (s *viewerState) buildObjectCard(obj screeps.RoomObject, users map[string]s
 }
 
 // Floating Bottom-Right Location & Entity Detail Card (dismissible via ✕).
-func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	if s.cam.SelectedX < 0 || s.cam.SelectedY < 0 {
 		return nil
@@ -219,7 +202,7 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 					},
 				},
 				sbPill("✕", false, func() {
-					s.SetState(func() {
+					s.update(func() {
 						s.cam.SelectedX = -1
 						s.cam.SelectedY = -1
 						s.cam.FollowID = ""
@@ -272,7 +255,7 @@ func (s *viewerState) buildFloatingSelectionCard(th *theme.Theme) core.Widget {
 	}
 }
 
-func selectionStack(s *viewerState) []screeps.RoomObject {
+func selectionStack(s *worldPaneState) []screeps.RoomObject {
 	var tileObjs []screeps.RoomObject
 	for _, obj := range s.snap.Objects {
 		if obj.X == s.cam.SelectedX && obj.Y == s.cam.SelectedY {
@@ -295,7 +278,7 @@ func selectionStack(s *viewerState) []screeps.RoomObject {
 	return tileObjs
 }
 
-func (s *viewerState) selectedTerrain() (string, int) {
+func (s *worldPaneState) selectedTerrain() (string, int) {
 	terrainName, moveCost := "plain", 2
 	if len(s.snap.Terrain) >= iso.GridSize*iso.GridSize {
 		switch s.snap.Terrain[s.cam.SelectedY*iso.GridSize+s.cam.SelectedX] {

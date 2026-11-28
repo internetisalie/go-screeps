@@ -22,7 +22,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
-func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildSB1(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	viewport := s.buildSB1Viewport(th)
 
@@ -153,9 +153,9 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		},
 		sbPill("Go", false, func() { s.openWorldRoom(s.roomCtrl.Text()) }, th),
 	)
-	if s.zenMode {
+	if s.world.zenMode {
 		children = append(children, sbPill("Exit Zen", true, func() {
-			s.SetState(func() { s.zenMode = false })
+			s.SetState(func() { s.world.zenMode = false })
 		}, th))
 	}
 
@@ -172,7 +172,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 }
 
 // Row 2 (right of left sidebar): Pause, Step, segmented 1x..Max speed pills, Reset, Yaw, Zoom, Reset Cam, Zen (H).
-func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	var children []core.Widget
 
@@ -180,21 +180,17 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 		paused := s.session.localRunner.Paused()
 		// Step advances a paused simulation; while it plays there is
 		// nothing to step, so the button is disabled.
-		stepTip, step := "Step +1 tick (.)", func() {
-			s.session.localRunner.StepTick()
-			s.SetState(func() { s.applySnapshot(s.session.provider.Snapshot()) })
-			s.signal.Notify()
-		}
+		stepTip, step := "Step +1 tick (.)", s.stepTick
 		if !paused {
 			stepTip, step = "Step +1 tick (pause first)", nil
 		}
 		// Unified playback icon radio group: Pause | Play | Step
 		children = append(children, sbRadioGroup(th,
 			sbRadioIconItem(th, icons.Glyph("pause"), "Pause (Space)", paused, func() {
-				s.SetState(func() { s.session.localRunner.SetPaused(true) })
+				s.update(func() { s.session.localRunner.SetPaused(true) })
 			}),
 			sbRadioIconItem(th, icons.Glyph("play"), "Play (Space)", !paused, func() {
-				s.SetState(func() { s.session.localRunner.SetPaused(false) })
+				s.update(func() { s.session.localRunner.SetPaused(false) })
 			}),
 			sbRadioIconItem(th, icons.Glyph("step"), stepTip, false, step),
 		))
@@ -205,7 +201,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			i := idx
 			sp := spd
 			speedItems = append(speedItems, sbRadioTextItem(sp.label, s.speedIdx == i, func() {
-				s.SetState(func() {
+				s.update(func() {
 					s.speedIdx = i
 					s.session.localRunner.SetTickPeriod(sp.period)
 					s.motion.tickPeriod = sp.period
@@ -219,7 +215,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			Message: "Reset simulation",
 			Child: interact.GestureDetector{
 				OnTap: func() {
-					s.SetState(func() { s.startLocalSim(true) })
+					s.update(s.Widget().reset)
 					s.signal.Notify()
 				},
 				Child: basic.Container{
@@ -242,12 +238,12 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 	children = append(children,
 		basic.Expanded{Child: basic.SizedBox{}},
 		sbPill(fmt.Sprintf("Yaw %d°", yawDeg), false, func() {
-			s.SetState(func() { s.cam.OrbitYaw(math.Pi / 2) })
+			s.update(func() { s.cam.OrbitYaw(math.Pi / 2) })
 			s.signal.Notify()
 		}, th),
 		sbPill(fmt.Sprintf("Zoom %.1fx", s.cam.Zoom), false, nil, th),
 		sbPill("Reset Cam", false, func() {
-			s.SetState(func() {
+			s.update(func() {
 				yaw := s.cam.YawRadians()
 				s.cam = iso.NewCamera()
 				s.cam.SetYaw(yaw)
@@ -255,9 +251,7 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			})
 			s.signal.Notify()
 		}, th),
-		widgets.IconButton("Zen mode", "Zen mode: hide the panels (H)", icons.Glyph("fullscreen"), s.zenMode, func() {
-			s.SetState(func() { s.zenMode = !s.zenMode })
-		}),
+		widgets.IconButton("Zen mode", "Zen mode: hide the panels (H)", icons.Glyph("fullscreen"), s.zenMode, s.toggleZen),
 	)
 
 	return basic.Container{
@@ -273,28 +267,28 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 }
 
 // Row 3: Layers Bar (Visuals, Beams, HP Bars, Grid, Tower DPS).
-func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
 		widgets.Muted(th, "Layers:"),
 		sbIconPill(icons.Glyph("visuals"), "Visuals", s.painter.ShowVisuals, func() {
-			s.SetState(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals; s.refreshBlueprints(true) })
+			s.update(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals; s.refreshBlueprints(true) })
 			s.signal.Notify()
 		}, th),
 		sbIconPill(icons.Glyph("beams"), "Beams", !s.painter.HideBeams, func() {
-			s.SetState(func() { s.painter.HideBeams = !s.painter.HideBeams })
+			s.update(func() { s.painter.HideBeams = !s.painter.HideBeams })
 			s.signal.Notify()
 		}, th),
 		sbIconPill(icons.Glyph("hpbars"), "HP Bars", !s.painter.HideHPBars, func() {
-			s.SetState(func() { s.painter.HideHPBars = !s.painter.HideHPBars })
+			s.update(func() { s.painter.HideHPBars = !s.painter.HideHPBars })
 			s.signal.Notify()
 		}, th),
 		sbIconPill(icons.Glyph("grid"), "Grid", s.painter.ShowGrid, func() {
-			s.SetState(func() { s.painter.ShowGrid = !s.painter.ShowGrid })
+			s.update(func() { s.painter.ShowGrid = !s.painter.ShowGrid })
 			s.signal.Notify()
 		}, th),
 		sbIconPill(icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
-			s.SetState(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
+			s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
 			s.signal.Notify()
 		}, th),
 	}
@@ -312,7 +306,7 @@ func (s *viewerState) buildLayersStrip(th *theme.Theme) core.Widget {
 }
 
 // Left Sidebar (276px): Colonies, collapsible Event Feed (Live), collapsible 5x5 Empire Minimap.
-func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	var sections []core.Widget
 
@@ -388,7 +382,7 @@ func (s *viewerState) buildLeftSidebar(th *theme.Theme) core.Widget {
 }
 
 // Viewport with edge neighbor-room pills, top-right Tower DPS legend, bottom-left Hover card, and bottom-right floating Selection card.
-func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	layers := []core.Widget{s.worldSurface()}
 
@@ -420,7 +414,7 @@ func (s *viewerState) buildSB1Viewport(th *theme.Theme) core.Widget {
 }
 
 // Bottom Hotkey Hint Strip matching SB-1.jpg.
-func (s *viewerState) buildHintBar(th *theme.Theme) core.Widget {
+func (s *worldPaneState) buildHintBar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	return basic.Container{
 		Color:   sty.Surface.Bar,

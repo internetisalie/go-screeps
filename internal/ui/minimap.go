@@ -187,7 +187,7 @@ func drawCreepBlips(rm *engine.Room, ox float32, cellW float32, oy float32, cell
 	}
 }
 
-func (s *viewerState) sidebarMinimap() core.Widget {
+func (s *worldPaneState) sidebarMinimap() core.Widget {
 	m := sectorMinimap{width: 266, height: 216, repaint: &s.signal, onSelect: s.switchRoom, onHover: func(room string) {
 		if room != s.hoverMinimapRoom {
 			s.SetState(func() { s.hoverMinimapRoom = room })

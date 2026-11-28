@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"math"
 	"slices"
 	"time"
 
@@ -12,8 +11,6 @@ import (
 
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
-	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/field"
@@ -48,24 +45,10 @@ type viewerState struct {
 	page       viewerPage
 	workbench  workbenchModel // the Profiler, Logs and Console pages, kept while another page shows
 	colonies   coloniesModel  // the Colonies page, kept while another page shows
+	world      worldModel     // the World page, kept while another page shows
 	roomCtrl   *field.InputController
 	initRoom   string
 	launchRoom string
-
-	dragging  bool
-	orbiting  bool
-	dragMoved bool
-	lastPos   geom.Offset
-	downPos   geom.Offset
-
-	// SB-1 & SB-2 UI state
-	zenMode          bool
-	selectedStackIdx int
-	openMemoryID     string
-	hoverRoom        string
-	hoverMinimapRoom string
-	collapseEvents   bool
-	collapseMinimap  bool
 }
 
 func (v viewerApp) CreateState() core.State {
@@ -183,8 +166,8 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 	s.cam.SelectedY = -1
 	s.cam.FollowID = ""
 	s.followCam = false
-	s.selectedStackIdx = 0
-	s.openMemoryID = ""
+	s.world.selectedStackIdx = 0
+	s.world.openMemoryID = ""
 	s.motion.reset()
 	s.painter.ClearUnitTracking()
 
@@ -222,27 +205,6 @@ func (s *viewerState) Dispose() {
 	s.session.close()
 }
 
-func (s *viewerState) handlePointer(e *core.PointerEvent) {
-	switch e.Kind {
-	case core.PointerDown:
-		s.pointerDown(e)
-
-	case core.PointerMove:
-		s.pointerMove(e)
-
-	case core.PointerUp, core.PointerCancel:
-		s.pointerUp(e)
-
-	case core.PointerScroll:
-		s.pointerScroll(e)
-
-	case core.PointerPinch:
-		if e.Modifiers&input.ModControl == 0 && e.Pinch > 0 {
-			s.zoomAt(e.Pinch, e.Pos)
-		}
-	}
-}
-
 func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	if w := gowaku.WindowOf(ctx); w != nil {
 		setMainWindow(w)
@@ -256,101 +218,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	case s.page.devPage() && s.session.localRunner != nil:
 		body = workbenchPane{model: &s.workbench, runner: s.session.localRunner, page: s.page, speed: s.speedIdx}
 	default:
-		body = s.buildSB1(th)
+		body = worldPane{model: &s.world, scene: &s.worldScene, reset: func() { s.startLocalSim(true) }}
 	}
 	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), basic.Expanded{Child: body}}})
-}
-
-func (s *viewerState) pointerDown(e *core.PointerEvent) {
-	s.lastPos = e.Pos
-	s.downPos = e.Pos
-	s.dragMoved = false
-	if e.Button == input.ButtonSecondary {
-		s.orbiting = true
-		s.dragging = false
-	} else {
-		s.dragging = true
-		s.orbiting = false
-	}
-}
-
-func (s *viewerState) pointerMove(e *core.PointerEvent) {
-	if s.orbiting {
-		dx := e.Pos.X - s.lastPos.X
-		s.lastPos = e.Pos
-		s.SetState(func() {
-			s.cam.OrbitYaw(-dx * 0.008)
-		})
-		s.signal.Notify()
-		return
-	}
-	if !s.dragging {
-		s.hoverWorld(e.Pos)
-
-		return
-	}
-	dx := e.Pos.X - s.lastPos.X
-	dy := e.Pos.Y - s.lastPos.Y
-	s.lastPos = e.Pos
-	if e.Pos.Sub(s.downPos).Length() > 4 {
-		s.dragMoved = true
-		s.followCam = false
-	}
-	s.SetState(func() {
-		s.cam.PanX += dx
-		s.cam.PanY += dy
-		s.recenterOnPan()
-	})
-	s.signal.Notify()
-}
-
-func (s *viewerState) pointerUp(e *core.PointerEvent) {
-	wasClick := s.dragging && !s.dragMoved && e.Kind == core.PointerUp
-	s.dragging = false
-	s.orbiting = false
-	if wasClick && s.painter.LastSize.W > 0 {
-		if hitRoom, gx, gy, ok := s.cam.ScreenToWorldTile(e.Pos, s.painter.LastSize, &s.snap, s.painter.Neighbors); ok {
-			if hitRoom != "" && hitRoom != s.snap.Room {
-				s.switchRoom(hitRoom)
-			}
-			s.SetState(func() {
-				s.cam.SelectedX = gx
-				s.cam.SelectedY = gy
-				s.selectedStackIdx = 0
-				s.cam.FollowID = ""
-				s.followCam = false
-				for _, obj := range s.snap.Objects {
-					if obj.X == gx && obj.Y == gy && (obj.Type == "creep" || obj.Type == "powerCreep") {
-						s.cam.FollowID = obj.ID
-						s.followCam = true
-						s.centerOnFollowedUnit()
-						break
-					}
-				}
-			})
-			s.signal.Notify()
-		}
-	}
-}
-
-func (s *viewerState) pointerScroll(e *core.PointerEvent) {
-	if e.Modifiers&input.ModControl != 0 {
-		if e.Scroll.Y > 0 {
-			s.SetState(func() { s.cam.OrbitYaw(math.Pi / 2) })
-			s.signal.Notify()
-		} else if e.Scroll.Y < 0 {
-			s.SetState(func() { s.cam.OrbitYaw(-math.Pi / 2) })
-			s.signal.Notify()
-		}
-		return
-	}
-	factor := float32(1.0)
-	if e.Scroll.Y > 0 {
-		factor = 1.12
-	} else if e.Scroll.Y < 0 {
-		factor = 1 / 1.12
-	}
-	if factor != 1.0 {
-		s.zoomAt(factor, e.Pos)
-	}
 }
