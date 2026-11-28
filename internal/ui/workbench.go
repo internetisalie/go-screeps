@@ -34,16 +34,53 @@ var (
 // flags a bot below it.
 const bucketLow = 2000
 
-func (s *viewerState) workbench(th *theme.Theme, page viewerPage) core.Widget {
+// workbenchModel is what the workbench keeps while another page shows: the
+// bot picked in the Bots rail, the Profiler's window, and the Logs and
+// Console pages. viewerState owns it.
+type workbenchModel struct {
+	bot     string // the bot picked in the rail; empty selects the first
+	span    int    // the Profiler's window in ticks; zero selects the default
+	logs    logsModel
+	console consoleModel
+}
+
+// workbenchPane is the Profiler, Logs or Console page with the Bots rail
+// beside it. It is a widget of its own, so picking a bot or a window redraws
+// only the workbench. The viewer rebuilds it as ticks arrive.
+type workbenchPane struct {
+	core.StatefulBase
+	model  *workbenchModel
+	runner *lua.LocalRunner
+	page   viewerPage
+	speed  int // the requested speed, an index into localSpeeds
+}
+
+func (workbenchPane) CreateState() core.State { return &workbenchPaneState{} }
+
+// workbenchPaneState embeds the model, so the page's methods read its fields
+// as their own.
+type workbenchPaneState struct {
+	core.StateOf[workbenchPane]
+	*workbenchModel
+}
+
+func (s *workbenchPaneState) InitState()                  { s.workbenchModel = s.Widget().model }
+func (s *workbenchPaneState) DidUpdateWidget(core.Widget) { s.workbenchModel = s.Widget().model }
+
+func (s *workbenchPaneState) Build(ctx core.BuildContext) core.Widget {
+	return s.workbench(basic.ThemeOf(ctx), s.Widget().page)
+}
+
+func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Widget {
 	sty := styleOf(th)
-	span := s.workbenchSpan
+	span := s.span
 	if !slices.Contains(workbenchSpans, span) {
 		span = defaultWorkbenchSp
 	}
 	// One extra tick so the window holds span tick-to-tick intervals.
-	m := s.session.localRunner.Metrics(span + 1)
-	m.Bots = workbenchBots(s.session.localRunner.Bots(), m.Bots)
-	selected := slices.IndexFunc(m.Bots, func(b lua.BotMetrics) bool { return b.Username == s.workbenchBot })
+	m := s.Widget().runner.Metrics(span + 1)
+	m.Bots = workbenchBots(s.Widget().runner.Bots(), m.Bots)
+	selected := slices.IndexFunc(m.Bots, func(b lua.BotMetrics) bool { return b.Username == s.bot })
 	if selected < 0 {
 		selected = 0
 	}
@@ -63,12 +100,12 @@ func (s *viewerState) workbench(th *theme.Theme, page viewerPage) core.Widget {
 	switch {
 	case page == logsPage && selected < len(m.Bots):
 		bot := m.Bots[selected].Username
-		main = logsPane{model: &s.logs, bot: bot, live: s.session.localRunner.BotLogs(bot)}
+		main = logsPane{model: &s.logs, bot: bot, live: s.Widget().runner.BotLogs(bot)}
 	case page == logsPage:
 		main = widgets.Panel(th, icons.Glyph("logs"), "Logs", nil, noBot)
 	case page == consolePage && selected < len(m.Bots):
 		bot := m.Bots[selected].Username
-		main = consolePane{model: &s.console, runner: s.session.localRunner, bot: bot}
+		main = consolePane{model: &s.console, runner: s.Widget().runner, bot: bot}
 	case page == consolePage:
 		main = widgets.Panel(th, icons.Glyph("console"), "Console", nil, noBot)
 	default:
@@ -119,7 +156,7 @@ func botHealth(sty *viewerStyle, st lua.TurnStats) (geom.Color, string) {
 	return sty.Status.Success, "running"
 }
 
-func (s *viewerState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, selected bool) core.Widget {
+func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, selected bool) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
 	dot, status := botHealth(sty, st)
@@ -134,18 +171,18 @@ func (s *viewerState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, select
 		basic.Text{Content: fmt.Sprintf("CPU %.2f  (%s of limit)", st.Mean, percent(st.Mean, st.Limit)), Style: caption},
 		basic.Text{Content: "Bucket " + groupDigits(st.Bucket), Style: caption},
 	}}
-	return interact.Pressable{Label: b.Username, OnPress: func() { s.SetState(func() { s.workbenchBot = b.Username }) },
+	return interact.Pressable{Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },
 		Child: widgets.Card(th, selected, geom.All(8), body)}
 }
 
-func (s *viewerState) workbenchSpanPicker(th *theme.Theme, span int) core.Widget {
+func (s *workbenchPaneState) workbenchSpanPicker(th *theme.Theme, span int) core.Widget {
 	items := make([]core.Widget, 0, len(workbenchSpans))
 	for i, n := range workbenchSpans {
 		label := groupDigits(float64(n))
 		if i == 0 {
 			label += " ticks"
 		}
-		items = append(items, sbRadioTextItem(label, n == span, func() { s.SetState(func() { s.workbenchSpan = n }) }, th))
+		items = append(items, sbRadioTextItem(label, n == span, func() { s.SetState(func() { s.span = n }) }, th))
 	}
 	return sbRadioGroup(th, items...)
 }
@@ -181,7 +218,7 @@ func chartTitle(th *theme.Theme, title, note string) core.Widget {
 	}}
 }
 
-func (s *viewerState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics, span int) core.Widget {
+func (s *workbenchPaneState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics, span int) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
 	cpu := make([]float32, len(b.Turns))
@@ -212,14 +249,14 @@ func (s *viewerState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics, span 
 	return widgets.Panel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler ("+b.Username+")", s.workbenchSpanPicker(th, span), basic.Expanded{Child: body})
 }
 
-func (s *viewerState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, span int) core.Widget {
+func (s *workbenchPaneState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, span int) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTicks(ticks)
-	requested := "requested " + localSpeeds[s.speedIdx].label
-	if s.speedIdx < len(localSpeeds)-1 {
-		requested = fmt.Sprintf("requested %.0f t/s", 1/localSpeeds[s.speedIdx].period.Seconds())
+	requested := "requested " + localSpeeds[s.Widget().speed].label
+	if s.Widget().speed < len(localSpeeds)-1 {
+		requested = fmt.Sprintf("requested %.0f t/s", 1/localSpeeds[s.Widget().speed].period.Seconds())
 	}
-	if s.session.localRunner.Paused() {
+	if s.Widget().runner.Paused() {
 		requested = "paused"
 	}
 	phases := []struct {

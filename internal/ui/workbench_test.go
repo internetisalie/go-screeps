@@ -2,8 +2,12 @@ package ui
 
 import (
 	"testing"
+	"testing/fstest"
 
+	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
+
+	"github.com/bankai-tensei/gowaku/gowakutest"
 )
 
 func TestGroupDigits(t *testing.T) {
@@ -30,5 +34,45 @@ func TestBotHealth(t *testing.T) {
 		if _, got := botHealth(sty, tc.st); got != tc.want {
 			t.Errorf("botHealth(%+v) = %q, want %q", tc.st, got, tc.want)
 		}
+	}
+}
+
+// The workbench runs on its own, as a user drives it: the bot picked in the
+// rail and the Profiler's window live in the model the viewer keeps, so the
+// Logs page shows the same bot and a rebuild keeps both.
+func TestWorkbenchPane(t *testing.T) {
+	w := engine.NewWorld()
+	w.GenerateRoom("W1N1", 1)
+	w.GenerateRoom("W2N1", 2)
+	runner := lua.NewLocalRunner(w, "W1N1")
+	defer runner.Close()
+	idle := fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte("return function() end")}}
+	for _, b := range [][2]string{{"Alpha", "W1N1"}, {"Beta", "W2N1"}} {
+		if err := runner.AddEmbeddedBot(b[0], b[1], idle, "bot"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var m workbenchModel
+	opts := gowakutest.Options{Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
+	pane := func(page viewerPage) workbenchPane {
+		return workbenchPane{model: &m, runner: runner, page: page}
+	}
+	tt := gowakutest.New(t, pane(profilerPage), opts)
+	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
+	if !shows(tt, "CPU & Bucket Profiler (Alpha)") {
+		t.Fatalf("first bot:\n%s", tt.Dump())
+	}
+	tt.Tap("Beta")
+	tt.Tap("1,000")
+	if m.bot != "Beta" || m.span != 1000 || !shows(tt, "CPU & Bucket Profiler (Beta)") || !shows(tt, "all bots · last 1,000 ticks") {
+		t.Errorf("bot %q, span %d:\n%s", m.bot, m.span, tt.Dump())
+	}
+	logs := gowakutest.New(t, pane(logsPage), opts)
+	if !shows(logs, "Logs · Beta") {
+		t.Errorf("Logs page:\n%s", logs.Dump())
+	}
+	again := gowakutest.New(t, pane(profilerPage), opts)
+	if !shows(again, "CPU & Bucket Profiler (Beta)") || !shows(again, "all bots · last 1,000 ticks") {
+		t.Errorf("after a rebuild:\n%s", again.Dump())
 	}
 }

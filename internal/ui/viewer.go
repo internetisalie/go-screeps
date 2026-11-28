@@ -47,11 +47,8 @@ type viewerApp struct {
 type viewerState struct {
 	core.StateBase
 	page          viewerPage
-	workbenchBot  string        // bot shown in the profiler; empty selects the first
-	workbenchSpan int           // profiler window in ticks; zero selects the default
-	logs          logsModel     // the Logs page, kept while another page shows
-	console       consoleModel  // the Console page, kept while another page shows
-	colonies      coloniesModel // the Colonies page, kept while another page shows
+	workbench     workbenchModel // the Profiler, Logs and Console pages, kept while another page shows
+	colonies      coloniesModel  // the Colonies page, kept while another page shows
 	localConfig   *localLaunch
 	session       viewerSession
 	snap          screeps.RoomSnapshot
@@ -398,7 +395,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 		body = coloniesPane{model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room,
 			open: s.openWorldRoom, openTile: s.openWorldTile, saved: s.syncViewerState}
 	case s.page.devPage() && s.session.localRunner != nil:
-		body = s.workbench(th, s.page)
+		body = workbenchPane{model: &s.workbench, runner: s.session.localRunner, page: s.page, speed: s.speedIdx}
 	default:
 		body = s.buildSB1(th)
 	}
