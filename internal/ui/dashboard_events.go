@@ -2,14 +2,18 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/bankai-tensei/gowaku/core"
+	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/screeps"
+	"go-screeps/internal/ui/icons"
 )
 
 func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
@@ -42,11 +46,6 @@ func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.W
 	if ev.ID == 0 {
 		return dashboardPanel(th, "Event Detail", basic.Text{Content: "Select an event to preview it.", Style: th.Text.Caption})
 	}
-	detail := dashboardColumn(basic.Text{Content: ev.Message, Style: th.Text.Body.WithWeight(600)}, basic.Text{Content: fmt.Sprintf("%s   ·   %s   ·   tick %d", ev.Room, ev.Kind, ev.Tick), Style: th.Text.Caption}, basic.Text{Content: "Owner   " + dashboardValue(ev.Actor), Style: th.Text.Caption})
-	image := detail
-	if ev.Kind == "danger" && ev.SubjectType == engine.StructureTower {
-		image = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Image{Source: colonyImages()["event-tower-destroyed"], Width: 96, Height: 96}, basic.Expanded{Child: detail}}}
-	}
 	var center func()
 	tile := "No tile recorded"
 	if ev.HasTile {
@@ -59,5 +58,36 @@ func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.W
 			s.signal.Notify()
 		}
 	}
-	return dashboardPanel(th, "Event Detail", image, basic.Text{Content: tile, Style: th.Text.Caption}, basic.Wrap{Spacing: 4, RunSpacing: 3, Children: []core.Widget{control.Button{Label: "Center Camera", Size: control.ButtonSmall, OnPress: center}, control.Button{Label: "Open in Viewport", Size: control.ButtonSmall, OnPress: func() { s.openWorldRoom(ev.Room) }}}})
+	actions := basic.Wrap{Spacing: 4, RunSpacing: 3, Cross: layout.CrossCenter, Children: []core.Widget{basic.Text{Content: tile, Style: th.Text.Caption}, control.Button{Label: "Center Camera", Size: control.ButtonSmall, OnPress: center}, control.Button{Label: "Open in Viewport", Size: control.ButtonSmall, OnPress: func() { s.openWorldRoom(ev.Room) }}}}
+	return eventDetailCard(th, ev, actions)
+}
+
+func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget) core.Widget {
+	sty := styleOf(th)
+	spec, ok := icons.Event(ev.Kind)
+	if !ok {
+		spec = icons.Spec{Path: sbIconMemory, Color: sty.Text.Secondary}
+	}
+	icon := func(size float32) core.Widget {
+		return basic.SizedBox{Width: size, Height: size, Child: control.CustomPaint{Painter: strokedEventIconPainter{path: spec.Path, color: spec.Color}}}
+	}
+	title := map[string]string{"spawn": "Creep spawned", "combat": "Combat", "raid": "Room incursion", "rcl": "Controller update", "danger": "Danger", "build": "Structure built"}[ev.Kind]
+	if title == "" {
+		title = "World event"
+	}
+	var image core.Widget = basic.Center{Child: icon(48)}
+	if ev.SubjectType != "" {
+		image = entityIconBadge(screeps.RoomObject{Type: ev.SubjectType, Name: ev.SubjectName}, 96, 54)
+	}
+	if ev.Kind == "danger" && ev.SubjectType == engine.StructureTower {
+		title = "Tower destroyed"
+		image = basic.Image{Source: colonyImages()["event-tower-destroyed"], Width: 96, Height: 96, Label: title}
+	}
+	header := basic.Row{Spacing: 6, Cross: layout.CrossCenter, Children: []core.Widget{icon(18), basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Body.WithWeight(600)}}, sbPill(fmt.Sprintf("t%d", ev.Tick), false, nil, th)}}
+	var fields []core.Widget
+	for _, f := range []struct{ label, value string }{{"Room", ev.Room}, {"Type", ev.Kind}, {"Actor", ev.Actor}} {
+		fields = append(fields, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 3, Children: []core.Widget{basic.Text{Content: f.label, Style: th.Text.Caption.WithColor(sty.Text.Secondary)}, sbPill(dashboardValue(strings.TrimSpace(f.value)), false, nil, th)}})
+	}
+	detail := dashboardColumn(header, basic.Wrap{Spacing: 7, RunSpacing: 3, Children: fields}, basic.Container{Color: sty.Surface.Border, Height: 1}, basic.Text{Content: ev.Message, Style: th.Text.Body}, actions)
+	return basic.Container{Color: sty.Surface.Card, Radius: 6, Padding: geom.All(8), Child: basic.Row{Cross: layout.CrossStart, Spacing: 9, Children: []core.Widget{basic.SizedBox{Width: 96, Height: 96, Child: image}, basic.Expanded{Child: detail}}}}
 }

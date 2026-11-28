@@ -121,14 +121,14 @@ type World struct {
 
 // WorldEvent records a high-signal colony or combat milestone in the simulation.
 type WorldEvent struct {
-	ID                 uint64
-	Actor, SubjectType string
-	X, Y               int
-	HasTile            bool
-	Tick               int64
-	Room               string
-	Kind               string // "combat", "raid", "build", "rcl", "danger"
-	Message            string
+	ID                              uint64
+	Actor, SubjectType, SubjectName string
+	X, Y                            int
+	HasTile                         bool
+	Tick                            int64
+	Room                            string
+	Kind                            string // "combat", "raid", "build", "rcl", "danger"
+	Message                         string
 }
 
 const maxWorldEvents = 60
@@ -145,6 +145,7 @@ func (w *World) recordEventLocked(room, kind, msg string, subject *Entity) {
 	}
 	if subject != nil {
 		ev.Actor, ev.SubjectType = w.userNameLocked(subject.User), subject.Type
+		ev.SubjectName = subject.Name
 		ev.X, ev.Y, ev.HasTile = subject.X, subject.Y, true
 	}
 	w.events = append(w.events, ev)

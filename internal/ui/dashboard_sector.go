@@ -25,7 +25,7 @@ func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []da
 	owned := sectorMark{"▣", "Owned", sty.Status.Info}
 	remote := sectorMark{"◆", "Remote", sty.Status.Raid}
 	raid := sectorMark{"⚔", "Hostiles / raid", sty.Status.Danger}
-	selected := sectorMark{"◎", "Selected", sty.Surface.Focus}
+	selected := sectorMark{"□", "Selected", sty.Surface.Focus}
 	pinned := sectorMark{"★", "Bookmarked", sty.Status.Warning}
 	marks := map[string]sectorMark{}
 	for _, bot := range s.session.localRunner.BotSummaries() {
@@ -62,7 +62,6 @@ func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []da
 			if name == center {
 				border = selected.ink
 				fill = theme.Over(fill, border, .25)
-				indicator = selected.symbol + " " + indicator
 			}
 			if slices.Contains(s.bookmarks, name) {
 				indicator += " ★"
