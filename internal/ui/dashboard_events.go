@@ -41,7 +41,7 @@ func (s *viewerState) dashboardEvents(th *theme.Theme) core.Widget {
 	if s.selectedColony != "" {
 		title += " · " + s.selectedColony
 	}
-	return dashboardPanel(th, title, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}}, s.eventPreview(th, preview))
+	return dashboardPanel(th, pulseGlyph, title, basic.Wrap{Spacing: 4, RunSpacing: 4, Children: filters}, basic.Expanded{Child: basic.Scroll{Child: dashboardColumn(rows...)}}, s.eventPreview(th, preview))
 }
 
 func (s *viewerState) selectDashboardEvent(ev engine.WorldEvent) {
@@ -64,7 +64,7 @@ func (s *viewerState) dashboardEventRow(th *theme.Theme, ev engine.WorldEvent) c
 
 func (s *viewerState) eventPreview(th *theme.Theme, ev engine.WorldEvent) core.Widget {
 	if ev.ID == 0 {
-		return dashboardPanel(th, "Event Detail", basic.Text{Content: "Select an event to preview it.", Style: th.Text.Caption})
+		return dashboardPanel(th, pulseGlyph, "Event Detail", basic.Text{Content: "Select an event to preview it.", Style: th.Text.Caption})
 	}
 	var center func()
 	tile := "No tile recorded"
