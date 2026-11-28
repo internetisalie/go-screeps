@@ -6,19 +6,26 @@ import (
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
+	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/collection"
 	"github.com/bankai-tensei/gowaku/widgets/control"
+	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
 )
 
-func (d *snapshotDialogState) quickActions() core.Widget {
+var (
+	saveGlyph = mustSVGPath("M3 3 H17 L21 7 V21 H3 Z M5 5 V19 H7 V13 H17 V19 H19 V8 L16 5 V10 H7 V5 Z M9 5 V8 H14 V5 Z M9 15 V19 H15 V15 Z")
+	loadGlyph = mustSVGPath("M2 5 H9 L11 7 H21 V10 H23 L20 20 H2 Z M4 7 V15 L6 10 H19 V9 H10 L8 7 Z M5 18 H18.5 L20.5 12 H7 Z")
+)
+
+func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 	var quickload func()
 	for _, s := range d.slots {
 		if s.ID == lua.QuickSlot && s.Problem == "" {
@@ -26,7 +33,30 @@ func (d *snapshotDialogState) quickActions() core.Widget {
 			break
 		}
 	}
-	return basic.Row{Spacing: 8, Children: []core.Widget{control.Button{Label: "Quicksave  F5", OnPress: func() { d.save(lua.QuickSlot, "Quicksave") }}, control.Button{Label: "Quickload  F9", OnPress: quickload}, control.Button{Label: "Save As…", OnPress: func() { d.SetState(func() { d.naming = true; d.confirm = ""; d.message = "" }); d.name.Focus() }}}}
+	save := interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { d.save(lua.QuickSlot, "Quicksave") }}
+	load := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: quickload}
+	row := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: shortcutButton(th, save, saveGlyph, true)}, basic.Expanded{Child: shortcutButton(th, load, loadGlyph, false)}, control.Button{Label: "Save As…", OnPress: func() { d.SetState(func() { d.naming = true; d.confirm = ""; d.message = "" }); d.name.Focus() }}}}
+	return interact.Actions{Actions: []interact.Action{save, load}, Child: row}
+}
+
+// The keycap is part of the button's single click and focus target.
+func shortcutButton(th *theme.Theme, action interact.Action, icon *paint.Path, primary bool) core.Widget {
+	sty := styleOf(th)
+	key := action.Shortcut.String()
+	return interact.Pressable{Label: action.Label, Value: key, OnPress: action.OnInvoke, Build: func(s interact.PressState) core.Widget {
+		look := sty.pill(primary, sty.Text.Primary)
+		switch {
+		case !s.Enabled:
+			look = controlPaint{sty.Control.Track, sty.Surface.Border, th.Color.Ink3}
+		case s.Pressed:
+			look.surface = theme.Over(look.surface, look.ink, .18)
+		case s.Hovered:
+			look.surface = theme.Over(look.surface, look.ink, .08)
+		}
+		cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.ink)}}
+		body := basic.Container{Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 5), Color: look.surface, Border: paint.Stroke{Width: 1, Color: look.border}, Child: basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{basic.Icon{Path: icon, Color: look.ink, Size: 16}, basic.Expanded{Child: basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.ink)}}, cap}}}
+		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body}
+	}}
 }
 
 type snapshotRow struct{ name, tick, size, date string }

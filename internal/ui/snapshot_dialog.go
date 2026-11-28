@@ -124,7 +124,7 @@ func (d *snapshotDialogState) refresh() {
 
 func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
-	body := []core.Widget{d.header(th), d.quickActions(), d.snapshotList(), basic.SizedBox{Height: 74, Child: d.previewCard(th)}}
+	body := []core.Widget{d.header(th), d.quickActions(th), d.snapshotList(), basic.SizedBox{Height: 74, Child: d.previewCard(th)}}
 	if d.naming {
 		body = append(body, field.Input{Placeholder: "Snapshot name", Label: "Save a named snapshot", Controller: &d.name, OnSubmit: func(string) { d.saveAs() }})
 	}
