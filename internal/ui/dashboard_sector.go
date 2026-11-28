@@ -20,6 +20,7 @@ type sectorMark struct {
 }
 
 func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []dashboardRoom) core.Widget {
+	const tileHeight, gap, side = 40, 3, 5
 	sty := styleOf(th)
 	neutral := sectorMark{"·", "Neutral / unscouted", sty.Text.Secondary}
 	owned := sectorMark{"▣", "Owned", sty.Status.Info}
@@ -44,9 +45,9 @@ func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []da
 	for _, m := range []sectorMark{selected, owned, neutral, remote, raid, pinned} {
 		legend = append(legend, basic.Text{Content: m.symbol + "   " + m.label, Style: th.Text.Caption.WithColor(m.ink)})
 	}
-	for y := range 5 {
+	for y := range side {
 		var cells []core.Widget
-		for x := range 5 {
+		for x := range side {
 			name, _ := engine.AdjacentRoomName(center, x-2, y-2)
 			m, ok := marks[name]
 			if !ok {
@@ -66,12 +67,13 @@ func (s *viewerState) dashboardSector(th *theme.Theme, center string, rooms []da
 			if slices.Contains(s.bookmarks, name) {
 				indicator += " ★"
 			}
-			tile := basic.Container{Height: 40, Radius: 4, Color: fill, Border: paint.Stroke{Color: border, Width: 1}, Child: basic.Center{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossCenter, Children: []core.Widget{basic.Text{Content: name, Style: th.Text.Caption}, basic.Text{Content: indicator, Style: th.Text.Caption.WithColor(m.ink)}}}}}
+			tile := basic.Container{Height: tileHeight, Radius: 4, Color: fill, Border: paint.Stroke{Color: border, Width: 1}, Child: basic.Center{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossCenter, Children: []core.Widget{basic.Text{Content: name, Style: th.Text.Caption}, basic.Text{Content: indicator, Style: th.Text.Caption.WithColor(m.ink)}}}}}
 			cells = append(cells, basic.Expanded{Child: interact.Pressable{Label: "Select " + name, OnPress: func() { s.focusSectorRoom(name, rooms) }, Child: tile}})
 		}
-		lines = append(lines, basic.Row{Spacing: 3, Children: cells})
+		lines = append(lines, basic.Row{Spacing: gap, Children: cells})
 	}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 12, Children: []core.Widget{basic.Expanded{Flex: 2, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 3, Children: lines}}, basic.Expanded{Child: dashboardColumn(append([]core.Widget{basic.Text{Content: "Legend", Style: th.Text.Body.WithWeight(600)}}, legend...)...)}}}
+	box := basic.Container{Radius: 4, Color: sty.Surface.Background, Border: paint.Stroke{Color: sty.Surface.Border, Width: 1}, Padding: geom.All(8), Child: dashboardColumn(append([]core.Widget{basic.Text{Content: "Legend", Style: th.Text.Body.WithWeight(600)}}, legend...)...)}
+	return basic.SizedBox{Height: side*tileHeight + (side-1)*gap, Child: basic.Row{Cross: layout.CrossStretch, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 2, Child: basic.Column{Cross: layout.CrossStretch, Spacing: gap, Children: lines}}, basic.Expanded{Child: box}}}}
 }
 
 func (s *viewerState) focusSectorRoom(name string, rooms []dashboardRoom) {
