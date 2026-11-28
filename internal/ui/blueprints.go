@@ -10,7 +10,7 @@ import (
 
 // Sample plans at display cadence independently of simulation speed. Switching rooms
 // or explicitly enabling the layer requests a fresh sample immediately.
-func (s *viewerState) refreshBlueprints(force bool) {
+func (s *worldScene) refreshBlueprints(force bool) {
 	if !s.painter.ShowVisuals || s.session.localRunner == nil {
 		return
 	}

@@ -4,10 +4,8 @@ import (
 	"context"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
-	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
@@ -46,23 +44,13 @@ type viewerApp struct {
 
 type viewerState struct {
 	core.StateBase
-	page          viewerPage
-	workbench     workbenchModel // the Profiler, Logs and Console pages, kept while another page shows
-	colonies      coloniesModel  // the Colonies page, kept while another page shows
-	localConfig   *localLaunch
-	session       viewerSession
-	snap          screeps.RoomSnapshot
-	cam           iso.Camera
-	painter       *iso.Painter
-	blueprintAt   time.Time
-	blueprintRoom string
-	signal        layout.RepaintSignal
-	roomCtrl      *field.InputController
-	initRoom      string
-	launchRoom    string
-	speedIdx      int
-
-	motion creepMotion
+	worldScene // the world shown, which every page reads
+	page       viewerPage
+	workbench  workbenchModel // the Profiler, Logs and Console pages, kept while another page shows
+	colonies   coloniesModel  // the Colonies page, kept while another page shows
+	roomCtrl   *field.InputController
+	initRoom   string
+	launchRoom string
 
 	dragging  bool
 	orbiting  bool
@@ -72,7 +60,6 @@ type viewerState struct {
 
 	// SB-1 & SB-2 UI state
 	zenMode          bool
-	followCam        bool
 	selectedStackIdx int
 	openMemoryID     string
 	hoverRoom        string
@@ -95,14 +82,13 @@ func (v viewerApp) CreateState() core.State {
 	}
 
 	s := &viewerState{
-		cam:        iso.NewCamera(),
+		worldScene: worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick)},
 		roomCtrl:   &field.InputController{},
 		initRoom:   v.room,
 		launchRoom: v.room,
-		speedIdx:   speedIdx,
-		motion:     newCreepMotion(initTick),
 	}
 	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.motion.creepPos, ShowVisuals: true}
+	s.update, s.persist = s.SetState, s.syncViewerState
 
 	ctx, cancel := context.WithCancel(context.Background())
 	s.session.appCtx = ctx
@@ -229,118 +215,11 @@ func (s *viewerState) syncViewerState() {
 	})
 }
 
-func (s *viewerState) applySnapshot(newSnap screeps.RoomSnapshot) {
-	s.snap = newSnap
-	if s.session.localRunner != nil {
-		s.syncViewerState()
-		w := s.session.localRunner.World()
-		names := iso.NeighborRoomNames(newSnap.Room, 2)
-		neighbors := make([]*screeps.RoomSnapshot, 0, len(names))
-		for _, rn := range names {
-			if rn == newSnap.Room || (!s.session.localRunner.Paused() && !s.cam.RoomInView(newSnap.Room, rn, s.painter.LastSize)) {
-				continue
-			}
-			if w.GetRoom(rn) != nil {
-				ns := w.Snapshot(rn)
-				neighbors = append(neighbors, &ns)
-			}
-		}
-		s.painter.Neighbors = neighbors
-		s.refreshBlueprints(false)
-	}
-	now := time.Now()
-	s.motion.observe(newSnap, s.painter.Neighbors, now)
-	s.motion.advance(now)
-	if s.cam.FollowID != "" {
-		found := false
-		for _, obj := range s.snap.Objects {
-			if obj.ID == s.cam.FollowID {
-				s.cam.SelectedX = obj.X
-				s.cam.SelectedY = obj.Y
-				s.centerOnFollowedUnit()
-				found = true
-				break
-			}
-		}
-		if !found {
-			if s.followCam && s.session.localRunner != nil {
-				if nextRoom := s.session.localRunner.FindEntityRoom(s.cam.FollowID); nextRoom != "" && nextRoom != s.snap.Room {
-					followID := s.cam.FollowID
-					s.switchRoom(nextRoom)
-					s.cam.FollowID = followID
-					s.followCam = true
-					return
-				}
-			}
-			s.cam.FollowID = ""
-			s.followCam = false
-		}
-	}
-}
-
-// Track the same eased coordinates the painter uses, including the last
-// frame where advance has reached its destination and reports no motion.
-func (s *viewerState) centerOnFollowedUnit() bool {
-	if !s.followCam || s.cam.FollowID == "" {
-		return false
-	}
-	x, y := s.cam.PanX, s.cam.PanY
-	if pos, ok := s.motion.creepPos[s.cam.FollowID]; ok {
-		s.cam.CenterOnPosition(pos[0], pos[1])
-	} else if s.cam.SelectedX >= 0 && s.cam.SelectedY >= 0 {
-		s.cam.CenterOnTile(s.cam.SelectedX, s.cam.SelectedY)
-	}
-	return x != s.cam.PanX || y != s.cam.PanY
-}
-
 func (s *viewerState) Dispose() {
 	if s.session.localRunner != nil {
 		s.syncViewerState()
 	}
 	s.session.close()
-}
-
-func (s *viewerState) switchRoom(name string) {
-	name = strings.ToUpper(strings.TrimSpace(name))
-	if name == "" {
-		return
-	}
-	s.cam.SelectedX = -1
-	s.cam.SelectedY = -1
-	s.cam.FollowID = ""
-	s.motion.reset()
-	s.painter.ClearUnitTracking()
-	s.session.provider.SwitchRoom(name)
-	if s.session.localRunner != nil {
-		s.SetState(func() {
-			s.applySnapshot(s.session.provider.Snapshot())
-		})
-		s.signal.Notify()
-	}
-}
-
-func (s *viewerState) recenterOnPan() {
-	if s.session.localRunner == nil || s.snap.Room == "" {
-		return
-	}
-	rdx, rdy := s.cam.ViewportRoomShift()
-	if rdx == 0 && rdy == 0 {
-		return
-	}
-	newRoom, ok := engine.AdjacentRoomName(s.snap.Room, rdx, rdy)
-	if !ok || newRoom == "" || newRoom == s.snap.Room {
-		return
-	}
-	w := s.session.localRunner.World()
-	ensureNeighborhood(w, newRoom, s.localConfig.seed, 2)
-	s.cam.ShiftByRooms(rdx, rdy)
-	s.cam.SelectedX = -1
-	s.cam.SelectedY = -1
-	s.cam.FollowID = ""
-	s.session.provider.SwitchRoom(newRoom)
-	s.SetState(func() {
-		s.applySnapshot(s.session.provider.Snapshot())
-	})
 }
 
 func (s *viewerState) handlePointer(e *core.PointerEvent) {
@@ -362,26 +241,6 @@ func (s *viewerState) handlePointer(e *core.PointerEvent) {
 			s.zoomAt(e.Pinch, e.Pos)
 		}
 	}
-}
-
-func (s *viewerState) zoomAt(factor float32, anchor geom.Offset) {
-	oldZoom := s.cam.Zoom
-	newZoom := geom.Clamp32(oldZoom*factor, 0.4, 4.0)
-	if newZoom == oldZoom {
-		return
-	}
-	sz := s.painter.LastSize
-	if sz.W > 0 && sz.H > 0 {
-		cx := sz.W/2 + s.cam.PanX
-		cy := sz.H/2 + s.cam.PanY
-		scale := newZoom / oldZoom
-		s.cam.PanX = anchor.X - (anchor.X-cx)*scale - sz.W/2
-		s.cam.PanY = anchor.Y - (anchor.Y-cy)*scale - sz.H/2
-	}
-	s.SetState(func() {
-		s.cam.Zoom = newZoom
-	})
-	s.signal.Notify()
 }
 
 func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
