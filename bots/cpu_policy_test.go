@@ -111,3 +111,39 @@ assert(not B.canGrow(sc.Game,sc.Memory),'no growth below the bucket floor')
 		t.Fatal(err)
 	}
 }
+
+// Bots log a decision when it changes, not every tick, and an attack that
+// comes and goes within the quiet period reads as one attack.
+func TestHiveNoticesReportChangesOnce(t *testing.T) {
+	r := newTestLuaRuntime(t)
+	seedMockScreepsModule(t, r)
+	preloadTable(t, r)
+	err := doLuaString(r, "hive-notices", `
+local sc=require('screeps'); local H=require('hive')
+local lines={}; print=function(s) lines[#lines+1]=s end
+local mem={}
+sc.Game={time=1}
+
+H.notice(mem,'k',nil,'nothing yet'); assert(#lines==0,'a first nil value is not news')
+H.notice(mem,'k','a','now a'); H.notice(mem,'k','a','now a')
+assert(#lines==1 and lines[1]=='now a','one line per change: '..table.concat(lines,'|'))
+H.notice(mem,'k',nil,'cleared'); assert(lines[2]=='cleared')
+
+-- An attack, a lull shorter than the quiet period, the attack again: one
+-- WARN, no "over".
+H.noticeThreat(mem,'W1N1',true,2,70)
+sc.Game.time=50; H.noticeThreat(mem,'W1N1',false,0,0)
+sc.Game.time=60; H.noticeThreat(mem,'W1N1',true,3,72)
+sc.Game.time=159; H.noticeThreat(mem,'W1N1',false,0,0)
+assert(#lines==3 and lines[3]:find('^WARN: W1N1 under attack'),'one attack: '..table.concat(lines,'|'))
+-- Quiet for the whole period: over, once.
+sc.Game.time=160; H.noticeThreat(mem,'W1N1',false,0,0)
+sc.Game.time=161; H.noticeThreat(mem,'W1N1',false,0,0)
+assert(#lines==4 and lines[4]=='W1N1: attack over','over once: '..table.concat(lines,'|'))
+-- No attack at all is never reported.
+H.noticeThreat(mem,'W2N2',false,0,0); assert(#lines==4)
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}

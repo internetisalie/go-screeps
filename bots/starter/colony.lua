@@ -11,6 +11,7 @@ local DefenseManager <const> = require("defense")
 local runProcess <const> = require("process")
 local energyPlan <const> = require("energy_plan")
 local CpuBudget <const> = require("cpu_budget")
+local Hive <const> = require("hive")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 
@@ -905,7 +906,20 @@ function Colony:run()
     self.defense:runTowers()
     self:runLinks()
     self:manageSpawning()
+    self:reportDecisions()
+end
 
+---Log the colony's standing decisions when they change.
+function Colony:reportDecisions()
+    local name, mem, memory = self.room.name, self.memory, screeps.Memory
+    local d = self.defense
+    Hive.noticeThreat(memory, name, (d.threatLevel or 0) >= 2, #(d.hostiles or {}), d.enemyStrength or 0)
+    Hive.notice(memory, 'remote:' .. name, mem.remoteRoom,
+        mem.remoteRoom and string.format('%s: remote mining %s', name, mem.remoteRoom))
+    Hive.notice(memory, 'expand:' .. name, mem.expandRoom,
+        mem.expandRoom and string.format('%s: expanding to %s', name, mem.expandRoom))
+    Hive.notice(memory, 'attack:' .. name, mem.attackTarget,
+        mem.attackTarget and string.format('%s: raiding %s', name, mem.attackTarget) or (name .. ': raid called off'))
 end
 
 function Colony:plan()

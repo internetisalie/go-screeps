@@ -85,4 +85,30 @@ function H.advanceRoads(memory,key,spawn,route)
     if d.cursor>#d.goals then memory[key]=d.plan;memory.layoutDraft=nil end
     return memory[key]
 end
+-- Print a decision once, when it changes, not every tick: Memory.notices
+-- keeps the last value reported under each key. A message starting with
+-- "WARN:" or "ERROR:" is logged at that level.
+function H.notice(memory,key,value,message)
+    local n=memory.notices or {};memory.notices=n
+    if n[key]==value then return end
+    n[key]=value
+    if message then print(message) end
+end
+
+-- Report an attack on a colony when it starts, and that it is over once the
+-- room has been quiet for ATTACK_QUIET ticks, so a raid that comes and goes
+-- reads as one attack. The bot decides what counts as an attack, so a passing
+-- scout does not.
+local ATTACK_QUIET=100
+function H.noticeThreat(memory,room,attack,count,strength)
+    local n=memory.notices or {};memory.notices=n
+    local key,now='threat:'..room,(sc.Game and sc.Game.time) or 0
+    if attack then
+        n['threatSeen:'..room]=now
+        H.notice(memory,key,true,string.format('WARN: %s under attack: %d hostiles, strength %d',room,count,strength))
+    elseif n[key] and now-(n['threatSeen:'..room] or 0)>=ATTACK_QUIET then
+        n['threatSeen:'..room]=nil
+        H.notice(memory,key,nil,room..': attack over')
+    end
+end
 return H

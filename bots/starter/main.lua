@@ -144,6 +144,16 @@ function Hivemind:run()
     if bucket >= BUCKET_SAVE then
         Hive.maintain(self.memory,self.game,colonies,Colony.plan,25)
     end
+    if self.game.cpu then
+        local state = (bucket < BUCKET_CRITICAL and "critical") or (bucket < BUCKET_SAVE and "saving") or nil
+        local msg = "CPU bucket recovered: all work resumed"
+        if state == "critical" then
+            msg = string.format("WARN: CPU bucket %d below %d: scouts, claimers and remote creeps skip their turns", bucket, BUCKET_CRITICAL)
+        elseif state == "saving" then
+            msg = string.format("WARN: CPU bucket %d below %d: background room planning paused", bucket, BUCKET_SAVE)
+        end
+        Hive.notice(self.memory, "bucket", state, msg)
+    end
 end
 
 ---Main tick entry point invoked every tick by the Screeps Lua engine.

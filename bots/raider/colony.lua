@@ -6,6 +6,7 @@ local screeps <const> = require("screeps")
 local EconomyAgent <const> = require("economy")
 local RaiderPlanner <const> = require("planner")
 local CombatAgent <const> = require("combat")
+local Hive <const> = require("hive")
 
 local PLANNER_INTERVAL <const> = 20
 
@@ -328,6 +329,10 @@ function RaiderColony:run()
     self.threatLevel, self.hostiles = CombatAgent.assessThreat(self.room)
     CombatAgent.runTowers(self.room, self.hostiles)
     self:manageSpawning()
+    -- threatLevel scores one per hostile plus its combat parts: above the
+    -- hostile count means someone is armed.
+    local hostiles = #(self.hostiles or {})
+    Hive.noticeThreat(screeps.Memory, self.room.name, self.threatLevel > hostiles, hostiles, self.threatLevel)
 
 end
 

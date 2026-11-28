@@ -127,6 +127,8 @@ function RaiderBot:run()
         end
     end
     Hive.maintain(self.memory,game,colonies,RaiderColony.plan,20)
+    local target = self.memory.raidTarget
+    Hive.notice(self.memory, "raidTarget", target, target and ("Raid target: " .. target) or "Raid target cleared")
 end
 
 return {
