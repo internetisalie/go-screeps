@@ -197,7 +197,7 @@ func matchReporter(startWall time.Time, world *engine.World, runner *lua.LocalRu
 				fmt.Printf(" | Raid->%s (active=%v)", bs.RaidTarget, bs.RaidActive)
 			}
 			fmt.Println()
-			if bs.Username == rivalOwner {
+			if bs.Username == rivalOwner || bs.Planning.Calls > 0 {
 				fmt.Printf("             HTN calls:%d cpu:%d methods:%d budget stops:%d | waves:%d harvester shortfalls:%d\n", bs.Planning.Calls, bs.Planning.Units, bs.Planning.Methods, bs.Planning.BudgetStops, bs.WaveLaunches, bs.HarvesterShortfalls)
 			}
 		}

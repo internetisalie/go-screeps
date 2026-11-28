@@ -8,6 +8,7 @@ local RoomPlanner <const> = require("planner")
 local DefenseManager <const> = require("defense")
 
 local runProcess <const> = require("process")
+local energyPlan <const> = require("energy_plan")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 
@@ -523,7 +524,7 @@ function Colony:computeTargetRoster(energyCap)
 
     local sourceCount = math.max(1, #sources)
     local srcContainers = self:countSourceContainers(sources)
-    local useStaticMiners = (srcContainers > 0 and energyCap >= 550)
+    local supply = energyPlan(self.memory,sourceCount,srcContainers,energyCap,rcl>=2 or #dropped>0,screeps.Game.time)
 
     local hasDamaged = false
     for _, s in ipairs(structures) do
@@ -535,9 +536,9 @@ function Colony:computeTargetRoster(energyCap)
 
     ---@type RoleCounts
     local targets = {
-        harvester = 0,
-        miner = 0,
-        hauler = 0,
+        harvester = supply.harvester,
+        miner = supply.miner,
+        hauler = supply.hauler,
         upgrader = 1,
         builder = 0,
         defender = self.defense:desiredDefenders(),
@@ -553,19 +554,6 @@ function Colony:computeTargetRoster(energyCap)
         claimer = 0,
         pioneer = 0,
     }
-
-    if useStaticMiners then
-        targets.miner = math.min(sourceCount, srcContainers)
-        if srcContainers < sourceCount then
-            targets.harvester = 1
-        end
-        targets.hauler = math.max(2, targets.miner)
-    else
-        targets.harvester = math.min(3, math.max(2, sourceCount))
-        if rcl >= 2 or #dropped > 0 then
-            targets.hauler = 1
-        end
-    end
 
     if rcl >= 2 then
         targets.upgrader = 2
