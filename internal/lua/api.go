@@ -507,13 +507,10 @@ func (vm *BotVM) buildPathFinder() *rt.Table {
 // refreshGame rebuilds the screeps.Game table from world for this VM's UserID.
 func (vm *BotVM) refreshGame(world *engine.World) {
 	clear(vm.findIDs)
-	vm.objCache = make(map[string]*rt.Table, 64)
-	vm.roomCache = make(map[string]*rt.Table, 8)
-	vm.storeMeta = make(map[*rt.Table]storeRef, 64)
-	vm.entityRoom = make(map[string]string, 128)
-	vm.visibleRooms = make(map[string]bool, 8)
-	vm.roomMeta = make(map[*rt.Table]string, 8)
-	vm.visualMeta = make(map[*rt.Table]string, 8)
+	vm.beginWrapTick()
+	clear(vm.entityRoom)
+	clear(vm.visibleRooms)
+	clear(vm.visualMeta)
 	vm.visualCount = 0
 	vm.requireCount = 0
 
@@ -742,152 +739,12 @@ func (vm *BotVM) newRoomTerrain(roomName string) rt.Value {
 	return rt.UserDataValue(rt.NewUserData(grid, vm.terrainMT))
 }
 
-func (vm *BotVM) newStore(e *engine.Entity) *rt.Table {
-	t := rt.NewTableWithCapacity(0, 2+len(e.Store))
-	if e.Capacity(engine.ResourceEnergy) > 0 {
-		tblSet(t, engine.ResourceEnergy, rt.IntValue(int64(e.UsedCapacity(engine.ResourceEnergy))))
-	}
-	for res, amt := range e.Store {
-		tblSet(t, res, rt.IntValue(int64(amt)))
-	}
-	t.SetMetatable(vm.storeMT)
-	if vm.storeMeta == nil {
-		vm.storeMeta = make(map[*rt.Table]storeRef, 64)
-	}
-	vm.storeMeta[t] = storeRef{room: e.Room, id: e.ID}
-	return t
-}
-
-func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
-	roomName = strings.ToUpper(strings.TrimSpace(roomName))
-	if cached, ok := vm.roomCache[roomName]; ok {
-		return cached
-	}
-	if vm.world == nil {
-		return nil
-	}
-
-	vm.world.RLock()
-	room := vm.world.Rooms[roomName]
-	if room == nil {
-		vm.world.RUnlock()
-		return nil
-	}
-	energyAvail := room.EnergyAvailable(vm.UserID)
-	energyCap := room.EnergyCapacityAvailable(vm.UserID)
-	var ctrlID string
-	if ctrl := room.FindController(); ctrl != nil {
-		ctrlID = ctrl.ID
-	}
-	vm.world.RUnlock()
-
-	t := rt.NewTable()
-	// Cache immediately to break room <-> controller reference cycles.
-	vm.roomCache[roomName] = t
-	if vm.roomMeta == nil {
-		vm.roomMeta = make(map[*rt.Table]string, 8)
-	}
-	vm.roomMeta[t] = roomName
-
-	tblSet(t, "name", rt.StringValue(roomName))
-	tblSet(t, "energyAvailable", rt.IntValue(int64(energyAvail)))
-	tblSet(t, "energyCapacityAvailable", rt.IntValue(int64(energyCap)))
-	tblSet(t, "visual", rt.TableValue(vm.newRoomVisual(roomName)))
-	tblSet(t, "memory", rt.TableValue(vm.getOrCreateRoomMemory(roomName)))
-	if ctrlID != "" {
-		if ctrlTbl := vm.wrapEntityByID(ctrlID); ctrlTbl != nil {
-			tblSet(t, "controller", rt.TableValue(ctrlTbl))
-		}
-	}
-	t.SetMetatable(vm.roomMT)
-	return t
-}
-
-func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
-	if cached, ok := vm.objCache[id]; ok {
-		return cached
-	}
-	if vm.world == nil {
-		return nil
-	}
-
-	vm.world.RLock()
-	roomName, visible := vm.entityRoom[id]
-	if !visible {
-		vm.world.RUnlock()
-		return nil
-	}
-	e := vm.world.Rooms[roomName].Entities[id]
-	if e == nil {
-		vm.world.RUnlock()
-		return nil
-	}
-	gameTime := vm.world.GameTime
-	ownerName := vm.world.Users[e.User]
-	// Snapshot fields used by Lua after releasing the world lock.
-	snap := *e
-	snap.Body = append([]engine.BodyPart(nil), e.Body...)
-	if e.SpawningInfo != nil {
-		sp := *e.SpawningInfo
-		snap.SpawningInfo = &sp
-	}
-	resOwnerName := vm.world.Users[e.ReservationUser]
-	if resOwnerName == "" {
-		resOwnerName = e.ReservationUser
-	}
-	var storeTbl *rt.Table
-	if entityHasStore(e, e.Type) {
-		storeTbl = vm.newStore(e)
-	}
-	vm.world.RUnlock()
-	t := rt.NewTableWithCapacity(0, 16)
-	vm.objCache[id] = t
-	tblSet(t, "id", rt.StringValue(id))
-	tblSet(t, "pos", rt.TableValue(vm.newRoomPosition(snap.X, snap.Y, snap.Room)))
-	attachCommonEntityFields(vm, snap.Room, t, snap.Name, snap.HitsMax, snap.Hits, snap.User, ownerName, storeTbl, snap.IsStructure(), snap.Type, snap.NextDecayTime, gameTime)
-	vm.bindEntityFields(t, &snap, gameTime, resOwnerName)
-	return t
-}
-
 func entityHasStore(e *engine.Entity, typ string) bool {
 	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
 		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
 		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
 		typ == engine.StructureStorage || typ == engine.TypeTombstone
 	return hasStore
-}
-
-func attachCommonEntityFields(vm *BotVM, roomName string, t *rt.Table, name string, hitsMax int, hits int, user string, ownerName string, storeTbl *rt.Table, isStruct bool, typ string, nextDecay int64, gameTime int64) {
-	if rTbl := vm.wrapRoomByName(roomName); rTbl != nil {
-		tblSet(t, "room", rt.TableValue(rTbl))
-	}
-	if name != "" {
-		tblSet(t, "name", rt.StringValue(name))
-	}
-	if hitsMax > 0 {
-		tblSet(t, "hits", rt.IntValue(int64(hits)))
-		tblSet(t, "hitsMax", rt.IntValue(int64(hitsMax)))
-	}
-	if user != "" {
-		tblSet(t, "my", rt.BoolValue(user == vm.UserID))
-		if ownerName != "" {
-			owner := rt.NewTable()
-			tblSet(owner, "username", rt.StringValue(ownerName))
-			tblSet(t, "owner", rt.TableValue(owner))
-		}
-	} else {
-		tblSet(t, "my", rt.BoolValue(false))
-	}
-	if storeTbl != nil {
-		tblSet(t, "store", rt.TableValue(storeTbl))
-	}
-	if isStruct {
-		tblSet(t, "structureType", rt.StringValue(typ))
-		if nextDecay > 0 {
-			rem := max(nextDecay-gameTime, 0)
-			tblSet(t, "ticksToDecay", rt.IntValue(rem))
-		}
-	}
 }
 
 // --- Coordinate extraction helpers ---
@@ -1839,8 +1696,16 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 			return dir, false
 		}
 	}
-	res := engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, pathOpts)
-	fallback := len(res.Path) == 0 && !pathOpts.IgnoreCreeps
+	var res engine.PathResult
+	var fallback bool
+	if !pathOpts.IgnoreCreeps && engine.ChebyshevDist(actor.X, actor.Y, tx, ty) == rng+1 && engine.GoalTilesBlocked(room, goal, pathOpts) {
+		// One step from a fully occupied goal: the creep-aware search could only
+		// flood the room and return an empty path, so go straight to the fallback.
+		fallback = true
+	} else {
+		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, pathOpts)
+		fallback = len(res.Path) == 0 && !pathOpts.IgnoreCreeps
+	}
 	if fallback {
 		fallbackOpts := pathOpts
 		fallbackOpts.IgnoreCreeps = true
@@ -2425,149 +2290,4 @@ func appendRoomEdge(coords [][2]int, room *engine.Room, edge int) [][2]int {
 		}
 	}
 	return coords
-}
-
-func (vm *BotVM) bindEntityFields(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
-	switch e.Type {
-	case engine.TypeCreep:
-		vm.bindCreep(t, e, gameTime)
-
-	case engine.StructureSpawn:
-		vm.bindSpawn(t, e, gameTime)
-
-	case engine.StructureTower:
-		t.SetMetatable(vm.towerMT)
-
-	case engine.StructureLink:
-		vm.bindLink(t, e)
-
-	case engine.StructureController:
-		vm.bindController(t, e, gameTime, resOwnerName)
-
-	case engine.TypeSource:
-		vm.bindSource(t, e, gameTime)
-
-	case engine.TypeMineral:
-		vm.bindMineral(t, e)
-
-	case engine.TypeConstructionSite:
-		vm.bindConstructionSite(t, e)
-
-	case engine.TypeResource:
-		vm.bindResource(t, e)
-
-	case engine.TypeTombstone:
-		vm.bindTombstone(t, e, gameTime)
-	}
-}
-
-func (vm *BotVM) bindCreep(t *rt.Table, e *engine.Entity, gameTime int64) {
-	tblSet(t, "fatigue", rt.IntValue(int64(e.Fatigue)))
-	tblSet(t, "spawning", rt.BoolValue(e.Spawning))
-	if e.AgeTime > 0 {
-		ttl := max(e.AgeTime-gameTime, 0)
-		tblSet(t, "ticksToLive", rt.IntValue(ttl))
-	}
-	bodyTbl := rt.NewTableWithCapacity(len(e.Body), 0)
-	for i, bp := range e.Body {
-		bt := rt.NewTableWithCapacity(0, 2)
-		tblSet(bt, "type", rt.StringValue(bp.Type))
-		tblSet(bt, "hits", rt.IntValue(int64(bp.Hits)))
-		if bp.Boost != "" {
-			tblSet(bt, "boost", rt.StringValue(bp.Boost))
-		}
-		tblSetInt(bodyTbl, i+1, rt.TableValue(bt))
-	}
-	tblSet(t, "body", rt.TableValue(bodyTbl))
-	if e.User == vm.UserID && e.Name != "" {
-		tblSet(t, "memory", rt.TableValue(vm.getOrCreateCreepMemory(e.Name)))
-	}
-	t.SetMetatable(vm.creepMT)
-}
-
-func (vm *BotVM) bindSpawn(t *rt.Table, e *engine.Entity, gameTime int64) {
-	if e.SpawningInfo != nil {
-		spTbl := rt.NewTable()
-		tblSet(spTbl, "name", rt.StringValue(e.SpawningInfo.Name))
-		tblSet(spTbl, "needTime", rt.IntValue(int64(e.SpawningInfo.NeedTime)))
-		rem := max(e.SpawningInfo.SpawnTime-gameTime, 0)
-		tblSet(spTbl, "remainingTime", rt.IntValue(rem))
-		tblSet(t, "spawning", rt.TableValue(spTbl))
-	} else {
-		tblSet(t, "spawning", rt.NilValue)
-	}
-	t.SetMetatable(vm.spawnMT)
-}
-
-func (vm *BotVM) bindLink(t *rt.Table, e *engine.Entity) {
-	tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
-	t.SetMetatable(vm.linkMT)
-}
-
-func (vm *BotVM) bindController(t *rt.Table, e *engine.Entity, gameTime int64, resOwnerName string) {
-	tblSet(t, "level", rt.IntValue(int64(e.Level)))
-	tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
-	tblSet(t, "progressTotal", rt.IntValue(int64(e.ProgressTotal)))
-	tblSet(t, "safeModeAvailable", rt.IntValue(int64(e.SafeModeAvailable)))
-	if e.SafeMode > gameTime {
-		tblSet(t, "safeMode", rt.IntValue(e.SafeMode-gameTime))
-	}
-	if e.SafeModeCooldown > gameTime {
-		tblSet(t, "safeModeCooldown", rt.IntValue(e.SafeModeCooldown-gameTime))
-	}
-	if e.ReservationUser != "" && e.ReservationEndTime > gameTime {
-		resTbl := rt.NewTableWithCapacity(0, 2)
-		tblSet(resTbl, "username", rt.StringValue(resOwnerName))
-		tblSet(resTbl, "ticksToEnd", rt.IntValue(e.ReservationEndTime-gameTime))
-		tblSet(t, "reservation", rt.TableValue(resTbl))
-	}
-	if e.UpgradeBlocked > gameTime {
-		tblSet(t, "upgradeBlocked", rt.IntValue(e.UpgradeBlocked-gameTime))
-	}
-	if e.DowngradeTime > 0 {
-		rem := max(e.DowngradeTime-gameTime, 0)
-		tblSet(t, "ticksToDowngrade", rt.IntValue(rem))
-	}
-	ctrlID := e.ID
-	tblSet(t, "activateSafeMode", rt.FunctionValue(vm.newGoFunc("Controller.activateSafeMode", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-		if vm.world == nil {
-			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
-		}
-		code := vm.world.QueueActivateSafeMode(vm.UserID, engine.ActivateSafeModeRequest{ActorID: ctrlID})
-		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
-	}, 1, false)))
-}
-
-func (vm *BotVM) bindSource(t *rt.Table, e *engine.Entity, gameTime int64) {
-	tblSet(t, "energy", rt.IntValue(int64(e.Energy)))
-	tblSet(t, "energyCapacity", rt.IntValue(int64(e.EnergyCapacity)))
-	if e.NextRegenerationTime > 0 {
-		rem := max(e.NextRegenerationTime-gameTime, 0)
-		tblSet(t, "ticksToRegeneration", rt.IntValue(rem))
-	}
-}
-
-func (vm *BotVM) bindMineral(t *rt.Table, e *engine.Entity) {
-	tblSet(t, "mineralType", rt.StringValue(e.MineralType))
-	tblSet(t, "mineralAmount", rt.IntValue(int64(e.MineralAmount)))
-}
-
-func (vm *BotVM) bindConstructionSite(t *rt.Table, e *engine.Entity) {
-	tblSet(t, "structureType", rt.StringValue(e.StructureType))
-	tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
-	tblSet(t, "progressTotal", rt.IntValue(int64(e.ProgressTotal)))
-}
-
-func (vm *BotVM) bindResource(t *rt.Table, e *engine.Entity) {
-	tblSet(t, "resourceType", rt.StringValue(e.ResourceType))
-	tblSet(t, "amount", rt.IntValue(int64(e.Amount)))
-}
-
-func (vm *BotVM) bindTombstone(t *rt.Table, e *engine.Entity, gameTime int64) {
-	tblSet(t, "creepId", rt.StringValue(e.CreepID))
-	tblSet(t, "deathTime", rt.IntValue(e.DeathTime))
-	if e.DecayTime > 0 {
-		rem := max(e.DecayTime-gameTime, 0)
-		tblSet(t, "ticksToDecay", rt.IntValue(rem))
-	}
 }

@@ -1,0 +1,400 @@
+package lua
+
+import (
+	"strings"
+
+	rt "github.com/arnodel/golua/runtime"
+
+	"go-screeps/internal/engine"
+)
+
+// Game object wrappers (not rooms) live in the VM across ticks. Each tick, the first
+// lookup of an object rewrites its fields in place from the engine entity,
+// so Lua sees current values without the VM allocating a new table graph
+// (object, position, store, body, owner) for every object every tick.
+//
+// Consequence for bot code: a field a bot assigns to a game object survives
+// into later ticks, and a reference held from an earlier tick reads current
+// values once the object is looked up again. The stock bots keep their own
+// state in Memory and in caches keyed by name, never on game objects. Room
+// tables are still rebuilt every tick, so per-tick caches stored on a room
+// (room_scan, builder candidates) expire with it.
+
+// wrapPruneAge is how many ticks an unseen wrapper is kept before release.
+const wrapPruneAge = 128
+
+type entWrap struct {
+	tbl, pos, store *rt.Table
+	serial          uint64 // vm.wrapSerial when last refreshed
+	storeKeys       []string
+	storeNext       []string
+	body            *rt.Table
+	parts           []*rt.Table
+	spawning        *rt.Table
+	reservation     *rt.Table
+}
+
+type roomWrap struct {
+	tbl, visual *rt.Table
+	serial      uint64
+}
+
+// beginWrapTick starts a new refresh generation and releases wrappers for
+// objects that have not been looked up recently.
+func (vm *BotVM) beginWrapTick() {
+	vm.wrapSerial++
+	if vm.ents == nil {
+		vm.ents = make(map[string]*entWrap, 128)
+	}
+	if vm.rooms == nil {
+		vm.rooms = make(map[string]*roomWrap, 8)
+	}
+	if vm.storeMeta == nil {
+		vm.storeMeta = make(map[*rt.Table]storeRef, 64)
+	}
+	if vm.roomMeta == nil {
+		vm.roomMeta = make(map[*rt.Table]string, 8)
+	}
+	clear(vm.roomMeta)
+	if vm.wrapSerial%wrapPruneAge != 0 {
+		return
+	}
+	for id, w := range vm.ents {
+		if vm.wrapSerial-w.serial > wrapPruneAge {
+			if w.store != nil {
+				delete(vm.storeMeta, w.store)
+			}
+			delete(vm.ents, id)
+		}
+	}
+}
+
+func (vm *BotVM) ownerTable(name string) *rt.Table {
+	if t, ok := vm.ownerTbls[name]; ok {
+		return t
+	}
+	if vm.ownerTbls == nil {
+		vm.ownerTbls = make(map[string]*rt.Table, 4)
+	}
+	t := rt.NewTableWithCapacity(0, 1)
+	tblSet(t, "username", rt.StringValue(name))
+	vm.ownerTbls[name] = t
+	return t
+}
+
+func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
+	roomName = strings.ToUpper(strings.TrimSpace(roomName))
+	w := vm.rooms[roomName]
+	if w != nil && w.serial == vm.wrapSerial {
+		return w.tbl
+	}
+	if vm.world == nil {
+		return nil
+	}
+
+	vm.world.RLock()
+	room := vm.world.Rooms[roomName]
+	if room == nil {
+		vm.world.RUnlock()
+		return nil
+	}
+	energyAvail := room.EnergyAvailable(vm.UserID)
+	energyCap := room.EnergyCapacityAvailable(vm.UserID)
+	var ctrlID string
+	if ctrl := room.FindController(); ctrl != nil {
+		ctrlID = ctrl.ID
+	}
+	vm.world.RUnlock()
+
+	// Rooms are rebuilt each tick: bots cache per-tick scans on room tables.
+	if w == nil || w.serial != vm.wrapSerial {
+		if vm.rooms == nil {
+			vm.rooms = make(map[string]*roomWrap, 8)
+		}
+		if vm.roomMeta == nil {
+			vm.roomMeta = make(map[*rt.Table]string, 8)
+		}
+		w = &roomWrap{tbl: rt.NewTableWithCapacity(0, 8), visual: rt.NewTableWithCapacity(0, 1)}
+		tblSet(w.visual, "roomName", rt.StringValue(roomName))
+		w.visual.SetMetatable(vm.visualMT)
+		tblSet(w.tbl, "name", rt.StringValue(roomName))
+		tblSet(w.tbl, "visual", rt.TableValue(w.visual))
+		w.tbl.SetMetatable(vm.roomMT)
+		vm.rooms[roomName] = w
+		vm.roomMeta[w.tbl] = roomName
+	}
+	// Mark fresh before wrapping the controller, which refers back to this room.
+	w.serial = vm.wrapSerial
+	if vm.visualMeta == nil {
+		vm.visualMeta = make(map[*rt.Table]string, 8)
+	}
+	vm.visualMeta[w.visual] = roomName
+
+	t := w.tbl
+	tblSet(t, "energyAvailable", rt.IntValue(int64(energyAvail)))
+	tblSet(t, "energyCapacityAvailable", rt.IntValue(int64(energyCap)))
+	tblSet(t, "memory", rt.TableValue(vm.getOrCreateRoomMemory(roomName)))
+	ctrl := rt.NilValue
+	if ctrlID != "" {
+		if ctrlTbl := vm.wrapEntityByID(ctrlID); ctrlTbl != nil {
+			ctrl = rt.TableValue(ctrlTbl)
+		}
+	}
+	tblSet(t, "controller", ctrl)
+	return t
+}
+
+func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
+	w := vm.ents[id]
+	if w != nil && w.serial == vm.wrapSerial {
+		return w.tbl
+	}
+	if vm.world == nil {
+		return nil
+	}
+	roomName, visible := vm.entityRoom[id]
+	if !visible {
+		return nil
+	}
+
+	vm.world.RLock()
+	e := vm.world.Rooms[roomName].Entities[id]
+	var typ string
+	if e != nil {
+		typ = e.Type
+	}
+	vm.world.RUnlock()
+	if e == nil {
+		return nil
+	}
+
+	if w == nil {
+		if vm.ents == nil {
+			vm.ents = make(map[string]*entWrap, 128)
+		}
+		w = &entWrap{tbl: rt.NewTableWithCapacity(0, 16)}
+		tblSet(w.tbl, "id", rt.StringValue(id))
+		switch typ {
+		case engine.TypeCreep:
+			w.tbl.SetMetatable(vm.creepMT)
+		case engine.StructureSpawn:
+			w.tbl.SetMetatable(vm.spawnMT)
+		case engine.StructureTower:
+			w.tbl.SetMetatable(vm.towerMT)
+		case engine.StructureLink:
+			w.tbl.SetMetatable(vm.linkMT)
+		case engine.StructureController:
+			vm.bindActivateSafeMode(w.tbl, id)
+		}
+		vm.ents[id] = w
+	}
+	// Mark fresh before wrapping the room: a room wraps its controller.
+	w.serial = vm.wrapSerial
+	rTbl := vm.wrapRoomByName(roomName)
+
+	vm.world.RLock()
+	defer vm.world.RUnlock()
+	e = vm.world.Rooms[roomName].Entities[id]
+	if e == nil {
+		w.serial = 0
+		return nil
+	}
+	vm.fillEntity(w, e, rTbl, vm.world.GameTime)
+	return w.tbl
+}
+
+func setOpt(t *rt.Table, key string, ok bool, v rt.Value) {
+	if !ok {
+		v = rt.NilValue
+	}
+	tblSet(t, key, v)
+}
+
+// fillEntity rewrites every field of w from e. Conditional fields are cleared
+// when absent so values from an earlier tick never linger. Caller holds the
+// world read lock.
+func (vm *BotVM) fillEntity(w *entWrap, e *engine.Entity, rTbl *rt.Table, gameTime int64) {
+	t := w.tbl
+	if w.pos == nil {
+		w.pos = rt.NewTableWithCapacity(0, 3)
+		w.pos.SetMetatable(vm.roomPosMT)
+		tblSet(t, "pos", rt.TableValue(w.pos))
+	}
+	tblSet(w.pos, "x", rt.IntValue(int64(e.X)))
+	tblSet(w.pos, "y", rt.IntValue(int64(e.Y)))
+	tblSet(w.pos, "roomName", rt.StringValue(e.Room))
+
+	room := rt.NilValue
+	if rTbl != nil {
+		room = rt.TableValue(rTbl)
+	}
+	tblSet(t, "room", room)
+	if e.Name != "" {
+		tblSet(t, "name", rt.StringValue(e.Name))
+	}
+	hasHits := e.HitsMax > 0
+	setOpt(t, "hits", hasHits, rt.IntValue(int64(e.Hits)))
+	setOpt(t, "hitsMax", hasHits, rt.IntValue(int64(e.HitsMax)))
+	tblSet(t, "my", rt.BoolValue(e.User != "" && e.User == vm.UserID))
+	owner := rt.NilValue
+	if e.User != "" {
+		if name := vm.world.Users[e.User]; name != "" {
+			owner = rt.TableValue(vm.ownerTable(name))
+		}
+	}
+	tblSet(t, "owner", owner)
+	if entityHasStore(e, e.Type) {
+		vm.fillStore(w, e)
+	} else {
+		tblSet(t, "store", rt.NilValue)
+	}
+	if e.IsStructure() {
+		tblSet(t, "structureType", rt.StringValue(e.Type))
+		setOpt(t, "ticksToDecay", e.NextDecayTime > 0, rt.IntValue(max(e.NextDecayTime-gameTime, 0)))
+	}
+
+	switch e.Type {
+	case engine.TypeCreep:
+		vm.fillCreep(w, e, gameTime)
+	case engine.StructureSpawn:
+		vm.fillSpawn(w, e, gameTime)
+	case engine.StructureLink:
+		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
+	case engine.StructureController:
+		vm.fillController(w, e, gameTime)
+	case engine.TypeSource:
+		tblSet(t, "energy", rt.IntValue(int64(e.Energy)))
+		tblSet(t, "energyCapacity", rt.IntValue(int64(e.EnergyCapacity)))
+		setOpt(t, "ticksToRegeneration", e.NextRegenerationTime > 0, rt.IntValue(max(e.NextRegenerationTime-gameTime, 0)))
+	case engine.TypeMineral:
+		tblSet(t, "mineralType", rt.StringValue(e.MineralType))
+		tblSet(t, "mineralAmount", rt.IntValue(int64(e.MineralAmount)))
+	case engine.TypeConstructionSite:
+		tblSet(t, "structureType", rt.StringValue(e.StructureType))
+		tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
+		tblSet(t, "progressTotal", rt.IntValue(int64(e.ProgressTotal)))
+	case engine.TypeResource:
+		tblSet(t, "resourceType", rt.StringValue(e.ResourceType))
+		tblSet(t, "amount", rt.IntValue(int64(e.Amount)))
+	case engine.TypeTombstone:
+		tblSet(t, "creepId", rt.StringValue(e.CreepID))
+		tblSet(t, "deathTime", rt.IntValue(e.DeathTime))
+		setOpt(t, "ticksToDecay", e.DecayTime > 0, rt.IntValue(max(e.DecayTime-gameTime, 0)))
+	}
+}
+
+func (vm *BotVM) fillStore(w *entWrap, e *engine.Entity) {
+	if w.store == nil {
+		w.store = rt.NewTableWithCapacity(0, 2+len(e.Store))
+		w.store.SetMetatable(vm.storeMT)
+		tblSet(w.tbl, "store", rt.TableValue(w.store))
+	} else {
+		tblSet(w.tbl, "store", rt.TableValue(w.store))
+	}
+	if vm.storeMeta == nil {
+		vm.storeMeta = make(map[*rt.Table]storeRef, 64)
+	}
+	vm.storeMeta[w.store] = storeRef{room: e.Room, id: e.ID}
+
+	next := w.storeNext[:0]
+	if e.Capacity(engine.ResourceEnergy) > 0 {
+		tblSet(w.store, engine.ResourceEnergy, rt.IntValue(int64(e.UsedCapacity(engine.ResourceEnergy))))
+		next = append(next, engine.ResourceEnergy)
+	}
+	for res, amt := range e.Store {
+		tblSet(w.store, res, rt.IntValue(int64(amt)))
+		next = append(next, res)
+	}
+	for _, old := range w.storeKeys {
+		if !containsString(next, old) {
+			tblSet(w.store, old, rt.NilValue)
+		}
+	}
+	w.storeKeys, w.storeNext = next, w.storeKeys
+}
+
+func containsString(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+func (vm *BotVM) fillCreep(w *entWrap, e *engine.Entity, gameTime int64) {
+	t := w.tbl
+	tblSet(t, "fatigue", rt.IntValue(int64(e.Fatigue)))
+	tblSet(t, "spawning", rt.BoolValue(e.Spawning))
+	setOpt(t, "ticksToLive", e.AgeTime > 0, rt.IntValue(max(e.AgeTime-gameTime, 0)))
+	if w.body == nil || len(w.parts) != len(e.Body) {
+		w.body = rt.NewTableWithCapacity(len(e.Body), 0)
+		w.parts = w.parts[:0]
+		for i := range e.Body {
+			bt := rt.NewTableWithCapacity(0, 2)
+			w.parts = append(w.parts, bt)
+			tblSetInt(w.body, i+1, rt.TableValue(bt))
+		}
+		tblSet(t, "body", rt.TableValue(w.body))
+	}
+	for i, bp := range e.Body {
+		bt := w.parts[i]
+		tblSet(bt, "type", rt.StringValue(bp.Type))
+		tblSet(bt, "hits", rt.IntValue(int64(bp.Hits)))
+		setOpt(bt, "boost", bp.Boost != "", rt.StringValue(bp.Boost))
+	}
+	if e.User == vm.UserID && e.Name != "" {
+		tblSet(t, "memory", rt.TableValue(vm.getOrCreateCreepMemory(e.Name)))
+	}
+}
+
+func (vm *BotVM) fillSpawn(w *entWrap, e *engine.Entity, gameTime int64) {
+	if e.SpawningInfo == nil {
+		tblSet(w.tbl, "spawning", rt.NilValue)
+		return
+	}
+	if w.spawning == nil {
+		w.spawning = rt.NewTableWithCapacity(0, 3)
+	}
+	sp := w.spawning
+	tblSet(sp, "name", rt.StringValue(e.SpawningInfo.Name))
+	tblSet(sp, "needTime", rt.IntValue(int64(e.SpawningInfo.NeedTime)))
+	tblSet(sp, "remainingTime", rt.IntValue(max(e.SpawningInfo.SpawnTime-gameTime, 0)))
+	tblSet(w.tbl, "spawning", rt.TableValue(sp))
+}
+
+func (vm *BotVM) fillController(w *entWrap, e *engine.Entity, gameTime int64) {
+	t := w.tbl
+	tblSet(t, "level", rt.IntValue(int64(e.Level)))
+	tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
+	tblSet(t, "progressTotal", rt.IntValue(int64(e.ProgressTotal)))
+	tblSet(t, "safeModeAvailable", rt.IntValue(int64(e.SafeModeAvailable)))
+	setOpt(t, "safeMode", e.SafeMode > gameTime, rt.IntValue(e.SafeMode-gameTime))
+	setOpt(t, "safeModeCooldown", e.SafeModeCooldown > gameTime, rt.IntValue(e.SafeModeCooldown-gameTime))
+	if e.ReservationUser != "" && e.ReservationEndTime > gameTime {
+		resOwner := vm.world.Users[e.ReservationUser]
+		if resOwner == "" {
+			resOwner = e.ReservationUser
+		}
+		if w.reservation == nil {
+			w.reservation = rt.NewTableWithCapacity(0, 2)
+		}
+		tblSet(w.reservation, "username", rt.StringValue(resOwner))
+		tblSet(w.reservation, "ticksToEnd", rt.IntValue(e.ReservationEndTime-gameTime))
+		tblSet(t, "reservation", rt.TableValue(w.reservation))
+	} else {
+		tblSet(t, "reservation", rt.NilValue)
+	}
+	setOpt(t, "upgradeBlocked", e.UpgradeBlocked > gameTime, rt.IntValue(e.UpgradeBlocked-gameTime))
+	setOpt(t, "ticksToDowngrade", e.DowngradeTime > 0, rt.IntValue(max(e.DowngradeTime-gameTime, 0)))
+}
+
+func (vm *BotVM) bindActivateSafeMode(t *rt.Table, ctrlID string) {
+	tblSet(t, "activateSafeMode", rt.FunctionValue(vm.newGoFunc("Controller.activateSafeMode", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+		if vm.world == nil {
+			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+		}
+		code := vm.world.QueueActivateSafeMode(vm.UserID, engine.ActivateSafeModeRequest{ActorID: ctrlID})
+		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
+	}, 1, false)))
+}

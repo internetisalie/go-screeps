@@ -433,3 +433,50 @@ func FindDirectionFor(room *Room, fromX, fromY, toX, toY int, ignoreCreeps bool,
 func validPathRequest(room *Room, x, y int, goals []Goal) bool {
 	return room != nil && InBounds(x, y) && len(goals) > 0
 }
+
+// goalBlockedMaxRange bounds GoalTilesBlocked to small goal squares.
+const goalBlockedMaxRange = 3
+
+// GoalTilesBlocked reports whether no tile within g.Range of g is passable
+// under the cost rules SearchPath uses for opts. A search that starts exactly
+// one step outside that range then returns an empty path without needing to
+// flood the room. It is conservative: an explicit CostMatrix, flee goals or a
+// large range report false.
+func GoalTilesBlocked(room *Room, g Goal, opts PathOpts) bool {
+	if room == nil || opts.CostMatrix != nil || opts.Flee || g.Range < 0 || g.Range > goalBlockedMaxRange {
+		return false
+	}
+	var open [(2*goalBlockedMaxRange + 1) * (2*goalBlockedMaxRange + 1)]int
+	n := 0
+	for y := g.Y - g.Range; y <= g.Y+g.Range; y++ {
+		for x := g.X - g.Range; x <= g.X+g.Range; x++ {
+			if InBounds(x, y) && room.Terrain[y*RoomSize+x] != TerrainMaskWall {
+				open[n] = y*RoomSize + x
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return true
+	}
+	for _, e := range room.Entities {
+		if (e.Type == TypeCreep && opts.IgnoreCreeps) || !InBounds(e.X, e.Y) {
+			continue
+		}
+		if ChebyshevDist(e.X, e.Y, g.X, g.Y) > g.Range || !e.IsObstacle(opts.MoverUser) {
+			continue
+		}
+		idx := e.Y*RoomSize + e.X
+		for i := 0; i < n; i++ {
+			if open[i] == idx {
+				open[i] = open[n-1]
+				n--
+				break
+			}
+		}
+		if n == 0 {
+			return true
+		}
+	}
+	return false
+}

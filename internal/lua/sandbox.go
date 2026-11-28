@@ -75,9 +75,11 @@ type BotVM struct {
 	// Per-tick state used by API bindings.
 	world        *engine.World
 	tickStart    time.Time
-	tickContext  context.Context // non-nil only while the bot loop is running
-	objCache     map[string]*rt.Table
-	roomCache    map[string]*rt.Table
+	tickContext  context.Context      // non-nil only while the bot loop is running
+	ents         map[string]*entWrap  // game object wrappers, kept across ticks
+	rooms        map[string]*roomWrap // room wrappers, rebuilt each tick
+	ownerTbls    map[string]*rt.Table
+	wrapSerial   uint64
 	storeMeta    map[*rt.Table]storeRef
 	entityRoom   map[string]string
 	findIDs      map[roomQuery][]string // sorted, unfiltered matches for this tick
@@ -147,8 +149,6 @@ func NewBotVM(username, userID string) *BotVM {
 		cleanup:       cleanup,
 		CPULimit:      defaultCPULimit,
 		loadedModules: make(map[string]bool),
-		objCache:      make(map[string]*rt.Table, 64),
-		roomCache:     make(map[string]*rt.Table, 8),
 		storeMeta:     make(map[*rt.Table]storeRef, 64),
 		entityRoom:    make(map[string]string, 128),
 		visibleRooms:  make(map[string]bool, 8),
