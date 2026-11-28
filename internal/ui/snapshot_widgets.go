@@ -90,7 +90,11 @@ func (d *snapshotDialogState) deleteButton(del func()) core.Widget {
 	if del == nil {
 		border = sty.Surface.Border
 	}
-	return basic.Container{Radius: th.Radius.Control, Border: paint.Stroke{Color: border, Width: 1}, Child: control.Button{Label: "Delete", Style: control.ButtonDanger, OnPress: del}}
+	label := "Delete"
+	if d.confirm == "delete" {
+		label = "Confirm delete"
+	}
+	return basic.Container{Radius: th.Radius.Control, Border: paint.Stroke{Color: border, Width: 1}, Child: control.Button{Label: label, Style: control.ButtonDanger, OnPress: del}}
 }
 
 func (d *snapshotDialogState) snapshotList() core.Widget {

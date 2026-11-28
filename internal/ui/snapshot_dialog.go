@@ -148,24 +148,29 @@ func (d *snapshotDialogState) actions() []core.Widget {
 	if d.browsing {
 		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.browsing = false; d.message = "" }) }}, control.Button{Label: "Load file", Style: control.ButtonPrimary, OnPress: func() { d.loadPath(d.filePath.Text()) }}}
 	}
-	if d.confirm != "" {
-		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = ""; d.message = "" }) }}, control.Button{Label: "Confirm " + d.confirm, OnPress: d.confirmAction}}
-	}
 	var load, del func()
 	if d.selected.ID != "" {
-		del = func() { d.ask("delete") }
+		del = d.deleteSelected
 		if d.selected.Problem == "" {
 			load = d.load
 		}
 	}
 	if d.draft != nil {
-		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.message = "" }) }}, control.Button{Label: "Save snapshot", Style: control.ButtonPrimary, OnPress: d.saveAs}}
+		label := "Save snapshot"
+		if d.confirm == "overwrite" {
+			label = "Overwrite snapshot"
+		}
+		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, control.Button{Label: label, Style: control.ButtonPrimary, OnPress: d.saveAs}}
 	}
 	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.deleteButton(del)}
 }
 
-func (d *snapshotDialogState) ask(action string) {
-	d.SetState(func() { d.confirm = action; d.message = fmt.Sprintf("Confirm %s of %q?", action, d.selected.Name) })
+func (d *snapshotDialogState) deleteSelected() {
+	if d.confirm != "delete" {
+		d.SetState(func() { d.confirm = "delete"; d.message = "" })
+		return
+	}
+	d.result("Snapshot deleted", d.dialog.store.Delete(d.selected.ID))
 }
 
 func (d *snapshotDialogState) beginSaveAs() {
@@ -187,8 +192,11 @@ func (d *snapshotDialogState) saveAs() {
 	name := strings.TrimSpace(d.name.Text())
 	for _, slot := range d.slots {
 		if slot.Name == name {
-			d.selected = slot
-			d.ask("overwrite")
+			if d.confirm == "overwrite" {
+				d.saveDraft(slot.ID, slot.Name)
+			} else {
+				d.SetState(func() { d.confirm = "overwrite"; d.message = "" })
+			}
 			return
 		}
 	}
@@ -225,14 +233,6 @@ func (d *snapshotDialogState) result(message string, err error) {
 		d.draft = nil
 		d.refresh()
 	})
-}
-
-func (d *snapshotDialogState) confirmAction() {
-	if d.confirm == "overwrite" {
-		d.saveDraft(d.selected.ID, d.selected.Name)
-		return
-	}
-	d.result("Snapshot deleted", d.dialog.store.Delete(d.selected.ID))
 }
 
 func (d *snapshotDialogState) load() {
