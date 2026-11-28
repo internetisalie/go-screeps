@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -35,6 +36,7 @@ type ViewerState struct {
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,
 // and optional viewer execution/camera state.
 type SaveFile struct {
+	Snapshot *SnapshotInfo             `json:"snapshot,omitempty"`
 	World    engine.WorldState         `json:"world"`
 	Memories map[string]map[string]any `json:"memories"`
 	Viewer   *ViewerState              `json:"viewer,omitempty"`
@@ -301,7 +303,10 @@ func (r *LocalRunner) saveStateLocked(path string) error {
 	if path == "" {
 		return fmt.Errorf("save state: empty path")
 	}
+	return writeSaveFile(path, r.captureStateLocked())
+}
 
+func (r *LocalRunner) captureStateLocked() SaveFile {
 	memories := make(map[string]map[string]any, len(r.bots))
 	for _, vm := range r.bots {
 		if vm != nil && vm.R != nil {
@@ -317,12 +322,14 @@ func (r *LocalRunner) saveStateLocked(path string) error {
 	}
 	r.stateMu.RUnlock()
 
-	sf := SaveFile{
+	return SaveFile{
 		World:    r.world.ExportState(),
 		Memories: memories,
 		Viewer:   vs,
 	}
+}
 
+func writeSaveFile(path string, sf SaveFile) error {
 	data, err := json.Marshal(sf)
 	if err != nil {
 		return fmt.Errorf("marshal save state: %w", err)
@@ -374,6 +381,9 @@ func LoadSaveFile(path string) (*SaveFile, error) {
 	dec.UseNumber()
 	if err := dec.Decode(&sf); err != nil {
 		return nil, fmt.Errorf("unmarshal save file %q: %w", path, err)
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, fmt.Errorf("unexpected trailing data in %q", path)
 	}
 	return &sf, nil
 }

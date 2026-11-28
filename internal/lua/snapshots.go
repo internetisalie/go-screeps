@@ -1,0 +1,166 @@
+package lua
+
+import (
+	"cmp"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"go-screeps/internal/engine"
+)
+
+const QuickSlot = "quick"
+
+// SnapshotInfo is the first field of a named save, so listing reads only its preview.
+type SnapshotInfo struct {
+	ID, Name           string
+	Tick               int64
+	Created            time.Time
+	Rooms, Creeps, GCL int
+	Size               int64  `json:"-"`
+	Problem            string `json:"-"`
+}
+
+type SnapshotStore struct{ Dir string }
+
+func DefaultSnapshotStore() (SnapshotStore, error) {
+	d, err := os.UserConfigDir()
+	if err != nil {
+		return SnapshotStore{}, err
+	}
+	return SnapshotStore{filepath.Join(d, "go-screeps", "snapshots")}, nil
+}
+
+func (s SnapshotStore) path(id string) (string, error) {
+	if id != QuickSlot {
+		if len(id) != 32 {
+			return "", fmt.Errorf("invalid snapshot ID")
+		}
+		if _, err := hex.DecodeString(id); err != nil {
+			return "", fmt.Errorf("invalid snapshot ID: %w", err)
+		}
+	}
+	return filepath.Join(s.Dir, id+".json"), nil
+}
+
+// Save creates a named slot if id is empty, or atomically replaces the specified slot.
+func (s SnapshotStore) Save(r *LocalRunner, id, name string) (SnapshotInfo, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 160 {
+		return SnapshotInfo{}, fmt.Errorf("enter a snapshot name (1–160 bytes)")
+	}
+	if id == "" {
+		var b [16]byte
+		rand.Read(b[:])
+		id = hex.EncodeToString(b[:])
+	}
+	path, err := s.path(id)
+	if err != nil {
+		return SnapshotInfo{}, err
+	}
+	sf, info := r.snapshotCapture(id, name)
+	sf.Snapshot = &info
+	err = writeSaveFile(path, sf)
+	return info, err
+}
+
+func (r *LocalRunner) snapshotCapture(id, name string) (SaveFile, SnapshotInfo) {
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
+	sf := r.captureStateLocked()
+	info := SnapshotInfo{ID: id, Name: name, Tick: sf.World.GameTime, Created: time.Now(), Rooms: len(sf.World.Rooms), GCL: 1}
+	for _, room := range sf.World.Rooms {
+		for _, e := range room.Entities {
+			if e.Type == engine.TypeCreep {
+				info.Creeps++
+			}
+		}
+	}
+	if len(r.bots) > 0 {
+		r.world.RLock()
+		info.GCL, _, _ = r.world.UserGCLInfoLocked(r.bots[0].UserID)
+		r.world.RUnlock()
+	}
+	return sf, info
+}
+
+func (s SnapshotStore) Load(id string) (*SaveFile, error) {
+	p, err := s.path(id)
+	if err != nil {
+		return nil, err
+	}
+	return LoadSaveFile(p)
+}
+
+func (s SnapshotStore) Delete(id string) error {
+	p, err := s.path(id)
+	if err != nil {
+		return err
+	}
+	return os.Remove(p)
+}
+
+func (s SnapshotStore) List() ([]SnapshotInfo, error) {
+	entries, err := os.ReadDir(s.Dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var result []SnapshotInfo
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || filepath.Ext(entry.Name()) != ".json" {
+			continue
+		}
+		id := strings.TrimSuffix(entry.Name(), ".json")
+		p, err := s.path(id)
+		if err != nil {
+			continue
+		}
+		info, err := snapshotPreview(p, id)
+		if err != nil {
+			info = SnapshotInfo{ID: id, Name: id, Problem: err.Error()}
+		}
+		result = append(result, info)
+	}
+	slices.SortFunc(result, func(a, b SnapshotInfo) int { return cmp.Or(b.Created.Compare(a.Created), strings.Compare(a.ID, b.ID)) })
+	return result, nil
+}
+
+func snapshotPreview(path, id string) (SnapshotInfo, error) {
+	var info SnapshotInfo
+	f, err := os.Open(path)
+	if err != nil {
+		return info, err
+	}
+	defer func() { _ = f.Close() }()
+	dec := json.NewDecoder(io.LimitReader(f, 8192))
+	first, err := dec.Token()
+	if err != nil || first != json.Delim('{') {
+		return info, fmt.Errorf("invalid snapshot header")
+	}
+	key, err := dec.Token()
+	if err != nil || key != "snapshot" {
+		return info, fmt.Errorf("missing snapshot preview")
+	}
+	if err := dec.Decode(&info); err != nil {
+		return info, err
+	}
+	if info.ID != id {
+		return info, fmt.Errorf("snapshot ID mismatch")
+	}
+	stat, err := f.Stat()
+	if err == nil {
+		info.Size = stat.Size()
+	}
+	return info, err
+}
