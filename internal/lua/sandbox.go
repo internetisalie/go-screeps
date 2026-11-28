@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -24,10 +25,10 @@ import (
 )
 
 const (
-	defaultCPULimit     = 150 * time.Millisecond
 	defaultMaxLogs      = 200
 	defaultMaxMemory    = 64 * 1024 * 1024 // 64 MiB per bot execution context
-	cpuUnitsPerMs       = 100_000          // golua CPU units per millisecond of CPULimit
+	cpuUnitsPerMs       = 70_000           // golua units per CPU: ~14 ns per Lua instruction, measured
+	loadTimeLimit       = 2 * time.Second  // module loading and console commands, outside tick accounting
 	maxLogLineLen       = 4096
 	maxVisualsPerTick   = 500
 	maxVisualPolyPoints = 256
@@ -46,17 +47,24 @@ type storeRef struct {
 }
 
 type BotVM struct {
-	plan turnPlan
 	// MoveTrace is an optional replay observer, called on the bot's tick goroutine.
 	MoveTrace func(MoveSample)
 	Username  string
 	UserID    string
 	R         *rt.Runtime
 	cleanup   func()
-	CPULimit  time.Duration
+	CPU       CPUConfig // Screeps-style allowance; see cpu.go
+	Bucket    float64   // Game.cpu.bucket, carried between turns
+	LastTurn  CPUTurn
 	statsMu   sync.RWMutex
 	LastCPU   time.Duration
 	LastError string
+	// Interrupts counts turns cut short at tickLimit.
+	Interrupts int
+	loadLimit  time.Duration // overrides loadTimeLimit in tests
+	turnWall   time.Duration // overrides a turn's wall backstop in tests
+	turnLimit  float64
+	mem        memSnapshot
 
 	// Built-in screeps module table and bot tick entrypoint.
 	screepsMod *rt.Table
@@ -147,7 +155,8 @@ func NewBotVM(username, userID string) *BotVM {
 		UserID:        userID,
 		R:             r,
 		cleanup:       cleanup,
-		CPULimit:      defaultCPULimit,
+		CPU:           DefaultCPUConfig(),
+		Bucket:        screepsBucket,
 		loadedModules: make(map[string]bool),
 		storeMeta:     make(map[*rt.Table]storeRef, 64),
 		entityRoom:    make(map[string]string, 128),
@@ -176,23 +185,27 @@ var noFSAccess = func() *safeio.FSAccess {
 	return a
 }()
 
-func (vm *BotVM) contextDef(limit time.Duration) rt.RuntimeContextDef {
-	if limit <= 0 {
-		limit = defaultCPULimit
-	}
-	limitMs := uint64(limit / time.Millisecond)
-	if limitMs == 0 {
-		limitMs = 1
-	}
+// contextDef builds sandbox limits: cpu in golua units, wall in ms as a backstop.
+func (vm *BotVM) contextDef(cpu uint64, wallMs uint64) rt.RuntimeContextDef {
 	return rt.RuntimeContextDef{
 		HardLimits: rt.RuntimeResources{
-			Cpu:    limitMs * cpuUnitsPerMs,
+			Cpu:    max(cpu, 1),
 			Memory: defaultMaxMemory,
-			Millis: limitMs,
+			Millis: max(wallMs, 1),
 		},
 		RequiredFlags: botComplianceFlags,
 		FSAccess:      noFSAccess,
 	}
+}
+
+// loadContextLimits bounds module loading and console commands.
+func (vm *BotVM) loadContextLimits() (uint64, uint64) {
+	limit := vm.loadLimit
+	if limit <= 0 {
+		limit = loadTimeLimit
+	}
+	ms := uint64(limit / time.Millisecond)
+	return ms * cpuUnitsPerMs, ms
 }
 
 // Stats returns the last tick's CPU duration and error string in a thread-safe manner.
@@ -200,6 +213,13 @@ func (vm *BotVM) Stats() (time.Duration, string) {
 	vm.statsMu.RLock()
 	defer vm.statsMu.RUnlock()
 	return vm.LastCPU, vm.LastError
+}
+
+// Turn reports the metered cost of the bot's last turn.
+func (vm *BotVM) Turn() CPUTurn {
+	vm.statsMu.RLock()
+	defer vm.statsMu.RUnlock()
+	return vm.LastTurn
 }
 
 func (vm *BotVM) setStats(cpu time.Duration, errStr string) {
@@ -224,7 +244,7 @@ func (vm *BotVM) DoString(src string) error {
 	if err != nil {
 		return err
 	}
-	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.CPULimit), func() error {
+	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() error {
 		_, callErr := rt.Call1(vm.R.MainThread(), rt.FunctionValue(clos))
 		return callErr
 	})
@@ -309,7 +329,8 @@ func (vm *BotVM) luaPrint(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 // RunTick executes one tick of the bot's exported loop(Game, Memory) function against world.
-// Enforces CPULimit via golua's native RuntimeContext HardLimits and checks disk hot-reload if configured.
+// The whole turn, Game preparation included, is metered against Game.cpu.tickLimit
+// (see cpu.go). An interrupted turn keeps its intents and loses its Memory changes.
 func (vm *BotVM) RunTick(world *engine.World) error {
 	if vm.R == nil {
 		return fmt.Errorf("bot VM %q is closed", vm.Username)
@@ -326,37 +347,58 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 
 	vm.world = world
 	vm.tickStart = time.Now()
-	if vm.continueTurn(world) {
-		vm.setStats(time.Since(vm.tickStart), "")
-		return nil
+	limit := vm.tickLimit()
+	vm.turnLimit = limit
+	// The wall clock is only a backstop for Go calls that stall without charging CPU.
+	wallMs := uint64(math.Ceil(2*limit)) + 10
+	if vm.turnWall > 0 {
+		wallMs = uint64(vm.turnWall / time.Millisecond)
 	}
-	vm.plan.reset()
-	vm.refreshGame(world)
-
-	if vm.loopFn == nil {
-		vm.setStats(time.Since(vm.tickStart), "")
-		return nil
-	}
-
-	gameVal := tblGet(vm.screepsMod, "Game")
-	memVal := tblGet(vm.screepsMod, "Memory")
-
-	def := vm.contextDef(vm.CPULimit)
-	ctx, err := vm.R.MainThread().CallContext(def, func() error {
+	def := vm.contextDef(cpuUnits(limit), wallMs)
+	snapshotted := false
+	th := vm.R.MainThread()
+	ctx, err := th.CallContext(def, func() error {
 		var cancel context.CancelFunc
 		vm.tickContext, cancel = context.WithTimeout(context.Background(), time.Duration(def.HardLimits.Millis)*time.Millisecond)
 		defer func() { cancel(); vm.tickContext = nil }()
-		_, callErr := rt.Call1(vm.R.MainThread(), rt.FunctionValue(vm.loopFn), gameVal, memVal)
+		th.RequireCPU(chargeTurn)
+		vm.mem.take(tblGet(vm.screepsMod, "Memory"))
+		snapshotted = true
+		th.RequireCPU(uint64(vm.mem.values) * chargeMemValue)
+		vm.refreshGame(world)
+		if vm.loopFn == nil {
+			return nil
+		}
+		_, callErr := rt.Call1(th, rt.FunctionValue(vm.loopFn), tblGet(vm.screepsMod, "Game"), tblGet(vm.screepsMod, "Memory"))
 		return callErr
 	})
 	elapsed := time.Since(vm.tickStart)
 
+	turn := CPUTurn{TickLimit: limit}
+	if ctx != nil {
+		turn.Used = unitsCPU(ctx.UsedResources().Cpu)
+	}
 	if err != nil {
 		var termErr rt.ContextTerminationError
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
-			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
+			turn.Interrupted = true
+			turn.Used = max(turn.Used, limit)
+			if snapshotted {
+				tblSet(vm.screepsMod, "Memory", vm.mem.restore())
+			}
+			err = fmt.Errorf("%w: %w", ErrCPULimit, err)
 		}
-		vm.plan.reset()
+	}
+	vm.settleBucket(turn.Used)
+	turn.Bucket = vm.Bucket
+	vm.statsMu.Lock()
+	vm.LastTurn = turn
+	if turn.Interrupted {
+		vm.Interrupts++
+	}
+	vm.statsMu.Unlock()
+
+	if err != nil {
 		vm.setStats(elapsed, err.Error())
 		vm.AppendLog(fmt.Sprintf("[%s] error: %v", vm.Username, err))
 		return err

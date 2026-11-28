@@ -7,7 +7,7 @@
 ---@field boost? string
 
 ---@class MoveToOpts
----@field reusePath? integer Reuse a route for this many ticks (0 by default, up to 50).
+---@field reusePath? integer Reuse a route for this many ticks (5 by default as in Screeps, 0 disables, up to 50).
 ---@field range? integer
 ---@field ignoreCreeps? boolean
 ---@field ignoreRoads? boolean

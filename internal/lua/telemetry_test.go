@@ -2,7 +2,6 @@ package lua
 
 import (
 	"testing"
-	"time"
 
 	"go-screeps/bots"
 	"go-screeps/internal/engine"
@@ -17,9 +16,6 @@ func TestBotSummariesAndEvents(t *testing.T) {
 	if err := runner.AddEmbeddedBot("StarterTest", "W1N1", bots.StarterFS, "starter"); err != nil {
 		t.Fatalf("AddEmbeddedBot: %v", err)
 	}
-	// Exercise planner/telemetry even under the race detector; deadlines have
-	// dedicated tests and the instrumented Lua interpreter runs much slower.
-	runner.Bots()[0].CPULimit = 250 * time.Millisecond
 	for range 30 {
 		runner.StepTick()
 	}

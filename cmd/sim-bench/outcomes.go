@@ -15,6 +15,9 @@ type outcomeProbe struct {
 	world   *engine.World
 	bots    []*lua.BotVM
 	turns   map[string][]time.Duration
+	cpu     map[string][]float64
+	cuts    map[string]int
+	bucket  map[string]float64 // lowest bucket seen
 	errors  map[string]int
 	actions map[string]map[string]int
 }
@@ -24,7 +27,7 @@ func startOutcomes(r *lua.LocalRunner, enabled bool) *outcomeProbe {
 		return nil
 	}
 	r.World().TrackOutput()
-	return &outcomeProbe{world: r.World(), bots: r.Bots(), turns: map[string][]time.Duration{}, errors: map[string]int{}, actions: map[string]map[string]int{}}
+	return &outcomeProbe{world: r.World(), bots: r.Bots(), turns: map[string][]time.Duration{}, cpu: map[string][]float64{}, cuts: map[string]int{}, bucket: map[string]float64{}, errors: map[string]int{}, actions: map[string]map[string]int{}}
 }
 
 func (p *outcomeProbe) observe(w *engine.World) {
@@ -34,6 +37,14 @@ func (p *outcomeProbe) observe(w *engine.World) {
 	for _, vm := range p.bots {
 		elapsed, err := vm.Stats()
 		p.turns[vm.Username] = append(p.turns[vm.Username], elapsed)
+		turn := vm.Turn()
+		p.cpu[vm.Username] = append(p.cpu[vm.Username], turn.Used)
+		if turn.Interrupted {
+			p.cuts[vm.Username]++
+		}
+		if b, ok := p.bucket[vm.Username]; !ok || turn.Bucket < b {
+			p.bucket[vm.Username] = turn.Bucket
+		}
 		if err != "" {
 			p.errors[vm.Username]++
 		}
@@ -70,5 +81,13 @@ func (p *outcomeProbe) report() {
 		fmt.Printf("bot=%q output=%+v\n", name, p.world.ColonyOutput(vm.UserID))
 		percentile := func(n int) time.Duration { return d[(len(d)*n+99)/100-1] }
 		fmt.Printf("bot=%q turns=%d errors=%d p50=%v p95=%v p99=%v applied_actions=%v\n", name, len(d), p.errors[name], percentile(50), percentile(95), percentile(99), p.actions[name])
+		c := p.cpu[name]
+		slices.Sort(c)
+		q := func(n int) float64 { return c[(len(c)*n+99)/100-1] }
+		var sum float64
+		for _, v := range c {
+			sum += v
+		}
+		fmt.Printf("bot=%q cpu mean=%.2f p50=%.2f p95=%.2f p99=%.2f max=%.2f interrupted=%d bucket min=%.0f end=%.0f\n", name, sum/float64(len(c)), q(50), q(95), q(99), c[len(c)-1], p.cuts[name], p.bucket[name], vm.Turn().Bucket)
 	}
 }

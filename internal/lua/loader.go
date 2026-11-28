@@ -92,15 +92,13 @@ func (vm *BotVM) loadMain() error {
 		return fmt.Errorf("load main.lua: %w", err)
 	}
 
-	timeout := max(vm.CPULimit, 2*time.Second)
-
 	clos, err := vm.R.CompileAndLoadLuaChunk("main.lua", data, rt.TableValue(vm.R.GlobalEnv()))
 	if err != nil {
 		return fmt.Errorf("compile main.lua: %w", err)
 	}
 
 	var retVal rt.Value
-	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(timeout), func() error {
+	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() error {
 		var callErr error
 		retVal, callErr = rt.Call1(vm.R.MainThread(), rt.FunctionValue(clos))
 		return callErr
@@ -129,8 +127,6 @@ func extractLoopFn(res rt.Value) rt.Callable {
 }
 
 func (vm *BotVM) clearUserModules() {
-	vm.plan.reset()
-	clear(vm.plan.pairs)
 	if vm.R == nil {
 		return
 	}

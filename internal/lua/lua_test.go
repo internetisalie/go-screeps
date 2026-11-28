@@ -2,6 +2,7 @@ package lua
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -297,7 +298,8 @@ end
 
 	vm := NewBotVM("Looper", uid)
 	defer vm.Close()
-	vm.CPULimit = 25 * time.Millisecond
+	vm.CPU.Limit = 25
+	vm.Bucket = 0
 	if err := vm.LoadFS(fsys, "bot"); err != nil {
 		t.Fatalf("LoadFS: %v", err)
 	}
@@ -308,8 +310,11 @@ end
 	if err == nil {
 		t.Fatalf("expected CPU timeout error, got nil")
 	}
-	if !strings.Contains(err.Error(), "context deadline exceeded") {
-		t.Fatalf("expected context deadline exceeded, got: %v", err)
+	if !errors.Is(err, ErrCPULimit) {
+		t.Fatalf("expected ErrCPULimit, got: %v", err)
+	}
+	if !vm.LastTurn.Interrupted || vm.LastTurn.Used != 25 || vm.Bucket != 0 {
+		t.Fatalf("expected an interrupted 25 CPU turn with an empty bucket, got %+v bucket %v", vm.LastTurn, vm.Bucket)
 	}
 	if elapsed > 500*time.Millisecond {
 		t.Fatalf("timeout took too long: %v", elapsed)
@@ -442,8 +447,6 @@ func TestStarterBotSoak600Ticks(t *testing.T) {
 		t.Fatalf("expected 1 bot, got %d", len(botList))
 	}
 	vm := botList[0]
-	// Allow headroom for Go -race instrumentation on pure-Go gopher-lua BFS ticks.
-	vm.CPULimit = 250 * time.Millisecond
 
 	maxCreeps := 0
 	harvested := false
@@ -562,8 +565,6 @@ func TestMigrateDBJSONW9N7(t *testing.T) {
 	if vm.UserID != ownerID {
 		t.Fatalf("expected attached bot UserID %q, got %q", ownerID, vm.UserID)
 	}
-	vm.CPULimit = 250 * time.Millisecond
-
 	for i := 1; i <= 50; i++ {
 		runner.StepTick()
 		if vm.LastError != "" {
@@ -617,7 +618,7 @@ func checkMigratedRoomObjects(t *testing.T, snap screeps.RoomSnapshot, ownerID s
 func TestSandboxHardeningAdversarial(t *testing.T) {
 	vm := NewBotVM("Adversary", "u_adv")
 	defer vm.Close()
-	vm.CPULimit = 25 * time.Millisecond
+	vm.loadLimit = 25 * time.Millisecond
 
 	// C3: collectgarbage and unsafe package fields must be nil.
 	if err := vm.DoString(`

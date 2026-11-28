@@ -1,5 +1,19 @@
 # Bot architecture: continue the current plan
 
+## CPU model: engine guardrail versus bot scheduling
+
+The engine enforces one hard budget per bot turn, with Screeps semantics (`internal/lua/cpu.go`). One CPU is one millisecond of *metered* work: Lua instructions counted by golua plus fixed charges for Go-side API work (object wrapping, `room.find`, `moveTo` and path-search node expansions, the Memory snapshot). Metering rather than timing makes interruption reproducible.
+
+- `Game.cpu.limit` is the per-tick allowance, 2 CPU by default (300 TPS leaves 3.33 ms per tick, less engine time outside the bots).
+- Unused allowance accrues in `Game.cpu.bucket`, up to 10,000. Overspend drains it.
+- `Game.cpu.tickLimit = min(500, limit + bucket)` is the hard budget. The whole turn counts against it, including Game preparation before `loop` is called.
+- A turn that reaches `tickLimit` is interrupted. Intents it already issued stand; its Memory changes are discarded in place (subtables keep their identity). Buckets are saved with Memory.
+- A wall-clock backstop of twice `tickLimit` plus 10 ms remains for Go calls that stall without charging CPU. Module loading and console commands run under a separate 2 s limit.
+
+Scheduling is the bot's job. The stock bots admit deferrable work while `Game.cpu.getUsed()` is below `Game.cpu.limit` (`bots/starter/process.lua`, `bots/shared/hive.lua`); urgent work and overdue work run regardless, and the bucket absorbs the overspend. `htn.plan(goal, facts, slice)` takes its slice in CPU from the caller (default 0.5); the engine only meters it and stops the search. The charge constants are calibrated against wall time with `cmd/sim-bench`.
+
+The VM's six-turn `screeps.continueOrders(n)` lease extension has been removed; every bot runs `loop` every tick.
+
 ## Planner scope: HTN retired from economy staffing and squad choice
 
 Neither embedded bot calls `require('htn')` any more. StarterBot's energy staffing (`bots/starter/energy_plan.lua`) and Raider's wave composition (`bots/raider/raid.lua`) were one-level choices between two or three fixed options with threshold preconditions; both are now plain rules with identical results. Stationary miners and haulers when capacity is at least 550 and a source container exists, otherwise harvesters plus a carrier when needed. The full squad when 420 or more energy is spendable, the two-member squad from 260. The retired `memory.energyPlan` and raid retry fields are cleared on first use. The Go planner (`internal/htn`), its Lua module and type stubs remain for operation-level planning — multi-step work with prerequisites and real alternatives such as expansion, room bootstrap or a siege — beneath a separate layer that chooses which operations to pursue. Spawn sizing and allocation stay as formulas; per-tick creep behavior stays in persistent orders.
@@ -12,7 +26,7 @@ In 3,000-tick headless runs, StarterBot delivered 109,181 energy on tick-429427,
 
 ## Implementation and acceptance (November 28)
 
-Both embedded bots use `bots/shared/hive.lua`. Lua retains economic assignments in creep memory and runs background layout jobs on a rotating room schedule. Layout drafts serialize their goals and cursor, connect one road destination per slice, and publish on completion. Initial layout geometry is still computed together. The local VM exposes an optional `screeps.continueOrders(n)` extension: established bots can request up to six subsequent ticks of revalidated work, tower actions and movement before a new full Lua decision. All engine ticks still execute. A change in hostile count in an owned room wakes Lua early. Leases are discarded at memory import and hot reload; the durable source of intent is Lua memory. Bots that do not opt in run their loop every tick.
+Both embedded bots use `bots/shared/hive.lua`. Lua retains economic assignments in creep memory and runs background layout jobs on a rotating room schedule. Layout drafts serialize their goals and cursor, connect one road destination per slice, and publish on completion. Initial layout geometry is still computed together. At the time the local VM exposed an optional `screeps.continueOrders(n)` extension (since removed): established bots could request up to six subsequent ticks of revalidated work, tower actions and movement before a new full Lua decision.
 
 Measured in 3,000-tick windows with StarterBot at W9N8, Hivemind (raider) at W9N7, autosave every 100 ticks. The baseline is the first-checkpoint implementation. Both builds used the existing local 20 ms guard experiment. Headless values below are single paired runs, not a throughput guarantee. Viewer values are actual runner timings on copies opened in World at Max (1280×800, Xvfb, software Vulkan with two raster threads).
 
@@ -43,7 +57,7 @@ Source: [Mirroar/hivemind, revision dcad7a7](https://github.com/Mirroar/hivemind
 3. **Repair only the failed part.** Record the expected next position and check actual movement next tick; an accepted move intent is not progress. Distinguish fatigue, temporary traffic, an incomplete path with usable steps, and no path. Keep a valid job across a short blockage. Bound search operations, memoize a failed route request with a retry tick, and increase the delay for identical failures. Movement or a relevant room change can release the retry early. After repeated failed retries, release the target for reassignment and temporarily suppress that creep–target pairing. Workers request action range; a miner needing an exact standing tile requests range zero. Keep the engine’s existing route cache disposable.
 4. **Spend the remaining budget on decisions.** Offer emergency defense and essential actions first; then unassigned workers, spawning/hauling decisions, and finally scouting, layouts and expansion. Key tasks by purpose and room (e.g. `roster:W9N8`); multiple creeps request the same task only once. Track next eligible tick, last run, cost estimate and deferred age. Rotate rooms/creeps within a priority and advance a cursor so the same colony is not always last. Recheck the deadline between slices; estimates guide admission but never make an unbounded search safe.
 
-**Budget accounting:** 300 TPS allows 3.33 ms wall time per simulation tick. The bots overlap; the slower bot determines when the world can advance. With about 0.8 ms measured outside bots, start with 2 ms **including Game refresh and Lua execution**, then measure the headroom. Our API currently reports a full CPU bucket, so copying upstream’s bucket thresholds would not regulate work here. Use elapsed turn time, bounded operation counts and measured overruns. Keep the VM hard limit as a separate runaway guard: a 2 ms kill switch reached 309 TPS by terminating turns. If refresh plus essential actions alone exceed budget, profile the Go/Lua binding cost before further throttling strategy.
+**Budget accounting:** 300 TPS allows 3.33 ms wall time per simulation tick. The bots overlap; the slower bot determines when the world can advance. With about 0.8 ms measured outside bots, start with 2 ms **including Game refresh and Lua execution**, then measure the headroom. (Superseded by the CPU model above: the bucket is now real and the hard budget is `tickLimit`.) If refresh plus essential actions alone exceed budget, profile the Go/Lua binding cost before further throttling strategy.
 
 ## Delivery and review gates
 

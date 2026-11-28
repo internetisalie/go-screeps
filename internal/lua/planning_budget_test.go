@@ -17,8 +17,7 @@ func TestPlanningCallbackInTick(t *testing.T) {
 		name   string
 		budget planningBudget
 	}{
-		{"cpu", planningBudget{maxCPU: 2000, maxTime: time.Second}},
-		{"time", planningBudget{maxCPU: 1 << 40, maxTime: 8 * time.Millisecond}},
+		{"cpu", planningBudget{maxCPU: 2000}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := engine.NewWorld()
@@ -28,7 +27,6 @@ func TestPlanningCallbackInTick(t *testing.T) {
 			}
 			vm := NewBotVM("Alice", w.EnsureUser("Alice"))
 			defer vm.Close()
-			vm.CPULimit = time.Second
 			var cause error
 			probe := vm.newGoFunc("probe", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 				s := vm.newPlanningScope(th, tc.budget)
@@ -74,7 +72,7 @@ func TestPlanningPreservesErrors(t *testing.T) {
 	vm.tickContext, cancel = context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	th := vm.R.MainThread()
-	budget := planningBudget{maxCPU: 500, maxTime: time.Second}
+	budget := planningBudget{maxCPU: 500}
 	outer, err := th.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: 1000, Memory: 10000, Millis: 1000}}, func() error {
 		s := vm.newPlanningScope(th, budget)
 		defer s.close()
@@ -99,7 +97,7 @@ func TestPlanningAccounting(t *testing.T) {
 	defer cancel()
 	th := vm.R.MainThread()
 	_, err := th.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: 1000, Millis: 1000}}, func() error {
-		budget := planningBudget{maxCPU: 1000, reserveCPU: 400, maxTime: time.Second}
+		budget := planningBudget{maxCPU: 1000, reserveCPU: 400}
 		for _, want := range []uint64{600, 300} {
 			s := vm.newPlanningScope(th, budget)
 			defer s.close()

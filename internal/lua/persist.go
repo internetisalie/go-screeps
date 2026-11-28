@@ -41,7 +41,9 @@ type SaveFile struct {
 	Snapshot *SnapshotInfo             `json:"snapshot,omitempty"`
 	World    engine.WorldState         `json:"world"`
 	Memories map[string]map[string]any `json:"memories"`
-	Viewer   *ViewerState              `json:"viewer,omitempty"`
+	// Buckets holds each bot's Game.cpu.bucket. A bot missing here starts full.
+	Buckets map[string]float64 `json:"cpuBuckets,omitempty"`
+	Viewer  *ViewerState       `json:"viewer,omitempty"`
 }
 
 // luaValueToGo converts a Lua value to a JSON-safe Go value.
@@ -249,8 +251,6 @@ func (vm *BotVM) ImportMemory(mem map[string]any) {
 	if vm == nil || vm.R == nil || vm.screepsMod == nil {
 		return
 	}
-	vm.plan.reset()
-	clear(vm.plan.pairs)
 	tbl, ok := tblGet(vm.screepsMod, "Memory").TryTable()
 	if !ok {
 		tbl = rt.NewTable()
@@ -313,9 +313,11 @@ func (r *LocalRunner) saveStateLocked(path string) error {
 
 func (r *LocalRunner) captureStateLocked() SaveFile {
 	memories := make(map[string]map[string]any, len(r.bots))
+	buckets := make(map[string]float64, len(r.bots))
 	for _, vm := range r.bots {
 		if vm != nil && vm.R != nil {
 			memories[vm.Username] = vm.ExportMemory()
+			buckets[vm.Username] = vm.Bucket
 		}
 	}
 
@@ -330,6 +332,7 @@ func (r *LocalRunner) captureStateLocked() SaveFile {
 	return SaveFile{
 		World:    r.world.ExportState(),
 		Memories: memories,
+		Buckets:  buckets,
 		Viewer:   vs,
 	}
 }
@@ -391,6 +394,23 @@ func LoadSaveFile(path string) (*SaveFile, error) {
 		return nil, fmt.Errorf("unexpected trailing data in %q", path)
 	}
 	return &sf, nil
+}
+
+// ApplySavedBots restores each registered bot's Memory and CPU bucket from sf.
+func (r *LocalRunner) ApplySavedBots(sf *SaveFile) {
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
+	for _, vm := range r.bots {
+		if vm == nil {
+			continue
+		}
+		if mem, ok := sf.Memories[vm.Username]; ok {
+			vm.ImportMemory(mem)
+		}
+		if b, ok := sf.Buckets[vm.Username]; ok {
+			vm.Bucket = b
+		}
+	}
 }
 
 // ApplyBotMemory imports mem into the registered BotVM matching username.

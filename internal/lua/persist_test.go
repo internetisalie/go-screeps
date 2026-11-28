@@ -83,6 +83,7 @@ return {
 	// Capture expected state before saving.
 	expectedWorldState := origWorld.ExportState()
 	expectedMem := origRunner.Bots()[0].ExportMemory()
+	origRunner.Bots()[0].Bucket = 1234.5
 
 	// Save into a nested directory to also test parent dir creation and atomic rename.
 	savePath := filepath.Join(t.TempDir(), "nested", "state", "world_state.json")
@@ -111,9 +112,7 @@ return {
 	}
 	defer restoredRunner.Close()
 
-	for username, mem := range sf.Memories {
-		restoredRunner.ApplyBotMemory(username, mem)
-	}
+	restoredRunner.ApplySavedBots(sf)
 
 	// Verify WorldState matches identically (GameTime, Users, UserByName, NextID, Rooms, Entities).
 	gotWorldState := restoredWorld.ExportState()
@@ -126,6 +125,9 @@ return {
 
 	// Verify Lua Memory survived identically.
 	restoredVM := restoredRunner.Bots()[0]
+	if restoredVM.Bucket != 1234.5 {
+		t.Fatalf("restored CPU bucket = %v, want 1234.5", restoredVM.Bucket)
+	}
 	gotMem := restoredVM.ExportMemory()
 	if !reflect.DeepEqual(expectedMem, gotMem) {
 		t.Fatalf("restored Memory mismatch:\nwant: %#v\ngot:  %#v", expectedMem, gotMem)

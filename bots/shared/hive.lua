@@ -64,7 +64,7 @@ function H.maintain(memory,game,rooms,work,period)
     for n=1,#rooms do
         local i=(k.cursor+n-1)%#rooms+1;local c=rooms[i];local name=c.room.name
         local due=k.due[name] or game.time;k.due[name]=due
-        if game.time>=due and (not game.cpu or not game.cpu.getUsed or game.cpu.getUsed()<2 or game.time>=due+period or not c.memory.plan and not c.memory.raiderPlan) then
+        if game.time>=due and (not game.cpu or not game.cpu.getUsed or game.cpu.getUsed()<(game.cpu.limit or 2) or game.time>=due+period or not c.memory.plan and not c.memory.raiderPlan) then
             local done=work(c);k.cursor=i;k.due[name]=game.time+(done==false and 1 or period);return
         end
     end

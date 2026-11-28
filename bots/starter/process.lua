@@ -9,8 +9,9 @@ local function due(memory, id, interval, urgent, game)
     if not job then job = {firstDue=now}; jobs[id] = job end
     local dueAt = job.due or job.firstDue
     if not urgent and now < dueAt then return false end
-    if not urgent and now < dueAt + interval and game.cpu and game.cpu.getUsed
-        and game.cpu.getUsed() + (job.cost or 0) >= 2 then return false end
+    local cpu = game.cpu
+    if not urgent and now < dueAt + interval and cpu and cpu.getUsed
+        and cpu.getUsed() + (job.cost or 0) >= (cpu.limit or 2) then return false end
     return job
 end
 

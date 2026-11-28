@@ -70,6 +70,9 @@ func (r *LocalRunner) restoreBot(src botSource, sf *SaveFile) error {
 	if mem, ok := sf.Memories[src.user]; ok {
 		vm.ImportMemory(mem)
 	}
+	if b, ok := sf.Buckets[src.user]; ok {
+		vm.Bucket = b
+	}
 	r.bots = append(r.bots, vm)
 	return nil
 }

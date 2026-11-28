@@ -5,7 +5,6 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"time"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
@@ -179,7 +178,6 @@ func optInt(c *rt.GoCont, n int) int {
 func (vm *BotVM) initAPI() {
 	vm.initMetatables()
 	vm.screepsMod = vm.buildScreepsModule()
-	tblSet(vm.screepsMod, "continueOrders", rt.FunctionValue(vm.newGoFunc("continueOrders", vm.requestContinuations, 1, false)))
 	if pkg, ok := vm.R.GlobalEnv().Get(rt.StringValue("package")).TryTable(); ok {
 		if loaded, ok := pkg.Get(rt.StringValue("loaded")).TryTable(); ok {
 			loaded.Set(rt.StringValue("screeps"), rt.TableValue(vm.screepsMod))
@@ -561,16 +559,11 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	}, 1, false)))
 
 	cpuTbl := rt.NewTable()
-	limitMs := float64(vm.CPULimit) / float64(time.Millisecond)
-	if limitMs <= 0 {
-		limitMs = float64(defaultCPULimit) / float64(time.Millisecond)
-	}
-	tblSet(cpuTbl, "limit", rt.FloatValue(limitMs))
-	tblSet(cpuTbl, "tickLimit", rt.FloatValue(limitMs))
-	tblSet(cpuTbl, "bucket", rt.IntValue(10000))
+	tblSet(cpuTbl, "limit", rt.FloatValue(vm.CPU.normalized().Limit))
+	tblSet(cpuTbl, "tickLimit", rt.FloatValue(vm.turnLimit))
+	tblSet(cpuTbl, "bucket", rt.IntValue(int64(math.Floor(vm.Bucket))))
 	tblSet(cpuTbl, "getUsed", rt.FunctionValue(vm.newGoFunc("Game.cpu.getUsed", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-		usedMs := float64(time.Since(vm.tickStart)) / float64(time.Millisecond)
-		return c.PushingNext1(t.Runtime, rt.FloatValue(usedMs)), nil
+		return c.PushingNext1(t.Runtime, rt.FloatValue(vm.usedCPU())), nil
 	}, 0, false)))
 	tblSet(game, "cpu", rt.TableValue(cpuTbl))
 
@@ -1317,7 +1310,7 @@ func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVa
 	if vm.world == nil || !vm.visibleRooms[roomName] {
 		return rt.NewTable(), nil
 	}
-	t.RequireCPU(50)
+	t.RequireCPU(chargeFindCall)
 
 	// Exit finds return RoomPosition tables.
 	if isExitQuery(findConst) {
@@ -1326,7 +1319,7 @@ func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVa
 
 	ids := vm.matchingRoomIDs(roomName, findConst)
 
-	t.RequireCPU(uint64(len(ids)) * 2)
+	t.RequireCPU(uint64(len(ids)) * chargeFindID)
 
 	var filterFn rt.Value
 	if optsTbl, ok := optsVal.TryTable(); ok {
@@ -1427,34 +1420,65 @@ func (vm *BotVM) roomFindExitTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if !ok1 || !ok2 {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
-	dx, dy := tx-fx, ty-fy
-	exitConst := adjacentExitDirection(dx, dy)
-	if exitConst == engine.ErrNoPath {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(exitConst))), nil
+	if fromName == target {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
+	// As in Screeps, the target need not be adjacent: route through rooms
+	// and return the exit toward the first one.
 	vm.world.RLock()
-	r := vm.world.Rooms[fromName]
-	hasExit := r != nil && r.RoomHasExitEdge(exitConst) && vm.world.Rooms[target] != nil
+	exitConst, expanded := firstExitToward(vm.world, fromName, fx, fy, tx, ty)
 	vm.world.RUnlock()
-	if !hasExit {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
-	}
+	t.RequireCPU(uint64(expanded) * chargeRouteRoom)
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(exitConst))), nil
 }
 
-func adjacentExitDirection(dx, dy int) int {
-	switch {
-	case dx == 0 && dy == -1:
-		return engine.FindExitTop
-	case dx == 1 && dy == 0:
-		return engine.FindExitRight
-	case dx == 0 && dy == 1:
-		return engine.FindExitBottom
-	case dx == -1 && dy == 0:
-		return engine.FindExitLeft
-	default:
-		return engine.ErrNoPath
+// maxRouteRooms bounds a findExitTo route search.
+const maxRouteRooms = 1000
+
+var exitSteps = [...]struct{ exit, dx, dy int }{
+	{engine.FindExitTop, 0, -1},
+	{engine.FindExitRight, 1, 0},
+	{engine.FindExitBottom, 0, 1},
+	{engine.FindExitLeft, -1, 0},
+}
+
+// firstExitToward finds a shortest room route by breadth-first search over
+// room exits and returns the exit constant of its first step (ErrNoPath when
+// unreachable) and the number of rooms expanded. The caller holds the world
+// read lock.
+func firstExitToward(w *engine.World, from string, fx, fy, tx, ty int) (int, int) {
+	if w.Rooms[engine.FormatRoomCoords(tx, ty)] == nil {
+		return engine.ErrNoPath, 0
 	}
+	type node struct{ x, y, first int }
+	seen := map[[2]int]bool{{fx, fy}: true}
+	queue := []node{{fx, fy, 0}}
+	expanded := 0
+	for len(queue) > 0 && expanded < maxRouteRooms {
+		n := queue[0]
+		queue = queue[1:]
+		expanded++
+		r := w.Rooms[engine.FormatRoomCoords(n.x, n.y)]
+		if r == nil {
+			continue
+		}
+		for _, st := range exitSteps {
+			nx, ny := n.x+st.dx, n.y+st.dy
+			if seen[[2]int{nx, ny}] || !r.RoomHasExitEdge(st.exit) || w.Rooms[engine.FormatRoomCoords(nx, ny)] == nil {
+				continue
+			}
+			first := n.first
+			if first == 0 {
+				first = st.exit
+			}
+			if nx == tx && ny == ty {
+				return first, expanded
+			}
+			seen[[2]int{nx, ny}] = true
+			queue = append(queue, node{nx, ny, first})
+		}
+	}
+	return engine.ErrNoPath, expanded
 }
 
 func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
@@ -1600,9 +1624,8 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		MoverUser: vm.UserID,
 	}
 	hasRange, customRange, reuse := parseMoveOptions(optsVal, &pathOpts)
-	reuse = vm.plan.routeBudget(&pathOpts, reuse)
 
-	t.RequireCPU(500)
+	t.RequireCPU(chargeMoveCall)
 	vm.world.RLock()
 	var actor *engine.Entity
 	room := vm.world.Rooms[vm.entityRoom[id]]
@@ -1619,12 +1642,9 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
 	}
 
-	dir, inRange := vm.chooseMoveDirection(hasRange, customRange, room, tx, ty, actor, pathOpts, reuse)
-	if vm.plan.horizon > 0 && dir != 0 {
-		target, _ := extractTargetID(argAt(c, 1))
-		vm.plan.addMove(plannedMove{id: id, room: room.Name, target: target, x: tx, y: ty, hasRange: hasRange, rng: customRange, opts: pathOpts, reuse: reuse})
-	}
+	dir, inRange, ops := vm.chooseMoveDirection(hasRange, customRange, room, tx, ty, actor, pathOpts, reuse)
 	vm.world.RUnlock()
+	t.RequireCPU(uint64(ops) * chargePathOp)
 	if inRange {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
 	}
@@ -1640,7 +1660,12 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
+// defaultReusePath matches Screeps: moveTo reuses a found path for 5 ticks
+// unless opts.reusePath says otherwise (0 disables reuse).
+const defaultReusePath = 5
+
 func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts) (hasRange bool, customRange, reuse int) {
+	reuse = defaultReusePath
 	if optsTbl, ok := optsVal.TryTable(); ok {
 		if v := tblGet(optsTbl, "ignoreCreeps"); !v.IsNil() {
 			pathOpts.IgnoreCreeps = rt.Truth(v)
@@ -1678,7 +1703,7 @@ type MoveSample struct {
 	Steps                         int
 }
 
-func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, ty int, actor *engine.Entity, pathOpts engine.PathOpts, reuse int) (dir int, inRange bool) {
+func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, ty int, actor *engine.Entity, pathOpts engine.PathOpts, reuse int) (dir int, inRange bool, ops int) {
 	rng := 0
 	if hasRange {
 		rng = customRange
@@ -1686,14 +1711,14 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 		rng = 1
 	}
 	if engine.ChebyshevDist(actor.X, actor.Y, tx, ty) <= rng {
-		return 0, true
+		return 0, true, 0
 	}
 
 	goal := engine.Goal{X: tx, Y: ty, Range: rng}
 	key := routeKey{room.Name, goal, pathOpts}
 	if reuse > 0 {
 		if dir := vm.nextRouteStep(actor, room, key, reuse); dir != 0 {
-			return dir, false
+			return dir, false, 0
 		}
 	}
 	var res engine.PathResult
@@ -1704,12 +1729,14 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 		fallback = true
 	} else {
 		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, pathOpts)
+		ops = res.Ops
 		fallback = len(res.Path) == 0 && !pathOpts.IgnoreCreeps
 	}
 	if fallback {
 		fallbackOpts := pathOpts
 		fallbackOpts.IgnoreCreeps = true
 		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, fallbackOpts)
+		ops += res.Ops
 	}
 	if vm.MoveTrace != nil {
 		vm.MoveTrace(MoveSample{Name: actor.Name, Room: room.Name, X: actor.X, Y: actor.Y, TargetX: tx, TargetY: ty, Range: rng, Fallback: fallback, Incomplete: res.Incomplete, Steps: len(res.Path)})
@@ -1720,7 +1747,7 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 			vm.rememberRoute(actor.ID, key, reuse, res.Path)
 		}
 	}
-	return dir, false
+	return dir, false, ops
 }
 
 func queueCreepTarget[R engine.CreepAction](w *engine.World, user string, r R) int {
@@ -1746,9 +1773,6 @@ func targetAction[R ~struct{ ActorID, TargetID string }](vm *BotVM, queue func(*
 			TargetID: targetID,
 		}
 		code := queue(vm.world, vm.UserID, request)
-		if vm.plan.horizon > 0 && (code == engine.OK || code == engine.ErrNotInRange) {
-			vm.plan.addTarget(any(request))
-		}
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 }
@@ -1764,7 +1788,7 @@ func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
-	code := vm.queueContinuable(engine.TransferRequest{
+	code := vm.world.QueueCreepAction(vm.UserID, engine.TransferRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -1784,7 +1808,7 @@ func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
-	code := vm.queueContinuable(engine.WithdrawRequest{
+	code := vm.world.QueueCreepAction(vm.UserID, engine.WithdrawRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -1800,7 +1824,7 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 1, engine.ResourceEnergy)
 	amount := optInt(c, 2)
-	code := vm.queueContinuable(engine.DropRequest{
+	code := vm.world.QueueCreepAction(vm.UserID, engine.DropRequest{
 		ActorID:      actorID,
 		ResourceType: resType,
 		Amount:       amount,
@@ -1813,7 +1837,7 @@ func (vm *BotVM) creepRangedMassAttack(t *rt.Thread, c *rt.GoCont) (rt.Cont, err
 	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	code := vm.queueContinuable(engine.RangedMassAttackRequest{ActorID: actorID})
+	code := vm.world.QueueCreepAction(vm.UserID, engine.RangedMassAttackRequest{ActorID: actorID})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
@@ -2041,12 +2065,12 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		}
 	}
 
-	t.RequireCPU(500)
+	t.RequireCPU(chargeMoveCall)
 	vm.world.RLock()
 	room := vm.world.Rooms[normRoom]
 	pathRes := engine.SearchPath(room, ox, oy, goals, opts)
 	vm.world.RUnlock()
-	t.RequireCPU(uint64(pathRes.Ops) * 2)
+	t.RequireCPU(uint64(pathRes.Ops) * chargePathOp)
 
 	pathTbl := rt.NewTable()
 	for i, step := range pathRes.Path {

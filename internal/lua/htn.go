@@ -3,7 +3,6 @@ package lua
 import (
 	"context"
 	"errors"
-	"time"
 
 	"go-screeps/internal/htn"
 
@@ -73,7 +72,7 @@ func (vm *BotVM) htnModule() *rt.Table {
 		fn   rt.GoFunctionFunc
 		args int
 		etc  bool
-	}{{"primitive", primitive, 4, false}, {"compound", compoundTaskConstructor, 1, true}, {"plan", vm.luaPlan, 2, false}} {
+	}{{"primitive", primitive, 4, false}, {"compound", compoundTaskConstructor, 1, true}, {"plan", vm.luaPlan, 3, false}} {
 		mod.Set(rt.StringValue(f.name), rt.FunctionValue(vm.newGoFunc(f.name, f.fn, f.args, f.etc)))
 	}
 	vm.htnMod = mod
@@ -113,6 +112,11 @@ func compoundTaskConstructor(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, t.NewUserDataValue(task, nil)), nil
 }
 
+const (
+	defaultPlanSlice = 0.5    // CPU
+	planReserve      = 20_000 // golua units left to the caller after planning
+)
+
 func (vm *BotVM) luaPlan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if vm.tickContext == nil {
 		return nil, errors.New("htn.plan requires an active tick")
@@ -121,7 +125,16 @@ func (vm *BotVM) luaPlan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	budget := planningBudget{maxCPU: 50000, reserveCPU: 20000, maxTime: 8 * time.Millisecond, reserveTime: 2 * time.Millisecond}
+	// The third argument is the planning slice in CPU; the bot decides it.
+	slice := defaultPlanSlice
+	if c.NArgs() > 2 && !c.Arg(2).IsNil() {
+		v, ok := rt.ToFloat(c.Arg(2))
+		if !ok || v <= 0 {
+			return nil, errors.New("htn.plan: slice must be a positive CPU amount")
+		}
+		slice = v
+	}
+	budget := planningBudget{maxCPU: cpuUnits(slice), reserveCPU: planReserve}
 	scope := vm.newPlanningScope(t, budget)
 	defer scope.close()
 	var stats htn.Stats

@@ -171,9 +171,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	}
 
 	if loadedSave != nil {
-		for uname, mem := range loadedSave.Memories {
-			runner.ApplyBotMemory(uname, mem)
-		}
+		runner.ApplySavedBots(loadedSave)
 	}
 	if statePath != "" {
 		runner.SetStatePath(statePath, 100)

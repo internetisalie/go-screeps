@@ -11,9 +11,10 @@ import (
 
 var ErrPlanningBudget = errors.New("planning slice exhausted")
 
+// planningBudget is a slice of the turn's metered CPU, in golua units. The
+// bot chooses the slice; the engine only meters it and cancels at the end.
 type planningBudget struct {
-	maxCPU, reserveCPU   uint64
-	maxTime, reserveTime time.Duration
+	maxCPU, reserveCPU uint64
 }
 
 // A one-shot scope, created immediately before use on the VM thread. Inspect
@@ -36,12 +37,12 @@ func (vm *BotVM) newPlanningScope(t *rt.Thread, b planningBudget) *planningScope
 	// Keep the child limits strictly inside the parent limits. In particular,
 	// zero is golua's spelling for unlimited, not an empty slice.
 	b.reserveCPU = max(b.reserveCPU, 1)
-	b.reserveTime = max(b.reserveTime, time.Millisecond)
 	var cpu uint64
 	if remaining > b.reserveCPU {
 		cpu = min(b.maxCPU, remaining-b.reserveCPU)
 	}
-	wall := min(b.maxTime, tickEnd.Sub(now)-b.reserveTime)
+	// Wall time only backstops the slice, as it does the turn.
+	wall := tickEnd.Sub(now)
 	deadline, stop := context.WithDeadlineCause(vm.tickContext, now.Add(max(wall, 0)), ErrPlanningBudget)
 	ctx, cancel := context.WithCancelCause(deadline)
 	s := &planningScope{ctx: ctx, cancel: cancel, stopTimer: stop, cpu: cpu}

@@ -91,6 +91,7 @@ func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
 	if vm.world == nil {
 		return nil
 	}
+	vm.charge(chargeRoomWrap)
 
 	vm.world.RLock()
 	room := vm.world.Rooms[roomName]
@@ -156,6 +157,7 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 	if !visible {
 		return nil
 	}
+	vm.charge(chargeEntityWrap)
 
 	vm.world.RLock()
 	e := vm.world.Rooms[roomName].Entities[id]

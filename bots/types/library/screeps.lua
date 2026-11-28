@@ -14,13 +14,14 @@
 ---@class Owner
 ---@field username string
 
+---Screeps CPU model. One CPU is one metered millisecond.
 ---@class GameCPU
----@field limit number
----@field tickLimit number
----@field bucket number
+---@field limit number Per-tick allowance; unused allowance accrues in the bucket.
+---@field tickLimit number Hard budget this tick: min(500, limit + bucket). The turn is interrupted here and its Memory changes are discarded.
+---@field bucket number Accrued allowance, at most 10,000.
 local GameCPU = {}
 
----Returns CPU time used during the current tick in milliseconds.
+---Returns CPU used so far this tick, including Game preparation.
 ---@return number
 function GameCPU.getUsed() end
 

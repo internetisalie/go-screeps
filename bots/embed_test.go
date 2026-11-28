@@ -4,7 +4,6 @@ import (
 	"io"
 	"io/fs"
 	"testing"
-	"time"
 
 	"go-screeps/bots/shared"
 	"go-screeps/internal/engine"
@@ -445,7 +444,6 @@ func TestRaiderRuns200TicksCleanly(t *testing.T) {
 		t.Fatalf("expected 1 attached bot, got %d", len(botList))
 	}
 	vm := botList[0]
-	vm.CPULimit = 250 * time.Millisecond
 
 	w.RLock()
 	startTime := w.GameTime

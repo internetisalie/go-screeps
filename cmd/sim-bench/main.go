@@ -35,7 +35,7 @@ func main() {
 	flag.Parse()
 
 	world := engine.NewWorld()
-	memories := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
+	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
 	if *autosave > 0 {
@@ -61,8 +61,8 @@ func main() {
 	}
 
 	startTick := world.GameTime
-	for user, mem := range memories {
-		runner.ApplyBotMemory(user, mem)
+	if saved != nil {
+		runner.ApplySavedBots(saved)
 	}
 	seedRaiderPolicy(runner, rivalOwner, legacy, knownTarget, homeRoom)
 	if *profile != "" {
@@ -112,7 +112,7 @@ func configureAutosave(r *lua.LocalRunner, every int) func() {
 	}
 }
 
-func loadMatch(world *engine.World, state, db, home, rival string, seed int64) map[string]map[string]any {
+func loadMatch(world *engine.World, state, db, home, rival string, seed int64) *lua.SaveFile {
 	switch {
 	case state != "":
 		if db != "" {
@@ -125,7 +125,7 @@ func loadMatch(world *engine.World, state, db, home, rival string, seed int64) m
 		if err := world.ImportState(sf.World); err != nil {
 			log.Fatal(err)
 		}
-		return sf.Memories
+		return sf
 	case strings.TrimSpace(db) != "":
 		if err := world.ImportFullDBJSON(db); err != nil {
 			log.Fatal(err)
