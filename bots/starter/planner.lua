@@ -1136,21 +1136,30 @@ function RoomPlanner:plan(rcl)
 end
 
 
+-- Room wrappers last one tick. A queued site is not visible to the next pioneer yet.
+local spawnChecked <const> = {}
+
 ---Place an initial Spawn construction site in a newly claimed room that has no Spawn yet.
 ---@param room Room
 function RoomPlanner.placeInitialSpawn(room)
-    if not room or not room.controller or not room.controller.my then
+    if not room or not room.controller or not room.controller.my or room[spawnChecked] then
         return
     end
+    room[spawnChecked] = true
     local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
     if #spawns > 0 then
         return
     end
-    local sites = scanRoom(room, screeps.FIND.MY_CONSTRUCTION_SITES) ---@type ConstructionSite[]
+    local sites = scanRoom(room, screeps.FIND.CONSTRUCTION_SITES) ---@type ConstructionSite[]
+    local blocked = {}
+    local function block(pos)
+        blocked[RoomPlanner.tileKey(pos.x, pos.y)] = true
+    end
     for _, s in ipairs(sites) do
-        if s.structureType == screeps.STRUCTURE.SPAWN then
+        if s.my and s.structureType == screeps.STRUCTURE.SPAWN then
             return
         end
+        block(s.pos)
     end
     local terrain = room:getTerrain()
     if not terrain then
@@ -1158,11 +1167,17 @@ function RoomPlanner.placeInitialSpawn(room)
     end
     local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
     local ctrlPos = room.controller.pos
+    block(ctrlPos)
+    for _, src in ipairs(sources) do block(src.pos) end
+    for _, mineral in ipairs(scanRoom(room, screeps.FIND.MINERALS)) do block(mineral.pos) end
+    for _, structure in ipairs(scanRoom(room, screeps.FIND.STRUCTURES)) do
+        if structure.structureType ~= screeps.STRUCTURE.RAMPART then block(structure.pos) end
+    end
     local bestX, bestY = nil, nil
     local bestScore = math.maxinteger
     for x = 8, 41 do
         for y = 8, 41 do
-            if terrain:get(x, y) == 0 then
+            if not blocked[RoomPlanner.tileKey(x, y)] and terrain:get(x, y) == 0 then
                 -- Ensure a 3x3 open neighborhood around the spawn.
                 local openNeighbors = 0
                 for dx = -1, 1 do
