@@ -1,5 +1,9 @@
 # Bot architecture: continue the current plan
 
+## Planner scope: HTN retired from economy staffing and squad choice
+
+Neither embedded bot calls `require('htn')` any more. StarterBot's energy staffing (`bots/starter/energy_plan.lua`) and Raider's wave composition (`bots/raider/raid.lua`) were one-level choices between two or three fixed options with threshold preconditions; both are now plain rules with identical results. Stationary miners and haulers when capacity is at least 550 and a source container exists, otherwise harvesters plus a carrier when needed. The full squad when 420 or more energy is spendable, the two-member squad from 260. The retired `memory.energyPlan` and raid retry fields are cleared on first use. The Go planner (`internal/htn`), its Lua module and type stubs remain for operation-level planning — multi-step work with prerequisites and real alternatives such as expansion, room bootstrap or a siege — beneath a separate layer that chooses which operations to pursue. Spawn sizing and allocation stay as formulas; per-tick creep behavior stays in persistent orders.
+
 ## Alignment correction: run role state transitions each tick
 
 The stock bots no longer request the VM's optional six-turn continuation. They run their Lua loop each tick, retaining the economic assignment and admitting background planning separately. Haulers evaluate their current load before resuming a pickup or delivery. The lease measurements below are historical.

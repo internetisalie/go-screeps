@@ -524,7 +524,8 @@ function Colony:computeTargetRoster(energyCap)
 
     local sourceCount = math.max(1, #sources)
     local srcContainers = self:countSourceContainers(sources)
-    local supply = energyPlan(self.memory,sourceCount,srcContainers,energyCap,rcl>=2 or #dropped>0,screeps.Game.time)
+    local supply = energyPlan(sourceCount, srcContainers, energyCap, rcl >= 2 or #dropped > 0)
+    self.memory.energyPlan = nil -- retired cached plan from older saves
 
     local hasDamaged = false
     for _, s in ipairs(structures) do

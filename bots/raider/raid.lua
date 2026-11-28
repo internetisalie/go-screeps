@@ -1,25 +1,18 @@
--- Compare wave commitments over two full spawn-energy refills. Refills are
--- forecasts, not money in the bank: colony.lua checks live cash at each spawn.
-local htn <const> = require("htn")
+-- Choose a wave composition that two full spawn-energy refills can pay for.
+-- Refills are forecasts, not money in the bank: colony.lua checks live cash
+-- at each spawn. Each member must also fit within one refill.
 local screeps <const> = require("screeps")
-local RETRY_TICKS <const> = 10
 local REPLACEMENT_LEAD_TICKS <const> = 80
 
----@param role string
----@param cost integer
----@return HTNTask
-local function member(role, cost)
-    return htn.primitive(role, { funds = cost, perSpawn = cost }, { funds = -cost }, { budget = cost })
-end
-
-local wave <const> = htn.compound("assemble",
-    { member("brawler", 280), member("skirmisher", 260), member("medic", 300) },
-    { member("brawler", 260), member("skirmisher", 250) })
+-- Preferred squad first; each entry lists members in spawn order with body budgets.
+local SQUADS <const> = {
+    { { "brawler", 280 }, { "skirmisher", 260 }, { "medic", 300 } },
+    { { "brawler", 260 }, { "skirmisher", 250 } },
+}
 
 ---@class RaiderOperation
 ---@field target string
 ---@field available integer
----@field steps HTNStep[]
 ---@field size integer
 ---@field brawler integer
 ---@field skirmisher integer
@@ -27,6 +20,20 @@ local wave <const> = htn.compound("assemble",
 ---@field budgets table<string, integer>
 
 local Raid = {}
+
+---@param squad table
+---@param available integer
+---@return boolean
+local function affordable(squad, available)
+    local total = 0
+    for _, member in ipairs(squad) do
+        if member[2] > available then
+            return false
+        end
+        total = total + member[2]
+    end
+    return total <= 2 * available
+end
 
 ---Reuse a compatible operation or commit a complete replacement.
 ---@param memory table<string, any> Room memory shared with the spawn executor.
@@ -40,25 +47,23 @@ function Raid.choose(memory, target, cap, reserve)
     if op and op.target == target and op.available == available then
         return op
     end
-    local tick = screeps.Game.time
-    if memory.retryRaidTarget == target and memory.retryAvailable == available and tick < memory.retryRaidAt then
-        return nil
+    -- Retired retry throttle from the planner-based version.
+    memory.retryRaidTarget, memory.retryAvailable, memory.retryRaidAt = nil, nil, nil
+    for _, squad in ipairs(SQUADS) do
+        if affordable(squad, available) then
+            op = {
+                target = target, available = available, size = #squad,
+                brawler = 0, skirmisher = 0, medic = 0, budgets = {},
+            }
+            for _, member in ipairs(squad) do
+                op[member[1]] = op[member[1]] + 1
+                op.budgets[member[1]] = member[2]
+            end
+            memory.raidOperation = op
+            return op
+        end
     end
-    local steps = htn.plan(wave, { funds = 2 * available, perSpawn = available })
-    if not steps then
-        memory.retryRaidTarget, memory.retryAvailable, memory.retryRaidAt = target, available, tick + RETRY_TICKS
-        return nil -- never execute a stale incompatible plan
-    end
-    op = {
-        target = target, available = available, steps = steps, size = #steps,
-        brawler = 0, skirmisher = 0, medic = 0, budgets = {},
-    }
-    for _, step in ipairs(steps) do
-        op[step.name] = op[step.name] + 1
-        op.budgets[step.name] = step.args.budget
-    end
-    memory.raidOperation = op
-    return op
+    return nil -- never execute a stale incompatible plan
 end
 
 ---@param room Room

@@ -14,7 +14,9 @@ local steps = htn.plan(goal, {energy=500}) -- spawn(budget=250), reserve
 
 Only complete sequences of `{name, args}` records are exported. `nil` means there is nothing new to commit. Exhausting the slice cancels the child context; Lua does not need to decode a budget error. A structural limit or malformed definition raises an error. `internal/lua/htn.go` sets the per-call ceilings (50,000 CPU units, 8 ms) and execution reserves (20,000 units, 2 ms). Each call uses what remains of the tick, not a fresh tick budget.
 
-## Raider pilot
+## Raider pilot (retired)
+
+The raider no longer uses the planner: its two-squad choice is a fixed affordability rule in `bots/raider/raid.lua` with the same results. The comparison below is historical.
 
 `bots/raider/raid.lua` compares a supported three-creep squad with a cheaper two-creep squad across two forecast spawn-energy refills. It records a complete composition in room memory. Colony spawning checks current energy and prioritizes a replacement when a harvester is near expiry; combat launches when the required members are observed. A changed target or spendable capacity invalidates the cached choice.
 
