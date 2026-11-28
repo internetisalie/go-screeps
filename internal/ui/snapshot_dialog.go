@@ -146,7 +146,7 @@ func (d *snapshotDialogState) actions() []core.Widget {
 	if d.naming {
 		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.naming = false; d.message = "" }) }}, control.Button{Label: "Save snapshot", Style: control.ButtonPrimary, OnPress: d.saveAs}}
 	}
-	return []core.Widget{basic.Expanded{Child: control.Button{Label: "Load Selected", Style: control.ButtonPrimary, OnPress: load}}, d.deleteButton(del)}
+	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.deleteButton(del)}
 }
 
 func (d *snapshotDialogState) ask(action string) {

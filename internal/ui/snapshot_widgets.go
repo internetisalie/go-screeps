@@ -35,12 +35,12 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 	}
 	save := interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { d.save(lua.QuickSlot, "Quicksave") }}
 	load := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: quickload}
-	row := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: shortcutButton(th, save, saveGlyph, true)}, basic.Expanded{Child: shortcutButton(th, load, loadGlyph, false)}, control.Button{Label: "Save As…", OnPress: func() { d.SetState(func() { d.naming = true; d.confirm = ""; d.message = "" }); d.name.Focus() }}}}
+	row := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, saveGlyph, true)}, basic.Expanded{Child: snapshotButton(th, load, loadGlyph, false)}, control.Button{Label: "Save As…", OnPress: func() { d.SetState(func() { d.naming = true; d.confirm = ""; d.message = "" }); d.name.Focus() }}}}
 	return interact.Actions{Actions: []interact.Action{save, load}, Child: row}
 }
 
 // The keycap is part of the button's single click and focus target.
-func shortcutButton(th *theme.Theme, action interact.Action, icon *paint.Path, primary bool) core.Widget {
+func snapshotButton(th *theme.Theme, action interact.Action, icon *paint.Path, primary bool) core.Widget {
 	sty := styleOf(th)
 	key := action.Shortcut.String()
 	return interact.Pressable{Label: action.Label, Value: key, OnPress: action.OnInvoke, Build: func(s interact.PressState) core.Widget {
@@ -54,7 +54,13 @@ func shortcutButton(th *theme.Theme, action interact.Action, icon *paint.Path, p
 			look.surface = theme.Over(look.surface, look.ink, .08)
 		}
 		cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.ink)}}
-		body := basic.Container{Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 5), Color: look.surface, Border: paint.Stroke{Width: 1, Color: look.border}, Child: basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{basic.Icon{Path: icon, Color: look.ink, Size: 16}, basic.Expanded{Child: basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.ink)}}, cap}}}
+		var title core.Widget = basic.Center{Child: basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.ink)}}
+		if icon != nil {
+			// Matching end slots keep the title on the button's centerline.
+			const endWidth = 30
+			title = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterLeft, Child: basic.Icon{Path: icon, Color: look.ink, Size: 16}}}, basic.Expanded{Child: title}, basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: cap}}}}
+		}
+		body := basic.Container{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.surface, Border: paint.Stroke{Width: 1, Color: look.border}, Child: title}
 		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body}
 	}}
 }
