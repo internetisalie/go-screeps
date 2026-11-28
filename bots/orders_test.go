@@ -148,3 +148,44 @@ sc.Game.time=2; assert(#structuresOf(room(), sc.STRUCTURE.CONTAINER)==2, 'comple
 		t.Fatal(err)
 	}
 }
+
+// Plan coordinates are plain {x, y}; PathFinder.search takes RoomPositions.
+// Road paths must reach the pathfinder with the planner's room attached, not
+// fall back to the Lua BFS, which costs several CPU on a long remote road.
+func TestRoadPathGivesPathFinderRoomPositions(t *testing.T) {
+	r := newTestLuaRuntime(t)
+	seedMockScreepsModule(t, r)
+	preload := preloadTable(t, r)
+	for _, name := range []string{"planner", "room_scan"} {
+		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		preload.Set(rt.StringValue(name), rt.FunctionValue(fn))
+	}
+	err := doLuaString(r, "road-path", `
+local sc=require('screeps'); local P=require('planner')
+sc.RoomPosition=function(x,y,roomName) return {x=x,y=y,roomName=roomName} end
+local seen={}
+sc.PathFinder={search=function(origin,goal)
+    seen[#seen+1]={origin.roomName, goal.pos.roomName}
+    if not (origin.roomName and goal.pos.roomName) then return {path={},incomplete=true} end
+    return {path={{x=origin.x+1,y=origin.y,roomName=origin.roomName}}}
+end}
+-- No terrain: the BFS fallback would return an empty path.
+local planner={room={name='W6N9'}}
+local path=P.findRoadPath(planner,{x=40,y=44},{x=0,y=33})
+assert(#seen==1 and seen[1][1]=='W6N9' and seen[1][2]=='W6N9','search must get RoomPositions in the plan room')
+assert(#path==1 and path[1].x==41 and path[1].y==44,'path must come from the pathfinder')
+-- A position that already names its room is passed through.
+P.findRoadPath(planner,{x=1,y=1,roomName='W5N9'},{x=2,y=2})
+assert(seen[2][1]=='W5N9' and seen[2][2]=='W6N9','a RoomPosition keeps its room')
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}

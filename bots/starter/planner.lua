@@ -338,7 +338,12 @@ end
 ---@return PlanCoord[]
 function RoomPlanner:findRoadPath(startPos, endPos)
     if screeps.PathFinder and screeps.PathFinder.search and startPos and endPos then
-        local res = screeps.PathFinder.search(startPos, { pos = endPos, range = 1 }, {
+        -- PathFinder takes RoomPositions; plan coordinates are in this room.
+        local roomName = self.room and self.room.name
+        local function at(p)
+            return p.roomName and p or screeps.RoomPosition(p.x, p.y, roomName)
+        end
+        local res = screeps.PathFinder.search(at(startPos), { pos = at(endPos), range = 1 }, {
             plainCost = 2,
             swampCost = 4,
             maxOps = 2000,
