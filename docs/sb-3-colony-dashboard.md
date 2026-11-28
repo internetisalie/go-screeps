@@ -2,6 +2,8 @@
 
 **Status:** Proposed. **Design reference:** [SB-3 wireframe](mockups/SB-3.jpg). **First review:** open Colonies with the mouse, select a colony, and scroll ten cards without moving the sector map.
 
+**Artwork:** The [four transparent PNGs](../internal/ui/art/) are ready for the colony cards and destroyed-tower event preview. [Thumbnail size check](captures/sb-3-asset-preview.png): Hivemind, Raider, and Expansion at 40 and 80 px; destroyed tower at 96 px.
+
 ## Navigation and selection
 
 The dashboard is a full-window view below the shared Empire Telemetry Bar. Put the building icon from the SB-3 heading in the view switcher, with the tooltip and accessible name **Colony Dashboard (F2)**. Show which view is active. The Tactical icon (F1) returns to the viewport. The playback controls continue to operate on the same session.
