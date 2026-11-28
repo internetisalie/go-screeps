@@ -76,6 +76,7 @@ func (s *viewerState) runConsole(bot, cmd string) {
 		out, err := runner.EvalConsole(bot, cmd)
 		gowaku.Post(func() {
 			s.SetState(func() { s.console = consoleFinish(s.console, out, err) })
+			s.readMemory(true) // the command may have changed Memory
 		})
 	}()
 }

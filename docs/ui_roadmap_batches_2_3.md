@@ -22,7 +22,7 @@ The top Empire Telemetry Bar carries the **View Switcher**: groups of icon-only 
 | Map | `Colonies`: Colony Dashboard, 5×5 Sector & Event Feed | `F2` | SB-3 |
 | Bot development | `Profiler`: CPU & bucket profiler, Engine Timing | `F3` | SB-4 |
 | Bot development | `Logs`: the selected bot's structured log, with level filters, search and Clear | `F4` | SB-4 |
-| Bot development | `Console`: Lua REPL (Memory Tree to come) | `F6` | SB-4 |
+| Bot development | `Console`: Lua REPL with the Memory Tree beside it | `F6` | SB-4 |
 | Session | `Snapshots` dialog | `F5` save · `F9` load | SB-5 |
 | — | Remote Server & Bot Slot Manager | not built; needs a free key (`F4` went to Logs) | SB-5 |
 | `?` Overlay | Modal Keyboard Shortcuts Cheat Sheet | `?` / `Esc` | SB-6 |
@@ -130,9 +130,11 @@ Delivered in two phases. **Phase 1 (profiler)**: the bots selector, the CPU & bu
      - Filter pills (`All | Info | Warn | Error`), live log search input, and `Clear` button.
      - Color-coded scrollable log stream (`t2415 [ERROR] ... #W9N7`).
      - Bottom interactive **Lua REPL input** (`> require("screeps").Game.rooms["W9N7"]:find(105)` + `Run` button) executing sandboxed expressions inside the selected bot's `BotVM` and appending the formatted result to the console.
-4. **Right Column (`320px`) — Interactive Memory Tree** (phase 2):
-   - Search filter (`Search Memory... e.g. rooms.W9N7`).
-   - Expandable/collapsible tree view of the selected bot's live `Memory` table (`rooms`, `creeps`, `spawns`, `stats`, etc.) with type glyphs (`{}`, `#`, `""`, folder counts) and click-to-copy JSON node.
+4. **Right Column (`320px`) — Interactive Memory Tree** (phase 2, done, on the Console page, with a divider to the console that drags; the tree keeps its width as the window resizes, and a double click on the divider puts it back at 320):
+   - Go-to-path box (`rooms.W9N7`, `Memory.creeps["a b"]`, `list[2]`): it opens the tables on the way as they are read and selects the key, or the first key the last step starts, so the tree follows as a path is typed. Memory is not searched by text, which would mean walking all of it.
+   - Expandable/collapsible tree of the selected bot's live `Memory`, drawn as code in GitHub Primer's dark syntax roles, adjusted for the viewer's bluer panels (punctuation and comments in the viewer's text colors, strings toward cyan `#a3edff` and literals toward periwinkle `#85a9ff`, keys Primer's `#7ee787`): keys, punctuation, strings, numbers and booleans, with entry counts as comments (`rooms {3}`, `plans [2]` for an array). Type marks: folder for a table, `{}` empty, `#`, `""`. The root shows how many values Memory held at the bot's last turn; the byte size of the mockup is not shown, as it needs a full serialization. The rows are a virtualized `collection.List` rather than `collection.Tree`, whose rows take only plain-text labels; the keys are those of a tree (Up/Down, Home/End, Right opens then enters, Left closes then goes to the parent, Enter toggles).
+   - The selected row, and the row under the pointer, carry a copy-as-JSON button and a `⋯` menu (Copy as JSON, Copy path, Insert path in console); a right click opens the same menu.
+   - Read-only: edit Memory through the console, which refreshes the tree when a command finishes.
 
 The empire bar's t/s badge shows the measured rate, not the requested one, whenever a local simulation runs.
 
@@ -141,7 +143,7 @@ The empire bar's t/s badge shows the measured rate, not the requested one, whene
 - Phase 2 (done): structured `LogEntry{Seq, Tick, Level, Bot, Room, System, Message, Trace}` ring buffer (500 per bot) replacing flat `[]string`, in `internal/lua/botlog.go`. Sources: the bot's `print()` (a leading `WARN:`/`ERROR:` tag sets the level, the first room name is its room), uncaught errors and CPU-limit kills with the Lua stack, script reloads, and world events whose actor is the bot (spawns, kills, room entries, RCL changes). The built-in bots report decisions once, when they change, through `Hive.notice`.
 - Phase 2 (done): `LocalRunner.EvalConsole(botName, src string) (string, error)` in `internal/lua/repl.go`. It runs between ticks under `stepMu`, so it works paused or running and no tick starts during it, with `Game` refreshed to the current world. A one-second cap stops runaway commands and discards their Memory changes, as an interrupted turn does; console CPU is not charged to the bucket or recorded as a turn. `Game` and `Memory` are console globals; Memory changes persist into the next turn, and actions queue intents for the next tick.
 - Phase 2: `LocalRunner.ReloadBot(botName string) ([]string, error)` (reloads Lua modules in-place while preserving `Memory`).
-- Phase 2: `LocalRunner.ExportMemoryTree(botName string) (map[string]any, error)` (depth/budget-bounded snapshot for the tree viewer).
+- Phase 2 (done): `LocalRunner.ReadMemory(botName, paths []MemoryPath) (MemoryView, error)` and `LocalRunner.MemoryJSON(botName, path)` in `internal/lua/memtree.go`, in place of a whole-tree export. The tree reads only its open tables, one listing per table (typed, sorted, capped at 1000 entries with the rest counted), between ticks under `stepMu`, at most twice a second while the simulation runs and at once when a table opens or a console command finishes. A table that closes is dropped and read afresh when it opens again.
 
 ---
 

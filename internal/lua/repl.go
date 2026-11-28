@@ -50,10 +50,8 @@ var (
 func (r *LocalRunner) EvalConsole(username, src string) (string, error) {
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
-	for _, vm := range r.bots {
-		if vm != nil && vm.Username == username {
-			return vm.evalConsole(r.world, src)
-		}
+	if vm := r.botLocked(username); vm != nil {
+		return vm.evalConsole(r.world, src)
 	}
 	return "", fmt.Errorf("%w: %q", ErrNoSuchBot, username)
 }

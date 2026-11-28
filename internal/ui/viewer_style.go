@@ -20,6 +20,7 @@ type viewerStyle struct {
 	Playback      stylePlayback
 	Status        styleStatus
 	Surface       styleSurface
+	Syntax        styleSyntax
 	Text          styleText
 }
 
@@ -38,7 +39,15 @@ type (
 	stylePlayback struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
 	styleStatus   struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
 	styleSurface  struct{ Background, Bar, Border, Card, Focus, Hover, HoverBorder, Panel, Properties, RoomBadge geom.Color }
-	styleText     struct{ Primary, Secondary, Watermark geom.Color }
+	// styleSyntax colors data shown as code, such as the Memory tree. It keeps
+	// the roles of GitHub Primer's dark syntax colors, adjusted for the
+	// viewer's bluer, lighter panels: punctuation and comments take the
+	// viewer's own text colors, and strings (toward cyan) and literals (toward
+	// periwinkle) move off the panels' hue and apart from each other. Primer
+	// dark has #7ee787 keys, #a5d6ff strings, #79c0ff literals, #f0f6fc and
+	// #9198a1.
+	styleSyntax struct{ PropertyKey, String, Number, Boolean, Null, Punctuation, Comment geom.Color }
+	styleText   struct{ Primary, Secondary, Watermark geom.Color }
 )
 
 var defaultViewerStyle = &viewerStyle{
@@ -203,6 +212,15 @@ var defaultViewerStyle = &viewerStyle{
 		Panel:       geom.Hex(0x131c29),
 		Properties:  geom.Hex(0x0b111b),
 		RoomBadge:   geom.Hex(0x14263d),
+	},
+	Syntax: styleSyntax{
+		PropertyKey: geom.Hex(0x7ee787),
+		String:      geom.Hex(0xa3edff),
+		Number:      geom.Hex(0x85a9ff),
+		Boolean:     geom.Hex(0x85a9ff),
+		Null:        geom.Hex(0x85a9ff),
+		Punctuation: geom.Hex(0xe6edf3),
+		Comment:     geom.Hex(0x8b9bb4),
 	},
 	Text: styleText{
 		Primary:   geom.Hex(0xe6edf3),

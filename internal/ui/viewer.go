@@ -61,6 +61,8 @@ type viewerState struct {
 	logsAway       bool           // the log is scrolled away from its newest line
 	logsHeld       []lua.LogEntry // while away, the lines shown, so they hold still
 	logsHeldBot    string         // whose lines logsHeld are
+	memory         memoryTree     // the Console page's Memory tree
+	memoryWidth    float32        // the Memory tree's width, once its divider is dragged
 	console        []consoleEntry // workbench console transcript, oldest first
 	cardScroll     basic.ScrollController
 	eventFilter    string
@@ -138,6 +140,9 @@ func (v viewerApp) CreateState() core.State {
 				s.applySnapshot(s.session.provider.Snapshot())
 			}
 		})
+		if s.page == consolePage {
+			s.readMemory(false)
+		}
 		s.signal.Notify()
 	}
 	s.session.onUpdate = scheduler.request
