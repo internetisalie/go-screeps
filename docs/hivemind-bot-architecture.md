@@ -32,3 +32,24 @@ Source: [Mirroar/hivemind, revision dcad7a7](https://github.com/Mirroar/hivemind
 | 5. Throughput and gameplay acceptance | Compare baseline and candidate in alternating order on the same machine: 600-tick diagnostic windows, then at least 3,000 consecutive ticks per save. Keep autosave every 100 ticks. Repeat in the viewer at Max. | Use runner wall-clock TPS, not the toolbar estimate. Target ≥300 TPS per sustained run, zero terminated turns, and report p50/p95/p99 bot time, deferred age by room, and work left unfinished. Compare energy delivered, build/upgrade progress, spawn completions and defense outcomes **per simulated tick** against baseline. Investigate regressions before declaring success. |
 
 Keep profiling and comparison counters outside bot decision-making. Persist strategic state as plain Lua data (IDs, positions, versions, cursors); never persist live object wrappers. Ship each role conversion separately so replay results identify which change improved or degraded colony behavior.
+
+## First implementation checkpoint
+
+The starter builder now retains build/repair orders through refills. Three failed attempts suppress the target for that creep for 50 ticks; assignment can use a bounded multi-goal search to find reachable replacement work. A successful movement intent is checked against actual displacement next tick. Spawn decisions continue using the last roster while a room-local process schedules roster refreshes; threat, RCL and capacity changes bypass its normal interval.
+
+Reproduce the builder check on a copy of the tick-429427 save:
+
+```sh
+go run ./cmd/sim-bench -state "$SAVE" -home W9N8 -rival W9N7 -ticks 3000 \
+  -autosave-every 100 -report 0 -trace-creep builder_428308 -outcomes
+```
+
+`-trace-creep` reports movement, searches after route reuse misses, fallback results and successful actions. `-outcomes` reports turn percentiles, errors, and **action counts**, not energy units. Both switches are optional and carry measurement overhead. Windows below are single baseline/candidate pairs, not averages. Both binaries included the same pre-existing experimental 20 ms VM limit.
+
+| 3,000-tick headless replay | Baseline TPS | Candidate TPS | StarterBot build actions, before → after |
+|---|---:|---:|---:|
+| Tick 429427 | 111 | 112 | 1,602 → 1,761 |
+| High TPS | 130 | 132 | 423 → 315 |
+| Low TPS | 129 | 134 | 1,629 → 1,674 |
+
+In the first world the traced builder went from 436 unsuccessful fallback searches, zero movement and zero work to 70 route attempts, three empty results, 146 tile changes and 13 build actions before expiry. **The builder recovery gate passed. The throughput and colony-output gates have not.** In particular the High TPS construction count fell, and four 20 ms timeouts occurred in the candidate tick-429427 replay. Before migrating more roles, compare completed structures and construction progress (counts alone do not measure work volume), then address refill/delivery orders and binding/role costs. Full resumable layout planning, raider migration, and live-viewer acceptance remain open.
