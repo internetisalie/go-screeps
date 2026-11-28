@@ -20,8 +20,9 @@ import (
 	"go-screeps/internal/ui/icons"
 )
 
-// The Bot Dev Workbench profiler (SB-4, phase 1). CPU is the engine's metered
-// Game.cpu figure; wall time appears only in the engine timing panel.
+// The Bot Dev Workbench (SB-4): the Profiler, Logs and Console pages, which
+// share the Bots rail and its selection. CPU is the engine's metered Game.cpu
+// figure; wall time appears only in the engine timing panel.
 
 var (
 	workbenchSpans     = []int{60, 300, 1000}
@@ -32,7 +33,7 @@ var (
 // flags a bot below it.
 const bucketLow = 2000
 
-func (s *viewerState) workbench(th *theme.Theme) core.Widget {
+func (s *viewerState) workbench(th *theme.Theme, page viewerPage) core.Widget {
 	sty := styleOf(th)
 	span := s.workbenchSpan
 	if !slices.Contains(workbenchSpans, span) {
@@ -40,6 +41,7 @@ func (s *viewerState) workbench(th *theme.Theme) core.Widget {
 	}
 	// One extra tick so the window holds span tick-to-tick intervals.
 	m := s.session.localRunner.Metrics(span + 1)
+	m.Bots = workbenchBots(s.session.localRunner.Bots(), m.Bots)
 	selected := slices.IndexFunc(m.Bots, func(b lua.BotMetrics) bool { return b.Username == s.workbenchBot })
 	if selected < 0 {
 		selected = 0
@@ -51,20 +53,51 @@ func (s *viewerState) workbench(th *theme.Theme) core.Widget {
 		cards = append(cards, s.workbenchBotCard(th, b, i == selected))
 	}
 	if len(cards) == 0 {
-		cards = append(cards, basic.Text{Content: "No bots are running.", Style: th.Text.Caption.WithColor(sty.Text.Secondary)})
+		cards = append(cards, basic.Text{Content: "No bots are loaded.", Style: th.Text.Caption.WithColor(sty.Text.Secondary)})
 	}
 	left := basic.SizedBox{Width: 240, Child: dashboardPanel(th, icons.Glyph("bots"), "Bots", cards...)}
 
-	var profiler core.Widget
-	if selected < len(m.Bots) {
-		b := m.Bots[selected]
-		b.Turns = b.Turns[max(0, len(b.Turns)-span):] // the extra tick is only for engine intervals
-		profiler = s.workbenchProfiler(th, b, span)
-	} else {
-		profiler = dashboardPanel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler")
+	var main core.Widget
+	noBot := basic.Text{Content: "No bot is loaded.", Style: th.Text.Caption.WithColor(sty.Text.Secondary)}
+	switch {
+	case page == logsPage && selected < len(m.Bots):
+		main = s.workbenchLogs(th, m.Bots[selected].Username)
+	case page == logsPage:
+		main = dashboardPanel(th, icons.Glyph("logs"), "Logs", noBot)
+	case page == consolePage && selected < len(m.Bots):
+		main = s.workbenchConsole(th, m.Bots[selected].Username)
+	case page == consolePage:
+		main = dashboardPanel(th, icons.Glyph("console"), "Console", noBot)
+	default:
+		var profiler core.Widget
+		if selected < len(m.Bots) {
+			b := m.Bots[selected]
+			b.Turns = b.Turns[max(0, len(b.Turns)-span):] // the extra tick is only for engine intervals
+			profiler = s.workbenchProfiler(th, b, span)
+		} else {
+			profiler = dashboardPanel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler")
+		}
+		main = dashboardColumn(basic.Expanded{Flex: 3, Child: profiler}, basic.Expanded{Flex: 2, Child: s.workbenchEngine(th, m.Ticks, span)})
 	}
-	center := dashboardColumn(basic.Expanded{Flex: 3, Child: profiler}, basic.Expanded{Flex: 2, Child: s.workbenchEngine(th, m.Ticks, span)})
-	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: center}}}}
+	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: main}}}}
+}
+
+// workbenchBots lists every loaded bot, in runner order, with its metrics.
+// A bot that has not run a turn since the metrics began (a paused simulation
+// after a load, say) is listed with no turns rather than left out.
+func workbenchBots(vms []*lua.BotVM, metrics []lua.BotMetrics) []lua.BotMetrics {
+	out := make([]lua.BotMetrics, 0, len(vms))
+	for _, vm := range vms {
+		if vm == nil {
+			continue
+		}
+		b := lua.BotMetrics{Username: vm.Username}
+		if i := slices.IndexFunc(metrics, func(m lua.BotMetrics) bool { return m.Username == vm.Username }); i >= 0 {
+			b = metrics[i]
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 // botHealth picks a bot's status dot: an error in the window, then an

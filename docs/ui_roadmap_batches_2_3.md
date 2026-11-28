@@ -14,15 +14,20 @@ This document captures the implementation plan for the remaining four storyboard
 
 ## Shared Navigation Chrome (Introduced at Start of Batch 2)
 
-Add a compact segmented **View Switcher** in the top Empire Telemetry Bar (matching the radio-group styling from SB-1) plus a `?` shortcuts icon button:
+The top Empire Telemetry Bar carries the **View Switcher**: groups of icon-only buttons split by thin rules (not the recessed radio track, which is for either/or settings), with each name and shortcut in a tooltip. Buttons that show a page or a dialog are icon-only; command buttons (Run, Clear, Save, Delete…) keep their label beside the icon.
 
-| Mode | View | Shortcut | Storyboard |
+| Group | View | Shortcut | Storyboard |
 | :--- | :--- | :--- | :--- |
-| `Tactical` | 3D Isometric Viewport + HUD (default) | `F1` | SB-1 + SB-2 |
-| `Colonies` | Colony Dashboard, 5×5 Sector & Event Feed | `F2` | SB-3 |
-| `Workbench` | Bot Dev Workbench (Profiler, Console/REPL, Memory Tree) | `F3` | SB-4 |
-| `Session` | Remote Server, Snapshots & Bot Slot Manager | `F4` | SB-5 |
+| Map | `World`: 3D Isometric Viewport + HUD (default) | `F1` | SB-1 + SB-2 |
+| Map | `Colonies`: Colony Dashboard, 5×5 Sector & Event Feed | `F2` | SB-3 |
+| Bot development | `Profiler`: CPU & bucket profiler, Engine Timing | `F3` | SB-4 |
+| Bot development | `Logs`: the selected bot's structured log, with level filters, search and Clear | `F4` | SB-4 |
+| Bot development | `Console`: Lua REPL (Memory Tree to come) | `F6` | SB-4 |
+| Session | `Snapshots` dialog | `F5` save · `F9` load | SB-5 |
+| — | Remote Server & Bot Slot Manager | not built; needs a free key (`F4` went to Logs) | SB-5 |
 | `?` Overlay | Modal Keyboard Shortcuts Cheat Sheet | `?` / `Esc` | SB-6 |
+
+The three bot development pages share the Bots rail and its selection.
 
 ---
 
@@ -121,7 +126,7 @@ Delivered in two phases. **Phase 1 (profiler)**: the bots selector, the CPU & bu
      - Custom `control.CustomPaint` area sparklines for **CPU** (with a `limit` line and red markers on interrupted turns) and **Bucket** (0 to 10,000).
      - Lua VM memory is not charted: golua does not report a bot's live heap.
    - **Engine Timing** (phase 1, all bots): measured t/s against the requested rate, and mean wall time per tick split into bots (the slowest bot), world step, summaries, autosave and time between ticks, over the same window. These are the `-tick-timings` log fields.
-   - **Console & Lua REPL** (phase 2):
+   - **Console & Lua REPL** (phase 2, done, as separate Logs and Console pages sharing the Bots rail):
      - Filter pills (`All | Info | Warn | Error`), live log search input, and `Clear` button.
      - Color-coded scrollable log stream (`t2415 [ERROR] ... #W9N7`).
      - Bottom interactive **Lua REPL input** (`> require("screeps").Game.rooms["W9N7"]:find(105)` + `Run` button) executing sandboxed expressions inside the selected bot's `BotVM` and appending the formatted result to the console.
@@ -133,8 +138,8 @@ The empire bar's t/s badge shows the measured rate, not the requested one, whene
 
 #### Backend Additions (`internal/lua/`)
 - Phase 1: a rolling `1000`-tick ring buffer on `LocalRunner` (`metrics.go`). Each tick records a `TickSample` (tick, end time, wall time per phase) and one `TurnSample` per bot (tick, metered CPU, limit, tickLimit, bucket, wall time, interrupted, error). `LocalRunner.Metrics()` returns a copy; the UI reads it when it rebuilds, never once per tick.
-- Phase 2: Structured `LogEntry{Tick, Level, Room, Bot, Message}` ring buffer replacing flat `[]string`.
-- Phase 2: `LocalRunner.EvalREPL(botName, expr string) (string, error)` (executes under `stepMu` with strict CPU cap).
+- Phase 2 (done): structured `LogEntry{Seq, Tick, Level, Bot, Room, System, Message, Trace}` ring buffer (500 per bot) replacing flat `[]string`, in `internal/lua/botlog.go`. Sources: the bot's `print()` (a leading `WARN:`/`ERROR:` tag sets the level, the first room name is its room), uncaught errors and CPU-limit kills with the Lua stack, script reloads, and world events whose actor is the bot (spawns, kills, room entries, RCL changes). The built-in bots report decisions once, when they change, through `Hive.notice`.
+- Phase 2 (done): `LocalRunner.EvalConsole(botName, src string) (string, error)` in `internal/lua/repl.go`. It runs between ticks under `stepMu`, so it works paused or running and no tick starts during it, with `Game` refreshed to the current world. A one-second cap stops runaway commands and discards their Memory changes, as an interrupted turn does; console CPU is not charged to the bucket or recorded as a turn. `Game` and `Memory` are console globals; Memory changes persist into the next turn, and actions queue intents for the next tick.
 - Phase 2: `LocalRunner.ReloadBot(botName string) ([]string, error)` (reloads Lua modules in-place while preserving `Memory`).
 - Phase 2: `LocalRunner.ExportMemoryTree(botName string) (map[string]any, error)` (depth/budget-bounded snapshot for the tree viewer).
 

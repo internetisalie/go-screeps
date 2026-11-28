@@ -81,7 +81,7 @@ func (vm *BotVM) CheckReload() (bool, error) {
 		return true, err
 	}
 
-	vm.AppendLog(fmt.Sprintf("[%s] hot-reloaded scripts from %s", vm.Username, vm.dirPath))
+	vm.logSystem(LogInfo, "", fmt.Sprintf("Reloaded scripts (%d files) from %s", len(current), vm.dirPath))
 	return true, nil
 }
 

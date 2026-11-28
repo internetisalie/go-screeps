@@ -1,0 +1,179 @@
+package lua
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	rt "github.com/arnodel/golua/runtime"
+
+	"go-screeps/internal/engine"
+)
+
+// LogLevel ranks a bot log entry.
+type LogLevel uint8
+
+const (
+	LogInfo LogLevel = iota
+	LogWarn
+	LogError
+)
+
+func (l LogLevel) String() string {
+	switch l {
+	case LogWarn:
+		return "WARN"
+	case LogError:
+		return "ERROR"
+	}
+	return "INFO"
+}
+
+// LogEntry is one line of a bot's log: its print() output, its errors, and
+// what the engine reports about it.
+type LogEntry struct {
+	// Seq numbers a bot's entries from 1, in order, across the ring buffer.
+	Seq   uint64
+	Tick  int64
+	Level LogLevel
+	Bot   string
+	// Room is the room the line is about: the first room name in the message,
+	// or the event's room for an engine line. Empty when it names none.
+	Room string
+	// System marks lines the engine wrote rather than the bot.
+	System  bool
+	Message string
+	// Trace is the Lua stack of an error, innermost call first.
+	Trace []string
+}
+
+// String is the plain-text form: "[bot] message", errors as "[bot] error: message".
+func (e LogEntry) String() string {
+	msg := e.Message
+	if e.Level == LogError {
+		msg = "error: " + msg
+	}
+	if e.Bot == "" {
+		return msg
+	}
+	return "[" + e.Bot + "] " + msg
+}
+
+const maxTraceFrames = 12
+
+// luaErrorText is an error's message without golua's "error: " prefix, which
+// LogEntry.String adds back for plain-text logs.
+func luaErrorText(err error) string {
+	if rtErr, ok := rt.AsError(err); ok {
+		if s, ok := rtErr.Value().ToString(); ok {
+			return string(s)
+		}
+	}
+	return strings.TrimPrefix(err.Error(), "error: ")
+}
+
+var (
+	roomNameRE = regexp.MustCompile(`\b[WE]\d{1,3}[NS]\d{1,3}\b`)
+	// A print() that starts with a level tag ("WARN:", "[ERROR]", "warning ")
+	// gets that level. Screeps has only console.log; the tag is the convention.
+	levelTagRE = regexp.MustCompile(`(?i)^\s*\[?(warn|warning|error)\]?:?\s+`)
+)
+
+// printEntry turns a print() message into a log entry.
+func (vm *BotVM) printEntry(msg string) LogEntry {
+	e := LogEntry{Tick: vm.gameTime, Bot: vm.Username, Message: msg}
+	if m := levelTagRE.FindStringSubmatchIndex(msg); m != nil {
+		if strings.EqualFold(msg[m[2]:m[3]], "error") {
+			e.Level = LogError
+		} else {
+			e.Level = LogWarn
+		}
+		e.Message = msg[m[1]:]
+	}
+	e.Room = roomNameRE.FindString(e.Message)
+	return e
+}
+
+// logError records a failed turn or load with the Lua stack captured when the
+// error was raised, if any.
+func (vm *BotVM) logError(msg string) {
+	vm.AppendEntry(LogEntry{Tick: vm.gameTime, Level: LogError, Bot: vm.Username, Room: roomNameRE.FindString(msg), Message: msg, Trace: vm.trace})
+	vm.trace = nil
+}
+
+// logSystem records an engine line about this bot.
+func (vm *BotVM) logSystem(level LogLevel, room, msg string) {
+	vm.AppendEntry(LogEntry{Tick: vm.gameTime, Level: level, Bot: vm.Username, Room: room, System: true, Message: msg})
+}
+
+// captureTrace is the message handler of the bot's contexts: it records the
+// Lua stack where an error was raised, then passes the error on unchanged.
+// pcall and xpcall install their own handlers, so errors a bot catches never
+// reach it.
+func (vm *BotVM) captureTrace(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	vm.trace = luaTrace(c.Next())
+	return c.PushingNext1(t.Runtime, c.Arg(0)), nil
+}
+
+// luaTrace lists the frames from c outward as "file:line: in function 'name'".
+func luaTrace(c rt.Cont) []string {
+	var out []string
+	for ; c != nil && len(out) < maxTraceFrames; c = c.Parent() {
+		info := c.DebugInfo()
+		if info == nil {
+			continue
+		}
+		where := info.Source
+		if info.CurrentLine > 0 {
+			where = fmt.Sprintf("%s:%d", where, info.CurrentLine)
+		}
+		switch name := info.Name; name {
+		case "", "?":
+			out = append(out, where+": in main chunk")
+		case "<lua function>":
+			out = append(out, where+": in function <anonymous>")
+		default:
+			out = append(out, where+": in function '"+name+"'")
+		}
+	}
+	return out
+}
+
+// eventLevel ranks an engine event for the log of the bot it concerns.
+func eventLevel(kind string) LogLevel {
+	switch kind {
+	case "danger", "combat":
+		return LogWarn
+	}
+	return LogInfo
+}
+
+// logWorldEventsLocked copies the engine events since the last step into the
+// logs of the bots they concern. Callers hold stepMu.
+func (r *LocalRunner) logWorldEventsLocked() {
+	events := r.world.RecentEvents(0) // newest first
+	last := r.lastEventID
+	if len(events) > 0 && events[0].ID < last {
+		last = 0 // a loaded snapshot restarted the event sequence
+	}
+	for i := len(events) - 1; i >= 0; i-- {
+		ev := events[i]
+		if ev.ID <= last {
+			continue
+		}
+		r.lastEventID = ev.ID
+		for _, vm := range r.bots {
+			if vm != nil && vm.Username == ev.Actor {
+				vm.AppendEntry(worldEventEntry(vm.Username, ev))
+			}
+		}
+	}
+}
+
+// worldEventEntry is ev in its bot's log. Event messages name the actor for
+// the shared feed ("LuaBot scout_1 entered W9N9"); the log is the actor's own,
+// so the name is dropped.
+func worldEventEntry(bot string, ev engine.WorldEvent) LogEntry {
+	msg := strings.TrimPrefix(ev.Message, ev.Actor+" ")
+	return LogEntry{Tick: ev.Tick, Level: eventLevel(ev.Kind), Bot: bot, Room: ev.Room, System: true, Message: msg}
+}

@@ -35,6 +35,8 @@ type LocalRunner struct {
 	timings atomic.Pointer[tickWindow]
 	metrics runnerMetrics
 	bots    []*BotVM
+	// lastEventID is the newest world event copied into the bot logs.
+	lastEventID uint64
 
 	stateMu     sync.RWMutex
 	activeRoom  string
@@ -255,6 +257,7 @@ func (r *LocalRunner) step(background bool) bool {
 	r.runBotsLocked(samples)
 	botsDone := time.Now()
 	r.world.Step()
+	r.logWorldEventsLocked()
 	worldDone := time.Now()
 	r.refreshSummariesLocked()
 	summariesDone := time.Now()
@@ -583,4 +586,17 @@ func (r *LocalRunner) stepAndNotify(onUpdate func()) {
 	if r.step(true) && onUpdate != nil {
 		onUpdate()
 	}
+}
+
+// BotLogs returns a copy of username's recent log, oldest first, or nil for a
+// bot the runner does not have.
+func (r *LocalRunner) BotLogs(username string) []LogEntry {
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
+	for _, vm := range r.bots {
+		if vm != nil && vm.Username == username {
+			return vm.LogEntries()
+		}
+	}
+	return nil
 }

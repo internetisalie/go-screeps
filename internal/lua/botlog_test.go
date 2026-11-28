@@ -1,0 +1,187 @@
+package lua
+
+import (
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"go-screeps/internal/engine"
+)
+
+func logRunner(t *testing.T, files map[string]string) (*LocalRunner, *BotVM) {
+	t.Helper()
+	w := engine.NewWorld()
+	w.GenerateRoom("W3N3", 3)
+	runner := NewLocalRunner(w, "W3N3")
+	t.Cleanup(runner.Close)
+	fsys := fstest.MapFS{}
+	for name, src := range files {
+		fsys["bot/"+name] = &fstest.MapFile{Data: []byte(src)}
+	}
+	if err := runner.AddEmbeddedBot("Con", "W3N3", fsys, "bot"); err != nil {
+		t.Fatal(err)
+	}
+	return runner, runner.Bots()[0]
+}
+
+func lastEntry(t *testing.T, vm *BotVM, keep func(LogEntry) bool) LogEntry {
+	t.Helper()
+	entries := vm.LogEntries()
+	for i := len(entries) - 1; i >= 0; i-- {
+		if keep(entries[i]) {
+			return entries[i]
+		}
+	}
+	t.Fatalf("no matching log entry in %v", entries)
+	return LogEntry{}
+}
+
+func notSystem(e LogEntry) bool { return !e.System }
+
+// print() lines carry the tick, the room they name, and a level from a
+// leading WARN/ERROR tag, which is stripped from the message.
+func TestBotLogPrintEntries(t *testing.T) {
+	runner, vm := logRunner(t, map[string]string{"main.lua": `
+return function(game, memory)
+    print("tower low in W3N3", 120)
+    print("WARN: storage nearly full")
+    print("[error] lost W4N3")
+end
+`})
+	runner.StepTick()
+	entries := vm.LogEntries()
+	var prints []LogEntry
+	for _, e := range entries {
+		if !e.System {
+			prints = append(prints, e)
+		}
+	}
+	if len(prints) != 3 {
+		t.Fatalf("entries = %+v", entries)
+	}
+	runner.world.RLock()
+	tick := runner.world.GameTime - 1
+	runner.world.RUnlock()
+	want := []LogEntry{
+		{Tick: tick, Level: LogInfo, Bot: "Con", Room: "W3N3", Message: "tower low in W3N3\t120"},
+		{Tick: tick, Level: LogWarn, Bot: "Con", Message: "storage nearly full"},
+		{Tick: tick, Level: LogError, Bot: "Con", Room: "W4N3", Message: "lost W4N3"},
+	}
+	for i, w := range want {
+		g := prints[i]
+		if g.Tick != w.Tick || g.Level != w.Level || g.Bot != w.Bot || g.Room != w.Room || g.Message != w.Message || g.System {
+			t.Errorf("entry %d = %+v, want %+v", i, g, w)
+		}
+	}
+	if got := vm.Logs()[len(vm.Logs())-1]; got != "[Con] error: lost W4N3" {
+		t.Errorf("plain-text line = %q", got)
+	}
+}
+
+// An uncaught error is logged with the Lua stack where it was raised; an
+// error the bot catches with pcall leaves no trace behind.
+func TestBotLogErrorTraceback(t *testing.T) {
+	runner, vm := logRunner(t, map[string]string{
+		"combat.lua": `
+local M = {}
+local function evaluateTargets(n)
+    if n > 2 then
+        error("no target in W3N3")
+    end
+    return n
+end
+function M.runCombat(memory)
+    local n = evaluateTargets(memory.n) -- not a tail call, which Lua drops
+    return n
+end
+return M
+`,
+		"main.lua": `
+local combat = require("combat")
+return function(game, memory)
+    memory.n = (memory.n or 0) + 1
+    pcall(error, "caught")
+    combat.runCombat(memory)
+end
+`})
+	runner.StepTick()
+	runner.StepTick()
+	if vm.trace != nil {
+		t.Fatalf("a caught error left a trace: %q", vm.trace)
+	}
+	for _, e := range vm.LogEntries() {
+		if e.Level == LogError {
+			t.Fatalf("a caught error was logged: %+v", e)
+		}
+	}
+	runner.StepTick()
+	e := lastEntry(t, vm, notSystem)
+	if e.Level != LogError || e.Room != "W3N3" || !strings.Contains(e.Message, "no target in W3N3") || strings.HasPrefix(e.Message, "error:") {
+		t.Fatalf("error entry = %+v", e)
+	}
+	trace := strings.Join(e.Trace, "\n")
+	for _, frame := range []string{"combat.lua:5: in function 'evaluateTargets'", "combat.lua:10: in function", "main.lua:6: in function <anonymous>"} {
+		if !strings.Contains(trace, frame) {
+			t.Errorf("trace lacks %q:\n%s", frame, trace)
+		}
+	}
+	if !strings.Contains(e.Trace[0], "evaluateTargets") && !strings.Contains(e.Trace[1], "evaluateTargets") {
+		t.Errorf("trace is not innermost first:\n%s", trace)
+	}
+}
+
+// A turn stopped at the CPU limit is logged as an error that says so.
+func TestBotLogCPULimit(t *testing.T) {
+	runner, vm := logRunner(t, map[string]string{"main.lua": `
+local function spin()
+    local x = 0
+    while true do x = x + 1 end
+end
+return function(game, memory)
+    spin()
+end
+`})
+	vm.CPU = CPUConfig{Limit: 5, TickLimitMax: 5, BucketMax: 0}
+	vm.Bucket = 0
+	vm.turnWall = 10 * time.Second
+	// A failed console command must not leave its stack for the next turn.
+	if _, err := runner.EvalConsole("Con", `error("console slip")`); err == nil {
+		t.Fatal("console error not reported")
+	}
+	runner.StepTick()
+	e := lastEntry(t, vm, notSystem)
+	if e.Level != LogError || !strings.Contains(e.Message, "CPU limit exceeded") {
+		t.Fatalf("CPU-limit entry = %+v", e)
+	}
+	if trace := strings.Join(e.Trace, "\n"); !strings.Contains(trace, "in function 'spin'") || !strings.Contains(trace, "main.lua:7:") {
+		t.Fatalf("CPU-limit trace does not show where the turn was spinning:\n%s", trace)
+	}
+}
+
+// Engine events reach the log of the bot they concern, as system lines, and
+// only once.
+func TestBotLogWorldEvents(t *testing.T) {
+	runner, vm := logRunner(t, map[string]string{"main.lua": `
+return function(game, memory)
+    if not memory.done then
+        memory.done = game.spawns.Spawn1:spawnCreep({"move"}, "c1") == 0
+    end
+end
+`})
+	for range 10 {
+		runner.StepTick()
+	}
+	if e := worldEventEntry("Con", engine.WorldEvent{Actor: "Con", Message: "Con c1 entered W4N3"}); e.Message != "c1 entered W4N3" {
+		t.Errorf("event message = %q; the bot's own log drops its name", e.Message)
+	}
+	var spawned []LogEntry
+	for _, e := range vm.LogEntries() {
+		if e.System && strings.Contains(e.Message, "c1") {
+			spawned = append(spawned, e)
+		}
+	}
+	if len(spawned) != 1 || spawned[0].Room != "W3N3" || spawned[0].Level != LogInfo || spawned[0].Tick == 0 {
+		t.Fatalf("spawn events in the log = %+v", spawned)
+	}
+}

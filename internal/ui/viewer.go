@@ -53,6 +53,15 @@ type viewerState struct {
 	sectorFocus    string
 	bookmarks      []string
 	directoryInput field.InputController
+	consoleInput   field.InputController
+	logsQuery      field.InputController
+	logsLevel      logFilter
+	logsCleared    map[string]uint64 // per bot, the last log Seq Clear hid
+	logsScroll     basic.ScrollController
+	logsAway       bool           // the log is scrolled away from its newest line
+	logsHeld       []lua.LogEntry // while away, the lines shown, so they hold still
+	logsHeldBot    string         // whose lines logsHeld are
+	console        []consoleEntry // workbench console transcript, oldest first
 	cardScroll     basic.ScrollController
 	eventFilter    string
 	previewID      uint64
@@ -399,8 +408,8 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	switch {
 	case s.page == coloniesPage && s.session.localRunner != nil:
 		body = s.coloniesOverview(th)
-	case s.page == workbenchPage && s.session.localRunner != nil:
-		body = s.workbench(th)
+	case s.page.devPage() && s.session.localRunner != nil:
+		body = s.workbench(th, s.page)
 	default:
 		body = s.buildSB1(th)
 	}

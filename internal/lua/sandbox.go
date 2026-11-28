@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	defaultMaxLogs      = 200
+	defaultMaxLogs      = 500
 	defaultMaxMemory    = 64 * 1024 * 1024 // 64 MiB per bot execution context
 	cpuUnitsPerMs       = 70_000           // golua units per CPU: ~14 ns per Lua instruction, measured
 	loadTimeLimit       = 2 * time.Second  // module loading and console commands, outside tick accounting
@@ -60,12 +60,14 @@ type BotVM struct {
 	LastCPU   time.Duration
 	LastError string
 	// Interrupts counts turns cut short at tickLimit.
-	Interrupts int
-	loadLimit  time.Duration // overrides loadTimeLimit in tests
-	turnWall   time.Duration // overrides a turn's wall backstop in tests
-	turnLimit  float64
-	turnSeq    uint64
-	mem        memSnapshot
+	Interrupts     int
+	loadLimit      time.Duration // overrides loadTimeLimit in tests
+	turnWall       time.Duration // overrides a turn's wall backstop in tests
+	turnLimit      float64
+	turnSeq        uint64
+	mem            memSnapshot
+	console        *consoleOutput // set while a console command runs; collects print()
+	consoleGlobals *rt.Table      // the console's environment; see consoleEnv
 
 	// Built-in screeps module table and bot tick entrypoint.
 	screepsMod *rt.Table
@@ -112,8 +114,15 @@ type BotVM struct {
 
 	// Thread-safe log ring buffer.
 	logMu   sync.Mutex
-	logs    []string
+	logs    []LogEntry
 	maxLogs int
+	logSeq  uint64
+
+	// gameTime is the tick the current turn runs in, for log entries.
+	gameTime int64
+	// trace is the Lua stack of the last uncaught error (see captureTrace).
+	trace   []string
+	traceFn *rt.GoFunction
 }
 
 // NewBotVM creates a sandboxed Lua 5.4 VM for username/userID with the built-in require("screeps") module.
@@ -167,6 +176,8 @@ func NewBotVM(username, userID string) *BotVM {
 		maxLogs:       defaultMaxLogs,
 	}
 
+	vm.traceFn = vm.newGoFunc("traceback", vm.captureTrace, 1, false)
+
 	// Install sandboxed print() and require(). No Screeps platform globals are placed in _G.
 	printFn := vm.newGoFunc("print", vm.luaPrint, 0, true)
 	env.Set(rt.StringValue("print"), rt.FunctionValue(printFn))
@@ -194,8 +205,9 @@ func (vm *BotVM) contextDef(cpu uint64, wallMs uint64) rt.RuntimeContextDef {
 			Memory: defaultMaxMemory,
 			Millis: max(wallMs, 1),
 		},
-		RequiredFlags: botComplianceFlags,
-		FSAccess:      noFSAccess,
+		RequiredFlags:  botComplianceFlags,
+		FSAccess:       noFSAccess,
+		MessageHandler: vm.traceFn,
 	}
 }
 
@@ -271,27 +283,39 @@ func (vm *BotVM) Close() {
 	}
 }
 
-// AppendLog adds a line to the VM's ring buffer.
-func (vm *BotVM) AppendLog(line string) {
+// AppendEntry adds an entry to the VM's log ring buffer.
+func (vm *BotVM) AppendEntry(e LogEntry) {
 	vm.logMu.Lock()
 	defer vm.logMu.Unlock()
 	if vm.maxLogs <= 0 {
 		vm.maxLogs = defaultMaxLogs
 	}
+	vm.logSeq++
+	e.Seq = vm.logSeq
 	if len(vm.logs) >= vm.maxLogs {
 		copy(vm.logs, vm.logs[1:])
-		vm.logs[len(vm.logs)-1] = line
+		vm.logs[len(vm.logs)-1] = e
 	} else {
-		vm.logs = append(vm.logs, line)
+		vm.logs = append(vm.logs, e)
 	}
 }
 
-// Logs returns a thread-safe copy of the buffered log lines.
-func (vm *BotVM) Logs() []string {
+// LogEntries returns a thread-safe copy of the buffered log, oldest first.
+func (vm *BotVM) LogEntries() []LogEntry {
 	vm.logMu.Lock()
 	defer vm.logMu.Unlock()
-	out := make([]string, len(vm.logs))
+	out := make([]LogEntry, len(vm.logs))
 	copy(out, vm.logs)
+	return out
+}
+
+// Logs returns the buffered log as plain-text lines (LogEntry.String).
+func (vm *BotVM) Logs() []string {
+	entries := vm.LogEntries()
+	out := make([]string, len(entries))
+	for i, e := range entries {
+		out[i] = e.String()
+	}
 	return out
 }
 
@@ -321,11 +345,11 @@ func (vm *BotVM) luaPrint(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		b.WriteString(s)
 	}
 	msg := b.String()
-	if vm.Username != "" {
-		vm.AppendLog(fmt.Sprintf("[%s] %s", vm.Username, msg))
-	} else {
-		vm.AppendLog(msg)
+	if vm.console != nil {
+		vm.console.printLine(msg)
+		return c.Next(), nil
 	}
+	vm.AppendEntry(vm.printEntry(msg))
 	return c.Next(), nil
 }
 
@@ -337,11 +361,16 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 		return fmt.Errorf("bot VM %q is closed", vm.Username)
 	}
 
+	world.RLock()
+	vm.gameTime = world.GameTime
+	world.RUnlock()
+	vm.trace = nil
+
 	// Check for disk hot-reload before refreshing Game and calling loop().
 	if vm.dirPath != "" {
 		if _, err := vm.CheckReload(); err != nil {
 			vm.setStats(0, err.Error())
-			vm.AppendLog(fmt.Sprintf("[%s] reload error: %v", vm.Username, err))
+			vm.logError("reload error: " + luaErrorText(err))
 			return err
 		}
 	}
@@ -380,9 +409,17 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	if ctx != nil {
 		turn.Used = unitsCPU(ctx.UsedResources().Cpu)
 	}
+	logMsg := ""
 	if err != nil {
+		logMsg = luaErrorText(err)
 		var termErr rt.ContextTerminationError
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
+			logMsg = fmt.Sprintf("CPU limit exceeded (%.0f CPU); turn stopped, Memory changes discarded", limit)
+			if vm.trace == nil {
+				// The kill unwinds past the message handler; the thread
+				// still points at the frame that was running.
+				vm.trace = luaTrace(th.CurrentCont())
+			}
 			turn.Interrupted = true
 			turn.Used = max(turn.Used, limit)
 			if snapshotted {
@@ -402,7 +439,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 
 	if err != nil {
 		vm.setStats(elapsed, err.Error())
-		vm.AppendLog(fmt.Sprintf("[%s] error: %v", vm.Username, err))
+		vm.logError(logMsg)
 		return err
 	}
 
