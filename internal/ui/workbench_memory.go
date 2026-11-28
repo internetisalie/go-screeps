@@ -38,7 +38,8 @@ const memoryRoot = ""
 // holds only the tables that are open, read lazily between ticks
 // (lua.LocalRunner.ReadMemory), and is keyed by lua.MemoryPath.ID.
 type memoryTree struct {
-	bot string
+	search string // the search box text, kept so the box shows it again
+	bot    string
 	// open holds the open tables, and selected and hover the rows picked and
 	// under the pointer, when picked and hovering say there are any (Memory
 	// itself has the empty ID).
@@ -278,9 +279,9 @@ func groupThousands(n int) string {
 
 // readMemory reads the open tables again, off the UI thread. now skips the
 // refresh interval: a table just opened, a console command done, a search.
-func (s *viewerState) readMemory(now bool) {
-	m := &s.memory
-	runner := s.session.localRunner
+func (c *consoleModel) readMemory(now bool) {
+	m := &c.memory
+	runner := c.runner
 	if runner == nil || m.bot == "" {
 		return
 	}
@@ -298,10 +299,10 @@ func (s *viewerState) readMemory(now bool) {
 		gowaku.Post(func() {
 			m.reading, m.last = false, time.Now()
 			if m.bot != bot {
-				s.readMemory(true)
+				c.readMemory(true)
 				return
 			}
-			s.SetState(func() {
+			c.update(func() {
 				if err != nil {
 					m.status, m.failed = err.Error(), true
 					return
@@ -313,7 +314,7 @@ func (s *viewerState) readMemory(now bool) {
 			})
 			if m.again || m.seeking {
 				m.again = false
-				s.readMemory(true)
+				c.readMemory(true)
 			}
 		})
 	}()
@@ -321,27 +322,28 @@ func (s *viewerState) readMemory(now bool) {
 
 // seekMemory follows the search box: it opens the tables on the way to the
 // path typed and selects the key.
-func (s *viewerState) seekMemory(text string) {
-	m := &s.memory
+func (c *consoleModel) seekMemory(text string) {
+	m := &c.memory
+	m.search = text
 	m.status, m.failed = "", false
 	p, ok := lua.ParseMemoryPath(text)
 	if !ok {
 		m.status, m.failed, m.seeking = "Not a path: "+strings.TrimSpace(text), true, false
-		s.SetState(func() {})
+		c.update(func() {})
 		return
 	}
 	if len(p) == 0 {
 		m.seeking = false
-		s.SetState(func() {})
+		c.update(func() {})
 		return
 	}
 	m.seek, m.seeking = p, true
 	if m.seekStep() {
 		m.seeking = false
 	}
-	s.SetState(func() {})
+	c.update(func() {})
 	if m.seeking {
-		s.readMemory(true)
+		c.readMemory(true)
 	}
 }
 
@@ -352,30 +354,30 @@ func (m *memoryTree) selectedMemory() (lua.MemoryPath, bool) {
 }
 
 // copyMemoryJSON puts the value at p on the clipboard as JSON.
-func (s *viewerState) copyMemoryJSON(ctx core.BuildContext, p lua.MemoryPath) {
-	runner, bot := s.session.localRunner, s.memory.bot
+func (c *consoleModel) copyMemoryJSON(ctx core.BuildContext, p lua.MemoryPath) {
+	runner, bot := c.runner, c.memory.bot
 	if runner == nil {
 		return
 	}
 	go func() {
 		out, err := runner.MemoryJSON(bot, p)
 		gowaku.Post(func() {
-			s.SetState(func() {
+			c.update(func() {
 				if err != nil {
-					s.memory.status, s.memory.failed = err.Error(), true
+					c.memory.status, c.memory.failed = err.Error(), true
 					return
 				}
 				ctx.Host().SetClipboardText(out)
-				s.memory.status, s.memory.failed = fmt.Sprintf("Copied %s (%s bytes of JSON)", p.Lua(), groupThousands(len(out))), false
+				c.memory.status, c.memory.failed = fmt.Sprintf("Copied %s (%s bytes of JSON)", p.Lua(), groupThousands(len(out))), false
 			})
 		})
 	}()
 }
 
 // insertMemoryPath types the Lua for p into the console input.
-func (s *viewerState) insertMemoryPath(p lua.MemoryPath) {
-	s.consoleInput.Insert(p.Lua())
-	s.consoleInput.Focus()
+func (c *consoleModel) insertMemoryPath(p lua.MemoryPath) {
+	c.input.Insert(p.Lua())
+	c.input.Focus()
 }
 
 // spans is a node's line, colored as code: key, punctuation, value, and a
@@ -508,9 +510,10 @@ const (
 // consoleSplit puts the Memory tree at the right of the console with a
 // divider between them that drags. The tree keeps its width as the window
 // resizes, and a double click on the divider puts it back at 320.
-func (s *viewerState) consoleSplit(console, memory core.Widget) core.Widget {
-	return basic.LayoutBuilder{Content: func(_ core.BuildContext, c layout.Constraints) core.Widget {
-		width := s.memoryWidth
+func (s *consolePaneState) consoleSplit(console, memory core.Widget) core.Widget {
+	c := s.model()
+	return basic.LayoutBuilder{Content: func(_ core.BuildContext, cs layout.Constraints) core.Widget {
+		width := c.width
 		if width <= 0 {
 			width = memoryPaneWidth
 		}
@@ -518,11 +521,11 @@ func (s *viewerState) consoleSplit(console, memory core.Widget) core.Widget {
 			First:    basic.Padding{Insets: geom.Insets{Right: 3}, Child: console},
 			Second:   basic.Padding{Insets: geom.Insets{Left: 3}, Child: memory},
 			Pixels:   true,
-			Position: c.MaxW - width, Default: c.MaxW - memoryPaneWidth,
+			Position: cs.MaxW - width, Default: cs.MaxW - memoryPaneWidth,
 			MinFirst: consolePaneMin, MinSecond: memoryPaneMin,
 			Label: "Console and Memory divider",
 			OnChange: func(pos float32) {
-				s.SetState(func() { s.memoryWidth = c.MaxW - pos })
+				c.update(func() { c.width = cs.MaxW - pos })
 			},
 		}
 	}}
@@ -547,33 +550,33 @@ func (m *memoryTree) revealMemory() {
 }
 
 // toggleMemory opens or closes a table from the pointer or the keyboard.
-func (s *viewerState) toggleMemory(id string) {
+func (c *consoleModel) toggleMemory(id string) {
 	var opened bool
-	s.SetState(func() { opened = s.memory.toggle(id) })
+	c.update(func() { opened = c.memory.toggle(id) })
 	if opened {
-		s.readMemory(true)
+		c.readMemory(true)
 	}
 }
 
-func (s *viewerState) memoryMenu(ctx core.BuildContext, p lua.MemoryPath) []overlay.MenuItem {
+func (c *consoleModel) memoryMenu(ctx core.BuildContext, p lua.MemoryPath) []overlay.MenuItem {
 	return []overlay.MenuItem{
-		{Action: interact.Action{Label: "Copy as JSON", OnInvoke: func() { s.copyMemoryJSON(ctx, p) }}},
+		{Action: interact.Action{Label: "Copy as JSON", OnInvoke: func() { c.copyMemoryJSON(ctx, p) }}},
 		{Action: interact.Action{Label: "Copy path", OnInvoke: func() { ctx.Host().SetClipboardText(p.Lua()) }}},
-		{Action: interact.Action{Label: "Insert path in console", OnInvoke: func() { s.insertMemoryPath(p) }}},
+		{Action: interact.Action{Label: "Insert path in console", OnInvoke: func() { c.insertMemoryPath(p) }}},
 	}
 }
 
 // workbenchMemory is the Memory tree beside the console: the selected bot's
 // Memory, open tables read again twice a second while the simulation runs.
-func (s *viewerState) workbenchMemory(th *theme.Theme, bot string) core.Widget {
+func (s *consolePaneState) workbenchMemory(th *theme.Theme, bot string) core.Widget {
 	sty := styleOf(th)
-	m := &s.memory
+	m := &s.model().memory
 	if m.bot != bot || m.open == nil {
 		// Start over for this bot after the build, not during it.
 		gowaku.Post(func() {
 			if m.bot != bot || m.open == nil {
-				s.SetState(func() { m.reset(bot) })
-				s.readMemory(true)
+				s.model().update(func() { m.reset(bot) })
+				s.model().readMemory(true)
 			}
 		})
 		return widgets.Panel(th, icons.Glyph("memory"), "Memory · "+bot, nil, widgets.Empty(th, "Reading Memory…"))
@@ -586,18 +589,18 @@ func (s *viewerState) workbenchMemory(th *theme.Theme, bot string) core.Widget {
 	}}
 	tree := interact.Focus{Enabled: true, OnKey: func(e *core.KeyEvent) bool {
 		var took, opened bool
-		s.SetState(func() { took, opened = m.key(e.Key) })
+		s.model().update(func() { took, opened = m.key(e.Key) })
 		if took {
 			m.revealMemory()
 		}
 		if opened {
-			s.readMemory(true)
+			s.model().readMemory(true)
 		}
 		return took
 	}, Child: list}
 
 	search := field.Input{Controller: &m.query, Label: "Go to a Memory path", HideLabel: true, Placeholder: "Go to path… (e.g. rooms.W9N7)",
-		OnChange: s.seekMemory, OnSubmit: s.seekMemory}
+		Value: m.search, OnChange: s.model().seekMemory, OnSubmit: s.model().seekMemory}
 	// The status goes below the tree, so the lines do not move under the
 	// pointer when it appears.
 	body := []core.Widget{search, basic.Expanded{Child: tree}}
@@ -613,9 +616,9 @@ func (s *viewerState) workbenchMemory(th *theme.Theme, bot string) core.Widget {
 
 // memoryRow is one line of the tree. The selected line, and the line under
 // the pointer, carry its copy and menu buttons at the right.
-func (s *viewerState) memoryRow(th *theme.Theme, r memoryRow) core.Widget {
+func (s *consolePaneState) memoryRow(th *theme.Theme, r memoryRow) core.Widget {
 	sty := styleOf(th)
-	m := &s.memory
+	m := &s.model().memory
 	node := !r.more && !r.loading
 	selected := node && m.picked && m.selected == r.id
 	hovered := node && m.hovering && m.hover == r.id
@@ -626,7 +629,7 @@ func (s *viewerState) memoryRow(th *theme.Theme, r memoryRow) core.Widget {
 		if m.open[r.id] {
 			glyph = gicons.ChevronDown()
 		}
-		chevron = interact.GestureDetector{OnTap: func() { s.toggleMemory(r.id) },
+		chevron = interact.GestureDetector{OnTap: func() { s.model().toggleMemory(r.id) },
 			Child: basic.SizedBox{Width: 16, Height: 16, Child: basic.Center{Child: basic.Icon{Path: glyph, Size: 14, Color: sty.Text.Secondary}}}}
 	}
 	line := []core.Widget{
@@ -639,10 +642,10 @@ func (s *viewerState) memoryRow(th *theme.Theme, r memoryRow) core.Widget {
 	if selected || hovered {
 		line = append(line,
 			basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
-				return widgets.IconButton("Copy as JSON", "", gicons.Copy(), false, func() { s.copyMemoryJSON(ctx, p) })
+				return widgets.IconButton("Copy as JSON", "", gicons.Copy(), false, func() { s.model().copyMemoryJSON(ctx, p) })
 			}},
 			basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
-				return widgets.IconButton("More actions", "", gicons.More(), false, func() { overlay.ShowPopupMenu(ctx, geom.Offset{Y: memoryRowHeight}, s.memoryMenu(ctx, p)) })
+				return widgets.IconButton("More actions", "", gicons.More(), false, func() { overlay.ShowPopupMenu(ctx, geom.Offset{Y: memoryRowHeight}, s.model().memoryMenu(ctx, p)) })
 			}},
 		)
 	}
@@ -652,19 +655,19 @@ func (s *viewerState) memoryRow(th *theme.Theme, r memoryRow) core.Widget {
 	}
 	id := r.id
 	return interact.MouseRegion{
-		OnEnter: func() { s.SetState(func() { m.hover, m.hovering = id, true }) },
+		OnEnter: func() { s.model().update(func() { m.hover, m.hovering = id, true }) },
 		OnExit: func() {
 			if m.hover == id {
-				s.SetState(func() { m.hovering = false })
+				s.model().update(func() { m.hovering = false })
 			}
 		},
 		Child: basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
 			return interact.GestureDetector{
-				OnTapDown:   func() { s.SetState(func() { m.selected, m.picked, m.status = id, true, "" }) },
-				OnDoubleTap: func() { s.toggleMemory(id) },
+				OnTapDown:   func() { s.model().update(func() { m.selected, m.picked, m.status = id, true, "" }) },
+				OnDoubleTap: func() { s.model().toggleMemory(id) },
 				OnSecondaryTapAt: func(t layout.Tap) {
-					s.SetState(func() { m.selected, m.picked = id, true })
-					overlay.ShowPopupMenu(ctx, t.Pos, s.memoryMenu(ctx, p))
+					s.model().update(func() { m.selected, m.picked = id, true })
+					overlay.ShowPopupMenu(ctx, t.Pos, s.model().memoryMenu(ctx, p))
 				},
 				Child: ground,
 			}

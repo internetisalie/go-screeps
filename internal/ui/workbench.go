@@ -68,7 +68,7 @@ func (s *viewerState) workbench(th *theme.Theme, page viewerPage) core.Widget {
 		main = widgets.Panel(th, icons.Glyph("logs"), "Logs", nil, noBot)
 	case page == consolePage && selected < len(m.Bots):
 		bot := m.Bots[selected].Username
-		main = s.consoleSplit(s.workbenchConsole(th, bot), s.workbenchMemory(th, bot))
+		main = consolePane{model: &s.console, runner: s.session.localRunner, bot: bot}
 	case page == consolePage:
 		main = widgets.Panel(th, icons.Glyph("console"), "Console", nil, noBot)
 	default:

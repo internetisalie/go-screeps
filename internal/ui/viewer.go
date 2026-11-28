@@ -53,11 +53,8 @@ type viewerState struct {
 	sectorFocus    string
 	bookmarks      []string
 	directoryInput field.InputController
-	consoleInput   field.InputController
-	logs           logsModel      // the Logs page, kept while another page shows
-	memory         memoryTree     // the Console page's Memory tree
-	memoryWidth    float32        // the Memory tree's width, once its divider is dragged
-	console        []consoleEntry // workbench console transcript, oldest first
+	logs           logsModel    // the Logs page, kept while another page shows
+	console        consoleModel // the Console page, kept while another page shows
 	cardScroll     basic.ScrollController
 	eventFilter    string
 	previewID      uint64
@@ -134,9 +131,6 @@ func (v viewerApp) CreateState() core.State {
 				s.applySnapshot(s.session.provider.Snapshot())
 			}
 		})
-		if s.page == consolePage {
-			s.readMemory(false)
-		}
 		s.signal.Notify()
 	}
 	s.session.onUpdate = scheduler.request
