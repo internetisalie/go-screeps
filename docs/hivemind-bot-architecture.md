@@ -1,5 +1,11 @@
 # Bot architecture: continue the current plan
 
+## Alignment correction: run role state transitions each tick
+
+The stock bots no longer request the VM's optional six-turn continuation. They run their Lua loop each tick, retaining the economic assignment and admitting background planning separately. Haulers evaluate their current load before resuming a pickup or delivery. The lease measurements below are historical.
+
+In 3,000-tick headless runs, StarterBot delivered 109,181 energy on tick-429427, 86,054 on High TPS and 98,732 on Low TPS (previous lease runs: 83,230, 77,320 and 79,395). Throughput was respectively 164, 179 and 191 TPS. Both bots had zero reported errors. HTN calls were zero on all three replays. The seed-42 known-raid-target control did exercise the raider planner: six calls, twelve methods, two waves, zero budget stops in 3,000 ticks. This comparison establishes use, not a combat advantage over the legacy policy.
+
 ## Implementation and acceptance (November 28)
 
 Both embedded bots use `bots/shared/hive.lua`. Lua retains economic assignments in creep memory and runs background layout jobs on a rotating room schedule. Layout drafts serialize their goals and cursor, connect one road destination per slice, and publish on completion. Initial layout geometry is still computed together. The local VM exposes an optional `screeps.continueOrders(n)` extension: established bots can request up to six subsequent ticks of revalidated work, tower actions and movement before a new full Lua decision. All engine ticks still execute. A change in hostile count in an owned room wakes Lua early. Leases are discarded at memory import and hot reload; the durable source of intent is Lua memory. Bots that do not opt in run their loop every tick.

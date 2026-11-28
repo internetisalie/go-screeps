@@ -453,6 +453,8 @@ function EconomyAgent:runHauler()
         self.memory.delivering = true
     end
 
+    if Hive.resume(creep, self.memory.delivering == true) then return end
+
     if self.memory.delivering then
         local target = self:findRefillTarget(true, true)
         if target then
@@ -623,7 +625,7 @@ function EconomyAgent.run(creep)
     if not creep or creep.spawning or not creep.memory then
         return
     end
-    if Hive.resume(creep) then return end
+    if creep.memory.role ~= "hauler" and Hive.resume(creep) then return end
     EconomyAgent.new(creep):execute()
 end
 

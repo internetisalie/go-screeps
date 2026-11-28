@@ -98,7 +98,6 @@ end
 
 ---Execute one full tick across all owned colonies and creeps.
 function Hivemind:run()
-    Hive.begin(self.game)
     self:cleanupMemory()
     self:adoptUnassignedCreeps()
 

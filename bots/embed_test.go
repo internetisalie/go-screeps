@@ -387,6 +387,15 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		assert(Memory.rooms.W1N1.plan ~= nil, "planner memory should be populated")
 		assert(Game.rooms.W1N1.sitesCreated > 0, "planner should place construction sites at RCL 5")
 		assert(Game.rooms.W1N1.visual.circles == 0 and Game.rooms.W1N1.visual.lines == 0, "bot emitted visual commands")
+		local haul = Game.creeps.haul_1
+		haul.memory.working = false
+		haul.memory.job = {v=1,id='src1',action='pickup',range=1,room='W1N1',role='hauler',review=Game.time+10}
+		haul.store.getFreeCapacity=function() return 0 end
+		haul.store.getUsedCapacity=function() return 100 end
+		local delivered=false
+		function haul:transfer() delivered=true; return screeps.OK end
+		require('roles').run(haul)
+		assert(haul.memory.working and delivered,'full hauler must deliver on this tick despite its previous pickup order')
 	`
 	if err := doLuaString(r, "verify", verify); err != nil {
 		t.Fatalf("post-tick assertions failed: %v", err)

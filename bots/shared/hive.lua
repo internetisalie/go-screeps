@@ -4,16 +4,6 @@ local ENERGY = sc.RESOURCE.ENERGY
 local ranges = {pickup=1,withdraw=1,transfer=1,harvest=1,build=3,repair=3,upgradeController=3}
 local moves = {[1]={range=1,reusePath=8,maxOps=500},[3]={range=3,reusePath=8,maxOps=500}}
 
-function H.begin(game)
-    if not sc.continueOrders then return end
-    -- During bootstrap a single transfer can change the entire spawn policy.
-    local n=0
-    for _ in pairs(game.creeps or {}) do
-        n=n+1
-        if n>=8 then sc.continueOrders(6);return end
-    end
-end
-
 -- A resolved order never owns the role's state machine. A changed room, role,
 -- load boundary, or stale target returns control to the bot's policy.
 local function execute(creep, o, target)
@@ -48,7 +38,7 @@ function H.act(creep,action,target)
     return true
 end
 
-function H.resume(creep)
+function H.resume(creep, delivering)
     local m=creep.memory;local o=m.job
     if not o then return false end
     if o.v==1 and ranges[o.action] and o.room==creep.room.name and o.role==m.role and sc.Game.time<o.review then
@@ -56,7 +46,8 @@ function H.resume(creep)
         if target then
             local store=creep.store
             local gathering=o.action=='harvest' or o.action=='pickup' or o.action=='withdraw'
-            if (gathering and store:getFreeCapacity(ENERGY)>0) or (not gathering and store:getUsedCapacity(ENERGY)>0) then
+            local phaseMatches = delivering == nil or delivering ~= gathering
+            if phaseMatches and ((gathering and store:getFreeCapacity(ENERGY)>0) or (not gathering and store:getUsedCapacity(ENERGY)>0)) then
                 if execute(creep,o,target) then return true end
             end
         end

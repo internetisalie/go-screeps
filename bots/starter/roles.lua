@@ -792,6 +792,7 @@ function CreepAgent:hauler()
     local creep = self.creep
     local room = self.room
     self:updateWorkingState()
+    if Hive.resume(creep, self.memory.working == true) then return end
 
     if not self.memory.working then
         -- 1. Dropped energy.
@@ -1965,7 +1966,7 @@ function CreepAgent.run(creep)
     if creep.room then
         CreepAgent.recordRoomIntel(creep.room)
     end
-    if Hive.resume(creep) then return end
+    if creep.memory.role ~= "hauler" and Hive.resume(creep) then return end
     CreepAgent.new(creep):execute()
 end
 

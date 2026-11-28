@@ -95,7 +95,6 @@ end
 
 ---Execute one full tick of the Raider colony AI.
 function RaiderBot:run()
-    Hive.begin(self.game)
     self:cleanupMemory()
     self:adoptUnassignedCreeps()
 
