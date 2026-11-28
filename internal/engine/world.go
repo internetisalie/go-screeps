@@ -125,8 +125,8 @@ type World struct {
 	// excludes every queuer.
 	pendingMu sync.Mutex
 	pending   pendingRequests
-	events   []WorldEvent
-	eventSeq uint64
+	events    []WorldEvent
+	eventSeq  uint64
 }
 
 // WorldEvent records a high-signal colony or combat milestone in the simulation.
