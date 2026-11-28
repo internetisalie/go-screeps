@@ -160,7 +160,7 @@ func (d *snapshotDialogState) actions() []core.Widget {
 		if d.confirm == "overwrite" {
 			label = "Overwrite snapshot"
 		}
-		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, control.Button{Label: label, Style: control.ButtonPrimary, OnPress: d.saveAs}}
+		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, basic.SizedBox{Width: 160, Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: label, OnInvoke: d.saveAs}, nil, true)}}
 	}
 	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.deleteButton(del)}
 }

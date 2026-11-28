@@ -94,7 +94,16 @@ func (d *snapshotDialogState) deleteButton(del func()) core.Widget {
 	if d.confirm == "delete" {
 		label = "Confirm delete"
 	}
-	return basic.Container{Radius: th.Radius.Control, Border: paint.Stroke{Color: border, Width: 1}, Child: control.Button{Label: label, Style: control.ButtonDanger, OnPress: del}}
+	// Reserve the confirmation label's width so arming Delete never moves Load Selected.
+	return basic.Container{Width: 126, Radius: th.Radius.Control, Border: paint.Stroke{Color: border, Width: 1}, Child: interact.Pressable{Label: label, OnPress: del, Build: func(s interact.PressState) core.Widget {
+		ink, fill := sty.Danger.Text, sty.Danger.Surface
+		if !s.Enabled {
+			ink, fill = th.Color.Ink3, sty.Control.Track
+		} else if s.Hovered || s.Pressed {
+			fill = theme.Over(fill, ink, .12)
+		}
+		return interact.FocusRing{Visible: s.FocusVisible, Radius: th.Radius.Control, Child: basic.Container{Height: 30, Radius: th.Radius.Control, Color: fill, Child: basic.Center{Child: basic.Text{Content: label, Style: th.Text.Control.WithColor(ink)}}}}
+	}}}
 }
 
 func (d *snapshotDialogState) snapshotList() core.Widget {
