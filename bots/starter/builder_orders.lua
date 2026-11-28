@@ -1,0 +1,112 @@
+-- Durable builder assignments. Only IDs and plain values enter creep memory.
+local sc = require('screeps')
+local scan = require('room_scan')
+local candidatesKey = {} -- room wrappers, unlike orders, live for one tick
+local workMove = { range = 3, maxOps = 500, reusePath = 5 }
+local function candidates(room, priority)
+    if room[candidatesKey] then return room[candidatesKey] end
+    local list = {}
+    for _, site in ipairs(scan(room, sc.FIND.MY_CONSTRUCTION_SITES)) do
+        list[#list+1] = {target=site, action='build', rank=priority(site.structureType)}
+    end
+    local cap = math.min(50000, ((room.controller and room.controller.level) or 1)*10000)
+    for _, s in ipairs(scan(room, sc.FIND.STRUCTURES)) do
+        if s.hitsMax and s.hitsMax > 0 and s.hits and s.hits < s.hitsMax then
+            local ratio = s.hits/s.hitsMax
+            if s.structureType == sc.STRUCTURE.RAMPART and s.hits < cap then
+                list[#list+1] = {target=s,action='repair',rank=102+s.hits/cap,limit=cap}
+            elseif s.structureType ~= sc.STRUCTURE.RAMPART and s.structureType ~= sc.STRUCTURE.WALL and ratio < 0.8 then
+                list[#list+1] = {target=s,action='repair',rank=100+ratio,limit=s.hitsMax*0.8}
+            end
+        end
+    end
+    room[candidatesKey] = list
+    return list
+end
+
+local function assign(agent, now, priority)
+    local skip = agent.memory.builderCooldown or {}
+    for id, untilTick in pairs(skip) do if now >= untilTick then skip[id] = nil end end
+    local best, rank, distance = nil, math.huge, math.huge
+    for _, c in ipairs(candidates(agent.room, priority)) do
+        if not skip[c.target.id] then
+            local d = agent.creep.pos:getRangeTo(c.target)
+            -- Prefer build work already in range to a speculative journey.
+            -- Preserve site tier within each group; repairs still follow builds.
+            local score = c.rank
+            if c.action=='build' and d<=3 then score=score-10 end
+            if score < rank or (score==rank and (d < distance or (d==distance and c.target.id < best.target.id))) then
+                best, rank, distance = c, score, d
+            end
+        end
+    end
+    -- After a failed job, select by reachable work rather than by geometric
+    -- distance. One bounded multi-goal search tests the alternatives together.
+    if next(skip) and best and distance>3 and sc.PathFinder then
+        local options, goals = {}, {}
+        for _, c in ipairs(candidates(agent.room, priority)) do
+            if c.action==best.action and not skip[c.target.id] then options[#options+1]=c end
+        end
+        table.sort(options,function(a,b) return a.rank<b.rank or (a.rank==b.rank and a.target.id<b.target.id) end)
+        for i=1,math.min(#options,64) do goals[i]={pos=options[i].target.pos,range=3} end
+        local route=sc.PathFinder.search(agent.creep.pos,goals,{maxOps=500})
+        if route and not route.incomplete then
+            local endpoint=route.path[#route.path] or agent.creep.pos
+            for i=1,#goals do
+                if endpoint:getRangeTo(options[i].target)<=3 then best=options[i];break end
+            end
+        end
+    end
+    if not best then return nil end
+    agent.memory.builderOrder = {v=1,room=agent.room.name,target=best.target.id,action=best.action,limit=best.limit}
+    return best.target
+end
+
+local function blocked(agent, o, now)
+    o.failures = (o.failures or 0)+1
+    if o.failures >= 3 then
+        local skip = agent.memory.builderCooldown or {}
+        skip[o.target] = now+50
+        agent.memory.builderCooldown, agent.memory.builderOrder = skip, nil
+    else
+        o.retry = now+2^o.failures
+    end
+end
+
+return function(agent, priority)
+    local creep, mem, now = agent.creep, agent.memory, sc.Game.time
+    if not mem.working then
+        if mem.builderOrder then mem.builderOrder.x=nil end
+        agent:acquireWorkerEnergy(false)
+        return
+    end
+    local o = mem.builderOrder
+    local target = o and o.v==1 and o.room==agent.room.name and sc.Game.getObjectById(o.target)
+    if not target or (o.action=='repair' and target.hits >= math.min(o.limit,target.hitsMax)) then
+        mem.builderOrder=nil
+        target=assign(agent,now,priority)
+        if not target then agent:upgradeRoomController(); return end
+        o=mem.builderOrder
+    end
+    local rc=creep[o.action](creep,target)
+    if rc==sc.OK then o.x,o.failures,o.retry,o.closest,o.detour=nil,nil,nil,nil,nil; return end
+    if rc~=sc.ERR.NOT_IN_RANGE then mem.builderOrder=nil; return end
+    if o.x then
+        local stationary=o.x==creep.pos.x and o.y==creep.pos.y
+        o.x=nil
+        if stationary then blocked(agent,o,now);return end
+        local d=creep.pos:getRangeTo(target)
+        if not o.closest or d<o.closest then
+            o.closest,o.detour,o.failures,o.retry=d,0,nil,nil
+        else
+            -- Actual movement can still be an incomplete route oscillating
+            -- around a wall. Allow detours, but not for the creep's lifetime.
+            o.detour=(o.detour or 0)+1
+            if o.detour>=15 then o.detour=0;blocked(agent,o,now);return end
+        end
+    end
+    if (creep.fatigue or 0)>0 or (o.retry or 0)>now then return end
+    rc=creep:moveTo(target,workMove)
+    if rc==sc.OK then o.x,o.y=creep.pos.x,creep.pos.y
+    elseif rc~=sc.ERR.TIRED then blocked(agent,o,now) end
+end

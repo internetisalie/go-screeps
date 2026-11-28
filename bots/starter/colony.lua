@@ -8,6 +8,7 @@ local RoomPlanner <const> = require("planner")
 local DefenseManager <const> = require("defense")
 
 local PLANNER_INTERVAL <const> = 25
+local runProcess <const> = require("process")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 
@@ -654,12 +655,16 @@ end
 function Colony:manageSpawning()
     local room = self.room
     local rmem = self.memory
-    self:updateRemoteRoom()
-
     local energyAvail = room.energyAvailable or 0
     local energyCap = math.max(energyAvail, room.energyCapacityAvailable or energyAvail)
-    local targets, scoutTarget = self:computeTargetRoster(energyCap)
-    rmem.desiredRoles = targets
+    local urgent = not rmem.desiredRoles or rmem.rosterLevel ~= self.rcl
+        or rmem.rosterCapacity ~= energyCap or rmem.rosterThreat ~= self.defense.threatLevel
+    runProcess(rmem, room.name, "roster", 10, urgent, screeps.Game, function()
+        self:updateRemoteRoom()
+        rmem.desiredRoles, rmem.scoutTarget = self:computeTargetRoster(energyCap)
+        rmem.rosterLevel, rmem.rosterCapacity, rmem.rosterThreat = self.rcl, energyCap, self.defense.threatLevel
+    end)
+    local targets, scoutTarget = rmem.desiredRoles, rmem.scoutTarget
 
     local spawn = RoomPlanner.getPrimarySpawn(room)
     if not spawn then

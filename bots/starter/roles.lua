@@ -3,6 +3,7 @@
 
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
+local runBuilderOrder <const> = require("builder_orders")
 local RoomPlanner <const> = require("planner")
 local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and hauler targets.
 
@@ -926,80 +927,8 @@ end
 
 ---5. Builder: builds prioritized sites and repairs damaged structures & ramparts.
 function CreepAgent:builder()
-    local creep = self.creep
-    local room = self.room
     self:updateWorkingState()
-
-    if not self.memory.working then
-        self:acquireWorkerEnergy(false)
-        return
-    end
-
-    -- Priority 1: build construction sites by tier, closest within highest tier.
-    local sites = scanRoom(room, screeps.FIND.CONSTRUCTION_SITES) ---@type ConstructionSite[]
-    if sites and #sites > 0 then
-        local bestTier = 99
-        for _, site in ipairs(sites) do
-            local tier = CreepAgent.sitePriority(site.structureType)
-            if tier < bestTier then
-                bestTier = tier
-            end
-        end
-
-        ---@type ConstructionSite[]
-        local tierSites = {}
-        for _, site in ipairs(sites) do
-            if CreepAgent.sitePriority(site.structureType) == bestTier then
-                table.insert(tierSites, site)
-            end
-        end
-
-        local targetSite = CreepAgent.findClosest(creep.pos, tierSites)
-        if targetSite then
-            if creep:build(targetSite) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(targetSite, travelOpts)
-            end
-            return
-        end
-    end
-
-    -- Priority 2: repair damaged structures (regular structures < 80%, ramparts up to RCL cap).
-    local rcl = (room.controller and room.controller.level) or 1
-    local rampartCap = math.min(50000, rcl * 10000)
-
-    local structures = scanRoom(room, screeps.FIND.STRUCTURES) ---@type Structure[]
-    local worstRegular = nil
-    local worstRatio = 0.8
-    local worstRampart = nil
-    local lowestRampartHits = rampartCap
-
-    for _, s in ipairs(structures) do
-        if s.hits and s.hitsMax and s.hitsMax > 0 then
-            if s.structureType == screeps.STRUCTURE.RAMPART then
-                if s.hits < lowestRampartHits and s.hits < s.hitsMax then
-                    lowestRampartHits = s.hits
-                    worstRampart = s
-                end
-            elseif s.structureType ~= screeps.STRUCTURE.WALL then
-                local ratio = s.hits / s.hitsMax
-                if ratio < worstRatio then
-                    worstRatio = ratio
-                    worstRegular = s
-                end
-            end
-        end
-    end
-
-    local repairTarget = worstRegular or worstRampart
-    if repairTarget then
-        if creep:repair(repairTarget) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(repairTarget, travelOpts)
-        end
-        return
-    end
-
-    -- Priority 3: upgrade controller when nothing needs building or repairing.
-    self:upgradeRoomController()
+    runBuilderOrder(self, CreepAgent.sitePriority)
 end
 
 ---Find a friendly rampart near the defender that can still engage `target` without stepping on border exits.
