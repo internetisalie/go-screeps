@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
@@ -51,9 +52,16 @@ func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
 // Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, Room Jump).
 func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
+	// A local simulation shows the rate it achieves; a remote one, the
+	// server's tick period.
 	tps := 0.0
 	if s.motion.tickPeriod > 0 {
 		tps = 1.0 / s.motion.tickPeriod.Seconds()
+	}
+	tpsTip := "Requested tick rate"
+	if runner := s.session.localRunner; runner != nil {
+		tps = runner.MeasuredTPS(time.Now())
+		tpsTip = "Measured tick rate · requested " + localSpeeds[s.speedIdx].label
 	}
 	tpsText := fmt.Sprintf("%.0f t/s", tps)
 	tpsBg := sty.Playback.Running
@@ -81,7 +89,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 			Content: fmt.Sprintf("Tick %d", s.snap.GameTime),
 			Style:   th.Text.Caption.WithColor(sty.Text.Primary),
 		},
-		basic.Container{
+		overlay.Tooltip{Message: tpsTip, Child: basic.Container{
 			Color:   tpsBg,
 			Padding: geom.Symmetric(7, 2),
 			Radius:  5,
@@ -90,7 +98,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 				Content: tpsText,
 				Style:   th.Text.Caption.WithColor(tpsFg),
 			},
-		},
+		}},
 	}
 
 	if s.session.localRunner != nil {

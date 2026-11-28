@@ -9,6 +9,7 @@ import (
 type viewerStyle struct {
 	Metrics       styleMetrics
 	BadgeFallback styleBadgeFallback
+	Chart         styleChart
 	Control       styleControl
 	Danger        styleDanger
 	Emblem        styleEmblem
@@ -23,22 +24,37 @@ type viewerStyle struct {
 
 type (
 	styleBadgeFallback struct{ Ink geom.Color }
-	styleControl       struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
-	styleDanger        struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
-	styleEmblem        struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
-	styleGauge         struct{ Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
-	styleMap           struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Wall geom.Color }
-	styleOwner         struct{ Border, Surface, Text geom.Color }
-	stylePlayback      struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
-	styleStatus        struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
-	styleSurface       struct{ Background, Bar, Border, Card, Focus, Hover, HoverBorder, Panel, Properties, RoomBadge geom.Color }
-	styleText          struct{ Primary, Secondary, Watermark geom.Color }
+	// styleChart colors the bot workbench: series, reference lines, and the
+	// phases of a simulation tick.
+	styleChart    struct{ CPU, Bucket, Limit, Interrupt, Grid, Bots, World, Summaries, Autosave, Between geom.Color }
+	styleControl  struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
+	styleDanger   struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
+	styleEmblem   struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
+	styleGauge    struct{ Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
+	styleMap      struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Wall geom.Color }
+	styleOwner    struct{ Border, Surface, Text geom.Color }
+	stylePlayback struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
+	styleStatus   struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
+	styleSurface  struct{ Background, Bar, Border, Card, Focus, Hover, HoverBorder, Panel, Properties, RoomBadge geom.Color }
+	styleText     struct{ Primary, Secondary, Watermark geom.Color }
 )
 
 var defaultViewerStyle = &viewerStyle{
 	Metrics: styleMetrics{PillRadius: 5, SegmentRadius: 4, PillPadding: geom.Symmetric(9, 4), IconPadding: geom.Symmetric(8, 4), GaugeHeight: 7, GaugeLabelWidth: 44},
 	BadgeFallback: styleBadgeFallback{
 		Ink: geom.Hex(0x0f1216),
+	},
+	Chart: styleChart{
+		CPU:       geom.Hex(0x38bdf8),
+		Bucket:    geom.Hex(0xc084fc),
+		Limit:     geom.Hex(0xfbbf24),
+		Interrupt: geom.Hex(0xf87171),
+		Grid:      geom.Hex(0x1e2a3c),
+		Bots:      geom.Hex(0x38bdf8),
+		World:     geom.Hex(0x4ade80),
+		Summaries: geom.Hex(0xfbbf24),
+		Autosave:  geom.Hex(0xc084fc),
+		Between:   geom.Hex(0x475a75),
 	},
 	Control: styleControl{
 		Idle:           geom.Hex(0x172233),

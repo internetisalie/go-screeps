@@ -48,6 +48,8 @@ type viewerState struct {
 	core.StateBase
 	page           viewerPage
 	selectedColony string
+	workbenchBot   string // bot shown in the profiler; empty selects the first
+	workbenchSpan  int    // profiler window in ticks; zero selects the default
 	sectorFocus    string
 	bookmarks      []string
 	directoryInput field.InputController
@@ -394,9 +396,12 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	}
 	th := basic.ThemeOf(ctx)
 	var body core.Widget
-	if s.page == coloniesPage {
+	switch {
+	case s.page == coloniesPage && s.session.localRunner != nil:
 		body = s.coloniesOverview(th)
-	} else {
+	case s.page == workbenchPage && s.session.localRunner != nil:
+		body = s.workbench(th)
+	default:
 		body = s.buildSB1(th)
 	}
 	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), basic.Expanded{Child: body}}})

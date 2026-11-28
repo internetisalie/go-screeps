@@ -104,31 +104,39 @@ See the [SB-3 implementation plan](sb-3-colony-dashboard.md) for navigation, sel
 
 **Target files**: `internal/ui/workbench.go`, `internal/lua/workbench.go` (metrics ring buffer, REPL eval, hot-reload, structured memory tree).
 
+CPU figures follow the engine's Screeps model (`internal/lua/cpu.go`): one CPU is one metered millisecond, `Game.cpu.limit` is the per-tick allowance (2), unused allowance accrues in `Game.cpu.bucket` (up to 10,000), and a turn reaching `tickLimit = min(500, limit + bucket)` is interrupted with its Memory changes discarded. The workbench shows metered CPU, not wall time, against `limit`; wall time appears only in the engine timing card, where it decides throughput.
+
+Delivered in two phases. **Phase 1 (profiler)**: the bots selector, the CPU & bucket profiler, the engine timing card and the measured t/s badge. **Phase 2**: error banner, scripts tree, hot-reload card, console and REPL, memory tree.
+
 #### Layout (3-Column Developer Workspace)
-1. **Top Sandbox Error Banner** (conditional, dismissible):
-   - Appears whenever a bot hits a Lua runtime error or CPU limit exceeded (`Sandbox Error - Hivemind (t2415): combat.lua:412: CPU limit exceeded`), with `Copy Trace` and `×` buttons.
+1. **Top Sandbox Error Banner** (phase 2; conditional, dismissible):
+   - Appears whenever a bot hits a Lua runtime error or is interrupted at `tickLimit` (`Sandbox Error - Hivemind (t2415): combat.lua:412: interrupted at tickLimit (500 CPU)`), with `Copy Trace` and `×` buttons.
 2. **Left Rail (`240px`) — Bots, Script Tree & Hot-Reload**:
-   - **Bots selector**: Clickable cards showing each bot's status dot, live CPU ms (`% of limit`), and Lua VM memory.
-   - **Scripts file tree**: Lists loaded `.lua` modules for the selected bot (read-only preview or click to highlight).
-   - **Hot-Reload card**: Shows last reload tick & changed files + `Reload Scripts (<Bot>)` button (`Ctrl+R`) that re-reads bot scripts from disk (or embedded FS) without resetting world state.
-3. **Center Column — Profiler Sparklines + Console & Lua REPL**:
-   - **CPU & Memory Profiler**:
-     - Summary stats (`avg`, `peak`, `min` CPU ms; `avg`, `peak` Lua VM MB) + window switcher (`60 ticks | 300 | 1,000`).
-     - Custom `control.CustomPaint` area sparklines for **CPU (ms)** (with red limit spike markers) and **Memory (MB)**.
-   - **Console & Lua REPL**:
+   - **Bots selector** (phase 1): Clickable cards showing each bot's status dot (green running, amber bucket below 2,000 or recent interrupt, red error), mean CPU over the window with `% of limit`, and bucket.
+   - **Scripts file tree** (phase 2): Lists loaded `.lua` modules for the selected bot (read-only preview or click to highlight).
+   - **Hot-Reload card** (phase 2): Shows last reload tick & changed files + `Reload Scripts (<Bot>)` button (`Ctrl+R`) that re-reads bot scripts from disk (or embedded FS) without resetting world state.
+3. **Center Column — Profiler, Engine Timing, Console & Lua REPL**:
+   - **CPU & Bucket Profiler** (phase 1, selected bot):
+     - Summary stats: `avg`, `peak`, `min` CPU; `% of limit`; interrupted turns; bucket now and lowest. Window switcher (`60 ticks | 300 | 1,000`).
+     - Custom `control.CustomPaint` area sparklines for **CPU** (with a `limit` line and red markers on interrupted turns) and **Bucket** (0 to 10,000).
+     - Lua VM memory is not charted: golua does not report a bot's live heap.
+   - **Engine Timing** (phase 1, all bots): measured t/s against the requested rate, and mean wall time per tick split into bots (the slowest bot), world step, summaries, autosave and time between ticks, over the same window. These are the `-tick-timings` log fields.
+   - **Console & Lua REPL** (phase 2):
      - Filter pills (`All | Info | Warn | Error`), live log search input, and `Clear` button.
      - Color-coded scrollable log stream (`t2415 [ERROR] ... #W9N7`).
      - Bottom interactive **Lua REPL input** (`> require("screeps").Game.rooms["W9N7"]:find(105)` + `Run` button) executing sandboxed expressions inside the selected bot's `BotVM` and appending the formatted result to the console.
-4. **Right Column (`320px`) — Interactive Memory Tree**:
+4. **Right Column (`320px`) — Interactive Memory Tree** (phase 2):
    - Search filter (`Search Memory... e.g. rooms.W9N7`).
    - Expandable/collapsible tree view of the selected bot's live `Memory` table (`rooms`, `creeps`, `spawns`, `stats`, etc.) with type glyphs (`{}`, `#`, `""`, folder counts) and click-to-copy JSON node.
 
+The empire bar's t/s badge shows the measured rate, not the requested one, whenever a local simulation runs.
+
 #### Backend Additions (`internal/lua/`)
-- Rolling ring buffer (`1000` ticks) per `BotVM` recording `Tick`, `CPUMs`, `MemBytes`, `LastError`, `LastErrorTick`.
-- Structured `LogEntry{Tick, Level, Room, Bot, Message}` ring buffer replacing flat `[]string`.
-- `LocalRunner.EvalREPL(botName, expr string) (string, error)` (executes under `stepMu` with strict CPU cap).
-- `LocalRunner.ReloadBot(botName string) ([]string, error)` (reloads Lua modules in-place while preserving `Memory`).
-- `LocalRunner.ExportMemoryTree(botName string) (map[string]any, error)` (depth/budget-bounded snapshot for the tree viewer).
+- Phase 1: a rolling `1000`-tick ring buffer on `LocalRunner` (`metrics.go`). Each tick records a `TickSample` (tick, end time, wall time per phase) and one `TurnSample` per bot (tick, metered CPU, limit, tickLimit, bucket, wall time, interrupted, error). `LocalRunner.Metrics()` returns a copy; the UI reads it when it rebuilds, never once per tick.
+- Phase 2: Structured `LogEntry{Tick, Level, Room, Bot, Message}` ring buffer replacing flat `[]string`.
+- Phase 2: `LocalRunner.EvalREPL(botName, expr string) (string, error)` (executes under `stepMu` with strict CPU cap).
+- Phase 2: `LocalRunner.ReloadBot(botName string) ([]string, error)` (reloads Lua modules in-place while preserving `Memory`).
+- Phase 2: `LocalRunner.ExportMemoryTree(botName string) (map[string]any, error)` (depth/budget-bounded snapshot for the tree viewer).
 
 ---
 
