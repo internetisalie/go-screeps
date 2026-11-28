@@ -1815,6 +1815,13 @@ func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts) (hasRange boo
 	return hasRange, customRange, reuse
 }
 
+type MoveSample struct {
+	Name, Room                    string
+	X, Y, TargetX, TargetY, Range int
+	Incomplete, Fallback          bool
+	Steps                         int
+}
+
 func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, ty int, actor *engine.Entity, pathOpts engine.PathOpts, reuse int) (dir int, inRange bool) {
 	rng := 0
 	if hasRange {
@@ -1834,10 +1841,14 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 		}
 	}
 	res := engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, pathOpts)
-	if len(res.Path) == 0 && !pathOpts.IgnoreCreeps {
+	fallback := len(res.Path) == 0 && !pathOpts.IgnoreCreeps
+	if fallback {
 		fallbackOpts := pathOpts
 		fallbackOpts.IgnoreCreeps = true
 		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, fallbackOpts)
+	}
+	if vm.MoveTrace != nil {
+		vm.MoveTrace(MoveSample{Name: actor.Name, Room: room.Name, X: actor.X, Y: actor.Y, TargetX: tx, TargetY: ty, Range: rng, Fallback: fallback, Incomplete: res.Incomplete, Steps: len(res.Path)})
 	}
 	if len(res.Path) > 0 {
 		dir = res.Path[0].Direction

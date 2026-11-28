@@ -30,6 +30,8 @@ func main() {
 	rivalRoom := flag.String("rival", "W9N8", "Raider bot room")
 	legacy := flag.Bool("legacy-raid", false, "Use Raider's original squad policy for comparison")
 	knownTarget := flag.Bool("known-raid-target", false, "Initialize Raider with intel naming the starter room as its target")
+	trace := flag.String("trace-creep", "", "Measure one creep's route searches, actual movement and productive actions during replay")
+	outcomes := flag.Bool("outcomes", false, "Report per-bot turn percentiles, errors and applied creep action counts")
 	flag.Parse()
 
 	world := engine.NewWorld()
@@ -73,9 +75,15 @@ func main() {
 	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
 
 	printSnapshot := matchReporter(startWall, world, runner, rivalOwner)
+	probe := startProbe(runner, *trace)
+	defer probe.report()
+	metrics := startOutcomes(runner, *outcomes)
+	defer metrics.report()
 
 	for i := 1; i <= *ticks; i++ {
 		runner.StepTick()
+		probe.observe(world)
+		metrics.observe(world)
 		if *reportEvery > 0 && (i == 1 || i%*reportEvery == 0 || i == *ticks) {
 			printSnapshot(i)
 		}

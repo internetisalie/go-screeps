@@ -46,6 +46,8 @@ type storeRef struct {
 }
 
 type BotVM struct {
+	// MoveTrace is an optional replay observer, called on the bot's tick goroutine.
+	MoveTrace func(MoveSample)
 	Username  string
 	UserID    string
 	R         *rt.Runtime
