@@ -55,8 +55,10 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 
 // QueueCreateConstructionSite validates and queues a construction site to be materialized on Step().
 func (w *World) QueueCreateConstructionSite(userID string, r CreateConstructionSiteRequest) int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	w.pendingMu.Lock()
+	defer w.pendingMu.Unlock()
 
 	r.Room = strings.ToUpper(strings.TrimSpace(r.Room))
 	if _, _, code := w.validateConstructionSiteLocked(userID, r.Room, r.X, r.Y, r.StructureType, true); code != OK {
@@ -136,8 +138,10 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 
 // AddVisual appends a RoomVisual command to be exposed on the room's next Snapshot().
 func (w *World) AddVisual(roomName string, op screeps.VisualOp) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	w.pendingMu.Lock()
+	defer w.pendingMu.Unlock()
 
 	roomName = strings.ToUpper(strings.TrimSpace(roomName))
 	room, ok := w.Rooms[roomName]

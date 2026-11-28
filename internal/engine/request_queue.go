@@ -24,9 +24,14 @@ type actorContext struct {
 	room   *Room
 }
 
+// queueActor validates an intent against the world and queues it for Step.
+// Validation only reads the world, so queuers share the read lock and one
+// bot's intents never stall another bot's turn. pendingMu is held across
+// validate and enqueue because some validators consult the queue itself
+// (duplicate spawn names, construction site counts).
 func (w *World) queueActor(user, id string, requiresCreep bool, validate func(actorContext) int, enqueue func()) int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.mu.RLock()
+	defer w.mu.RUnlock()
 	actor := w.getEntityLocked(id)
 	if actor == nil {
 		return ErrInvalidTarget
@@ -46,6 +51,8 @@ func (w *World) queueActor(user, id string, requiresCreep bool, validate func(ac
 			return ErrBusy
 		}
 	}
+	w.pendingMu.Lock()
+	defer w.pendingMu.Unlock()
 	if code := validate(actorContext{w, user, actor, room}); code != OK {
 		return code
 	}

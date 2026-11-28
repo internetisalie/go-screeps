@@ -117,9 +117,14 @@ type World struct {
 	UserGCL    map[string]int    // userID -> total upgrade energy contributed to GCL
 	Status     string
 
-	nextID   uint64
-	output   map[string]*ColonyOutput
-	pending  pendingRequests
+	nextID uint64
+	output map[string]*ColonyOutput
+	// Bots queue intents concurrently while holding only the read lock, so
+	// pending (and every room's pendingVisuals) is guarded by pendingMu. Step
+	// and restore drain or reset them under the write lock, which already
+	// excludes every queuer.
+	pendingMu sync.Mutex
+	pending   pendingRequests
 	events   []WorldEvent
 	eventSeq uint64
 }
