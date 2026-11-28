@@ -10,6 +10,7 @@ import (
 	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
+	"github.com/bankai-tensei/gowaku/widgets/collection"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/field"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
@@ -99,6 +100,8 @@ type snapshotDialogState struct {
 	slots            []lua.SnapshotInfo
 	selected         lua.SnapshotInfo
 	name             field.InputController
+	table            collection.TableController
+	naming           bool
 	confirm, message string
 }
 
@@ -111,32 +114,27 @@ func (d *snapshotDialogState) refresh() {
 	}
 	d.slots = slots
 	d.selected = lua.SnapshotInfo{}
+	d.table.ClearSelection()
+	if len(slots) > 0 {
+		d.table.Select(0)
+		d.selected = slots[0]
+	}
 	d.confirm = ""
 }
 
-func (d *snapshotDialogState) Build(core.BuildContext) core.Widget {
-	rows := []core.Widget{}
-	for _, slot := range d.slots {
-		label := fmt.Sprintf("%s  ·  t%d  ·  %.1f KiB  ·  %s", slot.Name, slot.Tick, float64(slot.Size)/1024, slot.Created.Local().Format("Jan 02 15:04"))
-		rows = append(rows, control.Button{Label: label, OnPress: func() { d.SetState(func() { d.selected = slot; d.confirm = ""; d.message = "" }) }})
+func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
+	th := basic.ThemeOf(ctx)
+	body := []core.Widget{basic.Text{Content: "LOCAL SIMULATION", Style: th.Text.Caption.WithColor(th.Color.AccentInk)}, d.quickActions(), d.snapshotList()}
+	if d.selected.ID != "" {
+		body = append(body, d.previewCard(th))
 	}
-	if len(rows) == 0 {
-		rows = append(rows, basic.Text{Content: "No snapshots yet."})
+	if d.naming {
+		body = append(body, field.Input{Placeholder: "Snapshot name", Label: "Save a named snapshot", Controller: &d.name, OnSubmit: func(string) { d.saveAs() }})
 	}
-	quick := basic.Row{Spacing: 6, Children: []core.Widget{control.Button{Label: "Quicksave (F5)", OnPress: func() { d.save(lua.QuickSlot, "Quicksave") }}, control.Button{Label: "Quickload (F9)", OnPress: func() { d.loadID(lua.QuickSlot) }}}}
-	body := []core.Widget{quick, basic.SizedBox{Height: 140, Child: basic.Scroll{Child: basic.Column{Cross: layout.CrossStretch, Children: rows}}}, basic.Text{Content: d.preview()}, field.Input{Placeholder: "Snapshot name", Label: "Save As", Controller: &d.name}, basic.Text{Content: d.message}}
-	return overlay.Dialog{Title: "Simulation Snapshots", Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: body}, Actions: d.actions()}
-}
-
-func (d *snapshotDialogState) preview() string {
-	p := d.selected
-	if p.ID == "" {
-		return "Select a snapshot to preview it."
+	if d.message != "" {
+		body = append(body, basic.Text{Content: d.message})
 	}
-	if p.Problem != "" {
-		return p.Problem
-	}
-	return fmt.Sprintf("%s · Tick %d · %d rooms · %d creeps · GCL %d", p.Name, p.Tick, p.Rooms, p.Creeps, p.GCL)
+	return overlay.Dialog{Title: "Simulation Snapshots", Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: body}, Actions: d.actions()}
 }
 
 func (d *snapshotDialogState) actions() []core.Widget {
@@ -150,7 +148,10 @@ func (d *snapshotDialogState) actions() []core.Widget {
 			load = d.load
 		}
 	}
-	return []core.Widget{control.Button{Label: "Close", OnPress: d.dialog.close}, control.Button{Label: "Delete", OnPress: del}, control.Button{Label: "Save As…", OnPress: d.saveAs}, control.Button{Label: "Load Selected", OnPress: load}}
+	if d.naming {
+		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.naming = false; d.message = "" }) }}, control.Button{Label: "Save snapshot", Style: control.ButtonPrimary, OnPress: d.saveAs}}
+	}
+	return []core.Widget{control.Button{Label: "Close", Style: control.ButtonQuiet, OnPress: d.dialog.close}, control.Button{Label: "Delete", Style: control.ButtonDanger, OnPress: del}, control.Button{Label: "Load Selected", Style: control.ButtonPrimary, OnPress: load}}
 }
 
 func (d *snapshotDialogState) ask(action string) {
@@ -182,6 +183,7 @@ func (d *snapshotDialogState) result(message string, err error) {
 			return
 		}
 		d.message = message
+		d.naming = false
 		d.refresh()
 	})
 }

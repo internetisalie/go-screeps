@@ -174,7 +174,13 @@ func (s *viewerStyle) segment(selected bool) controlPaint {
 }
 
 func viewerTheme() theme.Set {
-	set := theme.WithExtensionPair(theme.Default(), defaultBodyPalette, defaultBodyPalette)
+	palette := defaultViewerStyle
+	base := theme.FromAccent(palette.Control.Selected)
+	c := &base.Dark.Color
+	c.Raised, c.Canvas, c.Field = palette.Surface.Panel, palette.Surface.Background, palette.Surface.Bar
+	c.Card, c.Control, c.Hair = palette.Surface.Card, palette.Control.Idle, palette.Surface.Border
+	c.Ink, c.Ink2, c.AccentInk = palette.Text.Primary, palette.Text.Secondary, palette.Status.Accent
+	set := theme.WithExtensionPair(base, defaultBodyPalette, defaultBodyPalette)
 	set = theme.WithExtensionPair(set, defaultViewerStyle, defaultViewerStyle)
 	set = theme.WithExtensionPair(set, defaultBodyChipMetrics, defaultBodyChipMetrics)
 	return theme.WithExtensionPair(set, defaultBadgePalette, defaultBadgePalette)
