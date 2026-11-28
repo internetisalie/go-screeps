@@ -141,8 +141,11 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		)
 	}
 
+	children = append(children, basic.Expanded{Child: basic.SizedBox{}})
+	if s.session.localRunner != nil {
+		children = append(children, overlay.MenuBar{Items: []overlay.MenuItem{{Action: interact.Action{Label: "Session"}, Items: []overlay.MenuItem{{Action: interact.Action{Label: "Simulation Snapshots…", OnInvoke: s.openSnapshots}}}}}})
+	}
 	children = append(children,
-		basic.Expanded{Child: basic.SizedBox{}},
 		basic.SizedBox{
 			Width: 74,
 			Child: field.Input{
@@ -210,7 +213,6 @@ func (s *viewerState) buildControlStrip(th *theme.Theme) core.Widget {
 			}, th))
 		}
 		children = append(children, sbRadioGroup(th, speedItems...))
-		children = append(children, sbPill("Snapshots", false, s.openSnapshots, th))
 
 		// Reset icon button
 		children = append(children, overlay.Tooltip{
