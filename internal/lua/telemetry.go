@@ -92,17 +92,15 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 	bestRCL := -1
 	var spawningLabel string
 	for rName, room := range world.Rooms {
-		roomHasSpawn, roomRCL, roomAvail, roomCap, roomHostiles := sum.scanRoom(room, vm.UserID, creepRoles, &spawningLabel)
-
-		if roomHasSpawn || roomRCL > bestRCL {
-			if bestRoom == "" || roomHasSpawn || roomRCL > bestRCL {
-				bestRoom = rName
-				bestRCL = roomRCL
-				sum.EnergyAvail = roomAvail
-				sum.EnergyCap = roomCap
-				sum.Hostiles = roomHostiles
-			}
+		var roomSpawn string
+		roomHasSpawn, roomRCL, roomAvail, roomCap, roomHostiles := sum.scanRoom(room, vm.UserID, creepRoles, &roomSpawn)
+		// Prefer the highest owned controller level. A spawn-only room is a
+		// fallback; room name breaks ties independently of map iteration order.
+		if (!roomHasSpawn && roomRCL < 0) || roomRCL < bestRCL || (roomRCL == bestRCL && bestRoom != "" && rName >= bestRoom) {
+			continue
 		}
+		bestRoom, bestRCL, spawningLabel = rName, roomRCL, roomSpawn
+		sum.EnergyAvail, sum.EnergyCap, sum.Hostiles = roomAvail, roomCap, roomHostiles
 	}
 	world.RUnlock()
 
