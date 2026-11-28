@@ -1,5 +1,19 @@
 # Bot architecture: continue the current plan
 
+## Implementation and acceptance (November 28)
+
+Both embedded bots use `bots/shared/hive.lua`. Lua retains economic assignments in creep memory and runs background layout jobs on a rotating room schedule. Layout drafts serialize their goals and cursor, connect one road destination per slice, and publish on completion. Initial layout geometry is still computed together. The local VM exposes an optional `screeps.continueOrders(n)` extension: established bots can request up to six subsequent ticks of revalidated work, tower actions and movement before a new full Lua decision. All engine ticks still execute. A change in hostile count in an owned room wakes Lua early. Leases are discarded at memory import and hot reload; the durable source of intent is Lua memory. Bots that do not opt in run their loop every tick.
+
+Measured in 3,000-tick windows with StarterBot at W9N8, Hivemind (raider) at W9N7, autosave every 100 ticks. The baseline is the first-checkpoint implementation. Both builds used the existing local 20 ms guard experiment. Headless values below are single paired runs, not a throughput guarantee. Viewer values are actual runner timings on copies opened in World at Max (1280×800, Xvfb, software Vulkan with two raster threads).
+
+| Save | Headless TPS, baseline → new | Viewer TPS, consecutive complete windows | StarterBot structures completed, baseline → new | StarterBot energy transferred, baseline → new |
+|---|---:|---:|---:|---:|
+| Tick 429427 | 122 → 513 | 296.5, 250.2 | 121 → 148 | 102,074 → 83,230 |
+| High TPS | 136 → 418 | 338.3 | 7 → 12 | 78,115 → 77,320 |
+| Low TPS | 136 → 558 | 373.7, 309.1 | 120 → 91 | 95,730 → 79,395 |
+
+Zero reported bot errors in the three headless candidate runs (18,000 bot turns). Headless passes the throughput gate. **The full acceptance gate remains open:** World missed 300 TPS on the tick-429427 replay, and energy throughput and controller upgrades per tick fell. The reduction in decision frequency trades responsiveness for speed; medians below 1 ms do not imply full decision turns are below 2 ms. On Low TPS StarterBot's build progress fell from 29,523 to 22,723 and spawns from 78 to 70. Target the delays at refill/delivery transitions before lengthening leases. `-outcomes` now reports actual energy transferred, construction progress, structure completions, upgrade progress and spawn completions, in addition to action counts and latency percentiles. The older checkpoint below records the first migration stage.
+
 **Decision proposed:** adopt Mirroar Hivemind’s process scheduling and persistent creep orders in the embedded Lua bots. Give each bot a working target of **2 ms per turn**. The acceptance target is **300 sustained simulation TPS with productive colonies**. First implementation slice: the builder in W9N8, from the replay starting at tick 429427.
 
 ## What we are borrowing
