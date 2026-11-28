@@ -21,7 +21,6 @@ import (
 
 func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	topBar := s.buildEmpireBar(th)
 	viewport := s.buildSB1Viewport(th)
 
 	var mainColChildren []core.Widget
@@ -45,18 +44,7 @@ func (s *viewerState) buildSB1(th *theme.Theme) core.Widget {
 
 	return basic.Container{
 		Color: sty.Surface.Background,
-		Child: basic.Column{
-			Cross: layout.CrossStretch,
-			Children: []core.Widget{
-				topBar,
-				basic.Expanded{
-					Child: basic.Row{
-						Cross:    layout.CrossStretch,
-						Children: bodyChildren,
-					},
-				},
-			},
-		},
+		Child: basic.Row{Cross: layout.CrossStretch, Children: bodyChildren},
 	}
 }
 
@@ -142,9 +130,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	}
 
 	children = append(children, basic.Expanded{Child: basic.SizedBox{}})
-	if s.session.localRunner != nil {
-		children = append(children, overlay.MenuBar{Items: []overlay.MenuItem{{Action: interact.Action{Label: "Session"}, Items: []overlay.MenuItem{{Action: interact.Action{Label: "Simulation Snapshots…", OnInvoke: s.openSnapshots}}}}}})
-	}
+	children = append(children, s.mainToolbar(th))
 	children = append(children,
 		basic.SizedBox{
 			Width: 74,
@@ -154,10 +140,10 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 				Label:       "Room",
 				HideLabel:   true,
 				Placeholder: "W9N7",
-				OnSubmit:    func(val string) { s.switchRoom(val) },
+				OnSubmit:    s.openWorldRoom,
 			},
 		},
-		sbPill("Go", false, func() { s.switchRoom(s.roomCtrl.Text()) }, th),
+		sbPill("Go", false, func() { s.openWorldRoom(s.roomCtrl.Text()) }, th),
 	)
 	if s.zenMode {
 		children = append(children, sbPill("Exit Zen", true, func() {

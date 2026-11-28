@@ -45,18 +45,20 @@ type viewerApp struct {
 
 type viewerState struct {
 	core.StateBase
-	localConfig   *localLaunch
-	session       viewerSession
-	snap          screeps.RoomSnapshot
-	cam           iso.Camera
-	painter       *iso.Painter
-	blueprintAt   time.Time
-	blueprintRoom string
-	signal        layout.RepaintSignal
-	roomCtrl      *field.InputController
-	initRoom      string
-	launchRoom    string
-	speedIdx      int
+	page           viewerPage
+	selectedColony string
+	localConfig    *localLaunch
+	session        viewerSession
+	snap           screeps.RoomSnapshot
+	cam            iso.Camera
+	painter        *iso.Painter
+	blueprintAt    time.Time
+	blueprintRoom  string
+	signal         layout.RepaintSignal
+	roomCtrl       *field.InputController
+	initRoom       string
+	launchRoom     string
+	speedIdx       int
 
 	motion creepMotion
 
@@ -370,7 +372,13 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 		setMainWindow(w)
 	}
 	th := basic.ThemeOf(ctx)
-	return s.snapshotShortcuts(s.buildSB1(th))
+	var body core.Widget
+	if s.page == coloniesPage {
+		body = s.coloniesOverview(th)
+	} else {
+		body = s.buildSB1(th)
+	}
+	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), basic.Expanded{Child: body}}})
 }
 
 func (s *viewerState) pointerDown(e *core.PointerEvent) {

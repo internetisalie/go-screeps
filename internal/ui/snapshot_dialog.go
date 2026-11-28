@@ -25,7 +25,12 @@ func (s *viewerState) snapshotShortcuts(child core.Widget) core.Widget {
 	if s.localConfig == nil {
 		return child
 	}
-	return interact.Actions{Child: child, Actions: []interact.Action{{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { s.quickSnapshot(false) }}, {Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: func() { s.quickSnapshot(true) }}}}
+	return interact.Actions{Child: child, Actions: []interact.Action{
+		{Label: "World", Shortcut: interact.Shortcut{Key: input.KeyF1}, OnInvoke: func() { s.showPage(worldPage) }},
+		{Label: "Colonies", Shortcut: interact.Shortcut{Key: input.KeyF2}, OnInvoke: func() { s.showPage(coloniesPage) }},
+		{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { s.quickSnapshot(false) }},
+		{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: func() { s.quickSnapshot(true) }},
+	}}
 }
 
 func (s *viewerState) quickSnapshot(load bool) {
