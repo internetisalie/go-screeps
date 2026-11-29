@@ -69,7 +69,8 @@ float2 rot2(float2 p, float a) {
 //   4 = brushed metallic steel (claws, crane, barrel)
 //   5 = glowing neon magenta/violet (Spawn well, Claimer spire/halo, Mineral/Extractor crystals)
 //   6 = glowing emerald healing green (Healer/Medic cross & emitter tips)
-//   7 = glowing fiery siege orange (Dismantler rotary saw core & teeth)
+//   7 = glowing fiery siege orange (Dismantler rotary saw core & teeth, ruin embers & flames)
+//   8 = charred soot (ruined tower)
 //
 // mapScene returns float4(minDist, matID, dYellowEmissive, dCyanEmissive)
 void addMat(inout float4 res, float d, float matID) {
@@ -585,7 +586,7 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
     }
 
     // 15. TERMINAL: Dark-slate plinth + yellow/cyan trim + tilted parabolic communications dish!
-    {
+    if (kind < 15.5) {
         float3 ap = float3(abs(p.x), p.y, abs(p.z));
         float base = sdRoundBox(p - float3(0.0, 0.10, 0.0), float3(0.64, 0.10, 0.64), 0.03);
         float ped = sdRoundBox(p - float3(0.0, 0.28, 0.0), float3(0.26, 0.12, 0.26), 0.03);
@@ -606,6 +607,120 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
         addMat(res, min(dish, feedStem), 4.0);
         addMat(res, baseTrim, 3.0);
         addMat(res, min(cornerGlow, feedTip), 2.0);
+        return res;
+    }
+
+    // 16. RUINED TOWER: charred, cracked base glowing through its seams, the turret head knocked
+    // onto its side with its torn barrel drooping to the ground, rubble, and open flames.
+    {
+        float rXZ = length(p.xz);
+        float ang = atan2(p.z, p.x);
+
+        // Scorched foundation disc, tapering slightly towards its top
+        float foundation = max(rXZ - (0.56 - 0.5 * p.y), abs(p.y - 0.045) - 0.045);
+
+        // Cracked base plate: annulus split every 45 degrees, one quadrant blown away
+        float plateBand = max(max(rXZ - 0.51, 0.285 - rXZ), abs(p.y - 0.125) - 0.065);
+        float segA = fmod(ang + 6.2831853, 0.7853982);
+        float seamA = min(segA, 0.7853982 - segA) * rXZ;
+        float plate = max(max(plateBand, 0.032 - seamA), min(p.x, p.z));
+        // Molten glow filling the cracks below the plate's top
+        float cracks = max(max(max(rXZ - 0.50, 0.29 - rXZ), abs(p.y - 0.10) - 0.05), seamA - 0.03);
+        cracks = max(cracks, min(p.x, p.z));
+
+        // Lower turret base: flared frustum, its top torn open
+        float yb = clamp(p.y, 0.05, 0.28);
+        float rb = (yb < 0.125) ? lerp(0.355, 0.38, (yb - 0.05) / 0.075) : lerp(0.38, 0.30, (yb - 0.125) / 0.155);
+        float lowerBase = max(rXZ - rb, abs(p.y - 0.165) - 0.115);
+        lowerBase = max(lowerBase, -(max(rXZ - 0.22, -(p.y - 0.22))));
+        float pit = max(rXZ - 0.23, abs(p.y - 0.215) - 0.02);
+
+        // Collapsed armour supports leaning in from the plate
+        float supports = min(
+            min(sdCapsule(p, float3(-0.2525, 0.06, 0.4375), float3(-0.1925, 0.275, 0.3334), 0.05),
+                sdCapsule(p, float3(-0.4970, 0.06, -0.0877), float3(-0.3790, 0.275, -0.0668), 0.05)),
+            sdCapsule(p, float3(0.1727, 0.06, -0.4745), float3(0.1317, 0.275, -0.3618), 0.05));
+
+        // Turret head knocked off its mount: rolled onto its side and slumped onto the base rim
+        float3 hc = p - float3(0.04, 0.30, 0.25);
+        float3 hq = hc;
+        hq.yz = rot2(hq.yz, 0.95);
+        hq.xy = rot2(hq.xy, 0.22);
+        float head = sdRoundBox(hq, float3(0.235, 0.17, 0.1925), 0.05);
+        head = min(head, sdRoundBox(hq - float3(-0.06, 0.13, 0.0), float3(0.18, 0.08, 0.1575), 0.04));
+        // A shell hole punched through the top armour
+        head = max(head, -(length(hq - float3(0.02, 0.17, 0.02)) - 0.085));
+        float trunnion = max(length(hq.xy - float2(0.0, 0.015)) - 0.15, abs(abs(hq.z) - 0.185) - 0.06);
+
+        // Torn hollow barrel drooping from the head to the ground, jagged where it broke
+        float3 ba = float3(0.14, 0.33, 0.23);
+        float3 bAxis = float3(0.38, -0.26, 0.14);
+        float bLen = length(bAxis);
+        float3 bDir = bAxis / bLen;
+        float3 bq = p - ba;
+        float bh = dot(bq, bDir);
+        float3 bRad = bq - bDir * bh;
+        float br = length(bRad);
+        float3 bU = normalize(cross(bDir, float3(0.0, 1.0, 0.0)));
+        float3 bV = cross(bDir, bU);
+        float bAng = atan2(dot(bRad, bV), dot(bRad, bU));
+        float tear = bLen - 0.05 * (0.5 + 0.5 * sin(bAng * 5.0 + 0.7)) - 0.035 * (0.5 + 0.5 * sin(bAng * 3.0 + 2.1));
+        float rOut = 0.11 + 0.03 * saturate((bh / bLen - 0.70) / 0.30);
+        float barrel = max(max(br - rOut, 0.075 - br), max(-bh, bh - tear)) * 0.85;
+        float collar = max(br - 0.14, abs(bh - bLen * 0.25) - 0.04);
+        float fracture = max(abs(br - 0.08) - 0.008, abs(bh - tear + 0.012) - 0.014);
+
+        // Rubble chunks scattered round the plate (x, z, half-size)
+        float rubSteel = 1e5;
+        float rubSoot = 1e5;
+        if (p.y < 0.26) {
+            static const float3 chunks[9] = {
+                float3(0.560, 0.150, 0.090), float3(0.235, 0.442, 0.120), float3(0.166, 0.618, 0.065),
+                float3(-0.386, 0.460, 0.075), float3(-0.531, 0.142, 0.100), float3(-0.356, -0.508, 0.070),
+                float3(-0.129, -0.483, 0.105), float3(0.437, -0.366, 0.085), float3(0.465, -0.124, 0.095)
+            };
+            for (int i = 0; i < 9; i++) {
+                float3 c = chunks[i];
+                float3 rq = p - float3(c.x, c.z * 0.45, c.y);
+                rq.xz = rot2(rq.xz, float(i) * 2.3);
+                rq.xy = rot2(rq.xy, 0.35 * float(i % 3) - 0.3);
+                float d = sdRoundBox(rq, c.z * float3(1.0, 0.65, 0.75), c.z * 0.2);
+                if (i % 3 == 1) {
+                    rubSteel = min(rubSteel, d);
+                } else {
+                    rubSoot = min(rubSoot, d);
+                }
+            }
+        } else {
+            rubSoot = p.y - 0.22;
+        }
+
+        // Open flames roaring out of the torn mount, on the toppled head and in the cracked plate
+        float flameOuter = 1e5;
+        float flameCore = 1e5;
+        static const float4 fires[5] = {
+            float4(-0.07, 0.20, -0.06, 0.62), float4(0.10, 0.20, -0.12, 0.44), float4(-0.15, 0.20, 0.06, 0.38),
+            float4(0.08, 0.45, 0.30, 0.24), float4(-0.30, 0.14, -0.30, 0.22)
+        };
+        for (int f = 0; f < 5; f++) {
+            float4 fi = fires[f];
+            float3 fq = p - fi.xyz;
+            float flick = 0.80 + 0.12 * sin(t * 11.0 + float(f) * 2.1) + 0.08 * sin(t * 23.0 + float(f) * 4.3);
+            fq.xz = rot2(fq.xz, 0.7853982 * float(f) + 0.3 * sin(t * 3.0 + float(f)));
+            fq.x -= 0.05 * fq.y * sin(t * 4.0 + float(f) * 1.7);
+            float fh = fi.w * flick;
+            float w = 0.05 + fi.w * 0.26;
+            flameOuter = min(flameOuter, sdPyramid4(fq, w, fh));
+            flameCore = min(flameCore, sdPyramid4(fq - float3(0.0, -0.01, 0.0), w * 0.55, fh * 0.62) - 0.004);
+        }
+
+        addMat(res, foundation, 8.0);
+        addMat(res, min(min(plate, lowerBase), min(supports, min(head, rubSoot))), 8.0);
+        addMat(res, min(min(trunnion, collar), min(barrel, rubSteel)), 4.0);
+        addMat(res, min(min(cracks, pit), min(fracture, flameOuter)), 7.0);
+        addMat(res, flameCore, 2.0);
+        // Firelight: the flames and cracks feed the warm halo
+        res.z = min(res.z, min(flameOuter, cracks) + 0.02);
         return res;
     }
 }
@@ -874,13 +989,19 @@ float4 shade(ShaderInput i) {
         roughness = 0.20;
         metallic = 0.05;
         emissiveCol = albedo * 0.90;
-    } else {
-        // 7: Glowing fiery siege orange (Dismantler rotary demolition saw)
+    } else if (hit.y < 7.5) {
+        // 7: Glowing fiery siege orange (Dismantler rotary demolition saw, ruin embers & flames)
         float core = pow(ndv, 1.35);
         albedo = lerp(float3(0.95, 0.32, 0.04), float3(1.0, 0.82, 0.42), core);
         roughness = 0.24;
         metallic = 0.28;
         emissiveCol = lerp(float3(0.85, 0.26, 0.02), float3(1.15, 0.68, 0.20), core) * 0.85;
+    } else {
+        // 8: Charred soot (ruined tower), lit warm by nearby flames
+        albedo = float3(0.11, 0.105, 0.11) + float3(0.08, 0.075, 0.08) * edgeHi;
+        albedo *= (1.0 - 0.35 * crevice);
+        roughness = 0.90;
+        metallic = 0.05;
     }
 
     float specPow = lerp(80.0, 12.0, roughness);
@@ -894,7 +1015,7 @@ float4 shade(ShaderInput i) {
 
     // Tight local colored bounce light (GI) right next to yellow/cyan emissives
     float3 bounce = float3(0.0, 0.0, 0.0);
-    if (hit.y < 1.5 || (hit.y > 3.5 && hit.y < 4.5)) {
+    if (hit.y < 1.5 || (hit.y > 3.5 && hit.y < 4.5) || hit.y > 7.5) {
         bounce = float3(1.0, 0.74, 0.14) * (exp(-max(hit.z, 0.0) * 11.5) * 0.16) +
                  float3(0.08, 0.86, 1.0) * (exp(-max(hit.w, 0.0) * 11.5) * 0.16);
     }

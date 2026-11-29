@@ -76,3 +76,25 @@ func TestResizeKeepsCamera(t *testing.T) {
 		t.Errorf("camera after a round trip = zoom %v pan (%v,%v), want zoom 4 pan (120,-380)", cam.Zoom, cam.PanX, cam.PanY)
 	}
 }
+
+func TestSDFObjectKindRuinedTower(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  map[string]any
+		want float32
+	}{
+		{"server tower ruin", map[string]any{"structure": map[string]any{"type": "tower"}}, 16},
+		{"api tower ruin", map[string]any{"structure": map[string]any{"structureType": "tower"}}, 16},
+		{"spawn ruin", map[string]any{"structure": map[string]any{"type": "spawn"}}, 12},
+		{"ruin without structure", nil, 12},
+	}
+	for _, c := range cases {
+		kind, _, _, _, ok := sdfObjectKind(screeps.RoomObject{Type: "ruin", Raw: c.raw})
+		if !ok || kind != c.want {
+			t.Errorf("%s: kind %v ok %v, want %v", c.name, kind, ok, c.want)
+		}
+	}
+	if kind, _, _, _, _ := sdfObjectKind(screeps.RoomObject{Type: "tower"}); kind != 6 {
+		t.Errorf("live tower: kind %v, want 6", kind)
+	}
+}

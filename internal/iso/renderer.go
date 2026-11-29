@@ -1989,9 +1989,26 @@ func (p *Painter) resolveTowerFacing(obj screeps.RoomObject) (float64, bool) {
 	return 0, false
 }
 
-func sdfObjectKind(typ string) (kind float32, padX, padTop, padBot float32, ok bool) {
-	m, ok := sdfModels[typ]
+func sdfObjectKind(obj screeps.RoomObject) (kind float32, padX, padTop, padBot float32, ok bool) {
+	m, ok := sdfModels[obj.Type]
+	if obj.Type == "ruin" && ruinStructureType(obj) == "tower" {
+		m = ruinedTowerSDF
+	}
 	return m.kind, m.x, m.top, m.bottom, ok
+}
+
+// ruinStructureType returns the type of the structure a ruin was left by. The server stores it as
+// structure.type; the game API names it structureType.
+func ruinStructureType(obj screeps.RoomObject) string {
+	s, ok := obj.Raw["structure"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	if t, ok := s["type"].(string); ok {
+		return t
+	}
+	t, _ := s["structureType"].(string)
+	return t
 }
 
 func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, animSec float32, obj screeps.RoomObject, showHP bool) {
@@ -2417,6 +2434,9 @@ var sdfModels = map[string]sdfDimensions{
 	"terminal":        {15, 1.50, 1.95, 0.80},
 }
 
+// ruinedTowerSDF is the model for a ruin left by a tower, in place of the generic ruin headstone.
+var ruinedTowerSDF = sdfDimensions{16, 1.60, 1.90, 0.85}
+
 func inferBodyRole(obj screeps.RoomObject) float32 {
 	// Fallback: infer from body parts.
 	parts := bodyPartSet(obj)
@@ -2671,7 +2691,7 @@ func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, anim
 func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, obj screeps.RoomObject, showHP bool) bool {
 	// Render true 3D raymarched SDF models on the GPU when available.
 	if shaders.Objects != nil {
-		if kind, pX, pTop, pBot, ok := sdfObjectKind(obj.Type); ok {
+		if kind, pX, pTop, pBot, ok := sdfObjectKind(obj); ok {
 			factionCol := objectFactionColor(obj)
 
 			en, capVal := objEnergy(obj)
