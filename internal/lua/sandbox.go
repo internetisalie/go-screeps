@@ -128,6 +128,8 @@ type BotVM struct {
 	// trace is the Lua stack of the last uncaught error (see captureTrace).
 	trace   []string
 	traceFn *rt.GoFunction
+	// ordered replaces next and pairs with a reproducible key order.
+	ordered *orderedIter
 }
 
 // NewBotVM creates a sandboxed Lua 5.4 VM for username/userID with the built-in require("screeps") module.
@@ -182,6 +184,7 @@ func NewBotVM(username, userID string) *BotVM {
 	}
 
 	vm.traceFn = vm.newGoFunc("traceback", vm.captureTrace, 1, false)
+	vm.ordered = installOrderedNext(r, botComplianceFlags)
 
 	// Install sandboxed print() and require(). No Screeps platform globals are placed in _G.
 	printFn := vm.newGoFunc("print", vm.luaPrint, 0, true)
@@ -391,6 +394,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	world.RUnlock()
 	vm.limit = vm.CPU.normalized().limitAt(gcl)
 	vm.trace = nil
+	vm.ordered.reset()
 
 	// Check for disk hot-reload before refreshing Game and calling loop().
 	if vm.dirPath != "" {

@@ -122,6 +122,7 @@ func RunScenarioTest(path string, src []byte, test string, bots map[string]Scena
 	r := rt.New(log)
 	defer lib.LoadLibs(r, base.LibLoader, packagelib.LibLoader, tablelib.LibLoader,
 		stringlib.LibLoader, mathlib.LibLoader, utf8lib.LibLoader)()
+	installOrderedNext(r, 0)
 	simMod := h.module()
 	r.GlobalEnv().Set(rt.StringValue("sim"), rt.TableValue(simMod))
 	if loaded, ok := tblGet(r.GlobalEnv(), "package").TryTable(); ok {
