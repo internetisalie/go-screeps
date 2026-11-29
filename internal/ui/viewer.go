@@ -46,7 +46,6 @@ type viewerState struct {
 	workbench  workbenchModel // the Profiler, Logs and Console pages, kept while another page shows
 	colonies   coloniesModel  // the Colonies page, kept while another page shows
 	world      worldModel     // the World page, kept while another page shows
-	roomCtrl   *field.InputController
 	initRoom   string
 	launchRoom string
 }
@@ -66,7 +65,7 @@ func (v viewerApp) CreateState() core.State {
 
 	s := &viewerState{
 		worldScene: worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick)},
-		roomCtrl:   &field.InputController{},
+		world:      worldModel{roomCtrl: &field.InputController{}},
 		initRoom:   v.room,
 		launchRoom: v.room,
 	}

@@ -25,13 +25,16 @@ func (h disclosureHeader) Build(core.BuildContext) core.Widget {
 	if h.expanded {
 		arrow = "▾ "
 	}
-	var children []core.Widget
+	var head []core.Widget
 	if h.leading != nil {
-		children = append(children, h.leading)
+		head = append(head, h.leading)
 	}
-	children = append(children, basic.Expanded{Child: basic.Text{Content: arrow + h.title, Style: h.style.WithMaxLines(1)}})
-	if h.trailing != nil {
-		children = append(children, h.trailing)
+	head = append(head, basic.Expanded{Child: basic.Text{Content: arrow + h.title, Style: h.style.WithMaxLines(1)}})
+	var toggle core.Widget = interact.GestureDetector{OnTap: h.toggle, Child: basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: head}}
+	if h.trailing == nil {
+		return toggle
 	}
-	return interact.GestureDetector{OnTap: h.toggle, Child: basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: children}}
+	// The trailing widget may be a control of its own, so a press on it must not
+	// also fold the section.
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.Expanded{Child: toggle}, h.trailing}}
 }

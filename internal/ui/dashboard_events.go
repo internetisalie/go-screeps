@@ -49,11 +49,10 @@ func (s *coloniesPaneState) selectDashboardEvent(ev engine.WorldEvent) {
 }
 
 func (s *coloniesPaneState) dashboardEventRow(th *theme.Theme, ev engine.WorldEvent) core.Widget {
-	sty := styleOf(th)
 	preview := interact.Pressable{Label: fmt.Sprintf("Preview %s in %s at tick %d", ev.Message, ev.Room, ev.Tick), OnPress: func() { s.selectDashboardEvent(ev) }, Child: basic.Container{Padding: geom.Symmetric(7, 5), Child: basic.Row{Cross: layout.CrossCenter, Spacing: 7, Children: []core.Widget{
 		widgets.Muted(th, fmt.Sprintf("t%d", ev.Tick)), widgets.RoomTag(th, ev.Room), eventKindIcon(th, ev.Kind, 14), basic.Expanded{Child: basic.Text{Content: ev.Message, Style: th.Text.Caption.WithMaxLines(1)}},
 	}}}}
-	jump := interact.Pressable{Label: "Jump to " + ev.Room + " in World", OnPress: func() { s.Widget().open(ev.Room) }, Child: basic.Container{Padding: geom.Symmetric(7, 5), Child: basic.Text{Content: "Jump →", Style: th.Text.Caption.WithColor(sty.Status.Accent)}}}
+	jump := widgets.IconButton("Jump to "+ev.Room+" in World", "", icons.Glyph("jump"), false, func() { s.Widget().open(ev.Room) })
 	return widgets.Card(th, ev.ID == s.previewID, geom.Insets{}, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: preview}, jump}})
 }
 

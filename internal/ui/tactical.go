@@ -51,7 +51,7 @@ func (s *worldPaneState) buildSB1(th *theme.Theme) core.Widget {
 	}
 }
 
-// Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, Room Jump).
+// Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, page toolbar).
 // Minimum widths of the empire bar's changing labels: "Tick 9999999",
 // "999 t/s" or "PAUSED" in its badge, and "100%".
 const (
@@ -139,20 +139,6 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 
 	children = append(children, basic.Expanded{Child: basic.SizedBox{}})
 	children = append(children, s.mainToolbar(th))
-	children = append(children,
-		basic.SizedBox{
-			Width: 74,
-			Child: field.Input{
-				Controller:  s.roomCtrl,
-				Value:       s.initRoom,
-				Label:       "Room",
-				HideLabel:   true,
-				Placeholder: "W9N7",
-				OnSubmit:    s.openWorldRoom,
-			},
-		},
-		sbPill("Go", false, func() { s.openWorldRoom(s.roomCtrl.Text()) }, th),
-	)
 	if s.world.zenMode {
 		children = append(children, sbPill("Exit Zen", true, func() {
 			s.SetState(func() { s.world.zenMode = false })
@@ -356,14 +342,10 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
 
 	// 3. Minimap (Empire) — collapsible graphical 5x5 sector radar centered on s.snap.Room
-	mmLabel := s.hoverMinimapRoom
-	if mmLabel == "" {
-		mmLabel = s.snap.Room
-	}
 	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
 		title: "Minimap (Empire)", style: headingStyle, expanded: !s.collapseMinimap,
 		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
-		trailing: basic.Text{Content: mmLabel, Style: th.Text.Caption.WithColor(sty.Status.Accent)},
+		trailing: s.roomJump(),
 	}})
 	if !s.collapseMinimap {
 		sections = append(sections, s.sidebarMinimap())
@@ -437,4 +419,32 @@ func (s *worldPaneState) buildHintBar(th *theme.Theme) core.Widget {
 
 func viewportCorner(at layout.Alignment, child core.Widget) core.Widget {
 	return basic.Align{Alignment: at, Child: basic.Container{Padding: geom.All(theme.Space12), Child: child}}
+}
+
+// roomJump is the minimap header's room field and its jump button. The empty
+// field shows the room under the pointer on the minimap, or else the room in
+// view, as its placeholder; a jump clears it again.
+func (s *worldPaneState) roomJump() core.Widget {
+	placeholder := s.hoverMinimapRoom
+	if placeholder == "" {
+		placeholder = s.snap.Room
+	}
+	ctrl := s.roomCtrl
+	jump := func(name string) {
+		if strings.TrimSpace(name) == "" {
+			return
+		}
+		ctrl.Replace(0, len(ctrl.Text()), "")
+		s.switchRoom(name)
+	}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
+		basic.SizedBox{Width: 72, Child: field.Input{
+			Controller:  ctrl,
+			Label:       "Room",
+			HideLabel:   true,
+			Placeholder: placeholder,
+			OnSubmit:    jump,
+		}},
+		widgets.IconButton("Jump to room", "Jump to room (Enter)", icons.Glyph("jump"), false, func() { jump(ctrl.Text()) }),
+	}}
 }
