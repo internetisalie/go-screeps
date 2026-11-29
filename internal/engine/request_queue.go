@@ -6,7 +6,7 @@ type pendingRequests struct {
 	creeps    []CreepAction
 	towers    []TowerAction
 	links     []LinkTransferRequest
-	spawns    []authorized[SpawnCreepRequest]
+	spawns    []authorized[SpawnAction]
 	safeModes []authorized[ActivateSafeModeRequest]
 	sites     []authorized[CreateConstructionSiteRequest]
 }

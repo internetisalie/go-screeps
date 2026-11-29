@@ -18,11 +18,11 @@ const (
 	CreepPartMaxEnergy = 125
 )
 
-// spawnTombstone follows creeps/_die.js. The body returns CREEP_CORPSE_RATE of its cost,
-// scaled by the life left (at most CREEP_PART_MAX_ENERGY a part). That energy, then the
-// cargo, goes into a container on the tile while it has room; the rest is left in the
-// tombstone.
-func spawnTombstone(w *World, room *Room, creep *Entity) {
+// spawnTombstone follows creeps/_die.js. The body returns dropRate of its cost
+// (CREEP_CORPSE_RATE, or 1.0 for recycleCreep), scaled by the life left (at most
+// CREEP_PART_MAX_ENERGY a part). That energy, then the cargo, goes into a container on the
+// tile while it has room; the rest is left in the tombstone.
+func spawnTombstone(w *World, room *Room, creep *Entity, dropRate float64) {
 	var container *Entity
 	for _, e := range room.Entities {
 		if e.Type == StructureContainer && e.X == creep.X && e.Y == creep.Y && e.Hits > 0 {
@@ -39,7 +39,7 @@ func spawnTombstone(w *World, room *Room, creep *Entity) {
 			store[res] += amount
 		}
 	}
-	if body := corpseEnergy(w, creep); body > 0 {
+	if body := corpseEnergy(w, creep, dropRate); body > 0 {
 		keep(ResourceEnergy, body)
 	}
 	for _, res := range sortedStoreKeys(creep.Store) {
@@ -65,7 +65,7 @@ func spawnTombstone(w *World, room *Room, creep *Entity) {
 
 // corpseEnergy is the body energy _die.js returns. ticksToLive is the value the creep's
 // owner saw this turn (Go processes the turn at GameTime+1).
-func corpseEnergy(w *World, creep *Entity) int {
+func corpseEnergy(w *World, creep *Entity, dropRate float64) int {
 	if creep.AgeTime <= 0 {
 		return 0
 	}
@@ -73,7 +73,7 @@ func corpseEnergy(w *World, creep *Entity) int {
 	if hasPart(creep, PartClaim) {
 		lifeTime = CreepClaimLifeTime
 	}
-	lifeRate := CreepCorpseRate * float64(creep.AgeTime-(w.GameTime-1)) / lifeTime
+	lifeRate := dropRate * float64(creep.AgeTime-(w.GameTime-1)) / lifeTime
 	total := 0.0
 	for _, p := range creep.Body {
 		total += min(CreepPartMaxEnergy, float64(BodyPartCost[p.Type])*lifeRate)

@@ -7,11 +7,11 @@ import (
 )
 
 // ValidateSpawnCreep validates a spawnCreep call without queuing an intent (used for dryRun).
-func (w *World) ValidateSpawnCreep(userID, spawnID string, body []string, creepName string, directions []int) int {
+func (w *World) ValidateSpawnCreep(userID string, r SpawnCreepRequest) int {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 
-	actor := w.getEntityLocked(spawnID)
+	actor := w.getEntityLocked(r.ActorID)
 	if actor == nil {
 		return ErrInvalidTarget
 	}
@@ -22,10 +22,11 @@ func (w *World) ValidateSpawnCreep(userID, spawnID string, body []string, creepN
 	if room == nil {
 		return ErrInvalidTarget
 	}
-	return w.validateSpawnCreepLocked(userID, actor, room, body, creepName, directions)
+	return w.validateSpawnCreepLocked(userID, actor, room, r)
 }
 
-func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Room, body []string, creepName string, directions []int) int {
+func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Room, r SpawnCreepRequest) int {
+	body, creepName, directions := r.Body, r.CreepName, r.Directions
 	if actor.Type != StructureSpawn {
 		return ErrInvalidTarget
 	}
@@ -47,7 +48,20 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 	if code := w.spawnConflict(userID, actor.ID, creepName); code != OK {
 		return code
 	}
-	if room.EnergyAvailable(userID) < cost {
+	energy := room.EnergyAvailable(userID)
+	if r.EnergyStructures != nil {
+		// game/structures.js calcEnergyAvailable: any listed spawn or extension counts here.
+		energy = 0
+		seen := make(map[string]bool, len(r.EnergyStructures))
+		for _, id := range r.EnergyStructures {
+			e := w.getEntityLocked(id)
+			if e != nil && !seen[id] && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+				seen[id] = true
+				energy += e.UsedCapacity(ResourceEnergy)
+			}
+		}
+	}
+	if energy < cost {
 		return ErrNotEnoughEnergy
 	}
 	return OK

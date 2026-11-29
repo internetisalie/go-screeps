@@ -356,12 +356,22 @@ func (vm *BotVM) fillSpawn(w *entWrap, e *engine.Entity, gameTime int64) {
 		return
 	}
 	if w.spawning == nil {
-		w.spawning = rt.NewTableWithCapacity(0, 3)
+		w.spawning = rt.NewTableWithCapacity(0, 4)
+		w.spawning.SetMetatable(vm.spawningMeta(w.tbl, e.ID))
 	}
 	sp := w.spawning
 	tblSet(sp, "name", rt.StringValue(e.SpawningInfo.Name))
 	tblSet(sp, "needTime", rt.IntValue(int64(e.SpawningInfo.NeedTime)))
 	tblSet(sp, "remainingTime", rt.IntValue(max(e.SpawningInfo.SpawnTime-gameTime, 0)))
+	var dirs rt.Value = rt.NilValue
+	if len(e.SpawningInfo.Directions) > 0 {
+		dt := rt.NewTableWithCapacity(len(e.SpawningInfo.Directions), 0)
+		for i, d := range e.SpawningInfo.Directions {
+			dt.Set(rt.IntValue(int64(i+1)), rt.IntValue(int64(d)))
+		}
+		dirs = rt.TableValue(dt)
+	}
+	tblSet(sp, "directions", dirs)
 	tblSet(w.tbl, "spawning", rt.TableValue(sp))
 }
 
@@ -389,6 +399,40 @@ func (vm *BotVM) fillController(w *entWrap, e *engine.Entity, gameTime int64) {
 	}
 	setOpt(t, "upgradeBlocked", e.UpgradeBlocked > gameTime, rt.IntValue(e.UpgradeBlocked-gameTime))
 	setOpt(t, "ticksToDowngrade", e.DowngradeTime > 0, rt.IntValue(max(e.DowngradeTime-gameTime, 0)))
+}
+
+// spawningMeta gives a StructureSpawn.Spawning table its spawn (not enumerable, as in
+// game/structures.js) and its setDirections and cancel methods.
+func (vm *BotVM) spawningMeta(spawnTbl *rt.Table, spawnID string) *rt.Table {
+	idx := rt.NewTableWithCapacity(0, 3)
+	tblSet(idx, "spawn", rt.TableValue(spawnTbl))
+	tblSet(idx, "setDirections", rt.FunctionValue(vm.newGoFunc("Spawning.setDirections", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+		if vm.world == nil {
+			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+		}
+		var dirs []int
+		if dt, ok := argAt(c, 1).TryTable(); ok {
+			for i := 1; i <= int(dt.Len()); i++ {
+				d, ok := asInt(tblGetInt(dt, i))
+				if !ok {
+					return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+				}
+				dirs = append(dirs, d)
+			}
+		}
+		code := vm.world.QueueSpawnAction(vm.UserID, engine.SetSpawnDirectionsRequest{ActorID: spawnID, Directions: dirs})
+		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
+	}, 2, false)))
+	tblSet(idx, "cancel", rt.FunctionValue(vm.newGoFunc("Spawning.cancel", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+		if vm.world == nil {
+			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+		}
+		code := vm.world.QueueSpawnAction(vm.UserID, engine.CancelSpawningRequest{ActorID: spawnID})
+		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
+	}, 1, false)))
+	mt := rt.NewTableWithCapacity(0, 1)
+	tblSet(mt, "__index", rt.TableValue(idx))
+	return mt
 }
 
 func (vm *BotVM) bindActivateSafeMode(t *rt.Table, ctrlID string) {

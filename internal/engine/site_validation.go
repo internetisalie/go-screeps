@@ -11,11 +11,12 @@ func (w *World) spawnConflict(userID, actorID, creepName string) int {
 	}
 	// Also check pending spawn intents this tick.
 	for _, pending := range w.pending.spawns {
-		if pending.userID == userID {
-			if pending.request.ActorID == actorID {
+		r, ok := pending.request.(SpawnCreepRequest)
+		if ok && pending.userID == userID {
+			if r.ActorID == actorID {
 				return ErrBusy
 			}
-			if pending.request.CreepName == creepName {
+			if r.CreepName == creepName {
 				return ErrNameExists
 			}
 		}

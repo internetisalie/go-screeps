@@ -460,7 +460,9 @@ func (vm *BotVM) initMetatables() {
 	})
 
 	vm.spawnMT = makeMT(map[string]methodSpec{
-		"spawnCreep": {vm.spawnCreep, 4},
+		"spawnCreep":   {vm.spawnCreep, 4},
+		"renewCreep":   {targetAction(vm, queueSpawnTarget[engine.RenewCreepRequest]), 2},
+		"recycleCreep": {targetAction(vm, queueSpawnTarget[engine.RecycleCreepRequest]), 2},
 	})
 
 	vm.towerMT = makeMT(map[string]methodSpec{
@@ -1754,6 +1756,10 @@ func queueCreepTarget[R engine.CreepAction](w *engine.World, user string, r R) i
 	return w.QueueCreepAction(user, r)
 }
 
+func queueSpawnTarget[R engine.SpawnAction](w *engine.World, user string, r R) int {
+	return w.QueueSpawnAction(user, r)
+}
+
 func queueTowerTarget[R engine.TowerAction](w *engine.World, user string, r R) int {
 	return w.QueueTowerAction(user, r)
 }
@@ -1882,22 +1888,21 @@ func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		}
 	}
 
-	var dirs []int
-	var memTbl *rt.Table
-	dryRun := false
-	memTbl, dryRun, dirs = parseSpawnOptions(optsVal, memTbl, dryRun, dirs)
+	memTbl, dryRun, dirs, energyStructures := parseSpawnOptions(optsVal)
+	request := engine.SpawnCreepRequest{
+		ActorID:          spawnID,
+		CreepName:        name,
+		Body:             body,
+		Directions:       dirs,
+		EnergyStructures: energyStructures,
+	}
 
 	if dryRun {
-		code := vm.world.ValidateSpawnCreep(vm.UserID, spawnID, body, name, dirs)
+		code := vm.world.ValidateSpawnCreep(vm.UserID, request)
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 
-	code := vm.world.QueueSpawnCreep(vm.UserID, engine.SpawnCreepRequest{
-		ActorID:    spawnID,
-		CreepName:  name,
-		Body:       body,
-		Directions: dirs,
-	})
+	code := vm.world.QueueSpawnCreep(vm.UserID, request)
 
 	if code == engine.OK && memTbl != nil {
 		creepsMem := vm.ensureMemorySubtable("creeps")
@@ -1907,8 +1912,18 @@ func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
-func parseSpawnOptions(optsVal rt.Value, memTbl *rt.Table, dryRun bool, dirs []int) (*rt.Table, bool, []int) {
+// parseSpawnOptions reads spawnCreep's options. energyStructures is nil when the option is
+// absent, and non-nil (possibly empty) when it is given, as game/structures.js tells the two apart.
+func parseSpawnOptions(optsVal rt.Value) (memTbl *rt.Table, dryRun bool, dirs []int, energyStructures []string) {
 	if optsTbl, ok := optsVal.TryTable(); ok {
+		if esTbl, ok := tblGet(optsTbl, "energyStructures").TryTable(); ok {
+			energyStructures = []string{}
+			for i := 1; i <= int(esTbl.Len()); i++ {
+				if id, ok := extractTargetID(tblGetInt(esTbl, i)); ok {
+					energyStructures = append(energyStructures, id)
+				}
+			}
+		}
 		if m, ok := tblGet(optsTbl, "memory").TryTable(); ok {
 			memTbl = m
 		}
@@ -1924,7 +1939,7 @@ func parseSpawnOptions(optsVal rt.Value, memTbl *rt.Table, dryRun bool, dirs []i
 			}
 		}
 	}
-	return memTbl, dryRun, dirs
+	return memTbl, dryRun, dirs, energyStructures
 }
 
 func (vm *BotVM) linkTransferEnergy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

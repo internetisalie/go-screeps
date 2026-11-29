@@ -215,3 +215,47 @@ func TestConsoleAgainstBackgroundLoop(t *testing.T) {
 		t.Fatalf("Game.time stayed at %d: the loop never ran between commands", first)
 	}
 }
+
+// StructureSpawn.Spawning carries the spawn (not enumerable), its directions, and the
+// setDirections and cancel methods; renewCreep and recycleCreep are spawn methods.
+func TestSpawningObjectMethods(t *testing.T) {
+	runner, _ := consoleRunner(t, `
+return function(game, memory) end
+`)
+	runner.StepTick()
+	eval := func(src string) string {
+		t.Helper()
+		out, err := runner.EvalConsole("Con", src)
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		return out
+	}
+	if got := eval(`type(Game.spawns.Spawn1.renewCreep) == "function" and type(Game.spawns.Spawn1.recycleCreep) == "function"`); got != "true" {
+		t.Fatal("renewCreep/recycleCreep missing")
+	}
+	if got := eval(`Game.spawns.Spawn1:spawnCreep({"move","move"}, "c1", {directions = {3}})`); got != "0" {
+		t.Fatalf("spawnCreep = %s", got)
+	}
+	runner.StepTick()
+	if got := eval(`local s = Game.spawns.Spawn1.spawning; return s.spawn.id == Game.spawns.Spawn1.id and s.directions[1] == 3 and rawget(s, "spawn") == nil`); got != "true" {
+		t.Fatalf("spawning.spawn/directions = %s", got)
+	}
+	if got := eval(`Game.spawns.Spawn1.spawning:setDirections({})`); got != "-10" {
+		t.Fatalf("setDirections({}) = %s, want ERR_INVALID_ARGS", got)
+	}
+	if got := eval(`Game.spawns.Spawn1.spawning:setDirections({7, 7})`); got != "0" {
+		t.Fatalf("setDirections = %s", got)
+	}
+	runner.StepTick()
+	if got := eval(`#Game.spawns.Spawn1.spawning.directions == 1 and Game.spawns.Spawn1.spawning.directions[1] == 7`); got != "true" {
+		t.Fatal("setDirections did not apply")
+	}
+	if got := eval(`Game.spawns.Spawn1.spawning:cancel()`); got != "0" {
+		t.Fatalf("cancel = %s", got)
+	}
+	runner.StepTick()
+	if got := eval(`Game.spawns.Spawn1.spawning == nil and Game.creeps.c1 == nil`); got != "true" {
+		t.Fatal("cancel did not remove the unborn creep")
+	}
+}

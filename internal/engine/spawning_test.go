@@ -33,11 +33,12 @@ func TestSpawningWithExtensions(t *testing.T) {
 		t.Fatalf("expected ERR_BUSY, got %d", code)
 	}
 
-	w.Step() // Starts spawning; deducts 300 from spawn + 50 from ext1.
+	w.Step() // Starts spawning; deducts 300 from spawn + 50 from ext1 (the nearer extension).
 	if spawn.SpawningInfo == nil {
 		t.Fatal("expected spawn.SpawningInfo to be set")
 	}
-	if spawn.UsedCapacity(ResourceEnergy) != 0 || ext1.UsedCapacity(ResourceEnergy) != 0 || ext2.UsedCapacity(ResourceEnergy) != 50 {
+	// The room is left under 300, so the spawn regains 1 the same tick, spawning or not.
+	if spawn.UsedCapacity(ResourceEnergy) != 1 || ext1.UsedCapacity(ResourceEnergy) != 0 || ext2.UsedCapacity(ResourceEnergy) != 50 {
 		t.Fatalf("unexpected energy after spawn deduction: spawn=%d ext1=%d ext2=%d",
 			spawn.UsedCapacity(ResourceEnergy), ext1.UsedCapacity(ResourceEnergy), ext2.UsedCapacity(ResourceEnergy))
 	}

@@ -51,7 +51,7 @@ func (w *World) Step() {
 
 	// 1. Intents: new spawns, creep actions, towers and links. Combat damage and healing are
 	//    buffered so duels are order-independent.
-	startSpawns(w, pending.spawns)
+	processSpawnIntents(w, pending.spawns)
 	deltas := newCombatDeltas()
 	processCreepActions(w, pending.creeps, deltas)
 	processTowers(w, pending.towers, deltas)
@@ -140,13 +140,15 @@ func processRoomPassives(w *World, roomNames []string) {
 
 		ctrl := room.FindController()
 
-		// Track total spawn+extension energy per user for Screeps passive spawn regen (< 300).
-		userEnergy := make(map[string]int)
-		for _, id := range ids {
-			if e, ok := room.Entities[id]; ok && (e.Type == StructureSpawn || e.Type == StructureExtension) {
-				userEnergy[e.User] += e.UsedCapacity(ResourceEnergy)
+		// processor.js snapshots the room's spawn and extension energy, every user's, once
+		// after the intents; spawns/tick.js regenerates against that total.
+		energyAvailable := 0
+		for _, e := range room.Entities {
+			if e.Type == StructureSpawn || e.Type == StructureExtension {
+				energyAvailable += e.UsedCapacity(ResourceEnergy)
 			}
 		}
+		regen := regenSpawns(room, ctrl)
 
 		for _, id := range ids {
 			e, ok := room.Entities[id]
@@ -154,7 +156,7 @@ func processRoomPassives(w *World, roomNames []string) {
 				continue
 			}
 
-			tickRoomEntity(w, room, e, id, ctrl, userEnergy)
+			tickRoomEntity(w, room, e, id, ctrl, energyAvailable, regen)
 
 			removeDestroyedStructure(w, room, e, id)
 		}
@@ -182,12 +184,43 @@ func (r *Room) sortedPassiveIDs() []string {
 	return r.passiveIDs
 }
 
-func tickSpawn(e *Entity, userEnergy map[string]int) {
-	if e.SpawningInfo == nil && userEnergy[e.User] < SpawnEnergyCapacity && e.UsedCapacity(ResourceEnergy) < SpawnEnergyCapacity {
-		if added := e.AddStore(ResourceEnergy, 1); added > 0 {
-			userEnergy[e.User] += added
+// tickSpawn follows spawns/tick.js: a spawn the room's controller allows gains 1 energy a
+// tick, spawning or not, while the room's snapshot total is under SPAWN_ENERGY_CAPACITY.
+func tickSpawn(e *Entity, energyAvailable int, regen map[*Entity]bool) {
+	if regen[e] && energyAvailable < SpawnEnergyCapacity && e.UsedCapacity(ResourceEnergy) < SpawnEnergyCapacity {
+		e.AddStore(ResourceEnergy, 1)
+	}
+}
+
+// regenSpawns lists the spawns spawns/tick.js lets regenerate: the controller's owner's, at
+// level 1 or more, and when the room holds more spawns than the level allows, only the ones
+// nearest the controller (counting every user's spawns).
+func regenSpawns(room *Room, ctrl *Entity) map[*Entity]bool {
+	if ctrl == nil || ctrl.Level < 1 || ctrl.User == "" {
+		return nil
+	}
+	var spawns []*Entity
+	for _, e := range room.Entities {
+		if e.Type == StructureSpawn {
+			spawns = append(spawns, e)
 		}
 	}
+	sort.Slice(spawns, func(i, j int) bool {
+		di := ChebyshevDist(spawns[i].X, spawns[i].Y, ctrl.X, ctrl.Y)
+		dj := ChebyshevDist(spawns[j].X, spawns[j].Y, ctrl.X, ctrl.Y)
+		if di != dj {
+			return di < dj
+		}
+		return spawns[i].ID < spawns[j].ID
+	})
+	allowed := ControllerStructures[StructureSpawn][ctrl.Level]
+	out := make(map[*Entity]bool)
+	for i, e := range spawns {
+		if i < allowed && e.User == ctrl.User {
+			out[e] = true
+		}
+	}
+	return out
 }
 
 // tickSource follows sources/tick.js. The regeneration timer starts whenever the source is
@@ -330,16 +363,16 @@ func tickCreep(e *Entity, w *World, id string, room *Room) {
 		if e.Hits <= 0 {
 			w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(e.User), e.Name), e)
 		}
-		spawnTombstone(w, room, e)
+		spawnTombstone(w, room, e, CreepCorpseRate)
 		delete(room.Entities, id)
 	}
 }
 
-func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, userEnergy map[string]int) {
+func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, energyAvailable int, regen map[*Entity]bool) {
 	roomOwned := ctrl != nil && ctrl.User != ""
 	switch e.Type {
 	case StructureSpawn:
-		tickSpawn(e, userEnergy)
+		tickSpawn(e, energyAvailable, regen)
 	case TypeSource:
 		tickSource(e, w, ctrl)
 	case StructureController:

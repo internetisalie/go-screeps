@@ -1,23 +1,20 @@
 package engine
 
-import "slices"
-
 type SpawnCreepRequest struct {
 	ActorID, CreepName string
 	Body               []string
 	Directions         []int
+	// EnergyStructures lists the spawns and extensions to draw from, in order. Nil draws in
+	// the default order; an empty non-nil list draws from nothing.
+	EnergyStructures []string
 }
 
 func (w *World) QueueSpawnCreep(user string, r SpawnCreepRequest) int {
-	return w.queueActor(user, r.ActorID, false, r.validate, func() {
-		r.Body = slices.Clone(r.Body)
-		r.Directions = slices.Clone(r.Directions)
-		w.pending.spawns = append(w.pending.spawns, authorized[SpawnCreepRequest]{user, r})
-	})
+	return w.QueueSpawnAction(user, r)
 }
 
 func (r SpawnCreepRequest) validate(v actorContext) int {
-	return v.w.validateSpawnCreepLocked(v.userID, v.actor, v.room, r.Body, r.CreepName, r.Directions)
+	return v.w.validateSpawnCreepLocked(v.userID, v.actor, v.room, r)
 }
 
 type LinkTransferRequest struct {

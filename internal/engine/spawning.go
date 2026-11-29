@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 )
 
@@ -44,13 +45,6 @@ func (r *Room) EnergyCapacityAvailable(user string) int {
 	return total
 }
 
-// startSpawns applies the tick's spawnCreep intents.
-func startSpawns(w *World, spawnIntents []authorized[SpawnCreepRequest]) {
-	for _, in := range spawnIntents {
-		startSpawn(w, in.userID, in.request)
-	}
-}
-
 // completeSpawns finishes every spawn whose timer has elapsed (spawns/tick.js).
 func completeSpawns(w *World, roomNames []string) {
 	for _, rName := range roomNames {
@@ -69,28 +63,61 @@ func completeSpawns(w *World, roomNames []string) {
 	}
 }
 
-func paySpawnCost(spawn *Entity, room *Room, userID string, cost int) bool {
-	// Deduct energy from the spawning spawn first, then other owned spawns and extensions sorted by ID.
-	rem := cost
-	rem -= spawn.SubStore(ResourceEnergy, rem)
-	if rem > 0 {
-		var srcIDs []string
-		for id, e := range room.Entities {
-			if id != spawn.ID && (e.Type == StructureExtension || e.Type == StructureSpawn) && e.User == userID && e.UsedCapacity(ResourceEnergy) > 0 {
-				srcIDs = append(srcIDs, id)
+// chargeEnergy follows spawns/_charge-energy.js. With no energyStructures list it takes the
+// owner's spawns nearest the spawning spawn first (itself included), then the extensions
+// nearest it. With a list it takes the owner's spawns and extensions in the listed order.
+// Nothing is taken unless the whole cost is there.
+func chargeEnergy(spawn *Entity, room *Room, cost int, energyStructures []string) bool {
+	var sources []*Entity
+	if energyStructures == nil {
+		var spawns, exts []*Entity
+		for _, e := range room.Entities {
+			if e.User != spawn.User {
+				continue
+			}
+			switch e.Type {
+			case StructureSpawn:
+				spawns = append(spawns, e)
+			case StructureExtension:
+				exts = append(exts, e)
 			}
 		}
-		sort.Strings(srcIDs)
-		for _, id := range srcIDs {
-			if rem <= 0 {
-				break
+		byDistance := func(list []*Entity) {
+			sort.Slice(list, func(i, j int) bool {
+				di := ChebyshevDist(list[i].X, list[i].Y, spawn.X, spawn.Y)
+				dj := ChebyshevDist(list[j].X, list[j].Y, spawn.X, spawn.Y)
+				if di != dj {
+					return di < dj
+				}
+				return list[i].ID < list[j].ID
+			})
+		}
+		byDistance(spawns)
+		byDistance(exts)
+		sources = append(spawns, exts...)
+	} else {
+		seen := make(map[string]bool, len(energyStructures))
+		for _, id := range energyStructures {
+			e := room.Entities[id]
+			if e == nil || seen[id] || e.User != spawn.User || (e.Type != StructureSpawn && e.Type != StructureExtension) {
+				continue
 			}
-			rem -= room.Entities[id].SubStore(ResourceEnergy, rem)
+			seen[id] = true
+			sources = append(sources, e)
 		}
 	}
-	if rem > 0 {
-		// Should not happen since EnergyAvailable was checked, but never allow unpaid spawns.
+	total := 0
+	for _, e := range sources {
+		total += e.UsedCapacity(ResourceEnergy)
+	}
+	if total < cost {
 		return false
+	}
+	for _, e := range sources {
+		if cost <= 0 {
+			break
+		}
+		cost -= e.SubStore(ResourceEnergy, cost)
 	}
 	return true
 }
@@ -105,11 +132,7 @@ func startSpawn(w *World, userID string, in SpawnCreepRequest) {
 		return
 	}
 	cost := BodyCost(in.Body)
-	if cost <= 0 || room.EnergyAvailable(userID) < cost {
-		return
-	}
-
-	if !paySpawnCost(spawn, room, userID, cost) {
+	if cost <= 0 || !chargeEnergy(spawn, room, cost, in.EnergyStructures) {
 		return
 	}
 
@@ -150,7 +173,7 @@ func startSpawn(w *World, userID string, in SpawnCreepRequest) {
 		NeedTime:   needTime,
 		SpawnTime:  w.GameTime - 1 + int64(needTime),
 		CreepID:    creepID,
-		Directions: in.Directions,
+		Directions: UniqueDirections(in.Directions),
 	}
 }
 
@@ -165,41 +188,86 @@ func completeSpawn(w *World, room *Room, spawn *Entity) {
 		return
 	}
 
-	var dirs []int
-	for _, d := range info.Directions {
-		if d >= Top && d <= TopLeft {
-			dirs = append(dirs, d)
+	if !bornCreep(w, room, spawn, creep) {
+		// Every allowed tile is blocked: retry next tick (tick.js: spawnTime = 1+gameTime).
+		info.SpawnTime = w.GameTime
+		return
+	}
+	creep.Spawning = false
+	if o := w.output[creep.User]; o != nil {
+		o.CreepsSpawned++
+	}
+	ttl := int64(CreepLifeTime)
+	if creep.CountActiveParts(PartClaim) > 0 {
+		ttl = int64(CreepClaimLifeTime)
+	}
+	creep.AgeTime = w.GameTime + ttl
+	spawn.SpawningInfo = nil
+	w.recordEventLocked(room.Name, "spawn", fmt.Sprintf("Spawned: %s", creep.Name), creep)
+}
+
+// bornCreep follows spawns/_born-creep.js. The newborn takes the first allowed direction
+// whose tile holds no obstacle, obstacle-type site or creep, and is not wall terrain without
+// a road. If none is free and one of them holds a hostile creep, that creep is killed and the
+// newborn takes its tile (spawn-stomp), unless a direction the bot left out is open. Spawns
+// complete after movement, so creeps are already on the tiles they moved to.
+func bornCreep(w *World, room *Room, spawn, creep *Entity) bool {
+	all := []int{Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left, TopLeft}
+	dirs := all
+	if len(spawn.SpawningInfo.Directions) > 0 {
+		dirs = spawn.SpawningInfo.Directions
+	}
+	var hostile *Entity
+	for _, d := range dirs {
+		x, y := spawn.X+DirDX[d], spawn.Y+DirDY[d]
+		if !bornTileBlocked(room, x, y, true) {
+			creep.X, creep.Y = x, y
+			return true
+		}
+		if hostile == nil {
+			for _, e := range room.Entities {
+				if e.Type == TypeCreep && e.X == x && e.Y == y && e.User != spawn.User {
+					hostile = e
+					break
+				}
+			}
 		}
 	}
-	if len(dirs) == 0 {
-		dirs = []int{Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left, TopLeft}
+	if hostile == nil {
+		return false
 	}
-	placed := false
-	for _, d := range dirs {
-		if d < Top || d > TopLeft {
+	for _, d := range all {
+		if slices.Contains(dirs, d) {
 			continue
 		}
-		nx, ny := spawn.X+DirDX[d], spawn.Y+DirDY[d]
-		if room.IsWalkableFor(nx, ny, creep.User, false) {
-			creep.X = nx
-			creep.Y = ny
-			creep.Spawning = false
-			if o := w.output[creep.User]; o != nil {
-				o.CreepsSpawned++
-			}
-			ttl := int64(CreepLifeTime)
-			if creep.CountActiveParts(PartClaim) > 0 {
-				ttl = int64(CreepClaimLifeTime)
-			}
-			creep.AgeTime = w.GameTime + ttl
-			spawn.SpawningInfo = nil
-			w.recordEventLocked(room.Name, "spawn", fmt.Sprintf("Spawned: %s", creep.Name), creep)
-			placed = true
-			break
+		if !bornTileBlocked(room, spawn.X+DirDX[d], spawn.Y+DirDY[d], false) {
+			return false
 		}
 	}
-	if !placed {
-		// Every adjacent tile is occupied: retry next tick (tick.js: spawnTime = 1+gameTime).
-		info.SpawnTime = w.GameTime
+	w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(hostile.User), hostile.Name), hostile)
+	spawnTombstone(w, room, hostile, CreepCorpseRate)
+	delete(room.Entities, hostile.ID)
+	creep.X, creep.Y = hostile.X, hostile.Y
+	return true
+}
+
+// bornTileBlocked reports whether a newborn cannot appear on the tile. roadOverWall is false
+// for the spawn-stomp check of the unchosen directions, which ignores roads on walls.
+func bornTileBlocked(room *Room, x, y int, roadOverWall bool) bool {
+	if !InBounds(x, y) {
+		return true
 	}
+	road := false
+	for _, e := range room.Entities {
+		if e.X != x || e.Y != y {
+			continue
+		}
+		if obstacleTypes[e.Type] || (e.Type == TypeConstructionSite && obstacleTypes[e.StructureType]) {
+			return true
+		}
+		if e.Type == StructureRoad {
+			road = true
+		}
+	}
+	return room.TerrainAt(x, y) == TerrainMaskWall && !(roadOverWall && road)
 }
