@@ -46,13 +46,25 @@ function RaiderBot:cleanupMemory()
     end
 end
 
----Adopt any owned creep missing creep.memory.role.
+---Roles this bot runs. A creep with any other role (one another bot spawned) is re-adopted:
+---left without a handler it would idle, and a creep idling on an exit tile is sent back
+---across the border every tick.
+local KNOWN_ROLES <const> = {
+    harvester = true, hauler = true, upgrader = true, builder = true,
+    defender = true, scout = true, brawler = true, skirmisher = true, medic = true,
+}
+
+---Adopt any owned creep missing creep.memory.role, or carrying a role this bot does not run.
 function RaiderBot:adoptUnassignedCreeps()
     local game = self.game
     if not game.creeps then
         return
     end
     for _, creep in pairs(game.creeps) do
+        if creep.memory and creep.memory.role ~= nil and not KNOWN_ROLES[creep.memory.role] then
+            creep.memory.homeRoom = creep.memory.homeRoom or creep.memory.room
+            creep.memory.role = nil
+        end
         if creep.memory and creep.memory.role == nil then
             local attack, ranged, heal, work, carry = 0, 0, 0, 0, 0
             if creep.body then

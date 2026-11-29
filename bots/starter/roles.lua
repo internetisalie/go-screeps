@@ -377,7 +377,9 @@ function CreepAgent.pickNextScoutRoom(homeRoomName)
         return bestRoom
     end
 
-    -- Multi-hop (2-hop) scouting: check neighbors of known 1-hop rooms.
+    -- Multi-hop (2-hop) scouting: check neighbors of known 1-hop rooms. Skip those behind a
+    -- neighbor with recent hostiles: the scout retreats from that room as soon as it steps in,
+    -- and picking the same room again sends it straight back across the exit.
     local hop2Seen = { [homeRoomName] = true } ---@type table<string, boolean>
     for _, rName in ipairs(candidates) do
         hop2Seen[rName] = true
@@ -385,7 +387,9 @@ function CreepAgent.pickNextScoutRoom(homeRoomName)
     local hop2Candidates = {} ---@type string[]
     for _, rName in ipairs(candidates) do
         local info = intelMap[rName]
-        if info and type(info.exits) == "table" then
+        local hostileVia = info and (info.hostiles or 0) > 0 and info.lastSeen
+            and (now - info.lastSeen) <= HOSTILE_INTEL_TTL
+        if info and not hostileVia and type(info.exits) == "table" then
             for _, nextName in pairs(info.exits) do
                 if type(nextName) == "string" and nextName ~= "" and not hop2Seen[nextName] then
                     hop2Seen[nextName] = true
@@ -1184,6 +1188,16 @@ function CreepAgent:scout()
         self.memory.targetRoom = nil
         self:moveAcrossExit(homeRoom, nil)
         return
+    end
+
+    -- A 2-hop target lies beyond this room: keep going rather than turning back here, which
+    -- would only pick the same target again at home.
+    local targetRoom = self.memory.targetRoom
+    if targetRoom and room.name ~= targetRoom then
+        if self:moveAcrossExit(targetRoom, nil) then
+            return
+        end
+        self.memory.targetRoom = nil
     end
 
     self.memory.scoutTicks = (self.memory.scoutTicks or 0) + 1

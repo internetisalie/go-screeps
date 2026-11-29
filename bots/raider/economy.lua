@@ -625,6 +625,13 @@ function EconomyAgent.run(creep)
     if not creep or creep.spawning or not creep.memory then
         return
     end
+    -- Economy roles work the room they stand in; one outside an owned room heads home.
+    local home = creep.memory.homeRoom
+    local room = creep.room
+    if home and room and room.name ~= home and not (room.controller and room.controller.my) then
+        creep:moveTo(screeps.RoomPosition(25, 25, home), { range = 20 })
+        return
+    end
     if creep.memory.role ~= "hauler" and Hive.resume(creep) then return end
     EconomyAgent.new(creep):execute()
 end
