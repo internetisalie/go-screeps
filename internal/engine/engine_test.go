@@ -283,8 +283,9 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	w.QueueCreepAction(alice, HealRequest{ActorID: fighter.ID, TargetID: fighter.ID})
 	w.QueueCreepAction(alice, SayRequest{ActorID: fighter.ID, Message: "gg"})
 	w.Step()
-	if fighter.SayText != "gg" || enemy.Hits != 160 {
-		t.Fatalf("expected say=gg and enemy hits=160, got say=%q hits=%d", fighter.SayText, enemy.Hits)
+	// creeps/intents.js: heal cancels attack, but not rangedAttack, so only the 10 ranged lands.
+	if fighter.SayText != "gg" || enemy.Hits != 190 {
+		t.Fatalf("expected say=gg and enemy hits=190, got say=%q hits=%d", fighter.SayText, enemy.Hits)
 	}
 
 	// Creep death via AgeTime -> Tombstone -> Tombstone decay drops resources.
@@ -538,8 +539,16 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 		t.Fatalf("rangedHeal failed: %d", c)
 	}
 	w.Step()
-	if wall.Hits != 100 || injured.Hits != 154 {
-		t.Fatalf("unexpected dismantle/rangedHeal: wall=%d injured=%d", wall.Hits, injured.Hits)
+	// creeps/intents.js: rangedHeal cancels dismantle the same tick.
+	if wall.Hits != 200 || injured.Hits != 154 {
+		t.Fatalf("dismantle+rangedHeal: wall=%d injured=%d, want 200 and 154", wall.Hits, injured.Hits)
+	}
+	if c := w.QueueCreepAction(user, DismantleRequest{ActorID: worker.ID, TargetID: wall.ID}); c != OK {
+		t.Fatalf("dismantle failed: %d", c)
+	}
+	w.Step()
+	if wall.Hits != 100 {
+		t.Fatalf("dismantle alone: wall=%d, want 100", wall.Hits)
 	}
 
 	// Test mineral harvesting.

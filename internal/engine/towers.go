@@ -24,15 +24,19 @@ func towerEffectPower(basePower, dist int) int {
 }
 
 func processTowers(w *World, intents []TowerAction, deltas *combatDeltas) {
-	// One action per tower per tick (last wins).
+	// One action per tower per tick, as towers/intents.js: heal, else repair, else attack,
+	// whatever the call order. Within one kind the last call wins (intents.set).
 	byTower := make(map[string]TowerAction, len(intents))
 	order := make([]string, 0, len(intents))
 	for _, in := range intents {
 		id := in.endpoints().actorID
-		if _, exists := byTower[id]; !exists {
+		prev, exists := byTower[id]
+		if !exists {
 			order = append(order, id)
 		}
-		byTower[id] = in
+		if !exists || towerIntentRank(in) >= towerIntentRank(prev) {
+			byTower[id] = in
+		}
 	}
 
 	for _, tid := range order {
@@ -54,5 +58,17 @@ func processTowers(w *World, intents []TowerAction, deltas *combatDeltas) {
 		}
 
 		in.applyTower(w, room, tower, target, deltas)
+	}
+}
+
+// towerIntentRank orders tower intents by the reference's precedence: heal > repair > attack.
+func towerIntentRank(a TowerAction) int {
+	switch a.(type) {
+	case TowerHealRequest:
+		return 2
+	case TowerRepairRequest:
+		return 1
+	default:
+		return 0
 	}
 }

@@ -86,21 +86,30 @@ func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeReques
 	}
 }
 
+// processCreepActions follows creeps/intents.js. Creeps are taken in the order their first
+// intent arrived; each creep's actions run in actionKind order, and an action whose priority
+// list (actionPriorities) names another intent the creep has this tick is dropped.
 func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) {
-	// Keep one intent per (actorID, conflictGroup) — last intent wins.
-	dedup := make(map[creepActionKey]CreepAction, len(intents))
-	order := make([]creepActionKey, 0, len(intents))
+	type creepIntents struct {
+		actorID string
+		byKind  [numActionKinds]CreepAction
+	}
+	index := make(map[string]int, len(intents))
+	var creeps []creepIntents
 	for _, in := range intents {
 		k := in.key()
-		if _, exists := dedup[k]; !exists {
-			order = append(order, k)
+		i, ok := index[k.actorID]
+		if !ok {
+			i = len(creeps)
+			index[k.actorID] = i
+			creeps = append(creeps, creepIntents{actorID: k.actorID})
 		}
-		dedup[k] = in
+		creeps[i].byKind[k.kind] = in
 	}
 
-	for _, k := range order {
-		in := dedup[k]
-		actor := w.getEntityLocked(k.actorID)
+	for i := range creeps {
+		c := &creeps[i]
+		actor := w.getEntityLocked(c.actorID)
 		if actor == nil || actor.Type != TypeCreep || actor.Spawning || actor.Hits <= 0 {
 			continue
 		}
@@ -108,8 +117,19 @@ func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) 
 		if room == nil {
 			continue
 		}
-
-		in.apply(creepContext{w, room, actor, deltas})
+		ctx := creepContext{w, room, actor, deltas}
+	kinds:
+		for kind, in := range c.byKind {
+			if in == nil {
+				continue
+			}
+			for _, blocker := range actionPriorities[kind] {
+				if c.byKind[blocker] != nil {
+					continue kinds
+				}
+			}
+			in.apply(ctx)
+		}
 	}
 }
 

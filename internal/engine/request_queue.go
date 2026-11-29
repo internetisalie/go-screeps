@@ -73,24 +73,52 @@ type CreepAction interface {
 	apply(creepContext)
 }
 
-// Actions sharing a slot compete for the same creep's turn within a tick.
-type actionSlot uint8
+// actionKind names a creep action. The order is creepActions in creeps/intents.js: a creep's
+// actions are applied in this order each tick, whatever order the bot called them in, so a
+// transfer frees space before a harvest fills it.
+type actionKind uint8
 
 const (
-	slotWork actionSlot = iota
-	slotPickup
-	slotDrop
-	slotTransfer
-	slotWithdraw
-	slotAttack
-	slotRanged
-	slotHeal
-	slotSay
+	kindDrop actionKind = iota
+	kindTransfer
+	kindWithdraw
+	kindPickup
+	kindHeal
+	kindRangedHeal
+	kindDismantle
+	kindAttack
+	kindHarvest
+	kindRepair
+	kindBuild
+	kindRangedMassAttack
+	kindRangedAttack
+	kindSay
+	kindClaimController
+	kindUpgradeController
+	kindReserveController
+	kindAttackController
+	numActionKinds
 )
 
+// actionPriorities is the priorities table in creeps/intents.js: an action is dropped for the
+// tick when the creep also has an intent for any action listed against it. Actions not listed
+// (drop, transfer, withdraw, pickup, heal, say, claim, upgrade, reserve) always run.
+var actionPriorities = [numActionKinds][]actionKind{
+	kindRangedHeal:       {kindHeal},
+	kindAttackController: {kindRangedHeal, kindHeal},
+	kindDismantle:        {kindAttackController, kindRangedHeal, kindHeal},
+	kindRepair:           {kindDismantle, kindAttackController, kindRangedHeal, kindHeal},
+	kindBuild:            {kindRepair, kindDismantle, kindAttackController, kindRangedHeal, kindHeal},
+	kindAttack:           {kindBuild, kindRepair, kindDismantle, kindAttackController, kindRangedHeal, kindHeal},
+	kindHarvest:          {kindAttack, kindBuild, kindRepair, kindDismantle, kindAttackController, kindRangedHeal, kindHeal},
+	kindRangedMassAttack: {kindBuild, kindRepair, kindRangedHeal},
+	kindRangedAttack:     {kindRangedMassAttack, kindBuild, kindRepair, kindRangedHeal},
+}
+
+// One intent per (creep, action kind): as with intents.set, a later call replaces an earlier one.
 type creepActionKey struct {
 	actorID string
-	slot    actionSlot
+	kind    actionKind
 }
 
 func (w *World) QueueCreepAction(user string, action CreepAction) int {
