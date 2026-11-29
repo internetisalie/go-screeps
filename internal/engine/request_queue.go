@@ -1,5 +1,7 @@
 package engine
 
+import "sort"
+
 // Step drains these queues together, then resolves each phase in simulation order.
 type pendingRequests struct {
 	moves     []MoveRequest
@@ -29,7 +31,7 @@ type actorContext struct {
 // bot's intents never stall another bot's turn. pendingMu is held across
 // validate and enqueue because some validators consult the queue itself
 // (duplicate spawn names, construction site counts).
-func (w *World) queueActor(user, id string, requiresCreep bool, validate func(actorContext) int, enqueue func()) int {
+func (w *World) queueActor(user, id string, requiresCreep bool, validate func(actorContext) int, enqueue func(*pendingRequests)) int {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	actor := w.getEntityLocked(id)
@@ -56,8 +58,49 @@ func (w *World) queueActor(user, id string, requiresCreep bool, validate func(ac
 	if code := validate(actorContext{w, user, actor, room}); code != OK {
 		return code
 	}
-	enqueue()
+	enqueue(w.pendingForLocked(user))
 	return OK
+}
+
+// pendingForLocked returns user's intent queue for this tick, creating it. pendingMu is held.
+func (w *World) pendingForLocked(user string) *pendingRequests {
+	p := w.pending[user]
+	if p == nil {
+		if w.pending == nil {
+			w.pending = make(map[string]*pendingRequests)
+		}
+		p = &pendingRequests{}
+		w.pending[user] = p
+	}
+	return p
+}
+
+// takePendingLocked drains every user's queue into one, user by user. The reference processes
+// a room's intents one user at a time (processor.js: _.forEach(intents.users)), in the order
+// the users' intents were saved, which follows when each player's code finished. Bots here run
+// in parallel, so that order would vary from run to run; instead the users are sorted by ID
+// and the first one rotates each tick, which is reproducible and gives no player a standing
+// head start on contested piles, containers and sources. Each user's intents keep the order
+// the bot issued them. w.mu is held for writing.
+func (w *World) takePendingLocked() pendingRequests {
+	users := make([]string, 0, len(w.pending))
+	for u := range w.pending {
+		users = append(users, u)
+	}
+	sort.Strings(users)
+	var out pendingRequests
+	for i := range users {
+		p := w.pending[users[(i+int(w.GameTime%int64(len(users))))%len(users)]]
+		out.moves = append(out.moves, p.moves...)
+		out.creeps = append(out.creeps, p.creeps...)
+		out.towers = append(out.towers, p.towers...)
+		out.links = append(out.links, p.links...)
+		out.spawns = append(out.spawns, p.spawns...)
+		out.safeModes = append(out.safeModes, p.safeModes...)
+		out.sites = append(out.sites, p.sites...)
+	}
+	w.pending = nil
+	return out
 }
 
 type creepContext struct {
@@ -122,7 +165,7 @@ type creepActionKey struct {
 }
 
 func (w *World) QueueCreepAction(user string, action CreepAction) int {
-	return w.queueActor(user, action.key().actorID, true, action.validate, func() { w.pending.creeps = append(w.pending.creeps, action) })
+	return w.queueActor(user, action.key().actorID, true, action.validate, func(p *pendingRequests) { p.creeps = append(p.creeps, action) })
 }
 
 type TowerAction interface {
@@ -136,5 +179,5 @@ type towerEndpoints struct {
 }
 
 func (w *World) QueueTowerAction(user string, action TowerAction) int {
-	return w.queueActor(user, action.endpoints().actorID, false, action.validate, func() { w.pending.towers = append(w.pending.towers, action) })
+	return w.queueActor(user, action.endpoints().actorID, false, action.validate, func(p *pendingRequests) { p.towers = append(p.towers, action) })
 }

@@ -11,7 +11,7 @@ type MoveRequest struct {
 }
 
 func (w *World) QueueMove(user string, r MoveRequest) int {
-	return w.queueActor(user, r.ActorID, true, r.validate, func() { w.pending.moves = append(w.pending.moves, r) })
+	return w.queueActor(user, r.ActorID, true, r.validate, func(p *pendingRequests) { p.moves = append(p.moves, r) })
 }
 
 func (r MoveRequest) validate(v actorContext) int {

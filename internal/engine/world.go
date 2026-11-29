@@ -128,7 +128,7 @@ type World struct {
 	// and restore drain or reset them under the write lock, which already
 	// excludes every queuer.
 	pendingMu sync.Mutex
-	pending   pendingRequests
+	pending   map[string]*pendingRequests // by userID
 	events    []WorldEvent
 	eventSeq  uint64
 }

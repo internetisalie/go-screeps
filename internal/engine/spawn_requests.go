@@ -36,8 +36,8 @@ func (w *World) QueueSpawnAction(user string, a SpawnAction) int {
 			return ErrInvalidTarget
 		}
 		return a.validate(v)
-	}, func() {
-		w.pending.spawns = append(w.pending.spawns, authorized[SpawnAction]{user, a.clone()})
+	}, func(p *pendingRequests) {
+		p.spawns = append(p.spawns, authorized[SpawnAction]{user, a.clone()})
 	})
 }
 

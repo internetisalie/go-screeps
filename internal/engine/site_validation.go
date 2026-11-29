@@ -9,10 +9,14 @@ func (w *World) spawnConflict(userID, actorID, creepName string) int {
 			}
 		}
 	}
-	// Also check pending spawn intents this tick.
-	for _, pending := range w.pending.spawns {
+	// Also check the user's pending spawn intents this tick.
+	var spawns []authorized[SpawnAction]
+	if p := w.pending[userID]; p != nil {
+		spawns = p.spawns
+	}
+	for _, pending := range spawns {
 		r, ok := pending.request.(SpawnCreepRequest)
-		if ok && pending.userID == userID {
+		if ok {
 			if r.ActorID == actorID {
 				return ErrBusy
 			}
@@ -55,6 +59,16 @@ func existingSites(room *Room, userID, structureType string) siteCounts {
 		}
 	}
 	return siteCounts{existingCount, totalSites}
+}
+
+// pendingSitesLocked is userID's queued construction sites. Queue-time checks see only the
+// user's own: another player's site queued this tick is invisible to the API, as in the
+// reference, where the processor settles a tile two players both build on. pendingMu is held.
+func (w *World) pendingSitesLocked(userID string) []authorized[CreateConstructionSiteRequest] {
+	if p := w.pending[userID]; p != nil {
+		return p.sites
+	}
+	return nil
 }
 
 func (c *siteCounts) includePending(intents []authorized[CreateConstructionSiteRequest], userID, roomName, structureType string, x, y int) int {

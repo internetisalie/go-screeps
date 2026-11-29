@@ -346,7 +346,7 @@ func (w *World) ImportState(st WorldState) error {
 		w.Status = st.Status
 	}
 	w.Rooms = newRooms
-	w.pending = pendingRequests{}
+	w.pending = nil
 	w.events = nil
 
 	return nil

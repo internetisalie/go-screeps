@@ -76,7 +76,11 @@ func TestConcurrentIntentQueueing(t *testing.T) {
 	wg.Wait()
 
 	w.pendingMu.Lock()
-	moves, creepActs := len(w.pending.moves), len(w.pending.creeps)
+	moves, creepActs := 0, 0
+	for _, p := range w.pending {
+		moves += len(p.moves)
+		creepActs += len(p.creeps)
+	}
 	w.pendingMu.Unlock()
 	total := 0
 	for _, n := range accepted {
@@ -87,5 +91,34 @@ func TestConcurrentIntentQueueing(t *testing.T) {
 	}
 	if n := len(w.Rooms["W1N1"].pendingVisuals); n != users*20 {
 		t.Fatalf("pending visuals = %d, want %d", n, users*20)
+	}
+}
+
+// Step takes the users' intents one user at a time, users sorted by ID with the first one
+// rotating each tick, and each user's intents in the order they were issued, whatever order
+// the bots queued them in.
+func TestTakePendingOrdersByUserAndRotates(t *testing.T) {
+	w := NewWorld()
+	queue := func() {
+		for _, q := range []struct{ user, actor string }{
+			{"u2", "c"}, {"u1", "b"}, {"u3", "e"}, {"u2", "d"}, {"u1", "a"},
+		} {
+			p := w.pendingForLocked(q.user)
+			p.moves = append(p.moves, MoveRequest{ActorID: q.actor})
+		}
+	}
+	for tick, want := range []string{"bacde", "cdeba", "ebacd", "bacde"} {
+		w.GameTime = int64(tick)
+		queue()
+		got := ""
+		for _, m := range w.takePendingLocked().moves {
+			got += m.ActorID
+		}
+		if got != want {
+			t.Errorf("tick %d: moves %q, want %q", tick, got, want)
+		}
+		if w.pending != nil {
+			t.Fatalf("tick %d: queue not drained", tick)
+		}
 	}
 }

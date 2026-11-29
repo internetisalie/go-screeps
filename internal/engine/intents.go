@@ -78,7 +78,8 @@ func (w *World) QueueCreateConstructionSite(userID string, r CreateConstructionS
 	if _, _, code := w.validateConstructionSiteLocked(userID, r.Room, r.X, r.Y, r.StructureType, true); code != OK {
 		return code
 	}
-	w.pending.sites = append(w.pending.sites, authorized[CreateConstructionSiteRequest]{userID, r})
+	p := w.pendingForLocked(userID)
+	p.sites = append(p.sites, authorized[CreateConstructionSiteRequest]{userID, r})
 	return OK
 }
 
@@ -132,7 +133,7 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 	maxAllowed := structureAllowance(room, userID, structureType)
 	counts := existingSites(room, userID, structureType)
 	if checkPending {
-		if code := counts.includePending(w.pending.sites, userID, roomName, structureType, x, y); code != OK {
+		if code := counts.includePending(w.pendingSitesLocked(userID), userID, roomName, structureType, x, y); code != OK {
 			return nil, 0, code
 		}
 	}

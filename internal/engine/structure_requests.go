@@ -23,7 +23,7 @@ type LinkTransferRequest struct {
 }
 
 func (w *World) QueueLinkTransfer(user string, r LinkTransferRequest) int {
-	return w.queueActor(user, r.ActorID, false, r.validate, func() { w.pending.links = append(w.pending.links, r) })
+	return w.queueActor(user, r.ActorID, false, r.validate, func(p *pendingRequests) { p.links = append(p.links, r) })
 }
 
 func (r LinkTransferRequest) validate(v actorContext) int {
@@ -52,8 +52,8 @@ func (r LinkTransferRequest) validate(v actorContext) int {
 type ActivateSafeModeRequest struct{ ActorID string }
 
 func (w *World) QueueActivateSafeMode(user string, r ActivateSafeModeRequest) int {
-	return w.queueActor(user, r.ActorID, false, r.validate, func() {
-		w.pending.safeModes = append(w.pending.safeModes, authorized[ActivateSafeModeRequest]{user, r})
+	return w.queueActor(user, r.ActorID, false, r.validate, func(p *pendingRequests) {
+		p.safeModes = append(p.safeModes, authorized[ActivateSafeModeRequest]{user, r})
 	})
 }
 

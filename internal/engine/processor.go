@@ -35,8 +35,7 @@ func (w *World) Step() {
 	}
 	sort.Strings(roomNames)
 
-	pending := w.pending
-	w.pending = pendingRequests{}
+	pending := w.takePendingLocked()
 
 	// 0. Safe Mode activations (take effect before combat on this tick) and queued construction sites.
 	activateQueuedSafeModes(pending.safeModes, w)
