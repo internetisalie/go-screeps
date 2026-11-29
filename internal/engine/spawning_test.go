@@ -45,10 +45,15 @@ func TestSpawningWithExtensions(t *testing.T) {
 	// Verify spawning creep has Raw["spawning"] == true and spawn has Spawning map in Snapshot.
 	checkActiveSpawnSnapshot(t, w, room, spawn)
 
-	// Advance 5*3 = 15 ticks for spawn completion.
-	for i := 0; i < len(body)*CreepSpawnTime; i++ {
+	// Queued at Game.time T, the creep is out at T+15 (5 parts * 3), as in spawns/tick.js:
+	// the Step above was the first of the 15.
+	for i := 1; i < len(body)*CreepSpawnTime-1; i++ {
 		w.Step()
 	}
+	if spawn.SpawningInfo == nil {
+		t.Fatal("spawn finished a tick early")
+	}
+	w.Step()
 	if spawn.SpawningInfo != nil {
 		t.Fatal("expected spawn to finish")
 	}

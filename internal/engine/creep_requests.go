@@ -478,7 +478,6 @@ func (r ClaimControllerRequest) apply(a creepContext) {
 	target.SafeModeAvailable = 1
 	target.ReservationUser = ""
 	target.ReservationEndTime = 0
-	syncRoomSourceCapacities(room, true)
 	w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s claimed %s!", w.userNameLocked(actor.User), room.Name), target)
 	actor.SetAction("claimController", target.X, target.Y)
 }
@@ -531,7 +530,6 @@ func (r ReserveControllerRequest) apply(a creepContext) {
 	if target.ReservationEndTime > maxEnd {
 		target.ReservationEndTime = maxEnd
 	}
-	syncRoomSourceCapacities(room, true)
 	actor.SetAction("reserveController", target.X, target.Y)
 }
 
@@ -584,7 +582,6 @@ func (r AttackControllerRequest) apply(a creepContext) {
 		if target.ReservationEndTime <= w.GameTime {
 			target.ReservationUser = ""
 			target.ReservationEndTime = 0
-			syncRoomSourceCapacities(room, false)
 		}
 	}
 	actor.SetAction("attackController", target.X, target.Y)
@@ -601,7 +598,7 @@ func (r AttackRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || target.ID == v.actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+	if target == nil || target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
 		return ErrInvalidTarget
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
@@ -613,7 +610,7 @@ func (r AttackRequest) validate(v actorContext) int {
 func (r AttackRequest) apply(a creepContext) {
 	w, room, actor, deltas := a.w, a.room, a.actor, a.deltas
 	target := room.Entities[r.TargetID]
-	if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
+	if target == nil || target.ID == actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 		return
 	}
 	parts := actor.CountActiveParts(PartAttack)
@@ -637,7 +634,7 @@ func (r RangedAttackRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || target.ID == v.actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+	if target == nil || target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
 		return ErrInvalidTarget
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 3 {
@@ -649,7 +646,7 @@ func (r RangedAttackRequest) validate(v actorContext) int {
 func (r RangedAttackRequest) apply(a creepContext) {
 	w, room, actor, deltas := a.w, a.room, a.actor, a.deltas
 	target := room.Entities[r.TargetID]
-	if target == nil || target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
+	if target == nil || target.ID == actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 		return
 	}
 	parts := actor.CountActiveParts(PartRangedAttack)
@@ -682,7 +679,7 @@ func (r RangedMassAttackRequest) apply(a creepContext) {
 		return
 	}
 	for _, target := range room.Entities {
-		if target.ID == actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+		if target.ID == actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
 			continue
 		}
 		if target.User == "" || target.User == actor.User {
@@ -779,7 +776,7 @@ func (r DismantleRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || !target.IsStructure() || target.HitsMax <= 0 {
+	if target == nil || !target.IsStructure() || !target.HasHits() {
 		return ErrInvalidTarget
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
@@ -791,7 +788,7 @@ func (r DismantleRequest) validate(v actorContext) int {
 func (r DismantleRequest) apply(a creepContext) {
 	w, room, actor, deltas := a.w, a.room, a.actor, a.deltas
 	target := room.Entities[r.TargetID]
-	if target == nil || !target.IsStructure() || target.HitsMax <= 0 || target.Hits <= 0 {
+	if target == nil || !target.IsStructure() || !target.HasHits() || target.Hits <= 0 {
 		return
 	}
 	if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {

@@ -9,21 +9,21 @@ const (
 )
 
 func processLinks(w *World, roomNames []string, intents []LinkTransferRequest) {
-	transferred := make(map[string]bool)
-	transferLinkEnergy(intents, w, transferred)
+	transferLinkEnergy(intents, w)
 
-	// Decrement cooldown on links that did not transfer this tick.
+	// links/tick.js runs after the transfer intents and counts down every link, including one
+	// that sent this tick: a send over distance d shows cooldown d-1 on the next turn.
 	for _, rName := range roomNames {
 		room := w.Rooms[rName]
 		for _, e := range room.Entities {
-			if e.Type == StructureLink && e.Cooldown > 0 && !transferred[e.ID] {
+			if e.Type == StructureLink && e.Cooldown > 0 {
 				e.Cooldown--
 			}
 		}
 	}
 }
 
-func transferLinkEnergy(intents []LinkTransferRequest, w *World, transferred map[string]bool) {
+func transferLinkEnergy(intents []LinkTransferRequest, w *World) {
 	for _, in := range intents {
 		link := w.getEntityLocked(in.ActorID)
 		if link == nil || link.Type != StructureLink || link.Cooldown > 0 || link.Hits <= 0 {
@@ -54,6 +54,5 @@ func transferLinkEnergy(intents []LinkTransferRequest, w *World, transferred map
 			target.AddStore(ResourceEnergy, received)
 		}
 		link.Cooldown = ChebyshevDist(link.X, link.Y, target.X, target.Y) * LinkCooldown
-		transferred[link.ID] = true
 	}
 }

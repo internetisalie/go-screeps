@@ -9,6 +9,7 @@ const (
 const (
 	SourceEnergyCapacity        = 3000
 	SourceEnergyNeutralCapacity = 1500
+	SourceEnergyKeeperCapacity  = 4000
 	SourceEnergyRegen           = 300
 	MineralDensityAmount        = 70000
 )
@@ -24,9 +25,6 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 	if target.Type == TypeSource && target.Energy > 0 {
 		amt := min(work*HarvestPower, target.Energy)
 		target.Energy -= amt
-		if target.NextRegenerationTime == 0 {
-			target.NextRegenerationTime = w.GameTime + SourceEnergyRegen
-		}
 		stored := actor.AddStore(ResourceEnergy, amt)
 		if overflow := amt - stored; overflow > 0 {
 			dropResource(w, room, actor.X, actor.Y, ResourceEnergy, overflow)
@@ -40,20 +38,5 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 			dropResource(w, room, actor.X, actor.Y, target.MineralType, overflow)
 		}
 		actor.SetAction("harvest", target.X, target.Y)
-	}
-}
-
-func syncRoomSourceCapacities(room *Room, claimedOrReserved bool) {
-	capVal := SourceEnergyNeutralCapacity
-	if claimedOrReserved {
-		capVal = SourceEnergyCapacity
-	}
-	for _, e := range room.Entities {
-		if e.Type == TypeSource {
-			e.EnergyCapacity = capVal
-			if e.Energy > capVal {
-				e.Energy = capVal
-			}
-		}
 	}
 }

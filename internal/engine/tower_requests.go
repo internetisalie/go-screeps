@@ -15,7 +15,7 @@ func (r TowerAttackRequest) validate(v actorContext) int {
 	if target == nil {
 		return ErrInvalidTarget
 	}
-	if target.ID == v.actor.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+	if target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
 		return ErrInvalidTarget
 	}
 	return OK
@@ -23,7 +23,7 @@ func (r TowerAttackRequest) validate(v actorContext) int {
 
 func (r TowerAttackRequest) applyTower(w *World, room *Room, tower, target *Entity, deltas *combatDeltas) {
 	dist := ChebyshevDist(tower.X, tower.Y, target.X, target.Y)
-	if target.ID == tower.ID || target.HitsMax <= 0 || (target.Type == TypeCreep && target.Spawning) {
+	if target.ID == tower.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
 		return
 	}
 	tower.SubStore(ResourceEnergy, TowerEnergyCost)

@@ -80,7 +80,7 @@ func resolveCombatTarget(w *World, room *Room, attackerUser string, target *Enti
 
 // TakeDamage applies damage to the entity, damaging creep body parts front-to-back.
 func (e *Entity) TakeDamage(amount int) {
-	if amount <= 0 || e.HitsMax <= 0 {
+	if amount <= 0 || !e.HasHits() {
 		return
 	}
 	e.Hits -= amount

@@ -110,7 +110,6 @@ func processRoomPassives(w *World, roomNames []string) {
 		ids := room.sortedPassiveIDs()
 
 		ctrl := room.FindController()
-		roomOwned := ctrl != nil && ctrl.User != ""
 
 		// Track total spawn+extension energy per user for Screeps passive spawn regen (< 300).
 		userEnergy := make(map[string]int)
@@ -126,7 +125,7 @@ func processRoomPassives(w *World, roomNames []string) {
 				continue
 			}
 
-			tickRoomEntity(w, room, e, id, roomOwned, userEnergy)
+			tickRoomEntity(w, room, e, id, ctrl, userEnergy)
 
 			removeDestroyedStructure(w, room, e, id)
 		}
@@ -162,10 +161,29 @@ func tickSpawn(e *Entity, userEnergy map[string]int) {
 	}
 }
 
-func tickSource(e *Entity, w *World) {
-	if e.NextRegenerationTime > 0 && w.GameTime >= e.NextRegenerationTime {
-		e.Energy = e.EnergyCapacity
-		e.NextRegenerationTime = 0
+// tickSource follows sources/tick.js. The regeneration timer starts whenever the source is
+// below capacity, and holds the same absolute tick as the reference: Go processes a turn at
+// GameTime+1, so the reference's "next-1" comparison becomes ">= next" here. Capacity is
+// re-read from the controller every tick: 1500 neutral, 3000 owned or reserved, 4000 with no
+// controller.
+func tickSource(e *Entity, w *World, ctrl *Entity) {
+	if e.Energy < e.EnergyCapacity {
+		if e.NextRegenerationTime == 0 {
+			e.NextRegenerationTime = w.GameTime - 1 + SourceEnergyRegen
+		}
+		if w.GameTime >= e.NextRegenerationTime {
+			e.Energy = e.EnergyCapacity
+			e.NextRegenerationTime = 0
+		}
+	}
+	switch {
+	case ctrl == nil:
+		e.EnergyCapacity = SourceEnergyKeeperCapacity
+	case ctrl.User == "" && ctrl.ReservationUser == "":
+		e.EnergyCapacity = SourceEnergyNeutralCapacity
+		e.Energy = min(e.Energy, SourceEnergyNeutralCapacity)
+	default:
+		e.EnergyCapacity = SourceEnergyCapacity
 	}
 }
 
@@ -173,7 +191,6 @@ func tickController(e *Entity, w *World, room *Room) {
 	if e.User == "" && e.ReservationUser != "" && w.GameTime >= e.ReservationEndTime {
 		e.ReservationUser = ""
 		e.ReservationEndTime = 0
-		syncRoomSourceCapacities(room, false)
 	}
 	if e.User != "" && e.Level > 0 {
 		checkControllerUpgrade(w, room, e)
@@ -188,7 +205,6 @@ func tickController(e *Entity, w *World, room *Room) {
 				e.Progress = 0
 				e.ProgressTotal = 0
 				e.DowngradeTime = 0
-				syncRoomSourceCapacities(room, false)
 			} else {
 				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level), e)
 				e.Progress = 0
@@ -222,7 +238,8 @@ func tickContainer(e *Entity, w *World, roomOwned bool) {
 	}
 }
 
-func tickRampart(e *Entity, w *World) {
+func tickRampart(e *Entity, w *World, ctrl *Entity) {
+	e.HitsMax = rampartHitsMax(e, ctrl)
 	if e.NextDecayTime == 0 {
 		e.NextDecayTime = w.GameTime + RampartDecayTime
 	} else if w.GameTime >= e.NextDecayTime {
@@ -260,12 +277,13 @@ func tickCreep(e *Entity, w *World, id string, room *Room) {
 	}
 }
 
-func tickRoomEntity(w *World, room *Room, e *Entity, id string, roomOwned bool, userEnergy map[string]int) {
+func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, userEnergy map[string]int) {
+	roomOwned := ctrl != nil && ctrl.User != ""
 	switch e.Type {
 	case StructureSpawn:
 		tickSpawn(e, userEnergy)
 	case TypeSource:
-		tickSource(e, w)
+		tickSource(e, w, ctrl)
 	case StructureController:
 		tickController(e, w, room)
 	case StructureRoad:
@@ -273,7 +291,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, roomOwned bool, 
 	case StructureContainer:
 		tickContainer(e, w, roomOwned)
 	case StructureRampart:
-		tickRampart(e, w)
+		tickRampart(e, w, ctrl)
 	case TypeResource:
 		tickResource(e, id, room)
 	case TypeTombstone:
@@ -285,7 +303,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, roomOwned bool, 
 
 func removeDestroyedStructure(w *World, room *Room, e *Entity, id string) {
 	// Remove destroyed structures.
-	if e.IsStructure() && e.HitsMax > 0 && e.Hits <= 0 {
+	if e.IsStructure() && e.HasHits() && e.Hits <= 0 {
 		if e.Type == StructureSpawn && e.SpawningInfo != nil {
 			// Remove orphaned in-progress spawning creep so its name is not permanently leaked.
 			delete(room.Entities, e.SpawningInfo.CreepID)

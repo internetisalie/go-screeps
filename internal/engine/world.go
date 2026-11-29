@@ -598,7 +598,7 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 	if e.Name != "" {
 		raw["name"] = e.Name
 	}
-	if e.HitsMax > 0 {
+	if e.HasHits() {
 		raw["hits"] = float64(e.Hits)
 		raw["hitsMax"] = float64(e.HitsMax)
 	}

@@ -138,11 +138,15 @@ func startSpawn(w *World, userID string, in SpawnCreepRequest) {
 	}
 	room.Entities[creepID] = creep
 
+	// SpawnTime holds the reference's absolute tick (create-creep.js: gameTime + needTime).
+	// Go processes the turn at GameTime+1, so the reference's gameTime is GameTime-1 and its
+	// "gameTime >= spawnTime-1" completion test becomes "GameTime >= SpawnTime" here: issued
+	// at Game.time T, the creep is out at T+needTime.
 	needTime := len(body) * CreepSpawnTime
 	spawn.SpawningInfo = &SpawningInfo{
 		Name:       in.CreepName,
 		NeedTime:   needTime,
-		SpawnTime:  w.GameTime + int64(needTime),
+		SpawnTime:  w.GameTime - 1 + int64(needTime),
 		CreepID:    creepID,
 		Directions: in.Directions,
 	}
@@ -193,7 +197,7 @@ func completeSpawn(w *World, room *Room, spawn *Entity) {
 		}
 	}
 	if !placed {
-		// Delay completion by 1 tick if all adjacent tiles are occupied.
-		info.SpawnTime = w.GameTime + 1
+		// Every adjacent tile is occupied: retry next tick (tick.js: spawnTime = 1+gameTime).
+		info.SpawnTime = w.GameTime
 	}
 }

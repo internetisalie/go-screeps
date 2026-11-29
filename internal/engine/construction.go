@@ -53,7 +53,29 @@ var StructureHits = map[string]int{
 	StructureExtractor: 500,
 }
 
-// StructureHitsMax maps structure type to maximum hits.
+// RampartHitsMax is RAMPART_HITS_MAX by controller level; levels below 2 have none (0).
+var RampartHitsMax = map[int]int{2: 300000, 3: 1000000, 4: 3000000, 5: 10000000, 6: 30000000, 7: 100000000, 8: 300000000}
+
+// rampartHitsMax follows ramparts/tick.js and creeps/build.js: the owner's RCL sets it, and a
+// rampart in a room its owner does not control has 0. With no controller it is left alone.
+func rampartHitsMax(e, ctrl *Entity) int {
+	if ctrl == nil {
+		return e.HitsMax
+	}
+	if ctrl.User != e.User {
+		return 0
+	}
+	return RampartHitsMax[ctrl.Level]
+}
+
+// HasHits reports whether the object can take damage. A rampart's hitsMax drops to 0 in a
+// room its owner no longer controls, yet it still has hits, decays and can be attacked.
+func (e *Entity) HasHits() bool {
+	return e.HitsMax > 0 || e.Type == StructureRampart
+}
+
+// StructureHitsMax maps structure type to maximum hits. A rampart's comes from
+// RampartHitsMax instead.
 var StructureHitsMax = map[string]int{
 	StructureSpawn:     5000,
 	StructureExtension: 1000,
@@ -93,6 +115,9 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 		e.User = site.User
 	}
 
+	if st == StructureRampart {
+		e.HitsMax = rampartHitsMax(e, room.FindController())
+	}
 	initializeBuiltStructure(w, room, e)
 
 	room.Entities[id] = e

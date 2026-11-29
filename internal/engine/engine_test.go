@@ -312,7 +312,7 @@ func checkLinkTransferAndCooldown(t *testing.T, alice string, room *Room, w *Wor
 		t.Fatalf("link transfer failed: %d", code)
 	}
 	w.Step()
-	if link1.UsedCapacity(ResourceEnergy) != 400 || link2.UsedCapacity(ResourceEnergy) != 97 || link1.Cooldown != 5 {
+	if link1.UsedCapacity(ResourceEnergy) != 400 || link2.UsedCapacity(ResourceEnergy) != 97 || link1.Cooldown != 4 {
 		t.Fatalf("unexpected link state: l1=%d l2=%d cd=%d",
 			link1.UsedCapacity(ResourceEnergy), link2.UsedCapacity(ResourceEnergy), link1.Cooldown)
 	}

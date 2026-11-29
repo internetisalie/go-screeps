@@ -234,7 +234,7 @@ func (vm *BotVM) fillEntity(w *entWrap, e *engine.Entity, rTbl *rt.Table, gameTi
 	if e.Name != "" {
 		tblSet(t, "name", rt.StringValue(e.Name))
 	}
-	hasHits := e.HitsMax > 0
+	hasHits := e.HasHits()
 	setOpt(t, "hits", hasHits, rt.IntValue(int64(e.Hits)))
 	setOpt(t, "hitsMax", hasHits, rt.IntValue(int64(e.HitsMax)))
 	tblSet(t, "my", rt.BoolValue(e.User != "" && e.User == vm.UserID))
