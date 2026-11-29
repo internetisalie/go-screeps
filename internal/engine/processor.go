@@ -216,32 +216,54 @@ func tickSource(e *Entity, w *World, ctrl *Entity) {
 	}
 }
 
+// tickController follows controllers/tick.js. Stored times hold the reference's absolute
+// ticks; Go processes the turn at GameTime+1, so the reference's gameTime is GameTime-1 and
+// its "gameTime >= t-1" tests become "GameTime >= t".
 func tickController(e *Entity, w *World, room *Room) {
-	if e.User == "" && e.ReservationUser != "" && w.GameTime >= e.ReservationEndTime {
+	now := w.GameTime - 1
+	upgraded := e.upgraded
+	e.upgraded = 0
+	if e.ReservationUser != "" && (w.GameTime >= e.ReservationEndTime || e.User != "") {
 		e.ReservationUser = ""
 		e.ReservationEndTime = 0
 	}
-	if e.User != "" && e.Level > 0 {
-		checkControllerUpgrade(w, room, e)
-		if e.DowngradeTime > 0 && w.GameTime >= e.DowngradeTime {
-			ownerID := e.User
-			ownerName := w.userNameLocked(ownerID)
-			e.Level--
-			if e.Level <= 0 {
-				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s lost controller (RCL 0)", ownerName), e)
-				e.Level = 0
-				e.User = ""
-				e.Progress = 0
-				e.ProgressTotal = 0
-				e.DowngradeTime = 0
-			} else {
-				w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level), e)
-				e.Progress = 0
-				e.ProgressTotal = ControllerLevels[e.Level]
-				e.DowngradeTime = w.GameTime + int64(ControllerDowngrade[e.Level])
-			}
-			updateExtensionCapacities(room, ownerID, e.Level)
+	if e.User == "" || e.Level <= 0 {
+		return
+	}
+	if e.DowngradeTime == 0 {
+		e.DowngradeTime = now + int64(ControllerDowngrade[e.Level]) + 1
+		return
+	}
+	// An upgraded controller gains CONTROLLER_DOWNGRADE_RESTORE+1 ticks, up to full.
+	if upgraded > 0 && e.UpgradeBlocked <= w.GameTime {
+		e.DowngradeTime = min(e.DowngradeTime+ControllerDowngradeRestore+1, now+int64(ControllerDowngrade[e.Level])+1)
+		return
+	}
+	ownerID, startLevel := e.User, e.Level
+	for w.GameTime >= e.DowngradeTime && e.Level > 0 {
+		e.Level--
+		ownerName := w.userNameLocked(ownerID)
+		if e.Level == 0 {
+			w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s lost controller (RCL 0)", ownerName), e)
+			e.User = ""
+			e.Progress = 0
+			e.ProgressTotal = 0
+			e.DowngradeTime = 0
+			e.UpgradeBlocked = 0
+			e.SafeMode = 0
+			e.SafeModeAvailable = 0
+		} else {
+			w.recordEventLocked(room.Name, "danger", fmt.Sprintf("%s controller downgraded to RCL %d", ownerName, e.Level), e)
+			// The lost level is not lost progress: the controller keeps 90% of the level below.
+			e.DowngradeTime += int64(ControllerDowngrade[e.Level]/2) + 1
+			e.Progress += int(math.Round(float64(ControllerLevels[e.Level]) * 0.9))
+			e.ProgressTotal = ControllerLevels[e.Level]
+			e.SafeModeAvailable = 0
 		}
+		e.SafeModeCooldown = w.GameTime + SafeModeCooldown
+	}
+	if e.Level != startLevel {
+		updateExtensionCapacities(room, ownerID, e.Level)
 	}
 }
 

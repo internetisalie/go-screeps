@@ -13,6 +13,8 @@ const (
 	ControllerReserveMax           = 5000
 	ControllerClaimDowngrade       = 300
 	ControllerAttackBlockedUpgrade = 1000
+	ControllerDowngradeRestore     = 100
+	ControllerMaxUpgradePerTick    = 15
 	GCLPow                         = 2.4
 	GCLMultiply                    = 50000 // Local-sim GCL scale (GCL 2 at 50k upgrade energy)
 
@@ -66,35 +68,38 @@ func updateExtensionCapacities(room *Room, ownerID string, rcl int) {
 	}
 }
 
-func checkControllerUpgrade(w *World, room *Room, ctrl *Entity) {
-	for ctrl.Level > 0 && ctrl.Level < 8 {
-		needed := ControllerLevels[ctrl.Level]
-		if needed <= 0 || ctrl.Progress < needed {
-			break
-		}
-		ctrl.Progress -= needed
-		ctrl.Level++
-		ctrl.SafeModeAvailable++
-		w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s reached RCL %d", w.userNameLocked(ctrl.User), ctrl.Level), ctrl)
-		ctrl.ProgressTotal = ControllerLevels[ctrl.Level]
-		if dg, ok := ControllerDowngrade[ctrl.Level]; ok {
-			ctrl.DowngradeTime = w.GameTime + int64(dg)
-		}
-		// Update extension capacities if RCL changed capacity tier (7 or 8).
-		extCap := ExtensionEnergyCapacity[ctrl.Level]
-		for _, e := range room.Entities {
-			if e.Type == StructureExtension && e.User == ctrl.User {
-				if e.StoreCapacityResource == nil {
-					e.StoreCapacityResource = make(map[string]int)
-				}
-				e.StoreCapacityResource[ResourceEnergy] = extCap
-			}
-		}
-	}
+// upgradeController follows creeps/upgradeController.js. A controller below RCL 8 levels up
+// only when the upgrade completes the level and its downgrade timer is within
+// CONTROLLER_DOWNGRADE_RESTORE of full; it then rises one level with the timer at half.
+// Otherwise the progress accumulates, past the level's total if need be. RCL 8 takes at
+// most CONTROLLER_MAX_UPGRADE_PER_TICK a tick. Returns the energy spent.
+func upgradeController(w *World, room *Room, ctrl *Entity, effect int) int {
+	now := w.GameTime - 1 // the reference's gameTime for this turn
 	if ctrl.Level == 8 {
-		ctrl.Progress = 0
-		ctrl.ProgressTotal = 0
+		if ctrl.upgraded >= ControllerMaxUpgradePerTick {
+			return 0
+		}
+		effect = min(effect, ControllerMaxUpgradePerTick-ctrl.upgraded)
 	}
+	if ctrl.Level < 8 {
+		next := ControllerLevels[ctrl.Level]
+		if ctrl.Progress+effect >= next && ctrl.DowngradeTime+ControllerDowngradeRestore >= now+int64(ControllerDowngrade[ctrl.Level]) {
+			ctrl.Progress += effect - next
+			ctrl.Level++
+			ctrl.DowngradeTime = now + int64(ControllerDowngrade[ctrl.Level]/2)
+			ctrl.SafeModeAvailable++
+			ctrl.ProgressTotal = ControllerLevels[ctrl.Level]
+			if ctrl.Level == 8 {
+				ctrl.Progress = 0
+			}
+			w.recordEventLocked(room.Name, "rcl", fmt.Sprintf("%s reached RCL %d", w.userNameLocked(ctrl.User), ctrl.Level), ctrl)
+			updateExtensionCapacities(room, ctrl.User, ctrl.Level)
+		} else {
+			ctrl.Progress += effect
+		}
+	}
+	ctrl.upgraded += effect
+	return effect
 }
 
 // UserGCLInfoLocked computes (level, progressInLevel, progressTotalForNextLevel) for userID.

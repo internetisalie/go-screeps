@@ -84,6 +84,10 @@ type Entity struct {
 
 	// Per-tick action log for renderer beams
 	ActionLog map[string]ActionTarget
+
+	// Controller: energy upgraded into it this tick (the reference's _upgraded), read and
+	// cleared by tickController.
+	upgraded int
 }
 
 // SetAction logs an action target for the current tick (used by viewer action beams).

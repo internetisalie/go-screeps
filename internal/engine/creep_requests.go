@@ -407,9 +407,14 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 	if work == 0 || energy <= 0 {
 		return
 	}
-	amt := min(work*UpgradeControllerPower, energy)
+	if target.Level == 0 {
+		return
+	}
+	amt := upgradeController(w, room, target, min(work*UpgradeControllerPower, energy))
+	if amt <= 0 {
+		return
+	}
 	actor.SubStore(ResourceEnergy, amt)
-	target.Progress += amt
 	if w.UserGCL == nil {
 		w.UserGCL = make(map[string]int)
 	}
@@ -417,11 +422,7 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 	if o := w.output[actor.User]; o != nil {
 		o.UpgradeProgress += int64(amt)
 	}
-	if dg, ok := ControllerDowngrade[target.Level]; ok {
-		target.DowngradeTime = w.GameTime + int64(dg)
-	}
 	actor.SetAction("upgradeController", target.X, target.Y)
-	checkControllerUpgrade(w, room, target)
 }
 
 type ClaimControllerRequest struct{ ActorID, TargetID string }
