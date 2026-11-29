@@ -2,6 +2,8 @@
 -- (engine faf1bf0, as in Screeps), so any bot logic that leaves a creep there makes it bounce
 -- between two rooms every tick.
 
+local sim = require("sim")
+
 ---Rooms visited by `name` over `ticks` ticks, sampled after each tick.
 ---@return string[] rooms, integer crossings
 local function track(name, ticks)
