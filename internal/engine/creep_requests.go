@@ -47,15 +47,29 @@ func (r HarvestRequest) validate(v actorContext) int {
 	if target.Type == TypeSource && target.Energy <= 0 {
 		return ErrNotEnoughResources
 	}
+	if target.Type == TypeSource && sourcesClaimedByOther(v.room, v.userID) {
+		return ErrNotOwner
+	}
 	if target.Type == TypeMineral && target.MineralAmount <= 0 {
 		return ErrNotEnoughResources
 	}
 	return OK
 }
 
+// sourcesClaimedByOther follows harvest.js: a source cannot be harvested in a room another
+// player owns or has reserved.
+func sourcesClaimedByOther(room *Room, user string) bool {
+	ctrl := room.FindController()
+	return ctrl != nil && (ctrl.User != "" && ctrl.User != user || ctrl.ReservationUser != "" && ctrl.ReservationUser != user)
+}
+
 func (r HarvestRequest) apply(a creepContext) {
 	w, room, actor := a.w, a.room, a.actor
-	harvest(w, room, actor, room.Entities[r.TargetID])
+	target := room.Entities[r.TargetID]
+	if target != nil && target.Type == TypeSource && sourcesClaimedByOther(room, actor.User) {
+		return
+	}
+	harvest(w, room, actor, target)
 }
 
 type PickupRequest struct{ ActorID, TargetID string }
@@ -217,7 +231,12 @@ func (r WithdrawRequest) validate(v actorContext) int {
 	if target == nil || target.ID == v.actor.ID || (!target.IsStructure() && target.Type != TypeTombstone) {
 		return ErrInvalidTarget
 	}
-	if target.User != "" && target.User != v.userID && target.Type != TypeTombstone && target.Type != StructureContainer {
+	// game/creeps.js: another player's structure can be emptied unless a rampart that is not
+	// yours covers it, and nothing can be withdrawn under another player's safe mode.
+	if target.User != "" && target.User != v.userID && hostileRampartAt(v.room, target.X, target.Y, v.userID) {
+		return ErrNotOwner
+	}
+	if ctrl := v.room.FindController(); ctrl != nil && ctrl.User != v.userID && ctrl.SafeMode > v.w.GameTime {
 		return ErrNotOwner
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
@@ -240,6 +259,11 @@ func (r WithdrawRequest) apply(a creepContext) {
 	}
 	target := room.Entities[r.TargetID]
 	if target == nil || (!target.IsStructure() && target.Type != TypeTombstone) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
+		return
+	}
+	// withdraw.js: blocked under another player's safe mode, and for anything not the
+	// creep's own when a rampart that is not the creep's covers it.
+	if safeModeBlocks(a.w, room, actor.User) || (target.User != actor.User && hostileRampartAt(room, target.X, target.Y, actor.User)) {
 		return
 	}
 	amt := r.Amount
@@ -277,7 +301,51 @@ func (r BuildRequest) validate(v actorContext) int {
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 3 {
 		return ErrNotInRange
 	}
+	if buildBlocked(v.w, v.room, target, v.userID) {
+		return ErrInvalidTarget
+	}
 	return OK
+}
+
+// hostileRampartAt reports a rampart on the tile that user does not own (go-screeps has no
+// public ramparts).
+func hostileRampartAt(room *Room, x, y int, user string) bool {
+	for _, e := range room.Entities {
+		if e.Type == StructureRampart && e.X == x && e.Y == y && e.User != user {
+			return true
+		}
+	}
+	return false
+}
+
+// obstacleTypes is OBSTACLE_OBJECT_TYPES, limited to the object types go-screeps has.
+var obstacleTypes = map[string]bool{
+	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
+	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
+}
+
+// buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type
+// site makes no progress while an obstacle or a creep stands on it. Under the builder's own
+// safe mode only the builder's own creeps block.
+func buildBlocked(w *World, room *Room, site *Entity, user string) bool {
+	if !obstacleTypes[site.StructureType] {
+		return false
+	}
+	ctrl := room.FindController()
+	mySafeMode := ctrl != nil && ctrl.User == user && ctrl.SafeMode > w.GameTime
+	for _, e := range room.Entities {
+		if e.X != site.X || e.Y != site.Y || e == site {
+			continue
+		}
+		if e.Type == TypeCreep {
+			if !mySafeMode || e.User == user {
+				return true
+			}
+		} else if obstacleTypes[e.Type] {
+			return true
+		}
+	}
+	return false
 }
 
 func (r BuildRequest) apply(a creepContext) {
@@ -287,6 +355,19 @@ func (r BuildRequest) apply(a creepContext) {
 		return
 	}
 	if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
+		return
+	}
+	if buildBlocked(w, room, target, actor.User) {
+		return
+	}
+	// build.js: no progress on a tile that already has that structure, or on a wall tile
+	// (roads and extractors excepted).
+	for _, e := range room.Entities {
+		if e.X == target.X && e.Y == target.Y && e.Type == target.StructureType {
+			return
+		}
+	}
+	if target.StructureType != StructureRoad && target.StructureType != StructureExtractor && room.TerrainAt(target.X, target.Y) == TerrainMaskWall {
 		return
 	}
 	work := actor.CountActiveParts(PartWork)

@@ -1,7 +1,5 @@
 package engine
 
-import "sort"
-
 const (
 	AttackPower       = 30
 	RangedAttackPower = 10
@@ -101,15 +99,7 @@ func (e *Entity) recalcBody() {
 // dropCargoWithoutSpace follows creeps/_drop-resources-without-space.js: energy first, then
 // the other resources, until the cargo fits the capacity left.
 func dropCargoWithoutSpace(w *World, room *Room, e *Entity) {
-	types := make([]string, 0, len(e.Store))
-	for res := range e.Store {
-		if res != ResourceEnergy {
-			types = append(types, res)
-		}
-	}
-	sort.Strings(types)
-	types = append([]string{ResourceEnergy}, types...)
-	for _, res := range types {
+	for _, res := range sortedStoreKeys(e.Store) {
 		over := e.UsedCapacity("") - e.StoreCapacity
 		if over <= 0 {
 			return

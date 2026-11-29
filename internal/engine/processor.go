@@ -276,7 +276,7 @@ func tickRoad(e *Entity, w *World) {
 	}
 }
 
-func tickContainer(e *Entity, w *World, roomOwned bool) {
+func tickContainer(e *Entity, w *World, room *Room, roomOwned bool) {
 	period := int64(ContainerDecayTime)
 	if roomOwned {
 		period = int64(ContainerDecayTimeOwn)
@@ -286,6 +286,13 @@ func tickContainer(e *Entity, w *World, roomOwned bool) {
 	} else if w.GameTime >= e.NextDecayTime {
 		e.Hits -= ContainerDecay
 		e.NextDecayTime = w.GameTime + period
+		// containers/tick.js: a container that decays away spills its store on the tile.
+		if e.Hits <= 0 {
+			for _, res := range sortedStoreKeys(e.Store) {
+				dropResource(w, room, e.X, e.Y, res, e.Store[res])
+			}
+			e.Store = nil
+		}
 	}
 }
 
@@ -340,7 +347,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, us
 	case StructureRoad:
 		tickRoad(e, w)
 	case StructureContainer:
-		tickContainer(e, w, roomOwned)
+		tickContainer(e, w, room, roomOwned)
 	case StructureRampart:
 		tickRampart(e, w, ctrl)
 	case TypeResource:
