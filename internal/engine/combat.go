@@ -1,5 +1,7 @@
 package engine
 
+import "sort"
+
 const (
 	AttackPower       = 30
 	RangedAttackPower = 10
@@ -7,8 +9,10 @@ const (
 	RangedHealPower   = 4
 )
 
-// RangedMassAttackPower maps Chebyshev distance (1..3) to AoE damage per PartRangedAttack part.
+// RangedMassAttackPower maps Chebyshev distance (0..3) to AoE damage per PartRangedAttack part
+// (rangedMassAttack.js distanceRate 1, 1, 0.4, 0.1 of RANGED_ATTACK_POWER, rounded).
 var RangedMassAttackPower = map[int]int{
+	0: 10,
 	1: 10,
 	2: 4,
 	3: 1,
@@ -51,28 +55,94 @@ func (d *combatDeltas) addHeal(e *Entity, amt int) {
 	d.heal[e] += amt
 }
 
-func (d *combatDeltas) apply() {
+// apply lands the tick's buffered damage and healing. A creep's damage and healing net out
+// before it can die, as in creeps/tick.js, so healing can save a creep from a lethal hit; its
+// body is then rebuilt from its hits and any cargo past its remaining CARRY capacity drops.
+// A structure takes its damage, then any tower repair if it survived.
+func (d *combatDeltas) apply(w *World) {
 	for _, e := range d.order {
-		if dmg := d.damage[e]; dmg > 0 {
+		dmg, heal := d.damage[e], d.heal[e]
+		if e.Type != TypeCreep {
 			e.TakeDamage(dmg)
+			if heal > 0 && e.Hits > 0 {
+				e.HealDamage(heal)
+			}
+			continue
 		}
-		if heal := d.heal[e]; heal > 0 && e.Hits > 0 {
-			e.HealDamage(heal)
+		old := e.Hits
+		e.Hits = max(min(e.Hits-dmg+heal, e.HitsMax), 0)
+		if e.Hits == old {
+			continue
+		}
+		e.recalcBody()
+		if e.Hits < old && e.Hits > 0 {
+			if room := w.Rooms[e.Room]; room != nil {
+				dropCargoWithoutSpace(w, room, e)
+			}
 		}
 	}
 }
 
-// resolveCombatTarget enforces Safe Mode and redirects hostile damage to a covering
-// friendly rampart on target's tile if present. Returns nil when blocked by Safe Mode.
-func resolveCombatTarget(w *World, room *Room, attackerUser string, target *Entity) *Entity {
-	if ctrl := room.FindController(); ctrl != nil && ctrl.SafeMode > w.GameTime && ctrl.User != "" && attackerUser != ctrl.User && target.User == ctrl.User {
-		return nil
+// recalcBody follows creeps/_recalc-body.js: parts fill with hits from the back, so damage
+// is borne by the front parts, and carry capacity counts only the CARRY parts still alive.
+func (e *Entity) recalcBody() {
+	hits := e.Hits
+	carry := 0
+	for i := len(e.Body) - 1; i >= 0; i-- {
+		e.Body[i].Hits = min(max(hits, 0), 100)
+		hits -= 100
+		if e.Body[i].Type == PartCarry && e.Body[i].Hits > 0 {
+			carry++
+		}
 	}
-	if target.Type != StructureRampart && target.User != "" && target.User != attackerUser {
-		for _, e := range room.Entities {
-			if e.Type == StructureRampart && e.X == target.X && e.Y == target.Y && e.User == target.User && e.Hits > 0 {
-				return e
-			}
+	e.StoreCapacity = carry * CarryCapacity
+}
+
+// dropCargoWithoutSpace follows creeps/_drop-resources-without-space.js: energy first, then
+// the other resources, until the cargo fits the capacity left.
+func dropCargoWithoutSpace(w *World, room *Room, e *Entity) {
+	types := make([]string, 0, len(e.Store))
+	for res := range e.Store {
+		if res != ResourceEnergy {
+			types = append(types, res)
+		}
+	}
+	sort.Strings(types)
+	types = append([]string{ResourceEnergy}, types...)
+	for _, res := range types {
+		over := e.UsedCapacity("") - e.StoreCapacity
+		if over <= 0 {
+			return
+		}
+		if amt := min(e.Store[res], over); amt > 0 {
+			dropResource(w, room, e.X, e.Y, res, e.SubStore(res, amt))
+		}
+	}
+}
+
+// safeModeBlocks reports whether the room's safe mode stops user's creeps from attacking or
+// healing here: it does for everyone but the controller's owner.
+func safeModeBlocks(w *World, room *Room, user string) bool {
+	ctrl := room.FindController()
+	return ctrl != nil && ctrl.SafeMode > w.GameTime && ctrl.User != user
+}
+
+// rampartAt returns a rampart with hits on the tile, if any.
+func rampartAt(room *Room, x, y int) *Entity {
+	for _, e := range room.Entities {
+		if e.Type == StructureRampart && e.X == x && e.Y == y && e.Hits > 0 {
+			return e
+		}
+	}
+	return nil
+}
+
+// combatTarget redirects an attack to a rampart on the target's tile, whoever owns either,
+// as attack.js, rangedAttack.js, dismantle.js and towers/attack.js do.
+func combatTarget(room *Room, target *Entity) *Entity {
+	if target.Type != StructureRampart {
+		if r := rampartAt(room, target.X, target.Y); r != nil {
+			return r
 		}
 	}
 	return target

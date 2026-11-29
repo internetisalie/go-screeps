@@ -615,11 +615,18 @@ func (r AttackRequest) apply(a creepContext) {
 		return
 	}
 	parts := actor.CountActiveParts(PartAttack)
-	if parts == 0 {
+	if parts == 0 || safeModeBlocks(w, room, actor.User) {
 		return
 	}
-	if effective := resolveCombatTarget(w, room, actor.User, target); effective != nil {
-		deltas.addDamage(effective, parts*AttackPower)
+	effective := combatTarget(room, target)
+	deltas.addDamage(effective, parts*AttackPower)
+	// _damage.js: a creep struck in melee hits back with its ATTACK parts, unless the attacker
+	// stands on a rampart or is the room's owner under safe mode.
+	if effective.Type == TypeCreep && rampartAt(room, actor.X, actor.Y) == nil {
+		ctrl := room.FindController()
+		if ctrl == nil || ctrl.User != actor.User || ctrl.SafeMode <= w.GameTime {
+			deltas.addDamage(actor, effective.CountActiveParts(PartAttack)*AttackPower)
+		}
 	}
 	actor.SetAction("attack", target.X, target.Y)
 }
@@ -651,12 +658,10 @@ func (r RangedAttackRequest) apply(a creepContext) {
 		return
 	}
 	parts := actor.CountActiveParts(PartRangedAttack)
-	if parts == 0 {
+	if parts == 0 || safeModeBlocks(w, room, actor.User) {
 		return
 	}
-	if effective := resolveCombatTarget(w, room, actor.User, target); effective != nil {
-		deltas.addDamage(effective, parts*RangedAttackPower)
-	}
+	deltas.addDamage(combatTarget(room, target), parts*RangedAttackPower)
 	actor.SetAction("rangedAttack", target.X, target.Y)
 }
 
@@ -676,24 +681,23 @@ func (r RangedMassAttackRequest) validate(v actorContext) int {
 func (r RangedMassAttackRequest) apply(a creepContext) {
 	w, room, actor, deltas := a.w, a.room, a.actor, a.deltas
 	parts := actor.CountActiveParts(PartRangedAttack)
-	if parts == 0 {
+	if parts == 0 || safeModeBlocks(w, room, actor.User) {
 		return
 	}
+	// rangedMassAttack.js: every other player's object within 3, a rampart once, and nothing
+	// standing under a rampart.
 	for _, target := range room.Entities {
-		if target.ID == actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
-			continue
-		}
-		if target.User == "" || target.User == actor.User {
+		if target.User == "" || target.User == actor.User || target.Hits <= 0 || (target.Type == TypeCreep && target.Spawning) {
 			continue
 		}
 		dist := ChebyshevDist(actor.X, actor.Y, target.X, target.Y)
-		if dist < 1 || dist > 3 {
+		if dist > 3 {
 			continue
 		}
-		dmg := parts * RangedMassAttackPower[dist]
-		if effective := resolveCombatTarget(w, room, actor.User, target); effective != nil {
-			deltas.addDamage(effective, dmg)
+		if target.Type != StructureRampart && rampartAt(room, target.X, target.Y) != nil {
+			continue
 		}
+		deltas.addDamage(target, parts*RangedMassAttackPower[dist])
 	}
 	actor.SetAction("rangedMassAttack", actor.X, actor.Y)
 }
@@ -725,7 +729,7 @@ func (r HealRequest) apply(a creepContext) {
 		return
 	}
 	parts := actor.CountActiveParts(PartHeal)
-	if parts == 0 {
+	if parts == 0 || safeModeBlocks(a.w, room, actor.User) {
 		return
 	}
 	deltas.addHeal(target, parts*HealPower)
@@ -759,7 +763,7 @@ func (r RangedHealRequest) apply(a creepContext) {
 		return
 	}
 	parts := actor.CountActiveParts(PartHeal)
-	if parts == 0 {
+	if parts == 0 || safeModeBlocks(a.w, room, actor.User) {
 		return
 	}
 	deltas.addHeal(target, parts*RangedHealPower)
@@ -799,10 +803,10 @@ func (r DismantleRequest) apply(a creepContext) {
 	if work == 0 {
 		return
 	}
-	effective := resolveCombatTarget(w, room, actor.User, target)
-	if effective == nil {
+	if safeModeBlocks(w, room, actor.User) {
 		return
 	}
+	effective := combatTarget(room, target)
 	dmg := min(work*DismantlePower, effective.Hits)
 	deltas.addDamage(effective, dmg)
 	gained := int(float64(dmg) * DismantleCost)

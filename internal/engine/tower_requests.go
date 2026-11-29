@@ -27,9 +27,8 @@ func (r TowerAttackRequest) applyTower(w *World, room *Room, tower, target *Enti
 		return
 	}
 	tower.SubStore(ResourceEnergy, TowerEnergyCost)
-	if effective := resolveCombatTarget(w, room, tower.User, target); effective != nil {
-		deltas.addDamage(effective, towerEffectPower(TowerPowerAttack, dist))
-	}
+	// towers/attack.js has no safe-mode check, and a rampart on the tile takes the hit.
+	deltas.addDamage(combatTarget(room, target), towerEffectPower(TowerPowerAttack, dist))
 	tower.SetAction("attack", target.X, target.Y)
 }
 

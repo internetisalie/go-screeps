@@ -61,7 +61,7 @@ func (w *World) Step() {
 	resolveMovement(w, pending.moves)
 
 	// 3. Damage and healing land after the move, as in creeps/tick.js.
-	deltas.apply()
+	deltas.apply(w)
 
 	// 4. Spawns finish onto the post-move tiles.
 	completeSpawns(w, roomNames)
