@@ -60,13 +60,15 @@ func (s *coloniesPaneState) eventPreview(th *theme.Theme, ev engine.WorldEvent) 
 	if ev.ID == 0 {
 		return widgets.Panel(th, icons.Glyph("pulse"), "Event Detail", nil, widgets.Empty(th, "Select an event to preview it."))
 	}
-	var center func()
-	tile := "No tile recorded"
+	// One jump: to the event's tile when it has one, else to its room.
+	tile, tip := "No tile recorded", "Jump to "+ev.Room+" in World"
+	jump := func() { s.Widget().open(ev.Room) }
 	if ev.HasTile {
 		tile = fmt.Sprintf("Tile (%d, %d)", ev.X, ev.Y)
-		center = func() { s.Widget().openTile(ev.Room, ev.X, ev.Y) }
+		tip = fmt.Sprintf("Jump to (%d, %d) in %s", ev.X, ev.Y, ev.Room)
+		jump = func() { s.Widget().openTile(ev.Room, ev.X, ev.Y) }
 	}
-	actions := basic.Wrap{Spacing: 4, RunSpacing: 3, Cross: layout.CrossCenter, Children: []core.Widget{basic.Text{Content: tile, Style: th.Text.Caption}, control.Button{Label: "Center Camera", Size: control.ButtonSmall, OnPress: center}, control.Button{Label: "Open in Viewport", Size: control.ButtonSmall, OnPress: func() { s.Widget().open(ev.Room) }}}}
+	actions := basic.Row{Spacing: 4, Cross: layout.CrossCenter, Children: []core.Widget{basic.Text{Content: tile, Style: th.Text.Caption}, widgets.IconButton(tip, "", icons.Glyph("jump"), false, jump)}}
 	return eventDetailCard(th, ev, actions)
 }
 
