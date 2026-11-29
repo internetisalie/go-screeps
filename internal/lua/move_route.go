@@ -23,7 +23,10 @@ type moveRoute struct {
 	steps []engine.PathStep
 }
 
-// Called with the world read lock held. A collision or a new obstacle forces a fresh search.
+// Called with the world read lock held. A move that did not land, or a new structure on the
+// next tile, forces a fresh search. A creep on the next tile does not: as in Screeps, the
+// creep keeps to its route, so two creeps meeting head-on swap tiles. Re-planning around
+// each other instead sends both sideways in mirror image, and they oscillate forever.
 func (vm *BotVM) nextRouteStep(actor *engine.Entity, room *engine.Room, key routeKey, reuse int) int {
 	r, ok := vm.routes[actor.ID]
 	if !ok {
@@ -35,7 +38,7 @@ func (vm *BotVM) nextRouteStep(actor *engine.Entity, room *engine.Room, key rout
 		return 0
 	}
 	prev, next := r.steps[0], r.steps[1]
-	if prev.X != actor.X || prev.Y != actor.Y || !room.IsWalkableFor(next.X, next.Y, vm.UserID, key.opts.IgnoreCreeps) {
+	if prev.X != actor.X || prev.Y != actor.Y || !room.IsWalkableFor(next.X, next.Y, vm.UserID, true) {
 		return 0
 	}
 	if len(r.steps) > 2 {
