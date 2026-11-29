@@ -536,25 +536,34 @@ function CreepAgent:findNearestSource()
 end
 
 ---@return Resource|nil
-function CreepAgent:findDroppedEnergy()
+---Closest dropped energy pile of at least 25. Smaller piles are returned only with
+---allowSmall, and only when no larger pile exists: a trickle spilling off a full container
+---refills every tick, and creeps that chase it starve beside the container.
+---@param allowSmall boolean|nil
+---@return Resource|nil
+function CreepAgent:findDroppedEnergy(allowSmall)
     local room = self.room
-    local energy = perRoomTick(room, "droppedEnergy", function()
+    local piles = perRoomTick(room, "droppedEnergy", function()
         ---@type Resource[]
-        local pile = {}
+        local big = {}
         ---@type Resource[]
         local small = {}
         for _, res in ipairs(scanRoom(room, screeps.FIND.DROPPED_RESOURCES)) do
             if res.resourceType == nil or res.resourceType == screeps.RESOURCE.ENERGY then
                 if res.amount == nil or res.amount >= 25 then
-                    pile[#pile + 1] = res
+                    big[#big + 1] = res
                 else
                     small[#small + 1] = res
                 end
             end
         end
-        return #pile > 0 and pile or small
+        return { big = big, small = small }
     end)
-    return CreepAgent.findClosest(self.creep.pos, energy)
+    local list = piles.big
+    if #list == 0 and allowSmall then
+        list = piles.small
+    end
+    return CreepAgent.findClosest(self.creep.pos, list)
 end
 
 ---@return Tombstone|nil
@@ -709,6 +718,12 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
     local container = self:findAnyEnergyContainer()
     if container then
         Hive.act(creep, "withdraw", container)
+        return true
+    end
+
+    local scraps = self:findDroppedEnergy(true)
+    if scraps then
+        Hive.act(creep, "pickup", scraps)
         return true
     end
 
@@ -891,6 +906,13 @@ function CreepAgent:hauler()
         local srcContainer = CreepAgent.findClosest(creep.pos, srcContainers)
         if srcContainer then
             Hive.act(creep, "withdraw", srcContainer)
+            return
+        end
+
+        -- 3b. Small piles, once no container has energy.
+        local scraps = self:findDroppedEnergy(true)
+        if scraps then
+            Hive.act(creep, "pickup", scraps)
             return
         end
 
@@ -1387,7 +1409,7 @@ function CreepAgent:remoteHauler()
         end
 
         -- 1. Dropped energy in remote room.
-        local dropped = self:findDroppedEnergy()
+        local dropped = self:findDroppedEnergy(true)
         if dropped then
             Hive.act(creep, "pickup", dropped)
             return
@@ -1798,7 +1820,7 @@ function CreepAgent:remoteBuilder()
         self:moveAcrossExit(homeRoom, nil)
     else
         -- Harvest or withdraw locally in the remote room.
-        local dropped = self:findDroppedEnergy()
+        local dropped = self:findDroppedEnergy(true)
         if dropped then
             Hive.act(creep, "pickup", dropped)
             return
