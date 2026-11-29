@@ -248,13 +248,97 @@ end
 
 ---@param room Room
 ---@param hostiles Creep[]|nil
+-- A tower repair scan walks every structure in the room. Towers in a room share
+-- one scan, and its result stands for REPAIR_SCAN_TICKS: rescanning per tower
+-- per tick cost about 1 CPU of a 2 CPU turn in a six-room colony. The cache
+-- lives on the heap, so a reload only costs one fresh scan.
+local REPAIR_SCAN_TICKS <const> = 10
+local repairScans = {} ---@type table<string, {id: string|nil, rescan: integer}>
+
+---@param s Structure|nil
+---@return boolean
+local function needsTowerRepair(s)
+    if not (s and s.hits and s.hitsMax and s.hitsMax > 0) then
+        return false
+    end
+    if s.structureType == screeps.STRUCTURE.RAMPART then
+        return s.hits < 3000
+    end
+    if s.structureType == screeps.STRUCTURE.CONTAINER or s.structureType == screeps.STRUCTURE.ROAD then
+        return s.hits < s.hitsMax * 0.5
+    end
+    return false
+end
+
+---The most damaged rampart under 3000 hits, or container or road under half hits.
+---@param room Room
+---@return Structure|nil
+local function towerRepairTarget(room)
+    local now = screeps.Game.time or 0
+    local scan = repairScans[room.name]
+    if scan and now < scan.rescan then
+        if not scan.id then
+            return nil
+        end
+        local cached = screeps.Game.getObjectById(scan.id)
+        if needsTowerRepair(cached) then
+            return cached
+        end
+    end
+    ---@type Structure|nil
+    local best = nil
+    local bestHits = math.maxinteger
+    for _, s in ipairs(room:find(screeps.FIND.STRUCTURES) or {}) do
+        if s.hits and s.hits < bestHits and needsTowerRepair(s) then
+            bestHits = s.hits
+            best = s
+        end
+    end
+    repairScans[room.name] = { id = best and best.id, rescan = now + REPAIR_SCAN_TICKS }
+    return best
+end
+
+-- Tower ids per room, from a MY_STRUCTURES scan every TOWER_SCAN_TICKS (or
+-- sooner when a known tower is gone), instead of a full scan every tick.
+local TOWER_SCAN_TICKS <const> = 50
+local towerScans = {} ---@type table<string, {ids: string[], rescan: integer}>
+
+---@param room Room
+---@return StructureTower[]
+local function roomTowers(room)
+    local now = screeps.Game.time or 0
+    local scan = towerScans[room.name]
+    if scan and now < scan.rescan then
+        local towers = {} ---@type StructureTower[]
+        for _, id in ipairs(scan.ids) do
+            local t = screeps.Game.getObjectById(id)
+            if not t then
+                scan = nil
+                break
+            end
+            towers[#towers + 1] = t
+        end
+        if scan then
+            return towers
+        end
+    end
+    local towers, ids = {}, {} ---@type StructureTower[], string[]
+    for _, s in ipairs(room:find(screeps.FIND.MY_STRUCTURES) or {}) do
+        if s.structureType == screeps.STRUCTURE.TOWER then
+            towers[#towers + 1] = s
+            ids[#ids + 1] = s.id
+        end
+    end
+    towerScans[room.name] = { ids = ids, rescan = now + TOWER_SCAN_TICKS }
+    return towers
+end
+
 function CombatAgent.runTowers(room, hostiles)
-    local myStructs = room:find(screeps.FIND.MY_STRUCTURES) or {} ---@type Structure[]
     ---@type StructureTower[]
     local towers = {}
-    for _, s in ipairs(myStructs) do
-        if s.structureType == screeps.STRUCTURE.TOWER and CombatAgent.getUsedEnergy(s.store) >= 10 then
-            table.insert(towers, s)
+    for _, t in ipairs(roomTowers(room)) do
+        if CombatAgent.getUsedEnergy(t.store) >= 10 then
+            towers[#towers + 1] = t
         end
     end
     if #towers == 0 then
@@ -276,6 +360,7 @@ function CombatAgent.runTowers(room, hostiles)
         end
     end
 
+    local repairTarget, repairLooked = nil, false ---@type Structure|nil, boolean
     for _, tower in ipairs(towers) do
         if #hostileList > 0 then
             -- Focus-fire closest hostile (preferring healers if close).
@@ -285,20 +370,8 @@ function CombatAgent.runTowers(room, hostiles)
             tower:heal(wounded)
         elseif CombatAgent.getUsedEnergy(tower.store) > 500 then
             -- Maintain critical ramparts and structures when energy is plentiful.
-            local structs = room:find(screeps.FIND.STRUCTURES) or {} ---@type Structure[]
-            ---@type Structure|nil
-            local repairTarget = nil
-            local bestHits = math.maxinteger
-            for _, s in ipairs(structs) do
-                if s.hits and s.hitsMax and s.hitsMax > 0 then
-                    if s.structureType == screeps.STRUCTURE.RAMPART and s.hits < 3000 and s.hits < bestHits then
-                        bestHits = s.hits
-                        repairTarget = s
-                    elseif (s.structureType == screeps.STRUCTURE.CONTAINER or s.structureType == screeps.STRUCTURE.ROAD) and s.hits < s.hitsMax * 0.5 and s.hits < bestHits then
-                        bestHits = s.hits
-                        repairTarget = s
-                    end
-                end
+            if not repairLooked then
+                repairTarget, repairLooked = towerRepairTarget(room), true
             end
             if repairTarget then
                 tower:repair(repairTarget)
