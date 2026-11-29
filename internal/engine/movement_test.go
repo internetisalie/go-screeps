@@ -108,9 +108,16 @@ func TestCrossRoomMovement(t *testing.T) {
 		t.Fatal("creep should exist in W9N8")
 	}
 
-	// Next tick with no move intent should NOT bounce back to W9N7.
+	// creeps/tick.js: a creep left on an exit tile crosses back the next tick.
 	w.Step()
-	if c.Room != "W9N8" || c.X != 25 || c.Y != RoomSize-1 {
-		t.Fatalf("creep bounced unexpectedly: %s@(%d,%d)", c.Room, c.X, c.Y)
+	if c.Room != "W9N7" || c.X != 25 || c.Y != 0 {
+		t.Fatalf("idle creep on the exit did not bounce back: %s@(%d,%d)", c.Room, c.X, c.Y)
+	}
+	// Stepping inward off the exit tile keeps it in the room.
+	mustQueue(t, w.QueueMove(user, MoveRequest{ActorID: c.ID, Direction: Bottom}), "move")
+	w.Step()
+	w.Step()
+	if c.Room != "W9N7" || c.X != 25 || c.Y != 1 {
+		t.Fatalf("creep that stepped inward moved on: %s@(%d,%d)", c.Room, c.X, c.Y)
 	}
 }

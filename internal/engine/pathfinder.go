@@ -199,7 +199,7 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 
 		for d := Top; d <= TopLeft; d++ {
 			nx, ny := cx+DirDX[d], cy+DirDY[d]
-			if !InBounds(nx, ny) {
+			if !InBounds(nx, ny) || !borderStepAllowed(cx, cy, nx, ny) {
 				continue
 			}
 			nIdx := ny*RoomSize + nx

@@ -259,3 +259,51 @@ return function(game, memory) end
 		t.Fatal("cancel did not remove the unborn creep")
 	}
 }
+
+// moveTo and PathFinder.search reach a room next door, as rooms.js routes across rooms.
+func TestMoveToAnotherRoom(t *testing.T) {
+	runner, _ := consoleRunner(t, `
+return function(game, memory) end
+`)
+	runner.world.GenerateRoom("W3N4", 4)
+	runner.StepTick()
+	eval := func(src string) string {
+		t.Helper()
+		out, err := runner.EvalConsole("Con", src)
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		return out
+	}
+	if got := eval(`Game.spawns.Spawn1:spawnCreep({"move"}, "walker")`); got != "0" {
+		t.Fatalf("spawnCreep = %s", got)
+	}
+	for range 10 {
+		runner.StepTick()
+	}
+	if got := eval(`Game.creeps.walker ~= nil and not Game.creeps.walker.spawning`); got != "true" {
+		t.Fatalf("walker not spawned: %s", got)
+	}
+	res := eval(`local s = require("screeps")
+local c = Game.creeps.walker
+local r = s.PathFinder.search(c.pos, {pos = s.RoomPosition(25, 25, "W3N4"), range = 1}, {maxOps = 20000})
+local last = r.path[#r.path]
+return tostring(r.incomplete) .. " " .. last.roomName`)
+	if res != `"false W3N4"` {
+		t.Fatalf("PathFinder.search to W3N4 = %q, want a complete path ending in W3N4", res)
+	}
+	for i := range 200 {
+		code := eval(`local s = require("screeps")
+local c = Game.creeps.walker
+if c.room.name == "W3N4" then return "arrived" end
+return c:moveTo(s.RoomPosition(25, 25, "W3N4"))`)
+		if code == `"arrived"` {
+			return
+		}
+		if code != "0" && code != "-11" {
+			t.Fatalf("tick %d: moveTo = %s", i, code)
+		}
+		runner.StepTick()
+	}
+	t.Fatal("walker never reached W3N4")
+}

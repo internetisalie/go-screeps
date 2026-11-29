@@ -3,9 +3,9 @@ package lua
 import "go-screeps/internal/engine"
 
 type routeKey struct {
-	room string
-	goal engine.Goal
-	opts engine.PathOpts
+	room, target string // the creep's room and the goal's
+	goal         engine.Goal
+	opts         engine.PathOpts
 }
 
 func (vm *BotVM) expireRoutes(now int64) {

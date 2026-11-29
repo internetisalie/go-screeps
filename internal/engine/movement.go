@@ -116,9 +116,6 @@ func resolveMovement(w *World, moveIntents []MoveRequest) {
 	}
 	sort.Strings(roomNames)
 
-	movedCreeps := make(map[string]bool)
-	prevPos := make(map[string][2]int)
-
 	for _, rName := range roomNames {
 		room := w.Rooms[rName]
 
@@ -140,32 +137,16 @@ func resolveMovement(w *World, moveIntents []MoveRequest) {
 		resolveDestinationConflicts(creepIDs, desired, room)
 
 		// Commit surviving moves and add terrain fatigue.
-		commitRoomMoves(creepIDs, desired, room, prevPos, movedCreeps)
+		commitRoomMoves(creepIDs, desired, room)
 
 		// Decay fatigue for all live creeps in the room by 2 * active PartMove parts.
 		decayMovementFatigue(creepIDs, room)
 	}
 
-	// Cross-room exit transitions: if a creep stepped onto an edge exit tile (0 or 49)
-	// from an interior tile and the adjacent room exists with a walkable entry tile,
-	// resolve all candidate transfers simultaneously against a combined destination map.
-	pendingTransfers := make(map[string]transfer)
-
-	collectExitTransfers(w, roomNames, movedCreeps, prevPos, pendingTransfers)
-
-	if len(pendingTransfers) == 0 {
-		return
-	}
-
-	transferIDs := make([]string, 0, len(pendingTransfers))
-	for id := range pendingTransfers {
-		transferIDs = append(transferIDs, id)
-	}
-	sort.Strings(transferIDs)
-
-	resolveTransferConflicts(w, roomNames, transferIDs, pendingTransfers)
-
-	commitTransfers(w, transferIDs, pendingTransfers)
+	// Room transitions (creeps/tick.js, global.js): every creep on an exit tile at the end of
+	// movement crosses to the mirrored tile of the next room, moved this tick or not and
+	// whoever stands there. A creep left on an exit tile so bounces back and forth.
+	commitTransfers(w, collectExitTransfers(w, roomNames))
 }
 
 func desiredDestinations(creepIDs []string, byCreep map[string]MoveRequest, room *Room) map[string]int {
@@ -237,19 +218,23 @@ func resolveDestinationConflicts(creepIDs []string, desired map[string]int, room
 	}
 }
 
-func commitRoomMoves(creepIDs []string, desired map[string]int, room *Room, prevPos map[string][2]int, movedCreeps map[string]bool) {
+func commitRoomMoves(creepIDs []string, desired map[string]int, room *Room) {
 	for _, id := range creepIDs {
 		dest, ok := desired[id]
 		if !ok {
 			continue
 		}
 		c := room.Entities[id]
-		prevPos[id] = [2]int{c.X, c.Y}
 		nx, ny := dest%RoomSize, dest/RoomSize
+		fromEdge := isAtEdge(c.X, c.Y)
 		c.X = nx
 		c.Y = ny
-		movedCreeps[id] = true
 
+		// movement.js: a step from inside the room onto an exit tile costs no fatigue.
+		if isAtEdge(nx, ny) && !fromEdge {
+			c.Fatigue = 0
+			continue
+		}
 		heavy := creepHeavyParts(c)
 		if heavy > 0 {
 			mult := terrainFatigueMultiplier(room, nx, ny)
@@ -382,11 +367,6 @@ func (e *Entity) IsObstacle(moverUser string) bool {
 	}
 }
 
-type roomTile struct {
-	room string
-	x, y int
-}
-
 type transfer struct {
 	creep    *Entity
 	fromRoom *Room
@@ -394,131 +374,61 @@ type transfer struct {
 	nx, ny   int
 }
 
-type edgeCandidate struct {
-	dx, dy, nx, ny int
+func isAtEdge(x, y int) bool {
+	return x == 0 || y == 0 || x == RoomSize-1 || y == RoomSize-1
 }
 
-func exitCandidates(c *Entity, prev [2]int) []edgeCandidate {
-	var cands []edgeCandidate
-	if c.Y == 0 && prev[1] != 0 {
-		cands = append(cands, edgeCandidate{dx: 0, dy: -1, nx: c.X, ny: RoomSize - 1})
-	} else if c.Y == RoomSize-1 && prev[1] != RoomSize-1 {
-		cands = append(cands, edgeCandidate{dx: 0, dy: 1, nx: c.X, ny: 0})
+// exitDestination is creeps/tick.js's edge test, in its order: x=0, y=0, x=49, y=49.
+func exitDestination(c *Entity) (dx, dy, nx, ny int) {
+	switch {
+	case c.X == 0:
+		return -1, 0, RoomSize - 1, c.Y
+	case c.Y == 0:
+		return 0, -1, c.X, RoomSize - 1
+	case c.X == RoomSize-1:
+		return 1, 0, 0, c.Y
+	default:
+		return 0, 1, c.X, 0
 	}
-	if c.X == 0 && prev[0] != 0 {
-		cands = append(cands, edgeCandidate{dx: -1, dy: 0, nx: RoomSize - 1, ny: c.Y})
-	} else if c.X == RoomSize-1 && prev[0] != RoomSize-1 {
-		cands = append(cands, edgeCandidate{dx: 1, dy: 0, nx: 0, ny: c.Y})
-	}
-	return cands
 }
 
-func collectExitTransfers(w *World, roomNames []string, movedCreeps map[string]bool, prevPos map[string][2]int, pendingTransfers map[string]transfer) {
+// collectExitTransfers lists the creeps on exit tiles whose next room exists. The arrival tile
+// is not checked for creeps, as in global.js; a wall there (rooms whose exits do not line up)
+// keeps the creep where it is.
+func collectExitTransfers(w *World, roomNames []string) []transfer {
+	var out []transfer
 	for _, rName := range roomNames {
 		room := w.Rooms[rName]
 		creepIDs := make([]string, 0)
 		for id, e := range room.Entities {
-			if e.Type == TypeCreep && !e.Spawning && movedCreeps[id] {
+			if e.Type == TypeCreep && !e.Spawning && isAtEdge(e.X, e.Y) {
 				creepIDs = append(creepIDs, id)
 			}
 		}
 		sort.Strings(creepIDs)
 		for _, id := range creepIDs {
 			c := room.Entities[id]
-			prev := prevPos[id]
-			cands := exitCandidates(c, prev)
-
-			for _, cand := range cands {
-				adjName, ok := AdjacentRoomName(rName, cand.dx, cand.dy)
-				if !ok {
-					continue
-				}
-				destRoom := w.Rooms[adjName]
-				if destRoom == nil {
-					continue
-				}
-				if !destRoom.IsWalkableFor(cand.nx, cand.ny, c.User, true) {
-					continue
-				}
-				pendingTransfers[id] = transfer{
-					creep:    c,
-					fromRoom: room,
-					toRoom:   destRoom,
-					nx:       cand.nx,
-					ny:       cand.ny,
-				}
-				break
-			}
-		}
-	}
-}
-
-func resolveTransferConflicts(w *World, roomNames, transferIDs []string, pendingTransfers map[string]transfer) {
-	// Fixed-point cross-room collision resolution:
-	// 1) If multiple transferring creeps target the same (room, x, y), lowest creep ID wins.
-	// 2) If a transferring creep targets a tile occupied by a non-transferring creep, cancel it.
-	for {
-		changed := false
-
-		claimedBy := make(map[roomTile]string, len(pendingTransfers))
-		for _, id := range transferIDs {
-			tr, ok := pendingTransfers[id]
+			dx, dy, nx, ny := exitDestination(c)
+			adjName, ok := AdjacentRoomName(rName, dx, dy)
 			if !ok {
 				continue
 			}
-			dest := roomTile{room: tr.toRoom.Name, x: tr.nx, y: tr.ny}
-			if _, taken := claimedBy[dest]; taken {
-				delete(pendingTransfers, id)
-				changed = true
-			} else {
-				claimedBy[dest] = id
-			}
-		}
-
-		stationary := make(map[roomTile]bool)
-		for _, rName := range roomNames {
-			room := w.Rooms[rName]
-			for id, e := range room.Entities {
-				if e.Type == TypeCreep && !e.Spawning {
-					if _, transferring := pendingTransfers[id]; !transferring {
-						stationary[roomTile{room: rName, x: e.X, y: e.Y}] = true
-					}
-				}
-			}
-		}
-
-		for _, id := range transferIDs {
-			tr, ok := pendingTransfers[id]
-			if !ok {
+			destRoom := w.Rooms[adjName]
+			if destRoom == nil || destRoom.TerrainAt(nx, ny) == TerrainMaskWall {
 				continue
 			}
-			dest := roomTile{room: tr.toRoom.Name, x: tr.nx, y: tr.ny}
-			if stationary[dest] {
-				delete(pendingTransfers, id)
-				changed = true
-			}
-		}
-
-		if !changed {
-			break
+			out = append(out, transfer{creep: c, fromRoom: room, toRoom: destRoom, nx: nx, ny: ny})
 		}
 	}
+	return out
 }
 
-func commitTransfers(w *World, transferIDs []string, pendingTransfers map[string]transfer) {
-	// Commit surviving transfers: remove from source rooms first, then insert into destination rooms.
-	for _, id := range transferIDs {
-		tr, ok := pendingTransfers[id]
-		if !ok {
-			continue
-		}
+func commitTransfers(w *World, transfers []transfer) {
+	// Remove from the source rooms first, then insert into the destination rooms.
+	for _, tr := range transfers {
 		delete(tr.fromRoom.Entities, tr.creep.ID)
 	}
-	for _, id := range transferIDs {
-		tr, ok := pendingTransfers[id]
-		if !ok {
-			continue
-		}
+	for _, tr := range transfers {
 		tr.creep.Room = tr.toRoom.Name
 		tr.creep.X = tr.nx
 		tr.creep.Y = tr.ny

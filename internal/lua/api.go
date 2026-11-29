@@ -1634,8 +1634,21 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if room != nil {
 		actor = room.Entities[id]
 	}
-	if code := checkMoveActor(actor, room, tr, vm.UserID); code != engine.OK {
+	if code := checkMoveActor(actor, room, vm.UserID); code != engine.OK {
 		vm.world.RUnlock()
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+	}
+
+	if target := strings.ToUpper(strings.TrimSpace(tr)); tr != "" && target != room.Name {
+		dir, ops, err := vm.crossRoomMoveDirection(t, actor, room, target, tx, ty, hasRange, customRange, moveMaxRooms(optsVal), pathOpts, reuse)
+		t.RequireCPU(uint64(ops) * chargePathOp)
+		if err != nil {
+			return nil, err
+		}
+		if dir == 0 {
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
+		}
+		code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{ActorID: id, Direction: dir})
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 
@@ -1660,6 +1673,63 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		Direction: dir,
 	})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// crossRoomMoveDirection is moveTo toward another room (rooms.js _findPath2): a room-spanning
+// search to range max(1, range), 20000 ops unless maxOps or maxRooms 1 says otherwise, and the
+// path cut where it leaves the creep's room. Called with the world read lock held; it releases
+// the lock, since the search loads each room under its own lock.
+func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, target string, tx, ty int, hasRange bool, customRange, maxRooms int, pathOpts engine.PathOpts, reuse int) (dir, ops int, err error) {
+	rng := 1
+	if hasRange {
+		rng = max(1, customRange)
+	}
+	goal := engine.Goal{X: tx, Y: ty, Range: rng}
+	key := routeKey{room: room.Name, target: target, goal: goal, opts: pathOpts}
+	if reuse > 0 {
+		if dir := vm.nextRouteStep(actor, room, key, reuse); dir != 0 {
+			vm.world.RUnlock()
+			return dir, 0, nil
+		}
+	}
+	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
+	vm.world.RUnlock()
+
+	search := func(opts engine.PathOpts) ([]engine.PathStep, error) {
+		maxOps := opts.MaxOps
+		if maxOps == 0 && maxRooms != 1 {
+			maxOps = maxPathFinderOps
+		}
+		res, err := engine.SearchPathRooms(from, ax, ay, []engine.RoomGoal{{Room: target, X: tx, Y: ty, Range: rng}},
+			engine.RoomsPathOpts{MaxOps: maxOps, MaxRooms: maxRooms}, vm.searchRoomCosts(t, opts, rt.NilValue))
+		ops += res.Ops
+		return engine.LeadingRoomSteps(res.Path, from, ax, ay), err
+	}
+	steps, err := search(pathOpts)
+	if err == nil && len(steps) == 0 && !pathOpts.IgnoreCreeps {
+		fallback := pathOpts
+		fallback.IgnoreCreeps = true
+		steps, err = search(fallback)
+	}
+	if err != nil || len(steps) == 0 {
+		return 0, ops, err
+	}
+	if reuse > 0 && len(steps) > 1 {
+		vm.world.RLock()
+		vm.rememberRoute(actorID, key, reuse, steps)
+		vm.world.RUnlock()
+	}
+	return steps[0].Direction, ops, nil
+}
+
+// moveMaxRooms reads moveTo's maxRooms option (0 when absent).
+func moveMaxRooms(optsVal rt.Value) int {
+	if optsTbl, ok := optsVal.TryTable(); ok {
+		if v, ok := asInt(tblGet(optsTbl, "maxRooms")); ok {
+			return max(1, min(v, engine.MaxRoomsLimit))
+		}
+	}
+	return 0
 }
 
 // defaultReusePath matches Screeps: moveTo reuses a found path for 5 ticks
@@ -1717,7 +1787,7 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 	}
 
 	goal := engine.Goal{X: tx, Y: ty, Range: rng}
-	key := routeKey{room.Name, goal, pathOpts}
+	key := routeKey{room: room.Name, target: room.Name, goal: goal, opts: pathOpts}
 	if reuse > 0 {
 		if dir := vm.nextRouteStep(actor, room, key, reuse); dir != 0 {
 			return dir, false, 0
@@ -2048,6 +2118,8 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	opts := engine.PathOpts{
 		MoverUser: vm.UserID,
 	}
+	roomsOpts := engine.RoomsPathOpts{}
+	var roomCallback rt.Value = rt.NilValue
 	if optsTbl, ok := argAt(c, 2).TryTable(); ok {
 		if v, ok := asInt(tblGet(optsTbl, "plainCost")); ok {
 			opts.PlainCost = clampUint8(v)
@@ -2064,18 +2136,106 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if v := tblGet(optsTbl, "flee"); !v.IsNil() {
 			opts.Flee = rt.Truth(v)
 		}
+		if v, ok := asInt(tblGet(optsTbl, "maxRooms")); ok {
+			roomsOpts.MaxRooms = max(1, min(v, engine.MaxRoomsLimit))
+		}
+		if v, ok := tblGet(optsTbl, "heuristicWeight").TryFloat(); ok {
+			roomsOpts.HeuristicWeight = max(1, min(v, 9))
+		} else if v, ok := asInt(tblGet(optsTbl, "heuristicWeight")); ok {
+			roomsOpts.HeuristicWeight = float64(max(1, min(v, 9)))
+		}
 		if cb := tblGet(optsTbl, "roomCallback"); cb.Type() == rt.FunctionType {
-			ret, err := rt.Call1(t, cb, rt.StringValue(roomName))
+			roomCallback = cb
+		}
+	}
+
+	var sameRoom []engine.Goal
+	for _, g := range goals {
+		if g.Room == normRoom {
+			sameRoom = append(sameRoom, engine.Goal{X: g.X, Y: g.Y, Range: g.Range})
+		}
+	}
+	// Goals all in the origin room keep the single-room search: the reference would also look
+	// through neighbouring rooms, which only matters when a detour outside is shorter.
+	if len(goals) == 0 || len(sameRoom) == len(goals) {
+		return vm.pathFinderSearchRoom(t, c, normRoom, roomName, ox, oy, sameRoom, opts, roomCallback, incompleteResult)
+	}
+
+	// A goal in another room (or maxRooms > 1): search across rooms, as the native PathFinder
+	// does. roomCallback is asked once per room the search enters.
+	t.RequireCPU(chargeMoveCall)
+	roomsOpts.MaxOps = opts.MaxOps
+	roomsOpts.Flee = opts.Flee
+	costs := vm.searchRoomCosts(t, opts, roomCallback)
+	res, err := engine.SearchPathRooms(normRoom, ox, oy, goals, roomsOpts, costs)
+	if err != nil {
+		return nil, err
+	}
+	t.RequireCPU(uint64(res.Ops) * chargePathOp)
+
+	pathTbl := rt.NewTable()
+	for i, step := range res.Path {
+		tblSetInt(pathTbl, i+1, rt.TableValue(vm.newRoomPosition(step.X, step.Y, step.Room)))
+	}
+	out := rt.NewTable()
+	tblSet(out, "path", rt.TableValue(pathTbl))
+	tblSet(out, "ops", rt.IntValue(int64(res.Ops)))
+	tblSet(out, "cost", rt.IntValue(int64(res.Cost)))
+	tblSet(out, "incomplete", rt.BoolValue(res.Incomplete))
+	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
+}
+
+// searchRoomCosts builds the per-room costs a room-spanning search reads. A room the bot can
+// see gets its structures and creeps as SearchPath counts them; one it cannot see has terrain
+// only, as the reference has no objects for it. roomCallback may return
+// false to block the room or a CostMatrix to overlay. Rooms outside the world are blocked.
+func (vm *BotVM) searchRoomCosts(t *rt.Thread, opts engine.PathOpts, roomCallback rt.Value) engine.RoomCostsFunc {
+	return func(name string) (*[engine.RoomSize * engine.RoomSize]uint8, error) {
+		roomOpts := opts
+		if roomCallback.Type() == rt.FunctionType {
+			ret, err := rt.Call1(t, roomCallback, rt.StringValue(name))
 			if err != nil {
 				return nil, err
 			}
 			if ret == rt.BoolValue(false) {
-				return incompleteResult()
+				return nil, nil
 			}
+			roomOpts.CostMatrix = nil
 			if ud, ok := ret.TryUserData(); ok {
 				if cm, ok := ud.Value().(*engine.CostMatrix); ok {
-					opts.CostMatrix = cm
+					roomOpts.CostMatrix = cm
 				}
+			}
+		}
+		vm.world.RLock()
+		defer vm.world.RUnlock()
+		room := vm.world.Rooms[name]
+		if room == nil {
+			return nil, nil
+		}
+		var costs [engine.RoomSize * engine.RoomSize]uint8
+		if !vm.visibleRooms[name] {
+			costs = engine.TerrainCosts(room, roomOpts)
+		} else {
+			costs = engine.RoomCosts(room, roomOpts)
+		}
+		return &costs, nil
+	}
+}
+
+// pathFinderSearchRoom is PathFinder.search confined to the origin room.
+func (vm *BotVM) pathFinderSearchRoom(t *rt.Thread, c *rt.GoCont, normRoom, roomName string, ox, oy int, goals []engine.Goal, opts engine.PathOpts, roomCallback rt.Value, incompleteResult func() (rt.Cont, error)) (rt.Cont, error) {
+	if roomCallback.Type() == rt.FunctionType {
+		ret, err := rt.Call1(t, roomCallback, rt.StringValue(roomName))
+		if err != nil {
+			return nil, err
+		}
+		if ret == rt.BoolValue(false) {
+			return incompleteResult()
+		}
+		if ud, ok := ret.TryUserData(); ok {
+			if cm, ok := ud.Value().(*engine.CostMatrix); ok {
+				opts.CostMatrix = cm
 			}
 		}
 	}
@@ -2100,8 +2260,8 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
 }
 
-func parsePathGoals(normRoom string, c *rt.GoCont) []engine.Goal {
-	var goals []engine.Goal
+func parsePathGoals(normRoom string, c *rt.GoCont) []engine.RoomGoal {
+	var goals []engine.RoomGoal
 	parseGoal := func(v rt.Value) { goals = appendPathGoal(goals, normRoom, v) }
 
 	goalArg := argAt(c, 1)
@@ -2121,7 +2281,9 @@ func parsePathGoals(normRoom string, c *rt.GoCont) []engine.Goal {
 	return goals
 }
 
-func appendPathGoal(goals []engine.Goal, normRoom string, v rt.Value) []engine.Goal {
+// appendPathGoal reads a RoomPosition or {pos, range} goal. A goal with no room name is in
+// the origin room.
+func appendPathGoal(goals []engine.RoomGoal, normRoom string, v rt.Value) []engine.RoomGoal {
 	if len(goals) >= maxPathFinderGoals {
 		return goals
 	}
@@ -2133,14 +2295,15 @@ func appendPathGoal(goals []engine.Goal, normRoom string, v rt.Value) []engine.G
 	if !okPos {
 		return goals
 	}
-	if gr != "" && strings.ToUpper(strings.TrimSpace(gr)) != normRoom {
-		return goals
+	room := normRoom
+	if gr != "" {
+		room = strings.ToUpper(strings.TrimSpace(gr))
 	}
 	rng := 0
 	if rv, ok := asInt(tblGet(tbl, "range")); ok {
 		rng = rv
 	}
-	return append(goals, engine.Goal{X: gx, Y: gy, Range: rng})
+	return append(goals, engine.RoomGoal{Room: room, X: gx, Y: gy, Range: rng})
 }
 
 type entitySnap struct {
@@ -2283,8 +2446,8 @@ func (vm *BotVM) matchingRoomIDs(roomName string, findConst int) []string {
 	return ids
 }
 
-func checkMoveActor(actor *engine.Entity, room *engine.Room, tr, user string) int {
-	if actor == nil || room == nil || (tr != "" && strings.ToUpper(strings.TrimSpace(tr)) != room.Name) {
+func checkMoveActor(actor *engine.Entity, room *engine.Room, user string) int {
+	if actor == nil || room == nil {
 		return engine.ErrNoPath
 	}
 
