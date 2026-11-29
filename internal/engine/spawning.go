@@ -44,13 +44,15 @@ func (r *Room) EnergyCapacityAvailable(user string) int {
 	return total
 }
 
-func processSpawns(w *World, roomNames []string, spawnIntents []authorized[SpawnCreepRequest]) {
-	// Start newly queued spawns.
+// startSpawns applies the tick's spawnCreep intents.
+func startSpawns(w *World, spawnIntents []authorized[SpawnCreepRequest]) {
 	for _, in := range spawnIntents {
 		startSpawn(w, in.userID, in.request)
 	}
+}
 
-	// Complete any spawns whose timer has elapsed.
+// completeSpawns finishes every spawn whose timer has elapsed (spawns/tick.js).
+func completeSpawns(w *World, roomNames []string) {
 	for _, rName := range roomNames {
 		room := w.Rooms[rName]
 		var spawnIDs []string

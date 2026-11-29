@@ -44,18 +44,27 @@ func (w *World) Step() {
 		w.createConstructionSiteLocked(in.userID, in.request.Room, in.request.X, in.request.Y, in.request.StructureType)
 	}
 
-	// 1. Spawns: start new spawns and complete finished ones.
-	processSpawns(w, roomNames, pending.spawns)
+	// The reference order (processor.js): every object's intents run first, against the
+	// positions creeps held at the start of the tick; movement.check and the per-object tick
+	// handlers run after, and creeps/tick.js moves each creep before applying its damage.
+	// So a creep that harvests, transfers or attacks and also moves acts from where it stood.
+
+	// 1. Intents: new spawns, creep actions, towers and links. Combat damage and healing are
+	//    buffered so duels are order-independent.
+	startSpawns(w, pending.spawns)
+	deltas := newCombatDeltas()
+	processCreepActions(w, pending.creeps, deltas)
+	processTowers(w, pending.towers, deltas)
+	processLinks(w, roomNames, pending.links)
 
 	// 2. Movement & fatigue.
 	resolveMovement(w, pending.moves)
 
-	// 3 & 4. Creep actions, Towers, and Links — buffer combat damage/heal deltas so duels are order-independent.
-	deltas := newCombatDeltas()
-	processCreepActions(w, pending.creeps, deltas)
-	processTowers(w, pending.towers, deltas)
+	// 3. Damage and healing land after the move, as in creeps/tick.js.
 	deltas.apply()
-	processLinks(w, roomNames, pending.links)
+
+	// 4. Spawns finish onto the post-move tiles.
+	completeSpawns(w, roomNames)
 
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
 	processRoomPassives(w, roomNames)
