@@ -41,7 +41,7 @@ end
 		t.Fatal(err)
 	}
 	vm := runner.Bots()[0]
-	vm.CPU.Limit, vm.Bucket = 5, 0
+	vm.CPU.Limit, vm.CPU.PerGCL, vm.Bucket = 5, 0, 0
 
 	for range 3 {
 		runner.StepTick()

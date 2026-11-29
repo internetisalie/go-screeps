@@ -14,8 +14,10 @@ import (
 // makes interruption reproducible: a GC pause or a busy host never decides
 // which turn is cut short.
 //
-//   - Game.cpu.limit is the per-tick allowance. Unused allowance accumulates
-//     in Game.cpu.bucket, up to BucketMax.
+//   - Game.cpu.limit is the per-tick allowance. As on the official server with
+//     CPU Unlock, it grows with the bot's GCL: Limit + PerGCL per level, up to
+//     LimitMax (Screeps: 20 + 10 per GCL level, at most 300). Unused allowance
+//     accumulates in Game.cpu.bucket, up to BucketMax.
 //   - Game.cpu.tickLimit = min(TickLimitMax, limit + bucket) is the hard budget
 //     for this turn; it is never below limit.
 //   - A turn that reaches tickLimit is interrupted. Intents it already issued
@@ -28,22 +30,46 @@ import (
 
 // CPUConfig sets a bot's Screeps-style CPU allowance, in CPU (metered ms).
 type CPUConfig struct {
-	Limit        float64 // Game.cpu.limit
+	Limit        float64 // Game.cpu.limit before GCL (Screeps: 20)
+	PerGCL       float64 // added to Limit per GCL level (Screeps CPU Unlock: 10); 0 keeps Limit fixed
+	LimitMax     float64 // ceiling on Limit + PerGCL·GCL (Screeps: 300); 0 for none
 	TickLimitMax float64 // ceiling on Game.cpu.tickLimit (Screeps: 500)
 	BucketMax    float64 // ceiling on Game.cpu.bucket (Screeps: 10,000)
 }
 
 const (
-	// DefaultCPULimit is the per-bot allowance for 300 simulation ticks per
-	// second: 3.33 ms per tick, less engine time outside the bots.
+	// DefaultCPULimit is the per-bot allowance before GCL, sized for 300
+	// simulation ticks per second: 3.33 ms per tick, less engine time outside
+	// the bots. It stands for Screeps' base of 20 CPU, so the GCL terms below
+	// are Screeps' scaled by the same factor.
 	DefaultCPULimit = 2.0
+	screepsBaseCPU  = 20.0
+	screepsPerGCL   = 10.0
+	screepsLimitMax = 300.0
 	screepsTickMax  = 500.0
 	screepsBucket   = 10000.0
 )
 
-// DefaultCPUConfig is the Screeps bucket model at the 300 TPS allowance.
+// DefaultCPUConfig is the Screeps model for a CPU-unlocked account, scaled to
+// the 300 TPS allowance: 2 + 1 per GCL level, at most 30.
 func DefaultCPUConfig() CPUConfig {
-	return CPUConfig{Limit: DefaultCPULimit, TickLimitMax: screepsTickMax, BucketMax: screepsBucket}
+	scale := DefaultCPULimit / screepsBaseCPU
+	return CPUConfig{
+		Limit:        DefaultCPULimit,
+		PerGCL:       screepsPerGCL * scale,
+		LimitMax:     screepsLimitMax * scale,
+		TickLimitMax: screepsTickMax,
+		BucketMax:    screepsBucket,
+	}
+}
+
+// limitAt is Game.cpu.limit for an account at GCL level gcl.
+func (c CPUConfig) limitAt(gcl int) float64 {
+	limit := c.Limit + c.PerGCL*float64(max(gcl, 1))
+	if c.LimitMax > 0 {
+		limit = min(limit, max(c.LimitMax, c.Limit))
+	}
+	return limit
 }
 
 func (c CPUConfig) normalized() CPUConfig {
@@ -87,16 +113,27 @@ func (vm *BotVM) charge(units uint64) {
 	}
 }
 
-// tickLimit is this turn's hard budget under the current bucket.
+// cpuLimit is Game.cpu.limit for the current turn: the limit at the GCL read
+// when the turn began, or the base limit before the first turn.
+func (vm *BotVM) cpuLimit() float64 {
+	if vm.limit > 0 {
+		return vm.limit
+	}
+	return vm.CPU.normalized().Limit
+}
+
+// tickLimit is this turn's hard budget under the current bucket. It is never
+// below Game.cpu.limit.
 func (vm *BotVM) tickLimit() float64 {
 	c := vm.CPU.normalized()
-	return min(c.TickLimitMax, c.Limit+max(vm.Bucket, 0))
+	limit := vm.cpuLimit()
+	return max(limit, min(c.TickLimitMax, limit+max(vm.Bucket, 0)))
 }
 
 // settleBucket charges a finished turn to the bucket.
 func (vm *BotVM) settleBucket(used float64) {
 	c := vm.CPU.normalized()
-	vm.Bucket = min(max(vm.Bucket+c.Limit-used, 0), c.BucketMax)
+	vm.Bucket = min(max(vm.Bucket+vm.cpuLimit()-used, 0), c.BucketMax)
 }
 
 // usedCPU reports CPU charged so far in the running turn.

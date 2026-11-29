@@ -109,7 +109,7 @@ See the [SB-3 implementation plan](sb-3-colony-dashboard.md) for navigation, sel
 
 **Target files**: `internal/ui/workbench.go`, `internal/lua/workbench.go` (metrics ring buffer, REPL eval, hot-reload, structured memory tree).
 
-CPU figures follow the engine's Screeps model (`internal/lua/cpu.go`): one CPU is one metered millisecond, `Game.cpu.limit` is the per-tick allowance (2), unused allowance accrues in `Game.cpu.bucket` (up to 10,000), and a turn reaching `tickLimit = min(500, limit + bucket)` is interrupted with its Memory changes discarded. The workbench shows metered CPU, not wall time, against `limit`; wall time appears only in the engine timing card, where it decides throughput.
+CPU figures follow the engine's Screeps model (`internal/lua/cpu.go`): one CPU is one metered millisecond, `Game.cpu.limit` is the per-tick allowance (2 + 1 per GCL level, at most 30, as Screeps' CPU Unlock scaled to the sim), unused allowance accrues in `Game.cpu.bucket` (up to 10,000), and a turn reaching `tickLimit = min(500, limit + bucket)` is interrupted with its Memory changes discarded. The workbench shows metered CPU, not wall time, against `limit`; wall time appears only in the engine timing card, where it decides throughput.
 
 Delivered in two phases. **Phase 1 (profiler)**: the bots selector, the CPU & bucket profiler, the engine timing card and the measured t/s badge. **Phase 2**: error banner, scripts tree, hot-reload card, console and REPL, memory tree.
 

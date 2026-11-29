@@ -559,7 +559,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	}, 1, false)))
 
 	cpuTbl := rt.NewTable()
-	tblSet(cpuTbl, "limit", rt.FloatValue(vm.CPU.normalized().Limit))
+	tblSet(cpuTbl, "limit", rt.FloatValue(vm.cpuLimit()))
 	tblSet(cpuTbl, "tickLimit", rt.FloatValue(vm.turnLimit))
 	tblSet(cpuTbl, "bucket", rt.IntValue(int64(math.Floor(vm.Bucket))))
 	tblSet(cpuTbl, "getUsed", rt.FunctionValue(vm.newGoFunc("Game.cpu.getUsed", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

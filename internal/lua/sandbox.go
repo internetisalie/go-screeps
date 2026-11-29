@@ -68,6 +68,7 @@ type BotVM struct {
 	loadLimit      time.Duration // overrides loadTimeLimit in tests
 	turnWall       time.Duration // overrides a turn's wall backstop in tests
 	turnLimit      float64
+	limit          float64 // Game.cpu.limit for this turn, from the GCL at its start
 	turnSeq        uint64
 	mem            memSnapshot
 	console        *consoleOutput // set while a console command runs; collects print()
@@ -386,7 +387,9 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 
 	world.RLock()
 	vm.gameTime = world.GameTime
+	gcl, _, _ := world.UserGCLInfoLocked(vm.UserID)
 	world.RUnlock()
+	vm.limit = vm.CPU.normalized().limitAt(gcl)
 	vm.trace = nil
 
 	// Check for disk hot-reload before refreshing Game and calling loop().

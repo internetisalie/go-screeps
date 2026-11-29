@@ -4,7 +4,7 @@
 
 The engine enforces one hard budget per bot turn, with Screeps semantics (`internal/lua/cpu.go`). One CPU is one millisecond of *metered* work: Lua instructions counted by golua plus fixed charges for Go-side API work (object wrapping, `room.find`, `moveTo` and path-search node expansions, the Memory snapshot). Metering rather than timing makes interruption reproducible.
 
-- `Game.cpu.limit` is the per-tick allowance, 2 CPU by default (300 TPS leaves 3.33 ms per tick, less engine time outside the bots).
+- `Game.cpu.limit` is the per-tick allowance. As on the official server with CPU Unlock (20 CPU plus 10 per GCL level, at most 300), it grows with the bot's GCL, scaled to a base of 2 CPU: 2 + 1 per GCL level, at most 30. The base of 2 is what 300 TPS leaves a bot (3.33 ms per tick, less engine time outside the bots).
 - Unused allowance accrues in `Game.cpu.bucket`, up to 10,000. Overspend drains it.
 - `Game.cpu.tickLimit = min(500, limit + bucket)` is the hard budget. The whole turn counts against it, including Game preparation before `loop` is called.
 - A turn that reaches `tickLimit` is interrupted. Intents it already issued stand; its Memory changes are discarded in place (subtables keep their identity). Buckets are saved with Memory.

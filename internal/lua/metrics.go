@@ -100,7 +100,7 @@ func (m *runnerMetrics) record(tick TickSample, bots []*BotVM) {
 			r = &ring[TurnSample]{}
 			m.turns[vm.Username] = r
 		}
-		r.push(TurnSample{Tick: tick.Tick, CPU: turn.Used, Limit: cfg.Limit, TickLimit: turn.TickLimit, Bucket: turn.Bucket, BucketMax: cfg.BucketMax, Wall: wall, Interrupted: turn.Interrupted, Failed: errText != ""})
+		r.push(TurnSample{Tick: tick.Tick, CPU: turn.Used, Limit: vm.cpuLimit(), TickLimit: turn.TickLimit, Bucket: turn.Bucket, BucketMax: cfg.BucketMax, Wall: wall, Interrupted: turn.Interrupted, Failed: errText != ""})
 	}
 }
 

@@ -3,6 +3,7 @@ package lua
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -298,7 +299,7 @@ end
 
 	vm := NewBotVM("Looper", uid)
 	defer vm.Close()
-	vm.CPU.Limit = 25
+	vm.CPU.Limit, vm.CPU.PerGCL = 25, 0 // a fixed limit, as for an account without CPU Unlock
 	vm.Bucket = 0
 	if err := vm.LoadFS(fsys, "bot"); err != nil {
 		t.Fatalf("LoadFS: %v", err)
@@ -717,5 +718,38 @@ return { loop = loop }
 		if e.Type == engine.TypeCreep && e.Name == "DryTest" {
 			t.Fatalf("dryRun unexpectedly spawned DryTest")
 		}
+	}
+}
+
+// Game.cpu.limit grows with GCL as on the official server with CPU Unlock:
+// Screeps' 20 + 10 per level, at most 300, scaled to the sim's base of 2.
+func TestCPULimitGrowsWithGCL(t *testing.T) {
+	cfg := DefaultCPUConfig()
+	for _, c := range []struct {
+		gcl  int
+		want float64
+	}{{1, 3}, {6, 8}, {28, 30}, {40, 30}} {
+		if got := cfg.limitAt(c.gcl); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("limitAt(%d) = %v, want %v", c.gcl, got, c.want)
+		}
+	}
+
+	w := engine.NewWorld()
+	w.GenerateRoom("W3N3", 3)
+	_, _ = w.SpawnBot("Grower", "W3N3")
+	uid := w.EnsureUser("Grower")
+	w.UserGCL[uid] = int(math.Ceil(math.Pow(5, engine.GCLPow) * engine.GCLMultiply)) // GCL 6
+	vm := NewBotVM("Grower", uid)
+	defer vm.Close()
+	if err := vm.LoadFS(fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(`
+return function(game, memory) memory.limit = game.cpu.limit end
+`)}}, "bot"); err != nil {
+		t.Fatalf("LoadFS: %v", err)
+	}
+	if err := vm.RunTick(w); err != nil {
+		t.Fatalf("RunTick: %v", err)
+	}
+	if got := vm.cpuLimit(); math.Abs(got-8) > 1e-9 {
+		t.Fatalf("Game.cpu.limit at GCL 6 = %v, want 8", got)
 	}
 }
