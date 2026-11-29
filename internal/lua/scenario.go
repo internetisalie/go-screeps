@@ -1,0 +1,428 @@
+package lua
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	rt "github.com/arnodel/golua/runtime"
+
+	"github.com/arnodel/golua/lib"
+	"github.com/arnodel/golua/lib/base"
+	"github.com/arnodel/golua/lib/mathlib"
+	"github.com/arnodel/golua/lib/packagelib"
+	"github.com/arnodel/golua/lib/stringlib"
+	"github.com/arnodel/golua/lib/tablelib"
+	"github.com/arnodel/golua/lib/utf8lib"
+
+	"go-screeps/internal/engine"
+)
+
+// Scenarios are Lua test files run against the real engine and real bot code. A file defines
+// global test_* functions, Lunity style; each runs in a fresh, empty world that it builds with
+// the sim module (a global, also require("sim")), which bots never see:
+//
+//	sim.room(name, {rows = {...}, controller = {x, y} | false, sources = {{x, y}, ...}})
+//	sim.bot(user, code, room)        attach bot code (a ScenarioBots key) owning room
+//	sim.creep{user=, room=, x=, y=, body={...}, name=, memory={...}} -> name
+//	sim.tick([n])                    run n ticks (default 1): bots, then the engine
+//	sim.get(name) -> {room, x, y, fatigue, hits, user} | nil
+//	sim.memory(user[, patch]) -> copy of the bot's Memory, after merging patch's top-level keys
+//	sim.time() -> Game.time as the bots see it
+//
+// A room defaults to all plain terrain with a controller at 25,25 and no sources. A bot
+// runtime error fails the test, as does any Lua error in it. An optional global before() runs
+// ahead of each test.
+
+// ScenarioBot is bot code a scenario attaches with sim.bot.
+type ScenarioBot struct {
+	FS     fs.FS
+	Subdir string
+}
+
+// ScenarioTest is a test_* function of a scenario file.
+type ScenarioTest struct {
+	Name string
+	Line int
+}
+
+// ScenarioEvent is one line of Lunar's Lunity test protocol (JSON, one object per line).
+type ScenarioEvent struct {
+	Event    string `json:"event"`
+	Name     string `json:"name"`
+	File     string `json:"file,omitempty"`
+	Line     int    `json:"line,omitempty"`
+	Duration int64  `json:"duration,omitempty"`
+	Message  string `json:"message,omitempty"`
+	Trace    string `json:"trace,omitempty"`
+}
+
+// maxScenarioTicks bounds one test, so a wait loop that never ends fails rather than hangs.
+const maxScenarioTicks = 20000
+
+var scenarioTestDecl = regexp.MustCompile(`(?m)^[ \t]*(?:function[ \t]+(test_[A-Za-z0-9_]*)[ \t]*\(|(test_[A-Za-z0-9_]*)[ \t]*=[ \t]*function\b)`)
+
+// ScenarioTests lists the test_* functions declared at the start of a line in src, in order.
+func ScenarioTests(src []byte) []ScenarioTest {
+	var out []ScenarioTest
+	for _, m := range scenarioTestDecl.FindAllSubmatchIndex(src, -1) {
+		name := ""
+		switch {
+		case m[2] >= 0:
+			name = string(src[m[2]:m[3]])
+		case m[4] >= 0:
+			name = string(src[m[4]:m[5]])
+		}
+		line := 1 + strings.Count(string(src[:m[0]]), "\n")
+		out = append(out, ScenarioTest{Name: name, Line: line})
+	}
+	return out
+}
+
+// RunScenarioFile runs every test in a scenario file, emitting Lunity events, and returns how
+// many failed. only, when non-empty, limits the run to those test names.
+func RunScenarioFile(path string, src []byte, bots map[string]ScenarioBot, only []string, emit func(ScenarioEvent), log io.Writer) int {
+	suite := path
+	emit(ScenarioEvent{Event: "suite_start", Name: suite, File: path})
+	failed := 0
+	for _, t := range ScenarioTests(src) {
+		if len(only) > 0 && !slices.Contains(only, t.Name) {
+			continue
+		}
+		emit(ScenarioEvent{Event: "test_start", Name: t.Name, File: path, Line: t.Line})
+		start := time.Now()
+		err := RunScenarioTest(path, src, t.Name, bots, log)
+		ms := time.Since(start).Milliseconds()
+		if err != nil {
+			failed++
+			emit(ScenarioEvent{Event: "test_fail", Name: t.Name, File: path, Line: t.Line, Duration: ms, Message: err.Error()})
+			continue
+		}
+		emit(ScenarioEvent{Event: "test_pass", Name: t.Name, File: path, Line: t.Line, Duration: ms})
+	}
+	emit(ScenarioEvent{Event: "suite_end", Name: suite, File: path})
+	return failed
+}
+
+// RunScenarioTest runs one test function of a scenario file in a fresh world. print output
+// goes to log.
+func RunScenarioTest(path string, src []byte, test string, bots map[string]ScenarioBot, log io.Writer) error {
+	if log == nil {
+		log = io.Discard
+	}
+	runner := NewLocalRunner(engine.NewWorld(), "")
+	defer runner.Close()
+	h := &scenarioHost{runner: runner, world: runner.World(), bots: bots}
+
+	r := rt.New(log)
+	defer lib.LoadLibs(r, base.LibLoader, packagelib.LibLoader, tablelib.LibLoader,
+		stringlib.LibLoader, mathlib.LibLoader, utf8lib.LibLoader)()
+	simMod := h.module()
+	r.GlobalEnv().Set(rt.StringValue("sim"), rt.TableValue(simMod))
+	if loaded, ok := tblGet(r.GlobalEnv(), "package").TryTable(); ok {
+		if l, ok := tblGet(loaded, "loaded").TryTable(); ok {
+			tblSet(l, "sim", rt.TableValue(simMod))
+		}
+	}
+
+	chunk, err := r.CompileAndLoadLuaChunk(path, src, rt.TableValue(r.GlobalEnv()))
+	if err != nil {
+		return err
+	}
+	th := r.MainThread()
+	if _, err := callRoot(th, rt.FunctionValue(chunk)); err != nil {
+		return scenarioError(err)
+	}
+	if before := tblGet(r.GlobalEnv(), "before"); !before.IsNil() {
+		if _, err := callRoot(th, before); err != nil {
+			return scenarioError(err)
+		}
+	}
+	fn := tblGet(r.GlobalEnv(), test)
+	if fn.IsNil() {
+		return fmt.Errorf("%s: no global function %s", path, test)
+	}
+	if _, err := callRoot(th, fn); err != nil {
+		return scenarioError(err)
+	}
+	return nil
+}
+
+// scenarioError strips golua's "error: " prefix, leaving "file:line: message".
+func scenarioError(err error) error {
+	if e, ok := rt.AsError(err); ok {
+		if s, ok := e.Value().TryString(); ok {
+			return errors.New(s)
+		}
+	}
+	return err
+}
+
+type scenarioHost struct {
+	runner *LocalRunner
+	world  *engine.World
+	bots   map[string]ScenarioBot
+	ticks  int
+}
+
+func (h *scenarioHost) module() *rt.Table {
+	mod := rt.NewTable()
+	def := func(name string, nArgs int, fn func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error)) {
+		tblSet(mod, name, rt.FunctionValue(rt.NewGoFunction(func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+			next, err := fn(t, c)
+			if err != nil {
+				return nil, rt.NewError(rt.StringValue("sim."+name+": "+err.Error())).AddContext(c, -1)
+			}
+			return next, nil
+		}, "sim."+name, nArgs, false)))
+	}
+	def("room", 2, h.room)
+	def("bot", 3, h.bot)
+	def("creep", 1, h.creep)
+	def("tick", 1, h.tick)
+	def("get", 1, h.get)
+	def("memory", 2, h.memory)
+	def("time", 0, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+		h.world.RLock()
+		now := h.world.GameTime
+		h.world.RUnlock()
+		return c.PushingNext1(t.Runtime, rt.IntValue(now)), nil
+	})
+	return mod
+}
+
+func fieldInt(t *rt.Table, key string) (int, bool) {
+	f, ok := rt.ToFloat(tblGet(t, key))
+	return int(f), ok
+}
+
+func fieldXY(v rt.Value) (*[2]int, error) {
+	t, ok := v.TryTable()
+	if !ok {
+		return nil, errors.New("want {x, y}")
+	}
+	x, okx := rt.ToFloat(tblGetInt(t, 1))
+	y, oky := rt.ToFloat(tblGetInt(t, 2))
+	if !okx || !oky {
+		x, okx = rt.ToFloat(tblGet(t, "x"))
+		y, oky = rt.ToFloat(tblGet(t, "y"))
+	}
+	if !okx || !oky {
+		return nil, errors.New("want {x, y}")
+	}
+	return &[2]int{int(x), int(y)}, nil
+}
+
+func (h *scenarioHost) room(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	name, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	f := engine.FixtureRoom{Controller: &[2]int{25, 25}}
+	if opts, ok := argAt(c, 1).TryTable(); ok {
+		if rows, ok := tblGet(opts, "rows").TryTable(); ok {
+			for i := 1; ; i++ {
+				s, ok := tblGetInt(rows, i).TryString()
+				if !ok {
+					break
+				}
+				f.Rows = append(f.Rows, s)
+			}
+		}
+		v := tblGet(opts, "controller")
+		if b, isBool := v.TryBool(); isBool && !b {
+			f.Controller = nil
+		} else if !v.IsNil() {
+			if f.Controller, err = fieldXY(v); err != nil {
+				return nil, fmt.Errorf("controller: %w", err)
+			}
+		}
+		if srcs, ok := tblGet(opts, "sources").TryTable(); ok {
+			for i := 1; !tblGetInt(srcs, i).IsNil(); i++ {
+				p, err := fieldXY(tblGetInt(srcs, i))
+				if err != nil {
+					return nil, fmt.Errorf("sources[%d]: %w", i, err)
+				}
+				f.Sources = append(f.Sources, *p)
+			}
+		}
+	}
+	if _, err := h.world.AddFixtureRoom(name, f); err != nil {
+		return nil, err
+	}
+	return c.Next(), nil
+}
+
+func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	if err := c.CheckNArgs(3); err != nil {
+		return nil, err
+	}
+	user, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	code, err := c.StringArg(1)
+	if err != nil {
+		return nil, err
+	}
+	room, err := c.StringArg(2)
+	if err != nil {
+		return nil, err
+	}
+	b, ok := h.bots[code]
+	if !ok {
+		names := make([]string, 0, len(h.bots))
+		for k := range h.bots {
+			names = append(names, k)
+		}
+		slices.Sort(names)
+		return nil, fmt.Errorf("no bot code %q (have %s)", code, strings.Join(names, ", "))
+	}
+	if err := h.runner.AttachEmbeddedBot(user, room, b.FS, b.Subdir); err != nil {
+		return nil, err
+	}
+	return c.Next(), nil
+}
+
+func (h *scenarioHost) botVM(user string) *BotVM {
+	for _, vm := range h.runner.Bots() {
+		if vm.Username == user {
+			return vm
+		}
+	}
+	return nil
+}
+
+func (h *scenarioHost) creep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	spec, err := c.TableArg(0)
+	if err != nil {
+		return nil, err
+	}
+	user, _ := tblGet(spec, "user").TryString()
+	room, _ := tblGet(spec, "room").TryString()
+	x, okx := fieldInt(spec, "x")
+	y, oky := fieldInt(spec, "y")
+	if user == "" || room == "" || !okx || !oky {
+		return nil, errors.New("want {user=, room=, x=, y=, body={...}}")
+	}
+	var parts []string
+	if body, ok := tblGet(spec, "body").TryTable(); ok {
+		for i := 1; ; i++ {
+			p, ok := tblGetInt(body, i).TryString()
+			if !ok {
+				break
+			}
+			parts = append(parts, p)
+		}
+	}
+	name, _ := tblGet(spec, "name").TryString()
+	if name == "" {
+		name = fmt.Sprintf("%s_%d_%d_%d", user, x, y, len(parts))
+	}
+	mem, hasMem := tblGet(spec, "memory").TryTable()
+	var vm *BotVM
+	if hasMem {
+		if vm = h.botVM(user); vm == nil {
+			return nil, fmt.Errorf("creep %s: memory given but %s has no bot", name, user)
+		}
+	}
+	if _, err := h.world.PlaceCreep(user, room, name, x, y, parts); err != nil {
+		return nil, err
+	}
+	if hasMem {
+		if err := setCreepMemory(vm, name, mem); err != nil {
+			return nil, err
+		}
+	}
+	return c.PushingNext1(t.Runtime, rt.StringValue(name)), nil
+}
+
+// setCreepMemory writes a copy of mem to the bot's Memory.creeps[name].
+func setCreepMemory(vm *BotVM, name string, mem *rt.Table) error {
+	root, ok := vm.memoryRoot().TryTable()
+	if !ok {
+		return fmt.Errorf("creep %s: %s has no Memory table", name, vm.Username)
+	}
+	creeps, ok := tblGet(root, "creeps").TryTable()
+	if !ok {
+		creeps = rt.NewTable()
+		tblSet(root, "creeps", rt.TableValue(creeps))
+	}
+	tblSet(creeps, name, goValueToLua(luaTableToMap(mem)))
+	return nil
+}
+
+func (h *scenarioHost) tick(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	n := 1
+	if c.NArgs() > 0 {
+		n = optInt(c, 0)
+	}
+	for range n {
+		if h.ticks++; h.ticks > maxScenarioTicks {
+			return nil, fmt.Errorf("more than %d ticks in one test", maxScenarioTicks)
+		}
+		h.runner.StepTick()
+		for _, vm := range h.runner.Bots() {
+			if _, botErr := vm.Stats(); botErr != "" {
+				return nil, fmt.Errorf("bot %s failed at tick %d: %s", vm.Username, h.world.GameTime, botErr)
+			}
+		}
+	}
+	return c.Next(), nil
+}
+
+func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	name, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	names := h.world.RoomNames()
+	h.world.RLock()
+	defer h.world.RUnlock()
+	for _, roomName := range names {
+		room := h.world.Rooms[roomName]
+		if room == nil {
+			continue
+		}
+		for _, e := range room.Entities {
+			if e.Type != engine.TypeCreep || e.Name != name {
+				continue
+			}
+			out := rt.NewTable()
+			tblSet(out, "room", rt.StringValue(e.Room))
+			tblSet(out, "x", rt.IntValue(int64(e.X)))
+			tblSet(out, "y", rt.IntValue(int64(e.Y)))
+			tblSet(out, "fatigue", rt.IntValue(int64(e.Fatigue)))
+			tblSet(out, "hits", rt.IntValue(int64(e.Hits)))
+			tblSet(out, "user", rt.StringValue(h.world.Users[e.User]))
+			return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
+		}
+	}
+	return c.PushingNext1(t.Runtime, rt.NilValue), nil
+}
+
+func (h *scenarioHost) memory(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	user, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	vm := h.botVM(user)
+	if vm == nil {
+		return nil, fmt.Errorf("%s has no bot", user)
+	}
+	root, ok := vm.memoryRoot().TryTable()
+	if !ok {
+		return nil, fmt.Errorf("%s has no Memory table", user)
+	}
+	if patch, ok := argAt(c, 1).TryTable(); ok {
+		for k, v := range luaTableToMap(patch) {
+			tblSet(root, k, goValueToLua(v))
+		}
+	}
+	return c.PushingNext1(t.Runtime, goValueToLua(luaTableToMap(root))), nil
+}

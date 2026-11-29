@@ -1,0 +1,134 @@
+package engine
+
+import (
+	"fmt"
+	"strings"
+)
+
+// bodyPartHits is BODYPART_HITS.
+const bodyPartHits = 100
+
+// Fixture builders for scenario tests (lua.Scenario): rooms and objects placed directly
+// between ticks, without going through intents.
+
+// FixtureRoom lays out a room for AddFixtureRoom.
+type FixtureRoom struct {
+	// Rows gives the terrain one string per row, top to bottom: '#' wall, '~' swamp, any other
+	// character plain. Missing rows and columns are plain, so every edge tile that is not a
+	// wall is an exit. The four corner tiles are always walls, as in every Screeps room.
+	Rows []string
+	// Controller places an unowned controller at {x, y}; nil places none.
+	Controller *[2]int
+	// Sources places a full source at each {x, y}.
+	Sources [][2]int
+}
+
+// AddFixtureRoom adds a room built from f. The room must not exist yet.
+func (w *World) AddFixtureRoom(name string, f FixtureRoom) (*Room, error) {
+	name = strings.ToUpper(strings.TrimSpace(name))
+	if _, _, ok := ParseRoomCoords(name); !ok {
+		return nil, fmt.Errorf("invalid room name %q", name)
+	}
+	if len(f.Rows) > RoomSize {
+		return nil, fmt.Errorf("room %s: %d terrain rows, want at most %d", name, len(f.Rows), RoomSize)
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if _, exists := w.Rooms[name]; exists {
+		return nil, fmt.Errorf("room %s already exists", name)
+	}
+	room := &Room{Name: name, Entities: make(map[string]*Entity)}
+	if err := fixtureTerrain(room, f.Rows); err != nil {
+		return nil, err
+	}
+	place := func(what string, p [2]int) error {
+		if !InBounds(p[0], p[1]) || room.Terrain[p[1]*RoomSize+p[0]] == TerrainMaskWall {
+			return fmt.Errorf("room %s: %s at %d,%d is off the map or on a wall", name, what, p[0], p[1])
+		}
+		return nil
+	}
+	if f.Controller != nil {
+		if err := place("controller", *f.Controller); err != nil {
+			return nil, err
+		}
+		id := w.nextEntityID("ctrl")
+		room.Entities[id] = &Entity{ID: id, Type: StructureController, Room: name, X: f.Controller[0], Y: f.Controller[1]}
+	}
+	for _, s := range f.Sources {
+		if err := place("source", s); err != nil {
+			return nil, err
+		}
+		id := w.nextEntityID("src")
+		room.Entities[id] = &Entity{
+			ID: id, Type: TypeSource, Room: name, X: s[0], Y: s[1],
+			Energy: SourceEnergyCapacity, EnergyCapacity: SourceEnergyCapacity,
+		}
+	}
+	w.Rooms[name] = room
+	return room, nil
+}
+
+// fixtureTerrain fills room.Terrain from FixtureRoom.Rows and walls the corners.
+func fixtureTerrain(room *Room, rows []string) error {
+	for y, row := range rows {
+		if len(row) > RoomSize {
+			return fmt.Errorf("room %s row %d: %d tiles, want at most %d", room.Name, y, len(row), RoomSize)
+		}
+		for x, ch := range []byte(row) {
+			switch ch {
+			case '#':
+				room.Terrain[y*RoomSize+x] = TerrainMaskWall
+			case '~':
+				room.Terrain[y*RoomSize+x] = TerrainMaskSwamp
+			}
+		}
+	}
+	for _, i := range []int{0, RoomSize - 1, (RoomSize - 1) * RoomSize, RoomSize*RoomSize - 1} {
+		room.Terrain[i] = TerrainMaskWall
+	}
+	return nil
+}
+
+// PlaceCreep adds a full-health creep owned by username (created when unknown) with a fresh
+// lifetime, as if it had just left a spawn.
+func (w *World) PlaceCreep(username, roomName, name string, x, y int, parts []string) (*Entity, error) {
+	if len(parts) == 0 || len(parts) > MaxCreepSize {
+		return nil, fmt.Errorf("creep %s: %d body parts, want 1-%d", name, len(parts), MaxCreepSize)
+	}
+	body := make([]BodyPart, len(parts))
+	carry := 0
+	for i, p := range parts {
+		if _, ok := BodyPartCost[p]; !ok {
+			return nil, fmt.Errorf("creep %s: unknown body part %q", name, p)
+		}
+		body[i] = BodyPart{Type: p, Hits: bodyPartHits}
+		if p == PartCarry {
+			carry++
+		}
+	}
+	roomName = strings.ToUpper(strings.TrimSpace(roomName))
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	room := w.Rooms[roomName]
+	if room == nil {
+		return nil, fmt.Errorf("creep %s: room %q not found", name, roomName)
+	}
+	if !InBounds(x, y) || room.Terrain[y*RoomSize+x] == TerrainMaskWall {
+		return nil, fmt.Errorf("creep %s: %d,%d in %s is off the map or on a wall", name, x, y, roomName)
+	}
+	for _, e := range room.Entities {
+		if e.Type == TypeCreep && e.Name == name {
+			return nil, fmt.Errorf("creep %s already exists in %s", name, roomName)
+		}
+	}
+	id := w.nextEntityID("creep")
+	c := &Entity{
+		ID: id, Type: TypeCreep, Room: roomName, X: x, Y: y,
+		User: w.ensureUserLocked(username), Name: name,
+		Hits: len(body) * bodyPartHits, HitsMax: len(body) * bodyPartHits,
+		Body: body, Store: make(map[string]int), StoreCapacity: carry * CarryCapacity,
+		AgeTime: w.GameTime + CreepLifeTime,
+	}
+	room.Entities[id] = c
+	return c, nil
+}

@@ -6,7 +6,7 @@ HLSL_INC := $(GOWAKU_DIR)/internal/shadertool/hlsl
 SHADER_DIR := internal/iso/shaders
 SHADERS := terrain objects
 
-.PHONY: all build test bench shaders snapshot clean run
+.PHONY: all build test bench shaders snapshot clean run scenario
 
 all: build
 
@@ -34,6 +34,12 @@ fmt:
 
 bench:
 	go run ./cmd/sim-bench -ticks 4000 -report 1000
+
+# Lua scenario tests (bots/scenarios). bin/scenario is also the "interpreter" for a Lunar
+# Lua Tests run configuration with the Lunity framework.
+scenario:
+	go build -o bin/scenario ./cmd/scenario
+	bin/scenario bots/scenarios
 
 shaders: $(foreach s,$(SHADERS),$(SHADER_DIR)/$(s).spv $(SHADER_DIR)/$(s).metal)
 
