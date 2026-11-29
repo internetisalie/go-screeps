@@ -1,8 +1,9 @@
 package bots
 
 import (
-	rt "github.com/arnodel/golua/runtime"
 	"testing"
+
+	rt "github.com/arnodel/golua/runtime"
 
 	"go-screeps/internal/engine"
 	botlua "go-screeps/internal/lua"

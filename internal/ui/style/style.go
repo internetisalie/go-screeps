@@ -53,8 +53,10 @@ type (
 )
 
 var Default = &Style{
-	Metrics: Metrics{PillRadius: 5, SegmentRadius: 4, PillPadding: geom.Symmetric(9, 4), IconPadding: geom.Symmetric(8, 4), GaugeHeight: 7, GaugeLabelWidth: 44,
-		CardRadius: 6, RowRadius: 4, TagRadius: 4, PanelPadding: geom.All(9), BoxPadding: geom.All(8), TagPadding: geom.Symmetric(6, 2)},
+	Metrics: Metrics{
+		PillRadius: 5, SegmentRadius: 4, PillPadding: geom.Symmetric(9, 4), IconPadding: geom.Symmetric(8, 4), GaugeHeight: 7, GaugeLabelWidth: 44,
+		CardRadius: 6, RowRadius: 4, TagRadius: 4, PanelPadding: geom.All(9), BoxPadding: geom.All(8), TagPadding: geom.Symmetric(6, 2),
+	},
 	BadgeFallback: BadgeFallback{
 		Ink: geom.Hex(0x0f1216),
 	},

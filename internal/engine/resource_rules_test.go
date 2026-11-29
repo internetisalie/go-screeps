@@ -45,8 +45,10 @@ func TestWithdrawFromOthersStructures(t *testing.T) {
 	room.FindController().SafeMode = 0
 	bob := w.EnsureUser("Bob")
 	x, y := openRow(t, room, alice, 3)
-	storage := &Entity{ID: "stor_a", Type: StructureStorage, Room: room.Name, X: x + 1, Y: y, User: alice, Hits: 10000, HitsMax: 10000,
-		StoreCapacity: StorageCapacity, Store: map[string]int{ResourceEnergy: 500}}
+	storage := &Entity{
+		ID: "stor_a", Type: StructureStorage, Room: room.Name, X: x + 1, Y: y, User: alice, Hits: 10000, HitsMax: 10000,
+		StoreCapacity: StorageCapacity, Store: map[string]int{ResourceEnergy: 500},
+	}
 	room.Entities[storage.ID] = storage
 	thief := addTestCreep(w, room, bob, "T1", x, y, []string{PartCarry, PartMove})
 	mustQueue(t, w.QueueCreepAction(bob, WithdrawRequest{ActorID: thief.ID, TargetID: storage.ID, ResourceType: ResourceEnergy}), "withdraw")
@@ -65,8 +67,10 @@ func TestWithdrawFromOthersStructures(t *testing.T) {
 func TestDeathOnContainerFillsIt(t *testing.T) {
 	w, room, user, _ := setupTestRoom(t)
 	x, y := openRow(t, room, user, 1)
-	container := &Entity{ID: "cont_d", Type: StructureContainer, Room: room.Name, X: x, Y: y, Hits: 250000, HitsMax: 250000,
-		StoreCapacity: ContainerCapacity, Store: map[string]int{}, NextDecayTime: w.GameTime + 1000}
+	container := &Entity{
+		ID: "cont_d", Type: StructureContainer, Room: room.Name, X: x, Y: y, Hits: 250000, HitsMax: 250000,
+		StoreCapacity: ContainerCapacity, Store: map[string]int{}, NextDecayTime: w.GameTime + 1000,
+	}
 	room.Entities[container.ID] = container
 	c := addTestCreep(w, room, user, "D1", x, y, []string{PartWork, PartCarry, PartMove})
 	c.AddStore(ResourceEnergy, 30)
@@ -83,8 +87,10 @@ func TestDeathOnContainerFillsIt(t *testing.T) {
 func TestDecayedContainerSpillsStore(t *testing.T) {
 	w, room, user, _ := setupTestRoom(t)
 	x, y := openRow(t, room, user, 1)
-	container := &Entity{ID: "cont_e", Type: StructureContainer, Room: room.Name, X: x, Y: y, Hits: ContainerDecay, HitsMax: 250000,
-		StoreCapacity: ContainerCapacity, Store: map[string]int{ResourceEnergy: 1000}, NextDecayTime: w.GameTime + 1}
+	container := &Entity{
+		ID: "cont_e", Type: StructureContainer, Room: room.Name, X: x, Y: y, Hits: ContainerDecay, HitsMax: 250000,
+		StoreCapacity: ContainerCapacity, Store: map[string]int{ResourceEnergy: 1000}, NextDecayTime: w.GameTime + 1,
+	}
 	room.Entities[container.ID] = container
 	w.Step()
 	if room.Entities[container.ID] != nil {

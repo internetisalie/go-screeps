@@ -35,6 +35,13 @@ func TestConsoleTranscript(t *testing.T) {
 		t.Fatalf("failed command = %+v; want its output, then the error", e)
 	}
 
+	checkConsoleKeepsRecent(t, log)
+}
+
+// checkConsoleKeepsRecent runs consoleKeep+5 more commands after the two in
+// log and checks that the transcript keeps only the latest consoleKeep.
+func checkConsoleKeepsRecent(t *testing.T, log []consoleEntry) {
+	t.Helper()
 	for i := range consoleKeep + 5 {
 		log, _ = consoleBegin(log, "Bot", fmt.Sprint(i))
 		log = consoleFinish(log, "", nil)

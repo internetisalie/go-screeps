@@ -201,67 +201,66 @@ func TestMemoryTreeKeys(t *testing.T) {
 	m.reset("Bot")
 	readFake(&m)
 	rooms := path(name("rooms")).ID()
-	press := func(k input.KeyCode) bool {
-		t.Helper()
-		took, opened := m.key(k)
-		if !took {
-			t.Fatalf("key %v not taken", k)
-		}
-		if opened {
-			readFake(&m)
-		}
-		return opened
-	}
+	press := func(k input.KeyCode) bool { t.Helper(); return pressMemoryKey(t, &m, k) }
 	press(input.KeyDown) // nothing selected: Memory
 	if !m.picked || m.selected != memoryRoot {
 		t.Fatalf("first key selected %q", m.selected)
 	}
 	press(input.KeyDown)
 	press(input.KeyDown)
-	if m.selected != rooms {
-		t.Fatalf("down twice = %q", m.selected)
-	}
+	wantSelected(t, &m, rooms, "down twice = %q")
 	if !press(input.KeyRight) || !m.open[rooms] {
 		t.Fatal("right did not open rooms")
 	}
 	press(input.KeyRight)
-	if m.selected != path(name("rooms"), name("W9N7")).ID() {
-		t.Fatalf("right on an open table = %q", m.selected)
-	}
+	wantSelected(t, &m, path(name("rooms"), name("W9N7")).ID(), "right on an open table = %q")
 	press(input.KeyLeft)
 	if m.selected != rooms || !m.open[rooms] {
 		t.Fatalf("left on a closed table goes to its parent: %q", m.selected)
 	}
 	press(input.KeyDown)
 	press(input.KeyDown)
-	if m.selected != path(name("rooms"), name("W9N8")).ID() {
-		t.Fatalf("down twice from rooms = %q", m.selected)
-	}
+	wantSelected(t, &m, path(name("rooms"), name("W9N8")).ID(), "down twice from rooms = %q")
 	press(input.KeyLeft) // from W9N8, below its sibling W9N7
-	if m.selected != rooms {
-		t.Fatalf("left goes to the parent, past siblings: %q", m.selected)
-	}
+	wantSelected(t, &m, rooms, "left goes to the parent, past siblings: %q")
 	press(input.KeyLeft)
 	if m.open[rooms] || m.selected != rooms {
 		t.Fatal("left on an open table closes it")
 	}
 	press(input.KeyEnd)
-	if m.selected != path(name("tick")).ID() {
-		t.Fatalf("end = %q", m.selected)
-	}
+	wantSelected(t, &m, path(name("tick")).ID(), "end = %q")
 	press(input.KeyUp)
-	if m.selected != rooms {
-		t.Fatalf("up = %q", m.selected)
-	}
+	wantSelected(t, &m, rooms, "up = %q")
 	if !press(input.KeyEnter) || !m.open[rooms] {
 		t.Fatal("enter did not open rooms")
 	}
 	press(input.KeyHome)
-	if m.selected != memoryRoot {
-		t.Fatalf("home = %q", m.selected)
-	}
+	wantSelected(t, &m, memoryRoot, "home = %q")
 	if took, _ := m.key(input.KeyA); took {
 		t.Error("a letter was taken")
+	}
+}
+
+// pressMemoryKey sends k to the tree, which must take it, and reads the
+// fake Memory again when a table opened. It reports whether one did.
+func pressMemoryKey(t *testing.T, m *memoryTree, k input.KeyCode) bool {
+	t.Helper()
+	took, opened := m.key(k)
+	if !took {
+		t.Fatalf("key %v not taken", k)
+	}
+	if opened {
+		readFake(m)
+	}
+	return opened
+}
+
+// wantSelected stops the test unless the tree's selection is want; format
+// takes the selection as its one argument.
+func wantSelected(t *testing.T, m *memoryTree, want, format string) {
+	t.Helper()
+	if m.selected != want {
+		t.Fatalf(format, m.selected)
 	}
 }
 

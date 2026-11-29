@@ -688,17 +688,6 @@ func (vm *BotVM) newRoomPosition(x, y int, roomName string) *rt.Table {
 	return t
 }
 
-func (vm *BotVM) newRoomVisual(roomName string) *rt.Table {
-	t := rt.NewTableWithCapacity(0, 1)
-	tblSet(t, "roomName", rt.StringValue(roomName))
-	t.SetMetatable(vm.visualMT)
-	if vm.visualMeta == nil {
-		vm.visualMeta = make(map[*rt.Table]string, 8)
-	}
-	vm.visualMeta[t] = roomName
-	return t
-}
-
 func (vm *BotVM) roomNameOf(self *rt.Table) (string, bool) {
 	if rn, ok := vm.roomMeta[self]; ok && vm.visibleRooms[rn] {
 		return rn, true
@@ -1428,7 +1417,7 @@ func (vm *BotVM) roomFindExitTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	// As in Screeps, the target need not be adjacent: route through rooms
 	// and return the exit toward the first one.
 	vm.world.RLock()
-	exitConst, expanded := firstExitToward(vm.world, fromName, fx, fy, tx, ty)
+	exitConst, expanded := firstExitToward(vm.world, fx, fy, tx, ty)
 	vm.world.RUnlock()
 	t.RequireCPU(uint64(expanded) * chargeRouteRoom)
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(exitConst))), nil
@@ -1448,7 +1437,7 @@ var exitSteps = [...]struct{ exit, dx, dy int }{
 // room exits and returns the exit constant of its first step (ErrNoPath when
 // unreachable) and the number of rooms expanded. The caller holds the world
 // read lock.
-func firstExitToward(w *engine.World, from string, fx, fy, tx, ty int) (int, int) {
+func firstExitToward(w *engine.World, fx, fy, tx, ty int) (int, int) {
 	if w.Rooms[engine.FormatRoomCoords(tx, ty)] == nil {
 		return engine.ErrNoPath, 0
 	}
@@ -1601,25 +1590,12 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 
-	var tx, ty int
-	var tr string
-	var optsVal rt.Value
-	if isNumber(argAt(c, 1)) {
-		var err error
-		if tx, err = checkInt(c, 1); err != nil {
-			return nil, err
-		}
-		if ty, err = checkInt(c, 2); err != nil {
-			return nil, err
-		}
-		optsVal = argAt(c, 3)
-	} else {
-		var okPos bool
-		tx, ty, tr, okPos = extractPos(argAt(c, 1))
-		if !okPos {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
-		}
-		optsVal = argAt(c, 2)
+	tx, ty, tr, optsVal, okPos, err := parseMoveToTarget(c)
+	if err != nil {
+		return nil, err
+	}
+	if !okPos {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 
 	pathOpts := engine.PathOpts{
@@ -1629,11 +1605,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 	t.RequireCPU(chargeMoveCall)
 	vm.world.RLock()
-	var actor *engine.Entity
-	room := vm.world.Rooms[vm.entityRoom[id]]
-	if room != nil {
-		actor = room.Entities[id]
-	}
+	actor, room := vm.lookupActor(id)
 	if code := checkMoveActor(actor, room, vm.UserID); code != engine.OK {
 		vm.world.RUnlock()
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
@@ -1673,6 +1645,33 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		Direction: dir,
 	})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// parseMoveToTarget reads moveTo's target, given as (x, y[, opts]) or (target[, opts]), from
+// the arguments after the creep. ok is false when the target is not a position or an object
+// with one; err is set when x or y is not an integer.
+func parseMoveToTarget(c *rt.GoCont) (tx, ty int, tr string, optsVal rt.Value, ok bool, err error) {
+	if isNumber(argAt(c, 1)) {
+		if tx, err = checkInt(c, 1); err != nil {
+			return 0, 0, "", rt.NilValue, false, err
+		}
+		if ty, err = checkInt(c, 2); err != nil {
+			return 0, 0, "", rt.NilValue, false, err
+		}
+		return tx, ty, "", argAt(c, 3), true, nil
+	}
+	tx, ty, tr, ok = extractPos(argAt(c, 1))
+	return tx, ty, tr, argAt(c, 2), ok, nil
+}
+
+// lookupActor finds the entity id in the room the bot last saw it in, returning nil for
+// either when it is gone. Caller holds the world read lock.
+func (vm *BotVM) lookupActor(id string) (*engine.Entity, *engine.Room) {
+	room := vm.world.Rooms[vm.entityRoom[id]]
+	if room == nil {
+		return nil, nil
+	}
+	return room.Entities[id], room
 }
 
 // crossRoomMoveDirection is moveTo toward another room (rooms.js _findPath2): a room-spanning
@@ -2119,34 +2118,9 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		MoverUser: vm.UserID,
 	}
 	roomsOpts := engine.RoomsPathOpts{}
-	var roomCallback rt.Value = rt.NilValue
+	roomCallback := rt.NilValue
 	if optsTbl, ok := argAt(c, 2).TryTable(); ok {
-		if v, ok := asInt(tblGet(optsTbl, "plainCost")); ok {
-			opts.PlainCost = clampUint8(v)
-		}
-		if v, ok := asInt(tblGet(optsTbl, "swampCost")); ok {
-			opts.SwampCost = clampUint8(v)
-		}
-		if v, ok := asInt(tblGet(optsTbl, "maxOps")); ok {
-			if v > maxPathFinderOps {
-				v = maxPathFinderOps
-			}
-			opts.MaxOps = v
-		}
-		if v := tblGet(optsTbl, "flee"); !v.IsNil() {
-			opts.Flee = rt.Truth(v)
-		}
-		if v, ok := asInt(tblGet(optsTbl, "maxRooms")); ok {
-			roomsOpts.MaxRooms = max(1, min(v, engine.MaxRoomsLimit))
-		}
-		if v, ok := tblGet(optsTbl, "heuristicWeight").TryFloat(); ok {
-			roomsOpts.HeuristicWeight = max(1, min(v, 9))
-		} else if v, ok := asInt(tblGet(optsTbl, "heuristicWeight")); ok {
-			roomsOpts.HeuristicWeight = float64(max(1, min(v, 9)))
-		}
-		if cb := tblGet(optsTbl, "roomCallback"); cb.Type() == rt.FunctionType {
-			roomCallback = cb
-		}
+		roomCallback = parsePathFinderOptions(optsTbl, &opts, &roomsOpts)
 	}
 
 	var sameRoom []engine.Goal
@@ -2183,6 +2157,41 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	tblSet(out, "cost", rt.IntValue(int64(res.Cost)))
 	tblSet(out, "incomplete", rt.BoolValue(res.Incomplete))
 	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
+}
+
+// parsePathFinderOptions reads PathFinder.search's opts table into opts and roomsOpts, leaving
+// a field at its zero value (the engine default) when its key is absent or the wrong type:
+// plainCost and swampCost clamped to 0..255, maxOps capped at maxPathFinderOps, flee when not
+// nil, maxRooms clamped to 1..MaxRoomsLimit and heuristicWeight to 1..9. It returns
+// roomCallback when that is a function, otherwise nil.
+func parsePathFinderOptions(optsTbl *rt.Table, opts *engine.PathOpts, roomsOpts *engine.RoomsPathOpts) rt.Value {
+	if v, ok := asInt(tblGet(optsTbl, "plainCost")); ok {
+		opts.PlainCost = clampUint8(v)
+	}
+	if v, ok := asInt(tblGet(optsTbl, "swampCost")); ok {
+		opts.SwampCost = clampUint8(v)
+	}
+	if v, ok := asInt(tblGet(optsTbl, "maxOps")); ok {
+		if v > maxPathFinderOps {
+			v = maxPathFinderOps
+		}
+		opts.MaxOps = v
+	}
+	if v := tblGet(optsTbl, "flee"); !v.IsNil() {
+		opts.Flee = rt.Truth(v)
+	}
+	if v, ok := asInt(tblGet(optsTbl, "maxRooms")); ok {
+		roomsOpts.MaxRooms = max(1, min(v, engine.MaxRoomsLimit))
+	}
+	if v, ok := tblGet(optsTbl, "heuristicWeight").TryFloat(); ok {
+		roomsOpts.HeuristicWeight = max(1, min(v, 9))
+	} else if v, ok := asInt(tblGet(optsTbl, "heuristicWeight")); ok {
+		roomsOpts.HeuristicWeight = float64(max(1, min(v, 9)))
+	}
+	if cb := tblGet(optsTbl, "roomCallback"); cb.Type() == rt.FunctionType {
+		return cb
+	}
+	return rt.NilValue
 }
 
 // searchRoomCosts builds the per-room costs a room-spanning search reads. A room the bot can

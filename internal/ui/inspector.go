@@ -2,10 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"go-screeps/internal/lua"
-	"go-screeps/internal/ui/icons"
 	"sort"
 	"strings"
+
+	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/icons"
 
 	"go-screeps/internal/iso"
 	"go-screeps/internal/screeps"

@@ -241,7 +241,7 @@ func (m *memoryTree) seekStep() bool {
 			}
 		}
 		if match == "" {
-			m.status, m.failed = "No key "+lua.MemoryPath(m.seek[:i+1]).Lua(), true
+			m.status, m.failed = "No key "+m.seek[:i+1].Lua(), true
 			return true
 		}
 		if last {
@@ -456,58 +456,79 @@ func (m *memoryTree) toggle(id string) bool {
 func (m *memoryTree) key(k input.KeyCode) (took, opened bool) {
 	rows := m.rows()
 	i := m.rowIndex(rows)
-	// pick selects row j, or the nearest node past it going dir, skipping
-	// the more and reading lines.
-	pick := func(j, dir int) {
-		for j >= 0 && j < len(rows) && (rows[j].more || rows[j].loading) {
-			j += dir
-		}
-		if j >= 0 && j < len(rows) {
-			m.selected, m.picked = rows[j].id, true
-		}
-	}
 	if i < 0 {
-		switch k {
-		case input.KeyUp, input.KeyDown, input.KeyHome, input.KeyEnd, input.KeyLeft, input.KeyRight:
-			m.selected, m.picked = memoryRoot, true
-			return true, false
-		}
-		return false, false
+		return m.keyUnselected(k), false
 	}
-	id := rows[i].id
 	switch k {
 	case input.KeyUp:
-		pick(i-1, -1)
+		m.pickRow(rows, i-1, -1)
 	case input.KeyDown:
-		pick(i+1, 1)
+		m.pickRow(rows, i+1, 1)
 	case input.KeyHome:
 		m.selected = memoryRoot
 	case input.KeyEnd:
-		pick(len(rows)-1, -1)
+		m.pickRow(rows, len(rows)-1, -1)
 	case input.KeyRight:
-		switch {
-		case m.hasChildren(id) && !m.open[id]:
-			return true, m.toggle(id)
-		case m.open[id]:
-			pick(i+1, 1)
-		}
+		return true, m.keyRight(rows, i)
 	case input.KeyLeft:
-		if m.open[id] && m.hasChildren(id) {
-			m.toggle(id)
-			return true, false
-		}
-		for j := i - 1; j >= 0; j-- {
-			if rows[j].depth < rows[i].depth {
-				m.selected = rows[j].id
-				break
-			}
-		}
+		m.keyLeft(rows, i)
 	case input.KeyEnter:
-		return true, m.toggle(id)
+		return true, m.toggle(rows[i].id)
 	default:
 		return false, false
 	}
 	return true, false
+}
+
+// keyUnselected handles a key while no row is selected: a movement key
+// selects Memory itself. It reports whether it took the key.
+func (m *memoryTree) keyUnselected(k input.KeyCode) bool {
+	switch k {
+	case input.KeyUp, input.KeyDown, input.KeyHome, input.KeyEnd, input.KeyLeft, input.KeyRight:
+		m.selected, m.picked = memoryRoot, true
+		return true
+	}
+	return false
+}
+
+// pickRow selects row j, or the nearest node past it going dir, skipping
+// the more and reading lines.
+func (m *memoryTree) pickRow(rows []memoryRow, j, dir int) {
+	for j >= 0 && j < len(rows) && (rows[j].more || rows[j].loading) {
+		j += dir
+	}
+	if j >= 0 && j < len(rows) {
+		m.selected, m.picked = rows[j].id, true
+	}
+}
+
+// keyRight opens the closed table at row i, or enters it when it is open. It
+// reports whether a table opened.
+func (m *memoryTree) keyRight(rows []memoryRow, i int) bool {
+	id := rows[i].id
+	switch {
+	case m.hasChildren(id) && !m.open[id]:
+		return m.toggle(id)
+	case m.open[id]:
+		m.pickRow(rows, i+1, 1)
+	}
+	return false
+}
+
+// keyLeft closes the open table at row i, or else goes to its parent: the
+// nearest row above it that is less deep.
+func (m *memoryTree) keyLeft(rows []memoryRow, i int) {
+	id := rows[i].id
+	if m.open[id] && m.hasChildren(id) {
+		m.toggle(id)
+		return
+	}
+	for j := i - 1; j >= 0; j-- {
+		if rows[j].depth < rows[i].depth {
+			m.selected = rows[j].id
+			break
+		}
+	}
 }
 
 // The Memory tree's width: where it starts, and the least either pane takes.
@@ -594,8 +615,10 @@ func (s *consolePaneState) workbenchMemory(th *theme.Theme, bot string) core.Wid
 	rows := m.rows()
 	list := basic.LayoutBuilder{Content: func(_ core.BuildContext, c layout.Constraints) core.Widget {
 		m.viewHeight = c.MaxH
-		return collection.List{ItemCount: len(rows), ItemExtent: memoryRowHeight, Controller: &m.list,
-			ItemBuilder: func(i int) core.Widget { return s.memoryRow(th, rows[i]) }}
+		return collection.List{
+			ItemCount: len(rows), ItemExtent: memoryRowHeight, Controller: &m.list,
+			ItemBuilder: func(i int) core.Widget { return s.memoryRow(th, rows[i]) },
+		}
 	}}
 	tree := interact.Focus{Enabled: true, OnKey: func(e *core.KeyEvent) bool {
 		var took, opened bool
@@ -609,8 +632,10 @@ func (s *consolePaneState) workbenchMemory(th *theme.Theme, bot string) core.Wid
 		return took
 	}, Child: list}
 
-	search := field.Input{Controller: &m.query, Label: "Go to a Memory path", HideLabel: true, Placeholder: "Go to path… (e.g. rooms.W9N7)",
-		Value: m.search, OnChange: s.model().seekMemory, OnSubmit: s.model().seekMemory}
+	search := field.Input{
+		Controller: &m.query, Label: "Go to a Memory path", HideLabel: true, Placeholder: "Go to path… (e.g. rooms.W9N7)",
+		Value: m.search, OnChange: s.model().seekMemory, OnSubmit: s.model().seekMemory,
+	}
 	// The status goes below the tree, so the lines do not move under the
 	// pointer when it appears.
 	body := []core.Widget{search, basic.Expanded{Child: tree}}
@@ -639,8 +664,10 @@ func (s *consolePaneState) memoryRow(th *theme.Theme, r memoryRow) core.Widget {
 		if m.open[r.id] {
 			glyph = gicons.ChevronDown()
 		}
-		chevron = interact.GestureDetector{OnTap: func() { s.model().toggleMemory(r.id) },
-			Child: basic.SizedBox{Width: 16, Height: 16, Child: basic.Center{Child: basic.Icon{Path: glyph, Size: 14, Color: sty.Text.Secondary}}}}
+		chevron = interact.GestureDetector{
+			OnTap: func() { s.model().toggleMemory(r.id) },
+			Child: basic.SizedBox{Width: 16, Height: 16, Child: basic.Center{Child: basic.Icon{Path: glyph, Size: 14, Color: sty.Text.Secondary}}},
+		}
 	}
 	line := []core.Widget{
 		basic.SizedBox{Width: float32(r.depth) * 14},

@@ -84,7 +84,7 @@ func luaName(s string) bool {
 		return false
 	}
 	for i, r := range s {
-		if r != '_' && !(r >= 'a' && r <= 'z') && !(r >= 'A' && r <= 'Z') && (i == 0 || r < '0' || r > '9') {
+		if r != '_' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (i == 0 || r < '0' || r > '9') {
 			return false
 		}
 	}
@@ -115,16 +115,11 @@ func ParseMemoryPath(s string) (MemoryPath, bool) {
 			if end < 0 {
 				return nil, false
 			}
-			inner := strings.TrimSpace(s[1:end])
-			if n, err := strconv.ParseInt(inner, 10, 64); err == nil {
-				p = append(p, MemoryKey{Index: n, Indexed: true})
-			} else if name, err := strconv.Unquote(inner); err == nil {
-				p = append(p, MemoryKey{Name: name})
-			} else if len(inner) >= 2 && inner[0] == '\'' && inner[len(inner)-1] == '\'' {
-				p = append(p, MemoryKey{Name: inner[1 : len(inner)-1]})
-			} else {
+			k, ok := parseBracketKey(strings.TrimSpace(s[1:end]))
+			if !ok {
 				return nil, false
 			}
+			p = append(p, k)
 			s = s[end+1:]
 			continue
 		}
@@ -138,6 +133,22 @@ func ParseMemoryPath(s string) (MemoryPath, bool) {
 		s = s[end:]
 	}
 	return p, true
+}
+
+// parseBracketKey reads what is between the brackets of a path step: an
+// integer index, a Go-quoted string, or a single-quoted string taken
+// literally. It reports false for anything else.
+func parseBracketKey(inner string) (MemoryKey, bool) {
+	if n, err := strconv.ParseInt(inner, 10, 64); err == nil {
+		return MemoryKey{Index: n, Indexed: true}, true
+	}
+	if name, err := strconv.Unquote(inner); err == nil {
+		return MemoryKey{Name: name}, true
+	}
+	if len(inner) >= 2 && inner[0] == '\'' && inner[len(inner)-1] == '\'' {
+		return MemoryKey{Name: inner[1 : len(inner)-1]}, true
+	}
+	return MemoryKey{}, false
 }
 
 // MemoryKind is the type of a Memory value.

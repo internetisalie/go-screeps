@@ -171,8 +171,10 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 		basic.Text{Content: fmt.Sprintf("CPU %.2f  (%s of limit)", st.Mean, percent(st.Mean, st.Limit)), Style: caption},
 		basic.Text{Content: "Bucket " + groupDigits(st.Bucket), Style: caption},
 	}}
-	return interact.Pressable{Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },
-		Child: widgets.Card(th, selected, geom.All(8), body)}
+	return interact.Pressable{
+		Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },
+		Child: widgets.Card(th, selected, geom.All(8), body),
+	}
 }
 
 func (s *workbenchPaneState) workbenchSpanPicker(th *theme.Theme, span int) core.Widget {

@@ -16,24 +16,16 @@ import (
 // bookmarking, the event filter and Jump to Room act on the model the viewer
 // keeps between pages, and leaving the page goes through the viewer.
 func TestColoniesPane(t *testing.T) {
-	w := engine.NewWorld()
-	for i, name := range []string{"W1N1", "W2N1", "W1N2"} {
-		w.GenerateRoom(name, int64(i+1))
-	}
-	runner := lua.NewLocalRunner(w, "W1N1")
+	runner := newColoniesRunner(t)
 	defer runner.Close()
-	idle := fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte("return function() end")}}
-	for _, b := range [][2]string{{"Alpha", "W1N1"}, {"Beta", "W2N1"}} {
-		if err := runner.AddEmbeddedBot(b[0], b[1], idle, "bot"); err != nil {
-			t.Fatal(err)
-		}
-	}
 	var m coloniesModel
 	var opened string
 	saves := 0
 	pane := func() coloniesPane {
-		return coloniesPane{model: &m, runner: runner, room: "W1N1",
-			open: func(room string) { opened = room }, openTile: func(string, int, int) {}, saved: func() { saves++ }}
+		return coloniesPane{
+			model: &m, runner: runner, room: "W1N1",
+			open: func(room string) { opened = room }, openTile: func(string, int, int) {}, saved: func() { saves++ },
+		}
 	}
 	opts := gowakutest.Options{Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, pane(), opts)
@@ -75,4 +67,23 @@ func TestColoniesPane(t *testing.T) {
 	if n, ok := tt2.FindRole(semantics.RoleTextField, "Jump to Room"); !ok || n.Value != "w1n2" {
 		t.Errorf("Jump to Room after a rebuild: %+v\n%s", n, tt2.Dump())
 	}
+}
+
+// newColoniesRunner is a local runner on three generated rooms, with idle bots
+// Alpha in W1N1 and Beta in W2N1. The caller closes it.
+func newColoniesRunner(t *testing.T) *lua.LocalRunner {
+	t.Helper()
+	w := engine.NewWorld()
+	for i, name := range []string{"W1N1", "W2N1", "W1N2"} {
+		w.GenerateRoom(name, int64(i+1))
+	}
+	runner := lua.NewLocalRunner(w, "W1N1")
+	idle := fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte("return function() end")}}
+	for _, b := range [][2]string{{"Alpha", "W1N1"}, {"Beta", "W2N1"}} {
+		if err := runner.AddEmbeddedBot(b[0], b[1], idle, "bot"); err != nil {
+			runner.Close()
+			t.Fatal(err)
+		}
+	}
+	return runner
 }

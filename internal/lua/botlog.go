@@ -66,7 +66,7 @@ const maxTraceFrames = 12
 func luaErrorText(err error) string {
 	if rtErr, ok := rt.AsError(err); ok {
 		if s, ok := rtErr.Value().ToString(); ok {
-			return string(s)
+			return s
 		}
 	}
 	return strings.TrimPrefix(err.Error(), "error: ")

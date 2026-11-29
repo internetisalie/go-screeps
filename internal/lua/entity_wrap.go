@@ -254,7 +254,13 @@ func (vm *BotVM) fillEntity(w *entWrap, e *engine.Entity, rTbl *rt.Table, gameTi
 		tblSet(t, "structureType", rt.StringValue(e.Type))
 		setOpt(t, "ticksToDecay", e.NextDecayTime > 0, rt.IntValue(max(e.NextDecayTime-gameTime, 0)))
 	}
+	vm.fillTypeFields(w, e, gameTime)
+}
 
+// fillTypeFields writes the fields particular to e's type, after fillEntity has written the
+// ones every object shares. Caller holds the world read lock.
+func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
+	t := w.tbl
 	switch e.Type {
 	case engine.TypeCreep:
 		vm.fillCreep(w, e, gameTime)
@@ -363,7 +369,7 @@ func (vm *BotVM) fillSpawn(w *entWrap, e *engine.Entity, gameTime int64) {
 	tblSet(sp, "name", rt.StringValue(e.SpawningInfo.Name))
 	tblSet(sp, "needTime", rt.IntValue(int64(e.SpawningInfo.NeedTime)))
 	tblSet(sp, "remainingTime", rt.IntValue(max(e.SpawningInfo.SpawnTime-gameTime, 0)))
-	var dirs rt.Value = rt.NilValue
+	dirs := rt.NilValue
 	if len(e.SpawningInfo.Directions) > 0 {
 		dt := rt.NewTableWithCapacity(len(e.SpawningInfo.Directions), 0)
 		for i, d := range e.SpawningInfo.Directions {

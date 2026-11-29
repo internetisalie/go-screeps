@@ -57,7 +57,7 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 		evIconWidget = basic.SizedBox{
 			Width:  14,
 			Height: 14,
-			Child:  control.CustomPaint{Painter: iconPainter{path: spec.path, color: spec.color}},
+			Child:  control.CustomPaint{Painter: iconPainter(spec)},
 		}
 	} else {
 		switch ev.Kind {

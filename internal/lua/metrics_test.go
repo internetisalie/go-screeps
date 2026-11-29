@@ -50,12 +50,26 @@ end
 	if len(m.Ticks) != 3 || len(m.Bots) != 1 || len(m.Bots[0].Turns) != 3 {
 		t.Fatalf("metrics = %d ticks, %+v", len(m.Ticks), m.Bots)
 	}
+	checkTicksMatchTurns(t, m)
+	checkInterruptedTurn(t, m.Bots[0].Turns)
+}
+
+// checkTicksMatchTurns checks that each tick sample lines up with the bot's
+// turn for that tick, ends no earlier than it starts and spent time on bots.
+func checkTicksMatchTurns(t *testing.T, m Metrics) {
+	t.Helper()
 	for i, tk := range m.Ticks {
 		if tk.Tick != m.Bots[0].Turns[i].Tick || tk.End.Before(tk.Start) || tk.Bots <= 0 {
 			t.Fatalf("tick %d = %+v, turn %+v", i, tk, m.Bots[0].Turns[i])
 		}
 	}
-	turns := m.Bots[0].Turns
+}
+
+// checkInterruptedTurn checks TestRunnerRecordsTickAndTurnMetrics's three
+// turns: only the second is interrupted, it is charged its whole tickLimit and
+// empties the bucket, and the summary counts it.
+func checkInterruptedTurn(t *testing.T, turns []TurnSample) {
+	t.Helper()
 	if turns[0].Interrupted || !turns[1].Interrupted || !turns[1].Failed || turns[2].Interrupted {
 		t.Fatalf("turns = %+v; want only the second interrupted", turns)
 	}

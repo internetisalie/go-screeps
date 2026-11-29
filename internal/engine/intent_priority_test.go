@@ -101,8 +101,10 @@ func TestIntentPriorities(t *testing.T) {
 func TestTowerIntentPrecedence(t *testing.T) {
 	w, room, user, spawn := setupTestRoom(t)
 	x, y := openRow(t, room, user, 4)
-	tower := &Entity{ID: "tower_p", Type: StructureTower, Room: room.Name, X: x, Y: y, User: user, Hits: 3000, HitsMax: 3000,
-		Store: map[string]int{ResourceEnergy: 1000}, StoreCapacityResource: map[string]int{ResourceEnergy: TowerCapacity}}
+	tower := &Entity{
+		ID: "tower_p", Type: StructureTower, Room: room.Name, X: x, Y: y, User: user, Hits: 3000, HitsMax: 3000,
+		Store: map[string]int{ResourceEnergy: 1000}, StoreCapacityResource: map[string]int{ResourceEnergy: TowerCapacity},
+	}
 	room.Entities[tower.ID] = tower
 	hurt := addTestCreep(w, room, user, "Hurt", x+2, y, []string{PartTough, PartMove})
 	hurt.TakeDamage(150)

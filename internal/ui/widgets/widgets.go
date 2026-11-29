@@ -37,8 +37,10 @@ func Panel(th *theme.Theme, icon *paint.Path, title string, trailing core.Widget
 		heading = append(heading, trailing)
 	}
 	header := basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: heading}
-	return basic.Container{Color: sty.Surface.Panel, Radius: sty.Metrics.CardRadius, Border: paint.Stroke{Color: sty.Surface.Border, Width: 1}, Padding: sty.Metrics.PanelPadding,
-		Child: Column(append([]core.Widget{header}, children...)...)}
+	return basic.Container{
+		Color: sty.Surface.Panel, Radius: sty.Metrics.CardRadius, Border: paint.Stroke{Color: sty.Surface.Border, Width: 1}, Padding: sty.Metrics.PanelPadding,
+		Child: Column(append([]core.Widget{header}, children...)...),
+	}
 }
 
 // Box frames a group inside a panel, such as a legend or a preview, in fill
@@ -88,8 +90,10 @@ func IconButton(label, tip string, icon *paint.Path, active bool, press func()) 
 // with a border outline.
 func Tag(th *theme.Theme, label string, ink, border geom.Color) core.Widget {
 	sty := style.Of(th)
-	return basic.Container{Color: sty.Surface.RoomBadge, Padding: sty.Metrics.TagPadding, Radius: sty.Metrics.TagRadius, Border: paint.Stroke{Width: 1, Color: border},
-		Child: basic.Text{Content: label, Style: th.Text.Caption.WithMaxLines(1).WithColor(ink)}}
+	return basic.Container{
+		Color: sty.Surface.RoomBadge, Padding: sty.Metrics.TagPadding, Radius: sty.Metrics.TagRadius, Border: paint.Stroke{Width: 1, Color: border},
+		Child: basic.Text{Content: label, Style: th.Text.Caption.WithMaxLines(1).WithColor(ink)},
+	}
 }
 
 // RoomTag is a room's name as a Tag, the same wherever a room is named.

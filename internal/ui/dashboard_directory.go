@@ -88,8 +88,10 @@ func (s *coloniesPaneState) roomDirectory(th *theme.Theme, rooms []dashboardRoom
 			focus(name)
 		}
 	}
-	search := basic.Row{Spacing: 3, Children: []core.Widget{basic.Expanded{Child: field.Input{Controller: &s.directoryInput, Label: "Jump to Room", HideLabel: true, Placeholder: "Room name",
-		Value: s.directoryText, OnChange: func(v string) { s.SetState(func() { s.directoryText = v }) }, OnSubmit: jump}}, sbPill("Go", false, func() { jump(s.directoryText) }, th)}}
+	search := basic.Row{Spacing: 3, Children: []core.Widget{basic.Expanded{Child: field.Input{
+		Controller: &s.directoryInput, Label: "Jump to Room", HideLabel: true, Placeholder: "Room name",
+		Value: s.directoryText, OnChange: func(v string) { s.SetState(func() { s.directoryText = v }) }, OnSubmit: jump,
+	}}, sbPill("Go", false, func() { jump(s.directoryText) }, th)}}
 	return widgets.Panel(th, icons.Glyph("world"), "Jump to Room", nil, search, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}})
 }
 

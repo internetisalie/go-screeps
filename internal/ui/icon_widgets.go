@@ -66,7 +66,7 @@ func entityIconWidget(th *theme.Theme, obj screeps.RoomObject, size float32) cor
 	return basic.SizedBox{
 		Width:  size,
 		Height: size,
-		Child:  control.CustomPaint{Painter: iconPainter{path: spec.path, color: spec.color}},
+		Child:  control.CustomPaint{Painter: iconPainter(spec)},
 	}
 }
 
@@ -91,7 +91,7 @@ func entityIconBadge(th *theme.Theme, obj screeps.RoomObject, boxSize, iconSize 
 				Child: basic.SizedBox{
 					Width:  iconSize,
 					Height: iconSize,
-					Child:  control.CustomPaint{Painter: iconPainter{path: spec.path, color: spec.color}},
+					Child:  control.CustomPaint{Painter: iconPainter(spec)},
 				},
 			},
 		},

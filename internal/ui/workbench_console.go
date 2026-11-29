@@ -121,8 +121,10 @@ func (s *consolePaneState) console(th *theme.Theme, bot string) core.Widget {
 
 	run := func(cmd string) { c.runConsole(bot, cmd) }
 	input := basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
-		basic.Expanded{Child: field.Input{Controller: &c.input, Label: "Lua console", HideLabel: true, Placeholder: "Game.time", Style: code,
-			Value: c.draft, OnChange: func(v string) { c.update(func() { c.draft = v }) }, OnSubmit: run}},
+		basic.Expanded{Child: field.Input{
+			Controller: &c.input, Label: "Lua console", HideLabel: true, Placeholder: "Game.time", Style: code,
+			Value: c.draft, OnChange: func(v string) { c.update(func() { c.draft = v }) }, OnSubmit: run,
+		}},
 		commandButton("Run", "Run in "+bot+" (Enter)", icons.Glyph("play"), control.ButtonPrimary, func() { run(c.draft) }),
 	}}
 	clear := commandButton("Clear", "Clear the transcript", icons.Glyph("close"), control.ButtonQuiet, func() { c.update(func() { c.entries = nil }) })

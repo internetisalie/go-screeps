@@ -5,11 +5,12 @@ import (
 	"testing"
 )
 
-func addTestExtension(room *Room, user, id string, x, y, energy int) *Entity {
+// addTestExtension adds a full extension.
+func addTestExtension(room *Room, user, id string, x, y int) *Entity {
 	e := &Entity{
 		ID: id, Type: StructureExtension, Room: room.Name, X: x, Y: y,
 		User: user, Hits: 1000, HitsMax: 1000,
-		Store:                 map[string]int{ResourceEnergy: energy},
+		Store:                 map[string]int{ResourceEnergy: 50},
 		StoreCapacityResource: map[string]int{ResourceEnergy: 50},
 	}
 	room.Entities[id] = e
@@ -29,9 +30,10 @@ func spawnAndWait(t *testing.T, w *World, user string, spawn *Entity, r SpawnCre
 	}
 }
 
-func creepNamed(room *Room, name string) *Entity {
+// spawnedCreep finds the creep spawnAndWait tests spawn, named "c".
+func spawnedCreep(room *Room) *Entity {
 	for _, e := range room.Entities {
-		if e.Type == TypeCreep && e.Name == name {
+		if e.Type == TypeCreep && e.Name == "c" {
 			return e
 		}
 	}
@@ -43,8 +45,8 @@ func creepNamed(room *Room, name string) *Entity {
 func TestSpawnEnergyDrawOrder(t *testing.T) {
 	w, room, user, spawn := setupTestRoom(t)
 	spawn.Store[ResourceEnergy] = 0
-	far := addTestExtension(room, user, "ext_a", spawn.X+5, spawn.Y, 50)
-	near := addTestExtension(room, user, "ext_b", spawn.X+2, spawn.Y, 50)
+	far := addTestExtension(room, user, "ext_a", spawn.X+5, spawn.Y)
+	near := addTestExtension(room, user, "ext_b", spawn.X+2, spawn.Y)
 
 	mustQueue(t, w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "a", Body: []string{PartMove}}), "spawnCreep")
 	w.Step()
@@ -54,8 +56,8 @@ func TestSpawnEnergyDrawOrder(t *testing.T) {
 
 	w2, room2, user2, spawn2 := setupTestRoom(t)
 	spawn2.Store[ResourceEnergy] = 300
-	far2 := addTestExtension(room2, user2, "ext_a", spawn2.X+5, spawn2.Y, 50)
-	addTestExtension(room2, user2, "ext_b", spawn2.X+2, spawn2.Y, 50)
+	far2 := addTestExtension(room2, user2, "ext_a", spawn2.X+5, spawn2.Y)
+	addTestExtension(room2, user2, "ext_b", spawn2.X+2, spawn2.Y)
 	if code := w2.QueueSpawnCreep(user2, SpawnCreepRequest{ActorID: spawn2.ID, CreepName: "none", Body: []string{PartMove}, EnergyStructures: []string{}}); code != ErrNotEnoughEnergy {
 		t.Fatalf("empty energyStructures = %d, want ERR_NOT_ENOUGH_ENERGY", code)
 	}
@@ -154,7 +156,7 @@ func TestCancelSpawning(t *testing.T) {
 	energy := spawn.Store[ResourceEnergy]
 	mustQueue(t, w.QueueSpawnAction(user, CancelSpawningRequest{ActorID: spawn.ID}), "cancel")
 	w.Step()
-	if spawn.SpawningInfo != nil || creepNamed(room, "c") != nil {
+	if spawn.SpawningInfo != nil || spawnedCreep(room) != nil {
 		t.Fatal("cancel left the spawn busy or the unborn creep in the room")
 	}
 	if spawn.Store[ResourceEnergy] > energy+1 {
@@ -190,7 +192,7 @@ func TestSetSpawnDirections(t *testing.T) {
 		t.Fatalf("directions %v, want [%d]", spawn.SpawningInfo.Directions, open[1])
 	}
 	w.Step()
-	c := creepNamed(room, "c")
+	c := spawnedCreep(room)
 	if c == nil || c.Spawning || c.X != spawn.X+DirDX[open[1]] || c.Y != spawn.Y+DirDY[open[1]] {
 		t.Fatalf("creep %+v not born in direction %d", c, open[1])
 	}
@@ -208,7 +210,7 @@ func TestBornCreepTileRules(t *testing.T) {
 	rx, ry := spawn.X+DirDX[open[1]], spawn.Y+DirDY[open[1]]
 	room.Entities["rampart_x"] = &Entity{ID: "rampart_x", Type: StructureRampart, Room: room.Name, X: rx, Y: ry, User: "Mallory", Hits: 1000, HitsMax: 1000}
 	spawnAndWait(t, w, user, spawn, SpawnCreepRequest{CreepName: "c"})
-	c := creepNamed(room, "c")
+	c := spawnedCreep(room)
 	if c == nil || c.Spawning || c.X != rx || c.Y != ry {
 		t.Fatalf("creep %+v: want it on the hostile rampart tile, past the site", c)
 	}
@@ -239,7 +241,7 @@ func TestSpawnStomp(t *testing.T) {
 			}
 		}
 		spawnAndWait(t, w, user, spawn, SpawnCreepRequest{CreepName: "c", Directions: dirs})
-		c := creepNamed(room, "c")
+		c := spawnedCreep(room)
 		if leaveGap {
 			if room.Entities[hostile.ID] == nil || !c.Spawning {
 				t.Fatal("stomped although an unchosen direction was open")

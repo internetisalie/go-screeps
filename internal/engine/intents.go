@@ -25,6 +25,22 @@ func (w *World) ValidateSpawnCreep(userID string, r SpawnCreepRequest) int {
 	return w.validateSpawnCreepLocked(userID, actor, room, r)
 }
 
+// listedEnergyAvailableLocked sums the energy held by the distinct spawns and extensions
+// named in an energyStructures list, whoever owns them.
+func (w *World) listedEnergyAvailableLocked(ids []string) int {
+	// game/structures.js calcEnergyAvailable: any listed spawn or extension counts here.
+	energy := 0
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		e := w.getEntityLocked(id)
+		if e != nil && !seen[id] && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+			seen[id] = true
+			energy += e.UsedCapacity(ResourceEnergy)
+		}
+	}
+	return energy
+}
+
 func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Room, r SpawnCreepRequest) int {
 	body, creepName, directions := r.Body, r.CreepName, r.Directions
 	if actor.Type != StructureSpawn {
@@ -50,16 +66,7 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 	}
 	energy := room.EnergyAvailable(userID)
 	if r.EnergyStructures != nil {
-		// game/structures.js calcEnergyAvailable: any listed spawn or extension counts here.
-		energy = 0
-		seen := make(map[string]bool, len(r.EnergyStructures))
-		for _, id := range r.EnergyStructures {
-			e := w.getEntityLocked(id)
-			if e != nil && !seen[id] && (e.Type == StructureSpawn || e.Type == StructureExtension) {
-				seen[id] = true
-				energy += e.UsedCapacity(ResourceEnergy)
-			}
-		}
+		energy = w.listedEnergyAvailableLocked(r.EnergyStructures)
 	}
 	if energy < cost {
 		return ErrNotEnoughEnergy

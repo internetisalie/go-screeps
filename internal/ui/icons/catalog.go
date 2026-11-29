@@ -107,83 +107,107 @@ func load(fsys fs.FS, dir string) (map[string]*paint.Path, error) {
 // parseIcon reads an icon file: an <svg> root with a 0 0 24 24 viewBox and a
 // single <path> child. Anything the loader would not draw is an error.
 func parseIcon(raw []byte) (*paint.Path, error) {
-	dec := xml.NewDecoder(bytes.NewReader(raw))
-	var d string
-	var pathAttrs []xml.Attr
-	paths, depth := 0, 0
-	for {
-		tok, err := dec.Token()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			depth++
-			switch {
-			case depth == 1 && t.Name.Local == "svg":
-				if vb := attr(t, "viewBox"); vb != "0 0 24 24" {
-					return nil, fmt.Errorf("viewBox %q, want \"0 0 24 24\"", vb)
-				}
-				for _, a := range t.Attr {
-					switch a.Name.Local {
-					case "xmlns", "width", "height", "viewBox":
-					default:
-						return nil, fmt.Errorf("unsupported <svg> attribute %s", a.Name.Local)
-					}
-				}
-			case depth == 2 && t.Name.Local == "path":
-				paths++
-				d = attr(t, "d")
-				pathAttrs = t.Attr
-				for _, a := range t.Attr {
-					if err := checkAttr(a); err != nil {
-						return nil, err
-					}
-				}
-			case depth == 2 && (t.Name.Local == "title" || t.Name.Local == "desc"):
-				if err := dec.Skip(); err != nil {
-					return nil, err
-				}
-				depth--
-			default:
-				return nil, fmt.Errorf("unsupported element <%s>: an icon is one <path> in an <svg>", t.Name.Local)
-			}
-		case xml.EndElement:
-			depth--
-		}
+	s := iconScan{dec: xml.NewDecoder(bytes.NewReader(raw))}
+	if err := s.scan(); err != nil {
+		return nil, err
 	}
-	if paths != 1 {
-		return nil, fmt.Errorf("%d <path> elements, want 1", paths)
+	if s.paths != 1 {
+		return nil, fmt.Errorf("%d <path> elements, want 1", s.paths)
 	}
-	if strings.TrimSpace(d) == "" {
+	if strings.TrimSpace(s.d) == "" {
 		return nil, errors.New("<path> has no d")
 	}
-	p, err := paint.ParseSVGPath(d)
+	p, err := paint.ParseSVGPath(s.d)
 	if err != nil {
 		return nil, err
 	}
 	if p.Empty() {
 		return nil, errors.New("<path> d draws nothing")
 	}
-	return paintOf(p, pathAttrs)
+	return paintOf(p, s.pathAttrs)
+}
+
+// iconScan walks the elements of an icon file, checking each one and keeping
+// the d and attributes of the last <path> it met and how many there were.
+type iconScan struct {
+	dec       *xml.Decoder
+	depth     int
+	paths     int
+	d         string
+	pathAttrs []xml.Attr
+}
+
+// scan reads the file to its end, stopping at the first element or attribute
+// the loader would not draw.
+func (s *iconScan) scan() error {
+	for {
+		tok, err := s.dec.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			if err := s.start(t); err != nil {
+				return err
+			}
+		case xml.EndElement:
+			s.depth--
+		}
+	}
+}
+
+// start checks an opening element: the <svg> root, its <path>, or a <title>
+// or <desc>, which it skips.
+func (s *iconScan) start(t xml.StartElement) error {
+	s.depth++
+	switch {
+	case s.depth == 1 && t.Name.Local == "svg":
+		return checkSVGRoot(t)
+	case s.depth == 2 && t.Name.Local == "path":
+		s.paths++
+		s.d = attr(t, "d")
+		s.pathAttrs = t.Attr
+		for _, a := range t.Attr {
+			if err := checkAttr(a); err != nil {
+				return err
+			}
+		}
+		return nil
+	case s.depth == 2 && (t.Name.Local == "title" || t.Name.Local == "desc"):
+		if err := s.dec.Skip(); err != nil {
+			return err
+		}
+		s.depth--
+		return nil
+	default:
+		return fmt.Errorf("unsupported element <%s>: an icon is one <path> in an <svg>", t.Name.Local)
+	}
+}
+
+// checkSVGRoot rejects an <svg> root without the 24-unit viewBox, or with an
+// attribute other than xmlns, width, height and viewBox.
+func checkSVGRoot(t xml.StartElement) error {
+	if vb := attr(t, "viewBox"); vb != "0 0 24 24" {
+		return fmt.Errorf("viewBox %q, want \"0 0 24 24\"", vb)
+	}
+	for _, a := range t.Attr {
+		switch a.Name.Local {
+		case "xmlns", "width", "height", "viewBox":
+		default:
+			return fmt.Errorf("unsupported <svg> attribute %s", a.Name.Local)
+		}
+	}
+	return nil
 }
 
 // paintOf applies the path's fill or stroke: a filled path is returned as it
 // is, a stroked one as the outline of its stroke. A missing fill is
 // currentColor and a missing stroke none, as in SVG.
 func paintOf(p *paint.Path, attrs []xml.Attr) (*paint.Path, error) {
-	get := func(name, def string) string {
-		for _, a := range attrs {
-			if a.Name.Local == name {
-				return a.Value
-			}
-		}
-		return def
-	}
-	filled, stroked := get("fill", "currentColor") != "none", get("stroke", "none") != "none"
+	filled, stroked := attrOr(attrs, "fill", "currentColor") != "none", attrOr(attrs, "stroke", "none") != "none"
 	switch {
 	case filled && stroked:
 		return nil, errors.New("<path> is both filled and stroked: an icon is one or the other")
@@ -192,33 +216,54 @@ func paintOf(p *paint.Path, attrs []xml.Attr) (*paint.Path, error) {
 	case !stroked:
 		return nil, errors.New("<path> has fill and stroke none: it draws nothing")
 	}
+	st, err := strokeStyleOf(attrs)
+	if err != nil {
+		return nil, err
+	}
+	return p.Stroke(st), nil
+}
+
+// strokeStyleOf reads a stroked path's stroke-width, stroke-linecap and
+// stroke-linejoin, defaulting to 1, butt and miter as in SVG.
+func strokeStyleOf(attrs []xml.Attr) (paint.StrokeStyle, error) {
 	st := paint.StrokeStyle{Width: 1}
-	if w := get("stroke-width", ""); w != "" {
+	if w := attrOr(attrs, "stroke-width", ""); w != "" {
 		v, err := strconv.ParseFloat(w, 32)
 		if err != nil || v <= 0 {
-			return nil, fmt.Errorf("stroke-width=%q: want a positive number", w)
+			return st, fmt.Errorf("stroke-width=%q: want a positive number", w)
 		}
 		st.Width = float32(v)
 	}
-	switch c := get("stroke-linecap", "butt"); c {
+	switch c := attrOr(attrs, "stroke-linecap", "butt"); c {
 	case "butt":
 	case "round":
 		st.Cap = paint.CapRound
 	case "square":
 		st.Cap = paint.CapSquare
 	default:
-		return nil, fmt.Errorf("stroke-linecap=%q: want butt, round or square", c)
+		return st, fmt.Errorf("stroke-linecap=%q: want butt, round or square", c)
 	}
-	switch j := get("stroke-linejoin", "miter"); j {
+	switch j := attrOr(attrs, "stroke-linejoin", "miter"); j {
 	case "miter":
 	case "round":
 		st.Join = paint.JoinRound
 	case "bevel":
 		st.Join = paint.JoinBevel
 	default:
-		return nil, fmt.Errorf("stroke-linejoin=%q: want miter, round or bevel", j)
+		return st, fmt.Errorf("stroke-linejoin=%q: want miter, round or bevel", j)
 	}
-	return p.Stroke(st), nil
+	return st, nil
+}
+
+// attrOr is the value of the first attribute called name, or def if there is
+// none.
+func attrOr(attrs []xml.Attr, name, def string) string {
+	for _, a := range attrs {
+		if a.Name.Local == name {
+			return a.Value
+		}
+	}
+	return def
 }
 
 func attr(e xml.StartElement, name string) string {

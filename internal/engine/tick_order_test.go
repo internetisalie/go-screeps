@@ -50,11 +50,10 @@ func TestActionsResolveBeforeMovement(t *testing.T) {
 	}
 }
 
-// Harvest-then-move keeps the energy, and a drop lands on the tile the creep stood on.
-func TestHarvestAndDropBeforeMovement(t *testing.T) {
-	w, room, user, _ := setupTestRoom(t)
-	src := firstSource(t, room)
-	var mx, my, dir int
+// harvestTileWithStepAway finds the first walkable tile (mx, my) beside src from which
+// direction dir steps onto a walkable tile two away from src.
+func harvestTileWithStepAway(t *testing.T, room *Room, user string, src *Entity) (mx, my, dir int) {
+	t.Helper()
 	for d := Top; d <= TopLeft && dir == 0; d++ {
 		nx, ny := src.X+DirDX[d], src.Y+DirDY[d]
 		if !room.IsWalkableFor(nx, ny, user, false) {
@@ -71,6 +70,14 @@ func TestHarvestAndDropBeforeMovement(t *testing.T) {
 	if dir == 0 {
 		t.Fatal("no tile beside the source with a step away from it")
 	}
+	return mx, my, dir
+}
+
+// Harvest-then-move keeps the energy, and a drop lands on the tile the creep stood on.
+func TestHarvestAndDropBeforeMovement(t *testing.T) {
+	w, room, user, _ := setupTestRoom(t)
+	src := firstSource(t, room)
+	mx, my, dir := harvestTileWithStepAway(t, room, user, src)
 	miner := addTestCreep(w, room, user, "M1", mx, my, []string{PartWork, PartCarry, PartMove, PartMove})
 	if code := w.QueueCreepAction(user, HarvestRequest{ActorID: miner.ID, TargetID: src.ID}); code != OK {
 		t.Fatalf("harvest: %d", code)

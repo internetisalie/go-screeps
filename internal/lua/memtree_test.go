@@ -68,17 +68,38 @@ end
 	if view.Values == 0 {
 		t.Error("no value count after a turn")
 	}
-	keys := func(l MemoryListing) []string {
-		var out []string
-		for _, n := range l.Nodes {
-			out = append(out, MemoryPath{n.Key}.String())
-		}
-		return out
-	}
-	root := view.Listings[0]
-	if got := keys(root); !reflect.DeepEqual(got, []string{"alpha", "bad", "creeps", "holes", "list", "mixed", "rooms", "Zeta"}) {
+	if got := listingKeys(view.Listings[0]); !reflect.DeepEqual(got, []string{"alpha", "bad", "creeps", "holes", "list", "mixed", "rooms", "Zeta"}) {
 		t.Errorf("root keys = %v", got)
 	}
+	checkRootListing(t, view.Listings[0])
+	checkRoomScalars(t, view.Listings[1])
+	if got := listingKeys(view.Listings[2]); !reflect.DeepEqual(got, []string{"deep"}) {
+		t.Errorf("list.2 = %v; a digit name finds the integer key", got)
+	}
+	if view.Listings[3].Found || view.Listings[4].Found {
+		t.Errorf("a missing path or a scalar lists as a table: %+v", view.Listings[3:5])
+	}
+	if got := listingKeys(view.Listings[5]); !reflect.DeepEqual(got, []string{"[1]", "[2]", "x"}) {
+		t.Errorf("mixed keys = %v; indexes come first, in order", got)
+	}
+	if _, err := runner.ReadMemory("Nobody", nil); !errors.Is(err, ErrNoSuchBot) {
+		t.Errorf("unknown bot: %v", err)
+	}
+}
+
+// listingKeys is the keys of l's nodes as path text, in listing order.
+func listingKeys(l MemoryListing) []string {
+	var out []string
+	for _, n := range l.Nodes {
+		out = append(out, MemoryPath{n.Key}.String())
+	}
+	return out
+}
+
+// checkRootListing checks the nodes of TestReadMemory's root listing: the
+// kind, count and array flag of each table, and the function.
+func checkRootListing(t *testing.T, root MemoryListing) {
+	t.Helper()
 	byKey := map[string]MemoryNode{}
 	for _, n := range root.Nodes {
 		byKey[n.Key.Name] = n
@@ -98,8 +119,14 @@ end
 	if n := byKey["bad"]; n.Kind != MemoryOther || n.Value != "function" {
 		t.Errorf("bad = %+v", n)
 	}
+}
+
+// checkRoomScalars checks the scalar previews in TestReadMemory's listing of
+// rooms.W9N7: a string, an integer, a fraction and a boolean.
+func checkRoomScalars(t *testing.T, l MemoryListing) {
+	t.Helper()
 	room := map[string]MemoryNode{}
-	for _, n := range view.Listings[1].Nodes {
+	for _, n := range l.Nodes {
 		room[n.Key.Name] = n
 	}
 	for key, want := range map[string]MemoryNode{
@@ -111,18 +138,6 @@ end
 		if got := room[key]; got.Kind != want.Kind || got.Value != want.Value {
 			t.Errorf("%s = %+v, want %+v", key, got, want)
 		}
-	}
-	if got := keys(view.Listings[2]); !reflect.DeepEqual(got, []string{"deep"}) {
-		t.Errorf("list.2 = %v; a digit name finds the integer key", got)
-	}
-	if view.Listings[3].Found || view.Listings[4].Found {
-		t.Errorf("a missing path or a scalar lists as a table: %+v", view.Listings[3:5])
-	}
-	if got := keys(view.Listings[5]); !reflect.DeepEqual(got, []string{"[1]", "[2]", "x"}) {
-		t.Errorf("mixed keys = %v; indexes come first, in order", got)
-	}
-	if _, err := runner.ReadMemory("Nobody", nil); !errors.Is(err, ErrNoSuchBot) {
-		t.Errorf("unknown bot: %v", err)
 	}
 }
 

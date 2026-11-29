@@ -191,8 +191,10 @@ func (p *logsPaneState) Build(ctx core.BuildContext) core.Widget {
 	// its place in the tree (and its offset) when the button comes and goes.
 	layers := []core.Widget{body}
 	if m.away {
-		layers = append(layers, basic.PositionedFill{Child: basic.Align{Alignment: layout.AlignBottomCenter,
-			Child: basic.Padding{Insets: geom.Insets{Bottom: 12}, Child: p.followButton(th, fresh)}}})
+		layers = append(layers, basic.PositionedFill{Child: basic.Align{
+			Alignment: layout.AlignBottomCenter,
+			Child:     basic.Padding{Insets: geom.Insets{Bottom: 12}, Child: p.followButton(th, fresh)},
+		}})
 	}
 	log := basic.Stack{Fit: layout.StackExpand, Children: layers}
 	return widgets.Panel(th, icons.Glyph("logs"), "Logs · "+bot, nil, basic.Expanded{Child: widgets.Column(basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: bar}, basic.Expanded{Child: log})})
@@ -210,8 +212,10 @@ func (p *logsPaneState) followButton(th *theme.Theme, fresh int) core.Widget {
 	return overlay.Tooltip{Message: tip, Child: interact.Pressable{Label: tip, OnPress: func() {
 		m.scroll.JumpToEnd()
 		p.SetState(func() { m.away, m.held, m.heldBot = false, nil, "" })
-	}, Child: basic.Container{Width: 34, Height: 34, Radius: 17, Color: sty.Surface.Card, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child: basic.Center{Child: basic.Icon{Path: icons.Glyph("follow"), Size: 18, Color: sty.Text.Primary}}}}}
+	}, Child: basic.Container{
+		Width: 34, Height: 34, Radius: 17, Color: sty.Surface.Card, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
+		Child: basic.Center{Child: basic.Icon{Path: icons.Glyph("follow"), Size: 18, Color: sty.Text.Primary}},
+	}}}
 }
 
 // logRow is one entry: tick, level, message and room badge, with an error's

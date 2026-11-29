@@ -34,8 +34,10 @@ func testFailure(bot string, id uint64, count int, frames int) lua.TurnFailure {
 	for i := range frames {
 		trace = append(trace, fmt.Sprintf("main.lua:%d: in function 'f%d'", 10+i, i))
 	}
-	return lua.TurnFailure{ID: id, FirstTick: 10, Count: count, Ongoing: true,
-		Entry: lua.LogEntry{Seq: id + uint64(count) - 1, Tick: 10 + int64(count) - 1, Level: lua.LogError, Bot: bot, Message: "main.lua:10: boom " + bot, Trace: trace}}
+	return lua.TurnFailure{
+		ID: id, FirstTick: 10, Count: count, Ongoing: true,
+		Entry: lua.LogEntry{Seq: id + uint64(count) - 1, Tick: 10 + int64(count) - 1, Level: lua.LogError, Bot: bot, Message: "main.lua:10: boom " + bot, Trace: trace},
+	}
 }
 
 // A failing bot gets a banner with its error and the top of its stack. Copy
@@ -49,8 +51,10 @@ func TestFailureBanners(t *testing.T) {
 		gowakutest.Options{Width: 1100, Height: 400, Theme: viewerTheme(), Dark: true})
 	shows := func(label string) bool { _, ok := tt.Find(label); return ok }
 
-	for _, want := range []string{"Alpha", "main.lua:10: boom Alpha", "failed 3 turns in a row, t10–t12 · still failing",
-		"main.lua:13: in function 'f3'", "… 2 more frames"} {
+	for _, want := range []string{
+		"Alpha", "main.lua:10: boom Alpha", "failed 3 turns in a row, t10–t12 · still failing",
+		"main.lua:13: in function 'f3'", "… 2 more frames",
+	} {
 		if !shows(want) {
 			t.Fatalf("banner lacks %q:\n%s", want, tt.Dump())
 		}

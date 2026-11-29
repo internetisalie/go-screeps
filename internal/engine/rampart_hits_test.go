@@ -6,8 +6,10 @@ func TestRampartHitsMaxFollowsOwnerRCL(t *testing.T) {
 	w, room, user, spawn := setupTestRoom(t)
 	ctrl := room.FindController()
 	ctrl.Level = 3
-	rampart := &Entity{ID: "rampart_t", Type: StructureRampart, Room: room.Name, X: spawn.X, Y: spawn.Y, User: user,
-		Hits: 5000, HitsMax: StructureHitsMax[StructureRampart], NextDecayTime: w.GameTime + 1000}
+	rampart := &Entity{
+		ID: "rampart_t", Type: StructureRampart, Room: room.Name, X: spawn.X, Y: spawn.Y, User: user,
+		Hits: 5000, HitsMax: StructureHitsMax[StructureRampart], NextDecayTime: w.GameTime + 1000,
+	}
 	room.Entities[rampart.ID] = rampart
 	w.Step()
 	if rampart.HitsMax != RampartHitsMax[3] {

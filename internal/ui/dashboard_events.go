@@ -77,7 +77,7 @@ func eventKindIcon(th *theme.Theme, kind string, size float32) core.Widget {
 	if !ok {
 		spec = iconSpec{path: icons.Glyph("memory"), color: styleOf(th).Text.Secondary}
 	}
-	return basic.SizedBox{Width: size, Height: size, Child: control.CustomPaint{Painter: iconPainter{path: spec.path, color: spec.color}}}
+	return basic.SizedBox{Width: size, Height: size, Child: control.CustomPaint{Painter: iconPainter(spec)}}
 }
 
 func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget) core.Widget {

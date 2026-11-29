@@ -3,7 +3,7 @@ package engine
 import "testing"
 
 // upgraderFixture puts a WORK creep with energy in range of the test room's controller.
-func upgraderFixture(t *testing.T, work int) (*World, *Room, string, *Entity, *Entity) {
+func upgraderFixture(t *testing.T, work int) (*World, string, *Entity, *Entity) {
 	t.Helper()
 	w, room, user, _ := setupTestRoom(t)
 	ctrl := room.FindController()
@@ -15,7 +15,7 @@ func upgraderFixture(t *testing.T, work int) (*World, *Room, string, *Entity, *E
 	}
 	up := addTestCreep(w, room, user, "U1", x, y, body)
 	up.AddStore(ResourceEnergy, 100)
-	return w, room, user, ctrl, up
+	return w, user, ctrl, up
 }
 
 func upgradeOnce(t *testing.T, w *World, user string, up, ctrl *Entity) {
@@ -26,7 +26,7 @@ func upgradeOnce(t *testing.T, w *World, user string, up, ctrl *Entity) {
 
 // controllers/tick.js: an upgraded tick adds CONTROLLER_DOWNGRADE_RESTORE+1, capped at full.
 func TestUpgradeRestoresTheTimerGradually(t *testing.T) {
-	w, _, user, ctrl, up := upgraderFixture(t, 1)
+	w, user, ctrl, up := upgraderFixture(t, 1)
 	ctrl.Level, ctrl.ProgressTotal = 3, ControllerLevels[3]
 	ctrl.DowngradeTime = w.GameTime + 1000
 	before := ctrl.DowngradeTime
@@ -43,7 +43,7 @@ func TestUpgradeRestoresTheTimerGradually(t *testing.T) {
 
 // creeps/upgradeController.js: no level-up on a low timer; on level-up the timer is half.
 func TestLevelUpNeedsANearFullTimer(t *testing.T) {
-	w, _, user, ctrl, up := upgraderFixture(t, 5)
+	w, user, ctrl, up := upgraderFixture(t, 5)
 	ctrl.Level, ctrl.ProgressTotal = 2, ControllerLevels[2]
 	ctrl.Progress = ControllerLevels[2] - 1
 	ctrl.DowngradeTime = w.GameTime + 2000
@@ -65,7 +65,7 @@ func TestLevelUpNeedsANearFullTimer(t *testing.T) {
 
 // controllers/tick.js: a downgrade keeps 90% of the lower level's progress and half its timer.
 func TestDowngradeKeepsProgressAndHalfTimer(t *testing.T) {
-	w, _, _, ctrl, _ := upgraderFixture(t, 1)
+	w, _, ctrl, _ := upgraderFixture(t, 1)
 	ctrl.Level, ctrl.Progress, ctrl.ProgressTotal = 3, 1000, ControllerLevels[3]
 	ctrl.SafeModeAvailable = 2
 	ctrl.DowngradeTime = w.GameTime + 1 // expires on the next Step
@@ -83,7 +83,7 @@ func TestDowngradeKeepsProgressAndHalfTimer(t *testing.T) {
 }
 
 func TestRCL8UpgradeIsCappedPerTick(t *testing.T) {
-	w, _, user, ctrl, up := upgraderFixture(t, 20)
+	w, user, ctrl, up := upgraderFixture(t, 20)
 	ctrl.Level, ctrl.Progress, ctrl.ProgressTotal = 8, 0, 0
 	ctrl.DowngradeTime = w.GameTime + 1000
 	upgradeOnce(t, w, user, up, ctrl)

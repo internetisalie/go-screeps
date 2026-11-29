@@ -78,6 +78,7 @@ type roomSearch struct {
 	maxRooms int
 	costs    RoomCostsFunc
 	err      error
+	open     astarHeap // nodes awaiting expansion
 }
 
 func floorDiv50(v int) int {
@@ -138,15 +139,140 @@ func (s *roomSearch) world(n int) (X, Y int) {
 func borderStepAllowed(X, Y, nX, nY int) bool {
 	switch lx, ly := mod50(X), mod50(Y); {
 	case lx == 0:
-		return !(mod50(nX) == RoomSize-1 && Y != nY) && X != nX
+		return (mod50(nX) != RoomSize-1 || Y == nY) && X != nX
 	case lx == RoomSize-1:
-		return !(mod50(nX) == 0 && Y != nY) && X != nX
+		return (mod50(nX) != 0 || Y == nY) && X != nX
 	case ly == 0:
-		return !(mod50(nY) == RoomSize-1 && X != nX) && Y != nY
+		return (mod50(nY) != RoomSize-1 || X == nX) && Y != nY
 	case ly == RoomSize-1:
-		return !(mod50(nY) == 0 && X != nX) && Y != nY
+		return (mod50(nY) != 0 || X == nX) && Y != nY
 	}
 	return true
+}
+
+// worldGoal is a RoomGoal in world tile coordinates, with a non-negative range.
+type worldGoal struct{ X, Y, Range int }
+
+// appendWorldGoals appends goals to wgoals in world tile coordinates, dropping any whose room
+// name does not parse and clamping negative ranges to 0. The caller allocates wgoals so a
+// small goal list can stay on its stack.
+func appendWorldGoals(wgoals []worldGoal, goals []RoomGoal) []worldGoal {
+	for _, g := range goals {
+		gwx, gwy, ok := ParseRoomCoords(g.Room)
+		if !ok {
+			continue
+		}
+		wgoals = append(wgoals, worldGoal{gwx*RoomSize + g.X, gwy*RoomSize + g.Y, max(g.Range, 0)})
+	}
+	return wgoals
+}
+
+// roomGoals is the goal set of a room-spanning search, seeking or fleeing, with the weight
+// its heuristic carries in open-list f scores.
+type roomGoals struct {
+	goals  []worldGoal
+	flee   bool
+	weight float64
+}
+
+// heuristic returns the unweighted distance estimate from world tile (X, Y): the tiles still
+// to cover to reach the nearest goal's range, or when fleeing to leave every goal's range.
+// Zero means (X, Y) satisfies the goals.
+func (gs roomGoals) heuristic(X, Y int) int {
+	if gs.flee {
+		ret := 0
+		for _, g := range gs.goals {
+			if d := ChebyshevDist(X, Y, g.X, g.Y); d < g.Range {
+				ret = max(ret, g.Range-d)
+			}
+		}
+		return ret
+	}
+	ret := math.MaxInt
+	for _, g := range gs.goals {
+		ret = min(ret, max(ChebyshevDist(X, Y, g.X, g.Y)-g.Range, 0))
+	}
+	return ret
+}
+
+// tie returns the open-list tie-break for world tile (X, Y): the Manhattan distance to the
+// nearest goal, negated when fleeing.
+func (gs roomGoals) tie(X, Y int) int {
+	best := math.MaxInt
+	for _, g := range gs.goals {
+		best = min(best, abs(X-g.X)+abs(Y-g.Y))
+	}
+	if gs.flee {
+		return -best
+	}
+	return best
+}
+
+// weightedHeuristic returns heuristic(X, Y) scaled by the search's heuristic weight, as it
+// enters an f score.
+func (gs roomGoals) weightedHeuristic(X, Y int) int {
+	return int(float64(gs.heuristic(X, Y)) * gs.weight)
+}
+
+// roomsSearchLimits returns opts' heuristic weight, op budget and room limit, with defaults
+// for unset values and the room limit capped at MaxRoomsLimit.
+func roomsSearchLimits(opts RoomsPathOpts) (weight float64, maxOps, maxRooms int) {
+	weight = opts.HeuristicWeight
+	if weight <= 0 {
+		weight = DefaultHeuristicWeight
+	}
+	maxOps = opts.MaxOps
+	if maxOps <= 0 {
+		maxOps = 2000
+	}
+	maxRooms = opts.MaxRooms
+	if maxRooms <= 0 {
+		maxRooms = DefaultMaxRooms
+	}
+	maxRooms = min(maxRooms, MaxRoomsLimit)
+	return weight, maxOps, maxRooms
+}
+
+// expand relaxes the neighbours of node n at world tile (X, Y), reached at cost g, pushing
+// each improved one onto the open list. gs is passed rather than stored in s so that a small
+// goal list need not escape to the heap.
+func (s *roomSearch) expand(gs roomGoals, n, X, Y, g int) {
+	for d := Top; d <= TopLeft; d++ {
+		nX, nY := X+DirDX[d], Y+DirDY[d]
+		if !borderStepAllowed(X, Y, nX, nY) {
+			continue
+		}
+		ri := s.room(nX, nY)
+		if ri < 0 {
+			continue
+		}
+		r := s.rooms[ri]
+		local := mod50(nY)*RoomSize + mod50(nX)
+		c := r.cost[local]
+		if c == 255 || r.closed[local] {
+			continue
+		}
+		ng := g + int(c)
+		if ng < r.g[local] {
+			r.g[local] = ng
+			r.parent[local] = n
+			s.open.push(astarNode{idx: ri*RoomSize*RoomSize + local, g: ng, f: ng + gs.weightedHeuristic(nX, nY), tie: gs.tie(nX, nY)})
+		}
+	}
+}
+
+// path follows parent links back from node end to node start and returns the steps in
+// travel order, excluding start.
+func (s *roomSearch) path(start, end int) []RoomPathStep {
+	var path []RoomPathStep
+	for n := end; n != start && n >= 0; {
+		r := s.rooms[n/(RoomSize*RoomSize)]
+		local := n % (RoomSize * RoomSize)
+		path = append(path, RoomPathStep{Room: r.name, X: local % RoomSize, Y: local / RoomSize})
+		n = r.parent[local]
+	}
+	slices.Reverse(path)
+	return path
 }
 
 // SearchPathRooms searches from (sx, sy) in startRoom to the nearest goal, crossing rooms.
@@ -157,57 +283,11 @@ func SearchPathRooms(startRoom string, sx, sy int, goals []RoomGoal, opts RoomsP
 	if !ok || !InBounds(sx, sy) || len(goals) == 0 {
 		return RoomsPathResult{Incomplete: true}, nil
 	}
-	type worldGoal struct{ X, Y, Range int }
-	wgoals := make([]worldGoal, 0, len(goals))
-	for _, g := range goals {
-		gwx, gwy, ok := ParseRoomCoords(g.Room)
-		if !ok {
-			continue
-		}
-		wgoals = append(wgoals, worldGoal{gwx*RoomSize + g.X, gwy*RoomSize + g.Y, max(g.Range, 0)})
-	}
-	heuristic := func(X, Y int) int {
-		if opts.Flee {
-			ret := 0
-			for _, g := range wgoals {
-				if d := ChebyshevDist(X, Y, g.X, g.Y); d < g.Range {
-					ret = max(ret, g.Range-d)
-				}
-			}
-			return ret
-		}
-		ret := math.MaxInt
-		for _, g := range wgoals {
-			ret = min(ret, max(ChebyshevDist(X, Y, g.X, g.Y)-g.Range, 0))
-		}
-		return ret
-	}
-	tie := func(X, Y int) int {
-		best := math.MaxInt
-		for _, g := range wgoals {
-			best = min(best, abs(X-g.X)+abs(Y-g.Y))
-		}
-		if opts.Flee {
-			return -best
-		}
-		return best
-	}
-	weight := opts.HeuristicWeight
-	if weight <= 0 {
-		weight = DefaultHeuristicWeight
-	}
-	maxOps := opts.MaxOps
-	if maxOps <= 0 {
-		maxOps = 2000
-	}
-	maxRooms := opts.MaxRooms
-	if maxRooms <= 0 {
-		maxRooms = DefaultMaxRooms
-	}
-	maxRooms = min(maxRooms, MaxRoomsLimit)
+	weight, maxOps, maxRooms := roomsSearchLimits(opts)
+	gs := roomGoals{goals: appendWorldGoals(make([]worldGoal, 0, len(goals)), goals), flee: opts.Flee, weight: weight}
 
 	oX, oY := swx*RoomSize+sx, swy*RoomSize+sy
-	if heuristic(oX, oY) == 0 {
+	if gs.heuristic(oX, oY) == 0 {
 		return RoomsPathResult{}, nil
 	}
 	s := &roomSearch{index: make(map[[2]int]int), maxRooms: maxRooms, costs: costs}
@@ -220,39 +300,13 @@ func SearchPathRooms(startRoom string, sx, sy int, goals []RoomGoal, opts RoomsP
 	}
 	start := node(startRoomIdx, sx, sy)
 	s.rooms[startRoomIdx].g[start%(RoomSize*RoomSize)] = 0
-
-	var open astarHeap
-	expand := func(n, X, Y, g int) {
-		for d := Top; d <= TopLeft; d++ {
-			nX, nY := X+DirDX[d], Y+DirDY[d]
-			if !borderStepAllowed(X, Y, nX, nY) {
-				continue
-			}
-			ri := s.room(nX, nY)
-			if ri < 0 {
-				continue
-			}
-			r := s.rooms[ri]
-			local := mod50(nY)*RoomSize + mod50(nX)
-			c := r.cost[local]
-			if c == 255 || r.closed[local] {
-				continue
-			}
-			ng := g + int(c)
-			if ng < r.g[local] {
-				r.g[local] = ng
-				r.parent[local] = n
-				open.push(astarNode{idx: ri*RoomSize*RoomSize + local, g: ng, f: ng + int(float64(heuristic(nX, nY))*weight), tie: tie(nX, nY)})
-			}
-		}
-	}
 	s.rooms[startRoomIdx].closed[start%(RoomSize*RoomSize)] = true
-	expand(start, oX, oY, 0)
+	s.expand(gs, start, oX, oY, 0)
 
-	best, bestH, bestG := start, heuristic(oX, oY), 0
+	best, bestH, bestG := start, gs.heuristic(oX, oY), 0
 	ops := maxOps
-	for len(open) > 0 && ops > 0 && s.err == nil {
-		cur := open.pop()
+	for len(s.open) > 0 && ops > 0 && s.err == nil {
+		cur := s.open.pop()
 		r := s.rooms[cur.idx/(RoomSize*RoomSize)]
 		local := cur.idx % (RoomSize * RoomSize)
 		if r.closed[local] {
@@ -260,7 +314,7 @@ func SearchPathRooms(startRoom string, sx, sy int, goals []RoomGoal, opts RoomsP
 		}
 		r.closed[local] = true
 		X, Y := s.world(cur.idx)
-		h := heuristic(X, Y)
+		h := gs.heuristic(X, Y)
 		if h == 0 {
 			best, bestH, bestG = cur.idx, 0, cur.g
 			break
@@ -268,22 +322,14 @@ func SearchPathRooms(startRoom string, sx, sy int, goals []RoomGoal, opts RoomsP
 		if h < bestH {
 			best, bestH, bestG = cur.idx, h, cur.g
 		}
-		expand(cur.idx, X, Y, cur.g)
+		s.expand(gs, cur.idx, X, Y, cur.g)
 		ops--
 	}
 	if s.err != nil {
 		return RoomsPathResult{}, s.err
 	}
 
-	var path []RoomPathStep
-	for n := best; n != start && n >= 0; {
-		r := s.rooms[n/(RoomSize*RoomSize)]
-		local := n % (RoomSize * RoomSize)
-		path = append(path, RoomPathStep{Room: r.name, X: local % RoomSize, Y: local / RoomSize})
-		n = r.parent[local]
-	}
-	slices.Reverse(path)
-	return RoomsPathResult{Path: path, Ops: maxOps - ops, Cost: bestG, Incomplete: bestH != 0}, nil
+	return RoomsPathResult{Path: s.path(start, best), Ops: maxOps - ops, Cost: bestG, Incomplete: bestH != 0}, nil
 }
 
 // LeadingRoomSteps returns the steps of path that stay in room before it first leaves it, as

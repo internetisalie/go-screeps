@@ -42,7 +42,7 @@ func TestExitArrivalTileNotChecked(t *testing.T) {
 
 func TestSearchPathRoomsCrossesBorderStraight(t *testing.T) {
 	w, _, _, _ := twoRooms(t)
-	costs := func(name string) (*[RoomSize * RoomSize]uint8, error) {
+	var costs RoomCostsFunc = func(name string) (*[RoomSize * RoomSize]uint8, error) {
 		r := w.Rooms[name]
 		if r == nil {
 			return nil, nil
@@ -58,22 +58,7 @@ func TestSearchPathRoomsCrossesBorderStraight(t *testing.T) {
 	if last.Room != "W9N8" || last.X != 40 || last.Y != 40 {
 		t.Fatalf("path ends at %+v", last)
 	}
-	prev := RoomPathStep{Room: "W9N7", X: 10, Y: 5}
-	crossings := 0
-	for _, p := range res.Path {
-		if p.Room != prev.Room {
-			crossings++
-			if prev.Y != 0 || p.Y != RoomSize-1 || p.X != prev.X {
-				t.Fatalf("crossing %+v -> %+v is not straight across the border", prev, p)
-			}
-		} else if ChebyshevDist(p.X, p.Y, prev.X, prev.Y) != 1 {
-			t.Fatalf("step %+v -> %+v is not adjacent", prev, p)
-		} else if (prev.Y == 0 || prev.Y == RoomSize-1) && p.Y == prev.Y {
-			t.Fatalf("step %+v -> %+v runs along an exit", prev, p)
-		}
-		prev = p
-	}
-	if crossings != 1 {
+	if crossings := northwardCrossings(t, RoomPathStep{Room: "W9N7", X: 10, Y: 5}, res.Path); crossings != 1 {
 		t.Fatalf("%d crossings, want 1", crossings)
 	}
 	if steps := LeadingRoomSteps(res.Path, "W9N7", 10, 5); len(steps) == 0 || steps[len(steps)-1].Y != 0 {
@@ -92,6 +77,28 @@ func TestSearchPathRoomsCrossesBorderStraight(t *testing.T) {
 	if res, _ := SearchPathRooms("W9N7", 10, 5, []RoomGoal{{Room: "W9N8", X: 40, Y: 40}}, RoomsPathOpts{MaxOps: 20000}, blocked); !res.Incomplete {
 		t.Fatal("search entered a blocked room")
 	}
+}
+
+// northwardCrossings checks that path, walked from prev, moves one adjacent tile at a time,
+// never runs along a north or south exit, and crosses rooms only straight north over the
+// border; it returns the number of room crossings.
+func northwardCrossings(t *testing.T, prev RoomPathStep, path []RoomPathStep) int {
+	t.Helper()
+	crossings := 0
+	for _, p := range path {
+		if p.Room != prev.Room {
+			crossings++
+			if prev.Y != 0 || p.Y != RoomSize-1 || p.X != prev.X {
+				t.Fatalf("crossing %+v -> %+v is not straight across the border", prev, p)
+			}
+		} else if ChebyshevDist(p.X, p.Y, prev.X, prev.Y) != 1 {
+			t.Fatalf("step %+v -> %+v is not adjacent", prev, p)
+		} else if (prev.Y == 0 || prev.Y == RoomSize-1) && p.Y == prev.Y {
+			t.Fatalf("step %+v -> %+v runs along an exit", prev, p)
+		}
+		prev = p
+	}
+	return crossings
 }
 
 // pf.cc: a path never runs along an exit edge, in one room as across rooms.

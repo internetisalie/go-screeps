@@ -152,14 +152,10 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 		return PathResult{}
 	}
 
-	const inf = 1 << 29
 	var gScore [RoomSize * RoomSize]int
 	var parent [RoomSize * RoomSize]int
 	var closed [RoomSize * RoomSize]bool
-	for i := range gScore {
-		gScore[i] = inf
-		parent[i] = -1
-	}
+	resetSearchScores(&gScore, &parent)
 
 	startIdx := startY*RoomSize + startX
 	gScore[startIdx] = 0
@@ -226,6 +222,16 @@ func SearchPath(room *Room, startX, startY int, goals []Goal, opts PathOpts) Pat
 		Ops:        ops,
 		Cost:       gScore[bestIdx],
 		Incomplete: true,
+	}
+}
+
+// resetSearchScores marks every tile of a room search unreached: infinite g score and no
+// parent.
+func resetSearchScores(gScore, parent *[RoomSize * RoomSize]int) {
+	const inf = 1 << 29
+	for i := range gScore {
+		gScore[i] = inf
+		parent[i] = -1
 	}
 }
 
@@ -446,16 +452,8 @@ func GoalTilesBlocked(room *Room, g Goal, opts PathOpts) bool {
 	if room == nil || opts.CostMatrix != nil || opts.Flee || g.Range < 0 || g.Range > goalBlockedMaxRange {
 		return false
 	}
-	var open [(2*goalBlockedMaxRange + 1) * (2*goalBlockedMaxRange + 1)]int
-	n := 0
-	for y := g.Y - g.Range; y <= g.Y+g.Range; y++ {
-		for x := g.X - g.Range; x <= g.X+g.Range; x++ {
-			if InBounds(x, y) && room.Terrain[y*RoomSize+x] != TerrainMaskWall {
-				open[n] = y*RoomSize + x
-				n++
-			}
-		}
-	}
+	var open goalTiles
+	n := nonWallGoalTiles(room, g, &open)
 	if n == 0 {
 		return true
 	}
@@ -466,17 +464,41 @@ func GoalTilesBlocked(room *Room, g Goal, opts PathOpts) bool {
 		if ChebyshevDist(e.X, e.Y, g.X, g.Y) > g.Range || !e.IsObstacle(opts.MoverUser) {
 			continue
 		}
-		idx := e.Y*RoomSize + e.X
-		for i := 0; i < n; i++ {
-			if open[i] == idx {
-				open[i] = open[n-1]
-				n--
-				break
-			}
-		}
+		n = removeGoalTile(&open, n, e.Y*RoomSize+e.X)
 		if n == 0 {
 			return true
 		}
 	}
 	return false
+}
+
+// goalTiles holds the tile indexes of a goal square of range at most goalBlockedMaxRange.
+type goalTiles [(2*goalBlockedMaxRange + 1) * (2*goalBlockedMaxRange + 1)]int
+
+// nonWallGoalTiles fills open with the in-bounds, non-wall tiles within g.Range of g and
+// returns how many there are.
+func nonWallGoalTiles(room *Room, g Goal, open *goalTiles) int {
+	n := 0
+	for y := g.Y - g.Range; y <= g.Y+g.Range; y++ {
+		for x := g.X - g.Range; x <= g.X+g.Range; x++ {
+			if InBounds(x, y) && room.Terrain[y*RoomSize+x] != TerrainMaskWall {
+				open[n] = y*RoomSize + x
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// removeGoalTile removes tile idx from the first n entries of open, if present, by swapping
+// in the last entry, and returns the new count.
+func removeGoalTile(open *goalTiles, n, idx int) int {
+	for i := 0; i < n; i++ {
+		if open[i] == idx {
+			open[i] = open[n-1]
+			n--
+			break
+		}
+	}
+	return n
 }

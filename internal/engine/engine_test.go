@@ -503,28 +503,9 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	ctrl.ProgressTotal = 0
 
 	// Test completing multiple structure construction sites via completeConstructionSite.
-	types := []string{StructureExtension, StructureTower, StructureLink, StructureStorage, StructureContainer, StructureRampart}
 	worker := addTestCreep(w, room, user, "SuperBuilder", 20, 20, []string{PartWork, PartWork, PartCarry, PartHeal, PartMove})
 	worker.StoreCapacity = 50000
-	for i, st := range types {
-		x, y := 19+i, 21
-		room.Terrain[y*RoomSize+x] = TerrainMaskPlain
-		siteID, code := w.CreateConstructionSite(user, room.Name, x, y, st)
-		if code != OK {
-			t.Fatalf("CreateConstructionSite %s failed: %d", st, code)
-		}
-		site := room.Entities[siteID]
-		site.Progress = site.ProgressTotal - 1
-		worker.X, worker.Y = x, y-1
-		worker.AddStore(ResourceEnergy, 10)
-		if c := w.QueueCreepAction(user, BuildRequest{ActorID: worker.ID, TargetID: siteID}); c != OK {
-			t.Fatalf("build %s failed: %d", st, c)
-		}
-		w.Step()
-		if _, exists := room.Entities[siteID]; exists {
-			t.Fatalf("expected site %s to complete", st)
-		}
-	}
+	checkBuildCompletesSites(t, w, room, user, worker)
 
 	// Test dismantle on a wall & rangedHeal on an injured creep.
 	wall := &Entity{ID: "w_dismantle", Type: StructureWall, Room: room.Name, X: worker.X + 1, Y: worker.Y, Hits: 200, HitsMax: 300000000}
@@ -579,6 +560,32 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 	ctrl.DowngradeTime = w.GameTime + 1
 
 	checkDecayAndPathLimits(t, w, container, room, rampart, tomb, ctrl, minEnt)
+}
+
+// checkBuildCompletesSites has worker finish one nearly built construction site of each of
+// several structure types in turn, and checks each site is gone once completed.
+func checkBuildCompletesSites(t *testing.T, w *World, room *Room, user string, worker *Entity) {
+	t.Helper()
+	types := []string{StructureExtension, StructureTower, StructureLink, StructureStorage, StructureContainer, StructureRampart}
+	for i, st := range types {
+		x, y := 19+i, 21
+		room.Terrain[y*RoomSize+x] = TerrainMaskPlain
+		siteID, code := w.CreateConstructionSite(user, room.Name, x, y, st)
+		if code != OK {
+			t.Fatalf("CreateConstructionSite %s failed: %d", st, code)
+		}
+		site := room.Entities[siteID]
+		site.Progress = site.ProgressTotal - 1
+		worker.X, worker.Y = x, y-1
+		worker.AddStore(ResourceEnergy, 10)
+		if c := w.QueueCreepAction(user, BuildRequest{ActorID: worker.ID, TargetID: siteID}); c != OK {
+			t.Fatalf("build %s failed: %d", st, c)
+		}
+		w.Step()
+		if _, exists := room.Entities[siteID]; exists {
+			t.Fatalf("expected site %s to complete", st)
+		}
+	}
 }
 
 func checkDecayAndPathLimits(t *testing.T, w *World, container *Entity, room *Room, rampart *Entity, tomb *Entity, ctrl *Entity, minEnt *Entity) {

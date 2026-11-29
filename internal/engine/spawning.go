@@ -63,6 +63,52 @@ func completeSpawns(w *World, roomNames []string) {
 	}
 }
 
+// nearestEnergySources returns the spawn owner's spawns then extensions in room, each group
+// ordered by Chebyshev distance from spawn (ties by ID): the default charge order.
+func nearestEnergySources(spawn *Entity, room *Room) []*Entity {
+	var spawns, exts []*Entity
+	for _, e := range room.Entities {
+		if e.User != spawn.User {
+			continue
+		}
+		switch e.Type {
+		case StructureSpawn:
+			spawns = append(spawns, e)
+		case StructureExtension:
+			exts = append(exts, e)
+		}
+	}
+	byDistance := func(list []*Entity) {
+		sort.Slice(list, func(i, j int) bool {
+			di := ChebyshevDist(list[i].X, list[i].Y, spawn.X, spawn.Y)
+			dj := ChebyshevDist(list[j].X, list[j].Y, spawn.X, spawn.Y)
+			if di != dj {
+				return di < dj
+			}
+			return list[i].ID < list[j].ID
+		})
+	}
+	byDistance(spawns)
+	byDistance(exts)
+	return append(spawns, exts...)
+}
+
+// listedEnergySources returns the distinct entries of energyStructures that are spawns or
+// extensions in room owned by the spawn's owner, in the listed order.
+func listedEnergySources(spawn *Entity, room *Room, energyStructures []string) []*Entity {
+	var sources []*Entity
+	seen := make(map[string]bool, len(energyStructures))
+	for _, id := range energyStructures {
+		e := room.Entities[id]
+		if e == nil || seen[id] || e.User != spawn.User || (e.Type != StructureSpawn && e.Type != StructureExtension) {
+			continue
+		}
+		seen[id] = true
+		sources = append(sources, e)
+	}
+	return sources
+}
+
 // chargeEnergy follows spawns/_charge-energy.js. With no energyStructures list it takes the
 // owner's spawns nearest the spawning spawn first (itself included), then the extensions
 // nearest it. With a list it takes the owner's spawns and extensions in the listed order.
@@ -70,41 +116,9 @@ func completeSpawns(w *World, roomNames []string) {
 func chargeEnergy(spawn *Entity, room *Room, cost int, energyStructures []string) bool {
 	var sources []*Entity
 	if energyStructures == nil {
-		var spawns, exts []*Entity
-		for _, e := range room.Entities {
-			if e.User != spawn.User {
-				continue
-			}
-			switch e.Type {
-			case StructureSpawn:
-				spawns = append(spawns, e)
-			case StructureExtension:
-				exts = append(exts, e)
-			}
-		}
-		byDistance := func(list []*Entity) {
-			sort.Slice(list, func(i, j int) bool {
-				di := ChebyshevDist(list[i].X, list[i].Y, spawn.X, spawn.Y)
-				dj := ChebyshevDist(list[j].X, list[j].Y, spawn.X, spawn.Y)
-				if di != dj {
-					return di < dj
-				}
-				return list[i].ID < list[j].ID
-			})
-		}
-		byDistance(spawns)
-		byDistance(exts)
-		sources = append(spawns, exts...)
+		sources = nearestEnergySources(spawn, room)
 	} else {
-		seen := make(map[string]bool, len(energyStructures))
-		for _, id := range energyStructures {
-			e := room.Entities[id]
-			if e == nil || seen[id] || e.User != spawn.User || (e.Type != StructureSpawn && e.Type != StructureExtension) {
-				continue
-			}
-			seen[id] = true
-			sources = append(sources, e)
-		}
+		sources = listedEnergySources(spawn, room, energyStructures)
 	}
 	total := 0
 	for _, e := range sources {
@@ -269,5 +283,5 @@ func bornTileBlocked(room *Room, x, y int, roadOverWall bool) bool {
 			road = true
 		}
 	}
-	return room.TerrainAt(x, y) == TerrainMaskWall && !(roadOverWall && road)
+	return room.TerrainAt(x, y) == TerrainMaskWall && (!roadOverWall || !road)
 }

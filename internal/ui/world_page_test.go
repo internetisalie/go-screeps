@@ -46,19 +46,7 @@ func TestWorldPane(t *testing.T) {
 		t.Fatalf("page:\n%s", tt.Dump())
 	}
 
-	tt.Key(input.KeyH, 0)
-	if !m.zenMode || shows(tt, "Reset Cam") {
-		t.Errorf("H: zen %v", m.zenMode)
-	}
-	tt.Key(input.KeyH, 0)
-	if m.zenMode || !shows(tt, "Reset Cam") {
-		t.Errorf("H again: zen %v", m.zenMode)
-	}
-	tt.Tap("Zen mode")
-	if !m.zenMode {
-		t.Errorf("Zen mode button: zen %v", m.zenMode)
-	}
-	tt.Key(input.KeyH, 0)
+	checkWorldZenKeys(t, tt, &m)
 
 	paused := runner.Paused()
 	tt.Key(input.KeySpace, 0)
@@ -121,4 +109,24 @@ func TestWorldPane(t *testing.T) {
 	if shows(again, "Reset Cam") {
 		t.Errorf("zen mode lost on a rebuild")
 	}
+}
+
+// checkWorldZenKeys checks that H and the Zen mode button toggle zen mode,
+// which hides the toolbar, and leaves zen mode off.
+func checkWorldZenKeys(t *testing.T, tt *gowakutest.Tester, m *worldModel) {
+	t.Helper()
+	shows := func(label string) bool { _, ok := tt.Find(label); return ok }
+	tt.Key(input.KeyH, 0)
+	if !m.zenMode || shows("Reset Cam") {
+		t.Errorf("H: zen %v", m.zenMode)
+	}
+	tt.Key(input.KeyH, 0)
+	if m.zenMode || !shows("Reset Cam") {
+		t.Errorf("H again: zen %v", m.zenMode)
+	}
+	tt.Tap("Zen mode")
+	if !m.zenMode {
+		t.Errorf("Zen mode button: zen %v", m.zenMode)
+	}
+	tt.Key(input.KeyH, 0)
 }

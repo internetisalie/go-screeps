@@ -348,6 +348,19 @@ func buildBlocked(w *World, room *Room, site *Entity, user string) bool {
 	return false
 }
 
+// buildTileOccupied reports whether a construction site's tile cannot take build progress:
+// the structure it would become already stands there, or the tile is a wall.
+func buildTileOccupied(room *Room, target *Entity) bool {
+	// build.js: no progress on a tile that already has that structure, or on a wall tile
+	// (roads and extractors excepted).
+	for _, e := range room.Entities {
+		if e.X == target.X && e.Y == target.Y && e.Type == target.StructureType {
+			return true
+		}
+	}
+	return target.StructureType != StructureRoad && target.StructureType != StructureExtractor && room.TerrainAt(target.X, target.Y) == TerrainMaskWall
+}
+
 func (r BuildRequest) apply(a creepContext) {
 	w, room, actor := a.w, a.room, a.actor
 	target := room.Entities[r.TargetID]
@@ -360,14 +373,7 @@ func (r BuildRequest) apply(a creepContext) {
 	if buildBlocked(w, room, target, actor.User) {
 		return
 	}
-	// build.js: no progress on a tile that already has that structure, or on a wall tile
-	// (roads and extractors excepted).
-	for _, e := range room.Entities {
-		if e.X == target.X && e.Y == target.Y && e.Type == target.StructureType {
-			return
-		}
-	}
-	if target.StructureType != StructureRoad && target.StructureType != StructureExtractor && room.TerrainAt(target.X, target.Y) == TerrainMaskWall {
+	if buildTileOccupied(room, target) {
 		return
 	}
 	work := actor.CountActiveParts(PartWork)

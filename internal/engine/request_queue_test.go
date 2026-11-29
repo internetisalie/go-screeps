@@ -20,8 +20,10 @@ func queueTestWorld(t *testing.T, users int) (*World, []string, [][]string) {
 		ids[u] = w.EnsureUser(fmt.Sprintf("user%d", u))
 		for c := range 20 {
 			id := fmt.Sprintf("u%dc%d", u, c)
-			room.Entities[id] = &Entity{ID: id, Type: TypeCreep, Room: "W1N1", X: 5 + c, Y: 5 + 2*u, User: ids[u],
-				Body: []BodyPart{{Type: PartMove, Hits: 100}, {Type: PartCarry, Hits: 100}}, Store: map[string]int{}}
+			room.Entities[id] = &Entity{
+				ID: id, Type: TypeCreep, Room: "W1N1", X: 5 + c, Y: 5 + 2*u, User: ids[u],
+				Body: []BodyPart{{Type: PartMove, Hits: 100}, {Type: PartCarry, Hits: 100}}, Store: map[string]int{},
+			}
 			creeps[u] = append(creeps[u], id)
 		}
 	}

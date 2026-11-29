@@ -16,38 +16,14 @@ import (
 // TestLoadEveryGraphic loads every embedded .svg file through the loader and
 // checks that each one became a non-empty path in its set.
 func TestLoadEveryGraphic(t *testing.T) {
-	sets := map[string]map[string]bool{}
-	for dir, names := range map[string][]string{"events": EventKinds(), "entities": EntityKeys(), "glyphs": GlyphNames()} {
-		sets[dir] = map[string]bool{}
-		for _, n := range names {
-			sets[dir][n] = true
-		}
-	}
+	sets := iconSets()
 	count := 0
 	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		count++
-		dir, base := path.Split(name)
-		dir = strings.TrimSuffix(dir, "/")
-		key := strings.TrimSuffix(base, ".svg")
-		raw, err := fs.ReadFile(files, name)
-		if err != nil {
-			return err
-		}
-		p, err := parseIcon(raw)
-		if err != nil {
-			t.Errorf("%s: %v", name, err)
-			return nil
-		}
-		if p.Empty() || p.Bounds().W <= 0 || p.Bounds().H <= 0 {
-			t.Errorf("%s: empty drawing", name)
-		}
-		if !sets[dir][key] {
-			t.Errorf("%s: not in the %s set", name, dir)
-		}
-		return nil
+		return checkEmbeddedGraphic(t, sets, name)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -56,6 +32,51 @@ func TestLoadEveryGraphic(t *testing.T) {
 	if count != total || count == 0 {
 		t.Fatalf("embedded %d files, loaded %d graphics", count, total)
 	}
+	checkLookups(t)
+}
+
+// iconSets is the keys of each loaded set, by directory.
+func iconSets() map[string]map[string]bool {
+	sets := map[string]map[string]bool{}
+	for dir, names := range map[string][]string{"events": EventKinds(), "entities": EntityKeys(), "glyphs": GlyphNames()} {
+		sets[dir] = map[string]bool{}
+		for _, n := range names {
+			sets[dir][n] = true
+		}
+	}
+	return sets
+}
+
+// checkEmbeddedGraphic parses one embedded file and checks that it draws
+// something and is in the set of its directory. Only a read error is returned;
+// a bad file is reported on t.
+func checkEmbeddedGraphic(t *testing.T, sets map[string]map[string]bool, name string) error {
+	t.Helper()
+	dir, base := path.Split(name)
+	dir = strings.TrimSuffix(dir, "/")
+	key := strings.TrimSuffix(base, ".svg")
+	raw, err := fs.ReadFile(files, name)
+	if err != nil {
+		return err
+	}
+	p, err := parseIcon(raw)
+	if err != nil {
+		t.Errorf("%s: %v", name, err)
+		return nil
+	}
+	if p.Empty() || p.Bounds().W <= 0 || p.Bounds().H <= 0 {
+		t.Errorf("%s: empty drawing", name)
+	}
+	if !sets[dir][key] {
+		t.Errorf("%s: not in the %s set", name, dir)
+	}
+	return nil
+}
+
+// checkLookups checks that every listed key looks up, and that Glyph returns
+// the same path on each call.
+func checkLookups(t *testing.T) {
+	t.Helper()
 	for _, k := range EventKinds() {
 		if p, ok := Event(k); !ok || p == nil {
 			t.Errorf("Event(%q) missing", k)
@@ -67,7 +88,7 @@ func TestLoadEveryGraphic(t *testing.T) {
 		}
 	}
 	for _, k := range GlyphNames() {
-		if Glyph(k) != Glyph(k) {
+		if a, b := Glyph(k), Glyph(k); a != b {
 			t.Errorf("Glyph(%q) returns a new path per call; widgets key their atlas on it", k)
 		}
 	}

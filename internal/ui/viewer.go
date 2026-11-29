@@ -220,8 +220,10 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	var body core.Widget
 	switch {
 	case s.page == coloniesPage && s.session.localRunner != nil:
-		body = coloniesPane{model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room,
-			open: s.openWorldRoom, openTile: s.openWorldTile, saved: s.syncViewerState}
+		body = coloniesPane{
+			model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room,
+			open: s.openWorldRoom, openTile: s.openWorldTile, saved: s.syncViewerState,
+		}
 	case s.page.devPage() && s.session.localRunner != nil:
 		body = workbenchPane{model: &s.workbench, runner: s.session.localRunner, page: s.page, speed: s.speedIdx}
 	default:
