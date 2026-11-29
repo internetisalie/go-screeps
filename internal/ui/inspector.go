@@ -132,7 +132,7 @@ func formatActionLog(obj screeps.RoomObject) string {
 	if !ok || len(al) == 0 {
 		return ""
 	}
-	for _, key := range []string{"attack", "rangedAttack", "rangedMassAttack", "dismantle", "heal", "rangedHeal", "harvest", "build", "repair", "upgradeController", "claimController", "reserveController", "attackController", "transfer", "withdraw", "receive"} {
+	for _, key := range []string{"attack", "rangedAttack", "rangedMassAttack", "dismantle", "heal", "rangedHeal", "harvest", "build", "repair", "upgradeController", "claimController", "reserveController", "attackController", "transfer", "withdraw", "pickup", "receive"} {
 		raw, exists := al[key]
 		if !exists || raw == nil {
 			continue
@@ -141,7 +141,7 @@ func formatActionLog(obj screeps.RoomObject) string {
 			tx, okX := intField(m, "x")
 			ty, okY := intField(m, "y")
 			if okX && okY {
-				if key == "receive" || key == "withdraw" {
+				if key == "receive" || key == "withdraw" || key == "pickup" {
 					return fmt.Sprintf("Action: %s ← (%d, %d)", key, tx, ty)
 				}
 				return fmt.Sprintf("Action: %s → (%d, %d)", key, tx, ty)

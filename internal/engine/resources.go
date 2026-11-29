@@ -122,6 +122,16 @@ func dropResource(w *World, room *Room, x, y int, resType string, amount int) {
 	if amount <= 0 {
 		return
 	}
+	// A container on the tile takes what fits; only the rest lands on the ground.
+	for _, e := range room.Entities {
+		if e.Type == StructureContainer && e.X == x && e.Y == y && e.Hits > 0 {
+			amount -= e.AddStore(resType, amount)
+			break
+		}
+	}
+	if amount <= 0 {
+		return
+	}
 	// Merge with existing dropped resource of the same type on this tile.
 	for _, e := range room.Entities {
 		if e.Type == TypeResource && e.X == x && e.Y == y && e.ResourceType == resType {

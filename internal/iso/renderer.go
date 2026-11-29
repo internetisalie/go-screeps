@@ -1900,7 +1900,7 @@ func objectActionAngle(obj screeps.RoomObject, fx, fy float32) (float64, bool) {
 	if !ok || len(al) == 0 {
 		return 0, false
 	}
-	for _, key := range []string{"attack", "rangedAttack", "dismantle", "harvest", "upgradeController", "claimController", "reserveController", "attackController", "build", "repair", "heal", "rangedHeal", "transfer", "withdraw"} {
+	for _, key := range []string{"attack", "rangedAttack", "dismantle", "harvest", "upgradeController", "claimController", "reserveController", "attackController", "build", "repair", "heal", "rangedHeal", "transfer", "withdraw", "pickup"} {
 		raw, exists := al[key]
 		if !exists || raw == nil {
 			continue
@@ -2236,6 +2236,7 @@ func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, h
 		{"harvest", geom.Hex(0xffd54f)},
 		{"transfer", geom.Hex(0xffe082)},
 		{"withdraw", geom.Hex(0xffe082)},
+		{"pickup", geom.Hex(0xffe082)},
 		{"upgradeController", geom.Hex(0x4dd0e1)},
 		{"build", geom.Hex(0x81d4fa)},
 		{"repair", geom.Hex(0x81d4fa)},

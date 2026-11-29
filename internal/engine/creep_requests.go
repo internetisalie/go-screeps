@@ -92,6 +92,9 @@ func (r PickupRequest) apply(a creepContext) {
 	if target.Amount <= 0 {
 		delete(room.Entities, target.ID)
 	}
+	if taken > 0 {
+		actor.SetAction("pickup", target.X, target.Y)
+	}
 }
 
 type DropRequest struct {
