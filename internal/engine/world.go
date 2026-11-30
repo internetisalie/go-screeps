@@ -82,6 +82,11 @@ type Entity struct {
 	NextDecayTime int64
 	Cooldown      int
 
+	// Off marks a spawn or extension beyond its controller's allowance
+	// (_calc_spawns.js), recomputed at the start of each tick: it holds energy
+	// but neither counts toward the room's energy nor is drawn from.
+	Off bool
+
 	// Per-tick action log for renderer beams
 	ActionLog map[string]ActionTarget
 

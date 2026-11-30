@@ -33,7 +33,7 @@ func (w *World) listedEnergyAvailableLocked(ids []string) int {
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		e := w.getEntityLocked(id)
-		if e != nil && !seen[id] && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+		if e != nil && !seen[id] && !e.Off && (e.Type == StructureSpawn || e.Type == StructureExtension) {
 			seen[id] = true
 			energy += e.UsedCapacity(ResourceEnergy)
 		}
@@ -48,6 +48,9 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 	}
 	if actor.SpawningInfo != nil {
 		return ErrBusy
+	}
+	if actor.Off {
+		return ErrRCLNotEnough
 	}
 	if strings.TrimSpace(creepName) == "" {
 		return ErrInvalidArgs
@@ -134,6 +137,9 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 	}
 	if room.TerrainAt(x, y) == TerrainMaskWall {
 		return nil, 0, ErrInvalidTarget
+	}
+	if structureType == StructureRoad { // create-construction-site.js: ×5 on swamp
+		cost *= roadTerrainRatio(room, x, y)
 	}
 
 	// Check RCL structure limit.

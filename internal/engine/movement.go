@@ -230,6 +230,13 @@ func commitRoomMoves(creepIDs []string, desired map[string]int, room *Room) {
 		c.X = nx
 		c.Y = ny
 
+		// movement.js: each step wears the road it lands on, exit tiles included, by
+		// ROAD_WEAROUT per body part. A worn timer stays positive: 0 would read as unset,
+		// and any value up to the current tick decays on the next road tick either way.
+		if road := room.RoadAt(nx, ny); road != nil && road.NextDecayTime > 0 {
+			road.NextDecayTime = max(road.NextDecayTime-int64(RoadWearout*len(c.Body)), 1)
+		}
+
 		// movement.js: a step from inside the room onto an exit tile costs no fatigue.
 		if isAtEdge(nx, ny) && !fromEdge {
 			c.Fatigue = 0

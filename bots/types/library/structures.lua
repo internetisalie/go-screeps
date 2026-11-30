@@ -6,6 +6,12 @@
 ---@field hits? integer
 ---@field hitsMax? integer
 ---@field ticksToDecay? integer
+local Structure = {}
+
+---False for an owned structure beyond its controller's allowance (after a downgrade, the
+---ones farthest from the controller), or in a room its owner does not control.
+---@return boolean
+function Structure:isActive() end
 
 ---@class SpawningInfo
 ---@field name string

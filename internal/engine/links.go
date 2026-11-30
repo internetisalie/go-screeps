@@ -25,16 +25,8 @@ func processLinks(w *World, roomNames []string, intents []LinkTransferRequest) {
 
 func transferLinkEnergy(intents []LinkTransferRequest, w *World) {
 	for _, in := range intents {
-		link := w.getEntityLocked(in.ActorID)
-		if link == nil || link.Type != StructureLink || link.Cooldown > 0 || link.Hits <= 0 {
-			continue
-		}
-		room := w.Rooms[link.Room]
-		if room == nil {
-			continue
-		}
-		target := room.Entities[in.TargetID]
-		if target == nil || target.Type != StructureLink || target.User != link.User || target.ID == link.ID {
+		link, target := linkTransferPair(in, w)
+		if link == nil {
 			continue
 		}
 		amt := in.Amount
@@ -55,4 +47,22 @@ func transferLinkEnergy(intents []LinkTransferRequest, w *World) {
 		}
 		link.Cooldown = ChebyshevDist(link.X, link.Y, target.X, target.Y) * LinkCooldown
 	}
+}
+
+// linkTransferPair returns the sending and receiving links of a transfer, or
+// nils when the transfer cannot happen this tick.
+func linkTransferPair(in LinkTransferRequest, w *World) (link, target *Entity) {
+	link = w.getEntityLocked(in.ActorID)
+	if link == nil || link.Type != StructureLink || link.Cooldown > 0 || link.Hits <= 0 {
+		return nil, nil
+	}
+	room := w.Rooms[link.Room]
+	if room == nil || !structureActive(room, link) {
+		return nil, nil
+	}
+	target = room.Entities[in.TargetID]
+	if target == nil || target.Type != StructureLink || target.User != link.User || target.ID == link.ID {
+		return nil, nil
+	}
+	return link, target
 }

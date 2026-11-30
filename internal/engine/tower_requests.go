@@ -18,6 +18,9 @@ func (r TowerAttackRequest) validate(v actorContext) int {
 	if target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
 		return ErrInvalidTarget
 	}
+	if !structureActive(v.room, v.actor) {
+		return ErrRCLNotEnough
+	}
 	return OK
 }
 
@@ -50,6 +53,9 @@ func (r TowerHealRequest) validate(v actorContext) int {
 	if target.Type != TypeCreep || target.Spawning {
 		return ErrInvalidTarget
 	}
+	if !structureActive(v.room, v.actor) {
+		return ErrRCLNotEnough
+	}
 	return OK
 }
 
@@ -80,6 +86,9 @@ func (r TowerRepairRequest) validate(v actorContext) int {
 	}
 	if !target.IsStructure() || target.HitsMax <= 0 {
 		return ErrInvalidTarget
+	}
+	if !structureActive(v.room, v.actor) {
+		return ErrRCLNotEnough
 	}
 	return OK
 }

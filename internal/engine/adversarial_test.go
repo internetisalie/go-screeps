@@ -74,6 +74,7 @@ func TestMultiSpawnEnergyDeductionAndInvalidDirections(t *testing.T) {
 	w := NewWorld()
 	room := w.GenerateRoom("W2N2", 7)
 	alice := w.EnsureUser("Alice")
+	claimTestController(room, alice, 7) // two spawns
 
 	for dy := -2; dy <= 2; dy++ {
 		for dx := -2; dx <= 2; dx++ {
@@ -115,9 +116,9 @@ func TestMultiSpawnEnergyDeductionAndInvalidDirections(t *testing.T) {
 		t.Fatalf("QueueIntent spawn failed: %d", code)
 	}
 	w.Step()
-	// Account for +1 passive spawn regen on sp2 (total energy after deduction is 100 < 300).
-	if sp1.UsedCapacity(ResourceEnergy) != 0 {
-		t.Fatalf("expected sp1 energy=0, got %d", sp1.UsedCapacity(ResourceEnergy))
+	// Both spawns regain 1 the same tick: the room is left under 300 (spawns/tick.js).
+	if sp1.UsedCapacity(ResourceEnergy) > 1 {
+		t.Fatalf("expected sp1 energy drained to ~0, got %d", sp1.UsedCapacity(ResourceEnergy))
 	}
 	if sp2.UsedCapacity(ResourceEnergy) > 101 {
 		t.Fatalf("expected sp2 energy deducted to ~100, got %d", sp2.UsedCapacity(ResourceEnergy))

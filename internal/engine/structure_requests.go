@@ -33,6 +33,9 @@ func (r LinkTransferRequest) validate(v actorContext) int {
 	if v.actor.Cooldown > 0 {
 		return ErrTired
 	}
+	if !structureActive(v.room, v.actor) {
+		return ErrRCLNotEnough
+	}
 	if v.actor.UsedCapacity(ResourceEnergy) <= 0 {
 		return ErrNotEnoughResources
 	}

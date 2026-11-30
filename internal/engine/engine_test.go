@@ -20,6 +20,21 @@ func setupTestRoom(t testing.TB) (*World, *Room, string, *Entity) {
 	return w, room, spawn.User, spawn
 }
 
+// claimTestController gives user the room's controller at level, adding one in
+// the corner when the room has none, so structures placed by hand stay within
+// its allowance (structureActive, Entity.Off).
+func claimTestController(room *Room, user string, level int) *Entity {
+	ctrl := room.FindController()
+	if ctrl == nil {
+		ctrl = &Entity{ID: "ctrl_test", Type: StructureController, Room: room.Name, X: 2, Y: 2}
+		room.Entities[ctrl.ID] = ctrl
+		room.passiveIDs = nil
+	}
+	ctrl.User, ctrl.Level = user, level
+	ctrl.DowngradeTime = 1 << 40
+	return ctrl
+}
+
 func addTestCreep(w *World, room *Room, user, name string, x, y int, bodyParts []string) *Entity {
 	body := make([]BodyPart, len(bodyParts))
 	carry := 0
@@ -227,6 +242,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	room := &Room{Name: "W2N2", Entities: make(map[string]*Entity)}
 	w.Rooms["W2N2"] = room
 	alice := w.EnsureUser("Alice")
+	claimTestController(room, alice, 8)
 	invader := "2"
 
 	// Place tower at (20,20) with 1000 energy.

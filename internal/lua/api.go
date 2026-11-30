@@ -461,18 +461,25 @@ func (vm *BotVM) initMetatables() {
 
 	vm.spawnMT = makeMT(map[string]methodSpec{
 		"spawnCreep":   {vm.spawnCreep, 4},
+		"isActive":     {vm.structureIsActive, 1},
 		"renewCreep":   {targetAction(vm, queueSpawnTarget[engine.RenewCreepRequest]), 2},
 		"recycleCreep": {targetAction(vm, queueSpawnTarget[engine.RecycleCreepRequest]), 2},
 	})
 
 	vm.towerMT = makeMT(map[string]methodSpec{
-		"attack": {targetAction(vm, queueTowerTarget[engine.TowerAttackRequest]), 2},
-		"heal":   {targetAction(vm, queueTowerTarget[engine.TowerHealRequest]), 2},
-		"repair": {targetAction(vm, queueTowerTarget[engine.TowerRepairRequest]), 2},
+		"attack":   {targetAction(vm, queueTowerTarget[engine.TowerAttackRequest]), 2},
+		"heal":     {targetAction(vm, queueTowerTarget[engine.TowerHealRequest]), 2},
+		"repair":   {targetAction(vm, queueTowerTarget[engine.TowerRepairRequest]), 2},
+		"isActive": {vm.structureIsActive, 1},
 	})
 
 	vm.linkMT = makeMT(map[string]methodSpec{
 		"transferEnergy": {vm.linkTransferEnergy, 3},
+		"isActive":       {vm.structureIsActive, 1},
+	})
+
+	vm.structMT = makeMT(map[string]methodSpec{
+		"isActive": {vm.structureIsActive, 1},
 	})
 
 	// CostMatrix userdata metatable
@@ -2020,6 +2027,17 @@ func parseSpawnOptions(optsVal rt.Value) (memTbl *rt.Table, dryRun bool, dirs []
 		}
 	}
 	return memTbl, dryRun, dirs, energyStructures
+}
+
+// structureIsActive is Structure.isActive (game/structures.js): false for an
+// owned structure beyond its controller's allowance, counted from the controller.
+func (vm *BotVM) structureIsActive(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.BoolValue(false)), nil
+	}
+	vm.charge(chargeFindCall)
+	return c.PushingNext1(t.Runtime, rt.BoolValue(vm.world.StructureActive(id))), nil
 }
 
 func (vm *BotVM) linkTransferEnergy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

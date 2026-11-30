@@ -100,6 +100,7 @@ func TestIntentPriorities(t *testing.T) {
 // towers/intents.js: heal beats repair beats attack, whatever the call order.
 func TestTowerIntentPrecedence(t *testing.T) {
 	w, room, user, spawn := setupTestRoom(t)
+	claimTestController(room, user, 3)
 	x, y := openRow(t, room, user, 4)
 	tower := &Entity{
 		ID: "tower_p", Type: StructureTower, Room: room.Name, X: x, Y: y, User: user, Hits: 3000, HitsMax: 3000,

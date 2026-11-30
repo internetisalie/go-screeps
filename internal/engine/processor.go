@@ -37,6 +37,12 @@ func (w *World) Step() {
 
 	pending := w.takePendingLocked()
 
+	// Spawns and extensions beyond the controller's allowance go off before any intent runs
+	// (processor.js calls _calc_spawns ahead of the intents), against the level at tick start.
+	for _, name := range roomNames {
+		updateOffFlags(w.Rooms[name])
+	}
+
 	// 0. Safe Mode activations (take effect before combat on this tick) and queued construction sites.
 	activateQueuedSafeModes(pending.safeModes, w)
 	for _, in := range pending.sites {
@@ -299,11 +305,12 @@ func tickController(e *Entity, w *World, room *Room) {
 	}
 }
 
-func tickRoad(e *Entity, w *World) {
+// tickRoad follows roads/tick.js: swamp roads lose 5x, tunnels 150x, in step with their hits.
+func tickRoad(e *Entity, w *World, room *Room) {
 	if e.NextDecayTime == 0 {
 		e.NextDecayTime = w.GameTime + RoadDecayTime
 	} else if w.GameTime >= e.NextDecayTime {
-		e.Hits -= RoadDecayAmount
+		e.Hits -= RoadDecayAmount * roadTerrainRatio(room, e.X, e.Y)
 		e.NextDecayTime = w.GameTime + RoadDecayTime
 	}
 }
@@ -377,7 +384,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 	case StructureController:
 		tickController(e, w, room)
 	case StructureRoad:
-		tickRoad(e, w)
+		tickRoad(e, w, room)
 	case StructureContainer:
 		tickContainer(e, w, room, roomOwned)
 	case StructureRampart:

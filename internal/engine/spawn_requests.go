@@ -137,7 +137,7 @@ func (r RenewCreepRequest) validate(v actorContext) int {
 		return ErrInvalidTarget
 	}
 	target, code := spawnTarget(v.room, v.actor, r.TargetID, v.userID)
-	if code != OK {
+	if code = offAfterOwner(v.actor, code); code != OK {
 		return code
 	}
 	if v.room.EnergyAvailable(v.userID) < renewCost(target) {
@@ -180,6 +180,15 @@ func (r RecycleCreepRequest) clone() SpawnAction            { return r }
 
 func (r RecycleCreepRequest) validate(v actorContext) int {
 	_, code := spawnTarget(v.room, v.actor, r.TargetID, v.userID)
+	return offAfterOwner(v.actor, code)
+}
+
+// offAfterOwner puts an off spawn's ERR_RCL_NOT_ENOUGH where renewCreep and
+// recycleCreep check it: after the target and owner checks, before range.
+func offAfterOwner(spawn *Entity, code int) int {
+	if spawn.Off && (code == OK || code == ErrNotInRange) {
+		return ErrRCLNotEnough
+	}
 	return code
 }
 

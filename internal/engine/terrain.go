@@ -47,6 +47,16 @@ func (r *Room) HasRoad(x, y int) bool {
 	return false
 }
 
+// RoadAt returns the road on (x, y), or nil.
+func (r *Room) RoadAt(x, y int) *Entity {
+	for _, e := range r.Entities {
+		if e.Type == StructureRoad && e.X == x && e.Y == y {
+			return e
+		}
+	}
+	return nil
+}
+
 // IsWalkable reports whether (x, y) is passable terrain with no blocking structures (and optionally no creeps).
 func (r *Room) IsWalkable(x, y int, ignoreCreeps bool) bool {
 	return r.IsWalkableFor(x, y, "", ignoreCreeps)

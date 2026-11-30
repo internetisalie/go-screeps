@@ -5,12 +5,19 @@ import "sort"
 const (
 	RoadDecayAmount       = 100
 	RoadDecayTime         = 1000
+	RoadWearout           = 1 // ROAD_WEAROUT: decay ticks a road loses per body part per step
 	ContainerDecay        = 5000
 	ContainerDecayTime    = 100
 	ContainerDecayTimeOwn = 500
 	RampartDecayAmount    = 300
 	RampartDecayTime      = 100
 	TombstoneDecayPerPart = 5
+)
+
+// A road's construction cost, hits and decay are multiplied on swamp and on a wall (a tunnel).
+const (
+	ConstructionCostRoadSwampRatio = 5
+	ConstructionCostRoadWallRatio  = 150
 )
 
 const (

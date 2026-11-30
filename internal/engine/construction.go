@@ -118,6 +118,11 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 	if st == StructureRampart {
 		e.HitsMax = rampartHitsMax(e, room.FindController())
 	}
+	if st == StructureRoad { // creeps/build.js: ROAD_HITS ×5 on swamp, ×150 on a wall
+		ratio := roadTerrainRatio(room, e.X, e.Y)
+		e.Hits *= ratio
+		e.HitsMax *= ratio
+	}
 	initializeBuiltStructure(w, room, e)
 
 	room.Entities[id] = e

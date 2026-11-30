@@ -23,22 +23,24 @@ type SpawningInfo struct {
 	Directions []int
 }
 
-// EnergyAvailable returns total energy across all spawns and extensions owned by user in this room.
+// EnergyAvailable returns total energy across the spawns and extensions owned by user in this
+// room that are not off (game.js).
 func (r *Room) EnergyAvailable(user string) int {
 	total := 0
 	for _, e := range r.Entities {
-		if e.User == user && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+		if e.User == user && !e.Off && (e.Type == StructureSpawn || e.Type == StructureExtension) {
 			total += e.UsedCapacity(ResourceEnergy)
 		}
 	}
 	return total
 }
 
-// EnergyCapacityAvailable returns total energy capacity across all spawns and extensions owned by user.
+// EnergyCapacityAvailable returns total energy capacity across the user's spawns and extensions
+// that are not off.
 func (r *Room) EnergyCapacityAvailable(user string) int {
 	total := 0
 	for _, e := range r.Entities {
-		if e.User == user && (e.Type == StructureSpawn || e.Type == StructureExtension) {
+		if e.User == user && !e.Off && (e.Type == StructureSpawn || e.Type == StructureExtension) {
 			total += e.Capacity(ResourceEnergy)
 		}
 	}
@@ -68,7 +70,7 @@ func completeSpawns(w *World, roomNames []string) {
 func nearestEnergySources(spawn *Entity, room *Room) []*Entity {
 	var spawns, exts []*Entity
 	for _, e := range room.Entities {
-		if e.User != spawn.User {
+		if e.User != spawn.User || e.Off {
 			continue
 		}
 		switch e.Type {
@@ -100,7 +102,7 @@ func listedEnergySources(spawn *Entity, room *Room, energyStructures []string) [
 	seen := make(map[string]bool, len(energyStructures))
 	for _, id := range energyStructures {
 		e := room.Entities[id]
-		if e == nil || seen[id] || e.User != spawn.User || (e.Type != StructureSpawn && e.Type != StructureExtension) {
+		if e == nil || seen[id] || e.User != spawn.User || e.Off || (e.Type != StructureSpawn && e.Type != StructureExtension) {
 			continue
 		}
 		seen[id] = true
@@ -142,7 +144,7 @@ func startSpawn(w *World, userID string, in SpawnCreepRequest) {
 		return
 	}
 	room := w.Rooms[spawn.Room]
-	if room == nil {
+	if room == nil || !structureActive(room, spawn) {
 		return
 	}
 	cost := BodyCost(in.Body)

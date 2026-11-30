@@ -6,6 +6,7 @@ import (
 
 func TestSpawningWithExtensions(t *testing.T) {
 	w, room, user, spawn := setupTestRoom(t)
+	claimTestController(room, user, 2)
 
 	// Add 2 extensions with 50 energy each (total available = 300 + 100 = 400).
 	ext1 := &Entity{

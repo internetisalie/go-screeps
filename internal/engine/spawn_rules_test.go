@@ -44,6 +44,7 @@ func spawnedCreep(room *Room) *Entity {
 // then extensions nearest first; with a list it draws in the listed order.
 func TestSpawnEnergyDrawOrder(t *testing.T) {
 	w, room, user, spawn := setupTestRoom(t)
+	claimTestController(room, user, 2)
 	spawn.Store[ResourceEnergy] = 0
 	far := addTestExtension(room, user, "ext_a", spawn.X+5, spawn.Y)
 	near := addTestExtension(room, user, "ext_b", spawn.X+2, spawn.Y)
@@ -55,6 +56,7 @@ func TestSpawnEnergyDrawOrder(t *testing.T) {
 	}
 
 	w2, room2, user2, spawn2 := setupTestRoom(t)
+	claimTestController(room2, user2, 2)
 	spawn2.Store[ResourceEnergy] = 300
 	far2 := addTestExtension(room2, user2, "ext_a", spawn2.X+5, spawn2.Y)
 	addTestExtension(room2, user2, "ext_b", spawn2.X+2, spawn2.Y)

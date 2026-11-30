@@ -115,6 +115,7 @@ type BotVM struct {
 	spawnMT   *rt.Table
 	towerMT   *rt.Table
 	linkMT    *rt.Table
+	structMT  *rt.Table // every other structure: isActive
 	costMatMT *rt.Table
 
 	// Thread-safe log ring buffer.

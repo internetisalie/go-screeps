@@ -174,20 +174,7 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 		if vm.ents == nil {
 			vm.ents = make(map[string]*entWrap, 128)
 		}
-		w = &entWrap{tbl: rt.NewTableWithCapacity(0, 16)}
-		tblSet(w.tbl, "id", rt.StringValue(id))
-		switch typ {
-		case engine.TypeCreep:
-			w.tbl.SetMetatable(vm.creepMT)
-		case engine.StructureSpawn:
-			w.tbl.SetMetatable(vm.spawnMT)
-		case engine.StructureTower:
-			w.tbl.SetMetatable(vm.towerMT)
-		case engine.StructureLink:
-			w.tbl.SetMetatable(vm.linkMT)
-		case engine.StructureController:
-			vm.bindActivateSafeMode(w.tbl, id)
-		}
+		w = vm.newEntWrap(id, typ)
 		vm.ents[id] = w
 	}
 	// Mark fresh before wrapping the room: a room wraps its controller.
@@ -203,6 +190,30 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 	}
 	vm.fillEntity(w, e, rTbl, vm.world.GameTime)
 	return w.tbl
+}
+
+// newEntWrap makes the wrapper table for a game object, with the metatable
+// that carries its type's methods.
+func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
+	w := &entWrap{tbl: rt.NewTableWithCapacity(0, 16)}
+	tblSet(w.tbl, "id", rt.StringValue(id))
+	switch typ {
+	case engine.TypeCreep:
+		w.tbl.SetMetatable(vm.creepMT)
+	case engine.StructureSpawn:
+		w.tbl.SetMetatable(vm.spawnMT)
+	case engine.StructureTower:
+		w.tbl.SetMetatable(vm.towerMT)
+	case engine.StructureLink:
+		w.tbl.SetMetatable(vm.linkMT)
+	case engine.StructureController:
+		w.tbl.SetMetatable(vm.structMT)
+		vm.bindActivateSafeMode(w.tbl, id)
+	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall, engine.StructureRampart,
+		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor:
+		w.tbl.SetMetatable(vm.structMT)
+	}
+	return w
 }
 
 func setOpt(t *rt.Table, key string, ok bool, v rt.Value) {
