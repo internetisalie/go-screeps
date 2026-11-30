@@ -220,6 +220,7 @@ func (r TransferRequest) apply(a creepContext) {
 			o.EnergyDelivered += int64(taken)
 		}
 		actor.SetAction("transfer", target.X, target.Y)
+		room.logTransfer(actor, target, res, taken)
 		if target.Type == TypeCreep {
 			target.SetAction("receive", actor.X, actor.Y)
 		}
@@ -292,6 +293,7 @@ func (r WithdrawRequest) apply(a creepContext) {
 	if taken > 0 {
 		actor.AddStore(res, taken)
 		actor.SetAction("withdraw", target.X, target.Y)
+		room.logTransfer(target, actor, res, taken)
 	}
 }
 
@@ -403,6 +405,10 @@ func (r BuildRequest) apply(a creepContext) {
 	if o := w.output[actor.User]; o != nil {
 		o.BuildProgress += int64(amt)
 	}
+	room.logEvent(EventBuild, actor.ID, map[string]any{
+		"targetId": target.ID, "amount": amt, "structureType": target.StructureType,
+		"x": target.X, "y": target.Y, "incomplete": target.Progress < target.ProgressTotal,
+	})
 	if target.Progress >= target.ProgressTotal {
 		completeConstructionSite(w, room, target)
 	}
@@ -462,6 +468,7 @@ func (r RepairRequest) apply(a creepContext) {
 			target.Hits = target.HitsMax
 		}
 		actor.SetAction("repair", target.X, target.Y)
+		room.logEvent(EventRepair, actor.ID, map[string]any{"targetId": target.ID, "amount": maxHits, "energySpent": energyNeeded})
 	}
 }
 
@@ -524,6 +531,7 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 		o.UpgradeProgress += int64(amt)
 	}
 	actor.SetAction("upgradeController", target.X, target.Y)
+	room.logEvent(EventUpgradeController, actor.ID, map[string]any{"amount": amt, "energySpent": amt})
 }
 
 type ClaimControllerRequest struct{ ActorID, TargetID string }
@@ -628,6 +636,7 @@ func (r ReserveControllerRequest) apply(a creepContext) {
 		target.ReservationEndTime = w.GameTime
 	}
 	target.ReservationEndTime += int64(parts * ControllerReserve)
+	room.logEvent(EventReserveController, actor.ID, map[string]any{"amount": parts * ControllerReserve})
 	maxEnd := w.GameTime + ControllerReserveMax
 	if target.ReservationEndTime > maxEnd {
 		target.ReservationEndTime = maxEnd
@@ -687,6 +696,7 @@ func (r AttackControllerRequest) apply(a creepContext) {
 		}
 	}
 	actor.SetAction("attackController", target.X, target.Y)
+	room.logEvent(EventAttackController, actor.ID, nil)
 }
 
 type AttackRequest struct{ ActorID, TargetID string }
@@ -725,10 +735,12 @@ func (r AttackRequest) apply(a creepContext) {
 	// stands on a rampart or is the room's owner under safe mode.
 	if effective.Type == TypeCreep && rampartAt(room, actor.X, actor.Y) == nil {
 		ctrl := room.FindController()
-		if ctrl == nil || ctrl.User != actor.User || ctrl.SafeMode <= w.GameTime {
-			deltas.addDamage(actor, effective.CountActiveParts(PartAttack)*AttackPower)
+		if back := effective.CountActiveParts(PartAttack) * AttackPower; back > 0 && (ctrl == nil || ctrl.User != actor.User || ctrl.SafeMode <= w.GameTime) {
+			deltas.addDamage(actor, back)
+			room.logAttack(effective, actor, back, EventAttackTypeHitBack)
 		}
 	}
+	room.logAttack(actor, effective, parts*AttackPower, EventAttackTypeMelee)
 	actor.SetAction("attack", target.X, target.Y)
 }
 
@@ -762,7 +774,9 @@ func (r RangedAttackRequest) apply(a creepContext) {
 	if parts == 0 || safeModeBlocks(w, room, actor.User) {
 		return
 	}
-	deltas.addDamage(combatTarget(room, target), parts*RangedAttackPower)
+	effective := combatTarget(room, target)
+	deltas.addDamage(effective, parts*RangedAttackPower)
+	room.logAttack(actor, effective, parts*RangedAttackPower, EventAttackTypeRanged)
 	actor.SetAction("rangedAttack", target.X, target.Y)
 }
 
@@ -799,6 +813,7 @@ func (r RangedMassAttackRequest) apply(a creepContext) {
 			continue
 		}
 		deltas.addDamage(target, parts*RangedMassAttackPower[dist])
+		room.logAttack(actor, target, parts*RangedMassAttackPower[dist], EventAttackTypeRangedMass)
 	}
 	actor.SetAction("rangedMassAttack", actor.X, actor.Y)
 }
@@ -834,6 +849,7 @@ func (r HealRequest) apply(a creepContext) {
 		return
 	}
 	deltas.addHeal(target, parts*HealPower)
+	room.logEvent(EventHeal, actor.ID, map[string]any{"targetId": target.ID, "amount": parts * HealPower, "healType": EventHealTypeMelee})
 	actor.SetAction("heal", target.X, target.Y)
 }
 
@@ -868,6 +884,7 @@ func (r RangedHealRequest) apply(a creepContext) {
 		return
 	}
 	deltas.addHeal(target, parts*RangedHealPower)
+	room.logEvent(EventHeal, actor.ID, map[string]any{"targetId": target.ID, "amount": parts * RangedHealPower, "healType": EventHealTypeRanged})
 	actor.SetAction("rangedHeal", target.X, target.Y)
 }
 
@@ -910,6 +927,7 @@ func (r DismantleRequest) apply(a creepContext) {
 	effective := combatTarget(room, target)
 	dmg := min(work*DismantlePower, effective.Hits)
 	deltas.addDamage(effective, dmg)
+	room.logAttack(actor, effective, dmg, EventAttackTypeDismantle)
 	gained := int(float64(dmg) * DismantleCost)
 	if gained > 0 {
 		stored := actor.AddStore(ResourceEnergy, gained)
@@ -950,6 +968,7 @@ func (r SuicideRequest) validate(v actorContext) int {
 func (r SuicideRequest) apply(ctx creepContext) {
 	spawnTombstone(ctx.w, ctx.room, ctx.actor, CreepCorpseRate)
 	delete(ctx.room.Entities, ctx.actor.ID)
+	ctx.room.logDestroyed(ctx.actor, "creep")
 }
 
 // PullRequest is Creep.pull (creeps/pull.js): the creep tows an adjacent creep this tick. The

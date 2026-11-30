@@ -25,6 +25,7 @@ func (w *World) Step() {
 		roomNames = append(roomNames, name)
 		room.Visuals = room.pendingVisuals
 		room.pendingVisuals = nil
+		room.events = nil
 		for _, e := range room.Entities {
 			if e.User != "" {
 				w.actorRooms[e.ID] = name
@@ -376,6 +377,7 @@ func tickCreep(e *Entity, w *World, id string, room *Room) {
 		}
 		spawnTombstone(w, room, e, CreepCorpseRate)
 		delete(room.Entities, id)
+		room.logDestroyed(e, "creep")
 	}
 }
 
@@ -406,6 +408,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 func removeDestroyedStructure(w *World, room *Room, e *Entity, id string) {
 	// Remove destroyed structures.
 	if e.IsStructure() && e.HasHits() && e.Hits <= 0 {
+		room.logDestroyed(e, e.Type)
 		if e.Type == StructureSpawn && e.SpawningInfo != nil {
 			// Remove orphaned in-progress spawning creep so its name is not permanently leaked.
 			delete(room.Entities, e.SpawningInfo.CreepID)

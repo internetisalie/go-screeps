@@ -315,13 +315,30 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"EXTRACTOR":  engine.StructureExtractor,
 	})))
 
-	// LOOK.* lookForAt type constants
+	// EVENT.*, EVENT_ATTACK_TYPE.* and EVENT_HEAL_TYPE.*: Room.getEventLog entries.
+	tblSet(mod, "EVENT", rt.TableValue(makeIntTable(map[string]int{
+		"ATTACK": engine.EventAttack, "OBJECT_DESTROYED": engine.EventObjectDestroyed,
+		"ATTACK_CONTROLLER": engine.EventAttackController, "BUILD": engine.EventBuild,
+		"HARVEST": engine.EventHarvest, "HEAL": engine.EventHeal, "REPAIR": engine.EventRepair,
+		"RESERVE_CONTROLLER": engine.EventReserveController, "UPGRADE_CONTROLLER": engine.EventUpgradeController,
+		"EXIT": engine.EventExit, "POWER": engine.EventPower, "TRANSFER": engine.EventTransfer,
+	})))
+	tblSet(mod, "EVENT_ATTACK_TYPE", rt.TableValue(makeIntTable(map[string]int{
+		"MELEE": engine.EventAttackTypeMelee, "RANGED": engine.EventAttackTypeRanged,
+		"RANGED_MASS": engine.EventAttackTypeRangedMass, "DISMANTLE": engine.EventAttackTypeDismantle,
+		"HIT_BACK": engine.EventAttackTypeHitBack, "NUKE": engine.EventAttackTypeNuke,
+	})))
+	tblSet(mod, "EVENT_HEAL_TYPE", rt.TableValue(makeIntTable(map[string]int{
+		"MELEE": engine.EventHealTypeMelee, "RANGED": engine.EventHealTypeRanged,
+	})))
+
 	tblSet(mod, "COLOR", rt.TableValue(makeIntTable(map[string]int{
 		"RED": engine.ColorRed, "PURPLE": engine.ColorPurple, "BLUE": engine.ColorBlue, "CYAN": engine.ColorCyan,
 		"GREEN": engine.ColorGreen, "YELLOW": engine.ColorYellow, "ORANGE": engine.ColorOrange,
 		"BROWN": engine.ColorBrown, "GREY": engine.ColorGrey, "WHITE": engine.ColorWhite,
 	})))
 
+	// LOOK.* lookForAt type constants
 	tblSet(mod, "LOOK", rt.TableValue(makeStrTable(map[string]string{
 		"CREEPS":             "creep",
 		"ENERGY":             "energy",
@@ -456,6 +473,7 @@ func (vm *BotVM) initMetatables() {
 		"lookAtArea":             {vm.roomLookAtArea, 6},
 		"lookForAtArea":          {vm.roomLookForAtArea, 7},
 		"createFlag":             {vm.roomCreateFlag, 6},
+		"getEventLog":            {vm.roomGetEventLog, 2},
 	})
 
 	vm.creepMT = makeMT(map[string]methodSpec{
@@ -578,6 +596,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 
 	vm.bindOwnedEntities(ownedEntities, creepsTbl, spawnsTbl, structsTbl, sitesTbl)
 	tblSet(game, "flags", rt.TableValue(vm.beginFlags(world)))
+	clear(vm.eventLogs)
 
 	tblSet(game, "rooms", rt.TableValue(roomsTbl))
 	tblSet(game, "creeps", rt.TableValue(creepsTbl))

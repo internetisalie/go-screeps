@@ -119,6 +119,8 @@ type BotVM struct {
 	flagMT    *rt.Table
 	flags     flagState
 	flagsTbl  *rt.Table // this turn's Game.flags
+
+	eventLogs map[string]*rt.Table // this turn's parsed Room.getEventLog results, by room
 	costMatMT *rt.Table
 
 	// Thread-safe log ring buffer.

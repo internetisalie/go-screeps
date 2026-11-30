@@ -186,6 +186,32 @@ function Game.getObjectById(id) end
 ---@field GREY integer
 ---@field WHITE integer
 
+---@class ScreepsEvent
+---@field ATTACK integer
+---@field OBJECT_DESTROYED integer
+---@field ATTACK_CONTROLLER integer
+---@field BUILD integer
+---@field HARVEST integer
+---@field HEAL integer
+---@field REPAIR integer
+---@field RESERVE_CONTROLLER integer
+---@field UPGRADE_CONTROLLER integer
+---@field EXIT integer
+---@field POWER integer
+---@field TRANSFER integer
+
+---@class ScreepsEventAttackType
+---@field MELEE integer
+---@field RANGED integer
+---@field RANGED_MASS integer
+---@field DISMANTLE integer
+---@field HIT_BACK integer
+---@field NUKE integer
+
+---@class ScreepsEventHealType
+---@field MELEE integer
+---@field RANGED integer
+
 ---@class ScreepsLook
 ---@field CREEPS LookType
 ---@field ENERGY LookType
@@ -231,6 +257,9 @@ function Game.getObjectById(id) end
 ---@field STRUCTURE ScreepsStructure
 ---@field LOOK ScreepsLook
 ---@field COLOR ScreepsColor
+---@field EVENT ScreepsEvent
+---@field EVENT_ATTACK_TYPE ScreepsEventAttackType
+---@field EVENT_HEAL_TYPE ScreepsEventHealType
 ---@field CONST ScreepsConst
 ---@field Game Game
 ---@field Memory Memory

@@ -480,6 +480,7 @@ func commitTransfers(w *World, transfers []transfer) {
 	// Remove from the source rooms first, then insert into the destination rooms.
 	for _, tr := range transfers {
 		delete(tr.fromRoom.Entities, tr.creep.ID)
+		tr.fromRoom.logEvent(EventExit, tr.creep.ID, map[string]any{"room": tr.toRoom.Name, "x": tr.nx, "y": tr.ny})
 	}
 	for _, tr := range transfers {
 		tr.creep.Room = tr.toRoom.Name

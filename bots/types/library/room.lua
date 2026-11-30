@@ -266,6 +266,16 @@ function Room:findExitTo(targetRoom) end
 ---@return string|ScreepsReturnCode
 function Room:createFlag(x, y, name, color, secondaryColor) end
 
+---@class RoomEvent
+---@field event integer EVENT.*
+---@field objectId string
+---@field data? table<string, any>
+
+---The room's events from the last tick, or with raw the JSON string.
+---@param raw? boolean
+---@return RoomEvent[]|string
+function Room:getEventLog(raw) end
+
 ---Path inside this room from fromPos toward toPos (cut where it leaves the room).
 ---@param fromPos RoomPosition|PosLike
 ---@param toPos RoomPosition|PosLike

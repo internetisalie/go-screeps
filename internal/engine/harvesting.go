@@ -30,6 +30,7 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 			dropResource(w, room, actor.X, actor.Y, ResourceEnergy, overflow)
 		}
 		actor.SetAction("harvest", target.X, target.Y)
+		room.logEvent(EventHarvest, actor.ID, map[string]any{"targetId": target.ID, "amount": amt})
 	} else if target.Type == TypeMineral && target.MineralAmount > 0 {
 		amt := min(work*HarvestMineralPower, target.MineralAmount)
 		target.MineralAmount -= amt
@@ -38,5 +39,6 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 			dropResource(w, room, actor.X, actor.Y, target.MineralType, overflow)
 		}
 		actor.SetAction("harvest", target.X, target.Y)
+		room.logEvent(EventHarvest, actor.ID, map[string]any{"targetId": target.ID, "amount": amt})
 	}
 }

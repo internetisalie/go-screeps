@@ -111,6 +111,7 @@ type Room struct {
 	Entities       map[string]*Entity
 	Visuals        []screeps.VisualOp
 	pendingVisuals []screeps.VisualOp
+	events         []RoomEvent // the last tick's event log; see events.go
 }
 
 // World holds the complete simulation state across all rooms.
