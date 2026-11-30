@@ -20,10 +20,11 @@ var errBadSerializedPath = errors.New("`path` is not a valid serialized path str
 
 // --- argument helpers ---
 
-// posArgs reads a position given as (x, y) or as a position or object at argument n, the
-// form utils.fetchXYArguments accepts. roomName defaults to defRoom; next is the index of the
-// argument after the position.
-func posArgs(c *rt.GoCont, n int, defRoom string) (x, y int, roomName string, next int, ok bool) {
+// posArgs reads a position given as (x, y) or as a position or object, from the argument
+// after self, the form utils.fetchXYArguments accepts. roomName defaults to defRoom; next is
+// the index of the argument after the position.
+func posArgs(c *rt.GoCont, defRoom string) (x, y int, roomName string, next int, ok bool) {
+	const n = 1
 	if isNumber(argAt(c, n)) {
 		x, okX := asInt(argAt(c, n))
 		y, okY := asInt(argAt(c, n+1))
@@ -123,7 +124,7 @@ func getDirection(dx, dy int) int {
 // posGetDirectionTo is RoomPosition.getDirectionTo.
 func (vm *BotVM) posGetDirectionTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	x, y, r, ok := selfPos(c)
-	tx, ty, tr, _, ok2 := posArgs(c, 1, r)
+	tx, ty, tr, _, ok2 := posArgs(c, r)
 	if !ok || !ok2 {
 		return c.PushingNext1(t.Runtime, rt.NilValue), nil
 	}
@@ -238,7 +239,7 @@ func roomGoals(room string, goals []engine.Goal) []engine.RoomGoal {
 // posFindPathTo is RoomPosition.findPathTo: Room.findPath from this position.
 func (vm *BotVM) posFindPathTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	x, y, r, ok := selfPos(c)
-	tx, ty, tr, next, ok2 := posArgs(c, 1, r)
+	tx, ty, tr, next, ok2 := posArgs(c, r)
 	if !ok || !ok2 || !vm.visibleRooms[r] {
 		return c.PushingNext1(t.Runtime, rt.TableValue(rt.NewTable())), nil
 	}
@@ -535,7 +536,7 @@ func (vm *BotVM) roomDeserializePath(t *rt.Thread, c *rt.GoCont) (rt.Cont, error
 // lookTypes is the order Room.lookAt reports object types in (rooms.js). Dropped resources
 // are reported twice, as "energy" and as "resource", since the reference keeps all of them
 // in both registers.
-var lookTypes = []string{"creep", "energy", "resource", "source", "mineral", "structure", "constructionSite", "terrain", "tombstone"}
+var lookTypes = []string{"creep", "energy", "resource", "source", "mineral", "structure", "flag", "constructionSite", "terrain", "tombstone"}
 
 func terrainName(room *engine.Room, x, y int) string {
 	switch room.TerrainAt(x, y) {
@@ -582,6 +583,12 @@ func (vm *BotVM) lookArea(t *rt.Thread, roomName string, types []string, top, le
 					hits = append(hits, lookHit{typ: typ, terrain: terrainName(room, x, y), x: x, y: y})
 					continue
 				}
+				if typ == "flag" {
+					for _, name := range vm.flagsAt(roomName, x, y) {
+						hits = append(hits, lookHit{typ: typ, id: name, x: x, y: y})
+					}
+					continue
+				}
 				for _, id := range lookIDs(room, x, y, typ) {
 					hits = append(hits, lookHit{typ: typ, id: id, x: x, y: y})
 				}
@@ -600,7 +607,7 @@ func (vm *BotVM) lookItem(h lookHit, withType, withXY bool) (*rt.Table, bool) {
 		tblSet(item, "type", rt.StringValue("terrain"))
 		tblSet(item, "terrain", rt.StringValue(h.terrain))
 	} else {
-		obj := vm.wrapEntityByID(h.id)
+		obj := vm.lookObject(h)
 		if obj == nil {
 			return nil, false
 		}
@@ -616,6 +623,14 @@ func (vm *BotVM) lookItem(h lookHit, withType, withXY bool) (*rt.Table, bool) {
 	return item, true
 }
 
+// lookObject is the object a look hit names: a flag by name, anything else by ID.
+func (vm *BotVM) lookObject(h lookHit) *rt.Table {
+	if h.typ == "flag" {
+		return vm.flags.tables[h.id]
+	}
+	return vm.wrapEntityByID(h.id)
+}
+
 func appendList(t *rt.Table, v rt.Value) {
 	tblSetInt(t, int(t.Len())+1, v)
 }
@@ -628,7 +643,7 @@ func (vm *BotVM) roomLookAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	out := rt.NewTable()
 	roomName, ok := vm.roomNameOf(self)
-	x, y, _, _, okP := posArgs(c, 1, roomName)
+	x, y, _, _, okP := posArgs(c, roomName)
 	if !ok || !okP || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
 	}
@@ -718,7 +733,7 @@ func (vm *BotVM) roomLookForAtArea(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) 
 		var v rt.Value
 		if typ == "terrain" {
 			v = rt.StringValue(h.terrain)
-		} else if obj := vm.wrapEntityByID(h.id); obj != nil {
+		} else if obj := vm.lookObject(h); obj != nil {
 			v = rt.TableValue(obj)
 		} else {
 			continue

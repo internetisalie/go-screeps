@@ -48,6 +48,7 @@ func (w *World) Step() {
 	for _, in := range pending.sites {
 		w.createConstructionSiteLocked(in.userID, in.request.Room, in.request.X, in.request.Y, in.request.StructureType)
 	}
+	applyFlagRequests(w, pending.flags)
 
 	// The reference order (processor.js): every object's intents run first, against the
 	// positions creeps held at the start of the tick; movement.check and the per-object tick

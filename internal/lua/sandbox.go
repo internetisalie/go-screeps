@@ -116,6 +116,9 @@ type BotVM struct {
 	towerMT   *rt.Table
 	linkMT    *rt.Table
 	structMT  *rt.Table // every other structure: isActive
+	flagMT    *rt.Table
+	flags     flagState
+	flagsTbl  *rt.Table // this turn's Game.flags
 	costMatMT *rt.Table
 
 	// Thread-safe log ring buffer.

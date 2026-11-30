@@ -57,6 +57,7 @@ function GameMap.findRoute(fromRoom, toRoom, opts) end
 ---@field spawns table<string, StructureSpawn> Owned spawns keyed by spawn name
 ---@field structures table<string, Structure> Owned structures keyed by entity ID
 ---@field constructionSites table<string, ConstructionSite> Owned construction sites keyed by entity ID
+---@field flags table<string, Flag> Your flags keyed by name
 ---@field cpu GameCPU
 ---@field gcl GameGCL
 ---@field map GameMap
@@ -173,6 +174,18 @@ function Game.getObjectById(id) end
 ---@field CONTROLLER StructureType
 ---@field EXTRACTOR StructureType
 
+---@class ScreepsColor
+---@field RED integer
+---@field PURPLE integer
+---@field BLUE integer
+---@field CYAN integer
+---@field GREEN integer
+---@field YELLOW integer
+---@field ORANGE integer
+---@field BROWN integer
+---@field GREY integer
+---@field WHITE integer
+
 ---@class ScreepsLook
 ---@field CREEPS LookType
 ---@field ENERGY LookType
@@ -217,6 +230,7 @@ function Game.getObjectById(id) end
 ---@field RESOURCE ScreepsResource
 ---@field STRUCTURE ScreepsStructure
 ---@field LOOK ScreepsLook
+---@field COLOR ScreepsColor
 ---@field CONST ScreepsConst
 ---@field Game Game
 ---@field Memory Memory

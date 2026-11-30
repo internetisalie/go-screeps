@@ -17,6 +17,8 @@ type WorldState struct {
 	NextID     uint64            `json:"nextId"`
 	Status     string            `json:"status,omitempty"`
 	Rooms      []RoomState       `json:"rooms"`
+	// Flags are each user's flags, sorted by name.
+	Flags map[string][]Flag `json:"flags,omitempty"`
 }
 
 // RoomState is a JSON-serializable snapshot of a single Room.
@@ -279,7 +281,33 @@ func (w *World) ExportState() WorldState {
 		NextID:     w.nextID,
 		Status:     w.Status,
 		Rooms:      rooms,
+		Flags:      w.flagsState(),
 	}
+}
+
+func (w *World) flagsState() map[string][]Flag {
+	if len(w.flags) == 0 {
+		return nil
+	}
+	out := make(map[string][]Flag, len(w.flags))
+	for user := range w.flags {
+		if fl := w.userFlagsLocked(user); len(fl) > 0 {
+			out[user] = fl
+		}
+	}
+	return out
+}
+
+func flagsFromState(st map[string][]Flag) map[string]map[string]Flag {
+	out := make(map[string]map[string]Flag, len(st))
+	for user, list := range st {
+		m := make(map[string]Flag, len(list))
+		for _, f := range list {
+			m[f.Name] = f
+		}
+		out[user] = m
+	}
+	return out
 }
 
 func parseIDNumericSuffix(id string) uint64 {
@@ -346,6 +374,7 @@ func (w *World) ImportState(st WorldState) error {
 		w.Status = st.Status
 	}
 	w.Rooms = newRooms
+	w.flags = flagsFromState(st.Flags)
 	w.pending = nil
 	w.events = nil
 

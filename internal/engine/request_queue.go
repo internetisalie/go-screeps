@@ -14,6 +14,7 @@ type pendingRequests struct {
 	spawns    []authorized[SpawnAction]
 	safeModes []authorized[ActivateSafeModeRequest]
 	sites     []authorized[CreateConstructionSiteRequest]
+	flags     []authorized[FlagRequest]
 }
 
 // Keep the submitting user for actions that check ownership again at execution.
@@ -101,6 +102,7 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.spawns = append(out.spawns, p.spawns...)
 		out.safeModes = append(out.safeModes, p.safeModes...)
 		out.sites = append(out.sites, p.sites...)
+		out.flags = append(out.flags, p.flags...)
 	}
 	w.pending = nil
 	return out

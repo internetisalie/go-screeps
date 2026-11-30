@@ -136,6 +136,8 @@ type World struct {
 	pending   map[string]*pendingRequests // by userID
 	events    []WorldEvent
 	eventSeq  uint64
+	// flags are each user's flags by name (flags.go).
+	flags map[string]map[string]Flag
 	// pulls holds this tick's Creep.pull links, set by the pull actions and read by movement.
 	pulls pullLinks
 }

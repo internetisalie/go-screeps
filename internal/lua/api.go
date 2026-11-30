@@ -316,6 +316,12 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	})))
 
 	// LOOK.* lookForAt type constants
+	tblSet(mod, "COLOR", rt.TableValue(makeIntTable(map[string]int{
+		"RED": engine.ColorRed, "PURPLE": engine.ColorPurple, "BLUE": engine.ColorBlue, "CYAN": engine.ColorCyan,
+		"GREEN": engine.ColorGreen, "YELLOW": engine.ColorYellow, "ORANGE": engine.ColorOrange,
+		"BROWN": engine.ColorBrown, "GREY": engine.ColorGrey, "WHITE": engine.ColorWhite,
+	})))
+
 	tblSet(mod, "LOOK", rt.TableValue(makeStrTable(map[string]string{
 		"CREEPS":             "creep",
 		"ENERGY":             "energy",
@@ -418,6 +424,7 @@ func (vm *BotVM) initMetatables() {
 		"findInRange":        {vm.posFindInRange, 4},
 		"findPathTo":         {vm.posFindPathTo, 4},
 		"getDirectionTo":     {vm.posGetDirectionTo, 3},
+		"createFlag":         {vm.posCreateFlag, 4},
 	})
 
 	vm.terrainMT = makeMT(map[string]methodSpec{
@@ -448,6 +455,7 @@ func (vm *BotVM) initMetatables() {
 		"lookAt":                 {vm.roomLookAt, 3},
 		"lookAtArea":             {vm.roomLookAtArea, 6},
 		"lookForAtArea":          {vm.roomLookForAtArea, 7},
+		"createFlag":             {vm.roomCreateFlag, 6},
 	})
 
 	vm.creepMT = makeMT(map[string]methodSpec{
@@ -496,6 +504,8 @@ func (vm *BotVM) initMetatables() {
 		"transferEnergy": {vm.linkTransferEnergy, 3},
 		"isActive":       {vm.structureIsActive, 1},
 	})
+
+	vm.initFlagMT()
 
 	vm.structMT = makeMT(map[string]methodSpec{
 		"isActive": {vm.structureIsActive, 1},
@@ -567,6 +577,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	}
 
 	vm.bindOwnedEntities(ownedEntities, creepsTbl, spawnsTbl, structsTbl, sitesTbl)
+	tblSet(game, "flags", rt.TableValue(vm.beginFlags(world)))
 
 	tblSet(game, "rooms", rt.TableValue(roomsTbl))
 	tblSet(game, "creeps", rt.TableValue(creepsTbl))
@@ -1309,6 +1320,10 @@ func (vm *BotVM) findInRoom(t *rt.Thread, roomName string, findConst int, optsVa
 	}
 	t.RequireCPU(chargeFindCall)
 
+	if findConst == engine.FindFlags {
+		return vm.findFlags(t, roomName, optsVal)
+	}
+
 	// Exit finds return RoomPosition tables.
 	if isExitQuery(findConst) {
 		return vm.findRoomExits(roomName, findConst, rt.NewTable()), nil
@@ -1484,66 +1499,38 @@ func (vm *BotVM) roomLookForAt(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
+	resTbl := rt.NewTable()
 	roomName, ok := vm.roomNameOf(self)
-	if !ok {
-		return c.PushingNext1(t.Runtime, rt.TableValue(rt.NewTable())), nil
-	}
 	lookType, err := checkString(c, 1)
 	if err != nil {
 		return nil, err
 	}
-	var x, y int
-	if argAt(c, 2).Type() == rt.TableType {
-		var ok bool
-		x, y, _, ok = extractPos(argAt(c, 2))
-		if !ok {
-			return c.PushingNext1(t.Runtime, rt.TableValue(rt.NewTable())), nil
-		}
-	} else {
-		if x, err = checkInt(c, 2); err != nil {
-			return nil, err
-		}
-		if y, err = checkInt(c, 3); err != nil {
-			return nil, err
-		}
-	}
-
-	resTbl := rt.NewTable()
-	if vm.world == nil {
+	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.TableValue(resTbl)), nil
 	}
-
-	if lookType == "terrain" {
-		vm.world.RLock()
-		room := vm.world.Rooms[roomName]
-		tStr := "wall"
-		if room != nil {
-			switch room.TerrainAt(x, y) {
-			case engine.TerrainMaskPlain:
-				tStr = "plain"
-			case engine.TerrainMaskSwamp:
-				tStr = "swamp"
-			default:
-				tStr = "wall"
-			}
-		}
-		vm.world.RUnlock()
-		tblSetInt(resTbl, 1, rt.StringValue(tStr))
+	x, y, ok := lookForAtPos(c)
+	if !ok {
 		return c.PushingNext1(t.Runtime, rt.TableValue(resTbl)), nil
 	}
-
-	vm.world.RLock()
-	room := vm.world.Rooms[roomName]
-	var ids []string
-	ids = collectLookMatches(room, x, y, lookType, ids)
-	vm.world.RUnlock()
-
-	for i, id := range ids {
-		if obj := vm.wrapEntityByID(id); obj != nil {
-			tblSetInt(resTbl, i+1, rt.TableValue(obj))
+	for _, h := range vm.lookArea(t, roomName, []string{lookType}, y, x, y, x) {
+		if h.typ == "terrain" {
+			appendList(resTbl, rt.StringValue(h.terrain))
+		} else if obj := vm.lookObject(h); obj != nil {
+			appendList(resTbl, rt.TableValue(obj))
 		}
 	}
 	return c.PushingNext1(t.Runtime, rt.TableValue(resTbl)), nil
+}
+
+// lookForAtPos reads lookForAt's position: (x, y) or a position or object, after the type.
+func lookForAtPos(c *rt.GoCont) (x, y int, ok bool) {
+	if argAt(c, 2).Type() == rt.TableType {
+		x, y, _, ok = extractPos(argAt(c, 2))
+		return x, y, ok
+	}
+	x, okX := asInt(argAt(c, 2))
+	y, okY := asInt(argAt(c, 3))
+	return x, y, okX && okY
 }
 
 func collectLookMatches(room *engine.Room, x int, y int, lookType string, ids []string) []string {

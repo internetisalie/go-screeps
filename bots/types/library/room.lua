@@ -81,6 +81,39 @@ function RoomPosition:findPathTo(target, opts) end
 ---@return integer
 function RoomPosition:getDirectionTo(target) end
 
+---Create a flag here; returns its name or an error code.
+---@param name? string
+---@param color? integer COLOR.*
+---@param secondaryColor? integer
+---@return string|ScreepsReturnCode
+function RoomPosition:createFlag(name, color, secondaryColor) end
+
+---@class Flag
+---@field name string
+---@field color integer
+---@field secondaryColor integer
+---@field pos RoomPosition
+---@field room? Room
+---@field memory table<string, any>
+local Flag = {}
+
+---Remove the flag at the end of the tick.
+---@return ScreepsReturnCode
+function Flag:remove() end
+
+---Move the flag at the end of the tick.
+---@overload fun(self: Flag, target: RoomPosition|PosLike|RoomObject): ScreepsReturnCode
+---@param x integer
+---@param y integer
+---@return ScreepsReturnCode
+function Flag:setPosition(x, y) end
+
+---Change the flag's colours at the end of the tick.
+---@param color integer
+---@param secondaryColor? integer
+---@return ScreepsReturnCode
+function Flag:setColor(color, secondaryColor) end
+
 ---@class PathStep
 ---@field x integer
 ---@field y integer
@@ -222,6 +255,16 @@ function Room:lookForAt(lookType, x, y) end
 ---@param targetRoom string
 ---@return FindConstant|ScreepsReturnCode
 function Room:findExitTo(targetRoom) end
+
+---Create a flag; returns its name (FlagN when none is given) or an error code.
+---@overload fun(self: Room, pos: RoomPosition|PosLike|RoomObject, name?: string, color?: integer, secondaryColor?: integer): string|ScreepsReturnCode
+---@param x integer
+---@param y integer
+---@param name? string
+---@param color? integer
+---@param secondaryColor? integer
+---@return string|ScreepsReturnCode
+function Room:createFlag(x, y, name, color, secondaryColor) end
 
 ---Path inside this room from fromPos toward toPos (cut where it leaves the room).
 ---@param fromPos RoomPosition|PosLike
