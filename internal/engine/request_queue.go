@@ -38,6 +38,11 @@ type actorContext struct {
 func (w *World) queueActor(user, id string, requiresCreep bool, validate func(actorContext) int, enqueue func(*pendingRequests)) int {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
+	return w.queueActorLocked(user, id, requiresCreep, validate, enqueue)
+}
+
+// queueActorLocked is queueActor for a caller holding w.mu.
+func (w *World) queueActorLocked(user, id string, requiresCreep bool, validate func(actorContext) int, enqueue func(*pendingRequests)) int {
 	actor := w.getEntityLocked(id)
 	if actor == nil {
 		return ErrInvalidTarget

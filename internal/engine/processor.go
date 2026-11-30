@@ -36,6 +36,9 @@ func (w *World) Step() {
 	}
 	sort.Strings(roomNames)
 
+	// NPC controllers queue their intents alongside the bots' (processor.js runs the invader
+	// and keeper preticks before any intent).
+	w.runNPCsLocked(roomNames)
 	pending := w.takePendingLocked()
 
 	// Spawns and extensions beyond the controller's allowance go off before any intent runs

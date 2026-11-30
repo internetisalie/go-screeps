@@ -93,6 +93,9 @@ type Entity struct {
 	// Per-tick action log for renderer beams
 	ActionLog map[string]ActionTarget
 
+	// NPC creep memory (npc.go)
+	NPC *NPCMemory
+
 	// Controller: energy upgraded into it this tick (the reference's _upgraded), read and
 	// cleared by tickController.
 	upgraded int
@@ -132,6 +135,7 @@ type World struct {
 
 	nextID uint64
 	output map[string]*ColonyOutput
+	npcs   map[string]NPCController // NPC user -> controller (npc.go); not persisted
 	// Bots queue intents concurrently while holding only the read lock, so
 	// pending (and every room's pendingVisuals) is guarded by pendingMu. Step
 	// and restore drain or reset them under the write lock, which already
@@ -692,6 +696,7 @@ const (
 
 type dbObject struct {
 	ID                    string         `json:"_id"`
+	MemorySourceID        string         `json:"memory_sourceId"`
 	Room                  string         `json:"room"`
 	Type                  string         `json:"type"`
 	X                     int            `json:"x"`
@@ -1145,6 +1150,9 @@ func importRoomCreep(doc *dbObject, r *Room, id string) {
 		Spawning:      spawning,
 		Fatigue:       doc.Fatigue,
 		AgeTime:       doc.AgeTime,
+	}
+	if doc.MemorySourceID != "" {
+		r.Entities[id].NPC = &NPCMemory{SourceID: doc.MemorySourceID}
 	}
 }
 

@@ -96,6 +96,8 @@ type EntityState struct {
 
 	// Per-tick action log
 	ActionLog map[string]ActionTarget `json:"actionLog,omitempty"`
+
+	NPC *NPCMemory `json:"npc,omitempty"`
 }
 
 func cloneStringMap(src map[string]string) map[string]string {
@@ -189,6 +191,7 @@ func entityToState(e *Entity) EntityState {
 		NextDecayTime:         e.NextDecayTime,
 		Cooldown:              e.Cooldown,
 		ActionLog:             cloneActionLog(e.ActionLog),
+		NPC:                   cloneNPCMemory(e.NPC),
 	}
 }
 
@@ -241,6 +244,7 @@ func stateToEntity(es EntityState) *Entity {
 		NextDecayTime:         es.NextDecayTime,
 		Cooldown:              es.Cooldown,
 		ActionLog:             cloneActionLog(es.ActionLog),
+		NPC:                   cloneNPCMemory(es.NPC),
 	}
 }
 
