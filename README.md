@@ -65,6 +65,8 @@ On the World page:
 | `-db` | | Import rooms from a Screeps `db.json`. |
 | `-migrate` | off | With `-db`, import the full live state: structures, creeps and game time. |
 | `-tick-timings` | `0` | Log the time spent in each tick phase every N ticks. |
+| `-npc-keeper` | | Run source keepers with a Lua NPC script: `lua` for the bundled one, or a directory holding `main.lua` ([docs/npc-scripts.md](docs/npc-scripts.md)). |
+| `-npc-invader` | | Run invaders with a Lua NPC script from a directory holding `main.lua`. |
 | `-server`, `-user`, `-pass` | | Private server connection, without `-local`. |
 | `-multi` | off | Allow more than one viewer window. |
 | `-pprof` | off | Serve CPU and allocation profiles on `127.0.0.1:6060`. |

@@ -10,7 +10,7 @@ exactly as the Go one does (`TestNPCScriptKeeperMatchesGo`).
 go run ./cmd/sim-bench -npc-keeper lua            # the bundled keeper script
 go run ./cmd/sim-bench -npc-keeper path/to/dir    # any directory holding main.lua
 go run ./cmd/sim-bench -npc-invader path/to/dir
-go run . -local -npc-keeper lua                   # the viewer takes the same flags
+./go-screeps -local -npc-keeper lua               # the viewer (make build) takes the same flags
 ```
 
 The viewer keeps the built-in AI, and says so in its log, when a script fails to load; sim-bench
