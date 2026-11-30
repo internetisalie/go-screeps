@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -41,8 +40,6 @@ func main() {
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
 	world.SetInvaders(*invaders)
-	defer installNPCScript(world, engine.KeeperUserID, *npcKeeper)()
-	defer installNPCScript(world, engine.InvaderUserID, *npcInvader)()
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
 	if *autosave > 0 {
@@ -50,6 +47,8 @@ func main() {
 	}
 	defer runner.Close()
 	runner.SetTickTimingWindow(*timings)
+	useNPCScript(runner, engine.KeeperUserID, *npcKeeper)
+	useNPCScript(runner, engine.InvaderUserID, *npcInvader)
 
 	_, homeOwner := world.RoomOwner(*homeRoom)
 	if homeOwner == "" {
@@ -106,30 +105,17 @@ func main() {
 	printFinalMatchEvents(world, runner)
 }
 
-// installNPCScript drives user's creeps with the Lua script at src, if any: a directory, or
-// "lua" for the bundled script. The returned func reports the script's last error.
-func installNPCScript(world *engine.World, user, src string) func() {
+// useNPCScript drives user's creeps with the Lua script src names, if any.
+func useNPCScript(runner *lua.LocalRunner, user, src string) {
 	if src == "" {
-		return func() {}
+		return
 	}
-	fsys := os.DirFS(src)
-	if src == "lua" {
-		sub, err := fs.Sub(bots.NPCFS, "npc/keeper")
-		if err != nil || user != engine.KeeperUserID {
-			log.Fatalf("npc script %q: only keepers have a bundled script", src)
-		}
-		fsys = sub
+	fsys, err := bots.NPCScriptFS(user, src)
+	if err == nil {
+		err = runner.SetNPCScript(user, src, fsys)
 	}
-	script, err := lua.NewNPCScript(user, fsys)
 	if err != nil {
 		log.Fatalf("npc script %q: %v", src, err)
-	}
-	world.SetNPCController(user, script)
-	return func() {
-		if msg := script.LastError(); msg != "" {
-			fmt.Fprintf(os.Stderr, "npc script %s: last error: %s\n", src, msg)
-		}
-		script.Close()
 	}
 }
 

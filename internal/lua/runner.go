@@ -32,6 +32,7 @@ type LocalRunner struct {
 	timings atomic.Pointer[tickWindow]
 	metrics runnerMetrics
 	bots    []*BotVM
+	npcs    []*NPCScript
 	// lastEventID is the newest world event copied into the bot logs.
 	lastEventID uint64
 
@@ -523,6 +524,25 @@ func (r *LocalRunner) Close() {
 		vm.Close()
 	}
 	r.bots = nil
+	for _, s := range r.npcs {
+		s.Close()
+	}
+	r.npcs = nil
+}
+
+// SetNPCScript drives user's NPC creeps with the Lua script in fsys (see NewNPCScript) in
+// place of the engine's own AI; name labels its errors in the log.
+func (r *LocalRunner) SetNPCScript(user, name string, fsys fs.FS) error {
+	s, err := NewNPCScript(user, fsys)
+	if err != nil {
+		return err
+	}
+	s.OnError = func(msg string) { log.Printf("npc script %s: %s", name, msg) }
+	r.stepMu.Lock()
+	r.npcs = append(r.npcs, s)
+	r.stepMu.Unlock()
+	r.world.SetNPCController(user, s)
+	return nil
 }
 
 func (r *LocalRunner) waitPaused(ctx context.Context, period *time.Duration, ticker *time.Ticker) bool {

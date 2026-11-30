@@ -32,6 +32,8 @@ type localLaunch struct {
 	tickPeriod   time.Duration
 	timingWindow int
 	seed         int64
+	// npcKeeper and npcInvader name Lua scripts for the NPCs: bots.NPCScriptFS.
+	npcKeeper, npcInvader string
 }
 
 func (l localLaunch) start(s *viewerState, room string) { s.localConfig = &l; s.startLocalSim(false) }

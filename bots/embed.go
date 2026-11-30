@@ -1,6 +1,13 @@
 package bots
 
-import "embed"
+import (
+	"embed"
+	"errors"
+	"io/fs"
+	"os"
+
+	"go-screeps/internal/engine"
+)
 
 // StarterFS embeds the starter Lua 5.4 Screeps colony bot scripts.
 //
@@ -16,3 +23,18 @@ var RaiderFS embed.FS
 //
 //go:embed npc
 var NPCFS embed.FS
+
+// NPCScriptFS is the files of the NPC script src names for user: "lua" for the bundled
+// keeper script, else a directory holding main.lua.
+func NPCScriptFS(user, src string) (fs.FS, error) {
+	if src == "lua" {
+		if user != engine.KeeperUserID {
+			return nil, errors.New("only keepers have a bundled script")
+		}
+		return fs.Sub(NPCFS, "npc/keeper")
+	}
+	if info, err := os.Stat(src); err != nil || !info.IsDir() {
+		return nil, errors.New("not a directory")
+	}
+	return os.DirFS(src), nil
+}

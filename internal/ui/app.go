@@ -124,6 +124,8 @@ func Run() error {
 	tick := flag.Duration("tick", 250*time.Millisecond, "Tick period in -local mode")
 	timings := flag.Int("tick-timings", 0, "Log elapsed time by tick phase every N completed local ticks (0 disables)")
 	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
+	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script in -local mode: a directory holding main.lua, or \"lua\" for the bundled port")
+	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script from a directory holding main.lua in -local mode")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	profile := flag.Bool("pprof", false, "Serve Go CPU and allocation profiles on 127.0.0.1:6060")
 	flag.Parse()
@@ -166,7 +168,7 @@ func Run() error {
 		if spec := strings.TrimSpace(*botSpec); spec != "" {
 			roster = directoryBots(spec)
 		}
-		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed}
+		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader}
 	}
 	app := gowaku.App{
 		Title:     "Go-Screeps",

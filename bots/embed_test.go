@@ -679,3 +679,22 @@ func TestRaiderScoutingAndCombatSmoke(t *testing.T) {
 		t.Fatalf("raider scouting & combat smoke failed: %v", err)
 	}
 }
+
+func TestNPCScriptFS(t *testing.T) {
+	if fsys, err := NPCScriptFS(engine.KeeperUserID, "lua"); err != nil {
+		t.Error(err)
+	} else if _, err := fs.Stat(fsys, "main.lua"); err != nil {
+		t.Errorf("bundled keeper script: %v", err)
+	}
+	if _, err := NPCScriptFS(engine.InvaderUserID, "lua"); err == nil {
+		t.Error("invaders got the keeper script")
+	}
+	if _, err := NPCScriptFS(engine.KeeperUserID, "npc/no-such-dir"); err == nil {
+		t.Error("a missing directory was accepted")
+	}
+	if fsys, err := NPCScriptFS(engine.KeeperUserID, "npc/keeper"); err != nil {
+		t.Error(err)
+	} else if _, err := fs.Stat(fsys, "main.lua"); err != nil {
+		t.Errorf("directory script: %v", err)
+	}
+}

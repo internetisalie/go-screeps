@@ -147,6 +147,8 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 
 	runner := lua.NewLocalRunner(world, roomName)
 	runner.SetTickTimingWindow(v.timingWindow)
+	useNPCScript(runner, engine.KeeperUserID, v.npcKeeper)
+	useNPCScript(runner, engine.InvaderUserID, v.npcInvader)
 	_, migrated := v.source.(migratedDatabase)
 	attachExisting := migrated || loadedSave != nil
 	switch roster := v.bots.(type) {
@@ -278,5 +280,20 @@ func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *eng
 				log.Printf("failed to add bot %q (%s@%s): %v", botName, botDir, botRoom, err)
 			}
 		}
+	}
+}
+
+// useNPCScript drives user's creeps with the Lua script src names, if any; the engine's own AI
+// stays when the script cannot load.
+func useNPCScript(runner *lua.LocalRunner, user, src string) {
+	if src == "" {
+		return
+	}
+	fsys, err := bots.NPCScriptFS(user, src)
+	if err == nil {
+		err = runner.SetNPCScript(user, src, fsys)
+	}
+	if err != nil {
+		log.Printf("npc script %q: %v; using the built-in AI", src, err)
 	}
 }

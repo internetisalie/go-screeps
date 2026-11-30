@@ -300,3 +300,42 @@ func TestNPCScriptKeeperChoicesMatchGo(t *testing.T) {
 		t.Errorf("script error: %s", msg)
 	}
 }
+
+// A runner keeps the scripts it installs and drives the NPCs with them.
+func TestLocalRunnerNPCScript(t *testing.T) {
+	w := engine.NewWorld()
+	if _, err := w.AddFixtureRoom("W5N4", engine.FixtureRoom{}); err != nil {
+		t.Fatal(err)
+	}
+	k, err := w.PlaceCreep("x", "W5N4", "K", 10, 10, []string{engine.PartMove})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.User = engine.KeeperUserID
+	r := NewLocalRunner(w, "W5N4")
+	defer r.Close()
+	if err := r.SetNPCScript(engine.KeeperUserID, "test", fstest.MapFS{"main.lua": {Data: []byte(
+		`return function(npc) for _, c in ipairs(npc.creeps()) do npc.move(c, 3) end end`)}}); err != nil {
+		t.Fatal(err)
+	}
+	r.StepTick()
+	if k.X != 11 {
+		t.Errorf("keeper at %d,%d: the script did not drive it", k.X, k.Y)
+	}
+	if err := r.SetNPCScript(engine.InvaderUserID, "bad", fstest.MapFS{}); err == nil {
+		t.Error("a script without main.lua was installed")
+	}
+}
+
+// OnError hears an error once, not again each tick it repeats.
+func TestNPCScriptOnError(t *testing.T) {
+	w, _, s := npcScriptWorld(t, fstest.MapFS{"main.lua": {Data: []byte(`return function(npc) error("same") end`)}})
+	var heard []string
+	s.OnError = func(msg string) { heard = append(heard, msg) }
+	for range 3 {
+		w.Step()
+	}
+	if len(heard) != 1 || !strings.Contains(heard[0], "same") {
+		t.Errorf("heard %q", heard)
+	}
+}

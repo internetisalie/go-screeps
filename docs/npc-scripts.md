@@ -10,7 +10,11 @@ exactly as the Go one does (`TestNPCScriptKeeperMatchesGo`).
 go run ./cmd/sim-bench -npc-keeper lua            # the bundled keeper script
 go run ./cmd/sim-bench -npc-keeper path/to/dir    # any directory holding main.lua
 go run ./cmd/sim-bench -npc-invader path/to/dir
+go run . -local -npc-keeper lua                   # the viewer takes the same flags
 ```
+
+The viewer keeps the built-in AI, and says so in its log, when a script fails to load; sim-bench
+stops. Neither choice is saved: pass the flag again after reloading a save.
 
 ## The script
 
@@ -20,8 +24,8 @@ before any intent is applied, with the `npc` table below.
 
 It runs in the bots' sandbox (no io, os or debug; `require` loads sibling `.lua` files) under
 its own limit: 50 ms of the bots' CPU per call. A call that raises or runs out of CPU keeps the
-intents it queued before it stopped; its error is the script's `LastError` (sim-bench prints it
-at exit) and the next call runs as usual. `print` keeps the last 100 lines.
+intents it queued before it stopped; its error is the script's `LastError`, logged when it differs from the one before, and the
+next call runs as usual. `print` keeps the last 100 lines.
 
 Only creep memory is saved with the world. Lua globals last as long as the process.
 

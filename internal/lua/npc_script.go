@@ -34,9 +34,12 @@ type NPCScript struct {
 
 	// CPU is the budget of one call, in ms of the bots' CPU.
 	CPU float64
+	// OnError, if set, hears each error that differs from the one before.
+	OnError func(msg string)
 
 	mu        sync.Mutex
 	lastError string
+	lastText  string
 	logs      []string
 
 	// During a call.
@@ -64,12 +67,12 @@ func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
 	data, err := fs.ReadFile(fsys, "main.lua")
 	if err != nil {
 		cleanup()
-		return nil, fmt.Errorf("npc script: %w", err)
+		return nil, fmt.Errorf("load main.lua: %w", err)
 	}
 	clos, err := r.CompileAndLoadLuaChunk("main.lua", data, rt.TableValue(env))
 	if err != nil {
 		cleanup()
-		return nil, fmt.Errorf("npc script: compile main.lua: %w", err)
+		return nil, fmt.Errorf("compile main.lua: %w", err)
 	}
 	ms := uint64(loadTimeLimit / time.Millisecond)
 	var res rt.Value
@@ -80,12 +83,12 @@ func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
 	})
 	if err != nil {
 		cleanup()
-		return nil, fmt.Errorf("npc script: execute main.lua: %w", err)
+		return nil, fmt.Errorf("execute main.lua: %w", err)
 	}
 	fn := extractTickFn(res)
 	if fn == nil {
 		cleanup()
-		return nil, errors.New("npc script: main.lua must return a function or a table with tick")
+		return nil, errors.New("main.lua must return a function or a table with tick")
 	}
 	s.tickFn = rt.FunctionValue(fn)
 	return s, nil
@@ -135,7 +138,15 @@ func (s *NPCScript) Tick(v *engine.NPCView) {
 		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
 			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
-		s.setError(fmt.Sprintf("%s at %d: %s", v.Room(), v.GameTime(), luaErrorText(err)))
+		text := luaErrorText(err)
+		s.mu.Lock()
+		repeat := text == s.lastText
+		s.lastError, s.lastText = fmt.Sprintf("%s at %d: %s", v.Room(), v.GameTime(), text), text
+		msg := s.lastError
+		s.mu.Unlock()
+		if s.OnError != nil && !repeat {
+			s.OnError(msg)
+		}
 	}
 }
 
@@ -151,12 +162,6 @@ func (s *NPCScript) Logs() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.logs...)
-}
-
-func (s *NPCScript) setError(msg string) {
-	s.mu.Lock()
-	s.lastError = msg
-	s.mu.Unlock()
 }
 
 // Close shuts the runtime down.
