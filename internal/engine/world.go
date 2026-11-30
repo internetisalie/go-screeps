@@ -59,6 +59,9 @@ type Entity struct {
 	// InvaderHarvested is the energy harvested from a source since the room's last raid.
 	InvaderHarvested int
 
+	// NextSpawnTime is when a keeper lair replaces its keeper, 0 while none is due.
+	NextSpawnTime int64
+
 	extracted bool // an extractor harvested through this tick (minerals.go)
 
 	// Controller / ConstructionSite fields
@@ -144,6 +147,9 @@ type World struct {
 
 	// Invaders turns on invader raids (invaders.go).
 	Invaders bool
+	// KeeperRooms makes GenerateRoom lay out sector-centre rooms with source keepers
+	// (keepers.go). New worlds have it; saves from before it don't.
+	KeeperRooms bool
 	// Bots queue intents concurrently while holding only the read lock, so
 	// pending (and every room's pendingVisuals) is guarded by pendingMu. Step
 	// and restore drain or reset them under the write lock, which already
@@ -239,7 +245,9 @@ func NewWorld() *World {
 		},
 		UserGCL: make(map[string]int),
 		Status:  "Local Simulation",
-		npcs:    map[string]NPCController{InvaderUserID: invaderAI{}},
+		npcs:    map[string]NPCController{InvaderUserID: invaderAI{}, KeeperUserID: keeperAI{}},
+
+		KeeperRooms: true,
 	}
 }
 
@@ -707,6 +715,7 @@ type dbObject struct {
 	ID                    string         `json:"_id"`
 	MemorySourceID        string         `json:"memory_sourceId"`
 	InvaderHarvested      int            `json:"invaderHarvested"`
+	NextSpawnTime         int64          `json:"nextSpawnTime"`
 	Room                  string         `json:"room"`
 	Type                  string         `json:"type"`
 	X                     int            `json:"x"`
@@ -1225,6 +1234,8 @@ func (doc *dbObject) install(r *Room, id string) {
 		importRoomSpawn(doc, r, id)
 	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor:
 		importRoomStructure(doc, r, id)
+	case StructureKeeperLair:
+		r.Entities[id] = &Entity{ID: id, Type: StructureKeeperLair, Room: r.Name, X: doc.X, Y: doc.Y, NextSpawnTime: doc.NextSpawnTime}
 	case TypeConstructionSite:
 		importRoomConstructionSite(doc, r, id)
 	case TypeCreep:

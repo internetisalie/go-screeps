@@ -20,7 +20,7 @@ func (e *Entity) IsStructure() bool {
 	switch e.Type {
 	case StructureSpawn, StructureExtension, StructureRoad, StructureWall,
 		StructureRampart, StructureLink, StructureStorage, StructureTower,
-		StructureContainer, StructureController, StructureExtractor:
+		StructureContainer, StructureController, StructureExtractor, StructureKeeperLair:
 		return true
 	default:
 		return false

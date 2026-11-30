@@ -229,7 +229,7 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.structMT)
 		vm.bindActivateSafeMode(w.tbl, id)
 	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall, engine.StructureRampart,
-		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor:
+		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair:
 		w.tbl.SetMetatable(vm.structMT)
 	}
 	return w
@@ -311,6 +311,9 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		setOpt(t, "ticksToRegeneration", e.NextRegenerationTime > 0, rt.IntValue(max(e.NextRegenerationTime-gameTime, 0)))
 	case engine.StructureExtractor:
 		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
+	case engine.StructureKeeperLair:
+		// structures.js: nextSpawnTime - Game.time, undefined while no keeper is due.
+		setOpt(t, "ticksToSpawn", e.NextSpawnTime > 0, rt.IntValue(e.NextSpawnTime-gameTime))
 	case engine.TypeConstructionSite:
 		tblSet(t, "structureType", rt.StringValue(e.StructureType))
 		tblSet(t, "progress", rt.IntValue(int64(e.Progress)))

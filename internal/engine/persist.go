@@ -23,6 +23,8 @@ type WorldState struct {
 	Segments map[string]SegmentState `json:"segments,omitempty"`
 	// Invaders turns on invader raids.
 	Invaders bool `json:"invaders,omitempty"`
+	// KeeperRooms lays out newly generated sector-centre rooms with source keepers.
+	KeeperRooms bool `json:"keeperRooms,omitempty"`
 }
 
 // RoomState is a JSON-serializable snapshot of a single Room.
@@ -71,7 +73,8 @@ type EntityState struct {
 	MineralAmount int    `json:"mineralAmount,omitempty"`
 	Density       int    `json:"density,omitempty"`
 
-	InvaderHarvested int `json:"invaderHarvested,omitempty"`
+	InvaderHarvested int   `json:"invaderHarvested,omitempty"`
+	NextSpawnTime    int64 `json:"nextSpawnTime,omitempty"`
 
 	// Controller / ConstructionSite fields
 	Level              int    `json:"level,omitempty"`
@@ -178,6 +181,7 @@ func entityToState(e *Entity) EntityState {
 		MineralAmount:         e.MineralAmount,
 		Density:               e.Density,
 		InvaderHarvested:      e.InvaderHarvested,
+		NextSpawnTime:         e.NextSpawnTime,
 		Level:                 e.Level,
 		Progress:              e.Progress,
 		ProgressTotal:         e.ProgressTotal,
@@ -232,6 +236,7 @@ func stateToEntity(es EntityState) *Entity {
 		MineralAmount:         es.MineralAmount,
 		Density:               es.Density,
 		InvaderHarvested:      es.InvaderHarvested,
+		NextSpawnTime:         es.NextSpawnTime,
 		Level:                 es.Level,
 		Progress:              es.Progress,
 		ProgressTotal:         es.ProgressTotal,
@@ -295,16 +300,17 @@ func (w *World) ExportState() WorldState {
 	}
 
 	return WorldState{
-		GameTime:   w.GameTime,
-		Users:      cloneStringMap(w.Users),
-		UserByName: cloneStringMap(w.UserByName),
-		UserGCL:    cloneIntMap(w.UserGCL),
-		NextID:     w.nextID,
-		Status:     w.Status,
-		Rooms:      rooms,
-		Flags:      w.flagsState(),
-		Segments:   w.segmentsState(),
-		Invaders:   w.Invaders,
+		GameTime:    w.GameTime,
+		Users:       cloneStringMap(w.Users),
+		UserByName:  cloneStringMap(w.UserByName),
+		UserGCL:     cloneIntMap(w.UserGCL),
+		NextID:      w.nextID,
+		Status:      w.Status,
+		Rooms:       rooms,
+		Flags:       w.flagsState(),
+		Segments:    w.segmentsState(),
+		Invaders:    w.Invaders,
+		KeeperRooms: w.KeeperRooms,
 	}
 }
 
@@ -399,6 +405,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.Rooms = newRooms
 	w.flags = flagsFromState(st.Flags)
 	w.Invaders = st.Invaders
+	w.KeeperRooms = st.KeeperRooms
 	w.segMu.Lock()
 	w.segments = segmentsFromState(st.Segments)
 	w.segMu.Unlock()

@@ -2431,6 +2431,7 @@ var sdfModels = map[string]sdfDimensions{
 	"tombstone":       {12, 1.30, 1.65, 0.72},
 	"ruin":            {12, 1.30, 1.65, 0.72},
 	"extractor":       {13, 1.55, 1.95, 0.82},
+	"keeperLair":      {1, 1.65, 1.95, 0.85}, // the spawn's model, coloured by the theme
 	"link":            {14, 1.32, 1.35, 0.72},
 	"terminal":        {15, 1.50, 1.95, 0.80},
 }

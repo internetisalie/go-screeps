@@ -244,3 +244,13 @@ func TestRaidExitsSkipClaimedNeighbours(t *testing.T) {
 		t.Errorf("exits %v, want top, right and bottom, not left toward owned W6N1", exits)
 	}
 }
+
+// An invader that enters on an edge stays in its room (creeps/tick.js).
+func TestNPCsStayInTheirRoom(t *testing.T) {
+	w, _ := npcWorld(t)
+	inv := placeNPC(t, w, InvaderUserID, "W1N1", "inv", 0, 20, PartMove)
+	w.Step()
+	if inv.Room != "W1N1" || w.Rooms["W1N1"].Entities[inv.ID] == nil {
+		t.Errorf("invader on the edge went to %s", inv.Room)
+	}
+}

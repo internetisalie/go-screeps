@@ -68,6 +68,7 @@ func addTestCreep(w *World, room *Room, user, name string, x, y int, bodyParts [
 
 func TestGenerateRoomAndSpawnBot(t *testing.T) {
 	w := NewWorld()
+	w.KeeperRooms = false // W5N5 is a sector's centre; this wants an ordinary room
 	room := w.GenerateRoom("w5n5", 12345)
 	if room.Name != "W5N5" {
 		t.Fatalf("expected normalized room name W5N5, got %s", room.Name)

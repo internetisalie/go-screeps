@@ -304,17 +304,18 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 
 	// STRUCTURE.* structure type constants
 	tblSet(mod, "STRUCTURE", rt.TableValue(makeStrTable(map[string]string{
-		"SPAWN":      engine.StructureSpawn,
-		"EXTENSION":  engine.StructureExtension,
-		"ROAD":       engine.StructureRoad,
-		"WALL":       engine.StructureWall,
-		"RAMPART":    engine.StructureRampart,
-		"LINK":       engine.StructureLink,
-		"STORAGE":    engine.StructureStorage,
-		"TOWER":      engine.StructureTower,
-		"CONTAINER":  engine.StructureContainer,
-		"CONTROLLER": engine.StructureController,
-		"EXTRACTOR":  engine.StructureExtractor,
+		"SPAWN":       engine.StructureSpawn,
+		"EXTENSION":   engine.StructureExtension,
+		"ROAD":        engine.StructureRoad,
+		"WALL":        engine.StructureWall,
+		"RAMPART":     engine.StructureRampart,
+		"LINK":        engine.StructureLink,
+		"STORAGE":     engine.StructureStorage,
+		"TOWER":       engine.StructureTower,
+		"CONTAINER":   engine.StructureContainer,
+		"CONTROLLER":  engine.StructureController,
+		"EXTRACTOR":   engine.StructureExtractor,
+		"KEEPER_LAIR": engine.StructureKeeperLair,
 	})))
 
 	// EVENT.*, EVENT_ATTACK_TYPE.* and EVENT_HEAL_TYPE.*: Room.getEventLog entries.

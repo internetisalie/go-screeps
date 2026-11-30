@@ -454,7 +454,8 @@ func collectExitTransfers(w *World, roomNames []string) []transfer {
 		room := w.Rooms[rName]
 		creepIDs := make([]string, 0)
 		for id, e := range room.Entities {
-			if e.Type == TypeCreep && !e.Spawning && isAtEdge(e.X, e.Y) {
+			// creeps/tick.js: NPC creeps never leave their room.
+			if e.Type == TypeCreep && !e.Spawning && isAtEdge(e.X, e.Y) && !IsNPC(e.User) {
 				creepIDs = append(creepIDs, id)
 			}
 		}

@@ -214,6 +214,7 @@ func TestProceduralExitsAllReachable(t *testing.T) {
 
 func TestConstructionSiteExtractorAndRampartRules(t *testing.T) {
 	w := NewWorld()
+	w.KeeperRooms = false // W6N6 is by a sector's centre; this wants an ordinary room
 	room := w.GenerateRoom("W6N6", 13)
 	alice := w.EnsureUser("Alice")
 	bob := w.EnsureUser("Bob")

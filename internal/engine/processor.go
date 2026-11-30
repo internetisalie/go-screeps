@@ -398,6 +398,8 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 		tickMineral(e, w)
 	case StructureExtractor:
 		tickExtractor(e)
+	case StructureKeeperLair:
+		tickKeeperLair(e, w, room)
 	case StructureController:
 		tickController(e, w, room)
 	case StructureRoad:

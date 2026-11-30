@@ -24,7 +24,11 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 	exits := g.carveExits(w)
 	g.clearArea(25, 25, 4)
 	g.connectExits(exits)
-	g.placeResources(w)
+	if kind := w.keeperRoomKind(name); kind != 0 {
+		g.placeKeeperResources(w, kind == 1)
+	} else {
+		g.placeResources(w)
+	}
 	w.Rooms[name] = room
 	return room
 }
