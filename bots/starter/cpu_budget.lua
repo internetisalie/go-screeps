@@ -11,7 +11,7 @@ local ALPHA <const> = 0.01
 -- Growth leaves this fraction of the limit for bursts and planning.
 local HEADROOM <const> = 0.9
 -- Below this bucket the bot is already shedding work (see main.lua).
-local BUCKET_GROW <const> = 2000
+local BUCKET_GROW <const> = 200
 
 local M = {}
 

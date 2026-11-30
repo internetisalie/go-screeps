@@ -21,8 +21,9 @@ import (
 //   - Game.cpu.tickLimit = min(TickLimitMax, limit + bucket) is the hard budget
 //     for this turn; it is never below limit.
 //   - A turn that reaches tickLimit is interrupted. Intents it already issued
-//     stand; its Memory changes are discarded, as Screeps never serializes
-//     Memory for a terminated script.
+//     stand; its Memory changes are discarded, so a half-finished turn cannot
+//     leave Memory inconsistent. This is a deliberate divergence: the private
+//     server catches its timeout and still saves Memory (driver/runtime.js).
 //   - After each turn, bucket = clamp(bucket + limit - used, 0, BucketMax).
 //
 // A wall-clock backstop (a multiple of tickLimit) still guards against a Go
@@ -38,28 +39,35 @@ type CPUConfig struct {
 }
 
 const (
-	// DefaultCPULimit is the per-bot allowance before GCL, sized for 300
-	// simulation ticks per second: 3.33 ms per tick, less engine time outside
-	// the bots. It stands for Screeps' base of 20 CPU, so the GCL terms below
-	// are Screeps' scaled by the same factor.
+	// DefaultCPULimit is the per-bot allowance before GCL. It stands for
+	// Screeps' base of 20 CPU by effort equivalence: on it, a bot can do about
+	// the same tasks at the same speed, averaged over hundreds of ticks, as a
+	// Screeps bot on 20 CPU. It is not a conversion of operation costs (Lua,
+	// Go and V8 differ by different amounts per operation). The GCL terms,
+	// tickLimit and bucket below are Screeps' at the same scale.
 	DefaultCPULimit = 2.0
 	screepsBaseCPU  = 20.0
 	screepsPerGCL   = 10.0
 	screepsLimitMax = 300.0
 	screepsTickMax  = 500.0
 	screepsBucket   = 10000.0
+
+	// cpuScale converts Screeps CPU figures to this engine's allowance.
+	cpuScale = DefaultCPULimit / screepsBaseCPU
 )
 
-// DefaultCPUConfig is the Screeps model for a CPU-unlocked account, scaled to
-// the 300 TPS allowance: 2 + 1 per GCL level, at most 30.
+// DefaultCPUConfig is the Screeps model for a CPU-unlocked account at the
+// equivalent scale: 2 + 1 per GCL level, at most 30; tickLimit at most
+// 50 and the bucket at most 1,000. Every figure keeps its ratio to the limit,
+// so a turn can burst to 25× the limit and a full bucket lasts as many ticks
+// as in Screeps.
 func DefaultCPUConfig() CPUConfig {
-	scale := DefaultCPULimit / screepsBaseCPU
 	return CPUConfig{
 		Limit:        DefaultCPULimit,
-		PerGCL:       screepsPerGCL * scale,
-		LimitMax:     screepsLimitMax * scale,
-		TickLimitMax: screepsTickMax,
-		BucketMax:    screepsBucket,
+		PerGCL:       screepsPerGCL * cpuScale,
+		LimitMax:     screepsLimitMax * cpuScale,
+		TickLimitMax: screepsTickMax * cpuScale,
+		BucketMax:    screepsBucket * cpuScale,
 	}
 }
 
@@ -77,7 +85,7 @@ func (c CPUConfig) normalized() CPUConfig {
 		c.Limit = DefaultCPULimit
 	}
 	if c.TickLimitMax < c.Limit {
-		c.TickLimitMax = max(c.Limit, screepsTickMax)
+		c.TickLimitMax = max(c.Limit, screepsTickMax*cpuScale)
 	}
 	if c.BucketMax < 0 {
 		c.BucketMax = 0
@@ -159,6 +167,12 @@ const (
 	chargePathOp     = 15  // per A* node expansion
 	chargeRouteRoom  = 100 // per room expanded by a room route search
 	chargeMemValue   = 4   // per Memory value snapshotted
+	// chargeIntent is queueing one intent (lookup, validation, append):
+	// ~120-200 ns measured by BenchmarkQueueIntent, plus the Lua-to-Go
+	// argument handling. Screeps bills a flat 0.2 CPU per intent for the
+	// engine work it causes after the turn; here only the turn's own work is
+	// metered, so the processing step is not charged (see engine-parity.md).
+	chargeIntent = 20
 )
 
 // memSnapshot records Memory's contents table by table so a terminated turn

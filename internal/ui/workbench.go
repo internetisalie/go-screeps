@@ -32,7 +32,7 @@ var (
 
 // bucketLow is where StarterBot stops background planning; the workbench
 // flags a bot below it.
-const bucketLow = 2000
+const bucketLow = 200
 
 // workbenchModel is what the workbench keeps while another page shows: the
 // bot picked in the Bots rail, the Profiler's window, and the Logs and

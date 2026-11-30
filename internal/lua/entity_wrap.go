@@ -426,6 +426,7 @@ func (vm *BotVM) spawningMeta(spawnTbl *rt.Table, spawnID string) *rt.Table {
 				dirs = append(dirs, d)
 			}
 		}
+		vm.charge(chargeIntent)
 		code := vm.world.QueueSpawnAction(vm.UserID, engine.SetSpawnDirectionsRequest{ActorID: spawnID, Directions: dirs})
 		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
 	}, 2, false)))
@@ -433,6 +434,7 @@ func (vm *BotVM) spawningMeta(spawnTbl *rt.Table, spawnID string) *rt.Table {
 		if vm.world == nil {
 			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
+		vm.charge(chargeIntent)
 		code := vm.world.QueueSpawnAction(vm.UserID, engine.CancelSpawningRequest{ActorID: spawnID})
 		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
 	}, 1, false)))
@@ -446,6 +448,7 @@ func (vm *BotVM) bindActivateSafeMode(t *rt.Table, ctrlID string) {
 		if vm.world == nil {
 			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 		}
+		vm.charge(chargeIntent)
 		code := vm.world.QueueActivateSafeMode(vm.UserID, engine.ActivateSafeModeRequest{ActorID: ctrlID})
 		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
 	}, 1, false)))

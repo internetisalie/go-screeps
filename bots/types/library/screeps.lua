@@ -17,8 +17,8 @@
 ---Screeps CPU model. One CPU is one metered millisecond.
 ---@class GameCPU
 ---@field limit number Per-tick allowance; unused allowance accrues in the bucket.
----@field tickLimit number Hard budget this tick: min(500, limit + bucket). The turn is interrupted here and its Memory changes are discarded.
----@field bucket number Accrued allowance, at most 10,000.
+---@field tickLimit number Hard budget this tick: min(50, limit + bucket). The turn is interrupted here and its Memory changes are discarded.
+---@field bucket number Accrued allowance, at most 1,000 (Screeps' 10,000 scaled to the 2-CPU limit).
 local GameCPU = {}
 
 ---Returns CPU used so far this tick, including Game preparation.

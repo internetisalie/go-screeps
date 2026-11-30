@@ -36,7 +36,7 @@ func TestStarterDefersPlanningOnLowBucket(t *testing.T) {
 	}
 
 	for range 30 {
-		step(100)
+		step(10)
 	}
 	if avg, _ := vm.ExportMemory()["cpuAvg"].(float64); avg <= 0 {
 		t.Fatalf("Memory.cpuAvg = %v; the loop must record its CPU for the growth gate", vm.ExportMemory()["cpuAvg"])
@@ -75,7 +75,7 @@ func TestStarterGrowsOnlyWithCPUHeadroom(t *testing.T) {
 local sc=require('screeps'); local Colony=require('colony'); local B=require('cpu_budget')
 local home={name='W5N5',controller={my=true,level=4}}
 sc.Memory={rooms={},roomIntel={W4N5={sources=2},W6N5={sources=1}}}
-sc.Game={time=1,gcl={level=3},rooms={W5N5=home},cpu={limit=2,bucket=9000},
+sc.Game={time=1,gcl={level=3},rooms={W5N5=home},cpu={limit=2,bucket=900},
   map={describeExits=function() return {['3']='W4N5',['7']='W6N5'} end}}
 local function colony() local c=Colony.new(home); return c end
 
@@ -105,7 +105,7 @@ sc.Memory.roomIntel.W4N5.hostiles=1
 assert(colony():updateRemoteRoom()=='W6N5','an established colony may move its remote')
 
 -- A drained bucket closes growth whatever the average.
-sc.Memory.cpuAvg=0.1; sc.Game.cpu.bucket=1000
+sc.Memory.cpuAvg=0.1; sc.Game.cpu.bucket=100
 assert(not B.canGrow(sc.Game,sc.Memory),'no growth below the bucket floor')
 `)
 	if err != nil {

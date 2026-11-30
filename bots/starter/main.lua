@@ -14,8 +14,10 @@ local CpuBudget <const> = require("cpu_budget")
 -- before the engine starts interrupting them:
 --   * below BUCKET_SAVE, background room planning does not run;
 --   * below BUCKET_CRITICAL, creeps whose work can wait also skip their turn.
-local BUCKET_SAVE <const> = 2000
-local BUCKET_CRITICAL <const> = 500
+-- The engine's bucket holds at most 1,000 (Screeps' 10,000 scaled to its
+-- 2-CPU limit), so these are a tenth of the usual Screeps thresholds.
+local BUCKET_SAVE <const> = 200
+local BUCKET_CRITICAL <const> = 50
 local DEFERRABLE_ROLES <const> = {
     scout = true,
     claimer = true,

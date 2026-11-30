@@ -109,21 +109,21 @@ See the [SB-3 implementation plan](sb-3-colony-dashboard.md) for navigation, sel
 
 **Target files**: `internal/ui/workbench.go`, `internal/lua/workbench.go` (metrics ring buffer, REPL eval, hot-reload, structured memory tree).
 
-CPU figures follow the engine's Screeps model (`internal/lua/cpu.go`): one CPU is one metered millisecond, `Game.cpu.limit` is the per-tick allowance (2 + 1 per GCL level, at most 30, as Screeps' CPU Unlock scaled to the sim), unused allowance accrues in `Game.cpu.bucket` (up to 10,000), and a turn reaching `tickLimit = min(500, limit + bucket)` is interrupted with its Memory changes discarded. The workbench shows metered CPU, not wall time, against `limit`; wall time appears only in the engine timing card, where it decides throughput.
+CPU figures follow the engine's Screeps model (`internal/lua/cpu.go`): one CPU is one metered millisecond, `Game.cpu.limit` is the per-tick allowance (2 + 1 per GCL level, at most 30, as Screeps' CPU Unlock scaled to the sim), unused allowance accrues in `Game.cpu.bucket` (up to 1,000), and a turn reaching `tickLimit = min(50, limit + bucket)` is interrupted with its Memory changes discarded. The workbench shows metered CPU, not wall time, against `limit`; wall time appears only in the engine timing card, where it decides throughput.
 
 Delivered in two phases. **Phase 1 (profiler)**: the bots selector, the CPU & bucket profiler, the engine timing card and the measured t/s badge. **Phase 2**: error banner, scripts tree, hot-reload card, console and REPL, memory tree.
 
 #### Layout (3-Column Developer Workspace)
 1. **Top Sandbox Error Banner** (phase 2; conditional, dismissible):
-   - Appears whenever a bot hits a Lua runtime error or is interrupted at `tickLimit` (`Sandbox Error - Hivemind (t2415): combat.lua:412: interrupted at tickLimit (500 CPU)`), with `Copy Trace` and `×` buttons.
+   - Appears whenever a bot hits a Lua runtime error or is interrupted at `tickLimit` (`Sandbox Error - Hivemind (t2415): combat.lua:412: interrupted at tickLimit (50 CPU)`), with `Copy Trace` and `×` buttons.
 2. **Left Rail (`240px`) — Bots, Script Tree & Hot-Reload**:
-   - **Bots selector** (phase 1): Clickable cards showing each bot's status dot (green running, amber bucket below 2,000 or recent interrupt, red error), mean CPU over the window with `% of limit`, and bucket.
+   - **Bots selector** (phase 1): Clickable cards showing each bot's status dot (green running, amber bucket below 200 or recent interrupt, red error), mean CPU over the window with `% of limit`, and bucket.
    - **Scripts file tree** (phase 2): Lists loaded `.lua` modules for the selected bot (read-only preview or click to highlight).
    - **Hot-Reload card** (phase 2): Shows last reload tick & changed files + `Reload Scripts (<Bot>)` button (`Ctrl+R`) that re-reads bot scripts from disk (or embedded FS) without resetting world state.
 3. **Center Column — Profiler, Engine Timing, Console & Lua REPL**:
    - **CPU & Bucket Profiler** (phase 1, selected bot):
      - Summary stats: `avg`, `peak`, `min` CPU; `% of limit`; interrupted turns; bucket now and lowest. Window switcher (`60 ticks | 300 | 1,000`).
-     - Custom `control.CustomPaint` area sparklines for **CPU** (with a `limit` line and red markers on interrupted turns) and **Bucket** (0 to 10,000).
+     - Custom `control.CustomPaint` area sparklines for **CPU** (with a `limit` line and red markers on interrupted turns) and **Bucket** (0 to 1,000).
      - Lua VM memory is not charted: golua does not report a bot's live heap.
    - **Engine Timing** (phase 1, all bots): measured t/s against the requested rate, and mean wall time per tick split into bots (the slowest bot), world step, summaries, autosave and time between ticks, over the same window. These are the `-tick-timings` log fields.
    - **Console & Lua REPL** (phase 2, done, as separate Logs and Console pages sharing the Bots rail):

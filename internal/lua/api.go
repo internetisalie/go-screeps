@@ -1375,6 +1375,7 @@ func (vm *BotVM) roomCreateConstructionSite(t *rt.Thread, c *rt.GoCont) (rt.Cont
 			return nil, err
 		}
 	}
+	vm.charge(chargeIntent)
 	code := vm.world.QueueCreateConstructionSite(vm.UserID, engine.CreateConstructionSiteRequest{Room: roomName, X: x, Y: y, StructureType: structType})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
@@ -1580,6 +1581,7 @@ func (vm *BotVM) creepMove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
+	vm.charge(chargeIntent)
 	code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{ActorID: id, Direction: dir})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
@@ -1620,6 +1622,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if dir == 0 {
 			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
 		}
+		vm.charge(chargeIntent)
 		code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{ActorID: id, Direction: dir})
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
@@ -1640,6 +1643,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
 	}
 
+	vm.charge(chargeIntent)
 	code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{
 		ActorID:   id,
 		Direction: dir,
@@ -1847,6 +1851,7 @@ func targetAction[R ~struct{ ActorID, TargetID string }](vm *BotVM, queue func(*
 			ActorID:  actorID,
 			TargetID: targetID,
 		}
+		vm.charge(chargeIntent)
 		code := queue(vm.world, vm.UserID, request)
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
@@ -1863,6 +1868,7 @@ func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
+	vm.charge(chargeIntent)
 	code := vm.world.QueueCreepAction(vm.UserID, engine.TransferRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
@@ -1883,6 +1889,7 @@ func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 2, engine.ResourceEnergy)
 	amount := optInt(c, 3)
+	vm.charge(chargeIntent)
 	code := vm.world.QueueCreepAction(vm.UserID, engine.WithdrawRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
@@ -1899,6 +1906,7 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	resType := optString(c, 1, engine.ResourceEnergy)
 	amount := optInt(c, 2)
+	vm.charge(chargeIntent)
 	code := vm.world.QueueCreepAction(vm.UserID, engine.DropRequest{
 		ActorID:      actorID,
 		ResourceType: resType,
@@ -1912,6 +1920,7 @@ func (vm *BotVM) creepRangedMassAttack(t *rt.Thread, c *rt.GoCont) (rt.Cont, err
 	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
+	vm.charge(chargeIntent)
 	code := vm.world.QueueCreepAction(vm.UserID, engine.RangedMassAttackRequest{ActorID: actorID})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
@@ -1922,6 +1931,7 @@ func (vm *BotVM) creepSay(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	msg := optString(c, 1, "")
+	vm.charge(chargeIntent)
 	code := vm.world.QueueCreepAction(vm.UserID, engine.SayRequest{
 		ActorID: actorID,
 		Message: msg,
@@ -1971,6 +1981,7 @@ func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 
+	vm.charge(chargeIntent)
 	code := vm.world.QueueSpawnCreep(vm.UserID, request)
 
 	if code == engine.OK && memTbl != nil {
@@ -2021,6 +2032,7 @@ func (vm *BotVM) linkTransferEnergy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error)
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	amount := optInt(c, 2)
+	vm.charge(chargeIntent)
 	code := vm.world.QueueLinkTransfer(vm.UserID, engine.LinkTransferRequest{
 		ActorID:  actorID,
 		TargetID: targetID,

@@ -9,7 +9,7 @@ import (
 	"go-screeps/internal/screeps"
 )
 
-func setupTestRoom(t *testing.T) (*World, *Room, string, *Entity) {
+func setupTestRoom(t testing.TB) (*World, *Room, string, *Entity) {
 	t.Helper()
 	w := NewWorld()
 	room := w.GenerateRoom("W1N1", 42)

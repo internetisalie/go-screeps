@@ -173,7 +173,7 @@ func NewBotVM(username, userID string) *BotVM {
 		R:             r,
 		cleanup:       cleanup,
 		CPU:           DefaultCPUConfig(),
-		Bucket:        screepsBucket,
+		Bucket:        DefaultCPUConfig().BucketMax,
 		loadedModules: make(map[string]bool),
 		storeMeta:     make(map[*rt.Table]storeRef, 64),
 		entityRoom:    make(map[string]string, 128),
