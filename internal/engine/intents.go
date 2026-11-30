@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"slices"
 	"strings"
 
 	"go-screeps/internal/screeps"
@@ -10,19 +11,9 @@ import (
 func (w *World) ValidateSpawnCreep(userID string, r SpawnCreepRequest) int {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-
-	actor := w.getEntityLocked(r.ActorID)
-	if actor == nil {
-		return ErrInvalidTarget
-	}
-	if actor.User != userID {
-		return ErrNotOwner
-	}
-	room := w.Rooms[actor.Room]
-	if room == nil {
-		return ErrInvalidTarget
-	}
-	return w.validateSpawnCreepLocked(userID, actor, room, r)
+	w.pendingMu.Lock()
+	defer w.pendingMu.Unlock()
+	return w.spawnCreepCodeLocked(userID, r)
 }
 
 // listedEnergyAvailableLocked sums the energy held by the distinct spawns and extensions
@@ -41,10 +32,23 @@ func (w *World) listedEnergyAvailableLocked(ids []string) int {
 	return energy
 }
 
-func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Room, r SpawnCreepRequest) int {
-	body, creepName, directions := r.Body, r.CreepName, r.Directions
-	if actor.Type != StructureSpawn {
+// spawnCreepCodeLocked makes StructureSpawn.spawnCreep's checks in the order
+// game/structures.js makes them: name, NAME_EXISTS, directions, owner, BUSY, RCL, body and
+// energy. Caller holds the world read lock and pendingMu.
+func (w *World) spawnCreepCodeLocked(userID string, r SpawnCreepRequest) int {
+	if code := w.spawnArgsCodeLocked(userID, r); code != OK {
+		return code
+	}
+	actor := w.getEntityLocked(r.ActorID)
+	if actor == nil || actor.Type != StructureSpawn {
 		return ErrInvalidTarget
+	}
+	room := w.Rooms[actor.Room]
+	if room == nil {
+		return ErrInvalidTarget
+	}
+	if actor.User != userID {
+		return ErrNotOwner
 	}
 	if actor.SpawningInfo != nil {
 		return ErrBusy
@@ -52,20 +56,9 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 	if actor.Off {
 		return ErrRCLNotEnough
 	}
-	if strings.TrimSpace(creepName) == "" {
-		return ErrInvalidArgs
-	}
-	cost := BodyCost(body)
+	cost := BodyCost(r.Body)
 	if cost <= 0 {
 		return ErrInvalidArgs
-	}
-	for _, d := range directions {
-		if d < Top || d > TopLeft {
-			return ErrInvalidArgs
-		}
-	}
-	if code := w.spawnConflict(userID, actor.ID, creepName); code != OK {
-		return code
 	}
 	energy := room.EnergyAvailable(userID)
 	if r.EnergyStructures != nil {
@@ -75,6 +68,43 @@ func (w *World) validateSpawnCreepLocked(userID string, actor *Entity, room *Roo
 		return ErrNotEnoughEnergy
 	}
 	return OK
+}
+
+// spawnArgsCodeLocked makes spawnCreep's checks of its arguments, which come before any of
+// the spawn: the name, NAME_EXISTS and directions.
+func (w *World) spawnArgsCodeLocked(userID string, r SpawnCreepRequest) int {
+	if r.CreepName == "" || len(r.CreepName) > MaxCreepNameLength {
+		return ErrInvalidArgs
+	}
+	if w.creepNameTakenLocked(userID, r.CreepName) {
+		return ErrNameExists
+	}
+	if r.InvalidDirections || slices.ContainsFunc(r.Directions, func(d int) bool { return d < Top || d > TopLeft }) {
+		return ErrInvalidArgs
+	}
+	return OK
+}
+
+// creepNameTakenLocked reports whether user has a creep called name, spawning ones included,
+// or has asked any spawn for one this tick (structures.js createdCreepNames, which keeps a
+// name even when a later call on the same spawn replaces its intent). Caller holds the world
+// read lock and pendingMu.
+func (w *World) creepNameTakenLocked(user, name string) bool {
+	for _, r := range w.Rooms {
+		for _, e := range r.Entities {
+			if e.Type == TypeCreep && e.User == user && e.Name == name {
+				return true
+			}
+		}
+	}
+	if p := w.pending[user]; p != nil {
+		for _, in := range p.spawns {
+			if r, ok := in.request.(SpawnCreepRequest); ok && r.CreepName == name {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // QueueCreateConstructionSite validates and queues a construction site to be materialized on Step().

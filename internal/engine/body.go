@@ -25,8 +25,10 @@ var BodyPartCost = map[string]int{
 }
 
 const (
-	MaxCreepSize  = 50
-	CarryCapacity = 50
+	MaxCreepSize = 50
+	// MaxCreepNameLength is the longest name spawnCreep accepts.
+	MaxCreepNameLength = 100
+	CarryCapacity      = 50
 )
 
 // BodyPart represents a single body part of a creep.

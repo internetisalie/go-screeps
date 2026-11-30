@@ -3,6 +3,7 @@ package lua
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1963,85 +1964,169 @@ func (vm *BotVM) creepSay(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 // --- StructureSpawn, StructureTower, StructureLink methods ---
 
+// spawnCreep is StructureSpawn.spawnCreep(body, name, opts) (game/structures.js). On OK it
+// sets Memory.creeps[name] at once, to opts.memory, the entry already there or {}, and puts a
+// placeholder creep in Game.creeps until the real one appears next turn.
 func (vm *BotVM) spawnCreep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	fail := func(code int) (rt.Cont, error) { return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil }
+	spawnTbl, _ := argAt(c, 0).TryTable()
 	spawnID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+		return fail(engine.ErrInvalidTarget)
 	}
-	bodyTbl, ok := argAt(c, 1).TryTable()
-	if !ok {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
-	}
-	name, err := checkString(c, 2)
-	if err != nil {
-		return nil, err
-	}
+	name, okName := spawnName(argAt(c, 2))
 	optsVal := argAt(c, 3)
-
-	n := int(bodyTbl.Len())
-	if n <= 0 || n > maxCreepBodyParts {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+	optsTbl, okOpts := optsVal.TryTable()
+	if !okName || (!okOpts && !optsVal.IsNil()) {
+		return fail(engine.ErrInvalidArgs)
 	}
-	body := make([]string, 0, n)
-	for i := 1; i <= n; i++ {
-		if s, ok := tblGetInt(bodyTbl, i).TryString(); ok {
-			body = append(body, s)
-		}
-	}
-
-	memTbl, dryRun, dirs, energyStructures := parseSpawnOptions(optsVal)
+	opts := parseSpawnOptions(optsTbl)
 	request := engine.SpawnCreepRequest{
-		ActorID:          spawnID,
-		CreepName:        name,
-		Body:             body,
-		Directions:       dirs,
-		EnergyStructures: energyStructures,
+		ActorID:           spawnID,
+		CreepName:         name,
+		Body:              spawnBody(argAt(c, 1)),
+		Directions:        opts.dirs,
+		InvalidDirections: opts.badDirs,
+		EnergyStructures:  opts.energyStructures,
 	}
-
-	if dryRun {
-		code := vm.world.ValidateSpawnCreep(vm.UserID, request)
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+	if opts.dryRun {
+		return fail(vm.world.ValidateSpawnCreep(vm.UserID, request))
 	}
 
 	vm.charge(chargeIntent)
 	code := vm.world.QueueSpawnCreep(vm.UserID, request)
-
-	if code == engine.OK && memTbl != nil {
-		creepsMem := vm.ensureMemorySubtable("creeps")
-		tblSet(creepsMem, name, rt.TableValue(memTbl))
+	if code != engine.OK {
+		return fail(code)
 	}
+	creepsMem := vm.ensureMemorySubtable("creeps")
+	mem := opts.memory
+	if mem == nil {
+		mem = vm.getOrCreateCreepMemory(name)
+	}
+	tblSet(creepsMem, name, rt.TableValue(mem))
+	if game, ok := tblGet(vm.screepsMod, "Game").TryTable(); ok && spawnTbl != nil {
+		if gc, ok := tblGet(game, "creeps").TryTable(); ok {
+			tblSet(gc, name, rt.TableValue(vm.placeholderCreep(spawnTbl, name, request.Body, mem)))
+		}
+	}
+	return fail(engine.OK)
+}
 
-	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+// spawnName reads spawnCreep's name: a non-empty string, or a number as its text. Any other
+// value is ERR_INVALID_ARGS, as a missing name is in the reference.
+func spawnName(v rt.Value) (string, bool) {
+	switch v.Type() {
+	case rt.StringType:
+		s, _ := v.TryString()
+		return s, s != ""
+	case rt.IntType, rt.FloatType:
+		s, _ := v.ToString()
+		return s, true
+	}
+	return "", false
+}
+
+// spawnBody reads spawnCreep's body. A non-string part becomes "", which the engine rejects
+// as an unknown part, and a non-table body is nil, rejected as empty.
+func spawnBody(v rt.Value) []string {
+	tbl, ok := v.TryTable()
+	if !ok {
+		return nil
+	}
+	n := int(tbl.Len())
+	body := make([]string, n)
+	for i := range n {
+		body[i], _ = tblGetInt(tbl, i+1).TryString()
+	}
+	return body
+}
+
+// placeholderCreep is the stand-in game/structures.js puts in Game.creeps for a creep just
+// ordered: spawning, at the spawn, with a full-life, empty, undamaged body.
+func (vm *BotVM) placeholderCreep(spawnTbl *rt.Table, name string, body []string, mem *rt.Table) *rt.Table {
+	t := rt.NewTableWithCapacity(0, 16)
+	tblSet(t, "name", rt.StringValue(name))
+	tblSet(t, "spawning", rt.BoolValue(true))
+	tblSet(t, "my", rt.BoolValue(true))
+	tblSet(t, "owner", rt.TableValue(vm.ownerTable(vm.Username)))
+	if x, y, room, ok := extractPos(rt.TableValue(spawnTbl)); ok {
+		tblSet(t, "pos", rt.TableValue(vm.newRoomPosition(x, y, room)))
+	}
+	tblSet(t, "room", tblGet(spawnTbl, "room"))
+	bt := rt.NewTableWithCapacity(len(body), 0)
+	carry := 0
+	for i, p := range body {
+		part := rt.NewTableWithCapacity(0, 2)
+		tblSet(part, "type", rt.StringValue(p))
+		tblSet(part, "hits", rt.IntValue(100))
+		tblSetInt(bt, i+1, rt.TableValue(part))
+		if p == engine.PartCarry {
+			carry += engine.CarryCapacity
+		}
+	}
+	tblSet(t, "body", rt.TableValue(bt))
+	tblSet(t, "hits", rt.IntValue(int64(100*len(body))))
+	tblSet(t, "hitsMax", rt.IntValue(int64(100*len(body))))
+	tblSet(t, "ticksToLive", rt.IntValue(engine.CreepLifeTime))
+	tblSet(t, "carryCapacity", rt.IntValue(int64(carry)))
+	tblSet(t, "fatigue", rt.IntValue(0))
+	store := rt.NewTableWithCapacity(0, 1)
+	tblSet(store, engine.ResourceEnergy, rt.IntValue(0))
+	store.SetMetatable(vm.storeMT)
+	tblSet(t, "store", rt.TableValue(store))
+	tblSet(t, "memory", rt.TableValue(mem))
+	t.SetMetatable(vm.creepMT)
+	return t
+}
+
+type spawnOptions struct {
+	memory           *rt.Table
+	dryRun           bool
+	dirs             []int
+	badDirs          bool
+	energyStructures []string
 }
 
 // parseSpawnOptions reads spawnCreep's options. energyStructures is nil when the option is
-// absent, and non-nil (possibly empty) when it is given, as game/structures.js tells the two apart.
-func parseSpawnOptions(optsVal rt.Value) (memTbl *rt.Table, dryRun bool, dirs []int, energyStructures []string) {
-	if optsTbl, ok := optsVal.TryTable(); ok {
-		if esTbl, ok := tblGet(optsTbl, "energyStructures").TryTable(); ok {
-			energyStructures = []string{}
-			for i := 1; i <= int(esTbl.Len()); i++ {
-				if id, ok := extractTargetID(tblGetInt(esTbl, i)); ok {
-					energyStructures = append(energyStructures, id)
-				}
-			}
-		}
-		if m, ok := tblGet(optsTbl, "memory").TryTable(); ok {
-			memTbl = m
-		}
-		if d := tblGet(optsTbl, "dryRun"); !d.IsNil() {
-			dryRun = rt.Truth(d)
-		}
-		if dTbl, ok := tblGet(optsTbl, "directions").TryTable(); ok {
-			dn := min(int(dTbl.Len()), 8)
-			for i := 1; i <= dn; i++ {
-				if d, ok := asInt(tblGetInt(dTbl, i)); ok {
-					dirs = append(dirs, d)
-				}
+// absent, and non-nil (possibly empty) when it is given, as game/structures.js tells the two
+// apart. directions, when given, must be a non-empty list of integers; duplicates are dropped.
+func parseSpawnOptions(optsTbl *rt.Table) spawnOptions {
+	var o spawnOptions
+	if optsTbl == nil {
+		return o
+	}
+	if esTbl, ok := tblGet(optsTbl, "energyStructures").TryTable(); ok {
+		o.energyStructures = []string{}
+		for i := 1; i <= int(esTbl.Len()); i++ {
+			if id, ok := extractTargetID(tblGetInt(esTbl, i)); ok {
+				o.energyStructures = append(o.energyStructures, id)
 			}
 		}
 	}
-	return memTbl, dryRun, dirs, energyStructures
+	o.memory, _ = tblGet(optsTbl, "memory").TryTable()
+	o.dryRun = rt.Truth(tblGet(optsTbl, "dryRun"))
+	o.dirs, o.badDirs = spawnDirections(tblGet(optsTbl, "directions"))
+	return o
+}
+
+func spawnDirections(v rt.Value) (dirs []int, bad bool) {
+	if v.IsNil() {
+		return nil, false
+	}
+	tbl, ok := v.TryTable()
+	if !ok || tbl.Len() == 0 {
+		return nil, true
+	}
+	for i := 1; i <= int(tbl.Len()); i++ {
+		f, ok := asFloat(tblGetInt(tbl, i))
+		if !ok || f != float64(int(f)) {
+			return nil, true
+		}
+		if d := int(f); !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs, false
 }
 
 // structureIsActive is Structure.isActive (game/structures.js): false for an

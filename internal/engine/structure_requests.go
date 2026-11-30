@@ -7,14 +7,28 @@ type SpawnCreepRequest struct {
 	// EnergyStructures lists the spawns and extensions to draw from, in order. Nil draws in
 	// the default order; an empty non-nil list draws from nothing.
 	EnergyStructures []string
+	// InvalidDirections marks a directions option that was given but is not a non-empty list
+	// of integers; spawnCreep returns ERR_INVALID_ARGS for it at the directions check.
+	InvalidDirections bool
 }
 
+// QueueSpawnCreep validates and queues a spawnCreep. A later call on the same spawn this
+// tick replaces the earlier one, and both return OK, as in the reference.
 func (w *World) QueueSpawnCreep(user string, r SpawnCreepRequest) int {
-	return w.QueueSpawnAction(user, r)
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	w.pendingMu.Lock()
+	defer w.pendingMu.Unlock()
+	if code := w.spawnCreepCodeLocked(user, r); code != OK {
+		return code
+	}
+	p := w.pendingForLocked(user)
+	p.spawns = append(p.spawns, authorized[SpawnAction]{user, r.clone()})
+	return OK
 }
 
 func (r SpawnCreepRequest) validate(v actorContext) int {
-	return v.w.validateSpawnCreepLocked(v.userID, v.actor, v.room, r)
+	return v.w.spawnCreepCodeLocked(v.userID, r)
 }
 
 type LinkTransferRequest struct {

@@ -1,33 +1,5 @@
 package engine
 
-func (w *World) spawnConflict(userID, actorID, creepName string) int {
-	// Check duplicate creep name across world.
-	for _, r := range w.Rooms {
-		for _, e := range r.Entities {
-			if e.Type == TypeCreep && e.User == userID && e.Name == creepName {
-				return ErrNameExists
-			}
-		}
-	}
-	// Also check the user's pending spawn intents this tick.
-	var spawns []authorized[SpawnAction]
-	if p := w.pending[userID]; p != nil {
-		spawns = p.spawns
-	}
-	for _, pending := range spawns {
-		r, ok := pending.request.(SpawnCreepRequest)
-		if ok {
-			if r.ActorID == actorID {
-				return ErrBusy
-			}
-			if r.CreepName == creepName {
-				return ErrNameExists
-			}
-		}
-	}
-	return OK
-}
-
 func structureAllowance(room *Room, userID, structureType string) int {
 	rcl := 0
 	if ctrl := room.FindController(); ctrl != nil && ctrl.User == userID {

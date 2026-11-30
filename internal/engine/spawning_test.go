@@ -29,9 +29,9 @@ func TestSpawningWithExtensions(t *testing.T) {
 	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "Harvester1", Body: body}); code != OK {
 		t.Fatalf("spawnCreep failed: %d", code)
 	}
-	// Duplicate / busy checks.
-	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "Harvester2", Body: []string{PartMove}}); code != ErrBusy {
-		t.Fatalf("expected ERR_BUSY, got %d", code)
+	// A name asked for this tick is taken.
+	if code := w.QueueSpawnCreep(user, SpawnCreepRequest{ActorID: spawn.ID, CreepName: "Harvester1", Body: []string{PartMove}}); code != ErrNameExists {
+		t.Fatalf("expected ERR_NAME_EXISTS, got %d", code)
 	}
 
 	w.Step() // Starts spawning; deducts 300 from spawn + 50 from ext1 (the nearer extension).
