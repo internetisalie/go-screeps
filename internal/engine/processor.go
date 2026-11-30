@@ -56,6 +56,7 @@ func (w *World) Step() {
 
 	// 1. Intents: new spawns, creep actions, towers and links. Combat damage and healing are
 	//    buffered so duels are order-independent.
+	w.pulls.reset()
 	processSpawnIntents(w, pending.spawns)
 	deltas := newCombatDeltas()
 	processCreepActions(w, pending.creeps, deltas)

@@ -115,6 +115,7 @@ return function(Game)
 
     check(A:say("hi") == OK and A:cancelOrder("say") == OK, "cancelOrder")
     check(A:cancelOrder("say") == ERR.NOT_FOUND, "nothing left to cancel")
+    check(A:pull(B) == ERR.NOT_IN_RANGE and A:move(B) == ERR.NOT_IN_RANGE, "pull and move(creep) need an adjacent creep")
     check(A:moveByPath(path) == OK, "moveByPath")
     check(B:suicide() == OK, "suicide")
 end

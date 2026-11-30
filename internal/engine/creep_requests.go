@@ -5,9 +5,12 @@ import (
 	"math"
 )
 
+// MoveRequest is Creep.move: a direction, or (TargetID) a step onto an adjacent creep's tile,
+// the form a pulled creep uses to follow its puller.
 type MoveRequest struct {
 	ActorID   string
 	Direction int
+	TargetID  string
 }
 
 func (w *World) QueueMove(user string, r MoveRequest) int {
@@ -15,6 +18,17 @@ func (w *World) QueueMove(user string, r MoveRequest) int {
 }
 
 func (r MoveRequest) validate(v actorContext) int {
+	if r.TargetID != "" {
+		// game/creeps.js: a move toward a creep checks only that it is next to this one.
+		target := v.room.Entities[r.TargetID]
+		if target == nil || target.Type != TypeCreep {
+			return ErrInvalidTarget
+		}
+		if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
+			return ErrNotInRange
+		}
+		return OK
+	}
 	if r.Direction < Top || r.Direction > TopLeft {
 		return ErrInvalidArgs
 	}
@@ -936,4 +950,32 @@ func (r SuicideRequest) validate(v actorContext) int {
 func (r SuicideRequest) apply(ctx creepContext) {
 	spawnTombstone(ctx.w, ctx.room, ctx.actor, CreepCorpseRate)
 	delete(ctx.room.Entities, ctx.actor.ID)
+}
+
+// PullRequest is Creep.pull (creeps/pull.js): the creep tows an adjacent creep this tick. The
+// towed creep moves onto the puller's tile with move(puller), even when tired or without
+// MOVE parts, and its fatigue goes to the puller.
+type PullRequest struct{ ActorID, TargetID string }
+
+func (r PullRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, kindPull}
+}
+
+func (r PullRequest) validate(v actorContext) int {
+	target := v.room.Entities[r.TargetID]
+	if target == nil || target.Type != TypeCreep || target.Spawning || target.ID == r.ActorID {
+		return ErrInvalidTarget
+	}
+	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
+		return ErrNotInRange
+	}
+	return OK
+}
+
+func (r PullRequest) apply(ctx creepContext) {
+	target := ctx.room.Entities[r.TargetID]
+	if target == nil || target.Type != TypeCreep || target.Spawning || ChebyshevDist(ctx.actor.X, ctx.actor.Y, target.X, target.Y) > 1 {
+		return
+	}
+	ctx.w.pulls.add(ctx.actor.ID, target.ID)
 }

@@ -29,8 +29,9 @@
 ---@field memory table<string, any>
 local Creep = {}
 
----Move 1 tile in the given direction (TOP..TOP_LEFT).
----@param direction ScreepsDirection
+---Move 1 tile in the given direction (TOP..TOP_LEFT), or onto an adjacent creep's tile (how a
+---pulled creep follows its puller).
+---@param direction ScreepsDirection|Creep
 ---@return ScreepsReturnCode
 function Creep:move(direction) end
 
@@ -135,6 +136,12 @@ function Creep:dismantle(target) end
 ---@param public? boolean
 ---@return ScreepsReturnCode
 function Creep:say(message, public) end
+
+---Tow an adjacent creep this tick: it follows with target:move(this creep), even without MOVE
+---parts or while tired, and its fatigue goes to this creep.
+---@param target Creep
+---@return ScreepsReturnCode
+function Creep:pull(target) end
 
 ---Kill the creep at once, leaving a tombstone.
 ---@return ScreepsReturnCode

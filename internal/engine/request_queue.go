@@ -144,6 +144,7 @@ const (
 	kindUpgradeController
 	kindReserveController
 	kindAttackController
+	kindPull
 	numActionKinds
 )
 
@@ -193,7 +194,7 @@ var creepActionNames = map[string]actionKind{
 	"harvest": kindHarvest, "repair": kindRepair, "build": kindBuild, "rangedMassAttack": kindRangedMassAttack,
 	"rangedAttack": kindRangedAttack, "say": kindSay, "suicide": kindSuicide, "claimController": kindClaimController,
 	"upgradeController": kindUpgradeController, "reserveController": kindReserveController,
-	"attackController": kindAttackController,
+	"attackController": kindAttackController, "pull": kindPull,
 }
 
 // CancelCreepOrder is Creep.cancelOrder: it removes the intent of that name (an action, or

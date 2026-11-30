@@ -472,6 +472,7 @@ func (vm *BotVM) initMetatables() {
 		"dismantle":          {targetAction(vm, queueCreepTarget[engine.DismantleRequest]), 2},
 		"say":                {vm.creepSay, 2},
 		"suicide":            {vm.creepSuicide, 1},
+		"pull":               {targetAction(vm, queueCreepTarget[engine.PullRequest]), 2},
 		"cancelOrder":        {vm.creepCancelOrder, 2},
 		"moveByPath":         {vm.creepMoveByPath, 2},
 		"getActiveBodyparts": {vm.creepGetActiveBodyparts, 2},
@@ -1583,6 +1584,12 @@ func (vm *BotVM) creepMove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	id, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	if targetID, isObj := extractTargetID(argAt(c, 1)); isObj {
+		// move(creep): step onto an adjacent creep's tile, how a towed creep follows its puller.
+		vm.charge(chargeIntent)
+		code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{ActorID: id, TargetID: targetID})
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 	dir, err := checkInt(c, 1)
 	if err != nil {

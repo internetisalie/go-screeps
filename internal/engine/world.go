@@ -136,6 +136,8 @@ type World struct {
 	pending   map[string]*pendingRequests // by userID
 	events    []WorldEvent
 	eventSeq  uint64
+	// pulls holds this tick's Creep.pull links, set by the pull actions and read by movement.
+	pulls pullLinks
 }
 
 // WorldEvent records a high-signal colony or combat milestone in the simulation.
