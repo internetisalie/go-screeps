@@ -388,6 +388,10 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 		tickSpawn(e, energyAvailable, regen)
 	case TypeSource:
 		tickSource(e, w, ctrl)
+	case TypeMineral:
+		tickMineral(e, w)
+	case StructureExtractor:
+		tickExtractor(e)
 	case StructureController:
 		tickController(e, w, room)
 	case StructureRoad:

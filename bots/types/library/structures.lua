@@ -103,6 +103,12 @@ function StructureLink:transferEnergy(target, amount) end
 ---@class Mineral : RoomObject
 ---@field mineralType ResourceType
 ---@field mineralAmount integer
+---@field density integer DENSITY_*: 1 low, 2 moderate, 3 high, 4 ultra
+---@field ticksToRegeneration? integer set once the mineral is empty
+
+---Harvesting a mineral needs one; it rests EXTRACTOR_COOLDOWN ticks after each harvest.
+---@class StructureExtractor : Structure
+---@field cooldown integer
 
 ---@class Resource : RoomObject
 ---@field resourceType ResourceType

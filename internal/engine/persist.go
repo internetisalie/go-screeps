@@ -65,6 +65,7 @@ type EntityState struct {
 	// Mineral fields
 	MineralType   string `json:"mineralType,omitempty"`
 	MineralAmount int    `json:"mineralAmount,omitempty"`
+	Density       int    `json:"density,omitempty"`
 
 	// Controller / ConstructionSite fields
 	Level              int    `json:"level,omitempty"`
@@ -167,6 +168,7 @@ func entityToState(e *Entity) EntityState {
 		NextRegenerationTime:  e.NextRegenerationTime,
 		MineralType:           e.MineralType,
 		MineralAmount:         e.MineralAmount,
+		Density:               e.Density,
 		Level:                 e.Level,
 		Progress:              e.Progress,
 		ProgressTotal:         e.ProgressTotal,
@@ -191,6 +193,9 @@ func entityToState(e *Entity) EntityState {
 }
 
 func stateToEntity(es EntityState) *Entity {
+	if es.Type == TypeMineral {
+		es.Density = densityOrDefault(es.Density)
+	}
 	return &Entity{
 		ID:                    es.ID,
 		Type:                  es.Type,
@@ -215,6 +220,7 @@ func stateToEntity(es EntityState) *Entity {
 		NextRegenerationTime:  es.NextRegenerationTime,
 		MineralType:           es.MineralType,
 		MineralAmount:         es.MineralAmount,
+		Density:               es.Density,
 		Level:                 es.Level,
 		Progress:              es.Progress,
 		ProgressTotal:         es.ProgressTotal,

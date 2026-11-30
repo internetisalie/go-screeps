@@ -195,6 +195,12 @@ local RawMemory = {}
 ---@param ids integer[] at most 10 ids, 0-99
 function RawMemory.setActiveSegments(ids) end
 
+---@class ScreepsDensity
+---@field LOW integer
+---@field MODERATE integer
+---@field HIGH integer
+---@field ULTRA integer
+
 ---@class ScreepsEvent
 ---@field ATTACK integer
 ---@field OBJECT_DESTROYED integer
@@ -267,6 +273,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field LOOK ScreepsLook
 ---@field COLOR ScreepsColor
 ---@field EVENT ScreepsEvent
+---@field DENSITY ScreepsDensity
 ---@field RawMemory RawMemory
 ---@field EVENT_ATTACK_TYPE ScreepsEventAttackType
 ---@field EVENT_HEAL_TYPE ScreepsEventHealType

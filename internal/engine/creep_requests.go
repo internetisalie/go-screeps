@@ -55,17 +55,18 @@ func (r HarvestRequest) validate(v actorContext) int {
 	if target == nil || (target.Type != TypeSource && target.Type != TypeMineral) {
 		return ErrInvalidTarget
 	}
+	// game/creeps.js: an empty target is reported before one out of range.
+	if target.Type == TypeSource && target.Energy <= 0 || target.Type == TypeMineral && target.MineralAmount <= 0 {
+		return ErrNotEnoughResources
+	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
 		return ErrNotInRange
-	}
-	if target.Type == TypeSource && target.Energy <= 0 {
-		return ErrNotEnoughResources
 	}
 	if target.Type == TypeSource && sourcesClaimedByOther(v.room, v.userID) {
 		return ErrNotOwner
 	}
-	if target.Type == TypeMineral && target.MineralAmount <= 0 {
-		return ErrNotEnoughResources
+	if target.Type == TypeMineral {
+		return mineralHarvestCode(v.room, target, v.userID)
 	}
 	return OK
 }

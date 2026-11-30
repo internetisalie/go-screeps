@@ -513,12 +513,14 @@ func (g *roomGenerator) placeResources(w *World) {
 	g.clearArea(minPos[0], minPos[1], 1)
 	minID := w.nextEntityID("min")
 	room.Entities[minID] = &Entity{
-		ID:            minID,
-		Type:          TypeMineral,
-		Room:          name,
-		X:             minPos[0],
-		Y:             minPos[1],
-		MineralType:   minerals[rng.Intn(len(minerals))],
-		MineralAmount: MineralDensityAmount,
+		ID:          minID,
+		Type:        TypeMineral,
+		Room:        name,
+		X:           minPos[0],
+		Y:           minPos[1],
+		MineralType: minerals[rng.Intn(len(minerals))],
 	}
+	density := pickDensity(rng.Float64())
+	room.Entities[minID].Density = density
+	room.Entities[minID].MineralAmount = MineralDensity[density]
 }

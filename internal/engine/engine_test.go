@@ -548,22 +548,13 @@ func TestDismantleRangedHealMineralDecayAndSites(t *testing.T) {
 		t.Fatalf("dismantle alone: wall=%d, want 100", wall.Hits)
 	}
 
-	// Test mineral harvesting.
+	// Mineral harvesting is covered in minerals_test.go.
 	var minEnt *Entity
 	for _, e := range room.Entities {
 		if e.Type == TypeMineral {
 			minEnt = e
 			break
 		}
-	}
-	worker.X, worker.Y = minEnt.X+1, minEnt.Y
-	prevAmt := minEnt.MineralAmount
-	if c := w.QueueCreepAction(user, HarvestRequest{ActorID: worker.ID, TargetID: minEnt.ID}); c != OK {
-		t.Fatalf("mineral harvest failed: %d", c)
-	}
-	w.Step()
-	if minEnt.MineralAmount != prevAmt-2 || worker.UsedCapacity(minEnt.MineralType) != 2 {
-		t.Fatalf("unexpected mineral harvest: rem=%d creep=%d", minEnt.MineralAmount, worker.UsedCapacity(minEnt.MineralType))
 	}
 
 	// Test container, rampart, tombstone decay, and controller downgrade.

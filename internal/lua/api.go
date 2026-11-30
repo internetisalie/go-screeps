@@ -334,6 +334,10 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"MELEE": engine.EventHealTypeMelee, "RANGED": engine.EventHealTypeRanged,
 	})))
 
+	tblSet(mod, "DENSITY", rt.TableValue(makeIntTable(map[string]int{
+		"LOW": engine.DensityLow, "MODERATE": engine.DensityModerate, "HIGH": engine.DensityHigh, "ULTRA": engine.DensityUltra,
+	})))
+
 	tblSet(mod, "COLOR", rt.TableValue(makeIntTable(map[string]int{
 		"RED": engine.ColorRed, "PURPLE": engine.ColorPurple, "BLUE": engine.ColorBlue, "CYAN": engine.ColorCyan,
 		"GREEN": engine.ColorGreen, "YELLOW": engine.ColorYellow, "ORANGE": engine.ColorOrange,

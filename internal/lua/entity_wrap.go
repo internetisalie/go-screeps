@@ -307,6 +307,10 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 	case engine.TypeMineral:
 		tblSet(t, "mineralType", rt.StringValue(e.MineralType))
 		tblSet(t, "mineralAmount", rt.IntValue(int64(e.MineralAmount)))
+		tblSet(t, "density", rt.IntValue(int64(e.Density)))
+		setOpt(t, "ticksToRegeneration", e.NextRegenerationTime > 0, rt.IntValue(max(e.NextRegenerationTime-gameTime, 0)))
+	case engine.StructureExtractor:
+		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
 	case engine.TypeConstructionSite:
 		tblSet(t, "structureType", rt.StringValue(e.StructureType))
 		tblSet(t, "progress", rt.IntValue(int64(e.Progress)))

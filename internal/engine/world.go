@@ -54,6 +54,9 @@ type Entity struct {
 	// Mineral fields
 	MineralType   string
 	MineralAmount int
+	Density       int // DENSITY_*
+
+	extracted bool // an extractor harvested through this tick (minerals.go)
 
 	// Controller / ConstructionSite fields
 	Level              int
@@ -705,6 +708,7 @@ type dbObject struct {
 	NextRegenerationTime  int64          `json:"nextRegenerationTime"`
 	MineralType           string         `json:"mineralType"`
 	MineralAmount         int            `json:"mineralAmount"`
+	Density               int            `json:"density"`
 	Level                 int            `json:"level"`
 	Progress              int            `json:"progress"`
 	ProgressTotal         int            `json:"progressTotal"`
@@ -830,6 +834,10 @@ func snapshotSource(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
 func snapshotMineral(e *Entity, raw map[string]any) {
 	raw["mineralType"] = e.MineralType
 	raw["mineralAmount"] = float64(e.MineralAmount)
+	raw["density"] = float64(e.Density)
+	if e.NextRegenerationTime > 0 {
+		raw["nextRegenerationTime"] = float64(e.NextRegenerationTime)
+	}
 }
 
 func snapshotController(e *Entity, raw map[string]any) {
@@ -883,6 +891,10 @@ func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject
 		snapshotSpawn(e, raw, obj)
 	case StructureExtension, StructureTower, StructureLink:
 		snapshotExtension(e, raw, obj)
+	case StructureExtractor:
+		if e.Cooldown > 0 {
+			raw["cooldown"] = float64(e.Cooldown)
+		}
 	case TypeSource:
 		snapshotSource(e, raw, obj)
 	case TypeMineral:
@@ -954,6 +966,9 @@ func importRoomMineral(doc *dbObject, r *Room, id string) {
 		Y:             doc.Y,
 		MineralType:   mt,
 		MineralAmount: doc.MineralAmount,
+		Density:       densityOrDefault(doc.Density),
+
+		NextRegenerationTime: doc.NextRegenerationTime,
 	}
 }
 
@@ -1318,6 +1333,7 @@ func (w *World) importStaticObjects(db *lokiDB) {
 				EnergyCapacity int    `json:"energyCapacity"`
 				MineralType    string `json:"mineralType"`
 				MineralAmount  int    `json:"mineralAmount"`
+				Density        int    `json:"density"`
 			}
 			if err := json.Unmarshal(item, &doc); err != nil {
 				continue
@@ -1352,7 +1368,7 @@ func (w *World) importStaticObjects(db *lokiDB) {
 			case TypeMineral:
 				amt := doc.MineralAmount
 				if amt <= 0 {
-					amt = MineralDensityAmount
+					amt = MineralDensity[densityOrDefault(doc.Density)]
 				}
 				mt := doc.MineralType
 				if mt == "" {
@@ -1366,6 +1382,7 @@ func (w *World) importStaticObjects(db *lokiDB) {
 					Y:             doc.Y,
 					MineralType:   mt,
 					MineralAmount: amt,
+					Density:       densityOrDefault(doc.Density),
 				}
 			case StructureController:
 				r.Entities[id] = &Entity{
