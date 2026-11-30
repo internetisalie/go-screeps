@@ -12,7 +12,7 @@ env:
 
 builds:
   - id: go-screeps
-    main: .
+    main: ./cmd/go-screeps
     binary: go-screeps
     goos:
       - linux

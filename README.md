@@ -95,7 +95,7 @@ a server.
 
 | Path | |
 | --- | --- |
-| `main.go` | Starts the viewer. |
+| `cmd/go-screeps` | Starts the viewer. |
 | `internal/engine` | The simulation: world state, intents, movement and path finding, harvesting, building, spawning, combat, towers, links, decay, room generation and persistence. |
 | `internal/lua` | The bot runtime: the Screeps API in Lua, CPU metering and sandboxing, `Memory`, telemetry, logs, the console REPL and save files. |
 | `internal/htn` | The budgeted HTN planner behind `require('htn')`. |

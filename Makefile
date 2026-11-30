@@ -14,7 +14,7 @@ run: build
 	./go-screeps -local -room W9N7
 
 build:
-	go build -o go-screeps .
+	go build -o go-screeps ./cmd/go-screeps
 	go build -o sim-bench ./cmd/sim-bench
 
 test:
