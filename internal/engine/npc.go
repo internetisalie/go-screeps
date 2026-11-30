@@ -224,29 +224,91 @@ func HasActiveBodyparts(e Entity, part string) bool {
 
 // NPCPathOpts are the fake-runtime findPath options the NPCs use.
 type NPCPathOpts struct {
-	IgnoreRoads  bool
-	IgnoreCreeps bool
-	Flee         bool
-	MaxOps       int
-	CostMatrix   *CostMatrix
+	IgnoreRoads                  bool
+	IgnoreCreeps                 bool
+	IgnoreDestructibleStructures bool
+	Flee                         bool
+	MaxOps                       int
+	// CostCallback may change the room's cost matrix, as the reference's costCallback: 0 is
+	// the terrain's cost and 255 blocks.
+	CostCallback func(cm *CostMatrix)
+}
+
+// npcObstacles are OBSTACLE_OBJECT_TYPES with the portal, as fake-runtime defaultCostMatrix
+// has them, for the types this engine has; destructible says which ignoreDestructibleStructures
+// lets through.
+var npcObstacles = map[string]struct{ destructible bool }{
+	TypeCreep: {}, TypeSource: {}, TypeMineral: {}, StructureController: {},
+	StructureSpawn: {true}, StructureWall: {true}, StructureExtension: {true}, StructureLink: {true},
+	StructureStorage: {true}, StructureTower: {true},
+}
+
+// npcCostMatrix is fake-runtime defaultCostMatrix for a creep of user: obstacles, another
+// user's rampart and the user's own obstacle construction sites block, and roads cost 1.
+func npcCostMatrix(room *Room, user string, opts NPCPathOpts) *CostMatrix {
+	cm := NewCostMatrix()
+	for _, e := range room.Entities {
+		if InBounds(e.X, e.Y) && npcBlocks(e, user, opts) {
+			cm.Set(e.X, e.Y, 255)
+		}
+	}
+	if !opts.IgnoreRoads {
+		for _, e := range room.Entities {
+			if e.Type == StructureRoad && InBounds(e.X, e.Y) && cm.Get(e.X, e.Y) < 255 {
+				cm.Set(e.X, e.Y, 1)
+			}
+		}
+	}
+	return cm
+}
+
+// npcBlocks is whether e is impassable in npcCostMatrix.
+func npcBlocks(e *Entity, user string, opts NPCPathOpts) bool {
+	if ob, ok := npcObstacles[e.Type]; ok {
+		return (!opts.IgnoreDestructibleStructures || !ob.destructible) && (!opts.IgnoreCreeps || e.Type != TypeCreep)
+	}
+	switch {
+	case opts.IgnoreDestructibleStructures:
+		return false
+	case e.Type == StructureRampart:
+		return e.User != user
+	case e.Type == TypeConstructionSite && e.User == user:
+		_, ob := npcObstacles[e.StructureType]
+		return ob && e.StructureType != TypeCreep
+	}
+	return false
 }
 
 // FindPath is fake-runtime findPath: a search within this room from (x, y) for a creep of
-// the controller's user. Roads cost 1, plains 2 and swamps 10, or plains 1 and swamps 5 with
-// IgnoreRoads; another user's rampart blocks.
+// the controller's user over npcCostMatrix. Plains cost 2 and swamps 10, or 1 and 5 with
+// IgnoreRoads.
 func (v *NPCView) FindPath(x, y int, goals []Goal, opts NPCPathOpts) PathResult {
-	po := PathOpts{
-		IgnoreCreeps: opts.IgnoreCreeps,
-		IgnoreRoads:  opts.IgnoreRoads,
-		Flee:         opts.Flee,
-		MaxOps:       opts.MaxOps,
-		CostMatrix:   opts.CostMatrix,
-		MoverUser:    v.user,
-	}
+	plain, swamp := uint8(2), uint8(10)
 	if opts.IgnoreRoads {
-		po.PlainCost, po.SwampCost = 1, 5
+		plain, swamp = 1, 5
 	}
-	return SearchPath(v.room, x, y, goals, po)
+	cm := npcCostMatrix(v.room, v.user, opts)
+	if opts.CostCallback != nil {
+		opts.CostCallback(cm)
+	}
+	// Every tile gets its cost in the matrix, so nothing of SearchPath's own overlay remains.
+	for i := range RoomSize * RoomSize {
+		if cm.Bits[i] != 0 {
+			continue
+		}
+		switch v.room.Terrain[i] {
+		case TerrainMaskWall:
+			cm.Bits[i] = 255
+		case TerrainMaskSwamp:
+			cm.Bits[i] = swamp
+		default:
+			cm.Bits[i] = plain
+		}
+	}
+	return SearchPath(v.room, x, y, goals, PathOpts{
+		PlainCost: plain, SwampCost: swamp, IgnoreRoads: opts.IgnoreRoads, Flee: opts.Flee,
+		MaxOps: opts.MaxOps, CostMatrix: cm,
+	})
 }
 
 // Flee is fake-runtime flee: the first step of a path out of range of every hostile, or 0.

@@ -243,7 +243,7 @@ func TestCombatTowersLinksAndPassives(t *testing.T) {
 	w.Rooms["W2N2"] = room
 	alice := w.EnsureUser("Alice")
 	claimTestController(room, alice, 8)
-	invader := "2"
+	invader := w.EnsureUser("Mallory")
 
 	// Place tower at (20,20) with 1000 energy.
 	tower := &Entity{

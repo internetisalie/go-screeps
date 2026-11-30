@@ -21,6 +21,8 @@ type WorldState struct {
 	Flags map[string][]Flag `json:"flags,omitempty"`
 	// Segments are each user's RawMemory segments.
 	Segments map[string]SegmentState `json:"segments,omitempty"`
+	// Invaders turns on invader raids.
+	Invaders bool `json:"invaders,omitempty"`
 }
 
 // RoomState is a JSON-serializable snapshot of a single Room.
@@ -28,6 +30,8 @@ type RoomState struct {
 	Name     string        `json:"name"`
 	Terrain  string        `json:"terrain"`
 	Entities []EntityState `json:"entities"`
+
+	InvaderGoal int `json:"invaderGoal,omitempty"`
 }
 
 // EntityState is a JSON-serializable snapshot of a single Entity.
@@ -66,6 +70,8 @@ type EntityState struct {
 	MineralType   string `json:"mineralType,omitempty"`
 	MineralAmount int    `json:"mineralAmount,omitempty"`
 	Density       int    `json:"density,omitempty"`
+
+	InvaderHarvested int `json:"invaderHarvested,omitempty"`
 
 	// Controller / ConstructionSite fields
 	Level              int    `json:"level,omitempty"`
@@ -171,6 +177,7 @@ func entityToState(e *Entity) EntityState {
 		MineralType:           e.MineralType,
 		MineralAmount:         e.MineralAmount,
 		Density:               e.Density,
+		InvaderHarvested:      e.InvaderHarvested,
 		Level:                 e.Level,
 		Progress:              e.Progress,
 		ProgressTotal:         e.ProgressTotal,
@@ -224,6 +231,7 @@ func stateToEntity(es EntityState) *Entity {
 		MineralType:           es.MineralType,
 		MineralAmount:         es.MineralAmount,
 		Density:               es.Density,
+		InvaderHarvested:      es.InvaderHarvested,
 		Level:                 es.Level,
 		Progress:              es.Progress,
 		ProgressTotal:         es.ProgressTotal,
@@ -279,9 +287,10 @@ func (w *World) ExportState() WorldState {
 		}
 
 		rooms = append(rooms, RoomState{
-			Name:     r.Name,
-			Terrain:  r.TerrainString(),
-			Entities: entities,
+			Name:        r.Name,
+			Terrain:     r.TerrainString(),
+			Entities:    entities,
+			InvaderGoal: r.InvaderGoal,
 		})
 	}
 
@@ -295,6 +304,7 @@ func (w *World) ExportState() WorldState {
 		Rooms:      rooms,
 		Flags:      w.flagsState(),
 		Segments:   w.segmentsState(),
+		Invaders:   w.Invaders,
 	}
 }
 
@@ -388,6 +398,7 @@ func (w *World) ImportState(st WorldState) error {
 	}
 	w.Rooms = newRooms
 	w.flags = flagsFromState(st.Flags)
+	w.Invaders = st.Invaders
 	w.segMu.Lock()
 	w.segments = segmentsFromState(st.Segments)
 	w.segMu.Unlock()
@@ -408,8 +419,9 @@ func restoreRooms(st WorldState, maxID uint64, newRooms map[string]*Room) (uint6
 		}
 
 		room := &Room{
-			Name:     roomName,
-			Entities: make(map[string]*Entity, len(rs.Entities)),
+			Name:        roomName,
+			Entities:    make(map[string]*Entity, len(rs.Entities)),
+			InvaderGoal: rs.InvaderGoal,
 		}
 		for i := 0; i < len(rs.Terrain) && i < RoomSize*RoomSize; i++ {
 			switch rs.Terrain[i] {

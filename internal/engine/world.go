@@ -56,6 +56,9 @@ type Entity struct {
 	MineralAmount int
 	Density       int // DENSITY_*
 
+	// InvaderHarvested is the energy harvested from a source since the room's last raid.
+	InvaderHarvested int
+
 	extracted bool // an extractor harvested through this tick (minerals.go)
 
 	// Controller / ConstructionSite fields
@@ -118,6 +121,8 @@ type Room struct {
 	Visuals        []screeps.VisualOp
 	pendingVisuals []screeps.VisualOp
 	events         []RoomEvent // the last tick's event log; see events.go
+	// InvaderGoal is the energy harvested that brings the next raid; 0 is InvadersEnergyGoal.
+	InvaderGoal int
 }
 
 // World holds the complete simulation state across all rooms.
@@ -136,6 +141,9 @@ type World struct {
 	nextID uint64
 	output map[string]*ColonyOutput
 	npcs   map[string]NPCController // NPC user -> controller (npc.go); not persisted
+
+	// Invaders turns on invader raids (invaders.go).
+	Invaders bool
 	// Bots queue intents concurrently while holding only the read lock, so
 	// pending (and every room's pendingVisuals) is guarded by pendingMu. Step
 	// and restore drain or reset them under the write lock, which already
@@ -231,6 +239,7 @@ func NewWorld() *World {
 		},
 		UserGCL: make(map[string]int),
 		Status:  "Local Simulation",
+		npcs:    map[string]NPCController{InvaderUserID: invaderAI{}},
 	}
 }
 
@@ -697,6 +706,7 @@ const (
 type dbObject struct {
 	ID                    string         `json:"_id"`
 	MemorySourceID        string         `json:"memory_sourceId"`
+	InvaderHarvested      int            `json:"invaderHarvested"`
 	Room                  string         `json:"room"`
 	Type                  string         `json:"type"`
 	X                     int            `json:"x"`
@@ -955,6 +965,7 @@ func importRoomSource(doc *dbObject, r *Room, id string) {
 		Energy:               doc.Energy,
 		EnergyCapacity:       capVal,
 		NextRegenerationTime: doc.NextRegenerationTime,
+		InvaderHarvested:     doc.InvaderHarvested,
 	}
 }
 

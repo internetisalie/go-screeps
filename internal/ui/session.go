@@ -140,6 +140,9 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	loadedSave := restoreSavedWorld(ignoreSaved, statePath, world)
 
 	loadWorldSource(loadedSave, v, world)
+	if loadedSave == nil {
+		world.SetInvaders(true) // new worlds get raids; a save keeps its own setting
+	}
 	ensureNeighborhood(world, roomName, v.seed, 2)
 
 	runner := lua.NewLocalRunner(world, roomName)

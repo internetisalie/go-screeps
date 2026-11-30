@@ -79,6 +79,9 @@ func (w *World) Step() {
 
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
 	processRoomPassives(w, roomNames)
+
+	// 6. Invader raids (cronjobs.js genInvaders) enter for the next tick.
+	w.genInvadersLocked(roomNames)
 }
 
 func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeRequest], w *World) {

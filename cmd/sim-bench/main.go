@@ -32,10 +32,12 @@ func main() {
 	knownTarget := flag.Bool("known-raid-target", false, "Initialize Raider with intel naming the starter room as its target")
 	trace := flag.String("trace-creep", "", "Measure one creep's route searches, actual movement and productive actions during replay")
 	outcomes := flag.Bool("outcomes", false, "Report per-bot turn percentiles, errors and applied creep action counts")
+	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy")
 	flag.Parse()
 
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
+	world.SetInvaders(*invaders)
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
 	if *autosave > 0 {
