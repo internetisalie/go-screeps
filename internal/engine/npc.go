@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"maps"
 	"slices"
 	"sort"
 )
@@ -43,6 +44,8 @@ type NPCController interface {
 type NPCMemory struct {
 	SourceID string         `json:"sourceId,omitempty"` // memory_sourceId (keepers)
 	Move     *NPCMoveMemory `json:"move,omitempty"`     // memory_move (fake-runtime moveTo)
+	// Data is anything else a scripted controller keeps, as strings.
+	Data map[string]string `json:"data,omitempty"`
 }
 
 // NPCMoveMemory is a cached path for NPCView.MoveTo. Dest and Path are tile indexes, y*50+x.
@@ -58,6 +61,7 @@ func cloneNPCMemory(m *NPCMemory) *NPCMemory {
 		return nil
 	}
 	c := *m
+	c.Data = maps.Clone(m.Data)
 	if m.Move != nil {
 		mv := *m.Move
 		mv.Path = slices.Clone(m.Move.Path)

@@ -1,0 +1,240 @@
+package lua
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"math"
+	"sync"
+	"time"
+
+	"go-screeps/internal/engine"
+
+	"github.com/arnodel/golua/lib/base"
+	rt "github.com/arnodel/golua/runtime"
+)
+
+// NPCScript is an engine.NPCController whose AI is a Lua script: main.lua returns a function
+// (or a table with a tick function) that the engine calls once a tick for each room holding
+// the NPC user's creeps, with the npc table described in docs/npc-scripts.md. The script
+// runs in the bots' sandbox, under its own CPU limit per call; a call that raises or runs out
+// of CPU keeps the intents queued before it stopped.
+//
+// Only creep memory (npc.getMemory / npc.setMemory) is saved with the world. Lua globals
+// last as long as the process.
+type NPCScript struct {
+	user    string
+	fsys    fs.FS
+	r       *rt.Runtime
+	cleanup func()
+	tickFn  rt.Value
+	api     *rt.Table
+	ordered *orderedIter
+
+	// CPU is the budget of one call, in ms of the bots' CPU.
+	CPU float64
+
+	mu        sync.Mutex
+	lastError string
+	logs      []string
+
+	// During a call.
+	v      *engine.NPCView
+	tables map[string]*rt.Table
+}
+
+const (
+	defaultNPCScriptCPU = 50
+	maxNPCScriptLogs    = 100
+	npcHelperCPU        = 5000 // golua units charged for each path helper call
+)
+
+// NewNPCScript loads main.lua from fsys, which holds the script's modules at its root, to
+// drive user's creeps.
+func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
+	r, cleanup := newSandboxRuntime()
+	s := &NPCScript{user: user, fsys: fsys, r: r, cleanup: cleanup, CPU: defaultNPCScriptCPU}
+	s.ordered = installOrderedNext(r, botComplianceFlags)
+	env := r.GlobalEnv()
+	env.Set(rt.StringValue("print"), rt.FunctionValue(s.fn("print", s.luaPrint, 0, true)))
+	env.Set(rt.StringValue("require"), rt.FunctionValue(s.fn("require", s.luaRequire, 1, false)))
+	s.api = s.newAPI()
+
+	data, err := fs.ReadFile(fsys, "main.lua")
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("npc script: %w", err)
+	}
+	clos, err := r.CompileAndLoadLuaChunk("main.lua", data, rt.TableValue(env))
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("npc script: compile main.lua: %w", err)
+	}
+	ms := uint64(loadTimeLimit / time.Millisecond)
+	var res rt.Value
+	_, err = r.MainThread().CallContext(npcContextDef(ms*cpuUnitsPerMs, ms), func() error {
+		var callErr error
+		res, callErr = callRoot(r.MainThread(), rt.FunctionValue(clos))
+		return callErr
+	})
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("npc script: execute main.lua: %w", err)
+	}
+	fn := extractTickFn(res)
+	if fn == nil {
+		cleanup()
+		return nil, errors.New("npc script: main.lua must return a function or a table with tick")
+	}
+	s.tickFn = rt.FunctionValue(fn)
+	return s, nil
+}
+
+func extractTickFn(res rt.Value) rt.Callable {
+	if fn, ok := res.TryCallable(); ok {
+		return fn
+	}
+	if tbl, ok := res.TryTable(); ok {
+		if fn, ok := tblGet(tbl, "tick").TryCallable(); ok {
+			return fn
+		}
+	}
+	return nil
+}
+
+func npcContextDef(cpu, wallMs uint64) rt.RuntimeContextDef {
+	return rt.RuntimeContextDef{
+		HardLimits:    rt.RuntimeResources{Cpu: max(cpu, 1), Memory: defaultMaxMemory, Millis: max(wallMs, 1)},
+		RequiredFlags: botComplianceFlags,
+		FSAccess:      noFSAccess,
+	}
+}
+
+// User is the NPC user the script drives.
+func (s *NPCScript) User() string { return s.user }
+
+// Tick runs the script over one room.
+func (s *NPCScript) Tick(v *engine.NPCView) {
+	if s.r == nil {
+		return
+	}
+	s.v, s.tables = v, map[string]*rt.Table{}
+	defer func() { s.v, s.tables = nil, nil; s.ordered.reset() }()
+	tblSet(s.api, "room", rt.StringValue(v.Room()))
+	tblSet(s.api, "time", rt.IntValue(v.GameTime()))
+
+	wallMs := uint64(math.Ceil(2*s.CPU)) + 10
+	th := s.r.MainThread()
+	ctx, err := th.CallContext(npcContextDef(cpuUnits(s.CPU), wallMs), func() error {
+		_, callErr := callRoot(th, s.tickFn, rt.TableValue(s.api))
+		return callErr
+	})
+	if err != nil {
+		var termErr rt.ContextTerminationError
+		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
+			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
+		}
+		s.setError(fmt.Sprintf("%s at %d: %s", v.Room(), v.GameTime(), luaErrorText(err)))
+	}
+}
+
+// LastError is the last call's error, kept until another call fails.
+func (s *NPCScript) LastError() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastError
+}
+
+// Logs are the script's last printed lines.
+func (s *NPCScript) Logs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.logs...)
+}
+
+func (s *NPCScript) setError(msg string) {
+	s.mu.Lock()
+	s.lastError = msg
+	s.mu.Unlock()
+}
+
+// Close shuts the runtime down.
+func (s *NPCScript) Close() {
+	if s.cleanup != nil {
+		s.cleanup()
+	}
+	s.r, s.cleanup = nil, nil
+}
+
+func (s *NPCScript) fn(name string, f rt.GoFunctionFunc, nArgs int, etc bool) *rt.GoFunction {
+	g := rt.NewGoFunction(f, name, nArgs, etc)
+	g.SolemnlyDeclareCompliance(botComplianceFlags)
+	return g
+}
+
+func (s *NPCScript) luaPrint(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	line := ""
+	for i, a := range c.Etc() {
+		if i > 0 {
+			line += " "
+		}
+		str, err := base.ToString(t, a)
+		if err != nil {
+			str = a.TypeName()
+		}
+		line += str
+	}
+	if len(line) > maxLogLineLen {
+		line = line[:maxLogLineLen]
+	}
+	s.mu.Lock()
+	s.logs = append(s.logs, line)
+	if len(s.logs) > maxNPCScriptLogs {
+		s.logs = s.logs[len(s.logs)-maxNPCScriptLogs:]
+	}
+	s.mu.Unlock()
+	return c.Next(), nil
+}
+
+// luaRequire loads a module from the script's files once, as package.loaded keeps it.
+func (s *NPCScript) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	name, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	var loaded *rt.Table
+	if pkg, ok := s.r.GlobalEnv().Get(rt.StringValue("package")).TryTable(); ok {
+		loaded, _ = pkg.Get(rt.StringValue("loaded")).TryTable()
+	}
+	if loaded != nil {
+		if v := loaded.Get(rt.StringValue(name)); rt.Truth(v) {
+			return c.PushingNext1(t.Runtime, v), nil
+		}
+	}
+	rel, err := sanitizeModulePath(name)
+	if err != nil {
+		return nil, fmt.Errorf("require(%q): %w", name, err)
+	}
+	t.RequireCPU(5000)
+	data, err := fs.ReadFile(s.fsys, rel)
+	if err != nil {
+		return nil, fmt.Errorf("require(%q): %w", name, err)
+	}
+	t.RequireSize(uintptr(len(data)))
+	clos, err := s.r.CompileAndLoadLuaChunk(rel, data, rt.TableValue(s.r.GlobalEnv()))
+	if err != nil {
+		return nil, fmt.Errorf("require(%q): %w", name, err)
+	}
+	res, err := rt.Call1(t, rt.FunctionValue(clos))
+	if err != nil {
+		return nil, err
+	}
+	if res.IsNil() {
+		res = rt.BoolValue(true)
+	}
+	if loaded != nil {
+		loaded.Set(rt.StringValue(name), res)
+	}
+	return c.PushingNext1(t.Runtime, res), nil
+}

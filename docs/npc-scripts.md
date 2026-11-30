@@ -1,0 +1,57 @@
+# NPC scripts
+
+Invaders (user `2`) and source keepers (user `3`) are run by the engine behind
+`engine.NPCController`. The built-in controllers are Go ports of the reference pretick AIs
+(`internal/engine/invaders.go`, `internal/engine/keepers.go`). `lua.NPCScript` swaps one of
+them for a Lua script; `bots/npc/keeper/main.lua` is the keeper AI written that way, and plays
+exactly as the Go one does (`TestNPCScriptKeeperMatchesGo`).
+
+```bash
+go run ./cmd/sim-bench -npc-keeper lua            # the bundled keeper script
+go run ./cmd/sim-bench -npc-keeper path/to/dir    # any directory holding main.lua
+go run ./cmd/sim-bench -npc-invader path/to/dir
+```
+
+## The script
+
+`main.lua` returns a function, or a table with a `tick` function. The engine calls it once a
+tick for each room holding the user's creeps, in room name order, at the start of the tick and
+before any intent is applied, with the `npc` table below.
+
+It runs in the bots' sandbox (no io, os or debug; `require` loads sibling `.lua` files) under
+its own limit: 50 ms of the bots' CPU per call. A call that raises or runs out of CPU keeps the
+intents it queued before it stopped; its error is the script's `LastError` (sim-bench prints it
+at exit) and the next call runs as usual. `print` keeps the last 100 lines.
+
+Only creep memory is saved with the world. Lua globals last as long as the process.
+
+## The `npc` table
+
+| Field or function | What it is |
+|---|---|
+| `npc.room`, `npc.time`, `npc.user` | The room's name, `Game.time`, and the NPC user id. |
+| `npc.objects()` | Every object in the room, sorted by id. |
+| `npc.creeps()` | The user's creeps that are not spawning. |
+| `npc.object(id)` | One object, or nil. |
+| `npc.terrain(x, y)` | The terrain mask: 0 plain, 1 wall, 2 swamp. |
+| `npc.getMemory(creep, key)` / `npc.setMemory(creep, key, value)` | Creep memory, string values; nil forgets. `sourceId` is the keepers' `memory_sourceId`; `setMemory(creep, "move", nil)` drops `moveTo`'s cached path. |
+| `npc.hasActiveBodyparts(creep, part)` | fake-runtime `hasActiveBodyparts`. |
+| `npc.findPath(x, y \| from, goals, opts)` | fake-runtime `findPath`: a list of `{x, y}` steps. Goals are `{x, y, range}`. |
+| `npc.findClosestByPath(x, y \| from, objects, opts)` | fake-runtime `findClosestByPath`: an object, or nil. |
+| `npc.flee(creep, hostiles, range)` | fake-runtime `flee`: a direction, or 0. |
+| `npc.moveTo(creep, x, y \| target, opts)` | fake-runtime `moveTo`: the direction of the next step, or 0. It queues nothing; pass the direction to `npc.move`. |
+| `npc.move(creep, direction)` | A move intent. |
+| `npc.attack`, `rangedAttack`, `heal`, `rangedHeal`, `dismantle`, `harvest` `(creep, target)` | Intents. |
+| `npc.rangedMassAttack(creep)`, `npc.suicide(creep)` | Intents. |
+
+Intents return the codes the player API does. A creep or target may be an object or its id.
+
+An object is a table with `id`, `type`, `x`, `y`, `hits`, `hitsMax`, `my`, `spawning`, and
+where they apply `user`, `name`, `structureType`, `level` (controllers), `ticksToLive` and
+`body` (a list of `{type, hits}`). The same table is returned for an object throughout a call;
+it is a snapshot of the room as the call began.
+
+Path options: `ignoreRoads`, `ignoreCreeps`, `ignoreDestructibleStructures`, `flee`, `maxOps`,
+and `costCallback(roomName, costMatrix)`, where `costMatrix:get(x, y)` and
+`costMatrix:set(x, y, cost)` change the room's matrix as the reference's callback does (0 is
+the terrain's cost, 255 blocks). `moveTo` adds `range` and `reusePath` (default 5).

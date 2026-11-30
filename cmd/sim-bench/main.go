@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -33,11 +34,15 @@ func main() {
 	trace := flag.String("trace-creep", "", "Measure one creep's route searches, actual movement and productive actions during replay")
 	outcomes := flag.Bool("outcomes", false, "Report per-bot turn percentiles, errors and applied creep action counts")
 	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy")
+	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
+	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script from a directory holding main.lua")
 	flag.Parse()
 
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
 	world.SetInvaders(*invaders)
+	defer installNPCScript(world, engine.KeeperUserID, *npcKeeper)()
+	defer installNPCScript(world, engine.InvaderUserID, *npcInvader)()
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
 	if *autosave > 0 {
@@ -99,6 +104,33 @@ func main() {
 	fmt.Printf("\n=== Finished %d ticks in %s (%.0f t/s) ===\n", *ticks, elapsed.Round(time.Millisecond), float64(*ticks)/elapsed.Seconds())
 
 	printFinalMatchEvents(world, runner)
+}
+
+// installNPCScript drives user's creeps with the Lua script at src, if any: a directory, or
+// "lua" for the bundled script. The returned func reports the script's last error.
+func installNPCScript(world *engine.World, user, src string) func() {
+	if src == "" {
+		return func() {}
+	}
+	fsys := os.DirFS(src)
+	if src == "lua" {
+		sub, err := fs.Sub(bots.NPCFS, "npc/keeper")
+		if err != nil || user != engine.KeeperUserID {
+			log.Fatalf("npc script %q: only keepers have a bundled script", src)
+		}
+		fsys = sub
+	}
+	script, err := lua.NewNPCScript(user, fsys)
+	if err != nil {
+		log.Fatalf("npc script %q: %v", src, err)
+	}
+	world.SetNPCController(user, script)
+	return func() {
+		if msg := script.LastError(); msg != "" {
+			fmt.Fprintf(os.Stderr, "npc script %s: last error: %s\n", src, msg)
+		}
+		script.Close()
+	}
 }
 
 func configureAutosave(r *lua.LocalRunner, every int) func() {

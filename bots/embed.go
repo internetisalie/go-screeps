@@ -11,3 +11,8 @@ var StarterFS embed.FS
 //
 //go:embed raider/*.lua
 var RaiderFS embed.FS
+
+// NPCFS embeds the NPC scripts, one directory each (npc/keeper), for lua.NewNPCScript.
+//
+//go:embed npc
+var NPCFS embed.FS

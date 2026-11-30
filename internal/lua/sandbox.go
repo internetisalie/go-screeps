@@ -139,8 +139,9 @@ type BotVM struct {
 	ordered *orderedIter
 }
 
-// NewBotVM creates a sandboxed Lua 5.4 VM for username/userID with the built-in require("screeps") module.
-func NewBotVM(username, userID string) *BotVM {
+// newSandboxRuntime is a Lua 5.4 runtime with only the safe standard libraries: no io, os,
+// debug, file loading or package searchers, leaving package.loaded.
+func newSandboxRuntime() (*rt.Runtime, func()) {
 	r := rt.New(io.Discard)
 
 	// Open only safe standard libraries (no io, os, debug, golib, runtimelib).
@@ -173,6 +174,14 @@ func NewBotVM(username, userID string) *BotVM {
 		pkgTbl.Set(rt.StringValue("cpath"), rt.NilValue)
 		pkgTbl.Set(rt.StringValue("config"), rt.NilValue)
 	}
+
+	return r, cleanup
+}
+
+// NewBotVM creates a sandboxed Lua 5.4 VM for username/userID with the built-in require("screeps") module.
+func NewBotVM(username, userID string) *BotVM {
+	r, cleanup := newSandboxRuntime()
+	env := r.GlobalEnv()
 
 	vm := &BotVM{
 		Username:      username,
