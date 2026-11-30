@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -262,7 +263,7 @@ func (r *LocalRunner) step(background bool) bool {
 	saved := r.autosaveLocked()
 	end := time.Now()
 	sample := TickSample{Tick: tick, Start: start, End: end, Lock: locked.Sub(start), Bots: botsDone.Sub(locked), World: worldDone.Sub(botsDone), Summaries: summariesDone.Sub(worldDone), Autosave: end.Sub(summariesDone)}
-	r.metrics.record(sample, r.bots)
+	r.metrics.record(sample, r.bots, r.npcs)
 	if window != nil {
 		window.add(sample, saved)
 	}
@@ -577,5 +578,17 @@ func (r *LocalRunner) BotLogs(username string) []LogEntry {
 			return vm.LogEntries()
 		}
 	}
+	for _, s := range r.npcs {
+		if s.Name() == username {
+			return s.LogEntries()
+		}
+	}
 	return nil
+}
+
+// NPCScripts are the NPC scripts the runner drives NPCs with.
+func (r *LocalRunner) NPCScripts() []*NPCScript {
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
+	return slices.Clone(r.npcs)
 }

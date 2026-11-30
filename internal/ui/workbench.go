@@ -79,7 +79,7 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 	}
 	// One extra tick so the window holds span tick-to-tick intervals.
 	m := s.Widget().runner.Metrics(span + 1)
-	m.Bots = workbenchBots(s.Widget().runner.Bots(), m.Bots)
+	m.Bots = workbenchBots(s.Widget().runner.Bots(), npcNames(s.Widget().runner), m.Bots)
 	selected := slices.IndexFunc(m.Bots, func(b lua.BotMetrics) bool { return b.Username == s.bot })
 	if selected < 0 {
 		selected = 0
@@ -95,19 +95,26 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 	}
 	left := basic.SizedBox{Width: 240, Child: widgets.Panel(th, icons.Glyph("bots"), "Bots", nil, cards...)}
 
-	var main core.Widget
+	main := s.workbenchMain(th, page, m, selected, span)
+	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: main}}}}
+}
+
+// workbenchMain is the page beside the rail for the selected bot.
+func (s *workbenchPaneState) workbenchMain(th *theme.Theme, page viewerPage, m lua.Metrics, selected, span int) core.Widget {
 	noBot := widgets.Empty(th, "No bot is loaded.")
 	switch {
 	case page == logsPage && selected < len(m.Bots):
 		bot := m.Bots[selected].Username
-		main = logsPane{model: &s.logs, bot: bot, live: s.Widget().runner.BotLogs(bot)}
+		return logsPane{model: &s.logs, bot: bot, live: s.Widget().runner.BotLogs(bot)}
 	case page == logsPage:
-		main = widgets.Panel(th, icons.Glyph("logs"), "Logs", nil, noBot)
+		return widgets.Panel(th, icons.Glyph("logs"), "Logs", nil, noBot)
+	case page == consolePage && selected < len(m.Bots) && m.Bots[selected].NPC:
+		return widgets.Panel(th, icons.Glyph("console"), "Console", nil, widgets.Empty(th, "NPC scripts have no console."))
 	case page == consolePage && selected < len(m.Bots):
 		bot := m.Bots[selected].Username
-		main = consolePane{model: &s.console, runner: s.Widget().runner, bot: bot}
+		return consolePane{model: &s.console, runner: s.Widget().runner, bot: bot}
 	case page == consolePage:
-		main = widgets.Panel(th, icons.Glyph("console"), "Console", nil, noBot)
+		return widgets.Panel(th, icons.Glyph("console"), "Console", nil, noBot)
 	default:
 		var profiler core.Widget
 		if selected < len(m.Bots) {
@@ -117,32 +124,59 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 		} else {
 			profiler = widgets.Panel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler", nil)
 		}
-		main = widgets.Column(basic.Expanded{Flex: 3, Child: profiler}, basic.Expanded{Flex: 2, Child: s.workbenchEngine(th, m.Ticks, span)})
+		return widgets.Column(basic.Expanded{Flex: 3, Child: profiler}, basic.Expanded{Flex: 2, Child: s.workbenchEngine(th, m.Ticks, span)})
 	}
-	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: main}}}}
 }
 
-// workbenchBots lists every loaded bot, in runner order, with its metrics.
-// A bot that has not run a turn since the metrics began (a paused simulation
-// after a load, say) is listed with no turns rather than left out.
-func workbenchBots(vms []*lua.BotVM, metrics []lua.BotMetrics) []lua.BotMetrics {
-	out := make([]lua.BotMetrics, 0, len(vms))
-	for _, vm := range vms {
-		if vm == nil {
-			continue
-		}
-		b := lua.BotMetrics{Username: vm.Username}
-		if i := slices.IndexFunc(metrics, func(m lua.BotMetrics) bool { return m.Username == vm.Username }); i >= 0 {
+// npcRooms says over how many rooms an NPC script's latest tick ran, and its
+// limit in each.
+func npcRooms(turns []lua.TurnSample) string {
+	if len(turns) == 0 || turns[len(turns)-1].Rooms == 0 {
+		return "no rooms yet"
+	}
+	t := turns[len(turns)-1]
+	rooms := fmt.Sprintf("%d rooms", t.Rooms)
+	if t.Rooms == 1 {
+		rooms = "1 room"
+	}
+	return fmt.Sprintf("%s, limit %s each", rooms, trimFloat(t.Limit/float64(t.Rooms)))
+}
+
+// npcNames are the names of the runner's NPC scripts, in its order.
+func npcNames(r *lua.LocalRunner) []string {
+	var out []string
+	for _, n := range r.NPCScripts() {
+		out = append(out, n.Name())
+	}
+	return out
+}
+
+// workbenchBots lists every loaded bot, in runner order, then the NPC scripts
+// by name, with their metrics. One that has not run a turn since the metrics
+// began (a paused simulation after a load, say) is listed with no turns
+// rather than left out.
+func workbenchBots(vms []*lua.BotVM, npcs []string, metrics []lua.BotMetrics) []lua.BotMetrics {
+	out := make([]lua.BotMetrics, 0, len(vms)+len(npcs))
+	add := func(b lua.BotMetrics) {
+		if i := slices.IndexFunc(metrics, func(m lua.BotMetrics) bool { return m.Username == b.Username && m.NPC == b.NPC }); i >= 0 {
 			b = metrics[i]
 		}
 		out = append(out, b)
+	}
+	for _, vm := range vms {
+		if vm != nil {
+			add(lua.BotMetrics{Username: vm.Username})
+		}
+	}
+	for _, name := range npcs {
+		add(lua.BotMetrics{Username: name, NPC: true})
 	}
 	return out
 }
 
 // botHealth picks a bot's status dot: an error in the window, then an
-// interrupted turn or a low bucket, then running.
-func botHealth(sty *viewerStyle, st lua.TurnStats) (geom.Color, string) {
+// interrupted turn or a low bucket, then running. An NPC script has no bucket.
+func botHealth(sty *viewerStyle, st lua.TurnStats, npc bool) (geom.Color, string) {
 	switch {
 	case st.Turns == 0:
 		return sty.Text.Watermark, "no turns yet"
@@ -150,7 +184,7 @@ func botHealth(sty *viewerStyle, st lua.TurnStats) (geom.Color, string) {
 		return sty.Status.Danger, fmt.Sprintf("%d failed turns", st.Failed)
 	case st.Interrupted > 0:
 		return sty.Status.Warning, fmt.Sprintf("%d interrupted", st.Interrupted)
-	case st.Bucket < bucketLow:
+	case !npc && st.Bucket < bucketLow:
 		return sty.Status.Warning, "bucket low"
 	}
 	return sty.Status.Success, "running"
@@ -159,7 +193,7 @@ func botHealth(sty *viewerStyle, st lua.TurnStats) (geom.Color, string) {
 func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, selected bool) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
-	dot, status := botHealth(sty, st)
+	dot, status := botHealth(sty, st, b.NPC)
 	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
 	name := basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
 		basic.Text{Content: "●", Style: th.Text.Caption.WithColor(dot)},
@@ -171,6 +205,10 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 		basic.Text{Content: fmt.Sprintf("CPU %.2f  (%s of limit)", st.Mean, percent(st.Mean, st.Limit)), Style: caption},
 		basic.Text{Content: "Bucket " + groupDigits(st.Bucket), Style: caption},
 	}}
+	if b.NPC {
+		body.Children[1] = basic.Text{Content: fmt.Sprintf("CPU %.2f  (%s)", st.Mean, npcRooms(b.Turns)), Style: caption}
+		body.Children[2] = basic.Text{Content: "NPC script · no bucket", Style: caption}
+	}
 	return interact.Pressable{
 		Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },
 		Child: widgets.Card(th, selected, geom.All(8), body),
@@ -220,6 +258,8 @@ func chartTitle(th *theme.Theme, title, note string) core.Widget {
 	}}
 }
 
+// workbenchProfiler charts a bot's CPU and bucket; an NPC script's, its CPU
+// alone, a tick of every room it ran in against their summed limits.
 func (s *workbenchPaneState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics, span int) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
@@ -229,7 +269,7 @@ func (s *workbenchPaneState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics
 	for i, t := range b.Turns {
 		cpu[i], bucket[i], cut[i] = float32(t.CPU), float32(t.Bucket), t.Interrupted
 	}
-	stats := basic.SizedBox{Width: 230, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: []core.Widget{
+	figures := []core.Widget{
 		statBlock(th, "CPU (per tick)", fmt.Sprintf("%.2f", st.Mean), fmt.Sprintf("%s of limit (%s)", percent(st.Mean, st.Limit), trimFloat(st.Limit)), sty.Chart.CPU),
 		statRows(th,
 			[2]string{"avg", fmt.Sprintf("%.2f CPU", st.Mean)},
@@ -238,17 +278,29 @@ func (s *workbenchPaneState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics
 			[2]string{"interrupted", fmt.Sprintf("%d of %d turns", st.Interrupted, st.Turns)},
 			[2]string{"wall avg", formatMs(st.WallMean)},
 		),
-		statBlock(th, "Bucket", groupDigits(st.Bucket), "lowest "+groupDigits(st.BucketMin)+" of "+groupDigits(st.BucketMax), sty.Chart.Bucket),
-	}}}
-	cpuTop := float32(max(st.Peak, st.Limit) * 1.15)
-	charts := widgets.Column(
-		chartTitle(th, "CPU", fmt.Sprintf("limit %s · peak %.2f", trimFloat(st.Limit), st.Peak)),
-		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: cpu, top: cpuTop, ref: float32(st.Limit), marks: cut, style: sty, line: sty.Chart.CPU}}},
-		chartTitle(th, "Bucket", "0 – "+groupDigits(st.BucketMax)),
-		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: bucket, top: float32(max(st.BucketMax, 1)), style: sty, line: sty.Chart.Bucket}}},
-	)
-	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: charts}}}
-	return widgets.Panel(th, icons.Glyph("profiler"), "CPU & Bucket Profiler ("+b.Username+")", s.workbenchSpanPicker(th, span), basic.Expanded{Child: body})
+	}
+	cpuTop, ref, note := float32(max(st.Peak, st.Limit)*1.15), float32(st.Limit), fmt.Sprintf("limit %s · peak %.2f", trimFloat(st.Limit), st.Peak)
+	title := "CPU & Bucket Profiler (" + b.Username + ")"
+	if b.NPC {
+		// Its limit is a backstop far above what it uses: scale to the peak.
+		cpuTop, ref, note = float32(max(st.Peak, 0.01)*1.15), 0, fmt.Sprintf("peak %.2f", st.Peak)
+		title = "CPU Profiler (" + b.Username + ", NPC script)"
+		figures[0] = statBlock(th, "CPU (per tick)", fmt.Sprintf("%.2f", st.Mean), npcRooms(b.Turns), sty.Chart.CPU)
+	}
+	charts := []core.Widget{
+		chartTitle(th, "CPU", note),
+		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: cpu, top: cpuTop, ref: ref, marks: cut, style: sty, line: sty.Chart.CPU}}},
+	}
+	if !b.NPC {
+		figures = append(figures, statBlock(th, "Bucket", groupDigits(st.Bucket), "lowest "+groupDigits(st.BucketMin)+" of "+groupDigits(st.BucketMax), sty.Chart.Bucket))
+		charts = append(charts,
+			chartTitle(th, "Bucket", "0 – "+groupDigits(st.BucketMax)),
+			basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: bucket, top: float32(max(st.BucketMax, 1)), style: sty, line: sty.Chart.Bucket}}},
+		)
+	}
+	stats := basic.SizedBox{Width: 230, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: figures}}
+	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: widgets.Column(charts...)}}}
+	return widgets.Panel(th, icons.Glyph("profiler"), title, s.workbenchSpanPicker(th, span), basic.Expanded{Child: body})
 }
 
 func (s *workbenchPaneState) workbenchEngine(th *theme.Theme, ticks []lua.TickSample, span int) core.Widget {

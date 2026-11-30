@@ -16,6 +16,11 @@ go run ./cmd/sim-bench -npc-invader path/to/dir
 The viewer keeps the built-in AI, and says so in its log, when a script fails to load; sim-bench
 stops. Neither choice is saved: pass the flag again after reloading a save.
 
+In the viewer, a script appears in the Bots rail after the player bots, under the NPC's name
+(Source Keeper, Invader). The Profiler charts its CPU per tick, summed over the rooms it ran in;
+an NPC has no bucket. The Logs page shows its `print` lines and its errors with their Lua stacks.
+It has no console.
+
 ## The script
 
 `main.lua` returns a function, or a table with a `tick` function. The engine calls it once a
@@ -24,8 +29,9 @@ before any intent is applied, with the `npc` table below.
 
 It runs in the bots' sandbox (no io, os or debug; `require` loads sibling `.lua` files) under
 its own limit: 50 ms of the bots' CPU per call. A call that raises or runs out of CPU keeps the
-intents it queued before it stopped; its error is the script's `LastError`, logged when it differs from the one before, and the
-next call runs as usual. `print` keeps the last 100 lines.
+intents it queued before it stopped. Its error goes to the script's log with its Lua stack,
+becomes its `LastError`, and goes to the terminal when it differs from the one before; the
+next call runs as usual. The log keeps the last 500 entries.
 
 Only creep memory is saved with the world. Lua globals last as long as the process.
 

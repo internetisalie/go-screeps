@@ -124,11 +124,7 @@ type BotVM struct {
 	segs      segmentState
 	costMatMT *rt.Table
 
-	// Thread-safe log ring buffer.
-	logMu   sync.Mutex
-	logs    []LogEntry
-	maxLogs int
-	logSeq  uint64
+	log logBook
 
 	// gameTime is the tick the current turn runs in, for log entries.
 	gameTime int64
@@ -196,7 +192,6 @@ func NewBotVM(username, userID string) *BotVM {
 		visibleRooms:  make(map[string]bool, 8),
 		roomMeta:      make(map[*rt.Table]string, 8),
 		visualMeta:    make(map[*rt.Table]string, 8),
-		maxLogs:       defaultMaxLogs,
 	}
 
 	vm.traceFn = vm.newGoFunc("traceback", vm.captureTrace, 1, false)
@@ -313,31 +308,10 @@ func (vm *BotVM) AppendEntry(e LogEntry) {
 }
 
 // appendEntry adds e to the log and returns it as stored, numbered.
-func (vm *BotVM) appendEntry(e LogEntry) LogEntry {
-	vm.logMu.Lock()
-	defer vm.logMu.Unlock()
-	if vm.maxLogs <= 0 {
-		vm.maxLogs = defaultMaxLogs
-	}
-	vm.logSeq++
-	e.Seq = vm.logSeq
-	if len(vm.logs) >= vm.maxLogs {
-		copy(vm.logs, vm.logs[1:])
-		vm.logs[len(vm.logs)-1] = e
-	} else {
-		vm.logs = append(vm.logs, e)
-	}
-	return e
-}
+func (vm *BotVM) appendEntry(e LogEntry) LogEntry { return vm.log.add(e) }
 
 // LogEntries returns a thread-safe copy of the buffered log, oldest first.
-func (vm *BotVM) LogEntries() []LogEntry {
-	vm.logMu.Lock()
-	defer vm.logMu.Unlock()
-	out := make([]LogEntry, len(vm.logs))
-	copy(out, vm.logs)
-	return out
-}
+func (vm *BotVM) LogEntries() []LogEntry { return vm.log.entries() }
 
 // Logs returns the buffered log as plain-text lines (LogEntry.String).
 func (vm *BotVM) Logs() []string {

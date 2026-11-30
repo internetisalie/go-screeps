@@ -28,11 +28,15 @@ type TurnSample struct {
 	BucketMax                     float64
 	Wall                          time.Duration
 	Interrupted, Failed           bool
+	// Rooms is how many rooms an NPC script's tick ran in; Limit is theirs summed.
+	Rooms int
 }
 
-// BotMetrics holds one bot's recent turns, oldest first.
+// BotMetrics holds one bot's recent turns, oldest first. An NPC script's turn is a tick:
+// its calls for every room summed, under their summed limits, with no bucket.
 type BotMetrics struct {
 	Username string
+	NPC      bool
 	Turns    []TurnSample
 }
 
@@ -71,11 +75,11 @@ type runnerMetrics struct {
 	mu    sync.Mutex
 	ticks ring[TickSample]
 	turns map[string]*ring[TurnSample]
-	order []string
-	seen  map[string]uint64 // last recorded CPUTurn.Seq per bot
+	order []BotMetrics      // names in runner order, without turns
+	seen  map[string]uint64 // last recorded CPUTurn.Seq per bot, NPCTurn.Seq per NPC script
 }
 
-func (m *runnerMetrics) record(tick TickSample, bots []*BotVM) {
+func (m *runnerMetrics) record(tick TickSample, bots []*BotVM, npcs []*NPCScript) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.ticks.push(tick)
@@ -87,7 +91,7 @@ func (m *runnerMetrics) record(tick TickSample, bots []*BotVM) {
 		if vm == nil {
 			continue
 		}
-		m.order = append(m.order, vm.Username)
+		m.order = append(m.order, BotMetrics{Username: vm.Username})
 		turn := vm.Turn()
 		if turn.Seq == 0 || turn.Seq == m.seen[vm.Username] {
 			continue // no metered turn this tick
@@ -95,25 +99,39 @@ func (m *runnerMetrics) record(tick TickSample, bots []*BotVM) {
 		m.seen[vm.Username] = turn.Seq
 		wall, errText := vm.Stats()
 		cfg := vm.CPU.normalized()
-		r := m.turns[vm.Username]
-		if r == nil {
-			r = &ring[TurnSample]{}
-			m.turns[vm.Username] = r
-		}
-		r.push(TurnSample{Tick: tick.Tick, CPU: turn.Used, Limit: vm.cpuLimit(), TickLimit: turn.TickLimit, Bucket: turn.Bucket, BucketMax: cfg.BucketMax, Wall: wall, Interrupted: turn.Interrupted, Failed: errText != ""})
+		m.push(vm.Username, TurnSample{Tick: tick.Tick, CPU: turn.Used, Limit: vm.cpuLimit(), TickLimit: turn.TickLimit, Bucket: turn.Bucket, BucketMax: cfg.BucketMax, Wall: wall, Interrupted: turn.Interrupted, Failed: errText != ""})
 	}
+	for _, s := range npcs {
+		name := s.Name()
+		m.order = append(m.order, BotMetrics{Username: name, NPC: true})
+		turn := s.Turn()
+		if turn.Seq == 0 || turn.Seq == m.seen[name] {
+			continue
+		}
+		m.seen[name] = turn.Seq
+		limit := s.CPU * float64(turn.Calls)
+		m.push(name, TurnSample{Tick: turn.Tick, CPU: turn.Used, Limit: limit, TickLimit: limit, Wall: turn.Wall, Interrupted: turn.Interrupted, Failed: turn.Failed, Rooms: turn.Calls})
+	}
+}
+
+func (m *runnerMetrics) push(name string, t TurnSample) {
+	r := m.turns[name]
+	if r == nil {
+		r = &ring[TurnSample]{}
+		m.turns[name] = r
+	}
+	r.push(t)
 }
 
 func (m *runnerMetrics) snapshot(n int) Metrics {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := Metrics{Ticks: m.ticks.last(n)}
-	for _, name := range m.order {
-		var turns []TurnSample
-		if r := m.turns[name]; r != nil {
-			turns = r.last(n)
+	for _, b := range m.order {
+		if r := m.turns[b.Username]; r != nil {
+			b.Turns = r.last(n)
 		}
-		out.Bots = append(out.Bots, BotMetrics{Username: name, Turns: turns})
+		out.Bots = append(out.Bots, b)
 	}
 	return out
 }

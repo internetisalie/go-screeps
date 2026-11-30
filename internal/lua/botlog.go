@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 
 	rt "github.com/arnodel/golua/runtime"
 
@@ -80,8 +81,11 @@ var (
 )
 
 // printEntry turns a print() message into a log entry.
-func (vm *BotVM) printEntry(msg string) LogEntry {
-	e := LogEntry{Tick: vm.gameTime, Bot: vm.Username, Message: msg}
+func (vm *BotVM) printEntry(msg string) LogEntry { return printEntry(vm.Username, vm.gameTime, msg) }
+
+// printEntry is bot's print() message at tick as a log entry.
+func printEntry(bot string, tick int64, msg string) LogEntry {
+	e := LogEntry{Tick: tick, Bot: bot, Message: msg}
 	if m := levelTagRE.FindStringSubmatchIndex(msg); m != nil {
 		if strings.EqualFold(msg[m[2]:m[3]], "error") {
 			e.Level = LogError
@@ -217,4 +221,37 @@ func (r *LocalRunner) logWorldEventsLocked() {
 func worldEventEntry(bot string, ev engine.WorldEvent) LogEntry {
 	msg := strings.TrimPrefix(ev.Message, ev.Actor+" ")
 	return LogEntry{Tick: ev.Tick, Level: eventLevel(ev.Kind), Bot: bot, Room: ev.Room, System: true, Message: msg}
+}
+
+// logBook is a bot's log: the newest max entries (defaultMaxLogs when zero), numbered from 1.
+type logBook struct {
+	mu   sync.Mutex
+	logs []LogEntry
+	max  int
+	seq  uint64
+}
+
+// add appends e and returns it as stored, numbered.
+func (b *logBook) add(e LogEntry) LogEntry {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.max <= 0 {
+		b.max = defaultMaxLogs
+	}
+	b.seq++
+	e.Seq = b.seq
+	if len(b.logs) >= b.max {
+		copy(b.logs, b.logs[1:])
+		b.logs[len(b.logs)-1] = e
+	} else {
+		b.logs = append(b.logs, e)
+	}
+	return e
+}
+
+// entries copies the log, oldest first.
+func (b *logBook) entries() []LogEntry {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]LogEntry(nil), b.logs...)
 }

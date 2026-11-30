@@ -37,19 +37,33 @@ type NPCScript struct {
 	// OnError, if set, hears each error that differs from the one before.
 	OnError func(msg string)
 
+	log     logBook
+	traceFn *rt.GoFunction
+	trace   []string // the Lua stack of the last uncaught error
+
 	mu        sync.Mutex
 	lastError string
 	lastText  string
-	logs      []string
+	turn      NPCTurn
 
 	// During a call.
 	v      *engine.NPCView
 	tables map[string]*rt.Table
 }
 
+// NPCTurn is what an NPCScript did in one tick, over every room it ran in.
+type NPCTurn struct {
+	Seq         uint64 // counts the ticks the script ran in, from 1
+	Tick        int64
+	Calls       int           // rooms run
+	Used        float64       // CPU, summed over the rooms
+	Wall        time.Duration // wall time, summed over the rooms
+	Interrupted bool          // a call ran out of CPU
+	Failed      bool          // a call raised
+}
+
 const (
 	defaultNPCScriptCPU = 50
-	maxNPCScriptLogs    = 100
 	npcHelperCPU        = 5000 // golua units charged for each path helper call
 )
 
@@ -59,6 +73,7 @@ func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
 	r, cleanup := newSandboxRuntime()
 	s := &NPCScript{user: user, fsys: fsys, r: r, cleanup: cleanup, CPU: defaultNPCScriptCPU}
 	s.ordered = installOrderedNext(r, botComplianceFlags)
+	s.traceFn = s.fn("traceback", s.captureTrace, 1, false)
 	env := r.GlobalEnv()
 	env.Set(rt.StringValue("print"), rt.FunctionValue(s.fn("print", s.luaPrint, 0, true)))
 	env.Set(rt.StringValue("require"), rt.FunctionValue(s.fn("require", s.luaRequire, 1, false)))
@@ -76,7 +91,7 @@ func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
 	}
 	ms := uint64(loadTimeLimit / time.Millisecond)
 	var res rt.Value
-	_, err = r.MainThread().CallContext(npcContextDef(ms*cpuUnitsPerMs, ms), func() error {
+	_, err = r.MainThread().CallContext(s.contextDef(ms*cpuUnitsPerMs, ms), func() error {
 		var callErr error
 		res, callErr = callRoot(r.MainThread(), rt.FunctionValue(clos))
 		return callErr
@@ -106,16 +121,26 @@ func extractTickFn(res rt.Value) rt.Callable {
 	return nil
 }
 
-func npcContextDef(cpu, wallMs uint64) rt.RuntimeContextDef {
+func (s *NPCScript) contextDef(cpu, wallMs uint64) rt.RuntimeContextDef {
 	return rt.RuntimeContextDef{
-		HardLimits:    rt.RuntimeResources{Cpu: max(cpu, 1), Memory: defaultMaxMemory, Millis: max(wallMs, 1)},
-		RequiredFlags: botComplianceFlags,
-		FSAccess:      noFSAccess,
+		HardLimits:     rt.RuntimeResources{Cpu: max(cpu, 1), Memory: defaultMaxMemory, Millis: max(wallMs, 1)},
+		RequiredFlags:  botComplianceFlags,
+		FSAccess:       noFSAccess,
+		MessageHandler: s.traceFn,
 	}
+}
+
+// captureTrace records the Lua stack where an error was raised, as BotVM's does.
+func (s *NPCScript) captureTrace(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	s.trace = luaTrace(c.Next())
+	return c.PushingNext1(t.Runtime, c.Arg(0)), nil
 }
 
 // User is the NPC user the script drives.
 func (s *NPCScript) User() string { return s.user }
+
+// Name is the NPC user's name, as its log entries and the viewer show it.
+func (s *NPCScript) Name() string { return engine.NPCUsername(s.user) }
 
 // Tick runs the script over one room.
 func (s *NPCScript) Tick(v *engine.NPCView) {
@@ -129,39 +154,62 @@ func (s *NPCScript) Tick(v *engine.NPCView) {
 
 	wallMs := uint64(math.Ceil(2*s.CPU)) + 10
 	th := s.r.MainThread()
-	ctx, err := th.CallContext(npcContextDef(cpuUnits(s.CPU), wallMs), func() error {
+	s.trace = nil
+	start := time.Now()
+	ctx, err := th.CallContext(s.contextDef(cpuUnits(s.CPU), wallMs), func() error {
 		_, callErr := callRoot(th, s.tickFn, rt.TableValue(s.api))
 		return callErr
 	})
+	killed := err != nil && ((ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, new(rt.ContextTerminationError)))
+	s.mu.Lock()
+	if s.turn.Tick != v.GameTime() || s.turn.Seq == 0 {
+		s.turn = NPCTurn{Seq: s.turn.Seq + 1, Tick: v.GameTime()}
+	}
+	s.turn.Calls++
+	s.turn.Wall += time.Since(start)
+	if ctx != nil {
+		s.turn.Used += unitsCPU(ctx.UsedResources().Cpu)
+	}
+	s.turn.Interrupted = s.turn.Interrupted || killed
+	s.turn.Failed = s.turn.Failed || (err != nil && !killed)
+	s.mu.Unlock()
 	if err != nil {
-		var termErr rt.ContextTerminationError
-		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
+		if killed {
 			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
-		text := luaErrorText(err)
-		s.mu.Lock()
-		repeat := text == s.lastText
-		s.lastError, s.lastText = fmt.Sprintf("%s at %d: %s", v.Room(), v.GameTime(), text), text
-		msg := s.lastError
-		s.mu.Unlock()
-		if s.OnError != nil && !repeat {
-			s.OnError(msg)
-		}
+		s.failed(v, luaErrorText(err))
 	}
 }
+
+// failed records a call's error: in the log, with its Lua stack, and as LastError.
+func (s *NPCScript) failed(v *engine.NPCView, text string) {
+	s.log.add(LogEntry{Tick: v.GameTime(), Level: LogError, Bot: s.Name(), Room: v.Room(), Message: text, Trace: s.trace})
+	s.trace = nil
+	s.mu.Lock()
+	repeat := text == s.lastText
+	s.lastError, s.lastText = fmt.Sprintf("%s at %d: %s", v.Room(), v.GameTime(), text), text
+	msg := s.lastError
+	s.mu.Unlock()
+	if s.OnError != nil && !repeat {
+		s.OnError(msg)
+	}
+}
+
+// Turn is the script's latest tick.
+func (s *NPCScript) Turn() NPCTurn {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.turn
+}
+
+// LogEntries are the script's print() lines and errors, oldest first.
+func (s *NPCScript) LogEntries() []LogEntry { return s.log.entries() }
 
 // LastError is the last call's error, kept until another call fails.
 func (s *NPCScript) LastError() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.lastError
-}
-
-// Logs are the script's last printed lines.
-func (s *NPCScript) Logs() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]string(nil), s.logs...)
 }
 
 // Close shuts the runtime down.
@@ -193,12 +241,15 @@ func (s *NPCScript) luaPrint(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if len(line) > maxLogLineLen {
 		line = line[:maxLogLineLen]
 	}
-	s.mu.Lock()
-	s.logs = append(s.logs, line)
-	if len(s.logs) > maxNPCScriptLogs {
-		s.logs = s.logs[len(s.logs)-maxNPCScriptLogs:]
+	tick := int64(0)
+	if s.v != nil {
+		tick = s.v.GameTime()
 	}
-	s.mu.Unlock()
+	e := printEntry(s.Name(), tick, line)
+	if e.Room == "" && s.v != nil {
+		e.Room = s.v.Room() // the room the call is for
+	}
+	s.log.add(e)
 	return c.Next(), nil
 }
 

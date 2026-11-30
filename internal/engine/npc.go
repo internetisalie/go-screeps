@@ -21,7 +21,8 @@ const (
 // IsNPC reports whether user is one of the engine-run NPC users.
 func IsNPC(user string) bool { return user == InvaderUserID || user == KeeperUserID }
 
-func npcUsername(user string) string {
+// NPCUsername is the name the reference gives an NPC user, or "" for any other.
+func NPCUsername(user string) string {
 	switch user {
 	case InvaderUserID:
 		return InvaderUsername
@@ -83,7 +84,7 @@ func (w *World) SetNPCController(user string, c NPCController) {
 		w.npcs = map[string]NPCController{}
 	}
 	w.npcs[user] = c
-	if name := npcUsername(user); name != "" {
+	if name := NPCUsername(user); name != "" {
 		w.Users[user] = name
 		if w.UserByName == nil {
 			w.UserByName = map[string]string{}

@@ -61,13 +61,17 @@ func TestFilterLogs(t *testing.T) {
 	}
 }
 
-// The Bots rail lists every loaded bot, including one with no turns yet.
+// The Bots rail lists every loaded bot, including one with no turns yet, then
+// the NPC scripts.
 func TestWorkbenchBotsListsIdleBots(t *testing.T) {
 	vms := []*lua.BotVM{{Username: "A"}, nil, {Username: "B"}}
-	metrics := []lua.BotMetrics{{Username: "B", Turns: []lua.TurnSample{{}}}, {Username: "Gone"}}
-	got := workbenchBots(vms, metrics)
-	if len(got) != 2 || got[0].Username != "A" || len(got[0].Turns) != 0 || got[1].Username != "B" || len(got[1].Turns) != 1 {
+	metrics := []lua.BotMetrics{{Username: "B", Turns: []lua.TurnSample{{}}}, {Username: "Gone"}, {Username: "Invader", NPC: true, Turns: []lua.TurnSample{{}, {}}}}
+	got := workbenchBots(vms, []string{"Source Keeper", "Invader"}, metrics)
+	if len(got) != 4 || got[0].Username != "A" || len(got[0].Turns) != 0 || got[1].Username != "B" || len(got[1].Turns) != 1 {
 		t.Fatalf("bots = %+v", got)
+	}
+	if !got[2].NPC || got[2].Username != "Source Keeper" || len(got[2].Turns) != 0 || !got[3].NPC || len(got[3].Turns) != 2 {
+		t.Fatalf("npc scripts = %+v", got[2:])
 	}
 }
 

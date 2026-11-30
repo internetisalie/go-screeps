@@ -187,7 +187,13 @@ end`)},
 	})
 	w.Step()
 	w.Step()
-	logs := s.Logs()
+	var logs []string
+	for _, e := range s.LogEntries() {
+		if e.Bot != engine.KeeperUsername || e.Room != "W5N4" {
+			t.Errorf("entry %+v: want it from Source Keeper about W5N4", e)
+		}
+		logs = append(logs, e.Message)
+	}
 	if s.LastError() != "" || len(logs) != 2 {
 		t.Fatalf("error %q, logs %q", s.LastError(), logs)
 	}
@@ -337,5 +343,71 @@ func TestNPCScriptOnError(t *testing.T) {
 	}
 	if len(heard) != 1 || !strings.Contains(heard[0], "same") {
 		t.Errorf("heard %q", heard)
+	}
+}
+
+// The runner's metrics and logs carry an NPC script beside the bots: a turn a tick, its CPU
+// summed over rooms under their summed limits, and its errors with their Lua stacks.
+// twoKeeperRooms is a runner with a keeper in W5N4 and W5N3 and a script that fails in W5N3 on
+// odd ticks.
+func twoKeeperRooms(t *testing.T) *LocalRunner {
+	t.Helper()
+	w := engine.NewWorld()
+	for _, name := range []string{"W5N4", "W5N3"} {
+		if _, err := w.AddFixtureRoom(name, engine.FixtureRoom{}); err != nil {
+			t.Fatal(err)
+		}
+		k, err := w.PlaceCreep("x", name, "K"+name, 10, 10, []string{engine.PartMove})
+		if err != nil {
+			t.Fatal(err)
+		}
+		k.User = engine.KeeperUserID
+	}
+	r := NewLocalRunner(w, "W5N4")
+	t.Cleanup(r.Close)
+	if err := r.SetNPCScript(engine.KeeperUserID, "test", fstest.MapFS{"main.lua": {Data: []byte(`
+local function boom() error("boom in " .. npc_room) end
+return function(npc)
+  npc_room = npc.room
+  for i = 1, 2000 do end
+  if npc.time % 2 == 1 and npc.room == "W5N3" then boom() end
+end`)}}); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// checkNPCTurns checks each turn used CPU under two rooms' limit and no bucket, and counts
+// the failed ones.
+func checkNPCTurns(t *testing.T, turns []TurnSample) (failed int) {
+	t.Helper()
+	for _, turn := range turns {
+		if turn.CPU <= 0 || turn.Limit != 2*defaultNPCScriptCPU || turn.Rooms != 2 || turn.Bucket != 0 {
+			t.Errorf("turn %+v: want CPU used under two rooms' limit", turn)
+		}
+		if turn.Failed {
+			failed++
+		}
+	}
+	return failed
+}
+
+func TestLocalRunnerNPCMetricsAndLogs(t *testing.T) {
+	r := twoKeeperRooms(t)
+	r.StepTick()
+	r.StepTick()
+	m := r.Metrics(10)
+	if len(m.Bots) != 1 || m.Bots[0].Username != engine.KeeperUsername || !m.Bots[0].NPC || len(m.Bots[0].Turns) != 2 {
+		t.Fatalf("metrics %+v", m.Bots)
+	}
+	if failed := checkNPCTurns(t, m.Bots[0].Turns); failed != 1 {
+		t.Errorf("%d failed turns, want 1", failed)
+	}
+	logs := r.BotLogs(engine.KeeperUsername)
+	if len(logs) != 1 || logs[0].Level != LogError || logs[0].Room != "W5N3" || !strings.Contains(logs[0].Message, "boom in W5N3") || len(logs[0].Trace) == 0 {
+		t.Errorf("logs %+v: want the error with its stack", logs)
+	}
+	if len(r.NPCScripts()) != 1 {
+		t.Error("NPCScripts")
 	}
 }

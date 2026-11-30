@@ -31,9 +31,12 @@ func TestBotHealth(t *testing.T) {
 		{lua.TurnStats{Turns: 5, Bucket: bucketLow - 1}, "bucket low"},
 		{lua.TurnStats{Turns: 5, Bucket: bucketLow}, "running"},
 	} {
-		if _, got := botHealth(sty, tc.st); got != tc.want {
+		if _, got := botHealth(sty, tc.st, false); got != tc.want {
 			t.Errorf("botHealth(%+v) = %q, want %q", tc.st, got, tc.want)
 		}
+	}
+	if _, got := botHealth(sty, lua.TurnStats{Turns: 5}, true); got != "running" {
+		t.Errorf("an NPC script with no bucket is %q, want running", got)
 	}
 }
 
@@ -74,5 +77,40 @@ func TestWorkbenchPane(t *testing.T) {
 	again := gowakutest.New(t, pane(profilerPage), opts)
 	if !shows(again, "CPU & Bucket Profiler (Beta)") || !shows(again, "all bots · last 1,000 ticks") {
 		t.Errorf("after a rebuild:\n%s", again.Dump())
+	}
+}
+
+// An NPC script is in the rail after the bots: its profiler has no bucket, its
+// Logs page shows its errors, and it has no console.
+func TestWorkbenchNPCScript(t *testing.T) {
+	w := engine.NewWorld()
+	if _, err := w.AddFixtureRoom("W1N1", engine.FixtureRoom{}); err != nil {
+		t.Fatal(err)
+	}
+	k, err := w.PlaceCreep("x", "W1N1", "K", 10, 10, []string{engine.PartMove})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.User = engine.KeeperUserID
+	runner := lua.NewLocalRunner(w, "W1N1")
+	defer runner.Close()
+	if err := runner.SetNPCScript(engine.KeeperUserID, "test", fstest.MapFS{"main.lua": {Data: []byte(`return function() error("keeper trouble") end`)}}); err != nil {
+		t.Fatal(err)
+	}
+	runner.StepTick()
+	var m workbenchModel
+	opts := gowakutest.Options{Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
+	pane := func(page viewerPage) workbenchPane { return workbenchPane{model: &m, runner: runner, page: page} }
+	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
+
+	tt := gowakutest.New(t, pane(profilerPage), opts)
+	if !shows(tt, "CPU Profiler (Source Keeper, NPC script)") || !shows(tt, "NPC script · no bucket") || !shows(tt, "1 room, limit 50 each") || shows(tt, "Bucket") || !shows(tt, "1 failed turns") {
+		t.Errorf("profiler:\n%s", tt.Dump())
+	}
+	if logs := gowakutest.New(t, pane(logsPage), opts); !shows(logs, "Logs · Source Keeper") || !shows(logs, "main.lua:1: keeper trouble") {
+		t.Errorf("Logs page:\n%s", logs.Dump())
+	}
+	if console := gowakutest.New(t, pane(consolePage), opts); !shows(console, "NPC scripts have no console.") {
+		t.Errorf("Console page:\n%s", console.Dump())
 	}
 }
