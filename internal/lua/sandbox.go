@@ -121,6 +121,7 @@ type BotVM struct {
 	flagsTbl  *rt.Table // this turn's Game.flags
 
 	eventLogs map[string]*rt.Table // this turn's parsed Room.getEventLog results, by room
+	segs      segmentState
 	costMatMT *rt.Table
 
 	// Thread-safe log ring buffer.
@@ -386,6 +387,19 @@ func callRoot(th *rt.Thread, fn rt.Value, args ...rt.Value) (rt.Value, error) {
 	return term.Get(0), nil
 }
 
+// callLoop runs the bot's loop, then saves RawMemory segments, as the driver does, even when
+// the loop raised.
+func (vm *BotVM) callLoop(th *rt.Thread) error {
+	if vm.loopFn == nil {
+		return nil
+	}
+	_, err := callRoot(th, rt.FunctionValue(vm.loopFn), tblGet(vm.screepsMod, "Game"), tblGet(vm.screepsMod, "Memory"))
+	if segErr := vm.saveSegments(); err == nil {
+		err = segErr
+	}
+	return err
+}
+
 // RunTick executes one tick of the bot's exported loop(Game, Memory) function against world.
 // The whole turn, Game preparation included, is metered against Game.cpu.tickLimit
 // (see cpu.go). An interrupted turn keeps its intents and loses its Memory changes.
@@ -433,11 +447,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 		snapshotted = true
 		th.RequireCPU(uint64(vm.mem.values) * chargeMemValue)
 		vm.refreshGame(world)
-		if vm.loopFn == nil {
-			return nil
-		}
-		_, callErr := callRoot(th, rt.FunctionValue(vm.loopFn), tblGet(vm.screepsMod, "Game"), tblGet(vm.screepsMod, "Memory"))
-		return callErr
+		return vm.callLoop(th)
 	})
 	elapsed := time.Since(vm.tickStart)
 

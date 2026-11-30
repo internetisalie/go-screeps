@@ -179,6 +179,7 @@ func optInt(c *rt.GoCont, n int) int {
 func (vm *BotVM) initAPI() {
 	vm.initMetatables()
 	vm.screepsMod = vm.buildScreepsModule()
+	vm.initRawMemory()
 	if pkg, ok := vm.R.GlobalEnv().Get(rt.StringValue("package")).TryTable(); ok {
 		if loaded, ok := pkg.Get(rt.StringValue("loaded")).TryTable(); ok {
 			loaded.Set(rt.StringValue("screeps"), rt.TableValue(vm.screepsMod))
@@ -597,6 +598,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	vm.bindOwnedEntities(ownedEntities, creepsTbl, spawnsTbl, structsTbl, sitesTbl)
 	tblSet(game, "flags", rt.TableValue(vm.beginFlags(world)))
 	clear(vm.eventLogs)
+	vm.beginSegments(world)
 
 	tblSet(game, "rooms", rt.TableValue(roomsTbl))
 	tblSet(game, "creeps", rt.TableValue(creepsTbl))

@@ -19,6 +19,8 @@ type WorldState struct {
 	Rooms      []RoomState       `json:"rooms"`
 	// Flags are each user's flags, sorted by name.
 	Flags map[string][]Flag `json:"flags,omitempty"`
+	// Segments are each user's RawMemory segments.
+	Segments map[string]SegmentState `json:"segments,omitempty"`
 }
 
 // RoomState is a JSON-serializable snapshot of a single Room.
@@ -282,6 +284,7 @@ func (w *World) ExportState() WorldState {
 		Status:     w.Status,
 		Rooms:      rooms,
 		Flags:      w.flagsState(),
+		Segments:   w.segmentsState(),
 	}
 }
 
@@ -375,6 +378,9 @@ func (w *World) ImportState(st WorldState) error {
 	}
 	w.Rooms = newRooms
 	w.flags = flagsFromState(st.Flags)
+	w.segMu.Lock()
+	w.segments = segmentsFromState(st.Segments)
+	w.segMu.Unlock()
 	w.pending = nil
 	w.events = nil
 

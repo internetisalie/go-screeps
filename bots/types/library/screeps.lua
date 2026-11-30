@@ -186,6 +186,15 @@ function Game.getObjectById(id) end
 ---@field GREY integer
 ---@field WHITE integer
 
+---RawMemory segments: up to 10 of 100 string segments (ids 0-99, 100 KB each) active at once.
+---@class RawMemory
+---@field segments table<integer, string> active segments, from the turn after setActiveSegments; all left here are saved
+local RawMemory = {}
+
+---Load these segments from the next turn on.
+---@param ids integer[] at most 10 ids, 0-99
+function RawMemory.setActiveSegments(ids) end
+
 ---@class ScreepsEvent
 ---@field ATTACK integer
 ---@field OBJECT_DESTROYED integer
@@ -258,6 +267,7 @@ function Game.getObjectById(id) end
 ---@field LOOK ScreepsLook
 ---@field COLOR ScreepsColor
 ---@field EVENT ScreepsEvent
+---@field RawMemory RawMemory
 ---@field EVENT_ATTACK_TYPE ScreepsEventAttackType
 ---@field EVENT_HEAL_TYPE ScreepsEventHealType
 ---@field CONST ScreepsConst

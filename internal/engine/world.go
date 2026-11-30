@@ -139,6 +139,9 @@ type World struct {
 	eventSeq  uint64
 	// flags are each user's flags by name (flags.go).
 	flags map[string]map[string]Flag
+	// segments are each user's RawMemory segments (segments.go), guarded by segMu.
+	segMu    sync.Mutex
+	segments map[string]*SegmentState
 	// pulls holds this tick's Creep.pull links, set by the pull actions and read by movement.
 	pulls pullLinks
 }
