@@ -920,3 +920,20 @@ func (r SayRequest) validate(v actorContext) int {
 func (r SayRequest) apply(ctx creepContext) {
 	ctx.actor.SayText = r.Message
 }
+
+// SuicideRequest is Creep.suicide: the creep dies when its actions run (creeps/suicide.js),
+// before movement, leaving a tombstone as any death does.
+type SuicideRequest struct{ ActorID string }
+
+func (r SuicideRequest) key() creepActionKey {
+	return creepActionKey{r.ActorID, kindSuicide}
+}
+
+func (r SuicideRequest) validate(v actorContext) int {
+	return OK
+}
+
+func (r SuicideRequest) apply(ctx creepContext) {
+	spawnTombstone(ctx.w, ctx.room, ctx.actor, CreepCorpseRate)
+	delete(ctx.room.Entities, ctx.actor.ID)
+}

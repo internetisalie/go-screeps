@@ -101,10 +101,11 @@ func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
 	}
 	energyAvail := room.EnergyAvailable(vm.UserID)
 	energyCap := room.EnergyCapacityAvailable(vm.UserID)
-	var ctrlID string
+	var ctrlID, storageID string
 	if ctrl := room.FindController(); ctrl != nil {
 		ctrlID = ctrl.ID
 	}
+	storageID = firstOfType(room, engine.StructureStorage)
 	vm.world.RUnlock()
 
 	// Rooms are rebuilt each tick: bots cache per-tick scans on room tables.
@@ -135,14 +136,32 @@ func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
 	tblSet(t, "energyAvailable", rt.IntValue(int64(energyAvail)))
 	tblSet(t, "energyCapacityAvailable", rt.IntValue(int64(energyCap)))
 	tblSet(t, "memory", rt.TableValue(vm.getOrCreateRoomMemory(roomName)))
-	ctrl := rt.NilValue
-	if ctrlID != "" {
-		if ctrlTbl := vm.wrapEntityByID(ctrlID); ctrlTbl != nil {
-			ctrl = rt.TableValue(ctrlTbl)
+	tblSet(t, "controller", vm.wrapOptional(ctrlID))
+	// structures.js sets room.storage for any storage the player can see, owned or not.
+	tblSet(t, "storage", vm.wrapOptional(storageID))
+	return t
+}
+
+// wrapOptional is the wrapped object with this ID, or nil for "" or an object gone.
+func (vm *BotVM) wrapOptional(id string) rt.Value {
+	if id == "" {
+		return rt.NilValue
+	}
+	if tbl := vm.wrapEntityByID(id); tbl != nil {
+		return rt.TableValue(tbl)
+	}
+	return rt.NilValue
+}
+
+// firstOfType is the lowest ID among the room's objects of typ, or "". Caller holds the lock.
+func firstOfType(room *engine.Room, typ string) string {
+	id := ""
+	for _, e := range room.Entities {
+		if e.Type == typ && (id == "" || e.ID < id) {
+			id = e.ID
 		}
 	}
-	tblSet(t, "controller", ctrl)
-	return t
+	return id
 }
 
 func (vm *BotVM) wrapEntityByID(id string) *rt.Table {

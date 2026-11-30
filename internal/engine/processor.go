@@ -134,6 +134,9 @@ func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) 
 				}
 			}
 			in.apply(ctx)
+			if room.Entities[actor.ID] == nil {
+				break // suicide
+			}
 		}
 	}
 }

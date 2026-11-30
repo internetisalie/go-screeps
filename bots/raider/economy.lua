@@ -184,9 +184,9 @@ function EconomyAgent.countRoomHaulers(room)
         return c.haulerCount
     end
     local count = 0
-    local myCreeps = EconomyAgent.cachedFind(room, "myCreeps", screeps.FIND.MY_CREEPS) ---@type Creep[]
-    for _, cr in ipairs(myCreeps) do
-        if cr.memory and cr.memory.role == "hauler" then
+    -- Game.creeps, not FIND_MY_CREEPS: finds leave out creeps still spawning.
+    for _, cr in pairs(screeps.Game.creeps or {}) do
+        if cr.room and cr.room.name == room.name and cr.memory and cr.memory.role == "hauler" then
             count = count + 1
         end
     end

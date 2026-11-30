@@ -135,3 +135,22 @@ function Creep:dismantle(target) end
 ---@param public? boolean
 ---@return ScreepsReturnCode
 function Creep:say(message, public) end
+
+---Kill the creep at once, leaving a tombstone.
+---@return ScreepsReturnCode
+function Creep:suicide() end
+
+---Remove an intent queued this tick ("move", "harvest", "say", ...).
+---@param methodName string
+---@return ScreepsReturnCode
+function Creep:cancelOrder(methodName) end
+
+---Move one step along a findPath result, its serialized string, or a list of positions.
+---@param path PathStep[]|string|RoomPosition[]
+---@return ScreepsReturnCode
+function Creep:moveByPath(path) end
+
+---Number of body parts of the type that still have hits.
+---@param partType string
+---@return integer
+function Creep:getActiveBodyparts(partType) end

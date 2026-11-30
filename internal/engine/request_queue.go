@@ -1,6 +1,9 @@
 package engine
 
-import "sort"
+import (
+	"slices"
+	"sort"
+)
 
 // Step drains these queues together, then resolves each phase in simulation order.
 type pendingRequests struct {
@@ -136,6 +139,7 @@ const (
 	kindRangedMassAttack
 	kindRangedAttack
 	kindSay
+	kindSuicide
 	kindClaimController
 	kindUpgradeController
 	kindReserveController
@@ -180,4 +184,38 @@ type towerEndpoints struct {
 
 func (w *World) QueueTowerAction(user string, action TowerAction) int {
 	return w.queueActor(user, action.endpoints().actorID, false, action.validate, func(p *pendingRequests) { p.towers = append(p.towers, action) })
+}
+
+// creepActionNames maps the intent names Creep.cancelOrder takes to action kinds.
+var creepActionNames = map[string]actionKind{
+	"drop": kindDrop, "transfer": kindTransfer, "withdraw": kindWithdraw, "pickup": kindPickup,
+	"heal": kindHeal, "rangedHeal": kindRangedHeal, "dismantle": kindDismantle, "attack": kindAttack,
+	"harvest": kindHarvest, "repair": kindRepair, "build": kindBuild, "rangedMassAttack": kindRangedMassAttack,
+	"rangedAttack": kindRangedAttack, "say": kindSay, "suicide": kindSuicide, "claimController": kindClaimController,
+	"upgradeController": kindUpgradeController, "reserveController": kindReserveController,
+	"attackController": kindAttackController,
+}
+
+// CancelCreepOrder is Creep.cancelOrder: it removes the intent of that name (an action, or
+// "move") the creep queued this tick, reporting whether there was one.
+func (w *World) CancelCreepOrder(user, creepID, name string) bool {
+	w.pendingMu.Lock()
+	defer w.pendingMu.Unlock()
+	p := w.pending[user]
+	if p == nil {
+		return false
+	}
+	if name == "move" {
+		n := len(p.moves)
+		p.moves = slices.DeleteFunc(p.moves, func(m MoveRequest) bool { return m.ActorID == creepID })
+		return len(p.moves) < n
+	}
+	kind, ok := creepActionNames[name]
+	if !ok {
+		return false
+	}
+	want := creepActionKey{creepID, kind}
+	n := len(p.creeps)
+	p.creeps = slices.DeleteFunc(p.creeps, func(a CreepAction) bool { return a.key() == want })
+	return len(p.creeps) < n
 }

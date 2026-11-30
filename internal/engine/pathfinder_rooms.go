@@ -56,6 +56,28 @@ func RoomCosts(room *Room, opts PathOpts) [RoomSize * RoomSize]uint8 {
 	return buildMovementCosts(room, swamp, plain, opts)
 }
 
+// ObjectCostMatrix is a room's objects as a CostMatrix (rooms.js getPathfindingGrid2): roads 1
+// unless opts.IgnoreRoads, obstacles 255, and creeps 255 unless opts.IgnoreCreeps. Terrain is
+// left at 0, for the search to fill in.
+func ObjectCostMatrix(room *Room, opts PathOpts) *CostMatrix {
+	cm := NewCostMatrix()
+	for _, e := range room.Entities {
+		if !InBounds(e.X, e.Y) {
+			continue
+		}
+		switch {
+		case e.Type == StructureRoad:
+			if !opts.IgnoreRoads && cm.Get(e.X, e.Y) == 0 {
+				cm.Set(e.X, e.Y, 1)
+			}
+		case e.Type == TypeCreep && opts.IgnoreCreeps:
+		case e.IsObstacle(opts.MoverUser):
+			cm.Set(e.X, e.Y, 255)
+		}
+	}
+	return cm
+}
+
 // TerrainCosts is RoomCosts for a room the searcher cannot see: terrain and opts.CostMatrix
 // only.
 func TerrainCosts(room *Room, opts PathOpts) [RoomSize * RoomSize]uint8 {

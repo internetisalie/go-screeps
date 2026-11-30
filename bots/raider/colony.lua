@@ -123,12 +123,15 @@ end
 ---@return RaiderRoleCounts
 function RaiderColony:countRoomRoles()
     local counts = RaiderColony.makeRoleCounter()
-    local myCreeps = self.room:find(screeps.FIND.MY_CREEPS) or {} ---@type Creep[]
-    for _, creep in ipairs(myCreeps) do
-        counts.total = counts.total + 1
-        local role = (creep.memory and creep.memory.role) or "harvester"
-        if counts[role] ~= nil then
-            counts[role] = counts[role] + 1
+    -- Game.creeps, not FIND_MY_CREEPS: finds leave out creeps still spawning.
+    local roomName = self.room.name
+    for _, creep in pairs(screeps.Game.creeps or {}) do
+        if creep.room and creep.room.name == roomName then
+            counts.total = counts.total + 1
+            local role = (creep.memory and creep.memory.role) or "harvester"
+            if counts[role] ~= nil then
+                counts[role] = counts[role] + 1
+            end
         end
     end
     self.roomCounts = counts

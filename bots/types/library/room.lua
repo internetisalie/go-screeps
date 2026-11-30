@@ -53,6 +53,52 @@ function RoomPosition:isEqualTo(target) end
 ---@return T|nil
 function RoomPosition:findClosestByRange(targets) end
 
+---Finds the object reached first by path (one search in this room, toward every candidate).
+---@generic T: RoomObject|PosLike
+---@param targets T[]|FindConstant
+---@param opts? FindPathOpts|{ filter?: fun(obj: T): boolean }
+---@return T|nil
+function RoomPosition:findClosestByPath(targets, opts) end
+
+---Objects from a list (or FIND_* constant) within range of this position.
+---@generic T: RoomObject|PosLike
+---@param targets T[]|FindConstant
+---@param range integer
+---@param opts? { filter?: fun(obj: T): boolean }
+---@return T[]
+function RoomPosition:findInRange(targets, range, opts) end
+
+---Room.findPath from this position.
+---@overload fun(self: RoomPosition, x: integer, y: integer, opts?: FindPathOpts): PathStep[]|string
+---@param target RoomObject|RoomPosition|PosLike
+---@param opts? FindPathOpts
+---@return PathStep[]|string
+function RoomPosition:findPathTo(target, opts) end
+
+---Direction constant toward a position or object.
+---@overload fun(self: RoomPosition, x: integer, y: integer): integer
+---@param target RoomObject|RoomPosition|PosLike
+---@return integer
+function RoomPosition:getDirectionTo(target) end
+
+---@class PathStep
+---@field x integer
+---@field y integer
+---@field dx integer
+---@field dy integer
+---@field direction integer
+
+---@class FindPathOpts
+---@field ignoreCreeps? boolean
+---@field ignoreRoads? boolean
+---@field plainCost? integer
+---@field swampCost? integer
+---@field maxOps? integer
+---@field maxRooms? integer
+---@field range? integer
+---@field serialize? boolean
+---@field costCallback? fun(roomName: string, costMatrix: CostMatrix): CostMatrix?
+
 ---@class RoomTerrain
 local RoomTerrain = {}
 
@@ -141,6 +187,7 @@ function Store:getCapacity(resource) end
 ---@field energyAvailable integer
 ---@field energyCapacityAvailable integer
 ---@field controller? StructureController
+---@field storage? StructureStorage
 ---@field visual RoomVisual
 ---@field memory table<string, any>
 local Room = {}
@@ -175,3 +222,43 @@ function Room:lookForAt(lookType, x, y) end
 ---@param targetRoom string
 ---@return FindConstant|ScreepsReturnCode
 function Room:findExitTo(targetRoom) end
+
+---Path inside this room from fromPos toward toPos (cut where it leaves the room).
+---@param fromPos RoomPosition|PosLike
+---@param toPos RoomPosition|PosLike
+---@param opts? FindPathOpts
+---@return PathStep[]|string
+function Room:findPath(fromPos, toPos, opts) end
+
+---@class LookResult
+---@field type LookType|"terrain"
+---@field terrain? "plain"|"swamp"|"wall"
+---@field x? integer
+---@field y? integer
+
+---Everything at (x, y) or pos, as {type = t, [t] = object}.
+---@overload fun(self: Room, target: RoomPosition|PosLike|RoomObject): LookResult[]
+---@param x integer
+---@param y integer
+---@return LookResult[]
+function Room:lookAt(x, y) end
+
+---Everything in a rectangle: result[y][x] = LookResult[], or a flat list with x and y when asArray.
+---@param top integer
+---@param left integer
+---@param bottom integer
+---@param right integer
+---@param asArray? boolean
+---@return table<integer, table<integer, LookResult[]>>|LookResult[]
+function Room:lookAtArea(top, left, bottom, right, asArray) end
+
+---Objects of one LOOK_* type in a rectangle: result[y][x] = objects, or a flat list of
+---{x, y, [type] = object} when asArray.
+---@param lookType LookType
+---@param top integer
+---@param left integer
+---@param bottom integer
+---@param right integer
+---@param asArray? boolean
+---@return table
+function Room:lookForAtArea(lookType, top, left, bottom, right, asArray) end

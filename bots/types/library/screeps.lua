@@ -33,6 +33,18 @@ local GameMap = {}
 ---@return table<string, string>|nil
 function GameMap.describeExits(roomName) end
 
+---@class RouteStep
+---@field exit FindConstant FIND_EXIT_* to leave the previous room by
+---@field room string
+
+---Finds a route of rooms to toRoom (A* over room exits). routeCallback(roomName, fromRoomName)
+---returns the cost of entering a room (default 1; math.huge blocks it).
+---@param fromRoom string|Room
+---@param toRoom string|Room
+---@param opts? { routeCallback?: fun(roomName: string, fromRoomName: string): number? }
+---@return RouteStep[]|ScreepsReturnCode
+function GameMap.findRoute(fromRoom, toRoom, opts) end
+
 ---@class GameGCL
 ---@field level integer
 ---@field progress integer
@@ -209,7 +221,21 @@ function Game.getObjectById(id) end
 ---@field Game Game
 ---@field Memory Memory
 ---@field PathFinder PathFinder
+---@field Room RoomStatics
 local screeps = {}
+
+---@class RoomStatics
+local RoomStatics = {}
+
+---Serializes a findPath result into a compact string.
+---@param path PathStep[]
+---@return string
+function RoomStatics.serializePath(path) end
+
+---Turns a serialized path string back into a findPath result.
+---@param path string
+---@return PathStep[]
+function RoomStatics.deserializePath(path) end
 
 ---Construct a new RoomPosition.
 ---@param x integer

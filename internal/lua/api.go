@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 
 	"go-screeps/internal/engine"
@@ -352,6 +353,11 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	})))
 
 	// RoomPosition(x, y, roomName) constructor
+	roomStatics := rt.NewTable()
+	tblSet(roomStatics, "serializePath", rt.FunctionValue(vm.newGoFunc("Room.serializePath", vm.roomSerializePath, 1, false)))
+	tblSet(roomStatics, "deserializePath", rt.FunctionValue(vm.newGoFunc("Room.deserializePath", vm.roomDeserializePath, 1, false)))
+	tblSet(mod, "Room", rt.TableValue(roomStatics))
+
 	tblSet(mod, "RoomPosition", rt.FunctionValue(vm.newGoFunc("screeps.RoomPosition", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		x, err := checkInt(c, 0)
 		if err != nil {
@@ -408,6 +414,10 @@ func (vm *BotVM) initMetatables() {
 		"inRangeTo":          {vm.posInRangeTo, 4},
 		"isEqualTo":          {vm.posIsEqualTo, 3},
 		"findClosestByRange": {vm.posFindClosestByRange, 3},
+		"findClosestByPath":  {vm.posFindClosestByPath, 3},
+		"findInRange":        {vm.posFindInRange, 4},
+		"findPathTo":         {vm.posFindPathTo, 4},
+		"getDirectionTo":     {vm.posGetDirectionTo, 3},
 	})
 
 	vm.terrainMT = makeMT(map[string]methodSpec{
@@ -434,29 +444,37 @@ func (vm *BotVM) initMetatables() {
 		"getTerrain":             {vm.roomGetTerrain, 1},
 		"lookForAt":              {vm.roomLookForAt, 4},
 		"findExitTo":             {vm.roomFindExitTo, 2},
+		"findPath":               {vm.roomFindPath, 4},
+		"lookAt":                 {vm.roomLookAt, 3},
+		"lookAtArea":             {vm.roomLookAtArea, 6},
+		"lookForAtArea":          {vm.roomLookForAtArea, 7},
 	})
 
 	vm.creepMT = makeMT(map[string]methodSpec{
-		"move":              {vm.creepMove, 2},
-		"moveTo":            {vm.creepMoveTo, 4},
-		"harvest":           {targetAction(vm, queueCreepTarget[engine.HarvestRequest]), 2},
-		"transfer":          {vm.creepTransfer, 4},
-		"withdraw":          {vm.creepWithdraw, 4},
-		"pickup":            {targetAction(vm, queueCreepTarget[engine.PickupRequest]), 2},
-		"drop":              {vm.creepDrop, 3},
-		"build":             {targetAction(vm, queueCreepTarget[engine.BuildRequest]), 2},
-		"repair":            {targetAction(vm, queueCreepTarget[engine.RepairRequest]), 2},
-		"upgradeController": {targetAction(vm, queueCreepTarget[engine.UpgradeControllerRequest]), 2},
-		"claimController":   {targetAction(vm, queueCreepTarget[engine.ClaimControllerRequest]), 2},
-		"reserveController": {targetAction(vm, queueCreepTarget[engine.ReserveControllerRequest]), 2},
-		"attackController":  {targetAction(vm, queueCreepTarget[engine.AttackControllerRequest]), 2},
-		"attack":            {targetAction(vm, queueCreepTarget[engine.AttackRequest]), 2},
-		"rangedAttack":      {targetAction(vm, queueCreepTarget[engine.RangedAttackRequest]), 2},
-		"rangedMassAttack":  {vm.creepRangedMassAttack, 1},
-		"heal":              {targetAction(vm, queueCreepTarget[engine.HealRequest]), 2},
-		"rangedHeal":        {targetAction(vm, queueCreepTarget[engine.RangedHealRequest]), 2},
-		"dismantle":         {targetAction(vm, queueCreepTarget[engine.DismantleRequest]), 2},
-		"say":               {vm.creepSay, 2},
+		"move":               {vm.creepMove, 2},
+		"moveTo":             {vm.creepMoveTo, 4},
+		"harvest":            {targetAction(vm, queueCreepTarget[engine.HarvestRequest]), 2},
+		"transfer":           {vm.creepTransfer, 4},
+		"withdraw":           {vm.creepWithdraw, 4},
+		"pickup":             {targetAction(vm, queueCreepTarget[engine.PickupRequest]), 2},
+		"drop":               {vm.creepDrop, 3},
+		"build":              {targetAction(vm, queueCreepTarget[engine.BuildRequest]), 2},
+		"repair":             {targetAction(vm, queueCreepTarget[engine.RepairRequest]), 2},
+		"upgradeController":  {targetAction(vm, queueCreepTarget[engine.UpgradeControllerRequest]), 2},
+		"claimController":    {targetAction(vm, queueCreepTarget[engine.ClaimControllerRequest]), 2},
+		"reserveController":  {targetAction(vm, queueCreepTarget[engine.ReserveControllerRequest]), 2},
+		"attackController":   {targetAction(vm, queueCreepTarget[engine.AttackControllerRequest]), 2},
+		"attack":             {targetAction(vm, queueCreepTarget[engine.AttackRequest]), 2},
+		"rangedAttack":       {targetAction(vm, queueCreepTarget[engine.RangedAttackRequest]), 2},
+		"rangedMassAttack":   {vm.creepRangedMassAttack, 1},
+		"heal":               {targetAction(vm, queueCreepTarget[engine.HealRequest]), 2},
+		"rangedHeal":         {targetAction(vm, queueCreepTarget[engine.RangedHealRequest]), 2},
+		"dismantle":          {targetAction(vm, queueCreepTarget[engine.DismantleRequest]), 2},
+		"say":                {vm.creepSay, 2},
+		"suicide":            {vm.creepSuicide, 1},
+		"cancelOrder":        {vm.creepCancelOrder, 2},
+		"moveByPath":         {vm.creepMoveByPath, 2},
+		"getActiveBodyparts": {vm.creepGetActiveBodyparts, 2},
 	})
 
 	vm.spawnMT = makeMT(map[string]methodSpec{
@@ -593,36 +611,16 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 		}
 		vm.world.RLock()
 		defer vm.world.RUnlock()
-		r := vm.world.Rooms[rName]
-		if r == nil {
+		if vm.world.Rooms[rName] == nil {
 			return c.PushingNext1(t.Runtime, rt.NilValue), nil
 		}
 		exits := rt.NewTable()
-		dirs := []struct {
-			key   string
-			exitC int
-			dx    int
-			dy    int
-		}{
-			{"1", engine.FindExitTop, 0, -1},
-			{"3", engine.FindExitRight, 1, 0},
-			{"5", engine.FindExitBottom, 0, 1},
-			{"7", engine.FindExitLeft, -1, 0},
-		}
-		for _, d := range dirs {
-			if !r.RoomHasExitEdge(d.exitC) {
-				continue
-			}
-			adj, ok := engine.AdjacentRoomName(rName, d.dx, d.dy)
-			if !ok {
-				continue
-			}
-			if vm.world.Rooms[adj] != nil {
-				tblSet(exits, d.key, rt.StringValue(adj))
-			}
+		for _, e := range roomExitsLocked(vm.world, rName) {
+			tblSet(exits, strconv.Itoa(e.exit), rt.StringValue(e.room))
 		}
 		return c.PushingNext1(t.Runtime, rt.TableValue(exits)), nil
 	}, 1, false)))
+	tblSet(mapTbl, "findRoute", rt.FunctionValue(vm.newGoFunc("Game.map.findRoute", vm.mapFindRoute, 3, false)))
 	tblSet(game, "map", rt.TableValue(mapTbl))
 
 	tblSet(vm.screepsMod, "Game", rt.TableValue(game))
@@ -1565,7 +1563,9 @@ func collectLookMatches(room *engine.Room, x int, y int, lookType string, ids []
 			case "resource":
 				match = e.Type == engine.TypeResource
 			case "energy":
-				match = e.Type == engine.TypeResource && e.ResourceType == engine.ResourceEnergy
+				// LOOK_ENERGY holds every dropped resource in the reference (rooms.js
+				// lookTypeSpatialRegisters), not only energy.
+				match = e.Type == engine.TypeResource
 			case "tombstone":
 				match = e.Type == engine.TypeTombstone
 			}
@@ -2355,9 +2355,14 @@ type entitySnap struct {
 }
 
 var roomQueries = map[int]func(*engine.Entity, string) bool{
-	engine.FindCreeps:            func(e *engine.Entity, user string) bool { return e.Type == engine.TypeCreep },
-	engine.FindMyCreeps:          func(e *engine.Entity, user string) bool { return e.Type == engine.TypeCreep && e.User == user },
-	engine.FindHostileCreeps:     func(e *engine.Entity, user string) bool { return e.Type == engine.TypeCreep && e.User != user },
+	// Creeps still spawning are left out, as in game.js (Game.creeps keeps them).
+	engine.FindCreeps: func(e *engine.Entity, user string) bool { return e.Type == engine.TypeCreep && !e.Spawning },
+	engine.FindMyCreeps: func(e *engine.Entity, user string) bool {
+		return e.Type == engine.TypeCreep && !e.Spawning && e.User == user
+	},
+	engine.FindHostileCreeps: func(e *engine.Entity, user string) bool {
+		return e.Type == engine.TypeCreep && !e.Spawning && e.User != user
+	},
 	engine.FindSources:           func(e *engine.Entity, user string) bool { return e.Type == engine.TypeSource },
 	engine.FindSourcesActive:     func(e *engine.Entity, user string) bool { return e.Type == engine.TypeSource && e.Energy > 0 },
 	engine.FindDroppedResources:  func(e *engine.Entity, user string) bool { return e.Type == engine.TypeResource },
