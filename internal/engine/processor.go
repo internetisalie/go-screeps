@@ -60,7 +60,7 @@ func (w *World) Step() {
 	//    buffered so duels are order-independent.
 	w.pulls.reset()
 	processSpawnIntents(w, pending.spawns)
-	deltas := newCombatDeltas()
+	deltas := newCombatDeltas(w)
 	processCreepActions(w, pending.creeps, deltas)
 	processTowers(w, pending.towers, deltas)
 	processLinks(w, roomNames, pending.links)

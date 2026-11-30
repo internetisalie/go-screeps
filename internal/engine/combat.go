@@ -16,15 +16,21 @@ var RangedMassAttackPower = map[int]int{
 	3: 1,
 }
 
+// combatDeltas buffers the tick's damage and healing of creeps, which land after movement
+// (creeps/tick.js). Structures take damage and tower repair at once, as _damage.js and
+// towers/repair.js change their hits inside the intent: one destroyed mid-tick is removed
+// there and then, so later attacks hit what it covered and later intents on it fail.
 type combatDeltas struct {
+	w      *World
 	damage map[*Entity]int
 	heal   map[*Entity]int
 	order  []*Entity
 	seen   map[*Entity]bool
 }
 
-func newCombatDeltas() *combatDeltas {
+func newCombatDeltas(w *World) *combatDeltas {
 	return &combatDeltas{
+		w:      w,
 		damage: make(map[*Entity]int),
 		heal:   make(map[*Entity]int),
 		seen:   make(map[*Entity]bool),
@@ -33,6 +39,10 @@ func newCombatDeltas() *combatDeltas {
 
 func (d *combatDeltas) addDamage(e *Entity, amt int) {
 	if e == nil || amt <= 0 {
+		return
+	}
+	if e.Type != TypeCreep {
+		d.damageStructure(e, amt)
 		return
 	}
 	if !d.seen[e] {
@@ -46,6 +56,12 @@ func (d *combatDeltas) addHeal(e *Entity, amt int) {
 	if e == nil || amt <= 0 {
 		return
 	}
+	if e.Type != TypeCreep {
+		if e.Hits > 0 {
+			e.HealDamage(amt)
+		}
+		return
+	}
 	if !d.seen[e] {
 		d.seen[e] = true
 		d.order = append(d.order, e)
@@ -53,20 +69,25 @@ func (d *combatDeltas) addHeal(e *Entity, amt int) {
 	d.heal[e] += amt
 }
 
-// apply lands the tick's buffered damage and healing. A creep's damage and healing net out
-// before it can die, as in creeps/tick.js, so healing can save a creep from a lethal hit; its
-// body is then rebuilt from its hits and any cargo past its remaining CARRY capacity drops.
-// A structure takes its damage, then any tower repair if it survived.
+// damageStructure takes amt off a structure's hits now, and removes it if that destroys it.
+func (d *combatDeltas) damageStructure(e *Entity, amt int) {
+	if e.Hits <= 0 || !e.HasHits() {
+		return
+	}
+	e.TakeDamage(amt)
+	if e.Hits <= 0 {
+		if room := d.w.Rooms[e.Room]; room != nil && room.Entities[e.ID] == e {
+			removeDestroyedStructure(d.w, room, e, e.ID)
+		}
+	}
+}
+
+// apply lands the tick's buffered creep damage and healing. A creep's damage and healing net
+// out before it can die, as in creeps/tick.js, so healing can save a creep from a lethal hit;
+// its body is then rebuilt from its hits and any cargo past its remaining CARRY capacity drops.
 func (d *combatDeltas) apply(w *World) {
 	for _, e := range d.order {
 		dmg, heal := d.damage[e], d.heal[e]
-		if e.Type != TypeCreep {
-			e.TakeDamage(dmg)
-			if heal > 0 && e.Hits > 0 {
-				e.HealDamage(heal)
-			}
-			continue
-		}
 		old := e.Hits
 		e.Hits = max(min(e.Hits-dmg+heal, e.HitsMax), 0)
 		if e.Hits == old {
