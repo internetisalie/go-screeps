@@ -318,6 +318,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field EVENT_ATTACK_TYPE ScreepsEventAttackType
 ---@field EVENT_HEAL_TYPE ScreepsEventHealType
 ---@field CONST ScreepsConst
+---@field BOOSTS table<BodyPartType, table<string, table<string, number>>>
 ---@field Game Game
 ---@field Memory Memory
 ---@field PathFinder PathFinder

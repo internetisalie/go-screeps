@@ -101,6 +101,8 @@ type Entity struct {
 	StrongholdID string
 	// IsPublic lets every creep through a rampart, as a stronghold's are before it deploys.
 	IsPublic bool
+	// HitsTarget is the hit-point target stronghold ramparts are fortified up to (fortifier AI).
+	HitsTarget int
 
 	// Decay / Cooldown
 	NextDecayTime int64

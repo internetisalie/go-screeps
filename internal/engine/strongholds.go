@@ -28,9 +28,8 @@ const (
 	StrongholdGenInterval = 300
 )
 
-// strongholdTemplatePool are the templates genStrongholds picks from. bunker4 and bunker5
-// field boosted defenders, which this engine cannot apply yet, so they are left out.
-var strongholdTemplatePool = []string{"bunker1", "bunker2", "bunker3"}
+// strongholdTemplatePool are the templates genStrongholds picks from (levels 1-5).
+var strongholdTemplatePool = []string{"bunker1", "bunker2", "bunker3", "bunker4", "bunker5"}
 
 // strongholdDepositTypes are _.keys(coreRewards), in the reference's order.
 var strongholdDepositTypes = []string{ResourceSilicon, ResourceMetal, ResourceBiomass, ResourceMist}

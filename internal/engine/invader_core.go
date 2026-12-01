@@ -21,13 +21,20 @@ var InvaderCoreCreepSpawnTime = map[int]int{0: 0, 1: 0, 2: 6, 3: 3, 4: 2, 5: 1}
 // StrongholdRampartHits are the hits of a stronghold's ramparts, by level.
 var StrongholdRampartHits = map[int]int{0: 0, 1: 100000, 2: 200000, 3: 500000, 4: 1000000, 5: 2000000}
 
+// CorePopulationEntry is one slot of a core's persistent defender population (stronghold.js).
+type CorePopulationEntry struct {
+	Body     string `json:"body"`
+	Behavior string `json:"behavior"`
+}
+
 // CoreInfo is what an invader core carries besides its level, hits and store.
 type CoreInfo struct {
-	TemplateName   string `json:"templateName,omitempty"`
-	Behavior       string `json:"behavior,omitempty"` // strongholdBehavior
-	DepositType    string `json:"depositType,omitempty"`
-	DeployTime     int64  `json:"deployTime,omitempty"`
-	NextExpandTime int64  `json:"nextExpandTime,omitempty"`
+	TemplateName   string                `json:"templateName,omitempty"`
+	Behavior       string                `json:"behavior,omitempty"` // strongholdBehavior
+	DepositType    string                `json:"depositType,omitempty"`
+	DeployTime     int64                 `json:"deployTime,omitempty"`
+	NextExpandTime int64                 `json:"nextExpandTime,omitempty"`
+	Population     []CorePopulationEntry `json:"population,omitempty"`
 }
 
 func cloneCoreInfo(c *CoreInfo) *CoreInfo {
@@ -35,6 +42,9 @@ func cloneCoreInfo(c *CoreInfo) *CoreInfo {
 		return nil
 	}
 	cc := *c
+	if len(c.Population) > 0 {
+		cc.Population = append([]CorePopulationEntry(nil), c.Population...)
+	}
 	return &cc
 }
 

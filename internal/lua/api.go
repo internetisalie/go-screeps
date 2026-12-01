@@ -392,6 +392,8 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"BROWN": engine.ColorBrown, "GREY": engine.ColorGrey, "WHITE": engine.ColorWhite,
 	})))
 
+	tblSet(mod, "BOOSTS", rt.TableValue(makeBoostsTable()))
+
 	// LOOK.* lookForAt type constants
 	tblSet(mod, "LOOK", rt.TableValue(makeStrTable(map[string]string{
 		"CREEPS":             "creep",
@@ -470,6 +472,22 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	tblSet(mod, "Game", rt.TableValue(rt.NewTable()))
 
 	return mod
+}
+
+func makeBoostsTable() *rt.Table {
+	outer := rt.NewTableWithCapacity(0, len(engine.Boosts))
+	for part, compounds := range engine.Boosts {
+		ct := rt.NewTableWithCapacity(0, len(compounds))
+		for compound, effects := range compounds {
+			et := rt.NewTableWithCapacity(0, len(effects))
+			for method, mult := range effects {
+				tblSet(et, method, rt.FloatValue(mult))
+			}
+			tblSet(ct, compound, rt.TableValue(et))
+		}
+		tblSet(outer, part, rt.TableValue(ct))
+	}
+	return outer
 }
 
 type methodSpec struct {

@@ -3,12 +3,13 @@ package engine
 import "sort"
 
 // CoreCreateCreepRequest is invader-core/create-creep.js: a core of a level that can spawn
-// starts a creep of up to MAX_CREEP_SIZE parts on its own tile, which lives until the
-// stronghold collapses.
+// starts a creep of up to MAX_CREEP_SIZE parts (with optional per-part boosts) on its own
+// tile, which lives until the stronghold collapses.
 type CoreCreateCreepRequest struct {
 	CoreID string
 	Name   string
 	Body   []string
+	Boosts []string
 }
 
 func (r CoreCreateCreepRequest) coreKey() coreActionKey {
@@ -22,21 +23,21 @@ func (r CoreCreateCreepRequest) applyCore(w *World, room *Room, core *Entity) {
 	}
 	parts := r.Body[:min(len(r.Body), MaxCreepSize)]
 	var body []BodyPart
-	carry := 0
-	for _, p := range parts {
+	for i, p := range parts {
 		if _, ok := BodyPartCost[p]; !ok {
 			continue
 		}
-		body = append(body, BodyPart{Type: p, Hits: 100})
-		if p == PartCarry {
-			carry++
+		bp := BodyPart{Type: p, Hits: 100}
+		if i < len(r.Boosts) && ValidBoost(p, r.Boosts[i]) {
+			bp.Boost = r.Boosts[i]
 		}
+		body = append(body, bp)
 	}
 	id := w.nextEntityID("creep")
 	room.Entities[id] = &Entity{
 		ID: id, Type: TypeCreep, Room: room.Name, X: core.X, Y: core.Y, User: core.User, Name: r.Name,
 		Body: body, Hits: len(body) * 100, HitsMax: len(body) * 100,
-		Store: map[string]int{ResourceEnergy: 0}, StoreCapacity: carry * CarryCapacity,
+		Store: map[string]int{ResourceEnergy: 0}, StoreCapacity: bodyPower(body, PartCarry, "capacity", CarryCapacity),
 		Spawning: true, AgeTime: core.DecayTime, StrongholdID: core.StrongholdID,
 	}
 	// As startSpawn: SpawnTime is the reference's gameTime + needTime.

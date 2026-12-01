@@ -22,7 +22,8 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		return
 	}
 	if target.Type == TypeSource && target.Energy > 0 {
-		amt := min(work*HarvestPower, target.Energy)
+		power := bodyPower(actor.Body, PartWork, "harvest", HarvestPower)
+		amt := min(power, target.Energy)
 		target.Energy -= amt
 		target.InvaderHarvested += amt
 		stored := actor.AddStore(ResourceEnergy, amt)
@@ -37,7 +38,8 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 			return
 		}
 		ext.extracted = true
-		amt := min(work*HarvestMineralPower, target.MineralAmount)
+		power := bodyPower(actor.Body, PartWork, "harvest", HarvestMineralPower)
+		amt := min(power, target.MineralAmount)
 		target.MineralAmount -= amt
 		stored := actor.AddStore(target.MineralType, amt)
 		if overflow := amt - stored; overflow > 0 {
@@ -45,6 +47,6 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		}
 		actor.SetAction("harvest", target.X, target.Y)
 		// harvest.js logs the creep's harvest power here, not the amount taken.
-		room.logEvent(EventHarvest, actor.ID, map[string]any{"targetId": target.ID, "amount": work * HarvestMineralPower})
+		room.logEvent(EventHarvest, actor.ID, map[string]any{"targetId": target.ID, "amount": power})
 	}
 }

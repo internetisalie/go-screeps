@@ -19,6 +19,7 @@ func TestRuinEffectsCoreAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	me.Body[0].Boost = "XZHO2"
 	now := w.GameTime
 	core := &engine.Entity{
 		ID: "core", Type: engine.StructureInvaderCore, Room: "W5N4", X: 10, Y: 10, User: engine.InvaderUserID,
@@ -70,6 +71,9 @@ return function(Game)
     check(Game.getObjectById("pub").isPublic == true and Game.getObjectById("shut").isPublic == false, "isPublic")
     check(screeps.RESOURCE.UTRIUM_BAR == "utrium_bar" and screeps.RESOURCE.GHODIUM_MELT == "ghodium_melt", "bars")
     check(screeps.RESOURCE.ESSENCE == "essence" and screeps.RESOURCE.SILICON == "silicon", "commodities")
+    check(Game.creeps.S.body[1].boost == "XZHO2", "creep body boost")
+    check(screeps.BOOSTS.attack.XUH2O.attack == 4 and screeps.BOOSTS.tough.XGHO2.damage == 0.3, "BOOSTS table")
+    check(screeps.BOOSTS.work.XLH2O.repair == 2 and screeps.BOOSTS.move.XZHO2.fatigue == 4, "BOOSTS work/move")
 end
 `
 	if err := vm.LoadFS(fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}, "bot"); err != nil {

@@ -50,7 +50,13 @@ func coreOf(t *testing.T, room *Room) *Entity {
 // spawnStrongholdTest places bunker at (20, 20) of a keeper room and returns the room and core.
 func spawnStrongholdTest(t *testing.T, w *World, bunker string, delay int64) (*Room, *Entity) {
 	t.Helper()
-	box := map[string][4]int{"bunker1": {20, 20, 21, 21}, "bunker2": {19, 19, 21, 21}, "bunker3": {18, 19, 21, 22}}[bunker]
+	box := map[string][4]int{
+		"bunker1": {20, 20, 21, 21},
+		"bunker2": {19, 19, 21, 21},
+		"bunker3": {18, 19, 21, 22},
+		"bunker4": {18, 18, 22, 22},
+		"bunker5": {17, 17, 23, 23},
+	}[bunker]
 	room := openRoom(t, w, "W4N4", box[0], box[1], box[2], box[3], nil)
 	if err := w.SpawnStronghold("W4N4", bunker, delay); err != nil {
 		t.Fatal(err)

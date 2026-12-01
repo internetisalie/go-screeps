@@ -300,8 +300,8 @@ func decayMovementFatigue(creepIDs []string, room *Room) {
 	for _, id := range creepIDs {
 		c := room.Entities[id]
 		if c.Fatigue > 0 {
-			moveParts := c.CountActiveParts(PartMove)
-			c.Fatigue -= moveParts * 2
+			moves := bodyPower(c.Body, PartMove, "fatigue", 1)
+			c.Fatigue -= moves * 2
 			if c.Fatigue < 0 {
 				c.Fatigue = 0
 			}

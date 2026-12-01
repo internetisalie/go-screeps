@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -373,7 +374,7 @@ func TestStrongholdPersist(t *testing.T) {
 	}
 	r2 := w2.Rooms[room.Name]
 	c2 := r2.Entities[core.ID]
-	if !w2.Strongholds || c2.StrongholdID != core.StrongholdID || c2.DecayTime != core.DecayTime || *c2.Core != *core.Core {
+	if !w2.Strongholds || c2.StrongholdID != core.StrongholdID || c2.DecayTime != core.DecayTime || !reflect.DeepEqual(c2.Core, core.Core) {
 		t.Errorf("core %+v", c2)
 	}
 	if c2.SpawningInfo == nil || c2.SpawningInfo.CreepID != core.SpawningInfo.CreepID {

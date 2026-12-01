@@ -30,7 +30,7 @@ var strongholdPopulations = map[string][]coreCreep{
 	"bunker3": {{fullDefenderBody, simpleMelee}, {fullDefenderBody, simpleMelee}},
 }
 
-// strongholdBehaviors are stronghold.js behaviors. bunker4 and bunker5 come with boosts.
+// strongholdBehaviors are stronghold.js behaviors (levels 1-5).
 var strongholdBehaviors = map[string]func(ctx *strongholdContext){
 	"default": func(ctx *strongholdContext) {
 		ctx.handleController()
@@ -54,21 +54,26 @@ var strongholdBehaviors = map[string]func(ctx *strongholdContext){
 		ctx.maintainPopulation(strongholdPopulations["bunker3"])
 		ctx.focusClosest()
 	},
+	"bunker4": runBunker4,
+	"bunker5": runBunker5,
 }
 
 // strongholdContext is pretick.js's context for one core.
 type strongholdContext struct {
-	v          *NPCView
-	core       *Entity // live
-	rnd        *strongholdRandom
-	now        int64 // the reference's gameTime
-	defenders  []Entity
-	hostiles   []Entity
-	towers     []Entity
-	ramparts   []Entity
-	controller *Entity // a copy
-	spawning   bool    // core._spawning: a creep was ordered this tick
-	intents    strongholdIntents
+	v                *NPCView
+	core             *Entity // live
+	rnd              *strongholdRandom
+	now              int64 // the reference's gameTime
+	defenders        []Entity
+	damagedDefenders []Entity
+	hostiles         []Entity
+	towers           []Entity
+	ramparts         []Entity
+	damagedRoads     []Entity
+	spots            map[int]string
+	controller       *Entity // a copy
+	spawning         bool    // core._spawning: a creep was ordered this tick
+	intents          strongholdIntents
 }
 
 // strongholdIntents is pretick.js's intents.set: one intent of each name per object, a
@@ -146,6 +151,9 @@ func (ctx *strongholdContext) collectObjects() {
 			}
 			if o.User == ctx.core.User {
 				ctx.defenders = append(ctx.defenders, o)
+				if o.Hits < o.HitsMax {
+					ctx.damagedDefenders = append(ctx.damagedDefenders, o)
+				}
 			} else if o.User != KeeperUserID {
 				ctx.hostiles = append(ctx.hostiles, o)
 			}
@@ -153,6 +161,8 @@ func (ctx *strongholdContext) collectObjects() {
 			ctx.towers = append(ctx.towers, o)
 		case o.Type == StructureRampart && o.User == ctx.core.User:
 			ctx.ramparts = append(ctx.ramparts, o)
+		case o.Type == StructureRoad && o.Hits < o.HitsMax:
+			ctx.damagedRoads = append(ctx.damagedRoads, o)
 		case o.Type == StructureController:
 			c := o
 			ctx.controller = &c
@@ -349,7 +359,11 @@ func simpleMelee(ctx *strongholdContext, creep Entity) {
 // walkTo is fake-runtime walkTo: moveTo, and a creep of the same user standing in the way that
 // has not moved since the tick before steps back into this one's place.
 func (ctx *strongholdContext) walkTo(creep Entity, x, y int, opts NPCPathOpts) {
-	dir := ctx.v.MoveTo(creep.ID, x, y, NPCMoveOpts{NPCPathOpts: opts})
+	ctx.walkToRange(creep, x, y, 0, opts)
+}
+
+func (ctx *strongholdContext) walkToRange(creep Entity, x, y, rng int, opts NPCPathOpts) {
+	dir := ctx.v.MoveTo(creep.ID, x, y, NPCMoveOpts{NPCPathOpts: opts, Range: rng})
 	if dir == 0 {
 		return
 	}
@@ -417,7 +431,8 @@ func (ctx *strongholdContext) deploy() {
 		}
 		switch s.Type {
 		case StructureRampart:
-			e.User, e.Hits, e.HitsMax, e.NextDecayTime = core.User, StrongholdRampartHits[t.RewardLevel], RampartHitsMax[8], decayTime
+			hits := StrongholdRampartHits[t.RewardLevel]
+			e.User, e.Hits, e.HitsMax, e.HitsTarget, e.NextDecayTime = core.User, hits, RampartHitsMax[8], hits, decayTime
 		case StructureTower:
 			e.User, e.Hits, e.HitsMax = core.User, StructureHitsMax[StructureTower], StructureHitsMax[StructureTower]
 			e.Store = map[string]int{ResourceEnergy: TowerCapacity}

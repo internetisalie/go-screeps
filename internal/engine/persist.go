@@ -108,6 +108,7 @@ type EntityState struct {
 
 	StrongholdID string `json:"strongholdId,omitempty"`
 	IsPublic     bool   `json:"isPublic,omitempty"`
+	HitsTarget   int    `json:"hitsTarget,omitempty"`
 
 	// Decay / Cooldown
 	NextDecayTime int64 `json:"nextDecayTime,omitempty"`
@@ -215,6 +216,7 @@ func entityToState(e *Entity) EntityState {
 		Core:                  cloneCoreInfo(e.Core),
 		StrongholdID:          e.StrongholdID,
 		IsPublic:              e.IsPublic,
+		HitsTarget:            e.HitsTarget,
 		NextDecayTime:         e.NextDecayTime,
 		Cooldown:              e.Cooldown,
 		ActionLog:             cloneActionLog(e.ActionLog),
@@ -276,6 +278,7 @@ func stateToEntity(es EntityState) *Entity {
 		Core:                  cloneCoreInfo(es.Core),
 		StrongholdID:          es.StrongholdID,
 		IsPublic:              es.IsPublic,
+		HitsTarget:            es.HitsTarget,
 		NextDecayTime:         es.NextDecayTime,
 		Cooldown:              es.Cooldown,
 		ActionLog:             cloneActionLog(es.ActionLog),

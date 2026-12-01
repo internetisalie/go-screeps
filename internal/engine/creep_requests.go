@@ -409,8 +409,10 @@ func (r BuildRequest) apply(a creepContext) {
 	if work == 0 || energy <= 0 || rem <= 0 {
 		return
 	}
-	amt := min(work*BuildPower, energy, rem)
-	actor.SubStore(ResourceEnergy, amt)
+	baseEffect := min(work*BuildPower, energy, rem)
+	bonus := workBoostBonus(actor.Body, "build", BuildPower, baseEffect)
+	amt := min(int(math.Floor(float64(baseEffect)+bonus)), rem)
+	actor.SubStore(ResourceEnergy, baseEffect)
 	target.Progress += amt
 	actor.SetAction("build", target.X, target.Y)
 	if o := w.output[actor.User]; o != nil {
@@ -462,16 +464,11 @@ func (r RepairRequest) apply(a creepContext) {
 	if work == 0 || energy <= 0 {
 		return
 	}
-	maxHits := work * RepairPower
 	needed := target.HitsMax - target.Hits
-	if maxHits > needed {
-		maxHits = needed
-	}
-	energyNeeded := int(math.Ceil(float64(maxHits) * RepairCost))
-	if energyNeeded > energy {
-		energyNeeded = energy
-		maxHits = min(int(float64(energyNeeded)/RepairCost), needed)
-	}
+	baseEffect := min(work*RepairPower, int(float64(energy)/RepairCost), needed)
+	energyNeeded := min(energy, int(math.Ceil(float64(baseEffect)*RepairCost)))
+	bonus := workBoostBonus(actor.Body, "repair", RepairPower, baseEffect)
+	maxHits := min(int(math.Floor(float64(baseEffect)+bonus)), needed)
 	if energyNeeded > 0 && maxHits > 0 {
 		actor.SubStore(ResourceEnergy, energyNeeded)
 		target.Hits += maxHits
@@ -529,11 +526,21 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 	if target.Level == 0 {
 		return
 	}
-	amt := upgradeController(w, room, target, min(work*UpgradeControllerPower, energy))
+	energySpent := min(work*UpgradeControllerPower, energy)
+	if target.Level == 8 {
+		rem := max(0, ControllerMaxUpgradePerTick-target.upgraded)
+		energySpent = min(energySpent, rem)
+		if energySpent <= 0 {
+			return
+		}
+	}
+	bonus := workBoostBonus(actor.Body, "upgradeController", UpgradeControllerPower, energySpent)
+	wantAmt := int(math.Floor(float64(energySpent) + bonus))
+	amt := upgradeController(w, room, target, wantAmt)
 	if amt <= 0 {
 		return
 	}
-	actor.SubStore(ResourceEnergy, amt)
+	actor.SubStore(ResourceEnergy, energySpent)
 	if w.UserGCL == nil {
 		w.UserGCL = make(map[string]int)
 	}
@@ -542,7 +549,7 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 		o.UpgradeProgress += int64(amt)
 	}
 	actor.SetAction("upgradeController", target.X, target.Y)
-	room.logEvent(EventUpgradeController, actor.ID, map[string]any{"amount": amt, "energySpent": amt})
+	room.logEvent(EventUpgradeController, actor.ID, map[string]any{"amount": amt, "energySpent": energySpent})
 }
 
 type ClaimControllerRequest struct{ ActorID, TargetID string }
@@ -742,22 +749,22 @@ func (r AttackRequest) apply(a creepContext) {
 	if target == nil || target.ID == actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 		return
 	}
-	parts := actor.CountActiveParts(PartAttack)
-	if parts == 0 || safeModeBlocks(w, room, actor.User) {
+	dmg := bodyPower(actor.Body, PartAttack, "attack", AttackPower)
+	if dmg == 0 || safeModeBlocks(w, room, actor.User) {
 		return
 	}
 	effective := combatTarget(room, target)
-	deltas.addDamage(effective, parts*AttackPower)
+	deltas.addDamage(effective, dmg)
 	// _damage.js: a creep struck in melee hits back with its ATTACK parts, unless the attacker
 	// stands on a rampart or is the room's owner under safe mode.
 	if effective.Type == TypeCreep && rampartAt(room, actor.X, actor.Y) == nil {
 		ctrl := room.FindController()
-		if back := effective.CountActiveParts(PartAttack) * AttackPower; back > 0 && (ctrl == nil || ctrl.User != actor.User || ctrl.SafeMode <= w.GameTime) {
+		if back := bodyPower(effective.Body, PartAttack, "attack", AttackPower); back > 0 && (ctrl == nil || ctrl.User != actor.User || ctrl.SafeMode <= w.GameTime) {
 			deltas.addDamage(actor, back)
 			room.logAttack(effective, actor, back, EventAttackTypeHitBack)
 		}
 	}
-	room.logAttack(actor, effective, parts*AttackPower, EventAttackTypeMelee)
+	room.logAttack(actor, effective, dmg, EventAttackTypeMelee)
 	actor.SetAction("attack", target.X, target.Y)
 }
 
@@ -790,13 +797,13 @@ func (r RangedAttackRequest) apply(a creepContext) {
 	if target == nil || target.ID == actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 		return
 	}
-	parts := actor.CountActiveParts(PartRangedAttack)
-	if parts == 0 || safeModeBlocks(w, room, actor.User) {
+	dmg := bodyPower(actor.Body, PartRangedAttack, "rangedAttack", RangedAttackPower)
+	if dmg == 0 || safeModeBlocks(w, room, actor.User) {
 		return
 	}
 	effective := combatTarget(room, target)
-	deltas.addDamage(effective, parts*RangedAttackPower)
-	room.logAttack(actor, effective, parts*RangedAttackPower, EventAttackTypeRanged)
+	deltas.addDamage(effective, dmg)
+	room.logAttack(actor, effective, dmg, EventAttackTypeRanged)
 	actor.SetAction("rangedAttack", target.X, target.Y)
 }
 
@@ -835,8 +842,9 @@ func (r RangedMassAttackRequest) apply(a creepContext) {
 		if target.invulnerableAt(w.GameTime-1, true) {
 			continue
 		}
-		deltas.addDamage(target, parts*RangedMassAttackPower[dist])
-		room.logAttack(actor, target, parts*RangedMassAttackPower[dist], EventAttackTypeRangedMass)
+		dmg := bodyPower(actor.Body, PartRangedAttack, "rangedMassAttack", RangedMassAttackPower[dist])
+		deltas.addDamage(target, dmg)
+		room.logAttack(actor, target, dmg, EventAttackTypeRangedMass)
 	}
 	actor.SetAction("rangedMassAttack", actor.X, actor.Y)
 }
@@ -867,12 +875,12 @@ func (r HealRequest) apply(a creepContext) {
 	if target == nil || target.Type != TypeCreep || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 		return
 	}
-	parts := actor.CountActiveParts(PartHeal)
-	if parts == 0 || safeModeBlocks(a.w, room, actor.User) {
+	heal := bodyPower(actor.Body, PartHeal, "heal", HealPower)
+	if heal == 0 || safeModeBlocks(a.w, room, actor.User) {
 		return
 	}
-	deltas.addHeal(target, parts*HealPower)
-	room.logEvent(EventHeal, actor.ID, map[string]any{"targetId": target.ID, "amount": parts * HealPower, "healType": EventHealTypeMelee})
+	deltas.addHeal(target, heal)
+	room.logEvent(EventHeal, actor.ID, map[string]any{"targetId": target.ID, "amount": heal, "healType": EventHealTypeMelee})
 	actor.SetAction("heal", target.X, target.Y)
 }
 
@@ -902,12 +910,12 @@ func (r RangedHealRequest) apply(a creepContext) {
 	if target == nil || target.Type != TypeCreep || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 		return
 	}
-	parts := actor.CountActiveParts(PartHeal)
-	if parts == 0 || safeModeBlocks(a.w, room, actor.User) {
+	heal := bodyPower(actor.Body, PartHeal, "rangedHeal", RangedHealPower)
+	if heal == 0 || safeModeBlocks(a.w, room, actor.User) {
 		return
 	}
-	deltas.addHeal(target, parts*RangedHealPower)
-	room.logEvent(EventHeal, actor.ID, map[string]any{"targetId": target.ID, "amount": parts * RangedHealPower, "healType": EventHealTypeRanged})
+	deltas.addHeal(target, heal)
+	room.logEvent(EventHeal, actor.ID, map[string]any{"targetId": target.ID, "amount": heal, "healType": EventHealTypeRanged})
 	actor.SetAction("rangedHeal", target.X, target.Y)
 }
 
@@ -949,15 +957,15 @@ func (r DismantleRequest) apply(a creepContext) {
 	if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 		return
 	}
-	work := actor.CountActiveParts(PartWork)
-	if work == 0 {
+	power := bodyPower(actor.Body, PartWork, "dismantle", DismantlePower)
+	if power == 0 {
 		return
 	}
 	if safeModeBlocks(w, room, actor.User) {
 		return
 	}
 	effective := combatTarget(room, target)
-	dmg := min(work*DismantlePower, effective.Hits)
+	dmg := min(power, effective.Hits)
 	deltas.addDamage(effective, dmg)
 	room.logAttack(actor, effective, dmg, EventAttackTypeDismantle)
 	gained := int(float64(dmg) * DismantleCost)

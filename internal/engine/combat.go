@@ -92,6 +92,9 @@ func (d *combatDeltas) damageStructure(e *Entity, amt int) {
 func (d *combatDeltas) apply(w *World) {
 	for _, e := range d.order {
 		dmg, heal := d.damage[e], d.heal[e]
+		if dmg > 0 {
+			dmg = applyToughDamage(e.Body, dmg)
+		}
 		old := e.Hits
 		e.Hits = max(min(e.Hits-dmg+heal, e.HitsMax), 0)
 		if e.Hits == old {
@@ -110,15 +113,11 @@ func (d *combatDeltas) apply(w *World) {
 // is borne by the front parts, and carry capacity counts only the CARRY parts still alive.
 func (e *Entity) recalcBody() {
 	hits := e.Hits
-	carry := 0
 	for i := len(e.Body) - 1; i >= 0; i-- {
 		e.Body[i].Hits = min(max(hits, 0), 100)
 		hits -= 100
-		if e.Body[i].Type == PartCarry && e.Body[i].Hits > 0 {
-			carry++
-		}
 	}
-	e.StoreCapacity = carry * CarryCapacity
+	e.StoreCapacity = bodyPower(e.Body, PartCarry, "capacity", CarryCapacity)
 }
 
 // dropCargoWithoutSpace follows creeps/_drop-resources-without-space.js: energy first, then
