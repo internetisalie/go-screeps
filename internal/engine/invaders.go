@@ -384,14 +384,17 @@ func (r *invaderRandom) next() float64 {
 }
 
 // genInvadersLocked is genInvaders: every InvaderRaidInterval ticks, a room with no invaders
-// whose sources have given up its goal of energy since the last raid gets one. The reference
-// also requires an invader core in the room's sector, which comes with strongholds; this
-// engine has none, so it raids as the reference did before them. w.mu is held for writing.
+// whose sources have given up its goal of energy since the last raid gets one. When
+// Strongholds are enabled, a raid also requires a deployed invader core of level > 0 in the
+// room's sector (matching backend/lib/cronjobs.js genInvaders). w.mu is held for writing.
 func (w *World) genInvadersLocked(roomNames []string) {
 	if !w.Invaders || w.GameTime%InvaderRaidInterval != 0 {
 		return
 	}
 	for _, name := range roomNames {
+		if w.Strongholds && !w.sectorHasActiveCore(name) {
+			continue
+		}
 		w.maybeRaid(w.Rooms[name])
 	}
 }

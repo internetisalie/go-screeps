@@ -84,9 +84,10 @@ func (w *World) Step() {
 	processRoomPassives(w, roomNames)
 
 	// 6. Invader raids (cronjobs.js genInvaders) enter for the next tick, and strongholds
-	//    appear (genStrongholds).
+	//    appear (genStrongholds) and expand (expandStrongholds).
 	w.genInvadersLocked(roomNames)
 	w.genStrongholdsLocked()
+	w.expandStrongholdsLocked()
 }
 
 func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeRequest], w *World) {
