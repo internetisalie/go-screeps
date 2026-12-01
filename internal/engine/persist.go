@@ -99,6 +99,11 @@ type EntityState struct {
 	DeathTime int64  `json:"deathTime,omitempty"`
 	DecayTime int64  `json:"decayTime,omitempty"`
 
+	Ruin        *RuinInfo `json:"ruin,omitempty"`
+	DestroyTime int64     `json:"destroyTime,omitempty"`
+	Effects     []Effect  `json:"effects,omitempty"`
+	Core        *CoreInfo `json:"core,omitempty"`
+
 	// Decay / Cooldown
 	NextDecayTime int64 `json:"nextDecayTime,omitempty"`
 	Cooldown      int   `json:"cooldown,omitempty"`
@@ -199,6 +204,10 @@ func entityToState(e *Entity) EntityState {
 		CreepName:             e.CreepName,
 		DeathTime:             e.DeathTime,
 		DecayTime:             e.DecayTime,
+		Ruin:                  cloneRuinInfo(e.Ruin),
+		DestroyTime:           e.DestroyTime,
+		Effects:               cloneEffects(e.Effects),
+		Core:                  cloneCoreInfo(e.Core),
 		NextDecayTime:         e.NextDecayTime,
 		Cooldown:              e.Cooldown,
 		ActionLog:             cloneActionLog(e.ActionLog),
@@ -254,6 +263,10 @@ func stateToEntity(es EntityState) *Entity {
 		CreepName:             es.CreepName,
 		DeathTime:             es.DeathTime,
 		DecayTime:             es.DecayTime,
+		Ruin:                  cloneRuinInfo(es.Ruin),
+		DestroyTime:           es.DestroyTime,
+		Effects:               cloneEffects(es.Effects),
+		Core:                  cloneCoreInfo(es.Core),
 		NextDecayTime:         es.NextDecayTime,
 		Cooldown:              es.Cooldown,
 		ActionLog:             cloneActionLog(es.ActionLog),

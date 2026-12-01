@@ -24,8 +24,8 @@ It has no console.
 ## The script
 
 `main.lua` returns a function, or a table with a `tick` function. The engine calls it once a
-tick for each room holding the user's creeps, in room name order, at the start of the tick and
-before any intent is applied, with the `npc` table below.
+tick for each room holding the user's creeps or invader cores, in room name order, at the
+start of the tick and before any intent is applied, with the `npc` table below.
 
 It runs in the bots' sandbox (no io, os or debug; `require` loads sibling `.lua` files) under
 its own limit: 50 ms of the bots' CPU per call. A call that raises or runs out of CPU keeps the

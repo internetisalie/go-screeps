@@ -74,10 +74,14 @@ func (d *combatDeltas) damageStructure(e *Entity, amt int) {
 	if e.Hits <= 0 || !e.HasHits() {
 		return
 	}
+	// _damage.js: an invulnerable wall or rampart takes no damage.
+	if (e.Type == StructureWall || e.Type == StructureRampart) && e.invulnerableAt(d.w.GameTime-1, false) {
+		return
+	}
 	e.TakeDamage(amt)
 	if e.Hits <= 0 {
 		if room := d.w.Rooms[e.Room]; room != nil && room.Entities[e.ID] == e {
-			removeDestroyedStructure(d.w, room, e, e.ID)
+			destroyStructure(d.w, room, e)
 		}
 	}
 }

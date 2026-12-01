@@ -26,6 +26,7 @@ const (
 	FindHostileConstructionSites = 115
 	FindMinerals                 = 116
 	FindTombstones               = 118
+	FindRuins                    = 123
 )
 
 // EntitiesAt returns all entities located at (x, y) sorted deterministically by ID.

@@ -244,12 +244,13 @@ func (r WithdrawRequest) validate(v actorContext) int {
 		res = ResourceEnergy
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || target.ID == v.actor.ID || (!target.IsStructure() && target.Type != TypeTombstone) {
+	if target == nil || target.ID == v.actor.ID || (!target.IsStructure() && target.Type != TypeTombstone && target.Type != TypeRuin) {
 		return ErrInvalidTarget
 	}
 	// game/creeps.js: another player's structure can be emptied unless a rampart that is not
-	// yours covers it, and nothing can be withdrawn under another player's safe mode.
-	if target.User != "" && target.User != v.userID && hostileRampartAt(v.room, target.X, target.Y, v.userID) {
+	// yours covers it, and nothing can be withdrawn under another player's safe mode. A ruin
+	// has no my, so no rampart stops it here.
+	if target.Type != TypeRuin && target.User != "" && target.User != v.userID && hostileRampartAt(v.room, target.X, target.Y, v.userID) {
 		return ErrNotOwner
 	}
 	if ctrl := v.room.FindController(); ctrl != nil && ctrl.User != v.userID && ctrl.SafeMode > v.w.GameTime {
@@ -258,10 +259,19 @@ func (r WithdrawRequest) validate(v actorContext) int {
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
 		return ErrNotInRange
 	}
+	return withdrawAmountCode(v.actor, target, res)
+}
+
+// withdrawAmountCode is the end of game/creeps.js withdraw: what the target holds and the
+// creep has room for.
+func withdrawAmountCode(actor, target *Entity, res string) int {
+	if target.Type == TypeRuin && target.Store[res] <= 0 {
+		return ErrInvalidTarget // a ruin has no capacity for what it does not hold
+	}
 	if target.UsedCapacity(res) <= 0 {
 		return ErrNotEnoughResources
 	}
-	if v.actor.FreeCapacity(res) <= 0 {
+	if actor.FreeCapacity(res) <= 0 {
 		return ErrFull
 	}
 	return OK
@@ -274,7 +284,7 @@ func (r WithdrawRequest) apply(a creepContext) {
 		res = ResourceEnergy
 	}
 	target := room.Entities[r.TargetID]
-	if target == nil || (!target.IsStructure() && target.Type != TypeTombstone) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
+	if target == nil || (!target.IsStructure() && target.Type != TypeTombstone && target.Type != TypeRuin) || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 		return
 	}
 	// withdraw.js: blocked under another player's safe mode, and for anything not the
@@ -670,6 +680,9 @@ func (r AttackControllerRequest) validate(v actorContext) int {
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
 		return ErrNotInRange
 	}
+	if target.invulnerableFor(v.w) {
+		return ErrInvalidTarget
+	}
 	return OK
 }
 
@@ -684,6 +697,9 @@ func (r AttackControllerRequest) apply(a creepContext) {
 		return
 	}
 	if target.UpgradeBlocked > w.GameTime || (target.SafeMode > w.GameTime && target.User != actor.User) {
+		return
+	}
+	if target.invulnerableAt(w.GameTime-1, false) {
 		return
 	}
 	if target.User != "" {
@@ -711,7 +727,7 @@ func (r AttackRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
+	if target == nil || target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) || target.invulnerableFor(v.w) {
 		return ErrInvalidTarget
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
@@ -762,6 +778,9 @@ func (r RangedAttackRequest) validate(v actorContext) int {
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 3 {
 		return ErrNotInRange
 	}
+	if target.invulnerableFor(v.w) {
+		return ErrInvalidTarget
+	}
 	return OK
 }
 
@@ -811,6 +830,9 @@ func (r RangedMassAttackRequest) apply(a creepContext) {
 			continue
 		}
 		if target.Type != StructureRampart && rampartAt(room, target.X, target.Y) != nil {
+			continue
+		}
+		if target.invulnerableAt(w.GameTime-1, true) {
 			continue
 		}
 		deltas.addDamage(target, parts*RangedMassAttackPower[dist])
@@ -889,6 +911,12 @@ func (r RangedHealRequest) apply(a creepContext) {
 	actor.SetAction("rangedHeal", target.X, target.Y)
 }
 
+// dismantleable: dismantle.js takes only what has a CONSTRUCTION_COST, so not an invader core.
+func dismantleable(e *Entity) bool {
+	_, ok := ConstructionCost[e.Type]
+	return ok
+}
+
 type DismantleRequest struct{ ActorID, TargetID string }
 
 func (r DismantleRequest) key() creepActionKey {
@@ -900,11 +928,14 @@ func (r DismantleRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || !target.IsStructure() || !target.HasHits() {
+	if target == nil || !target.IsStructure() || !target.HasHits() || !dismantleable(target) {
 		return ErrInvalidTarget
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
 		return ErrNotInRange
+	}
+	if target.invulnerableFor(v.w) {
+		return ErrInvalidTarget
 	}
 	return OK
 }
@@ -912,7 +943,7 @@ func (r DismantleRequest) validate(v actorContext) int {
 func (r DismantleRequest) apply(a creepContext) {
 	w, room, actor, deltas := a.w, a.room, a.actor, a.deltas
 	target := room.Entities[r.TargetID]
-	if target == nil || !target.IsStructure() || !target.HasHits() || target.Hits <= 0 {
+	if target == nil || !target.IsStructure() || !target.HasHits() || target.Hits <= 0 || !dismantleable(target) {
 		return
 	}
 	if ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
@@ -930,6 +961,9 @@ func (r DismantleRequest) apply(a creepContext) {
 	deltas.addDamage(effective, dmg)
 	room.logAttack(actor, effective, dmg, EventAttackTypeDismantle)
 	gained := int(float64(dmg) * DismantleCost)
+	if target.invulnerableAt(w.GameTime-1, true) {
+		gained = 0 // dismantle.js
+	}
 	if gained > 0 {
 		stored := actor.AddStore(ResourceEnergy, gained)
 		if overflow := gained - stored; overflow > 0 {

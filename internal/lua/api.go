@@ -273,6 +273,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"HOSTILE_CONSTRUCTION_SITES": engine.FindHostileConstructionSites,
 		"MINERALS":                   engine.FindMinerals,
 		"TOMBSTONES":                 engine.FindTombstones,
+		"RUINS":                      engine.FindRuins,
 	})))
 
 	// PART.* body part constants
@@ -304,18 +305,24 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 
 	// STRUCTURE.* structure type constants
 	tblSet(mod, "STRUCTURE", rt.TableValue(makeStrTable(map[string]string{
-		"SPAWN":       engine.StructureSpawn,
-		"EXTENSION":   engine.StructureExtension,
-		"ROAD":        engine.StructureRoad,
-		"WALL":        engine.StructureWall,
-		"RAMPART":     engine.StructureRampart,
-		"LINK":        engine.StructureLink,
-		"STORAGE":     engine.StructureStorage,
-		"TOWER":       engine.StructureTower,
-		"CONTAINER":   engine.StructureContainer,
-		"CONTROLLER":  engine.StructureController,
-		"EXTRACTOR":   engine.StructureExtractor,
-		"KEEPER_LAIR": engine.StructureKeeperLair,
+		"SPAWN":        engine.StructureSpawn,
+		"EXTENSION":    engine.StructureExtension,
+		"ROAD":         engine.StructureRoad,
+		"WALL":         engine.StructureWall,
+		"RAMPART":      engine.StructureRampart,
+		"LINK":         engine.StructureLink,
+		"STORAGE":      engine.StructureStorage,
+		"TOWER":        engine.StructureTower,
+		"CONTAINER":    engine.StructureContainer,
+		"CONTROLLER":   engine.StructureController,
+		"EXTRACTOR":    engine.StructureExtractor,
+		"KEEPER_LAIR":  engine.StructureKeeperLair,
+		"INVADER_CORE": engine.StructureInvaderCore,
+	})))
+
+	// EFFECT.*: the ids in an object's effects list.
+	tblSet(mod, "EFFECT", rt.TableValue(makeIntTable(map[string]int{
+		"INVULNERABILITY": engine.EffectInvulnerability, "COLLAPSE_TIMER": engine.EffectCollapseTimer,
 	})))
 
 	// EVENT.*, EVENT_ATTACK_TYPE.* and EVENT_HEAL_TYPE.*: Room.getEventLog entries.
@@ -357,6 +364,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"CONSTRUCTION_SITES": "constructionSite",
 		"TERRAIN":            "terrain",
 		"TOMBSTONES":         "tombstone",
+		"RUINS":              "ruin",
 	})))
 
 	// CONST.* game tuning constants
@@ -380,6 +388,8 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"CONTAINER_CAPACITY":       engine.ContainerCapacity,
 		"LINK_CAPACITY":            engine.LinkCapacity,
 		"TOWER_CAPACITY":           engine.TowerCapacity,
+		"RUIN_DECAY":               engine.RuinDecay,
+		"INVADER_CORE_HITS":        engine.InvaderCoreHits,
 	})))
 
 	// RoomPosition(x, y, roomName) constructor
@@ -771,7 +781,7 @@ func entityHasStore(e *engine.Entity, typ string) bool {
 	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
 		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
 		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
-		typ == engine.StructureStorage || typ == engine.TypeTombstone
+		typ == engine.StructureStorage || typ == engine.TypeTombstone || typ == engine.TypeRuin
 	return hasStore
 }
 
@@ -1583,6 +1593,8 @@ func collectLookMatches(room *engine.Room, x int, y int, lookType string, ids []
 				match = e.Type == engine.TypeResource
 			case "tombstone":
 				match = e.Type == engine.TypeTombstone
+			case "ruin":
+				match = e.Type == engine.TypeRuin
 			}
 			if match {
 				ids = append(ids, e.ID)
@@ -2485,6 +2497,7 @@ var roomQueries = map[int]func(*engine.Entity, string) bool{
 	engine.FindHostileSpawns: func(e *engine.Entity, user string) bool { return e.Type == engine.StructureSpawn && e.User != user },
 	engine.FindMinerals:      func(e *engine.Entity, user string) bool { return e.Type == engine.TypeMineral },
 	engine.FindTombstones:    func(e *engine.Entity, user string) bool { return e.Type == engine.TypeTombstone },
+	engine.FindRuins:         func(e *engine.Entity, user string) bool { return e.Type == engine.TypeRuin },
 }
 
 func (vm *BotVM) ownedEntitiesLocked(world *engine.World, visibleRooms []string) []entitySnap {

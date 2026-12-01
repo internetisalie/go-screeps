@@ -408,7 +408,7 @@ func DirectionTo(fx, fy, tx, ty int) int {
 // IsObstacle reports whether this entity blocks creep movement.
 func (e *Entity) IsObstacle(moverUser string) bool {
 	switch e.Type {
-	case StructureRoad, StructureContainer, TypeConstructionSite, TypeResource, TypeTombstone:
+	case StructureRoad, StructureContainer, TypeConstructionSite, TypeResource, TypeTombstone, TypeRuin:
 		return false
 	case StructureRampart:
 		return moverUser != "" && e.User != "" && e.User != moverUser

@@ -93,7 +93,7 @@ func (w *World) SetNPCController(user string, c NPCController) {
 	}
 }
 
-// runNPCsLocked runs every NPC controller over the rooms holding its creeps and queues their
+// runNPCsLocked runs every NPC controller over the rooms holding its creeps or cores and queues their
 // intents for this tick. w.mu is held for writing; roomNames is sorted.
 func (w *World) runNPCsLocked(roomNames []string) {
 	if len(w.npcs) == 0 {
@@ -107,12 +107,22 @@ func (w *World) runNPCsLocked(roomNames []string) {
 	for _, name := range roomNames {
 		room := w.Rooms[name]
 		for _, user := range users {
-			if !roomHasActiveCreep(room, user) {
+			if !roomHasActiveCreep(room, user) && !roomHasCore(room, user) {
 				continue
 			}
 			w.npcs[user].Tick(&NPCView{w: w, room: room, user: user})
 		}
 	}
+}
+
+// roomHasCore: an invader core runs its pretick (invader-core/pretick.js) with or without creeps.
+func roomHasCore(room *Room, user string) bool {
+	for _, e := range room.Entities {
+		if e.Type == StructureInvaderCore && e.User == user {
+			return true
+		}
+	}
+	return false
 }
 
 func roomHasActiveCreep(room *Room, user string) bool {

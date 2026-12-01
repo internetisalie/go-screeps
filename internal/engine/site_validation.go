@@ -74,7 +74,7 @@ func siteOccupantAllowed(e *Entity, user, structure string) bool {
 		return true
 	}
 	switch e.Type {
-	case TypeCreep, StructureRampart, TypeResource, TypeTombstone:
+	case TypeCreep, StructureRampart, TypeResource, TypeTombstone, TypeRuin:
 		return true
 	}
 	return false

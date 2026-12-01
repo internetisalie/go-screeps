@@ -85,7 +85,17 @@ type Entity struct {
 	CreepID   string
 	CreepName string
 	DeathTime int64
-	DecayTime int64
+	DecayTime int64 // tombstones and ruins
+
+	// Ruin fields (ruins.go)
+	Ruin        *RuinInfo
+	DestroyTime int64
+
+	// Effects (effects.go)
+	Effects []Effect
+
+	// Invader core fields (invader_core.go)
+	Core *CoreInfo
 
 	// Decay / Cooldown
 	NextDecayTime int64
@@ -757,6 +767,15 @@ type dbObject struct {
 	DecayTime     int64           `json:"decayTime"`
 	NextDecayTime int64           `json:"nextDecayTime"`
 	Cooldown      int             `json:"cooldown"`
+
+	Effects        []Effect  `json:"effects"`
+	DestroyTime    int64     `json:"destroyTime"`
+	Structure      *RuinInfo `json:"structure"`
+	DeployTime     int64     `json:"deployTime"`
+	StrongholdID   string    `json:"strongholdId"`
+	TemplateName   string    `json:"templateName"`
+	DepositType    string    `json:"depositType"`
+	NextExpandTime int64     `json:"nextExpandTime"`
 }
 
 type lokiDB struct {
@@ -907,7 +926,52 @@ func snapshotTombstone(e *Entity, raw map[string]any) {
 	raw["nextDecayTime"] = float64(e.DecayTime)
 }
 
+func snapshotRuin(e *Entity, raw map[string]any) {
+	raw["destroyTime"] = float64(e.DestroyTime)
+	raw["decayTime"] = float64(e.DecayTime)
+	if r := e.Ruin; r != nil {
+		st := map[string]any{"id": r.ID, "type": r.Type, "hits": float64(0), "hitsMax": float64(r.HitsMax)}
+		if r.User != "" {
+			st["user"] = r.User
+		}
+		raw["structure"] = st
+	}
+}
+
+func snapshotCore(e *Entity, raw map[string]any) {
+	raw["level"] = float64(e.Level)
+	if c := e.Core; c != nil {
+		if c.DeployTime > 0 {
+			raw["deployTime"] = float64(c.DeployTime)
+		}
+		if c.NextExpandTime > 0 {
+			raw["nextExpandTime"] = float64(c.NextExpandTime)
+		}
+		if c.StrongholdID != "" {
+			raw["strongholdId"] = c.StrongholdID
+		}
+		if c.TemplateName != "" {
+			raw["templateName"] = c.TemplateName
+		}
+		if c.DepositType != "" {
+			raw["depositType"] = c.DepositType
+		}
+	}
+}
+
+func snapshotEffects(e *Entity, raw map[string]any) {
+	if len(e.Effects) == 0 {
+		return
+	}
+	list := make([]any, 0, len(e.Effects))
+	for _, f := range e.Effects {
+		list = append(list, map[string]any{"effect": float64(f.Effect), "endTime": float64(f.EndTime), "duration": float64(f.Duration)})
+	}
+	raw["effects"] = list
+}
+
 func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
+	snapshotEffects(e, raw)
 	switch e.Type {
 	case TypeCreep:
 		snapshotCreep(e, raw)
@@ -931,6 +995,10 @@ func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject
 		snapshotResource(e, raw, obj)
 	case TypeTombstone:
 		snapshotTombstone(e, raw)
+	case TypeRuin:
+		snapshotRuin(e, raw)
+	case StructureInvaderCore:
+		snapshotCore(e, raw)
 	}
 }
 
@@ -1244,7 +1312,32 @@ func (doc *dbObject) install(r *Room, id string) {
 		importRoomEnergy(doc, r, id)
 	case TypeTombstone:
 		importRoomTombstone(doc, r, id)
+	case TypeRuin, StructureInvaderCore:
+		importRoomStronghold(doc, r, id)
 	}
+	// Effects other than power effects (which have no effect id) come along with any object.
+	if e := r.Entities[id]; e != nil {
+		for _, f := range doc.Effects {
+			if f.Effect != 0 {
+				e.Effects = append(e.Effects, f)
+			}
+		}
+	}
+}
+
+// importRoomStronghold imports a ruin or an invader core.
+func importRoomStronghold(doc *dbObject, r *Room, id string) {
+	e := &Entity{ID: id, Type: doc.Type, Room: r.Name, X: doc.X, Y: doc.Y, User: doc.User, Store: copyIntMap(doc.Store)}
+	if doc.Type == TypeRuin {
+		e.Ruin, e.DestroyTime, e.DecayTime = cloneRuinInfo(doc.Structure), doc.DestroyTime, doc.DecayTime
+	} else {
+		e.Hits, e.HitsMax, e.Level = doc.Hits, doc.HitsMax, doc.Level
+		e.Core = &CoreInfo{
+			StrongholdID: doc.StrongholdID, TemplateName: doc.TemplateName, DepositType: doc.DepositType,
+			DeployTime: doc.DeployTime, NextExpandTime: doc.NextExpandTime,
+		}
+	}
+	r.Entities[id] = e
 }
 
 func (w *World) importLiveObjects(db *lokiDB) {

@@ -10,6 +10,7 @@ type pendingRequests struct {
 	moves     []MoveRequest
 	creeps    []CreepAction
 	towers    []TowerAction
+	cores     []CoreAction
 	links     []LinkTransferRequest
 	spawns    []authorized[SpawnAction]
 	safeModes []authorized[ActivateSafeModeRequest]
@@ -103,6 +104,7 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.moves = append(out.moves, p.moves...)
 		out.creeps = append(out.creeps, p.creeps...)
 		out.towers = append(out.towers, p.towers...)
+		out.cores = append(out.cores, p.cores...)
 		out.links = append(out.links, p.links...)
 		out.spawns = append(out.spawns, p.spawns...)
 		out.safeModes = append(out.safeModes, p.safeModes...)

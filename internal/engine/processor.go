@@ -66,6 +66,7 @@ func (w *World) Step() {
 	deltas := newCombatDeltas(w)
 	processCreepActions(w, pending.creeps, deltas)
 	processTowers(w, pending.towers, deltas)
+	processCoreActions(w, pending.cores)
 	processLinks(w, roomNames, pending.links)
 
 	// 2. Movement & fatigue.
@@ -174,6 +175,11 @@ func processRoomPassives(w *World, roomNames []string) {
 			}
 
 			tickRoomEntity(w, room, e, id, ctrl, energyAvailable, regen)
+			// processor.js: an object whose collapse timer has run out goes, leaving nothing.
+			if e.collapsed(w.GameTime-1) && room.Entities[id] == e {
+				delete(room.Entities, id)
+				continue
+			}
 
 			removeDestroyedStructure(w, room, e, id)
 		}
@@ -277,7 +283,8 @@ func tickController(e *Entity, w *World, room *Room) {
 		e.ReservationUser = ""
 		e.ReservationEndTime = 0
 	}
-	if e.User == "" || e.Level <= 0 {
+	// controllers/tick.js: a stronghold's controller (user 2) neither downgrades nor ages.
+	if e.User == "" || e.Level <= 0 || e.User == InvaderUserID {
 		return
 	}
 	if e.DowngradeTime == 0 {
@@ -408,12 +415,24 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 		tickContainer(e, w, room, roomOwned)
 	case StructureRampart:
 		tickRampart(e, w, ctrl)
+	case StructureInvaderCore:
+		tickInvaderCore(e, w, room)
+	case TypeResource, TypeTombstone, TypeRuin:
+		tickLeftover(e, w, id, room)
+	case TypeCreep:
+		tickCreep(e, w, id, room)
+	}
+}
+
+// tickLeftover ticks what is left lying about: dropped resources, tombstones and ruins.
+func tickLeftover(e *Entity, w *World, id string, room *Room) {
+	switch e.Type {
 	case TypeResource:
 		tickResource(e, id, room)
 	case TypeTombstone:
 		tickTombstone(e, w, id, room)
-	case TypeCreep:
-		tickCreep(e, w, id, room)
+	case TypeRuin:
+		tickRuin(e, w, id, room)
 	}
 }
 

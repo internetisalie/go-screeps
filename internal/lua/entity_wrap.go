@@ -229,7 +229,8 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.structMT)
 		vm.bindActivateSafeMode(w.tbl, id)
 	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall, engine.StructureRampart,
-		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair:
+		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
+		engine.StructureInvaderCore:
 		w.tbl.SetMetatable(vm.structMT)
 	}
 	return w
@@ -284,6 +285,7 @@ func (vm *BotVM) fillEntity(w *entWrap, e *engine.Entity, rTbl *rt.Table, gameTi
 		tblSet(t, "structureType", rt.StringValue(e.Type))
 		setOpt(t, "ticksToDecay", e.NextDecayTime > 0, rt.IntValue(max(e.NextDecayTime-gameTime, 0)))
 	}
+	vm.fillEffects(t, e, gameTime)
 	vm.fillTypeFields(w, e, gameTime)
 }
 
@@ -325,7 +327,62 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		tblSet(t, "creepId", rt.StringValue(e.CreepID))
 		tblSet(t, "deathTime", rt.IntValue(e.DeathTime))
 		setOpt(t, "ticksToDecay", e.DecayTime > 0, rt.IntValue(max(e.DecayTime-gameTime, 0)))
+	case engine.TypeRuin:
+		vm.fillRuin(t, e, gameTime)
+	case engine.StructureInvaderCore:
+		tblSet(t, "level", rt.IntValue(int64(e.Level)))
+		deploy := int64(0)
+		if e.Core != nil {
+			deploy = e.Core.DeployTime
+		}
+		setOpt(t, "ticksToDeploy", deploy > 0, rt.IntValue(deploy-gameTime))
 	}
+}
+
+// fillEffects writes RoomObject.effects: each effect with ticks remaining, as rooms.js lists
+// them; nil for an object that never had any.
+func (vm *BotVM) fillEffects(t *rt.Table, e *engine.Entity, gameTime int64) {
+	if len(e.Effects) == 0 {
+		tblSet(t, "effects", rt.NilValue)
+		return
+	}
+	list := rt.NewTable()
+	n := int64(0)
+	for _, f := range e.Effects {
+		if left := f.EndTime - gameTime; left > 0 {
+			n++
+			ft := rt.NewTableWithCapacity(0, 2)
+			tblSet(ft, "effect", rt.IntValue(int64(f.Effect)))
+			tblSet(ft, "ticksRemaining", rt.IntValue(left))
+			list.Set(rt.IntValue(n), rt.TableValue(ft))
+		}
+	}
+	tblSet(t, "effects", rt.TableValue(list))
+}
+
+// fillRuin writes game/ruins.js: a ruin has no owner of its own; its structure is a table
+// for the structure it was, with 0 hits.
+func (vm *BotVM) fillRuin(t *rt.Table, e *engine.Entity, gameTime int64) {
+	tblSet(t, "my", rt.NilValue)
+	tblSet(t, "owner", rt.NilValue)
+	tblSet(t, "destroyTime", rt.IntValue(e.DestroyTime))
+	tblSet(t, "ticksToDecay", rt.IntValue(e.DecayTime-gameTime))
+	if e.Ruin == nil {
+		tblSet(t, "structure", rt.NilValue)
+		return
+	}
+	st := rt.NewTableWithCapacity(0, 6)
+	tblSet(st, "id", rt.StringValue(e.Ruin.ID))
+	tblSet(st, "structureType", rt.StringValue(e.Ruin.Type))
+	tblSet(st, "hits", rt.IntValue(0))
+	tblSet(st, "hitsMax", rt.IntValue(int64(e.Ruin.HitsMax)))
+	if e.Ruin.User != "" {
+		tblSet(st, "my", rt.BoolValue(e.Ruin.User == vm.UserID))
+		if name := vm.world.Users[e.Ruin.User]; name != "" {
+			tblSet(st, "owner", rt.TableValue(vm.ownerTable(name)))
+		}
+	}
+	tblSet(t, "structure", rt.TableValue(st))
 }
 
 func (vm *BotVM) fillStore(w *entWrap, e *engine.Entity) {

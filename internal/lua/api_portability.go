@@ -536,7 +536,7 @@ func (vm *BotVM) roomDeserializePath(t *rt.Thread, c *rt.GoCont) (rt.Cont, error
 // lookTypes is the order Room.lookAt reports object types in (rooms.js). Dropped resources
 // are reported twice, as "energy" and as "resource", since the reference keeps all of them
 // in both registers.
-var lookTypes = []string{"creep", "energy", "resource", "source", "mineral", "structure", "flag", "constructionSite", "terrain", "tombstone"}
+var lookTypes = []string{"creep", "energy", "resource", "source", "mineral", "structure", "flag", "constructionSite", "terrain", "tombstone", "ruin"}
 
 func terrainName(room *engine.Room, x, y int) string {
 	switch room.TerrainAt(x, y) {
