@@ -141,7 +141,8 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 
 	loadWorldSource(loadedSave, v, world)
 	if loadedSave == nil {
-		world.SetInvaders(true) // new worlds get raids; a save keeps its own setting
+		world.SetInvaders(true)             // new worlds get raids; a save keeps its own setting
+		world.SetStrongholds(v.strongholds) // new worlds get strongholds by default; a save keeps its own setting
 	}
 	ensureNeighborhood(world, roomName, v.seed, 2)
 

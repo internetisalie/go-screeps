@@ -612,7 +612,7 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
 
     // 16. RUINED TOWER: charred, cracked base glowing through its seams, the turret head knocked
     // onto its side with its torn barrel drooping to the ground, rubble, and open flames.
-    {
+    if (kind < 16.5) {
         float rXZ = length(p.xz);
         float ang = atan2(p.z, p.x);
 
@@ -721,6 +721,42 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
         addMat(res, flameCore, 2.0);
         // Firelight: the flames and cracks feed the warm halo
         res.z = min(res.z, min(flameOuter, cracks) + 0.02);
+        return res;
+    }
+
+    // 17. INVADER CORE: menacing dark-slate octagonal stronghold core with 4 angled armor
+    // buttresses, pulsing fiery crimson-orange energy crystal & rings, and invulnerability halo.
+    {
+        float3 ap = float3(abs(p.x), p.y, abs(p.z));
+        float rXZ = length(p.xz);
+
+        // Stepped armored octagonal plinth + 4 heavy corner buttress spikes
+        float plinth = sdRoundBox(p - float3(0.0, 0.12, 0.0), float3(0.62, 0.12, 0.62), 0.04);
+        float innerPad = max(rXZ - 0.48, abs(p.y - 0.24) - 0.08);
+        float buttress = sdCapsule(ap, float3(0.56, 0.10, 0.56), float3(0.28, 0.72, 0.28), 0.085);
+        float collar = sdTorus(p - float3(0.0, 0.36, 0.0), float2(0.36, 0.055));
+
+        // Central floating crimson-orange energy core & rotating orbital ring
+        float pulse = 0.04 * sin(t * 4.5);
+        float3 cp = p - float3(0.0, 0.64 + pulse, 0.0);
+        cp.xz = rot2(cp.xz, t * 0.9);
+        float crystalTop = sdPyramid4(cp, 0.24, 0.42);
+        float crystalBot = sdPyramid4(float3(cp.x, -cp.y, cp.z), 0.24, 0.30);
+        float coreCrystal = min(crystalTop, crystalBot);
+
+        float3 rp = p - float3(0.0, 0.64, 0.0);
+        rp.xy = rot2(rp.xy, 0.45 * sin(t * 1.4));
+        float ring = sdTorus(rp, float2(0.42, 0.032));
+
+        addMat(res, min(min(plinth, innerPad), min(buttress, collar)), 0.0);
+        addMat(res, coreCrystal, 7.0);
+        addMat(res, ring, 2.0);
+        if (flags > 0.5) {
+            // Deploying / invulnerable shield ring
+            float shield = sdTorus(p - float3(0.0, 0.50, 0.0), float2(0.62, 0.026));
+            addMat(res, shield, 3.0);
+        }
+        res.z = min(res.z, coreCrystal + 0.02);
         return res;
     }
 }

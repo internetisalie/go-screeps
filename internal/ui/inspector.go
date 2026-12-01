@@ -102,7 +102,7 @@ func entityInspectPriority(typ string) int {
 	switch typ {
 	case "creep", "powerCreep":
 		return 0
-	case "spawn":
+	case "spawn", "invaderCore":
 		return 1
 	case "controller":
 		return 2
@@ -112,7 +112,7 @@ func entityInspectPriority(typ string) int {
 		return 4
 	case "source", "mineral":
 		return 5
-	case "tombstone", "resource":
+	case "tombstone", "ruin", "resource":
 		return 6
 	case "constructionSite":
 		return 7

@@ -97,4 +97,7 @@ func TestSDFObjectKindRuinedTower(t *testing.T) {
 	if kind, _, _, _, _ := sdfObjectKind(screeps.RoomObject{Type: "tower"}); kind != 6 {
 		t.Errorf("live tower: kind %v, want 6", kind)
 	}
+	if kind, _, _, _, ok := sdfObjectKind(screeps.RoomObject{Type: "invaderCore"}); !ok || kind != 17 {
+		t.Errorf("invaderCore: kind %v ok %v, want 17 true", kind, ok)
+	}
 }

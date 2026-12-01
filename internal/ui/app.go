@@ -126,6 +126,7 @@ func Run() error {
 	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script in -local mode: a directory holding main.lua, or \"lua\" for the bundled port")
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script from a directory holding main.lua in -local mode")
+	strongholds := flag.Bool("strongholds", true, "Generate invader strongholds in keeper rooms in new -local worlds")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	profile := flag.Bool("pprof", false, "Serve Go CPU and allocation profiles on 127.0.0.1:6060")
 	flag.Parse()
@@ -168,7 +169,7 @@ func Run() error {
 		if spec := strings.TrimSpace(*botSpec); spec != "" {
 			roster = directoryBots(spec)
 		}
-		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader}
+		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader, strongholds: *strongholds}
 	}
 	app := gowaku.App{
 		Title:     "Go-Screeps",
@@ -192,7 +193,7 @@ func checkLaunchModeFlags(local bool, botSpec string) error {
 			if local {
 				conflict = fmt.Errorf("-%s is only valid for a remote session", f.Name)
 			}
-		case "migrate", "db", "state", "bot", "rival", "tick", "tick-timings", "seed":
+		case "migrate", "db", "state", "bot", "rival", "tick", "tick-timings", "seed", "strongholds":
 			if !local {
 				conflict = fmt.Errorf("-%s requires -local", f.Name)
 			}

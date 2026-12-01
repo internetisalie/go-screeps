@@ -421,6 +421,8 @@ func objectBoxMetrics(typ string, z float32) (height, scale float32) {
 		return 17 * z, 0.65
 	case "spawn":
 		return 10.5 * z, 0.8
+	case "invaderCore":
+		return 12.5 * z, 0.85
 	case "extension":
 		return 5.5 * z, 0.5
 	case "tower":
@@ -2434,6 +2436,7 @@ var sdfModels = map[string]sdfDimensions{
 	"keeperLair":      {1, 1.65, 1.95, 0.85}, // the spawn's model, coloured by the theme
 	"link":            {14, 1.32, 1.35, 0.72},
 	"terminal":        {15, 1.50, 1.95, 0.80},
+	"invaderCore":     {17, 1.55, 2.05, 0.85},
 }
 
 // ruinedTowerSDF is the model for a ruin left by a tower, in place of the generic ruin headstone.
@@ -2668,6 +2671,10 @@ func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, anim
 		drawFallbackController(cv, p, cx, cy, hw, hh, z, animSec, obj)
 	case "spawn":
 		drawFallbackSpawn(cv, p, cx, cy, hw, hh, z, animSec, obj)
+	case "invaderCore":
+		drawSoftShadow(cv, p, cx, cy, hw*0.85, hh*0.85)
+		drawIsoBox(cv, p, cx, cy, hw*sc, hh*sc, h,
+			geom.Hex(0xef5350), geom.Hex(0x37474f), geom.Hex(0x263238))
 	case "extension":
 		drawFallbackExtension(cv, p, cx, cy, hw, hh, z, obj)
 	case "tower":
@@ -2707,6 +2714,10 @@ func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, a
 			var flags float32
 			if obj.Type == "spawn" && len(obj.Spawning) > 0 {
 				flags = 4
+			} else if obj.Type == "invaderCore" && obj.Raw != nil {
+				if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
+					flags = 1
+				}
 			} else if obj.Type == "creep" || obj.Type == "powerCreep" {
 				flags = creepRoleFlag(obj)
 			}

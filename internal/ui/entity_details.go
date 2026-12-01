@@ -46,6 +46,9 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 		return nil
 	}
 	d.decay = remaining("nextDecayTime")
+	if d.decay == nil {
+		d.decay = remaining("decayTime")
+	}
 	carry := 0
 	if d.creep != nil {
 		carry = d.creep.carryParts
@@ -64,7 +67,7 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 		}
 	case "controller":
 		d.controller = describeController(obj, tick)
-	case "spawn":
+	case "spawn", "invaderCore":
 		d.spawning = describeSpawn(obj, tick)
 	}
 	return d
