@@ -39,6 +39,7 @@ func (w *World) Step() {
 	// NPC controllers queue their intents alongside the bots' (processor.js runs the invader
 	// and keeper preticks before any intent).
 	w.runNPCsLocked(roomNames)
+	w.runStrongholdsLocked(roomNames)
 	pending := w.takePendingLocked()
 
 	// Spawns and extensions beyond the controller's allowance go off before any intent runs
@@ -77,12 +78,15 @@ func (w *World) Step() {
 
 	// 4. Spawns finish onto the post-move tiles.
 	completeSpawns(w, roomNames)
+	completeCoreSpawns(w, roomNames)
 
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
 	processRoomPassives(w, roomNames)
 
-	// 6. Invader raids (cronjobs.js genInvaders) enter for the next tick.
+	// 6. Invader raids (cronjobs.js genInvaders) enter for the next tick, and strongholds
+	//    appear (genStrongholds).
 	w.genInvadersLocked(roomNames)
+	w.genStrongholdsLocked()
 }
 
 func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeRequest], w *World) {
@@ -355,7 +359,9 @@ func tickContainer(e *Entity, w *World, room *Room, roomOwned bool) {
 }
 
 func tickRampart(e *Entity, w *World, ctrl *Entity) {
-	e.HitsMax = rampartHitsMax(e, ctrl)
+	if e.User != InvaderUserID { // ramparts/tick.js leaves a stronghold's hitsMax alone
+		e.HitsMax = rampartHitsMax(e, ctrl)
+	}
 	if e.NextDecayTime == 0 {
 		e.NextDecayTime = w.GameTime + RampartDecayTime
 	} else if w.GameTime >= e.NextDecayTime {

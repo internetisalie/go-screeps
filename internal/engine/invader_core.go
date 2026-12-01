@@ -23,8 +23,8 @@ var StrongholdRampartHits = map[int]int{0: 0, 1: 100000, 2: 200000, 3: 500000, 4
 
 // CoreInfo is what an invader core carries besides its level, hits and store.
 type CoreInfo struct {
-	StrongholdID   string `json:"strongholdId,omitempty"`
 	TemplateName   string `json:"templateName,omitempty"`
+	Behavior       string `json:"behavior,omitempty"` // strongholdBehavior
 	DepositType    string `json:"depositType,omitempty"`
 	DeployTime     int64  `json:"deployTime,omitempty"`
 	NextExpandTime int64  `json:"nextExpandTime,omitempty"`
@@ -56,9 +56,12 @@ func resetCoreController(ctrl *Entity) {
 }
 
 // destroyInvaderCore is invader-core/destroy.js, run before the core's ruin is made: the
-// controller resets. The loot that goes into its store comes with stronghold templates.
-func destroyInvaderCore(room *Room) {
+// controller resets and the core's loot goes into its store, for the ruin to take.
+func destroyInvaderCore(w *World, room *Room, core *Entity) {
 	resetCoreController(room.FindController())
+	if loot := coreLoot(w, core); loot != nil {
+		core.Store = loot
+	}
 }
 
 // tickInvaderCore is invader-core/tick.js: a core whose collapse timer has run out resets the

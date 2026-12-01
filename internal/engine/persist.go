@@ -23,6 +23,8 @@ type WorldState struct {
 	Segments map[string]SegmentState `json:"segments,omitempty"`
 	// Invaders turns on invader raids.
 	Invaders bool `json:"invaders,omitempty"`
+	// Strongholds turns on stronghold generation.
+	Strongholds bool `json:"strongholds,omitempty"`
 	// KeeperRooms lays out newly generated sector-centre rooms with source keepers.
 	KeeperRooms bool `json:"keeperRooms,omitempty"`
 }
@@ -103,6 +105,9 @@ type EntityState struct {
 	DestroyTime int64     `json:"destroyTime,omitempty"`
 	Effects     []Effect  `json:"effects,omitempty"`
 	Core        *CoreInfo `json:"core,omitempty"`
+
+	StrongholdID string `json:"strongholdId,omitempty"`
+	IsPublic     bool   `json:"isPublic,omitempty"`
 
 	// Decay / Cooldown
 	NextDecayTime int64 `json:"nextDecayTime,omitempty"`
@@ -208,6 +213,8 @@ func entityToState(e *Entity) EntityState {
 		DestroyTime:           e.DestroyTime,
 		Effects:               cloneEffects(e.Effects),
 		Core:                  cloneCoreInfo(e.Core),
+		StrongholdID:          e.StrongholdID,
+		IsPublic:              e.IsPublic,
 		NextDecayTime:         e.NextDecayTime,
 		Cooldown:              e.Cooldown,
 		ActionLog:             cloneActionLog(e.ActionLog),
@@ -267,6 +274,8 @@ func stateToEntity(es EntityState) *Entity {
 		DestroyTime:           es.DestroyTime,
 		Effects:               cloneEffects(es.Effects),
 		Core:                  cloneCoreInfo(es.Core),
+		StrongholdID:          es.StrongholdID,
+		IsPublic:              es.IsPublic,
 		NextDecayTime:         es.NextDecayTime,
 		Cooldown:              es.Cooldown,
 		ActionLog:             cloneActionLog(es.ActionLog),
@@ -323,6 +332,7 @@ func (w *World) ExportState() WorldState {
 		Flags:       w.flagsState(),
 		Segments:    w.segmentsState(),
 		Invaders:    w.Invaders,
+		Strongholds: w.Strongholds,
 		KeeperRooms: w.KeeperRooms,
 	}
 }
@@ -418,6 +428,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.Rooms = newRooms
 	w.flags = flagsFromState(st.Flags)
 	w.Invaders = st.Invaders
+	w.Strongholds = st.Strongholds
 	w.KeeperRooms = st.KeeperRooms
 	w.segMu.Lock()
 	w.segments = segmentsFromState(st.Segments)

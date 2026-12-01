@@ -29,7 +29,7 @@ func cloneRuinInfo(r *RuinInfo) *RuinInfo {
 func destroyStructure(w *World, room *Room, e *Entity) {
 	now := w.GameTime - 1
 	if e.Type == StructureInvaderCore {
-		destroyInvaderCore(room)
+		destroyInvaderCore(w, room, e)
 	}
 	decay := RuinDecayStructures[e.Type]
 	if decay == 0 {

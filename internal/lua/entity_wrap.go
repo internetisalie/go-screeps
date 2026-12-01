@@ -298,7 +298,7 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		vm.fillCreep(w, e, gameTime)
 	case engine.StructureSpawn:
 		vm.fillSpawn(w, e, gameTime)
-	case engine.StructureLink:
+	case engine.StructureLink, engine.StructureExtractor:
 		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
 	case engine.StructureController:
 		vm.fillController(w, e, gameTime)
@@ -311,8 +311,6 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		tblSet(t, "mineralAmount", rt.IntValue(int64(e.MineralAmount)))
 		tblSet(t, "density", rt.IntValue(int64(e.Density)))
 		setOpt(t, "ticksToRegeneration", e.NextRegenerationTime > 0, rt.IntValue(max(e.NextRegenerationTime-gameTime, 0)))
-	case engine.StructureExtractor:
-		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
 	case engine.StructureKeeperLair:
 		// structures.js: nextSpawnTime - Game.time, undefined while no keeper is due.
 		setOpt(t, "ticksToSpawn", e.NextSpawnTime > 0, rt.IntValue(e.NextSpawnTime-gameTime))
@@ -330,13 +328,20 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 	case engine.TypeRuin:
 		vm.fillRuin(t, e, gameTime)
 	case engine.StructureInvaderCore:
-		tblSet(t, "level", rt.IntValue(int64(e.Level)))
-		deploy := int64(0)
-		if e.Core != nil {
-			deploy = e.Core.DeployTime
-		}
-		setOpt(t, "ticksToDeploy", deploy > 0, rt.IntValue(deploy-gameTime))
+		vm.fillInvaderCore(w, e, gameTime)
+	case engine.StructureRampart:
+		tblSet(t, "isPublic", rt.BoolValue(e.IsPublic))
 	}
+}
+
+func (vm *BotVM) fillInvaderCore(w *entWrap, e *engine.Entity, gameTime int64) {
+	tblSet(w.tbl, "level", rt.IntValue(int64(e.Level)))
+	deploy := int64(0)
+	if e.Core != nil {
+		deploy = e.Core.DeployTime
+	}
+	setOpt(w.tbl, "ticksToDeploy", deploy > 0, rt.IntValue(deploy-gameTime))
+	vm.fillSpawn(w, e, gameTime) // structures.js: a core's spawning is a StructureSpawn.Spawning
 }
 
 // fillEffects writes RoomObject.effects: each effect with ticks remaining, as rooms.js lists

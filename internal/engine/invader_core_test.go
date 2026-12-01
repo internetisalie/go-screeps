@@ -20,7 +20,7 @@ func coreFixture(t *testing.T) (*World, *Room, *Entity) {
 func addCore(room *Room) *Entity {
 	core := &Entity{
 		ID: "core", Type: StructureInvaderCore, Room: room.Name, X: 10, Y: 10, User: InvaderUserID,
-		Hits: InvaderCoreHits, HitsMax: InvaderCoreHits, Level: 1, Core: &CoreInfo{StrongholdID: "sh1"},
+		Hits: InvaderCoreHits, HitsMax: InvaderCoreHits, Level: 1, StrongholdID: "sh1", Core: &CoreInfo{},
 	}
 	room.Entities[core.ID] = core
 	return core
@@ -46,7 +46,8 @@ func place(t *testing.T, w *World, name string, x, y int, body ...string) *Entit
 	return c
 }
 
-// coreAI queues the core actions it is given, once, through NPCView.CoreDo.
+// coreAI queues the core actions it is given, once, through NPCView.CoreDo, in place of the
+// stronghold AI (World.corePretick).
 type coreAI struct {
 	actions []CoreAction
 	codes   []int
@@ -322,7 +323,7 @@ func TestCoreReserveController(t *testing.T) {
 	w, room, ctrl := coreFixture(t)
 	core := addCore(room)
 	ai := &coreAI{}
-	w.SetNPCController(InvaderUserID, ai)
+	w.corePretick = func(v *NPCView, _ *Entity) { ai.Tick(v) }
 	ai.actions = []CoreAction{CoreReserveControllerRequest{CoreID: core.ID, TargetID: ctrl.ID}}
 	w.Step()
 	if ai.codes[0] != OK {
@@ -370,7 +371,7 @@ func TestCoreAttackController(t *testing.T) {
 	w, room, ctrl := coreFixture(t)
 	core := addCore(room)
 	ai := &coreAI{}
-	w.SetNPCController(InvaderUserID, ai)
+	w.corePretick = func(v *NPCView, _ *Entity) { ai.Tick(v) }
 	ctrl.ReservationUser, ctrl.ReservationEndTime = "u9", w.GameTime+1000
 	ai.actions = []CoreAction{CoreAttackControllerRequest{CoreID: core.ID, TargetID: ctrl.ID}}
 	w.Step()
@@ -403,7 +404,7 @@ func TestCoreUpgradeController(t *testing.T) {
 	w, room, ctrl := coreFixture(t)
 	core := addCore(room)
 	ai := &coreAI{}
-	w.SetNPCController(InvaderUserID, ai)
+	w.corePretick = func(v *NPCView, _ *Entity) { ai.Tick(v) }
 	ctrl.User, ctrl.Level, ctrl.DowngradeTime = InvaderUserID, 8, w.GameTime+10
 	ai.actions = []CoreAction{CoreUpgradeControllerRequest{CoreID: core.ID, TargetID: ctrl.ID}}
 	w.Step()
@@ -451,7 +452,7 @@ func TestCoreTransfer(t *testing.T) {
 	w, room, _ := coreFixture(t)
 	core := addCore(room)
 	ai := &coreAI{}
-	w.SetNPCController(InvaderUserID, ai)
+	w.corePretick = func(v *NPCView, _ *Entity) { ai.Tick(v) }
 	tower := &Entity{
 		ID: "tw", Type: StructureTower, Room: room.Name, X: 12, Y: 12, User: InvaderUserID, Hits: 3000, HitsMax: 3000,
 		StoreCapacityResource: map[string]int{ResourceEnergy: TowerCapacity}, Store: map[string]int{ResourceEnergy: 900},
@@ -523,7 +524,7 @@ func TestCoreRuinEffectsPersist(t *testing.T) {
 func checkPersisted(t *testing.T, r2, room *Room) {
 	t.Helper()
 	c2, ruin := r2.Entities["core"], r2.Entities["r1"]
-	if c2 == nil || c2.Core == nil || c2.Core.DeployTime != 1234 || c2.Core.StrongholdID != "sh1" || c2.EffectEnd(EffectInvulnerability) != 1234 || c2.Level != 1 {
+	if c2 == nil || c2.Core == nil || c2.Core.DeployTime != 1234 || c2.StrongholdID != "sh1" || c2.EffectEnd(EffectInvulnerability) != 1234 || c2.Level != 1 {
 		t.Errorf("core %+v", c2)
 	}
 	if ruin == nil || *ruin.Ruin != *room.Entities["r1"].Ruin || ruin.DestroyTime != 7 || ruin.DecayTime != 507 || ruin.Store[ResourceEnergy] != 9 {

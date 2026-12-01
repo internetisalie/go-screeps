@@ -411,7 +411,7 @@ func (e *Entity) IsObstacle(moverUser string) bool {
 	case StructureRoad, StructureContainer, TypeConstructionSite, TypeResource, TypeTombstone, TypeRuin:
 		return false
 	case StructureRampart:
-		return moverUser != "" && e.User != "" && e.User != moverUser
+		return !e.IsPublic && moverUser != "" && e.User != "" && e.User != moverUser
 	case TypeCreep:
 		return !e.Spawning
 	default:

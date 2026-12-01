@@ -97,6 +97,11 @@ type Entity struct {
 	// Invader core fields (invader_core.go)
 	Core *CoreInfo
 
+	// StrongholdID ties a stronghold's core, structures and creeps together (strongholds.go).
+	StrongholdID string
+	// IsPublic lets every creep through a rampart, as a stronghold's are before it deploys.
+	IsPublic bool
+
 	// Decay / Cooldown
 	NextDecayTime int64
 	Cooldown      int
@@ -154,9 +159,13 @@ type World struct {
 	nextID uint64
 	output map[string]*ColonyOutput
 	npcs   map[string]NPCController // NPC user -> controller (npc.go); not persisted
+	// corePretick, if set, replaces the stronghold AI's pretick for every core (tests).
+	corePretick func(v *NPCView, core *Entity)
 
 	// Invaders turns on invader raids (invaders.go).
 	Invaders bool
+	// Strongholds turns on stronghold generation (strongholds.go).
+	Strongholds bool
 	// KeeperRooms makes GenerateRoom lay out sector-centre rooms with source keepers
 	// (keepers.go). New worlds have it; saves from before it don't.
 	KeeperRooms bool
@@ -776,6 +785,8 @@ type dbObject struct {
 	TemplateName   string    `json:"templateName"`
 	DepositType    string    `json:"depositType"`
 	NextExpandTime int64     `json:"nextExpandTime"`
+	Behavior       string    `json:"strongholdBehavior"`
+	IsPublic       bool      `json:"isPublic"`
 }
 
 type lokiDB struct {
@@ -947,14 +958,14 @@ func snapshotCore(e *Entity, raw map[string]any) {
 		if c.NextExpandTime > 0 {
 			raw["nextExpandTime"] = float64(c.NextExpandTime)
 		}
-		if c.StrongholdID != "" {
-			raw["strongholdId"] = c.StrongholdID
-		}
 		if c.TemplateName != "" {
 			raw["templateName"] = c.TemplateName
 		}
 		if c.DepositType != "" {
 			raw["depositType"] = c.DepositType
+		}
+		if c.Behavior != "" {
+			raw["strongholdBehavior"] = c.Behavior
 		}
 	}
 }
@@ -972,6 +983,9 @@ func snapshotEffects(e *Entity, raw map[string]any) {
 
 func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
 	snapshotEffects(e, raw)
+	if e.StrongholdID != "" {
+		raw["strongholdId"] = e.StrongholdID
+	}
 	switch e.Type {
 	case TypeCreep:
 		snapshotCreep(e, raw)
@@ -980,9 +994,9 @@ func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject
 	case StructureExtension, StructureTower, StructureLink:
 		snapshotExtension(e, raw, obj)
 	case StructureExtractor:
-		if e.Cooldown > 0 {
-			raw["cooldown"] = float64(e.Cooldown)
-		}
+		snapshotExtractor(e, raw)
+	case StructureRampart:
+		raw["isPublic"] = e.IsPublic
 	case TypeSource:
 		snapshotSource(e, raw, obj)
 	case TypeMineral:
@@ -999,6 +1013,12 @@ func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject
 		snapshotRuin(e, raw)
 	case StructureInvaderCore:
 		snapshotCore(e, raw)
+	}
+}
+
+func snapshotExtractor(e *Entity, raw map[string]any) {
+	if e.Cooldown > 0 {
+		raw["cooldown"] = float64(e.Cooldown)
 	}
 }
 
@@ -1317,6 +1337,7 @@ func (doc *dbObject) install(r *Room, id string) {
 	}
 	// Effects other than power effects (which have no effect id) come along with any object.
 	if e := r.Entities[id]; e != nil {
+		e.StrongholdID, e.IsPublic = doc.StrongholdID, doc.IsPublic
 		for _, f := range doc.Effects {
 			if f.Effect != 0 {
 				e.Effects = append(e.Effects, f)
@@ -1333,7 +1354,7 @@ func importRoomStronghold(doc *dbObject, r *Room, id string) {
 	} else {
 		e.Hits, e.HitsMax, e.Level = doc.Hits, doc.HitsMax, doc.Level
 		e.Core = &CoreInfo{
-			StrongholdID: doc.StrongholdID, TemplateName: doc.TemplateName, DepositType: doc.DepositType,
+			TemplateName: doc.TemplateName, DepositType: doc.DepositType, Behavior: doc.Behavior,
 			DeployTime: doc.DeployTime, NextExpandTime: doc.NextExpandTime,
 		}
 	}

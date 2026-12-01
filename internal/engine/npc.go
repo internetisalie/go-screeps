@@ -93,7 +93,7 @@ func (w *World) SetNPCController(user string, c NPCController) {
 	}
 }
 
-// runNPCsLocked runs every NPC controller over the rooms holding its creeps or cores and queues their
+// runNPCsLocked runs every NPC controller over the rooms holding its creeps and queues their
 // intents for this tick. w.mu is held for writing; roomNames is sorted.
 func (w *World) runNPCsLocked(roomNames []string) {
 	if len(w.npcs) == 0 {
@@ -107,7 +107,7 @@ func (w *World) runNPCsLocked(roomNames []string) {
 	for _, name := range roomNames {
 		room := w.Rooms[name]
 		for _, user := range users {
-			if !roomHasActiveCreep(room, user) && !roomHasCore(room, user) {
+			if !roomHasActiveCreep(room, user) {
 				continue
 			}
 			w.npcs[user].Tick(&NPCView{w: w, room: room, user: user})
@@ -115,19 +115,9 @@ func (w *World) runNPCsLocked(roomNames []string) {
 	}
 }
 
-// roomHasCore: an invader core runs its pretick (invader-core/pretick.js) with or without creeps.
-func roomHasCore(room *Room, user string) bool {
-	for _, e := range room.Entities {
-		if e.Type == StructureInvaderCore && e.User == user {
-			return true
-		}
-	}
-	return false
-}
-
 func roomHasActiveCreep(room *Room, user string) bool {
 	for _, e := range room.Entities {
-		if e.Type == TypeCreep && e.User == user && !e.Spawning {
+		if e.Type == TypeCreep && e.User == user && !e.Spawning && e.StrongholdID == "" {
 			return true
 		}
 	}
@@ -182,11 +172,13 @@ func (v *NPCView) Object(id string) (Entity, bool) {
 	return *e, true
 }
 
-// Creeps is the controller's own creeps in the room that have finished spawning, by ID.
+// Creeps is the controller's own creeps in the room that have finished spawning, by ID. A
+// stronghold's creeps are left out: the stronghold drives them (processor.js runs the
+// invaders' pretick only for creeps without a strongholdId).
 func (v *NPCView) Creeps() []Entity {
 	var out []Entity
 	for _, e := range v.Objects() {
-		if e.Type == TypeCreep && e.User == v.user && !e.Spawning {
+		if e.Type == TypeCreep && e.User == v.user && !e.Spawning && e.StrongholdID == "" {
 			out = append(out, e)
 		}
 	}
@@ -253,7 +245,7 @@ type NPCPathOpts struct {
 // has them, for the types this engine has; destructible says which ignoreDestructibleStructures
 // lets through.
 var npcObstacles = map[string]struct{ destructible bool }{
-	TypeCreep: {}, TypeSource: {}, TypeMineral: {}, StructureController: {},
+	TypeCreep: {}, TypeSource: {}, TypeMineral: {}, StructureController: {}, StructureInvaderCore: {},
 	StructureSpawn: {true}, StructureWall: {true}, StructureExtension: {true}, StructureLink: {true},
 	StructureStorage: {true}, StructureTower: {true},
 }
@@ -286,7 +278,7 @@ func npcBlocks(e *Entity, user string, opts NPCPathOpts) bool {
 	case opts.IgnoreDestructibleStructures:
 		return false
 	case e.Type == StructureRampart:
-		return e.User != user
+		return !e.IsPublic && e.User != user
 	case e.Type == TypeConstructionSite && e.User == user:
 		_, ob := npcObstacles[e.StructureType]
 		return ob && e.StructureType != TypeCreep

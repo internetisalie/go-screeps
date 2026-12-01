@@ -334,11 +334,10 @@ func (r BuildRequest) validate(v actorContext) int {
 	return OK
 }
 
-// hostileRampartAt reports a rampart on the tile that user does not own (go-screeps has no
-// public ramparts).
+// hostileRampartAt reports a rampart on the tile that user does not own and that is not public.
 func hostileRampartAt(room *Room, x, y int, user string) bool {
 	for _, e := range room.Entities {
-		if e.Type == StructureRampart && e.X == x && e.Y == y && e.User != user {
+		if e.Type == StructureRampart && e.X == x && e.Y == y && e.User != user && !e.IsPublic {
 			return true
 		}
 	}
@@ -349,6 +348,7 @@ func hostileRampartAt(room *Room, x, y int, user string) bool {
 var obstacleTypes = map[string]bool{
 	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
 	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
+	StructureInvaderCore: true,
 }
 
 // buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type
