@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // dropFixture returns a room with a creep standing on a container next to a source.
 func dropFixture(t *testing.T, containerEnergy int) (*World, *Room, string, *Entity, *Entity, *Entity) {
@@ -98,5 +101,35 @@ func TestPickupIsRecordedAsAnAction(t *testing.T) {
 	at, ok := hauler.ActionLog["pickup"]
 	if !ok || at.X != 26 || at.Y != 25 {
 		t.Fatalf("ActionLog = %v, want pickup at (26,25)", hauler.ActionLog)
+	}
+}
+
+// A decaying tombstone drops its resources energy first, then by name, so the new piles get
+// the same IDs on every run (Go map order is random per iteration).
+func TestTombstoneDropOrderIsStable(t *testing.T) {
+	for range 20 {
+		w, room, _, spawn := setupTestRoom(t)
+		x, y := spawn.X+3, spawn.Y+3
+		room.Entities["tomb"] = &Entity{
+			ID: "tomb", Type: TypeTombstone, Room: room.Name, X: x, Y: y, DecayTime: w.GameTime,
+			Store: map[string]int{ResourceUtrium: 5, ResourceEnergy: 10, ResourceHydrogen: 7, "O": 3},
+		}
+		w.Step()
+		byID := map[string]string{}
+		var ids []string
+		for id, e := range room.Entities {
+			if e.Type == TypeResource && e.X == x && e.Y == y {
+				byID[id] = e.ResourceType
+				ids = append(ids, id)
+			}
+		}
+		slices.Sort(ids)
+		var got []string
+		for _, id := range ids {
+			got = append(got, byID[id])
+		}
+		if want := []string{ResourceEnergy, ResourceHydrogen, "O", ResourceUtrium}; !slices.Equal(got, want) {
+			t.Fatalf("piles in ID order %v, want %v", got, want)
+		}
 	}
 }

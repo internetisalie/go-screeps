@@ -258,3 +258,20 @@ func TestSpawnStomp(t *testing.T) {
 		}
 	}
 }
+
+// processor.js leaves structures past the RCL allowance (off) out of the energy total that
+// spawns/tick.js regenerates against: an extension a level-1 room may not have does not count.
+func TestSpawnRegenIgnoresOffExtensions(t *testing.T) {
+	w, room, user, spawn := setupTestRoom(t)
+	claimTestController(room, user, 1)
+	spawn.Store[ResourceEnergy] = SpawnEnergyCapacity - 40
+	ext := addTestExtension(room, user, "ext_off", spawn.X+2, spawn.Y+2)
+	w.Step()
+	if !ext.Off {
+		t.Fatal("extension at RCL 1 is not off")
+	}
+	// Counting the off extension the room holds 310 >= 300 and the spawn would not regen.
+	if got := spawn.Store[ResourceEnergy]; got != SpawnEnergyCapacity-40+1 {
+		t.Fatalf("spawn energy %d, want %d", got, SpawnEnergyCapacity-40+1)
+	}
+}

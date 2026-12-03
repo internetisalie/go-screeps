@@ -108,7 +108,8 @@ makes it so:
 - CPU is metered, not timed, so the same turn is interrupted at the same point every run.
 
 Exceptions: a turn killed by the wall-clock backstop; Lua table keys that are tables, functions or
-userdata; a directory bot whose files change during the run; and the case under [Open](#open).
+userdata; and a directory bot whose files change during the run. Whole-run reproducibility has no test
+yet (see [Open](#open)).
 
 ## Lua runtime
 
@@ -285,7 +286,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
 | `-cpuprofile FILE` | Go CPU profile of the loop. |
 | `-tick-timings N` | Phase timings every N ticks. |
-| `-autosave-every N` | Writes saves every N ticks to a temporary directory, to include save cost. |
+| `-autosave-every N` | Writes saves every N ticks to a temporary directory under the user cache directory (removed at exit), to include save cost. |
 | `-invaders`, `-strongholds` | Turn raids and strongholds on (both off by default, even when replaying a save that had them). |
 | `-npc-keeper`, `-npc-invader` | Run keepers or invaders from a Lua script; a script that fails to load stops the run. |
 | `-legacy-raid`, `-known-raid-target` | Raider policy switches for comparisons. |
@@ -294,17 +295,12 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 
 ## Open
 
-- `tickTombstone` (`internal/engine/processor.go`) drops a tombstone's store by ranging over the store
-  map, so with two or more resource types the new piles' IDs can be allocated in a different order
-  between runs. Containers use `sortedStoreKeys`; tombstones should too.
 - Whole-run reproducibility was measured once (byte-identical over 1,000 ticks, ffc6613); no test pins
   it.
 - The calibration of the fixed charges dates from `4c73f71`, before intents were charged (`7355e13`);
   the history shows no re-measurement since.
 - Not modelled, among others (full list in engine-parity.md): highway rooms, portals, power creeps,
   deposits; an empty bucket never skips a turn (parity C4).
-- The comment on `NPCScript` (`internal/lua/npc_script.go`) still says scripts run in rooms holding the
-  NPC's cores; since e0ba5c8 they run only where the NPC has its own (non-stronghold) creeps.
 
 ## History
 
@@ -321,3 +317,6 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
   and 1,000 (they had been unscaled, allowing bursts of 250× the base limit).
 - 2026-11-30 `584b161`…`daf5c51`: NPC controller seam, invaders, keepers, Lua NPC scripts.
 - 2026-11-30 to 12-01 `1261a87`…`5ac4626`: invader cores, strongholds L0–L5, core expansion, raid gating.
+- 2026-12-03: decaying tombstones drop their store in `sortedStoreKeys` order like containers and
+  ruins, closing the last known map-order difference between replays; passive spawn regen leaves `off`
+  structures out of the room total.

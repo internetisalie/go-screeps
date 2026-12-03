@@ -164,10 +164,11 @@ func processRoomPassives(w *World, roomNames []string) {
 		ctrl := room.FindController()
 
 		// processor.js snapshots the room's spawn and extension energy, every user's, once
-		// after the intents; spawns/tick.js regenerates against that total.
+		// after the intents, leaving out structures past the RCL allowance (!i.off);
+		// spawns/tick.js regenerates against that total.
 		energyAvailable := 0
 		for _, e := range room.Entities {
-			if e.Type == StructureSpawn || e.Type == StructureExtension {
+			if (e.Type == StructureSpawn || e.Type == StructureExtension) && !e.Off {
 				energyAvailable += e.UsedCapacity(ResourceEnergy)
 			}
 		}
@@ -381,10 +382,9 @@ func tickResource(e *Entity, id string, room *Room) {
 
 func tickTombstone(e *Entity, w *World, id string, room *Room) {
 	if e.DecayTime > 0 && w.GameTime >= e.DecayTime {
-		for res, amt := range e.Store {
-			if amt > 0 {
-				dropResource(w, room, e.X, e.Y, res, amt)
-			}
+		// Sorted, so the new piles get the same IDs on every run.
+		for _, res := range sortedStoreKeys(e.Store) {
+			dropResource(w, room, e.X, e.Y, res, e.Store[res])
 		}
 		delete(room.Entities, id)
 	}

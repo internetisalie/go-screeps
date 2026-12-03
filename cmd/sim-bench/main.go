@@ -24,7 +24,7 @@ func main() {
 	ticks := flag.Int("ticks", 10000, "Number of ticks to simulate")
 	profile := flag.String("cpuprofile", "", "Write a CPU profile of the simulation loop to this file")
 	timings := flag.Int("tick-timings", 0, "Log elapsed time by phase every N ticks")
-	autosave := flag.Int("autosave-every", 0, "Simulate viewer autosaves every N ticks to a temporary directory")
+	autosave := flag.Int("autosave-every", 0, "Simulate viewer autosaves every N ticks to a temporary directory under the user cache directory")
 	reportEvery := flag.Int("report", 2000, "Print status summary every N ticks")
 	homeRoom := flag.String("home", "W9N7", "Starter bot room")
 	rivalRoom := flag.String("rival", "W9N8", "Raider bot room")
@@ -121,8 +121,18 @@ func useNPCScript(runner *lua.LocalRunner, user, src string) {
 	}
 }
 
+// configureAutosave saves every N ticks to a fresh directory under the user cache directory
+// (not os.TempDir, which is often RAM-backed tmpfs), removed when the run ends.
 func configureAutosave(r *lua.LocalRunner, every int) func() {
-	dir, err := os.MkdirTemp("", "sim-bench-save-")
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	parent := filepath.Join(cache, "go-screeps")
+	if err := os.MkdirAll(parent, 0o750); err != nil {
+		log.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(parent, "sim-bench-save-")
 	if err != nil {
 		log.Fatal(err)
 	}
