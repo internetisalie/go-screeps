@@ -198,7 +198,10 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 	}
 	// Mark fresh before wrapping the room: a room wraps its controller.
 	w.serial = vm.wrapSerial
-	rTbl := vm.wrapRoomByName(roomName)
+	var rTbl *rt.Table
+	if vm.visibleRooms[roomName] {
+		rTbl = vm.wrapRoomByName(roomName)
+	}
 
 	vm.world.RLock()
 	defer vm.world.RUnlock()
@@ -322,6 +325,7 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		tblSet(t, "resourceType", rt.StringValue(e.ResourceType))
 		tblSet(t, "amount", rt.IntValue(int64(e.Amount)))
 	case engine.TypeTombstone:
+		vm.fillTombstoneCreep(t, e)
 		tblSet(t, "creepId", rt.StringValue(e.CreepID))
 		tblSet(t, "deathTime", rt.IntValue(e.DeathTime))
 		setOpt(t, "ticksToDecay", e.DecayTime > 0, rt.IntValue(max(e.DecayTime-gameTime, 0)))
@@ -363,6 +367,26 @@ func (vm *BotVM) fillEffects(t *rt.Table, e *engine.Entity, gameTime int64) {
 		}
 	}
 	tblSet(t, "effects", rt.TableValue(list))
+}
+
+// fillTombstoneCreep follows game/tombstones.js: the tombstone has no owner of its own; its
+// creep is a table for the creep that died, with the dead creep's owner.
+func (vm *BotVM) fillTombstoneCreep(t *rt.Table, e *engine.Entity) {
+	tblSet(t, "my", rt.NilValue)
+	tblSet(t, "owner", rt.NilValue)
+	if e.CreepID == "" {
+		tblSet(t, "creep", rt.NilValue)
+		return
+	}
+	cr := rt.NewTableWithCapacity(0, 5)
+	tblSet(cr, "id", rt.StringValue(e.CreepID))
+	tblSet(cr, "name", rt.StringValue(e.CreepName))
+	tblSet(cr, "spawning", rt.BoolValue(false))
+	tblSet(cr, "my", rt.BoolValue(e.User != "" && e.User == vm.UserID))
+	if name := vm.world.Users[e.User]; e.User != "" && name != "" {
+		tblSet(cr, "owner", rt.TableValue(vm.ownerTable(name)))
+	}
+	tblSet(t, "creep", rt.TableValue(cr))
 }
 
 // fillRuin writes game/ruins.js: a ruin has no owner of its own; its structure is a table

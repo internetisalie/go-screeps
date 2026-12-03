@@ -347,6 +347,7 @@ function RoomPlanner:findRoadPath(startPos, endPos)
             plainCost = 2,
             swampCost = 4,
             maxOps = 2000,
+            roomCallback = require('hive').structureCosts,
         })
         if res and res.path and #res.path > 0 then
             ---@type PlanCoord[]

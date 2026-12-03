@@ -111,4 +111,24 @@ function H.noticeThreat(memory,room,attack,count,strength)
         H.notice(memory,key,nil,room..': attack over')
     end
 end
+-- PathFinder.search sees terrain only; a road planner's roomCallback adds the room's roads at
+-- cost 1 and its obstacles, built or planned, at 255. Creeps are left out.
+local OBSTACLES = {spawn=true,extension=true,constructedWall=true,link=true,storage=true,
+    tower=true,controller=true,keeperLair=true,invaderCore=true,observer=true,powerSpawn=true,
+    lab=true,terminal=true,nuker=true,factory=true,powerBank=true}
+function H.structureCosts(roomName)
+    local room=sc.Game.rooms[roomName]
+    if not room then return nil end
+    local cm=sc.PathFinder.CostMatrix.new()
+    for _,s in ipairs(room:find(sc.FIND.STRUCTURES)) do
+        local t,p=s.structureType,s.pos
+        if OBSTACLES[t] or (t=='rampart' and not s.my and not s.isPublic) then cm:set(p.x,p.y,255)
+        elseif t=='road' and cm:get(p.x,p.y)==0 then cm:set(p.x,p.y,1) end
+    end
+    for _,s in ipairs(room:find(sc.FIND.MY_CONSTRUCTION_SITES)) do
+        if OBSTACLES[s.structureType] then cm:set(s.pos.x,s.pos.y,255) end
+    end
+    return cm
+end
+
 return H

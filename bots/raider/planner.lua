@@ -295,6 +295,7 @@ function RaiderPlanner:computeRoadPath(fromPos, toPos, range)
             plainCost = 2,
             swampCost = 4,
             maxOps = 1000,
+            roomCallback = require('hive').structureCosts,
         })
         if res and res.path and #res.path > 0 then
             for _, step in ipairs(res.path) do

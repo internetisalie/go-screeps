@@ -158,8 +158,8 @@ survives refills: when the builder runs dry it refills and returns to the same s
   back off `2^failures` ticks.
 - **Blocked targets:** three failures put the target on the creep's cooldown list (`builderCooldown`) for 50
   ticks. While any target is on cooldown and the best remaining one is out of range, assignment runs one
-  multi-goal `PathFinder.search` (`maxOps` 500, up to 64 goals) and takes the first target the path
-  actually reaches.
+  multi-goal `PathFinder.search` (`maxOps` 500, up to 64 goals, structures from `hive.structureCosts`)
+  and takes the first target the path actually reaches.
 - With nothing to build or repair, the builder upgrades the controller.
 
 Covered by `bots/orders_test.go` `TestBuilderOrderSurvivesRefillAndSkipsBlockedTarget`.

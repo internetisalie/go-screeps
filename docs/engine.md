@@ -67,6 +67,11 @@ onto another player's site destroys it unless that player's safe mode covers the
 Path searches (`moveTo`,
 `PathFinder.search`) are A* over world coordinates, so they cross rooms (`pathfinder.go`,
 `pathfinder_rooms.go`); see engine-parity.md for how this differs from the native jump-point search.
+`moveTo` and `Room.findPath` search a grid of roads, obstacles and creeps, with plains at 2 and swamps at
+10; `PathFinder.search` sees only terrain (plain 1, swamp 5) and whatever its `roomCallback` matrix adds.
+`moveTo` keeps a found path for `reusePath` ticks (`internal/lua/move_route.go`): a blocked creep keeps
+pushing the same way until the path expires, as in Screeps. A construction site gives no vision of its
+room; a tombstone gives its creep's owner vision until it decays.
 
 ## Intents
 

@@ -48,7 +48,7 @@ local function assign(agent, now, priority)
         end
         table.sort(options,function(a,b) return a.rank<b.rank or (a.rank==b.rank and a.target.id<b.target.id) end)
         for i=1,math.min(#options,64) do goals[i]={pos=options[i].target.pos,range=3} end
-        local route=sc.PathFinder.search(agent.creep.pos,goals,{maxOps=500})
+        local route=sc.PathFinder.search(agent.creep.pos,goals,{maxOps=500,roomCallback=require('hive').structureCosts})
         if route and not route.incomplete then
             local endpoint=route.path[#route.path] or agent.creep.pos
             for i=1,#goals do

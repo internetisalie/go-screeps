@@ -62,6 +62,7 @@ func spawnTombstone(w *World, room *Room, creep *Entity, dropRate float64) {
 		Room:      room.Name,
 		X:         creep.X,
 		Y:         creep.Y,
+		User:      creep.User,
 		CreepID:   creep.ID,
 		CreepName: creep.Name,
 		DeathTime: w.GameTime,

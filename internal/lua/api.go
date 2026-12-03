@@ -737,7 +737,8 @@ func collectVisibleRooms(world *engine.World, vm *BotVM, visibleRooms []string) 
 	for name, r := range world.Rooms {
 		hasOwned := false
 		for _, e := range r.Entities {
-			if e.User == vm.UserID {
+			// driver/data.js: any owned object gives vision except a flag or construction site.
+			if e.User == vm.UserID && e.Type != engine.TypeConstructionSite {
 				hasOwned = true
 				break
 			}
@@ -1711,43 +1712,95 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 	pathOpts.GameTime = vm.world.GameTime
-
-	if target := strings.ToUpper(strings.TrimSpace(tr)); tr != "" && target != room.Name {
-		dir, ops, err := vm.crossRoomMoveDirection(t, actor, room, target, tx, ty, hasRange, customRange, moveMaxRooms(optsVal), pathOpts, reuse)
-		t.RequireCPU(uint64(ops) * chargePathOp)
-		if err != nil {
-			return nil, err
-		}
-		if dir == 0 {
-			return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
-		}
-		vm.charge(chargeIntent)
-		code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{ActorID: id, Direction: dir})
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+	dest := routeDest{room: room.Name, x: tx, y: ty}
+	if tr != "" {
+		dest.room = strings.ToUpper(strings.TrimSpace(tr))
 	}
-
-	if actor.X == tx && actor.Y == ty {
+	if dest.room == room.Name && (actor.X == tx && actor.Y == ty || vm.moveInRange(hasRange, customRange, room, actor, tx, ty)) {
 		vm.world.RUnlock()
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
 	}
-
-	dir, inRange, ops := vm.chooseMoveDirection(hasRange, customRange, room, tx, ty, actor, pathOpts, reuse)
-	vm.world.RUnlock()
-	t.RequireCPU(uint64(ops) * chargePathOp)
-	if inRange {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
+	dir, code, err := vm.moveToDirection(t, actor, room, dest, optsVal, pathOpts, hasRange, customRange, reuse)
+	if err != nil {
+		return nil, err
 	}
-
-	if dir == 0 {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNoPath))), nil
+	if code == engine.OK && dir != 0 {
+		vm.charge(chargeIntent)
+		code = vm.world.QueueMove(vm.UserID, engine.MoveRequest{ActorID: id, Direction: dir})
 	}
-
-	vm.charge(chargeIntent)
-	code := vm.world.QueueMove(vm.UserID, engine.MoveRequest{
-		ActorID:   id,
-		Direction: dir,
-	})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// moveToDirection is the step moveTo takes: from the cached path while it lasts (a used-up
+// path gives code with no step), otherwise from a new search; ERR_NO_PATH when the search
+// finds none. Called with the world read lock held; it releases it.
+func (vm *BotVM) moveToDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, pathOpts engine.PathOpts, hasRange bool, customRange, reuse int) (dir, code int, err error) {
+	if reuse > 0 {
+		if dir, code, _, ok := vm.routeStep(actor, room, dest, reuse); ok {
+			vm.world.RUnlock()
+			return dir, code, nil
+		}
+	}
+	switch optsTbl, _ := optsVal.TryTable(); {
+	case optsTbl != nil && tblGet(optsTbl, "costCallback").Type() == rt.FunctionType:
+		dir, err = vm.callbackMoveDirection(t, actor, room, dest, optsVal, reuse)
+	case dest.room != room.Name:
+		dir, err = vm.crossRoomMoveDirection(t, actor, room, dest, hasRange, customRange, moveMaxRooms(optsVal), pathOpts, reuse)
+	default:
+		var ops int
+		dir, ops = vm.chooseMoveDirection(hasRange, customRange, room, dest, actor, pathOpts, reuse)
+		vm.world.RUnlock()
+		t.RequireCPU(uint64(ops) * chargePathOp)
+	}
+	if err != nil || dir == 0 {
+		return 0, engine.ErrNoPath, err
+	}
+	return dir, engine.OK, nil
+}
+
+// moveInRange reports whether a creep is already where moveTo would take it in its own room:
+// within range, or next to a target it cannot stand on. Caller holds the world read lock.
+func (vm *BotVM) moveInRange(hasRange bool, customRange int, room *engine.Room, actor *engine.Entity, tx, ty int) bool {
+	return engine.ChebyshevDist(actor.X, actor.Y, tx, ty) <= moveRange(hasRange, customRange, room, tx, ty, vm.UserID)
+}
+
+// moveRange is the range moveTo searches to in the creep's room: the option, or 1 for a
+// target tile the creep cannot stand on, else 0.
+func moveRange(hasRange bool, customRange int, room *engine.Room, tx, ty int, user string) int {
+	if hasRange {
+		return customRange
+	}
+	if !room.IsWalkableFor(tx, ty, user, true) {
+		return 1
+	}
+	return 0
+}
+
+// callbackMoveDirection is moveTo with a costCallback: rooms.js _findPath2, as Room.findPath
+// runs it, with the callback given each room's grid, and no retry ignoring creeps. Called with
+// the world read lock held; it releases it, since the callback runs bot code.
+func (vm *BotVM) callbackMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, reuse int) (int, error) {
+	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
+	vm.world.RUnlock()
+	steps, err := vm.findPathSteps(t, from, ax, ay, dest.room, dest.x, dest.y, vm.parseFindPathOpts(optsVal))
+	if err != nil {
+		return 0, err
+	}
+	vm.storeRoute(actorID, from, dest, reuse, steps)
+	if len(steps) == 0 {
+		return 0, nil
+	}
+	return steps[0].Direction, nil
+}
+
+// storeRoute remembers a path moveTo just found when reuse is on.
+func (vm *BotVM) storeRoute(actorID, room string, dest routeDest, reuse int, steps []engine.PathStep) {
+	if reuse <= 0 {
+		return
+	}
+	vm.world.RLock()
+	vm.rememberRoute(actorID, room, dest, steps)
+	vm.world.RUnlock()
 }
 
 // parseMoveToTarget reads moveTo's target, given as (x, y[, opts]) or (target[, opts]), from
@@ -1781,29 +1834,22 @@ func (vm *BotVM) lookupActor(id string) (*engine.Entity, *engine.Room) {
 // search to range max(1, range), 20000 ops unless maxOps or maxRooms 1 says otherwise, and the
 // path cut where it leaves the creep's room. Called with the world read lock held; it releases
 // the lock, since the search loads each room under its own lock.
-func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, target string, tx, ty int, hasRange bool, customRange, maxRooms int, pathOpts engine.PathOpts, reuse int) (dir, ops int, err error) {
+func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, hasRange bool, customRange, maxRooms int, pathOpts engine.PathOpts, reuse int) (int, error) {
 	rng := 1
 	if hasRange {
 		rng = max(1, customRange)
 	}
-	goal := engine.Goal{X: tx, Y: ty, Range: rng}
-	key := routeKey{room: room.Name, target: target, goal: goal, opts: pathOpts}
-	if reuse > 0 {
-		if dir := vm.nextRouteStep(actor, room, key, reuse); dir != 0 {
-			vm.world.RUnlock()
-			return dir, 0, nil
-		}
-	}
 	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
 	vm.world.RUnlock()
 
+	var ops int
 	search := func(opts engine.PathOpts) ([]engine.PathStep, error) {
 		maxOps := opts.MaxOps
 		if maxOps == 0 && maxRooms != 1 {
 			maxOps = maxPathFinderOps
 		}
-		res, err := engine.SearchPathRooms(from, ax, ay, []engine.RoomGoal{{Room: target, X: tx, Y: ty, Range: rng}},
-			engine.RoomsPathOpts{MaxOps: maxOps, MaxRooms: maxRooms}, vm.searchRoomCosts(t, opts, rt.NilValue))
+		res, err := engine.SearchPathRooms(from, ax, ay, []engine.RoomGoal{{Room: dest.room, X: dest.x, Y: dest.y, Range: rng}},
+			engine.RoomsPathOpts{MaxOps: maxOps, MaxRooms: maxRooms}, vm.moveRoomCosts(opts))
 		ops += res.Ops
 		return engine.LeadingRoomSteps(res.Path, from, ax, ay), err
 	}
@@ -1813,15 +1859,35 @@ func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room
 		fallback.IgnoreCreeps = true
 		steps, err = search(fallback)
 	}
-	if err != nil || len(steps) == 0 {
-		return 0, ops, err
+	t.RequireCPU(uint64(ops) * chargePathOp)
+	if err != nil {
+		return 0, err
 	}
-	if reuse > 0 && len(steps) > 1 {
+	vm.storeRoute(actorID, from, dest, reuse, steps)
+	if len(steps) == 0 {
+		return 0, nil
+	}
+	return steps[0].Direction, nil
+}
+
+// moveRoomCosts is the per-room costs a moveTo search reads: roads, structures and creeps in
+// rooms the bot can see, terrain only in the rest. Rooms outside the world are blocked.
+func (vm *BotVM) moveRoomCosts(opts engine.PathOpts) engine.RoomCostsFunc {
+	return func(name string) (*[engine.RoomSize * engine.RoomSize]uint8, error) {
 		vm.world.RLock()
-		vm.rememberRoute(actorID, key, reuse, steps)
-		vm.world.RUnlock()
+		defer vm.world.RUnlock()
+		room := vm.world.Rooms[name]
+		if room == nil {
+			return nil, nil
+		}
+		var costs [engine.RoomSize * engine.RoomSize]uint8
+		if vm.visibleRooms[name] {
+			costs = engine.RoomCosts(room, opts)
+		} else {
+			costs = engine.TerrainCosts(room, opts)
+		}
+		return &costs, nil
 	}
-	return steps[0].Direction, ops, nil
 }
 
 // moveMaxRooms reads moveTo's maxRooms option (0 when absent).
@@ -1864,7 +1930,7 @@ func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts) (hasRange boo
 			customRange = v
 		}
 		if v, ok := asInt(tblGet(optsTbl, "reusePath")); ok {
-			reuse = max(0, min(v, 50))
+			reuse = max(0, min(v, maxReusePath))
 		}
 	}
 	return hasRange, customRange, reuse
@@ -1877,24 +1943,10 @@ type MoveSample struct {
 	Steps                         int
 }
 
-func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, tx, ty int, actor *engine.Entity, pathOpts engine.PathOpts, reuse int) (dir int, inRange bool, ops int) {
-	rng := 0
-	if hasRange {
-		rng = customRange
-	} else if !room.IsWalkableFor(tx, ty, vm.UserID, true) {
-		rng = 1
-	}
-	if engine.ChebyshevDist(actor.X, actor.Y, tx, ty) <= rng {
-		return 0, true, 0
-	}
-
+func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, dest routeDest, actor *engine.Entity, pathOpts engine.PathOpts, reuse int) (dir, ops int) {
+	tx, ty := dest.x, dest.y
+	rng := moveRange(hasRange, customRange, room, tx, ty, vm.UserID)
 	goal := engine.Goal{X: tx, Y: ty, Range: rng}
-	key := routeKey{room: room.Name, target: room.Name, goal: goal, opts: pathOpts}
-	if reuse > 0 {
-		if dir := vm.nextRouteStep(actor, room, key, reuse); dir != 0 {
-			return dir, false, 0
-		}
-	}
 	var res engine.PathResult
 	var fallback bool
 	if !pathOpts.IgnoreCreeps && engine.ChebyshevDist(actor.X, actor.Y, tx, ty) == rng+1 && engine.GoalTilesBlocked(room, goal, pathOpts) {
@@ -1915,13 +1967,13 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 	if vm.MoveTrace != nil {
 		vm.MoveTrace(MoveSample{Name: actor.Name, Room: room.Name, X: actor.X, Y: actor.Y, TargetX: tx, TargetY: ty, Range: rng, Fallback: fallback, Incomplete: res.Incomplete, Steps: len(res.Path)})
 	}
+	if reuse > 0 {
+		vm.rememberRoute(actor.ID, room.Name, dest, res.Path)
+	}
 	if len(res.Path) > 0 {
 		dir = res.Path[0].Direction
-		if reuse > 0 && len(res.Path) > 1 {
-			vm.rememberRoute(actor.ID, key, reuse, res.Path)
-		}
 	}
-	return dir, false, ops
+	return dir, ops
 }
 
 func queueCreepTarget[R engine.CreepAction](w *engine.World, user string, r R) int {
@@ -2320,9 +2372,10 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 	goals := parsePathGoals(normRoom, c)
 
-	opts := engine.PathOpts{
-		MoverUser: vm.UserID,
-	}
+	// driver/path-finder.js: plain 1 and swamp 5 unless set, and only terrain and the
+	// roomCallback matrix count. Roads, structures and creeps cost nothing extra unless the
+	// callback says so. IgnoreRoads keeps the heuristic to the terrain costs.
+	opts := engine.PathOpts{PlainCost: 1, SwampCost: 5, IgnoreRoads: true}
 	roomsOpts := engine.RoomsPathOpts{}
 	roomCallback := rt.NilValue
 	if optsTbl, ok := argAt(c, 2).TryTable(); ok {
@@ -2366,16 +2419,16 @@ func (vm *BotVM) pathFinderSearch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 // parsePathFinderOptions reads PathFinder.search's opts table into opts and roomsOpts, leaving
-// a field at its zero value (the engine default) when its key is absent or the wrong type:
-// plainCost and swampCost clamped to 0..255, maxOps capped at maxPathFinderOps, flee when not
+// a field as it is when its key is absent, 0 or the wrong type: plainCost and swampCost
+// clamped to 1..254, maxOps capped at maxPathFinderOps, flee when not
 // nil, maxRooms clamped to 1..MaxRoomsLimit and heuristicWeight to 1..9. It returns
 // roomCallback when that is a function, otherwise nil.
 func parsePathFinderOptions(optsTbl *rt.Table, opts *engine.PathOpts, roomsOpts *engine.RoomsPathOpts) rt.Value {
-	if v, ok := asInt(tblGet(optsTbl, "plainCost")); ok {
-		opts.PlainCost = clampUint8(v)
+	if v, ok := asInt(tblGet(optsTbl, "plainCost")); ok && v != 0 {
+		opts.PlainCost = uint8(max(1, min(v, 254)))
 	}
-	if v, ok := asInt(tblGet(optsTbl, "swampCost")); ok {
-		opts.SwampCost = clampUint8(v)
+	if v, ok := asInt(tblGet(optsTbl, "swampCost")); ok && v != 0 {
+		opts.SwampCost = uint8(max(1, min(v, 254)))
 	}
 	if v, ok := asInt(tblGet(optsTbl, "maxOps")); ok {
 		if v > maxPathFinderOps {
@@ -2400,10 +2453,9 @@ func parsePathFinderOptions(optsTbl *rt.Table, opts *engine.PathOpts, roomsOpts 
 	return rt.NilValue
 }
 
-// searchRoomCosts builds the per-room costs a room-spanning search reads. A room the bot can
-// see gets its structures and creeps as SearchPath counts them; one it cannot see has terrain
-// only, as the reference has no objects for it. roomCallback may return
-// false to block the room or a CostMatrix to overlay. Rooms outside the world are blocked.
+// searchRoomCosts builds the per-room costs a room-spanning PathFinder.search reads: terrain,
+// with the CostMatrix roomCallback returns laid over it. roomCallback may return false to
+// block the room. Rooms outside the world are blocked.
 func (vm *BotVM) searchRoomCosts(t *rt.Thread, opts engine.PathOpts, roomCallback rt.Value) engine.RoomCostsFunc {
 	return func(name string) (*[engine.RoomSize * engine.RoomSize]uint8, error) {
 		roomOpts := opts
@@ -2428,12 +2480,7 @@ func (vm *BotVM) searchRoomCosts(t *rt.Thread, opts engine.PathOpts, roomCallbac
 		if room == nil {
 			return nil, nil
 		}
-		var costs [engine.RoomSize * engine.RoomSize]uint8
-		if !vm.visibleRooms[name] {
-			costs = engine.TerrainCosts(room, roomOpts)
-		} else {
-			costs = engine.RoomCosts(room, roomOpts)
-		}
+		costs := engine.TerrainCosts(room, roomOpts)
 		return &costs, nil
 	}
 }
@@ -2457,8 +2504,12 @@ func (vm *BotVM) pathFinderSearchRoom(t *rt.Thread, c *rt.GoCont, normRoom, room
 
 	t.RequireCPU(chargeMoveCall)
 	vm.world.RLock()
-	room := vm.world.Rooms[normRoom]
-	pathRes := engine.SearchPath(room, ox, oy, goals, opts)
+	var pathRes engine.PathResult
+	if room := vm.world.Rooms[normRoom]; room != nil {
+		pathRes = engine.SearchPath(&engine.Room{Name: room.Name, Terrain: room.Terrain}, ox, oy, goals, opts)
+	} else {
+		pathRes = engine.SearchPath(nil, ox, oy, goals, opts)
+	}
 	vm.world.RUnlock()
 	t.RequireCPU(uint64(pathRes.Ops) * chargePathOp)
 
@@ -2561,10 +2612,14 @@ var roomQueries = map[int]func(*engine.Entity, string) bool{
 
 func (vm *BotVM) ownedEntitiesLocked(world *engine.World, visibleRooms []string) []entitySnap {
 	var ownedEntities []entitySnap
-	for _, rName := range visibleRooms {
+	for _, rName := range ownedObjectRooms(world, vm.UserID, visibleRooms) {
 		r := world.Rooms[rName]
+		visible := vm.visibleRooms[rName]
 		ids := make([]string, 0, len(r.Entities))
 		for id, e := range r.Entities {
+			if !visible && (e.User != vm.UserID || e.Type != engine.TypeConstructionSite) {
+				continue
+			}
 			vm.entityRoom[id] = rName
 			if e.User == vm.UserID {
 				ids = append(ids, id)
@@ -2584,6 +2639,30 @@ func (vm *BotVM) ownedEntitiesLocked(world *engine.World, visibleRooms []string)
 		}
 	}
 	return ownedEntities
+}
+
+// ownedObjectRooms is visibleRooms followed, in name order, by the rooms where userID has a
+// construction site but no vision: the player's sites are in Game.constructionSites and
+// Game.getObjectById wherever they are, with no room (game/construction-sites.js).
+func ownedObjectRooms(world *engine.World, userID string, visibleRooms []string) []string {
+	seen := make(map[string]bool, len(visibleRooms))
+	for _, r := range visibleRooms {
+		seen[r] = true
+	}
+	var extra []string
+	for name, r := range world.Rooms {
+		if seen[name] {
+			continue
+		}
+		for _, e := range r.Entities {
+			if e.User == userID && e.Type == engine.TypeConstructionSite {
+				extra = append(extra, name)
+				break
+			}
+		}
+	}
+	sort.Strings(extra)
+	return append(slices.Clone(visibleRooms), extra...)
 }
 
 func (vm *BotVM) bindOwnedEntities(ownedEntities []entitySnap, creepsTbl, spawnsTbl, structsTbl, sitesTbl *rt.Table) {
