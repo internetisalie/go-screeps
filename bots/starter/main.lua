@@ -8,6 +8,7 @@ local Colony <const> = require("colony")
 local Hive <const> = require("hive")
 local CreepAgent <const> = require("roles")
 local CpuBudget <const> = require("cpu_budget")
+local SiteSweep <const> = require("site_sweep")
 
 -- Screeps' bucket idiom. A full bucket pays for turns above Game.cpu.limit;
 -- as it drains, work that can wait is shed so turns fall back under the limit
@@ -145,6 +146,7 @@ function Hivemind:run()
     end
     if bucket >= BUCKET_SAVE then
         Hive.maintain(self.memory,self.game,colonies,Colony.plan,25)
+        SiteSweep.run(self.memory, self.game)
     end
     if self.game.cpu then
         local state = (bucket < BUCKET_CRITICAL and "critical") or (bucket < BUCKET_SAVE and "saving") or nil

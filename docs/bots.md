@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS` (the `starter/*.lua`, `raider/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
 | `bots/types/` | LuaLS addon (`config.json` + `library/`) with type stubs for `screeps`, `htn` and `sim`. |
@@ -46,7 +46,8 @@ Both bots do the same thing each tick, in this order:
 2. For every owned room, build a colony object and run it: count roles, assess threat, run towers (and, in
    the starter, safe mode and links), choose and spawn the next creep.
 3. Run every creep's role.
-4. Offer one room a background planning slot (`Hive.maintain`).
+4. Offer one room a background planning slot (`Hive.maintain`); the starter also sweeps stalled construction
+   sites.
 5. Log changed decisions (`Hive.notice`).
 
 Steps 2 and 3 always run, except that the starter skips deferrable roles when its bucket is critical.
@@ -91,7 +92,7 @@ the bucket holds at most 1,000:
 
 | Bucket | Effect |
 |---|---|
-| below 200 (`BUCKET_SAVE`) | `Hive.maintain` is not called: no background room planning. |
+| below 200 (`BUCKET_SAVE`) | `Hive.maintain` is not called and no site sweep runs: no background room planning. |
 | below 50 (`BUCKET_CRITICAL`) | Roles `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester` also skip their turn. |
 
 Each change of state is logged once (a `WARN:` notice while shedding). The raider has no bucket policy.
@@ -184,6 +185,12 @@ draft is pending, so `Hive.maintain` offers that room the slot again next tick.
 
 The starter also plans remote rooms (`RoomPlanner.planRemoteRoom`: roads from remote source containers to the
 home exit) and places the first spawn in a newly claimed room (`RoomPlanner.placeInitialSpawn`).
+
+**Stalled sites (starter, `bots/starter/site_sweep.lua`).** Every 100 ticks the starter notes the progress of
+each of its construction sites in `Memory.siteSweep`, and removes (`ConstructionSite.remove`) a site whose
+progress has not changed in 5,000 ticks: a remote room given up on, a tile the layout moved away from, a
+spawn site whose pioneers died. Such sites still count against the 100-site limit. Removal returns half the
+progress as energy on the tile, and the planner places the site again if the layout still wants it.
 
 ## Starter
 

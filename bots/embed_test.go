@@ -182,6 +182,7 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		{"defense", "starter/defense.lua"},
 		{"cpu_budget", "starter/cpu_budget.lua"},
 		{"colony", "starter/colony.lua"},
+		{"site_sweep", "starter/site_sweep.lua"},
 	}
 
 	for _, mod := range modules {
