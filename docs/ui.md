@@ -1,0 +1,290 @@
+# Viewer UI
+
+The desktop viewer's design, page by page: what each page shows, the layout and behaviour it keeps,
+which storyboard it follows, and what is still open. For people changing the viewer or judging what to
+build next. How the code is organised (models, panes, the scene, styling, tests) is in
+[`internal/ui/README.md`](../internal/ui/README.md) and is not repeated here; the use-case checklist is
+[ui-use-cases.md](ui-use-cases.md).
+
+**Status (2026-12-03):** Five pages (World, Colonies, Profiler, Logs, Console), the Snapshots dialog and
+the failure banner are built for local simulations; a remote session shows World only. Not built from
+the storyboards: the remote-server and bot-slot panels of SB-5, and the scripts tree and hot-reload card
+of SB-4. The SB-6 shortcuts overlay was dropped.
+
+## Pages and the top bar
+
+The viewer's main package is `cmd/go-screeps`; `internal/ui/app.go` parses the flags (listed in the
+top-level README). Every page sits under the same top bar (`internal/ui/tactical.go` `buildEmpireBar`)
+and the failure banner (below).
+
+| Page | Key | Storyboard | Capture (2026-12-03) | Code |
+|---|---|---|---|---|
+| World | F1 | [SB-1](mockups/SB-1.jpg), [SB-2](mockups/SB-2.jpg) | [ui-world](captures/ui-world.png) | `world_page.go`, `tactical.go`, `inspector.go` |
+| Colonies | F2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go` |
+| Profiler | F3 | [SB-4](mockups/SB-4.jpg) | [ui-profiler](captures/ui-profiler.png), [NPC script](captures/ui-profiler-npc.png) | `workbench.go` |
+| Logs | F4 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
+| Console | F6 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
+| Snapshots (dialog) | F5 save, F9 load | [SB-5](mockups/SB-5.jpg), centre panel | [ui-snapshots](captures/ui-snapshots.png) | `snapshot_dialog.go`, `snapshot_widgets.go` |
+| Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
+
+**Top bar.** Left to right: the room in view, the tick, a rate badge, then for a local simulation GCL
+level with a progress bar and percentage, and colony, room and creep counts. The badge shows the
+*measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in its tooltip, or
+`PAUSED`; a remote session shows the requested rate. The tick, badge and percentage have minimum widths
+so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
+pill.
+
+**Page toolbar** (`main_toolbar.go` `mainToolbar`). Three groups of icon-only buttons split by thin
+rules: map pages (World, Colonies), bot development pages (Profiler, Logs, Console), and Snapshots. Each
+button's name and key are in its tooltip, and the current page is lit. Rule for the whole viewer: a
+button that shows a page or a dialog is icon-only; a command button (Run, Clear, Save, Delete) keeps its
+label (`commandButton`). The group rule is not a segmented control; the recessed radio track
+(`sbRadioGroup`) is kept for choosing one of several settings.
+
+**Keys.** F1–F4 and F6 switch pages, F5 quicksaves and F9 quickloads (`snapshot_dialog.go`
+`snapshotShortcuts`); they are bound only in a local simulation. The World page adds H (zen), Space
+(play/pause), `.` (step while paused) and Tab (next entity on the selected tile). No other keys are
+planned: hotkeys were dropped on 2026-11-28 (UC-8.1).
+
+**Remote sessions.** Without a local runner the Colonies, Profiler, Logs, Console and Snapshots buttons
+are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
+cards.
+
+## World
+
+The 3D isometric map with its controls. Storyboards [SB-1](mockups/SB-1.jpg) (chrome, sidebar, minimap)
+and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
+[ui-world](captures/ui-world.png), a followed builder selected.
+
+### Layout
+
+| Region | Contents | What stays put |
+|---|---|---|
+| Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; Reset simulation; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
+| Layers strip | Toggles: Visuals (`RoomVisual` and bot blueprints together), Beams, HP Bars, Grid, Tower DPS. | — |
+| Left sidebar, 288 px | Heading "Bots · highest-RCL colony"; a card per bot (emblem, name, RCL, home room, creep total, energy gauge, one status line: threat, raid target, next spawn, or "Economy stable"); click opens the bot's home room. Then Event Feed (Live) and Minimap (Empire), each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
+| Viewport | Room-name watermark (top left); Tower DPS legend (top right, while that layer is on); four room-edge pills that follow the camera's yaw; hover card (bottom left); selection card, 312 px (bottom right). | — |
+| Hint bar | Mouse help and the session status text. | — |
+
+Zen mode (H, or the Zen button) hides both strips, the sidebar, the edge pills and the hint bar.
+
+### Behaviour
+
+- **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 4×) about the pointer, right-drag
+  orbits. Panning across a room edge makes the neighbouring room current and generates its neighbourhood
+  (`worldScene.recenterOnPan`). Reset Cam keeps the yaw and refits.
+- **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
+  HP, last action, and how many more share the tile.
+- **Selection card** (`inspector.go` `buildFloatingSelectionCard`): location and terrain with its base
+  move cost; when several entities share the tile, icon tabs (and Tab) pick one; then the entity card
+  (`entity_card.go`): HP, controller progress, downgrade, safe mode, reservation and upgrade block;
+  source energy and regeneration; mineral type and amount; spawning creep and progress (spawns and
+  invader cores); store; decay. A creep adds fatigue, its body as lettered part tiles with TTL, and an
+  `Action:` line from the engine's action log (last tick's action and target tile, or Idle). Its header
+  has a Console button that opens `Memory.creeps[name]` in the Console's Memory tree, and Follow.
+- **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
+  through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
+- **Event Feed (Live)**: all world events, newest first, with icon and room tag; clicking one switches to
+  its room. It has no filters.
+- **Minimap (Empire)** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
+  terrain, ownership tint, structure and creep blips. Clicking a room switches to it. Its header holds the
+  room field: empty, it shows the room under the pointer on the minimap (or the room in view) as a
+  placeholder; Enter or the jump button goes there and clears it.
+- **Blueprints** (`blueprints.go`): a bot's planned structures drawn on the map while Visuals is on,
+  sampled at display rate.
+
+## Colonies
+
+A dashboard of every owned room. Storyboard [SB-3](mockups/SB-3.jpg). Capture:
+[ui-colonies](captures/ui-colonies.png), with a bookmarked room and a combat event previewed. Local
+simulations only.
+
+### Layout contract
+
+Three columns at 16 / 46 / 38 of the width, as in the storyboard.
+
+| Region | Contents | What stays put |
+|---|---|---|
+| Left: room directory | Jump to Room field and Go; Bookmarked Rooms; the selected colony owner's rooms with RCL; Scouted / Nearby rooms (within two rooms of the selected colony, or in a bot's scouting reports). A star on any row toggles a bookmark. | The field stays at the top; the lists scroll. |
+| Centre: colony cards | One card per owned room, sorted by name. Compact: name, owner, tag (`Owned`, `Threat` when hostiles are in the room, `Expansion` for an owner's later colonies), RCL, energy meter, creep count, threat, target. Expanded: 80 px art (click opens the room in World), energy, spawn HP, creeps against desired, the roles grid (actual / desired), Next Spawn, Saving, Threat, Targets. | Cards keep their natural height; the list takes the space above the sector map and scrolls. |
+| Centre: sector map | Fixed 5×5 grid centred on the selected colony (or the focused room), one labelled tile per room marked Owned, Remote, Hostiles / raid, Neutral, with ★ for bookmarks, and a legend. | Its 212 px height is reserved before the cards are laid out, so adding colonies or expanding a card never moves it. |
+| Right: colony events | Filters `All Combat Raid RCL Build Danger Spawn` above the selected colony's events, newest first: tick, room tag, icon, message, jump icon. Event Detail below. | Filters and Event Detail stay visible while the list scrolls. |
+
+### Behaviour
+
+- **Selection.** First entry selects the first card. Clicking a card expands it, collapses the previous
+  one and scrolls it into view. Selection is kept by room name across ticks and page switches; if the
+  room is lost, the first card is selected; with no colonies the list shows "No owned colonies."
+- **Independence.** The expanded colony, the previewed event and the World camera are independent.
+  Directory rows, the Jump to Room field and sector tiles only refocus the sector map (and select the card
+  of an owned room). Only the expanded card's art, an event row's jump icon and Event Detail's jump icon
+  open World.
+- **Bookmarks** are kept sorted in the viewer state and saved with the world (autosave, quicksave,
+  named snapshots; `lua.ViewerState.Bookmarks`). Older saves start with none.
+- **Event Detail** keeps its event by ID; it clears when a filter hides the event or the event leaves
+  the ring. It shows the event's icon or subject (a destroyed tower gets its own art), title, tick, Room,
+  Type, Actor, the message and the tile. Its one jump icon centres World on the tile when the event has
+  one (`WorldEvent.HasTile`, `(0, 0)` included), otherwise opens the room (ee3cc52).
+- **Data.** Rooms are read from the world on the viewer side (`dashboard.go` `ownedRoomCards`), so a bot
+  with two colonies gets two cards; roles, next spawn and threat come from the owning bot's
+  per-room strategy (`LocalRunner.RoomStrategy`). A missing value shows as `—`.
+- **Art.** Thumbnails in [`internal/ui/art/`](../internal/ui/art/): 160 × 160 colony emblems
+  (hivemind, raider, expansion) and a 192 × 192 destroyed tower, sized for 2× displays. The 1254 × 1254
+  masters are kept locally in `docs/art/sb-3/`, which is git-ignored.
+
+## Bot development pages: Profiler, Logs, Console
+
+Storyboard [SB-4](mockups/SB-4.jpg) (the "Bot Dev Workbench"), built as three pages that share a Bots
+rail and its selection (`workbench.go`). Local simulations only.
+
+### Bots rail and NPC scripts
+
+A 240 px rail of cards: every loaded bot in runner order, then the NPC scripts by name
+(`workbenchBots`). A bot's card shows a status dot, mean CPU over the Profiler's window with its share of
+`Game.cpu.limit`, and the bucket. The dot (`botHealth`) is red when a turn in the window failed, amber
+for an interrupted turn or a bucket under 200 (where the stock bot stops background planning), grey
+before the first turn, green otherwise. A bot that has not run since the metrics began (a paused load)
+is still listed.
+
+An NPC script ([npc-scripts.md](npc-scripts.md), started with `-npc-keeper` / `-npc-invader`) gets a
+card such as "Source Keeper": mean CPU with the number of rooms it ran over and its limit in each, and
+"NPC script · no bucket". It has a Profiler and a Logs page; its Console page says "NPC scripts have no
+console." Capture: [ui-profiler-npc](captures/ui-profiler-npc.png). (5f7ca7e)
+
+### Profiler
+
+CPU is the engine's metered `Game.cpu` figure, not wall time ([engine.md](engine.md#cpu-model)); wall
+time appears only in Engine Timing, where it decides throughput.
+
+- **CPU & Bucket Profiler** (the selected bot), with a window switch of 60, 300 or 1,000 ticks:
+  mean CPU and its share of the limit; avg, peak, min, interrupted turns, mean wall time; bucket now and
+  its lowest. Two area charts, one value per tick: CPU against a limit line, with red marks on
+  interrupted turns, and Bucket from 0 to its maximum. For an NPC script, CPU alone, scaled to its peak,
+  since its limit is a backstop far above what it uses.
+- **Engine Timing** (all bots, same window): measured t/s against the requested rate (or "paused"), wall
+  time per tick, and a stacked bar of where a tick goes: bots (the slowest bot), world step, summaries,
+  autosave, lock + between; then wall time per tick as a chart. These are the `-tick-timings` log fields.
+- Data: a 1,000-tick ring on the runner (`internal/lua/metrics.go`, `MetricsCapacity`), copied when the
+  page rebuilds, never once per tick.
+- Lua heap is not charted: golua does not report a bot's live heap.
+
+### Logs
+
+The selected bot's structured log (`internal/lua/botlog.go`, 500 entries per bot): its `print()` output
+(a leading tag such as `WARN:`, `[ERROR]` or `warning` sets the level, the first room name its room), uncaught errors and CPU
+interrupts with the Lua stack, script reloads, and world events whose actor is the bot. The stock bots
+report decisions when they change through `Hive.notice`.
+
+- Level filter `All Info Warn Error`, a search box (message, room or traceback, case-insensitive), and
+  Clear, which hides lines logged so far for that bot.
+- Rows: tick, level, message, a room tag (or `SYS` for an engine line about no room); errors and warnings
+  coloured, tracebacks indented below.
+- The log follows new lines while scrolled to the end. Scrolled up, it holds still (new lines and lines
+  the ring drops do not move it) and a round button jumps back, with a count of new lines.
+
+### Console and Memory tree
+
+The Console (`LocalRunner.EvalConsole`, `internal/lua/repl.go`) runs Lua in the selected bot between
+ticks, paused or running, off the UI thread; one command runs at a time and the last 100 are kept.
+`Game` and `Memory` are globals; Memory changes persist into the next turn, and actions queue intents
+for the next tick. A one-second cap stops a runaway command and discards its Memory changes; console CPU
+is not charged to the bucket.
+
+Beside it, the **Memory tree** (`workbench_memory.go`), default width 320 px behind a divider that drags;
+the tree keeps its width as the window resizes, and a double click on the divider restores 320.
+
+- Read lazily: only open tables, one listing each (typed, sorted, at most 1,000 entries with the rest
+  counted), between ticks (`LocalRunner.ReadMemory`, `internal/lua/memtree.go`), at most twice a second
+  while running and at once when a table opens or a console command finishes. A closed table is dropped
+  and read afresh when reopened.
+- Drawn as code in GitHub Primer's dark syntax roles adjusted for the viewer's panels (style role
+  `Syntax`): keys `#7ee787`, strings `#a3edff`, numbers `#85a9ff`; entry counts as comments
+  (`rooms {7}`, `[2]` for an array). Type marks: folder for a table with entries, `{}` empty, `#`, `""`.
+  The root shows how many values Memory held at the bot's last turn. No byte size: that needs a full
+  serialisation.
+- **Go to path** box (`rooms.W9N7`, `Memory.creeps["a b"]`, `list[2]`): opens the tables on the way as they are
+  read and selects the key, or the first key the last step starts, so the tree follows as a path is
+  typed. Memory is not searched by text.
+- Keys as in a tree: Up/Down, Home/End, Right opens then enters, Left closes then goes to the parent,
+  Enter toggles. Rows are a virtualised list.
+- The selected row and the row under the pointer carry a copy-as-JSON button and a `⋯` menu (Copy as
+  JSON, Copy path, Insert path in console); a right click opens the same menu.
+- Read-only: Memory is edited through the console.
+
+A creep's Console button on the World page opens this page with the tree at its memory
+(`viewerState.openMemory`).
+
+## Failure banner
+
+A bot whose turns fail (a Lua error, a CPU interrupt, a failed hot reload) gets a banner pinned under
+the top bar on every page (`failure_banner.go`). Capture:
+[ui-failure-banner](captures/ui-failure-banner.png).
+
+- Bot name; "failed at t*N*" or "failed *k* turns in a row, t*a*–t*b*", then "still failing" or "running
+  again"; the message; the top four stack frames and how many more.
+- **Copy error** (bot, run, message and the whole traceback), **Logs** (opens that bot's log), and
+  dismiss. A dismissed banner returns when the bot starts a new run of failures (`lua.TurnFailure.ID`).
+  The banner sits at a fixed place in the tree, so a dismissal survives page switches.
+- It lists bots from `BotSummaries`; NPC script failures show in their Logs and status dot only.
+- The engine has no `Memory` size limit, so there is no memory-limit failure to report.
+
+## Snapshots
+
+The SB-5 storyboard's centre panel, as a dialog over the current page (`snapshot_dialog.go`). Capture:
+[ui-snapshots](captures/ui-snapshots.png). Local simulations only. Files live in the user config
+directory under `go-screeps/snapshots/` (`lua.DefaultSnapshotStore`), separate from the autosave file;
+the format is in [engine.md](engine.md#persistence).
+
+- **Quicksave (F5)** and **Quickload (F9)**, with keycaps, save to and load from a dedicated slot
+  (`lua.QuickSlot`); outside the dialog they report in a toast, and F9 with no quicksave says so and
+  leaves the session running.
+- **Save As…** captures the world at that moment (`CaptureSnapshot`), shows it in the preview, and asks
+  for a name inline (default "New snapshot"). An existing name asks to overwrite in place.
+- **Load…** opens the system file dialog for any save file, or a path field where there is none.
+- The table lists name, tick, size and date. The preview shows rooms, creeps, GCL and tick, or why the
+  file cannot be read. **Load Selected**, and **Delete** with an in-place confirmation.
+- **Restore contract** (`viewerState.restoreSnapshot`): the save is prepared on a new, stopped runner
+  with the currently configured bots (`LocalRunner.PrepareRestore`). If that fails the running session is
+  untouched. Otherwise the old tick loop is stopped, the new runner takes over with the session's own
+  autosave path (loading never makes a snapshot the autosave file), and the saved camera, room, speed,
+  pause state and bookmarks are applied before ticks start.
+
+## Not built from the storyboards
+
+| Storyboard part | Use case | Status |
+|---|---|---|
+| SB-5 left: remote-server connection (URL, credentials, health, reconnect, switch local/remote) | UC-1.7 | Not started; remote mode is CLI flags only (`-server`, `-user`, `-pass`). |
+| SB-5 right: bot slot manager (add, swap, remove bots; templates) | UC-6.4 | Not started; the roster is fixed by flags at launch. |
+| SB-4 left: scripts tree and hot-reload card with a Reload button | UC-6.1 | Not started; directory bots reload when a `.lua` file's modification time changes (`BotVM.CheckReload`) and the Logs page records it. |
+| SB-6: keyboard shortcuts overlay and global hotkeys | UC-8.1 | Dropped 2026-11-28. |
+
+## Open
+
+- World: bookmarks on the World page; filters on its Event Feed; centring on an event's tile from that
+  feed (only Colonies does it); raid and combat marks on its minimap.
+- Selection card: the CostMatrix cost of a tile (roads and structures counted), a creep's role and the
+  bot's assigned task, structure cooldowns (link, extractor, lab and others are in the snapshot but not
+  shown), and construction-site progress (drawn on the map, not in the card).
+- Layers: creep speech bubbles, room borders, a blueprint toggle separate from Visuals.
+- Top bar: net energy income and spend per tick.
+- Profiler: Lua heap per bot (needs golua support).
+- The SB-4 and SB-5 panels in the table above.
+- Colonies: not checked at the smallest supported window size (an expanded card taller than its
+  viewport must stay reachable by scrolling), and Max-speed behaviour not compared with World on the same
+  save. Both were acceptance checks of the original plan.
+- `bot_brain_card.go` (`botBrainCard`) is not used by any page.
+
+## History
+
+- 2026-11-27: SB-1 and SB-2 (World chrome, hover and selection cards) built before this set of docs.
+- 2026-11-28: shared page toolbar and the Colonies dashboard (02f0ffb, 800f94e); Snapshots dialog with
+  F5/F9 live restore (08d18be); the workbench, first as one page (4a422c3), split into Profiler, Logs and
+  Console (8adb37a), Memory tree (9c53476); failure banner (b18558e). Keyboard shortcuts (SB-6, UC-8.1)
+  dropped the same day.
+- 2026-11-29: the room field moved from the top bar to the minimap header (4993f12); Event Detail's
+  Center Camera and Open in Viewport became one jump icon (ee3cc52).
+- 2026-11-30: NPC scripts in the Bots rail (5f7ca7e); main package moved to `cmd/go-screeps` (b50c63d).
+- 2026-12-03: this page replaces `ui_roadmap_batches_2_3.md`, `sb-3-colony-dashboard.md` and
+  `uc-1.6-simulation-snapshots.md`. The earlier captures in `captures/` (`sb-3-*`,
+  `memory-inspector-follow`, `simulation-snapshots`, `snapshot-save-as`, 2026-11-27/28) predate later
+  changes and are kept only as history.

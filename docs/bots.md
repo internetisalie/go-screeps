@@ -1,0 +1,338 @@
+# Bots
+
+The design of the two Lua bots embedded in the binary — `starter` and `raider` — their shared library
+`bots/shared/hive.lua`, the LuaLS type definitions in `bots/types`, and the Lua scenario tests in
+`bots/scenarios`. For anyone changing bot behaviour or writing a bot against the same API. The CPU budget the
+bots run under is described in [engine](engine.md#cpu-model); the HTN planner they no longer use is in
+[htn](htn.md).
+
+**Status (2026-12-03):** both bots run their `loop` every tick under the metered CPU model, keep persistent
+creep orders, plan rooms in background slices and schedule deferrable work against `Game.cpu.limit`. Only
+the starter sheds work as its bucket drains; only road routing of a room layout is sliced across ticks.
+
+## Where the bots live and how they are loaded
+
+| Path | What |
+|---|---|
+| `bots/embed.go` | `StarterFS`, `RaiderFS` (the `starter/*.lua`, `raider/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `structures.lua`. |
+| `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
+| `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
+| `bots/types/` | LuaLS addon (`config.json` + `library/`) with type stubs for `screeps`, `htn` and `sim`. |
+| `bots/scenarios/` | Lua scenario tests against the real engine and both bots. |
+
+Each bot runs in its own sandboxed VM; modules are loaded with `require` from the bot's own files.
+`require('hive')` falls back to `shared.Kernel` when the bot has no `hive.lua` of its own
+(`internal/lua/loader.go` `readBotFile`), so directory bots loaded with `-bot` get it too.
+
+The bots are attached under different usernames depending on the entry point, and the names do not match
+the directories:
+
+| Entry point | Starter user | Raider user |
+|---|---|---|
+| Viewer (`internal/ui/session.go`) | `LuaBot` for a new world, else the room's owner in the save | `RaiderBot`, unless the room has another owner |
+| `cmd/sim-bench` | `Hivemind` (room `-home`, default `W9N7`), unless the room has an owner | `RaiderBot` (room `-rival`, default `W9N8`), unless the room has an owner |
+
+So in `sim-bench` output "Hivemind" is the **starter** bot. The starter's own coordinator class in
+`bots/starter/main.lua` is also called `Hivemind`, after [Mirroar/hivemind](https://github.com/Mirroar/hivemind),
+from which the process scheduling and persistent orders were borrowed.
+
+## Tick structure
+
+Both bots do the same thing each tick, in this order:
+
+1. Drop `Memory.creeps` entries for dead creeps; adopt creeps that have no role (or, for the raider, a role
+   it does not run) by inspecting their body.
+2. For every owned room, build a colony object and run it: count roles, assess threat, run towers (and, in
+   the starter, safe mode and links), choose and spawn the next creep.
+3. Run every creep's role.
+4. Offer one room a background planning slot (`Hive.maintain`).
+5. Log changed decisions (`Hive.notice`).
+
+Steps 2 and 3 always run, except that the starter skips deferrable roles when its bucket is critical.
+Inside them, expensive work is either cached across ticks or admitted as a scheduled process.
+
+## CPU scheduling
+
+The engine meters each turn and interrupts it at `Game.cpu.tickLimit` ([engine](engine.md#cpu-model)).
+Everything else is the bot's job. The bots never time-slice a running function: they decide **before**
+starting a piece of work whether to run it this tick, and every piece of work they admit must be bounded on
+its own.
+
+### Room processes (`bots/starter/process.lua`)
+
+A room-local process is `runProcess(memory, roomName, id, interval, urgent, game, work)`. State lives in
+`Memory.rooms[room].processes[id]` as `{firstDue, due, cost}`, so intervals survive save and restore.
+
+- Not yet due: skipped, unless `urgent`.
+- Due, but `getUsed() + cost` would reach `Game.cpu.limit`: deferred, unless `urgent` or already overdue by
+  a full interval. A due room is therefore never starved for more than one interval.
+- After running, `cost` is updated as an exponential average (weight 0.25) of measured CPU, and the next
+  due tick is `now + interval`, plus a per-room offset (a hash of the room name) the first time, so rooms
+  set up together do not refresh on the same tick.
+
+The starter's only process is the **roster** (`Colony:manageSpawning`, interval 10): remote-room choice and
+the desired role counts. It is urgent when there is no roster yet, or when RCL, energy capacity or threat
+level changed since the last one. Spawning uses the last roster between refreshes. Covered by
+`bots/orders_test.go` `TestRosterAdmissionUnderSustainedLoad`.
+
+### Background room planning (`Hive.maintain`)
+
+`Hive.maintain(memory, game, colonies, work, period)` gives at most one room per tick a planning slot. Rooms
+are sorted by name and visited from a cursor in `Memory.kernel`, which also holds each room's due tick. A due
+room is admitted when CPU used so far is below `Game.cpu.limit`, when it is a full period overdue, or when it
+has no room plan yet. If `work` returns `false` (a layout draft is still in progress), the room is due again
+next tick; otherwise after `period` ticks. The starter uses a period of 25 and the raider 20.
+
+### Bucket policy (starter only)
+
+`bots/starter/main.lua` sheds work as the bucket drains, at a tenth of the usual Screeps thresholds because
+the bucket holds at most 1,000:
+
+| Bucket | Effect |
+|---|---|
+| below 200 (`BUCKET_SAVE`) | `Hive.maintain` is not called: no background room planning. |
+| below 50 (`BUCKET_CRITICAL`) | Roles `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester` also skip their turn. |
+
+Each change of state is logged once (a `WARN:` notice while shedding). The raider has no bucket policy.
+
+### Growth gate (starter only, `bots/starter/cpu_budget.lua`)
+
+The starter keeps an exponential average of CPU per tick in `Memory.cpuAvg` (α = 0.01, about the last 100
+ticks). `canGrow` allows one more worked room (owned or remote) only when the bucket is at least 200 and
+`avg × (n+1)/n ≤ 0.9 × Game.cpu.limit`, where `n` is the number of rooms worked now. A colony takes its
+**first** remote room and picks a **new** expansion target only when `canGrow` holds; a room already chosen is
+kept. Covered by `bots/cpu_policy_test.go`.
+
+### Caches
+
+Lua tables that outlive a tick (Screeps' `global`) hold data that is expensive to find and slow to change;
+they are rebuilt after a restore.
+
+| Cache | Where | Refresh |
+|---|---|---|
+| Source and mineral ids | `bots/starter/room_scan.lua` | Never; resolved with `getObjectById`. |
+| Per-tick `room.find` results | `room_scan.lua`, keyed on the room wrapper | One tick. |
+| Structure ids by type, and damaged structures | `bots/starter/structures.lua` | Every 50 ticks, or when a known construction site disappears. |
+| Tower repair target | `bots/starter/defense.lua` `selectTowerRepairTarget` (in room Memory) | Every 10 ticks, or when repaired or gone. |
+| Raider tower ids and repair target | `bots/raider/combat.lua` `roomTowers`, `towerRepairTarget` | 50 and 10 ticks. |
+| Decoded room plan | `bots/starter/planner.lua` `planCache` (weak table keyed by the Memory plan) | When the stored plan changes. |
+
+Room plans are stored in Memory with each position list packed into one string (`"x,y[,stype];..."`,
+`RoomPlanner.packPlan`), because every Memory value is paid for on every turn.
+
+## Persistent creep orders
+
+A creep keeps what it is doing across ticks as plain data in its memory — ids, coordinates, counters, never
+live objects — and issues the next action every tick without re-deciding. The policy (the role's state
+machine) always regains control when the order no longer fits.
+
+### Shared economic orders (`Hive.act`, `Hive.resume`)
+
+`Hive.act(creep, action, target)` performs `pickup`, `withdraw`, `transfer`, `harvest`, `build`, `repair` or
+`upgradeController` and records `creep.memory.job = {v=1, id, action, range, room, role, review}` with
+`review` 15 ticks ahead. Before running its role, a creep calls `Hive.resume`, which repeats the job when
+all of these hold: same version, room and role; before `review`; target still visible; the job's phase
+(gathering vs delivering) matches the role's; and the creep still has free capacity (gathering) or energy
+(delivering). Otherwise it clears the job and the role decides afresh.
+
+When the action is out of range, the order moves the creep (`moveTo`, range 1 or 3, `reusePath` 8,
+`maxOps` 500) and checks actual movement on the next tick, because an accepted move intent is not progress.
+Three ticks on the same tile mark the target blocked for that creep for 12 ticks (`memory.blockedJob`); a
+failed `moveTo` backs off `2^failures` ticks. Fatigue does not count as a failure.
+
+Haulers check their load state first and resume only a job in the matching phase; other roles call
+`Hive.resume` in their dispatcher (`bots/starter/roles.lua` `CreepAgent.run`, `bots/raider/economy.lua`
+`EconomyAgent.run`). Combat roles do not use orders.
+
+### Builder orders (`bots/starter/builder_orders.lua`)
+
+The starter's builder has its own order, `memory.builderOrder = {v=1, room, target, action, limit}`, that
+survives refills: when the builder runs dry it refills and returns to the same site.
+
+- **Assignment** ranks construction sites by the role's site priority, then repairs: ramparts below
+  `min(50,000, RCL × 10,000)` hits and other non-wall structures below 80% hits. A build already within range 3
+  is preferred to a journey. Candidates are computed once per room per tick.
+- **Progress** is measured, not assumed: the order records the creep's position before moving and checks it
+  next tick. No movement, or 15 moves without getting closer than its best range so far, counts as a failure; failures
+  back off `2^failures` ticks.
+- **Blocked targets:** three failures put the target on the creep's cooldown list (`builderCooldown`) for 50
+  ticks. While any target is on cooldown and the best remaining one is out of range, assignment runs one
+  multi-goal `PathFinder.search` (`maxOps` 500, up to 64 goals) and takes the first target the path
+  actually reaches.
+- With nothing to build or repair, the builder upgrades the controller.
+
+Covered by `bots/orders_test.go` `TestBuilderOrderSurvivesRefillAndSkipsBlockedTarget`.
+
+## Room planning
+
+Each bot keeps a full room layout in room Memory and places construction sites from it as RCL allows. The
+layout is planned in the background slot (`Colony:plan`, `RaiderColony:plan`), not every tick.
+
+| | Starter (`bots/starter/planner.lua`) | Raider (`bots/raider/planner.lua`) |
+|---|---|---|
+| Stored as | `Memory.rooms[r].plan` (packed strings) | `Memory.rooms[r].raiderPlan` |
+| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, walls and rampart gates two tiles in from exits, roads | Compact: source containers, roads, checkerboard extensions around the spawn, towers and ramparts from RCL 3, storage from RCL 4 |
+| Site placement limit | 5 extensions and 6 roads per run | 6 active sites in total |
+
+**Resumable roads.** The layout geometry is computed in one slice. Roads are not: the planner writes a
+`layoutDraft` to room Memory holding the plan, the road goals (sources, controller, storage, mineral, bays),
+a cursor and the set of used tiles, all plain values safe across save and restore. Each later slot routes
+one goal (`Hive.advanceRoads`) and the plan is published only when the last goal is done. Until then the
+previous plan, if any, stays in use; a moved spawn discards the draft. `Colony:plan` returns `false` while a
+draft is pending, so `Hive.maintain` offers that room the slot again next tick.
+
+The starter also plans remote rooms (`RoomPlanner.planRemoteRoom`: roads from remote source containers to the
+home exit) and places the first spawn in a newly claimed room (`RoomPlanner.placeInitialSpawn`).
+
+## Starter
+
+An economy bot. Per owned room, `Colony:run` (`bots/starter/colony.lua`) counts roles, assesses threat,
+activates safe mode, runs towers and links, spawns and logs decisions.
+
+**Roles** (`bots/starter/roles.lua`): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
+`scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
+`pioneer`, `assault`, `dismantler`, `healer`.
+
+**Energy staffing** (`bots/starter/energy_plan.lua`) is a plain rule: with energy capacity of at least 550
+and at least one source container, stationary miners (one per container) plus `max(2, miners)` haulers, and
+one mobile harvester if some source has no container; otherwise two or three mobile harvesters, plus a
+carrier from RCL 2 or when energy lies on the floor.
+
+**Roster** (`Colony:computeTargetRoster`) adds upgraders (1, then 2 from RCL 2), builders (by site count and
+damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+), a
+scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
+expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester
+at RCL 6+, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
+by another player.
+
+**Spawn order** (`Colony:manageSpawning`): a harvester when there is none, a hauler when miners have none, a
+defender under threat, then miners, harvesters, haulers, upgraders, builders, defenders, scout, remote
+roles, reserver, claimer, pioneers, mineral harvester, healers, dismantlers, assault. Emergency spawns use
+the energy available now; others size the body to capacity and wait.
+
+**Defense** (`bots/starter/defense.lua`): threat level 0–3 from a part-weighted strength score; towers focus
+one hostile (lowest hits, nearest to the anchor), then heal, then repair; safe mode, when available, as soon as
+the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive.
+
+**Counter-raids**: assault creeps rally near the exit toward the target and launch together when 3 (4 at
+capacity 800+) are staged with a healer, or after 220 ticks with at least two.
+
+## Raider
+
+An aggressive bot: a small economy that feeds synchronized raid waves against the best-scoring hostile room
+its scouts have found.
+
+**Roles**: economy `harvester`, `hauler`, `upgrader`, `builder` (`bots/raider/economy.lua`); combat
+`defender`, `scout`, `brawler`, `skirmisher`, `medic` (`bots/raider/combat.lua`). An economy creep standing
+outside an owned room walks home before working.
+
+**Finding a target.** A scout (`{MOVE}`) visits the least recently seen adjacent room, spends 12 ticks
+there and comes back. Every visible room that is not the raider's is scored into `Memory.scoutedRooms`:
+100 per hostile spawn, 20 per hostile creep, 10 per hostile structure, 50 for a hostile controller. The
+highest-scoring room becomes `Memory.raidTarget`. A new scout is spawned when there is none and the target is
+missing or its intel is older than 250 ticks.
+
+**Choosing a squad** (`bots/raider/raid.lua`). Raiding starts only with a healthy economy (two or more
+harvesters, capacity 300+) and no threat at home. `Raid.reserve` first holds back the cost of a replacement
+harvester (a body of up to 300 energy) when one is due within 80 ticks. `Raid.choose` then takes the first
+squad that two refills of the remaining capacity can pay for, each member fitting one refill:
+
+| Squad | Members (body budget) | Needs spendable capacity |
+|---|---|---|
+| Full | brawler 280, skirmisher 260, medic 300 | 420 |
+| Small | brawler 260, skirmisher 250 | 260 |
+
+The choice is kept in `Memory.rooms[r].raidOperation` until the target or the spendable capacity changes.
+At each spawn the colony checks live energy minus the reserve (`nextSpawn` reads "reserving for harvester"
+while it waits).
+
+**Spawn order** (`RaiderColony:manageSpawning`): a harvester when there is none, defenders under threat (up to
+3), harvesters (including the reserved replacement), haulers, upgraders, builders, scout, then squad members
+counted across all rooms.
+
+**The attack** (`CombatAgent:handleRaidTransit`). New raiders hold at a rally point four tiles in from the
+exit toward the target. The wave launches when every member of the chosen squad is staged; all staged
+creeps switch to `state = "raid"` together and cross, stepping off exit tiles in intermediate rooms. Home
+defence takes precedence while hostiles are in the home room. In the target room all raiders share one
+focus target per tick (`selectRaidTarget`, cached in `Memory.raidFocus*`): hostile creeps first (healers,
+then armed creeps, then the most damaged and nearest), then towers, spawns, other structures, and finally
+hostile construction sites, which brawlers stomp. Below 25% hits a raider retreats toward a medic or home;
+skirmishers keep firing and kite melee creeps at range 3. Medics heal the most wounded ally and otherwise
+follow the nearest fighter at range 2.
+
+`sim-bench -legacy-raid` sets `Memory.legacyRaid`, which restores the raider's original policy: squad size by
+capacity, launch at 3–5 staged (with a medic from capacity 550), or after 220 ticks with two.
+`-known-raid-target` seeds `Memory.raidTarget` with the starter's room. `sim-bench` prints wave launches and
+harvester shortfalls for the raider.
+
+## Logging decisions
+
+`Hive.notice(memory, key, value, message)` prints a message only when the value under `key` in
+`Memory.notices` changes, so a standing decision is logged once. A message starting `WARN:` or `ERROR:` is
+logged at that level. `Hive.noticeThreat` reports an attack when it starts and "attack over" after 100 quiet
+ticks. The starter logs bucket state, remote room, expansion and counter-raid target; the raider its raid
+target. Covered by `bots/cpu_policy_test.go` `TestHiveNoticesReportChangesOnce`.
+
+## Type definitions (`bots/types`)
+
+A LuaLS addon: `config.json` activates it in any file that does `require('screeps')`, and `library/` holds
+`---@meta` stubs for the `screeps` module (`screeps.lua`, `room.lua`, `creep.lua`, `structures.lua`,
+`pathfinder.lua`), the HTN planner (`htn.lua`) and the scenario module (`sim.lua`). The repository's
+`.luarc.json` adds the library and the `starter` and `raider` directories to the LuaLS search path.
+
+## Scenario tests (`bots/scenarios`)
+
+Scenario files are Lua tests that run real bot code against the real engine (`internal/lua/scenario.go`).
+A file defines global `test_*` functions (Lunity style) and an optional `before()`. Each test gets a fresh
+empty world and builds it with the `sim` module, a global also reachable as `require('sim')`, which bots never
+see:
+
+| Function | Does |
+|---|---|
+| `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources. Non-wall edge tiles are exits. |
+| `sim.bot(user, code, room)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. |
+| `sim.creep{user, room, x, y, body, name, memory}` | Place a creep; an unknown user is created as a passive owner. |
+| `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
+| `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
+| `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
+| `sim.time()` | `Game.time` as the bots see it. |
+
+A bot runtime error or any Lua error fails the test; a test is capped at 20,000 ticks. Two runners:
+
+- `go test ./internal/lua -run TestScenarios` runs every `bots/scenarios/*.lua` test as a parallel subtest.
+- `cmd/scenario` prints Lunar's Lunity events as JSON lines, so it can stand in as the interpreter of a Lunar
+  "Lua Test" run configuration: `bin/scenario [-run test_a,test_b] file.lua|dir ...`.
+
+`bots/scenarios/exits.lua` holds four tests: raider re-adoption of unknown roles left on an exit, raider
+economy creeps outside an owned room going home, and two starter scout targeting cases.
+
+Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
+scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
+
+## Open
+
+- Only road routing is sliced; the rest of a room layout is computed in a single planning slot.
+- The raider has no bucket policy and no CPU growth gate; it calls `Hive.maintain` regardless of bucket.
+- Two order formats coexist: the starter builder's `builderOrder` and the shared `Hive` job.
+- The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
+  for comparison only.
+- Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`).
+
+## History
+
+- 2026-11-27 — `0d882a5` budgeted HTN planner; `20c0747` raider squad choice piloted on it (see
+  [htn](htn.md#history)).
+- 2026-11-28 — `3144372` adopted Mirroar/hivemind's process scheduling and persistent orders, with a working
+  target of 2 ms wall time per turn and 300 simulation TPS. `4f9995b` builder orders and the roster process;
+  `18ff1cb` shared orders in `hive.lua`, resumable road layouts and a six-tick `continueOrders` lease in the
+  VM. `de3d62f`, `4b6aa2a` recorded the acceptance runs: headless throughput passed, the viewer missed 300 TPS
+  and colony output fell with leases. `9f85e61` stopped the bots requesting leases and made haulers check
+  their phase before resuming.
+- 2026-11-28 — `615d9a6` energy staffing on the HTN, then `d13bef5` replaced it and the raider squad choice
+  with the plain rules above (same results on every input checked).
+- 2026-11-28 — `4c73f71` metered CPU against `Game.cpu.limit` and a bucket replaced the wall-time target, and
+  removed the `continueOrders` lease. `ee7dac5` fitted the starter in 2 CPU with the caches above; `d6a9f90`
+  added the growth gate; `5143884` decision notices.
+- 2026-11-29 — `c4ad0a5` stopped creeps looping across room exits; `fb03db5` scenario tests; `2818e75` shared
+  raider tower scans; `7355e13` charged intents their cost ([engine](engine.md#cpu-model)).

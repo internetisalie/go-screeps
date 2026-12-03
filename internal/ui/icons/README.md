@@ -9,7 +9,7 @@ loads, so a widget never strokes an icon itself.
 |-------------|-----------------------|-------------------------------------------------------------|----------|
 | `events/`   | `icons.Event(kind)`   | `WorldEvent.Kind`                                           | stroke files, width 2.1 |
 | `entities/` | `icons.Entity(key)`   | room object type or creep role, case sensitive (`constructedWall`) | stroke files, width 2.1 |
-| `glyphs/`   | `icons.Glyph(name)`   | fixed names used in `internal/ui`                           | fill files, or stroke files (`follow`) |
+| `glyphs/`   | `icons.Glyph(name)`   | fixed names used in `internal/ui`                           | mostly fill files; `beams`, `fullscreen`, `grid`, `hpbars`, `towerdps`, `visuals` are stroked at 2.1 and `jump` at 2 |
 
 `spawn` is in both `events/` and `entities/` with different geometry; the sets are
 separate lookups.

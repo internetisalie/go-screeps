@@ -1,0 +1,323 @@
+# Engine and bot runtime
+
+How the simulation and the Lua bots run: the order of a tick, how intents are queued and applied, the
+Lua sandbox, the CPU model, the NPCs, world generation, saves, and the headless runner. It is for anyone
+changing `internal/engine`, `internal/lua` or `cmd/sim-bench`, or writing a bot against them. Differences
+from Screeps, feature by feature, are in [engine-parity.md](engine-parity.md); the viewer is described
+in [internal/ui/README.md](../internal/ui/README.md).
+
+**Status (2026-12-03):** The engine follows the reference processor's tick order and intent rules, runs
+invaders, source keepers and invader strongholds (levels 0–5), and replays reproducibly. Bots run in
+metered Lua 5.4 VMs under a Screeps-shaped CPU limit and bucket. Open items are listed under [Open](#open).
+
+## Packages
+
+| Path | Role |
+|---|---|
+| `internal/engine` | World state, intent queues, `World.Step`, movement and path finding, every game rule, NPC AIs, room generation, `db.json` import, world save format. |
+| `internal/lua` | The bot runtime: one sandboxed VM per bot (`BotVM`), the Screeps API, CPU metering, Memory, console, logs, metrics, save files and snapshots, NPC scripts, scenario tests. `LocalRunner` drives a world and its bots. |
+| `internal/htn` | The HTN planner bots reach through `require('htn')` ([htn.md](htn.md)). |
+| `bots/` | Embedded bots (`starter`, `raider`), the shared library `bots/shared/hive.lua`, NPC scripts (`bots/npc`), scenarios, type stubs. See [bots.md](bots.md). |
+| `cmd/go-screeps` | The viewer's main package; it calls `internal/ui`. |
+| `cmd/sim-bench` | Headless runner (see [below](#headless-runs-cmdsim-bench)). |
+| `cmd/scenario` | Runs Lua scenario tests (`bots/scenarios`) against the real engine and bots (`internal/lua/scenario.go`). |
+
+## How a tick runs
+
+`LocalRunner.step` (`internal/lua/runner.go`) does one tick under its step lock:
+
+1. **Bots.** Every bot's `RunTick` runs at once, one goroutine per bot, each holding the world's read
+   lock. Bots see the world as it stood at the end of the last tick and `Game.time` is `World.GameTime`.
+   Their API calls queue intents; nothing in the world changes.
+2. **`World.Step`** (`internal/engine/processor.go`) takes the write lock and processes the tick.
+3. World events are copied to the bots' logs, colony summaries refresh, and the autosave runs when due.
+
+Each phase is timed (`TickSample`) for the profiler and the `-tick-timings` log.
+
+`World.Step` increments `GameTime` first, so the reference's `gameTime` is `GameTime-1` during
+processing; stored absolute times (downgrade, regeneration, decay) keep the reference's values. The
+phases, in order:
+
+| # | Phase | Code |
+|---|---|---|
+| 0 | Clear last tick's action logs, `say` text and room event logs; promote queued room visuals. | `Step` |
+| 1 | NPC preticks: each NPC controller (invaders, keepers) runs over every room holding its active creeps, rooms in name order; then the stronghold AI runs for every invader core, cores in ID order. Their intents join the queues. | `runNPCsLocked`, `runStrongholdsLocked` |
+| 2 | Drain every user's intent queue into one (see [ordering](#intents)). | `takePendingLocked` |
+| 3 | Mark spawns and extensions beyond the controller's allowance as off, against the level at tick start. | `updateOffFlags` |
+| 4 | Safe-mode activations, construction sites, flag changes. | `activateQueuedSafeModes`, `createConstructionSiteLocked`, `applyFlagRequests` |
+| 5 | Intents, all against start-of-tick positions: spawn intents, creep actions, towers, invader-core actions, links. Creep damage and healing are buffered; structure damage and tower repair apply at once, so a structure destroyed mid-tick is gone for later intents. | `processSpawnIntents`, `processCreepActions`, `processTowers`, `processCoreActions`, `processLinks`, `combatDeltas` |
+| 6 | Movement, room by room in name order, then fatigue; then every creep on an exit tile crosses to the next room. | `resolveMovement` |
+| 7 | Buffered creep damage and healing land. | `combatDeltas.apply` |
+| 8 | Spawning creeps (from spawns and cores) finish onto the post-move tiles. | `completeSpawns`, `completeCoreSpawns` |
+| 9 | Passive ticks, per room, objects in ID order: spawn regeneration, sources, minerals, extractors, keeper lairs, controllers (reservation, downgrade), road/container/rampart decay, invader cores, dropped resources, tombstones, ruins, creep deaths (tombstones), collapse timers, removal of destroyed structures. | `processRoomPassives`, `tickRoomEntity` |
+| 10 | Invader raids for the next tick, stronghold generation and stronghold expansion. | `genInvadersLocked`, `genStrongholdsLocked`, `expandStrongholdsLocked` |
+
+The reference's order is `processor.js`: intents first against where creeps stood, then
+`movement.check` and the per-object tick handlers. `internal/engine/tick_order_test.go` pins that a
+creep that acts and moves in one tick acts from where it stood.
+
+Movement within a room: the last move intent per creep counts. A creep moves only without fatigue and
+with an active MOVE part, unless it is being pulled onto its puller's tile. Contested tiles go to towed
+creeps, then pullers, then the lowest creep ID; moves into a tile whose creep stays put are cancelled,
+repeated until nothing changes (`resolveDestinationConflicts`). Path searches (`moveTo`,
+`PathFinder.search`) are A* over world coordinates, so they cross rooms (`pathfinder.go`,
+`pathfinder_rooms.go`); see engine-parity.md for how this differs from the native jump-point search.
+
+## Intents
+
+**Queueing and validation.** A Lua call such as `creep.harvest(source)` validates against the world at
+once and returns the Screeps code; an accepted intent is appended to that user's queue,
+`World.pending[user]` (`internal/engine/request_queue.go` `queueActor`). Validation holds the world read
+lock plus `pendingMu`, so bots queue concurrently and never wait on each other's turns. Some checks read
+the user's own queue (a creep name already requested this tick, construction-site counts). Every
+intent is checked again when applied; one that no longer holds is dropped without a code, as in the
+reference. Each queue call charges the turn `chargeIntent` ([CPU](#cpu-model)).
+
+**One intent per kind.** A creep holds at most one intent per action kind; a later call replaces the
+earlier one (`creepActionKey`), and `Creep.cancelOrder` removes one (`CancelCreepOrder`). Spawns,
+cores and moves follow the same rule.
+
+**Order within a creep.** Creeps are processed in the order their first intent reached the drained
+queue. Each creep's actions run in a fixed kind order, whatever order the bot called them in
+(`actionKind`, the reference's `creepActions`: drop, transfer, withdraw, pickup, heal, rangedHeal,
+dismantle, attack, harvest, repair, build, rangedMassAttack, rangedAttack, say, suicide, claim, upgrade,
+reserve, attackController, pull). The priority table `actionPriorities` (from `creeps/intents.js`) drops
+an action when the creep also has one it yields to: for example `harvest` is dropped by attack, build,
+repair, dismantle, attackController, rangedHeal or heal. Spawns run createCreep, renewCreep,
+recycleCreep, setSpawnDirections and cancelSpawning in that order (`processSpawnIntents`).
+
+**Order between users.** `takePendingLocked` concatenates the queues one user at a time: users sorted
+by ID, the starting user rotating each tick (`GameTime % users`), each user's intents in the order the
+bot issued them. The reference also processes a room's intents user by user, in the order their
+runtimes finished; bots here run in parallel, so that order would vary. The rotation keeps any player
+from a standing head start on contested piles, containers and sources. NPC intents use the same path
+(`queueActorLocked`, under the write lock) and the same per-user queues (users `2` and `3`).
+
+## Reproducible replays
+
+Two runs from the same save with the same bots issue the same intents and reach the same state. What
+makes it so:
+
+- the world is read-only during the bot phase, and each bot's intents go to its own queue, so running
+  bots in parallel does not change what they queue;
+- users are drained in a fixed rotating order; rooms, creeps and passive objects are processed in
+  sorted order;
+- Lua `next` and `pairs` visit keys in a fixed order (below);
+- the engine's random draws (raids, strongholds, mineral regeneration) are FNV hashes of a key, the tick
+  and a draw counter (`internal/engine/minerals.go` `mineralRandom`), not a process RNG;
+- CPU is metered, not timed, so the same turn is interrupted at the same point every run.
+
+Exceptions: a turn killed by the wall-clock backstop; Lua table keys that are tables, functions or
+userdata; a directory bot whose files change during the run; and the case under [Open](#open).
+
+## Lua runtime
+
+**One VM per bot.** `NewBotVM` (`internal/lua/sandbox.go`) builds a golua (Lua 5.4) runtime per bot. NPC
+scripts and scenario files get their own runtimes built the same way. Each VM keeps its globals,
+loaded modules and `Memory` table between ticks.
+
+**Sandbox.** Only the base, package, table, string, math and utf8 libraries are loaded; there is no
+`io`, `os` or `debug`, and `dofile`, `loadfile` and `collectgarbage` are removed. `package` keeps only
+`loaded`. `require` is the VM's own: `require('screeps')` returns the API module, `require('htn')` the
+planner, and any other name loads a sibling `.lua` file of the bot (`hive.lua` falls back to the
+embedded shared library). A turn may load at most 64 modules, each charged 5,000 units. Every call runs
+in a golua context with hard limits on CPU, memory (64 MiB) and wall time; file system access is denied.
+
+**Loading.** `main.lua` returns the loop function or a table with `loop` (`extractLoopFn`). Embedded bots
+load from the binary (`LoadFS`); `-bot Name=Dir@Room` bots load from a directory (`LoadDir`) and reload
+when any `.lua` file changes, checked at the start of each turn, keeping `Memory`. Loading runs under
+a 2 s limit outside CPU accounting.
+
+**Game and Memory.** No game globals are placed in `_G`. The loop is called as `loop(Game, Memory)`;
+both are also fields of `require('screeps')`. `Game` is rebuilt every turn (`refreshGame`): rooms the
+bot can see (rooms holding any of its objects), its creeps, spawns, structures, sites and flags,
+`Game.cpu`, `Game.gcl`, `Game.map`. Object wrappers are created on first access and charged then.
+`Memory` is a live Lua table that persists in the VM between ticks; it is not serialized each tick. It
+becomes JSON only when a save is written. RawMemory segments are held by the engine (`segments.go`) and
+saved with the world.
+
+**Errors.** A Lua error ends the turn: intents already queued stand and Memory changes are kept, as on
+Screeps. The error and its Lua stack go to the bot's log (500 entries kept); consecutive failures of the
+same kind are grouped into one run (`TurnFailure`) for the viewer.
+
+**Ordered `next` and `pairs`.** golua's traversal follows its hash table, and string keys of 8 bytes or
+more hash with Go's per-process seed. The sandbox replaces both functions
+(`internal/lua/ordered_next.go`): numbers ascending, then strings by byte order, then `false`, `true`,
+then other keys in the table's own order. `pairs` sorts once per traversal and the sort is charged
+about one unit per key per level. Screeps visits string keys in insertion order, which Lua tables do
+not record; sorted is the nearest reproducible choice.
+
+**Console.** `LocalRunner.EvalConsole` (`internal/lua/repl.go`) evaluates an expression or statements
+in a bot's VM, like the Screeps console. It runs between ticks under the step lock, refreshes `Game`
+first, and exposes `Game` and `Memory` as globals in a console environment that persists between
+commands and falls through to the bot's globals. Intents it queues apply next tick and Memory changes
+persist. It has a 1 s cap and is not charged to the bucket; a capped command loses its Memory changes.
+The viewer's Console page (F6) uses it.
+
+## CPU model
+
+**Principle: effort equivalence.** A bot's base allowance is 2 CPU, standing for Screeps' 20: on it a bot
+can do about the same tasks at the same speed as a Screeps bot on 20, averaged over hundreds of ticks.
+It is not a conversion ratio for individual operations (Lua on golua, Go API calls and V8 differ by
+different amounts per operation). The other limits are Screeps' at the same scale.
+
+**Metering.** One CPU is one millisecond of metered work: 70,000 golua units (`cpuUnitsPerMs`,
+`internal/lua/sandbox.go`). A turn is charged the Lua instructions golua counts plus fixed charges for
+Go-side work (`internal/lua/cpu.go`):
+
+| Charge | Units | When |
+|---|---:|---|
+| `chargeTurn` | 5,000 | every turn, before the loop (Game table, helpers) |
+| `chargeMemValue` | 4 | per Memory value snapshotted at turn start |
+| `chargeEntityWrap` | 100 | first lookup of a game object in a turn |
+| `chargeRoomWrap` | 400 | first lookup of a room in a turn |
+| `chargeFindCall` + `chargeFindID` | 500 + 10 per match | `room.find` and finds built on it |
+| `chargeMoveCall` + `chargePathOp` | 800 + 15 per node expanded | `moveTo`, `PathFinder.search`, path helpers |
+| `chargeRouteRoom` | 100 per room expanded | `Game.map.findRoute` |
+| `chargeIntent` | 20 | each intent queue call, accepted or not |
+| `require` | 5,000 | each module loaded during a turn |
+
+Metering rather than timing makes interruption reproducible: a GC pause or a busy host never decides
+which turn is cut short. The comment on the constants says they were calibrated on 2,000-tick replays of
+three reference saves so that mean metered CPU is within 9% of mean wall time for both stock bots; that
+measurement has not been re-run for this document.
+
+**Limits** (`DefaultCPUConfig`, read at the start of each turn):
+
+| Value | Formula here | Screeps |
+|---|---|---|
+| `Game.cpu.limit` | 2 + 1 × GCL level, at most 30 (so 3 at GCL 1) | 20 + 10 per GCL with CPU Unlock, at most 300 |
+| `Game.cpu.bucket` | after each turn: clamp(bucket + limit − used, 0, 1,000); a new bot starts full | cap 10,000 |
+| `Game.cpu.tickLimit` | max(limit, min(50, limit + bucket)) | min(500, limit + bucket) |
+
+The whole turn counts against `tickLimit`, Game preparation and the Memory snapshot included.
+
+**Interruption.** A turn that reaches `tickLimit` is stopped. Intents it already queued stand. Its Memory
+changes are discarded in place from the snapshot taken at turn start (`memSnapshot`; subtables keep their
+identity, so references a bot holds stay valid). The turn is charged the full `tickLimit`, counted in
+`BotVM.Interrupts`, and logged. The private server keeps Memory written before a timeout; the rollback is
+a deliberate divergence. A wall-clock backstop of 2 × `tickLimit` + 10 ms remains for Go calls that
+stall without charging CPU. Buckets are saved per bot with the world.
+
+**Scheduling is the bot's job.** The engine only meters and interrupts. The stock bots admit deferrable
+work while `Game.cpu.getUsed()` is under `Game.cpu.limit` and shed it as the bucket drains; see
+[bots.md](bots.md). `htn.plan` takes its CPU slice from the caller ([htn.md](htn.md)).
+
+**NPC scripts** run under their own limit of 50 CPU per call and have no bucket
+([npc-scripts.md](npc-scripts.md)).
+
+## NPCs
+
+NPC users are `2` (Invader) and `3` (Source Keeper) (`internal/engine/npc.go`). Every world gets their
+built-in controllers in `NewWorld`; they are not saved.
+
+| NPC | What runs it | Spawned by |
+|---|---|---|
+| Invaders | `invaderAI` (`invaders.go`), a port of `creeps/invaders/pretick.js`, behind the `NPCController` interface; replaceable by a Lua script | `genInvadersLocked` every 300 ticks: a room with no invaders whose sources have given up its energy goal (100,000 by default, re-drawn at 70–130% after each raid) gets a raid at a random open exit, sized by its controller level. With strongholds on, a room needs a deployed level ≥ 1 core in its sector. |
+| Source keepers | `keeperAI` (`keepers.go`), a port of `creeps/keepers/pretick.js`, behind `NPCController`; replaceable by a Lua script (`bots/npc/keeper/main.lua` is a bundled port) | Keeper lairs in the eight rooms around each sector centre: a lair whose keeper is missing or below full hits replaces it 300 ticks later (`tickKeeperLair`). |
+| Invader cores and strongholds | The stronghold AI (`stronghold_ai.go`, `stronghold_ai_high.go`), ports of `invader-core/pretick.js` and `stronghold/*.js`. It runs per core and is not an `NPCController`; no script replaces it. | `genStrongholdsLocked` every 300 ticks puts a stronghold (templates for levels 1–5, `stronghold_templates.go`) in a free keeper room of each sector with no core or core ruin. Deployed cores of level ≥ 1 spread level-0 cores to reachable unowned rooms of the sector (`expandStrongholdsLocked`, every 900 ticks). |
+
+An `NPCController` sees one room through an `NPCView`: a snapshot of its objects, the reference's
+fake-runtime helpers (`findPath`, `moveTo`, `flee`, `findClosestByPath`), creep memory kept on the
+entity (`NPCMemory`, saved with the world), and intent methods that go through the same validation as
+a player's. Stronghold creeps carry a `StrongholdID` and are driven by their core, not by the invader
+controller. Cores spawn their own defenders (`core_spawning.go`), apply boosts (`boosts.go`), carry
+effects such as invulnerability and the collapse timer (`effects.go`), hold commodity loot
+(`commodities.go`), and leave ruins (`ruins.go`).
+
+Raids and strongholds are switched per world (`World.Invaders`, `World.Strongholds`) and saved with it.
+The viewer turns raids on for new worlds and strongholds on unless `-strongholds=false`; `sim-bench`
+has both off unless `-invaders` / `-strongholds` are given.
+
+To run invaders or keepers from a Lua script, see [npc-scripts.md](npc-scripts.md).
+
+## World generation
+
+A new local world is a fixed set of rooms generated at startup; nothing is generated later, and creeps
+cannot leave it. The viewer and `sim-bench` generate the 5 × 5 rooms around the starting room
+(`ensureNeighborhood`, radius 2) plus any rival or `-bot` room outside it.
+
+`World.GenerateRoom(name, seed)` (`internal/engine/room_generation.go`) builds a room from a per-room
+seed derived from the world seed and the room name (`roomSeed`): noise-based terrain in one of several
+archetypes, smoothed; exits copied from any neighbour already generated, otherwise random; the centre
+cleared and every exit connected. An ordinary room gets two sources, a controller and a mineral, one in
+each quadrant. With `World.KeeperRooms` (on for new worlds), the eight rooms around a sector centre get
+three keeper-capacity sources, a mineral, keeper lairs and no controller, and the centre itself the
+same without lairs (`placeKeeperResources`). There are no highway rooms or portals.
+
+**Importing `db.json`.** A Screeps private server's LokiJS `db.json` can seed the world instead:
+`World.LoadFromDBJSON` takes rooms, terrain, sources, minerals and controllers (the viewer's `-db`);
+`World.ImportFullDBJSON` takes the live state as well, game time, users, structures and creeps (the
+viewer's `-db -migrate`, and `sim-bench -db`).
+
+## Persistence
+
+**Save file** (`internal/lua/persist.go` `SaveFile`), one JSON document:
+
+| Field | Content |
+|---|---|
+| `world` | `engine.WorldState` (`internal/engine/persist.go`): game time, users, GCL, rooms with terrain and every entity (including NPC creep memory, effects, cores, ruins), flags, RawMemory segments, the raid, stronghold and keeper-room switches. |
+| `memories` | Each bot's `Memory`, by username. Functions, userdata, NaN and cycles are dropped; nesting beyond 64 levels or values beyond 50,000 are silently left out. |
+| `cpuBuckets` | Each bot's bucket; a bot missing here starts full. |
+| `viewer` | Camera, room, speed, pause and bookmarks. |
+| `snapshot` | Name, tick and summary, for named snapshots. |
+
+Writes are atomic (temp file, fsync, rename). The viewer autosaves every 100 ticks and on exit to
+`world_state.json` (see the top-level README for where); the next launch resumes from it and re-attaches
+bots by username. Lua globals, the bots' code, and the choice of NPC scripts are not saved.
+
+**Snapshots** (`internal/lua/snapshots.go`): named saves in the user config directory under
+`go-screeps/snapshots/<id>.json`, plus a `quick` slot for F5/F9. A load builds a new, stopped runner
+with the same scripts and restores into it (`PrepareRestore`). The viewer side is in
+[ui.md](ui.md).
+
+## Headless runs: `cmd/sim-bench`
+
+`sim-bench` runs the starter bot against the raider bot with no viewer, for matchups, engine profiling
+and CPU calibration. The world comes from one of: a generated 5 × 5 world (`-seed`, default 42), a
+`db.json` (`-db`, full import), or a viewer save (`-state`, read-only; bots attach to `-home`, default
+W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It steps `-ticks` ticks
+(default 10,000) as fast as it can and prints status every `-report` ticks and the throughput at the end.
+
+| Flag | Effect |
+|---|---|
+| `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, and CPU (mean, percentiles, interrupts, bucket). |
+| `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
+| `-cpuprofile FILE` | Go CPU profile of the loop. |
+| `-tick-timings N` | Phase timings every N ticks. |
+| `-autosave-every N` | Writes saves every N ticks to a temporary directory, to include save cost. |
+| `-invaders`, `-strongholds` | Turn raids and strongholds on (both off by default, even when replaying a save that had them). |
+| `-npc-keeper`, `-npc-invader` | Run keepers or invaders from a Lua script; a script that fails to load stops the run. |
+| `-legacy-raid`, `-known-raid-target` | Raider policy switches for comparisons. |
+
+`make bench` runs 4,000 ticks with a report every 1,000.
+
+## Open
+
+- `tickTombstone` (`internal/engine/processor.go`) drops a tombstone's store by ranging over the store
+  map, so with two or more resource types the new piles' IDs can be allocated in a different order
+  between runs. Containers use `sortedStoreKeys`; tombstones should too.
+- Whole-run reproducibility was measured once (byte-identical over 1,000 ticks, ffc6613); no test pins
+  it.
+- The calibration of the fixed charges dates from `4c73f71`, before intents were charged (`7355e13`);
+  the history shows no re-measurement since.
+- Not modelled, among others (full list in engine-parity.md): highway rooms, portals, power creeps,
+  deposits; an empty bucket never skips a turn (parity C4).
+- The comment on `NPCScript` (`internal/lua/npc_script.go`) still says scripts run in rooms holding the
+  NPC's cores; since e0ba5c8 they run only where the NPC has its own (non-stronghold) creeps.
+
+## History
+
+- 2026-11-28 `4c73f71`: bot turns metered against a Screeps-style limit and bucket, replacing a
+  wall-clock limit. The same commit removed the VM's `screeps.continueOrders(n)` extension, which let a
+  bot skip up to six full decisions (the stock bots had stopped using it in `9f85e61`); every bot runs
+  `loop` every tick.
+- 2026-11-29 `92d7f47`, `8f822e7`: actions resolve before movement, and same-tick intents follow the
+  reference priority rules.
+- 2026-11-29 `539b6ae`: `Game.cpu.limit` grows with GCL.
+- 2026-11-29 `2b648e6`, `ffc6613`: per-user queues drained in rotating order, and ordered `next`/`pairs`,
+  so replays reproduce.
+- 2026-11-29 `7355e13`: intents charged their measured queueing cost; `tickLimit` and bucket scaled to 50
+  and 1,000 (they had been unscaled, allowing bursts of 250× the base limit).
+- 2026-11-30 `584b161`…`daf5c51`: NPC controller seam, invaders, keepers, Lua NPC scripts.
+- 2026-11-30 to 12-01 `1261a87`…`5ac4626`: invader cores, strongholds L0–L5, core expansion, raid gating.

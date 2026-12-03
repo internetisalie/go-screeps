@@ -17,9 +17,9 @@ import (
 
 // NPCScript is an engine.NPCController whose AI is a Lua script: main.lua returns a function
 // (or a table with a tick function) that the engine calls once a tick for each room holding
-// the NPC user's creeps or cores, with the npc table described in docs/npc-scripts.md. The script
-// runs in the bots' sandbox, under its own CPU limit per call; a call that raises or runs out
-// of CPU keeps the intents queued before it stopped.
+// the NPC user's spawned creeps that no stronghold drives, with the npc table described in
+// docs/npc-scripts.md. The script runs in the bots' sandbox, under its own CPU limit per call;
+// a call that raises or runs out of CPU keeps the intents queued before it stopped.
 //
 // Only creep memory (npc.getMemory / npc.setMemory) is saved with the world. Lua globals
 // last as long as the process.

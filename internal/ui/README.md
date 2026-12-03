@@ -1,9 +1,10 @@
 # internal/ui — the viewer
 
-The desktop application: a [gowaku](https://github.com/bankai-tensei/gowaku)
+The desktop application (main package `cmd/go-screeps`): a [gowaku](https://github.com/bankai-tensei/gowaku)
 widget tree over a local simulation (`internal/lua.LocalRunner`) or a remote
 Screeps server (`internal/screeps`), drawn by the isometric painter in
-`internal/iso`.
+`internal/iso`. The design of each page is in
+[docs/ui.md](../../docs/ui.md).
 
 ## How it fits together
 
@@ -63,11 +64,11 @@ pages need a local runner; a remote session always shows World.
 
 | Area | Files |
 | --- | --- |
-| World page | `world_page.go` (the pane, its model, the H, Space, `.` and Tab keys); `tactical.go` (the playback and layer bars, the sidebar, the viewport and hint bar); `world_surface.go` (pointer: pan, orbit, zoom, select); `inspector.go`, `entity_*.go` (the hover and selection cards); `minimap.go`; `event_feed.go`; `room_navigation.go` (the neighbour-room pills); `tower_legend.go` |
+| World page | `world_page.go` (the pane, its model, the H, Space, `.` and Tab keys); `tactical.go` (the playback and layer bars, the sidebar, the viewport and hint bar); `colony.go` (the sidebar's bot cards); `world_surface.go` (pointer: pan, orbit, zoom, select); `inspector.go`, `entity_*.go` (the hover and selection cards); `minimap.go`; `event_feed.go`; `room_navigation.go` (the neighbour-room pills); `tower_legend.go` |
 | Colonies page | `dashboard.go` (the pane and its model); `dashboard_card.go`, `dashboard_directory.go`, `dashboard_events.go`, `dashboard_sector.go` |
-| Profiler, Logs, Console | `workbench.go` (the shared bot rail and the Profiler page); `workbench_logs.go`; `workbench_console.go`, `workbench_memory.go` (the REPL and the `Memory` tree) |
-| Top bar and pages | `main_toolbar.go` (pages and their F-keys); `tactical.go` (`buildEmpireBar`); `failure_banner.go` (the banner under the top bar for a bot whose turns fail) |
-| Snapshots | `snapshot_dialog.go`, `snapshot_widgets.go` (the dialog, F5 and F9) |
+| Profiler, Logs, Console | `workbench.go` (the shared Bots rail, with the NPC scripts, and the Profiler page); `workbench_logs.go`; `workbench_console.go`, `workbench_memory.go` (the REPL and the `Memory` tree) |
+| Top bar and pages | `main_toolbar.go` (the pages and their toolbar); `tactical.go` (`buildEmpireBar`); `failure_banner.go` (the banner under the top bar for a bot whose turns fail) |
+| Snapshots | `snapshot_dialog.go`, `snapshot_widgets.go` (the dialog; `snapshotShortcuts` binds F5, F9 and the page keys) |
 | Blueprints | `blueprints.go` (a bot's planned structures, drawn on the map) |
 | Diagnostics | `profiler.go` (the `-pprof` server); `refresh_scheduler.go` |
 | Look | `style/` (colour and metric roles); `widgets/` (shared panels, cards, rows, tags); `viewer_style.go` (the theme); `icons/`, `art/` |
@@ -85,6 +86,8 @@ generated world:
   taps and reads the model.
 - `dashboard_pane_test.go`, `workbench_test.go`, `workbench_*_test.go` — the
   other panes, on small local worlds.
+- `selection_card_test.go`, `failure_banner_test.go` — the World selection
+  card and the failure banner.
 - `style_boundary_test.go` — `TestViewerColorBoundary`, below.
 
 Check that a new test can fail by breaking the code it covers and watching

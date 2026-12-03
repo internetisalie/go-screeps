@@ -40,7 +40,7 @@ local simulation.
 | Console | F6 | A Lua prompt in a bot's VM and a browser for its `Memory`. |
 
 F5 quicksaves and F9 quickloads; **Snapshots** in the top bar keeps named
-saves. See [Simulation Snapshots](docs/uc-1.6-simulation-snapshots.md).
+saves. See [Snapshots](docs/ui.md#snapshots).
 
 On the World page:
 
@@ -67,6 +67,7 @@ On the World page:
 | `-tick-timings` | `0` | Log the time spent in each tick phase every N ticks. |
 | `-npc-keeper` | | Run source keepers with a Lua NPC script: `lua` for the bundled one, or a directory holding `main.lua` ([docs/npc-scripts.md](docs/npc-scripts.md)). |
 | `-npc-invader` | | Run invaders with a Lua NPC script from a directory holding `main.lua`. |
+| `-strongholds` | on | Generate invader strongholds in keeper rooms of a new world. |
 | `-server`, `-user`, `-pass` | | Private server connection, without `-local`. |
 | `-multi` | off | Allow more than one viewer window. |
 | `-pprof` | off | Serve CPU and allocation profiles on `127.0.0.1:6060`. |
@@ -78,13 +79,13 @@ Two bots are embedded in the binary (`bots/`):
 - **starter** — an economy bot: harvesting, logistics, building from room
   plans, upgrading, remote mining and defence, with its work scheduled
   against the CPU bucket. Its design is in
-  [Bot architecture](docs/hivemind-bot-architecture.md).
+  [Bots](docs/bots.md).
 - **raider** — an aggressive bot that builds an economy and sends assault
   waves at its neighbours.
 
 Both share `bots/shared/hive.lua`. `bots/types/` holds LuaLS type
-definitions for the API, including the HTN planner that bots reach through
-`require('htn')` ([guide](docs/htn/raider-pilot.md)).
+definitions for the API, including the HTN planner a bot can load with
+`require('htn')` ([guide](docs/htn.md)); neither embedded bot uses it today.
 
 Each bot runs in its own sandboxed VM. CPU is metered, not timed: Lua
 instructions plus fixed charges for API work, one CPU being one millisecond of
@@ -105,7 +106,7 @@ a server.
 | `bots/` | The embedded Lua bots and their type definitions. |
 | `cmd/sim-bench` | Headless runner for bot matchups and engine profiling. |
 | `cmd/type-spacing` | Lint check for spacing between Go type declarations. |
-| `docs/` | Design notes, storyboards and captures. |
+| `docs/` | Design documentation (index: [docs/README.md](docs/README.md)), the engine parity audit, storyboards and captures. |
 
 ## Development
 
