@@ -5,7 +5,7 @@ API, and how its search is budgeted against the turn's CPU. For bot authors deci
 and for anyone changing `internal/htn` or its binding.
 
 **Status (2026-12-03):** the planner, its Lua module and type stubs exist and are tested in Go. Neither
-embedded bot uses it: both former uses were replaced by plain rules on 2026-11-28 (`d13bef5`). It is kept for
+embedded bot uses it. It is kept for
 operation-level planning (expansion, room bootstrap, a siege), which no bot does yet.
 
 ## What it is
@@ -90,23 +90,7 @@ limit is still enforced afterwards.
 
 ## Open
 
-- No bot uses the planner, and no test exercises `require('htn')` from Lua since the Lua-level test was
-  removed with the pilot in `d13bef5`; the Go search and the budget scope are tested directly.
+- No bot uses the planner, and no test exercises `require('htn')` from Lua; the Go search and the budget
+  scope are tested directly.
 - The intended use — an operation layer that picks multi-step operations with prerequisites and real
   alternatives, above per-tick creep orders — has not been designed.
-
-## History
-
-- 2026-11-27 — `0d882a5` added the planner and Lua binding, following a plan to search in Go, cancel through
-  a child context, and pilot it on raider squad assembly. The per-call ceilings were then 50,000 units and
-  8 ms with a 20,000-unit and 2 ms reserve.
-- 2026-11-27 — `20c0747` raider pilot: choose a three-creep or a cheaper two-creep squad while protecting the
-  energy for a replacement harvester. The recorded 3,000-tick comparison against the legacy policy
-  (`sim-bench -legacy-raid`) showed no harvester shortfalls on seeds 42 and 43 (legacy: 2 and 1) and no budget
-  stops, with fewer waves launched on seed 42 (2 against 3). Not re-measured since.
-- 2026-11-28 — `615d9a6` also planned the starter's energy staffing with it.
-- 2026-11-28 — `d13bef5` replaced both uses with plain rules giving the same results on every input checked:
-  each was a one-level choice between two or three fixed options with threshold preconditions. See
-  [bots](bots.md) (`bots/starter/energy_plan.lua`, `bots/raider/raid.lua`).
-- 2026-11-28 — `4c73f71` made the slice a CPU amount chosen by the caller (default 0.5) under the metered CPU
-  model, replacing the fixed ceilings.

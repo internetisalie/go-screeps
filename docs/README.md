@@ -4,8 +4,7 @@ The design documentation for go-screeps: how the engine, the bot runtime, the bo
 today, and where the engine still differs from Screeps. Start with the root [README](../README.md) for
 building and running; read these when changing the code.
 
-**Status (2026-12-03):** consolidated from the earlier per-feature notes into the set below; each document
-describes the current code and ends with its open work and a short history.
+**Status (2026-12-03):** each document describes the current code and ends with its open work.
 
 ## Documents
 
@@ -24,12 +23,12 @@ describes the current code and ends with its open work and a short history.
 | Folder | Holds |
 | --- | --- |
 | `mockups/` | Storyboards SB-1 to SB-6, the concept sheet and the 3D unit reference. |
-| `captures/` | Screenshots of the running viewer; `ui-*.png` are current as of 2026-12-03, the others are kept for history. |
+| `captures/` | Screenshots of the running viewer; current as of 2026-12-03. |
 | `art/` | Source art for the colony dashboard (SB-3). |
 
 ## Conventions
 
 Each document opens with what it covers and a dated status line, describes the current design in `##`
 sections, cites code as a path plus identifier (`internal/lua/cpu.go` `chargeIntent`) rather than line
-numbers, and ends with `## Open` and a dated `## History`. `engine-parity.md` is the exception: it is an
+numbers, and ends with `## Open`. History is left to git. `engine-parity.md` is the exception: it is an
 audit table and cites `file:line` on both sides.

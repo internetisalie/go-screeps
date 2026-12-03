@@ -32,7 +32,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 ## 2. Camera, Navigation & World Map
 - **UC-2.1 Pan, Zoom, Orbit & Reset Camera** **`[Must]`** `[Done]` — Drag to pan, wheel to zoom about the pointer, right-drag to orbit, Yaw button for 90° turns, Reset Cam.
 - **UC-2.2 Seamless Multi-Room Navigation** **`[Must]`** `[Done]` — Panning across a room edge makes the neighbour current; four yaw-tracked edge pills switch rooms; the surrounding rooms are drawn.
-- **UC-2.3 Room Jump & Bookmarks** **`[Must]`** `[Partial]` — A room field in the World page's minimap header (moved there from the top bar on 2026-11-29). The Colonies page has bookmarks (star toggle, saved with the world) and a directory of bookmarked, owned and nearby rooms. Missing: bookmarks or quick-jump buttons on the World page.
+- **UC-2.3 Room Jump & Bookmarks** **`[Must]`** `[Partial]` — A room field in the World page's minimap header. The Colonies page has bookmarks (star toggle, saved with the world) and a directory of bookmarked, owned and nearby rooms. Missing: bookmarks or quick-jump buttons on the World page.
 - **UC-2.4 Sector Minimap / World Overview** **`[Should]`** `[Partial]` — Collapsible 5×5 minimap in the World sidebar with terrain, ownership tint, structure and creep blips, and click-to-switch-room; the Colonies page has a 5×5 sector map that marks rooms with hostiles. Missing: raid / combat marks on the World minimap.
 - **UC-2.5 Follow Selected Unit** **`[Should]`** `[Done]` — Follow on the selection card keeps the camera on the creep and switches rooms when it crosses an exit.
 - **UC-2.6 Jump to Event** **`[Should]`** `[Partial]` — The Colonies page's Event Detail jumps to World centred on the event's tile when it has one (`WorldEvent.HasTile`), else to its room; event rows there jump to the room. Clicking a World event-feed entry switches to its room. Missing: centring on the tile from the World feed.
@@ -87,17 +87,9 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 ---
 
 ## 9. Out of Scope for Now (`[Won't]`)
-- **UC-8.1 Keyboard Shortcuts & Cheat Sheet (`?`)** **`[Won't]`** `[Planned]` — Dropped 2026-11-28. The keys that exist stay (`Space`, `.`, `Tab`, `H` on the World page; `F1`–`F4` and `F6` for pages; `F5` / `F9`); no further hotkeys or `?` overlay.
+- **UC-8.1 Keyboard Shortcuts & Cheat Sheet (`?`)** **`[Won't]`** `[Planned]` — Dropped. The keys that exist stay (`Space`, `.`, `Tab`, `H` on the World page; `F1`–`F4` and `F6` for pages; `F5` / `F9`); no further hotkeys or `?` overlay.
 - **UC-9.1 In-App Lua Code Editor / IDE** **`[Won't]`** `[Planned]` — Keep code editing in external editors (with `bots/types/` LuaLS/Lunar support + hot-reload).
 - **UC-9.2 MMO Market, Shards & Power Creep UI** **`[Won't]`** `[Planned]` — Not applicable to the local simulation engine.
 - **UC-9.3 Timeline Scrubbing / Full Match Video Replay** **`[Won't]`** `[Planned]` — Defer full tick-history recording/scrubbing in favor of state snapshots (`UC-1.6`).
 
 ---
-
-## History
-
-- 2026-11-28: list moved into the repo (b18558e); UC-8.1 hotkeys dropped by the user.
-- 2026-12-03: renamed from `ui_use_cases.md` and re-verified. Changes: UC-8.3 from Partial to Planned
-  (nothing was built); UC-2.3 room field is in the minimap header, not the top bar (4993f12); UC-2.6
-  tile centring exists on the Colonies page; UC-3.4 has an action line; UC-3.5 does not show
-  construction progress in the card; UC-6.1 reload is by modification-time check, not a file watcher.

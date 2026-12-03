@@ -44,7 +44,7 @@ label (`commandButton`). The group rule is not a segmented control; the recessed
 **Keys.** F1–F4 and F6 switch pages, F5 quicksaves and F9 quickloads (`snapshot_dialog.go`
 `snapshotShortcuts`); they are bound only in a local simulation. The World page adds H (zen), Space
 (play/pause), `.` (step while paused) and Tab (next entity on the selected tile). No other keys are
-planned: hotkeys were dropped on 2026-11-28 (UC-8.1).
+planned (UC-8.1).
 
 **Remote sessions.** Without a local runner the Colonies, Profiler, Logs, Console and Snapshots buttons
 are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
@@ -124,7 +124,7 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
 - **Event Detail** keeps its event by ID; it clears when a filter hides the event or the event leaves
   the ring. It shows the event's icon or subject (a destroyed tower gets its own art), title, tick, Room,
   Type, Actor, the message and the tile. Its one jump icon centres World on the tile when the event has
-  one (`WorldEvent.HasTile`, `(0, 0)` included), otherwise opens the room (ee3cc52).
+  one (`WorldEvent.HasTile`, `(0, 0)` included), otherwise opens the room.
 - **Data.** Rooms are read from the world on the viewer side (`dashboard.go` `ownedRoomCards`), so a bot
   with two colonies gets two cards; roles, next spawn and threat come from the owning bot's
   per-room strategy (`LocalRunner.RoomStrategy`). A missing value shows as `—`.
@@ -149,7 +149,7 @@ is still listed.
 An NPC script ([npc-scripts.md](npc-scripts.md), started with `-npc-keeper` / `-npc-invader`) gets a
 card such as "Source Keeper": mean CPU with the number of rooms it ran over and its limit in each, and
 "NPC script · no bucket". It has a Profiler and a Logs page; its Console page says "NPC scripts have no
-console." Capture: [ui-profiler-npc](captures/ui-profiler-npc.png). (5f7ca7e)
+console." Capture: [ui-profiler-npc](captures/ui-profiler-npc.png).
 
 ### Profiler
 
@@ -256,7 +256,7 @@ the format is in [engine.md](engine.md#persistence).
 | SB-5 left: remote-server connection (URL, credentials, health, reconnect, switch local/remote) | UC-1.7 | Not started; remote mode is CLI flags only (`-server`, `-user`, `-pass`). |
 | SB-5 right: bot slot manager (add, swap, remove bots; templates) | UC-6.4 | Not started; the roster is fixed by flags at launch. |
 | SB-4 left: scripts tree and hot-reload card with a Reload button | UC-6.1 | Not started; directory bots reload when a `.lua` file's modification time changes (`BotVM.CheckReload`) and the Logs page records it. |
-| SB-6: keyboard shortcuts overlay and global hotkeys | UC-8.1 | Dropped 2026-11-28. |
+| SB-6: keyboard shortcuts overlay and global hotkeys | UC-8.1 | Dropped. |
 
 ## Open
 
@@ -273,18 +273,3 @@ the format is in [engine.md](engine.md#persistence).
   viewport must stay reachable by scrolling), and Max-speed behaviour not compared with World on the same
   save. Both were acceptance checks of the original plan.
 - `bot_brain_card.go` (`botBrainCard`) is not used by any page.
-
-## History
-
-- 2026-11-27: SB-1 and SB-2 (World chrome, hover and selection cards) built before this set of docs.
-- 2026-11-28: shared page toolbar and the Colonies dashboard (02f0ffb, 800f94e); Snapshots dialog with
-  F5/F9 live restore (08d18be); the workbench, first as one page (4a422c3), split into Profiler, Logs and
-  Console (8adb37a), Memory tree (9c53476); failure banner (b18558e). Keyboard shortcuts (SB-6, UC-8.1)
-  dropped the same day.
-- 2026-11-29: the room field moved from the top bar to the minimap header (4993f12); Event Detail's
-  Center Camera and Open in Viewport became one jump icon (ee3cc52).
-- 2026-11-30: NPC scripts in the Bots rail (5f7ca7e); main package moved to `cmd/go-screeps` (b50c63d).
-- 2026-12-03: this page replaces `ui_roadmap_batches_2_3.md`, `sb-3-colony-dashboard.md` and
-  `uc-1.6-simulation-snapshots.md`. The earlier captures in `captures/` (`sb-3-*`,
-  `memory-inspector-follow`, `simulation-snapshots`, `snapshot-save-as`, 2026-11-27/28) predate later
-  changes and are kept only as history.

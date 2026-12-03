@@ -295,28 +295,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 
 ## Open
 
-- Whole-run reproducibility was measured once (byte-identical over 1,000 ticks, ffc6613); no test pins
-  it.
-- The calibration of the fixed charges dates from `4c73f71`, before intents were charged (`7355e13`);
-  the history shows no re-measurement since.
+- No test checks that a whole run reproduces.
+- The fixed charges were calibrated before intents were charged and have not been re-measured since.
 - Not modelled, among others (full list in engine-parity.md): highway rooms, portals, power creeps,
   deposits; an empty bucket never skips a turn (parity C4).
-
-## History
-
-- 2026-11-28 `4c73f71`: bot turns metered against a Screeps-style limit and bucket, replacing a
-  wall-clock limit. The same commit removed the VM's `screeps.continueOrders(n)` extension, which let a
-  bot skip up to six full decisions (the stock bots had stopped using it in `9f85e61`); every bot runs
-  `loop` every tick.
-- 2026-11-29 `92d7f47`, `8f822e7`: actions resolve before movement, and same-tick intents follow the
-  reference priority rules.
-- 2026-11-29 `539b6ae`: `Game.cpu.limit` grows with GCL.
-- 2026-11-29 `2b648e6`, `ffc6613`: per-user queues drained in rotating order, and ordered `next`/`pairs`,
-  so replays reproduce.
-- 2026-11-29 `7355e13`: intents charged their measured queueing cost; `tickLimit` and bucket scaled to 50
-  and 1,000 (they had been unscaled, allowing bursts of 250× the base limit).
-- 2026-11-30 `584b161`…`daf5c51`: NPC controller seam, invaders, keepers, Lua NPC scripts.
-- 2026-11-30 to 12-01 `1261a87`…`5ac4626`: invader cores, strongholds L0–L5, core expansion, raid gating.
-- 2026-12-03: decaying tombstones drop their store in `sortedStoreKeys` order like containers and
-  ruins, closing the last known map-order difference between replays; passive spawn regen leaves `off`
-  structures out of the room total.

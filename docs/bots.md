@@ -3,7 +3,7 @@
 The design of the two Lua bots embedded in the binary — `starter` and `raider` — their shared library
 `bots/shared/hive.lua`, the LuaLS type definitions in `bots/types`, and the Lua scenario tests in
 `bots/scenarios`. For anyone changing bot behaviour or writing a bot against the same API. The CPU budget the
-bots run under is described in [engine](engine.md#cpu-model); the HTN planner they no longer use is in
+bots run under is described in [engine](engine.md#cpu-model); the HTN planner, which they don't use, is in
 [htn](htn.md).
 
 **Status (2026-12-03):** both bots run their `loop` every tick under the metered CPU model, keep persistent
@@ -318,21 +318,3 @@ scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`).
-
-## History
-
-- 2026-11-27 — `0d882a5` budgeted HTN planner; `20c0747` raider squad choice piloted on it (see
-  [htn](htn.md#history)).
-- 2026-11-28 — `3144372` adopted Mirroar/hivemind's process scheduling and persistent orders, with a working
-  target of 2 ms wall time per turn and 300 simulation TPS. `4f9995b` builder orders and the roster process;
-  `18ff1cb` shared orders in `hive.lua`, resumable road layouts and a six-tick `continueOrders` lease in the
-  VM. `de3d62f`, `4b6aa2a` recorded the acceptance runs: headless throughput passed, the viewer missed 300 TPS
-  and colony output fell with leases. `9f85e61` stopped the bots requesting leases and made haulers check
-  their phase before resuming.
-- 2026-11-28 — `615d9a6` energy staffing on the HTN, then `d13bef5` replaced it and the raider squad choice
-  with the plain rules above (same results on every input checked).
-- 2026-11-28 — `4c73f71` metered CPU against `Game.cpu.limit` and a bucket replaced the wall-time target, and
-  removed the `continueOrders` lease. `ee7dac5` fitted the starter in 2 CPU with the caches above; `d6a9f90`
-  added the growth gate; `5143884` decision notices.
-- 2026-11-29 — `c4ad0a5` stopped creeps looping across room exits; `fb03db5` scenario tests; `2818e75` shared
-  raider tower scans; `7355e13` charged intents their cost ([engine](engine.md#cpu-model)).
