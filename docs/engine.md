@@ -144,8 +144,10 @@ both are also fields of `require('screeps')`. `Game` is rebuilt every turn (`ref
 bot can see (rooms holding any of its objects), its creeps, spawns, structures, sites and flags,
 `Game.cpu`, `Game.gcl`, `Game.map`. Object wrappers are created on first access and charged then.
 `Memory` is a live Lua table that persists in the VM between ticks; it is not serialized each tick. It
-becomes JSON only when a save is written. RawMemory segments are held by the engine (`segments.go`) and
-saved with the world.
+becomes JSON only when a save is written. `RawMemory.get` encodes the table as it stands, and
+`RawMemory.set` takes a JSON object and replaces the table's contents in place (`raw_memory.go`).
+RawMemory segments, public segments and the foreign segment a bot reads are held by the engine
+(`segments.go`) and saved with the world.
 
 **Errors.** A Lua error ends the turn: intents already queued stand and Memory changes are kept, as on
 Screeps. The error and its Lua stack go to the bot's log (500 entries kept); consecutive failures of the

@@ -44,11 +44,18 @@ func TestSafeModeAndRampartBlockDismantleAndTowerAttack(t *testing.T) {
 
 	dismantler := addTestCreep(w, room, bob, "Breaker", 21, 20, []string{PartWork, PartCarry, PartMove})
 
-	// Under Safe Mode: dismantle must deal 0 damage and grant 0 energy. (Towers have no
+	// Under Safe Mode the API refuses dismantle with ERR_NO_BODYPART (creeps.js); one queued
+	// before safe mode began must deal 0 damage and grant 0 energy. (Towers have no
 	// safe-mode check in towers/attack.js; a foreign tower here would be inactive instead.)
+	if code := w.QueueCreepAction(bob, DismantleRequest{ActorID: dismantler.ID, TargetID: targetSpawn.ID}); code != ErrNoBodyPart {
+		t.Fatalf("dismantle under safe mode: %d, want ERR_NO_BODYPART", code)
+	}
+	safeUntil := ctrl.SafeMode
+	ctrl.SafeMode = 0
 	if code := w.QueueCreepAction(bob, DismantleRequest{ActorID: dismantler.ID, TargetID: targetSpawn.ID}); code != OK {
 		t.Fatalf("QueueIntent dismantle: %d", code)
 	}
+	ctrl.SafeMode = safeUntil
 	w.Step()
 	if targetSpawn.Hits != 5000 || rampart.Hits != 1000 {
 		t.Fatalf("Safe Mode bypassed: spawn=%d rampart=%d", targetSpawn.Hits, rampart.Hits)

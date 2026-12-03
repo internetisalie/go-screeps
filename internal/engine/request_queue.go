@@ -16,6 +16,11 @@ type pendingRequests struct {
 	safeModes []authorized[ActivateSafeModeRequest]
 	sites     []authorized[CreateConstructionSiteRequest]
 	flags     []authorized[FlagRequest]
+	roomOps   []authorized[RoomRequest]
+	publics   []authorized[SetPublicRequest]
+	// claims counts this tick's accepted claimController calls (creeps.js
+	// controllersClaimedInTick); Step does not read it.
+	claims int
 }
 
 // Keep the submitting user for actions that check ownership again at execution.
@@ -110,6 +115,8 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.safeModes = append(out.safeModes, p.safeModes...)
 		out.sites = append(out.sites, p.sites...)
 		out.flags = append(out.flags, p.flags...)
+		out.roomOps = append(out.roomOps, p.roomOps...)
+		out.publics = append(out.publics, p.publics...)
 	}
 	w.pending = nil
 	return out

@@ -231,13 +231,16 @@ local Room = {}
 ---@return any[]
 function Room:find(findType, opts) end
 
----Queue a construction site at (x, y) or pos for the given structureType.
----@overload fun(self: Room, pos: RoomPosition|PosLike|RoomObject, structureType: StructureType): ScreepsReturnCode
+---Queue a construction site at (x, y) or pos for the given structureType. A spawn site takes
+---name, or Spawn1, Spawn2 and so on; a name over 100 characters or already used by one of your
+---spawns or spawn sites gives ERR_INVALID_ARGS.
+---@overload fun(self: Room, pos: RoomPosition|PosLike|RoomObject, structureType: StructureType, name?: string): ScreepsReturnCode
 ---@param x integer
 ---@param y integer
 ---@param structureType StructureType
+---@param name? string
 ---@return ScreepsReturnCode
-function Room:createConstructionSite(x, y, structureType) end
+function Room:createConstructionSite(x, y, structureType, name) end
 
 ---Returns the RoomTerrain accessor for this room.
 ---@return RoomTerrain

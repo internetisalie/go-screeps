@@ -78,15 +78,19 @@ func TestRangedMassAttackAndRamparts(t *testing.T) {
 	}
 }
 
-// heal.js: under another player's safe mode, healing does nothing.
+// creeps.js heal and heal.js: under another player's safe mode the API returns
+// ERR_NO_BODYPART, and a heal queued before safe mode began does nothing.
 func TestSafeModeBlocksForeignHealing(t *testing.T) {
 	w, room, _, bob, x, y := combatFixture(t)
-	room.FindController().SafeMode = w.GameTime + 100
 	healer := addTestCreep(w, room, bob, "H1", x, y, []string{PartHeal, PartMove})
 	hurt := addTestCreep(w, room, bob, "P1", x+1, y, []string{PartMove, PartMove})
 	hurt.Hits = 100
 	hurt.recalcBody()
 	mustQueue(t, w.QueueCreepAction(bob, HealRequest{ActorID: healer.ID, TargetID: hurt.ID}), "heal")
+	room.FindController().SafeMode = w.GameTime + 100
+	if code := w.QueueCreepAction(bob, RangedHealRequest{ActorID: healer.ID, TargetID: hurt.ID}); code != ErrNoBodyPart {
+		t.Fatalf("rangedHeal under safe mode: %d, want ERR_NO_BODYPART", code)
+	}
 	w.Step()
 	if hurt.Hits != 100 {
 		t.Fatalf("healed to %d under foreign safe mode", hurt.Hits)

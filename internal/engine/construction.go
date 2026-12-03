@@ -124,6 +124,9 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 		e.HitsMax *= ratio
 	}
 	initializeBuiltStructure(w, room, e)
+	if st == StructureSpawn && site.Name != "" { // creeps/build.js: the spawn takes the site's name
+		e.Name = site.Name
+	}
 
 	room.Entities[id] = e
 }

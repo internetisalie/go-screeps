@@ -539,7 +539,7 @@ func (vm *BotVM) initMetatables() {
 
 	vm.roomMT = makeMT(map[string]methodSpec{
 		"find":                   {vm.roomFind, 3},
-		"createConstructionSite": {vm.roomCreateConstructionSite, 4},
+		"createConstructionSite": {vm.roomCreateConstructionSite, 5},
 		"getTerrain":             {vm.roomGetTerrain, 1},
 		"lookForAt":              {vm.roomLookForAt, 4},
 		"findExitTo":             {vm.roomFindExitTo, 2},
@@ -582,6 +582,7 @@ func (vm *BotVM) initMetatables() {
 	vm.spawnMT = makeMT(map[string]methodSpec{
 		"spawnCreep":   {vm.spawnCreep, 4},
 		"isActive":     {vm.structureIsActive, 1},
+		"destroy":      {vm.structureDestroy, 1},
 		"renewCreep":   {targetAction(vm, queueSpawnTarget[engine.RenewCreepRequest]), 2},
 		"recycleCreep": {targetAction(vm, queueSpawnTarget[engine.RecycleCreepRequest]), 2},
 	})
@@ -591,17 +592,30 @@ func (vm *BotVM) initMetatables() {
 		"heal":     {targetAction(vm, queueTowerTarget[engine.TowerHealRequest]), 2},
 		"repair":   {targetAction(vm, queueTowerTarget[engine.TowerRepairRequest]), 2},
 		"isActive": {vm.structureIsActive, 1},
+		"destroy":  {vm.structureDestroy, 1},
 	})
 
 	vm.linkMT = makeMT(map[string]methodSpec{
 		"transferEnergy": {vm.linkTransferEnergy, 3},
 		"isActive":       {vm.structureIsActive, 1},
+		"destroy":        {vm.structureDestroy, 1},
 	})
 
 	vm.initFlagMT()
 
 	vm.structMT = makeMT(map[string]methodSpec{
 		"isActive": {vm.structureIsActive, 1},
+		"destroy":  {vm.structureDestroy, 1},
+	})
+
+	vm.rampartMT = makeMT(map[string]methodSpec{
+		"isActive":  {vm.structureIsActive, 1},
+		"destroy":   {vm.structureDestroy, 1},
+		"setPublic": {vm.rampartSetPublic, 2},
+	})
+
+	vm.siteMT = makeMT(map[string]methodSpec{
+		"remove": {vm.siteRemove, 1},
 	})
 
 	// CostMatrix userdata metatable
@@ -1471,7 +1485,9 @@ func (vm *BotVM) roomCreateConstructionSite(t *rt.Thread, c *rt.GoCont) (rt.Cont
 	}
 	var x, y int
 	var structType string
+	nameArg := 4
 	if argAt(c, 1).Type() == rt.TableType {
+		nameArg = 3
 		var okPos bool
 		x, y, _, okPos = extractPos(argAt(c, 1))
 		if !okPos {
@@ -1492,8 +1508,13 @@ func (vm *BotVM) roomCreateConstructionSite(t *rt.Thread, c *rt.GoCont) (rt.Cont
 			return nil, err
 		}
 	}
+	// rooms.js: a name is read only for a spawn, and only when it is a string.
+	name := ""
+	if s, isStr := argAt(c, nameArg).TryString(); isStr && structType == engine.StructureSpawn {
+		name = s
+	}
 	vm.charge(chargeIntent)
-	code := vm.world.QueueCreateConstructionSite(vm.UserID, engine.CreateConstructionSiteRequest{Room: roomName, X: x, Y: y, StructureType: structType})
+	code := vm.world.QueueCreateConstructionSite(vm.UserID, engine.CreateConstructionSiteRequest{Room: roomName, X: x, Y: y, StructureType: structType, Name: name})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
@@ -2266,6 +2287,37 @@ func (vm *BotVM) structureIsActive(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) 
 	}
 	vm.charge(chargeFindCall)
 	return c.PushingNext1(t.Runtime, rt.BoolValue(vm.world.StructureActive(id))), nil
+}
+
+// structureDestroy is Structure.destroy.
+func (vm *BotVM) structureDestroy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	vm.charge(chargeIntent)
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(vm.world.QueueDestroyStructure(vm.UserID, id)))), nil
+}
+
+// rampartSetPublic is StructureRampart.setPublic; any truthy value makes the rampart public.
+func (vm *BotVM) rampartSetPublic(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	vm.charge(chargeIntent)
+	code := vm.world.QueueSetPublic(vm.UserID, engine.SetPublicRequest{ID: id, IsPublic: rt.Truth(argAt(c, 1))})
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// siteRemove is ConstructionSite.remove.
+func (vm *BotVM) siteRemove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	vm.charge(chargeIntent)
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(vm.world.QueueRemoveConstructionSite(vm.UserID, id)))), nil
 }
 
 func (vm *BotVM) linkTransferEnergy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

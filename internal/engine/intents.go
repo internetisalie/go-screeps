@@ -115,8 +115,11 @@ func (w *World) QueueCreateConstructionSite(userID string, r CreateConstructionS
 	defer w.pendingMu.Unlock()
 
 	r.Room = strings.ToUpper(strings.TrimSpace(r.Room))
-	if _, _, code := w.validateConstructionSiteLocked(userID, r.Room, r.X, r.Y, r.StructureType, true); code != OK {
+	if _, _, code := w.validateConstructionSiteLocked(userID, r, true); code != OK {
 		return code
+	}
+	if r.StructureType == StructureSpawn && r.Name == "" {
+		r.Name = w.nextSpawnNameLocked(userID)
 	}
 	p := w.pendingForLocked(userID)
 	p.sites = append(p.sites, authorized[CreateConstructionSiteRequest]{userID, r})
@@ -129,27 +132,36 @@ func (w *World) CreateConstructionSite(userID, roomName string, x, y int, struct
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	return w.createConstructionSiteLocked(userID, roomName, x, y, structureType)
+	r := CreateConstructionSiteRequest{Room: strings.ToUpper(strings.TrimSpace(roomName)), X: x, Y: y, StructureType: structureType}
+	if structureType == StructureSpawn {
+		r.Name = w.nextSpawnNameLocked(userID)
+	}
+	return w.createConstructionSiteLocked(userID, r)
 }
 
-func (w *World) createConstructionSiteLocked(userID, roomName string, x, y int, structureType string) (string, int) {
-	roomName = strings.ToUpper(strings.TrimSpace(roomName))
-	room, cost, code := w.validateConstructionSiteLocked(userID, roomName, x, y, structureType, false)
+// createConstructionSiteLocked follows room/create-construction-site.js, which places the
+// site with the name the API gave a spawn and does not check the name again.
+func (w *World) createConstructionSiteLocked(userID string, r CreateConstructionSiteRequest) (string, int) {
+	room, cost, code := w.validateConstructionSiteLocked(userID, r, false)
 	if code != OK {
 		return "", code
 	}
 	id := w.nextEntityID("site")
-	room.Entities[id] = &Entity{
+	site := &Entity{
 		ID:            id,
 		Type:          TypeConstructionSite,
-		Room:          roomName,
-		X:             x,
-		Y:             y,
+		Room:          r.Room,
+		X:             r.X,
+		Y:             r.Y,
 		User:          userID,
-		StructureType: structureType,
+		StructureType: r.StructureType,
 		Progress:      0,
 		ProgressTotal: cost,
 	}
+	if r.StructureType == StructureSpawn {
+		site.Name = r.Name
+	}
+	room.Entities[id] = site
 	return id, OK
 }
 
@@ -157,8 +169,12 @@ func (w *World) createConstructionSiteLocked(userID, roomName string, x, y int, 
 // checkPending false, the processor's room/create-construction-site.js: ERR_INVALID_ARGS for a
 // position off the map or an unknown type, ERR_NOT_OWNER in a room another player owns or
 // reserves, ERR_RCL_NOT_ENOUGH, ERR_INVALID_TARGET for a tile checkConstructionSite refuses,
-// then ERR_FULL at MAX_CONSTRUCTION_SITES of the user's sites across all rooms.
-func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int, structureType string, checkPending bool) (*Room, int, int) {
+// then ERR_FULL at MAX_CONSTRUCTION_SITES of the user's sites across all rooms. With
+// checkPending, a spawn's name is checked after the type, as the API does: ERR_INVALID_ARGS
+// for one over 100 characters or already used by the user's spawns, spawn sites or spawn
+// sites queued this tick.
+func (w *World) validateConstructionSiteLocked(userID string, r CreateConstructionSiteRequest, checkPending bool) (*Room, int, int) {
+	roomName, x, y, structureType := r.Room, r.X, r.Y, r.StructureType
 	room, ok := w.Rooms[roomName]
 	if !ok {
 		return nil, 0, ErrInvalidArgs
@@ -170,6 +186,9 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 	if !validType {
 		return nil, 0, ErrInvalidArgs
 	}
+	if checkPending && !w.spawnSiteNameValidLocked(userID, r) {
+		return nil, 0, ErrInvalidArgs
+	}
 	if siteRoomClaimedByOther(w, room, userID) {
 		return nil, 0, ErrNotOwner
 	}
@@ -179,23 +198,33 @@ func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int
 	if !siteTileValid(room, structureType, x, y) {
 		return nil, 0, ErrInvalidTarget
 	}
-	sites := w.userSiteCountLocked(userID)
-	if checkPending {
-		pending := w.pendingSitesLocked(userID)
-		for _, p := range pending {
-			if p.request.Room == roomName && p.request.X == x && p.request.Y == y {
-				return nil, 0, ErrInvalidTarget
-			}
-		}
-		sites += len(pending)
-	}
-	if sites >= ConstructionSiteMaxNum {
-		return nil, 0, ErrFull
+	if code := w.siteCountCodeLocked(userID, r, checkPending); code != OK {
+		return nil, 0, code
 	}
 	if structureType == StructureRoad { // create-construction-site.js: ×5 on swamp, ×150 on wall
 		cost *= roadTerrainRatio(room, x, y)
 	}
 	return room, cost, OK
+}
+
+// siteCountCodeLocked is the tail of the site checks: with checkPending, a site queued this
+// tick on the tile is ERR_INVALID_TARGET; then ERR_FULL at MAX_CONSTRUCTION_SITES, counting
+// the queued ones too.
+func (w *World) siteCountCodeLocked(userID string, r CreateConstructionSiteRequest, checkPending bool) int {
+	sites := w.userSiteCountLocked(userID)
+	if checkPending {
+		pending := w.pendingSitesLocked(userID)
+		for _, p := range pending {
+			if p.request.Room == r.Room && p.request.X == r.X && p.request.Y == r.Y {
+				return ErrInvalidTarget
+			}
+		}
+		sites += len(pending)
+	}
+	if sites >= ConstructionSiteMaxNum {
+		return ErrFull
+	}
+	return OK
 }
 
 // AddVisual appends a RoomVisual command to be exposed on the room's next Snapshot().

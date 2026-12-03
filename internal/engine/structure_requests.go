@@ -111,4 +111,6 @@ type CreateConstructionSiteRequest struct {
 	Room          string
 	X, Y          int
 	StructureType string
+	// Name names a spawn site; empty for other types, and for a spawn the API names itself.
+	Name string
 }

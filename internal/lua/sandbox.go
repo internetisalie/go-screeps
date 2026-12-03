@@ -115,7 +115,9 @@ type BotVM struct {
 	spawnMT   *rt.Table
 	towerMT   *rt.Table
 	linkMT    *rt.Table
-	structMT  *rt.Table // every other structure: isActive
+	structMT  *rt.Table // every other structure: isActive, destroy
+	rampartMT *rt.Table // ramparts: isActive, destroy, setPublic
+	siteMT    *rt.Table // construction sites: remove
 	flagMT    *rt.Table
 	flags     flagState
 	flagsTbl  *rt.Table // this turn's Game.flags

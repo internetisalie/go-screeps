@@ -27,10 +27,16 @@ func cloneRuinInfo(r *RuinInfo) *RuinInfo {
 // destroyStructure follows structures/_destroy.js for a structure damage destroyed: it leaves
 // a ruin holding its store, then goes. Decay and collapse remove structures without one.
 func destroyStructure(w *World, room *Room, e *Entity) {
-	now := w.GameTime - 1
 	if e.Type == StructureInvaderCore {
 		destroyInvaderCore(w, room, e)
 	}
+	leaveRuin(w, room, e)
+	removeDestroyedStructure(w, room, e, e.ID)
+}
+
+// leaveRuin puts a ruin holding e's store on its tile, as structures/_destroy.js does.
+func leaveRuin(w *World, room *Room, e *Entity) {
+	now := w.GameTime - 1
 	decay := RuinDecayStructures[e.Type]
 	if decay == 0 {
 		decay = RuinDecay
@@ -49,7 +55,6 @@ func destroyStructure(w *World, room *Room, e *Entity) {
 	ruin.ID = w.nextEntityID("ruin")
 	room.Entities[ruin.ID] = ruin
 	e.Store = nil
-	removeDestroyedStructure(w, room, e, e.ID)
 }
 
 // tickRuin follows ruins/tick.js: at its decay time a ruin drops what it holds.

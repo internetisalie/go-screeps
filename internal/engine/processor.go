@@ -51,8 +51,10 @@ func (w *World) Step() {
 	// 0. Safe Mode activations (take effect before combat on this tick) and queued construction sites.
 	activateQueuedSafeModes(pending.safeModes, w)
 	for _, in := range pending.sites {
-		w.createConstructionSiteLocked(in.userID, in.request.Room, in.request.X, in.request.Y, in.request.StructureType)
+		w.createConstructionSiteLocked(in.userID, in.request)
 	}
+	applyRoomRequests(w, pending.roomOps)
+	applySetPublic(w, pending.publics)
 	applyFlagRequests(w, pending.flags)
 
 	// The reference order (processor.js): every object's intents run first, against the

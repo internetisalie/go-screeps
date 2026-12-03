@@ -231,7 +231,11 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 	case engine.StructureController:
 		w.tbl.SetMetatable(vm.structMT)
 		vm.bindActivateSafeMode(w.tbl, id)
-	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall, engine.StructureRampart,
+	case engine.StructureRampart:
+		w.tbl.SetMetatable(vm.rampartMT)
+	case engine.TypeConstructionSite:
+		w.tbl.SetMetatable(vm.siteMT)
+	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall,
 		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
 		engine.StructureInvaderCore:
 		w.tbl.SetMetatable(vm.structMT)

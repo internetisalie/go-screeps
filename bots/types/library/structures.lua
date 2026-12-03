@@ -13,6 +13,11 @@ local Structure = {}
 ---@return boolean
 function Structure:isActive() end
 
+---Destroy the structure at once, leaving a ruin. ERR_NOT_OWNER unless you own the room's
+---controller; ERR_BUSY while a hostile creep is in the room.
+---@return ScreepsReturnCode
+function Structure:destroy() end
+
 ---@class SpawningInfo
 ---@field name string
 ---@field needTime integer
@@ -92,6 +97,14 @@ function StructureLink:transferEnergy(target, amount) end
 ---@field store Store
 
 ---@class StructureRampart : Structure
+---@field isPublic boolean
+local StructureRampart = {}
+
+---Let other players' creeps pass (true) or not (false), from this tick.
+---@param isPublic boolean
+---@return ScreepsReturnCode
+function StructureRampart:setPublic(isPublic) end
+
 ---@class StructureWall : Structure
 ---@class StructureRoad : Structure
 
@@ -124,3 +137,10 @@ function StructureLink:transferEnergy(target, amount) end
 ---@field structureType StructureType
 ---@field progress integer
 ---@field progressTotal integer
+---@field name? string Set on a spawn site: the name the built spawn takes.
+local ConstructionSite = {}
+
+---Remove the site; one with progress over 1 leaves half of it as energy. ERR_NOT_OWNER
+---unless the site is yours or stands in a room you own.
+---@return ScreepsReturnCode
+function ConstructionSite:remove() end

@@ -558,28 +558,41 @@ func (r ClaimControllerRequest) key() creepActionKey {
 	return creepActionKey{r.ActorID, kindClaimController}
 }
 
+// validate follows game/creeps.js claimController: GCL_NOT_ENOUGH first, counting the rooms
+// owned and the claims made this tick, then the target, NO_BODYPART, NOT_IN_RANGE, the
+// controller's owner and reservation, and NO_BODYPART in another player's safe mode. Every
+// call that passes counts as a claim, as controllersClaimedInTick does.
 func (r ClaimControllerRequest) validate(v actorContext) int {
+	gclLevel, _, _ := v.w.UserGCLInfoLocked(v.userID)
+	if v.w.OwnedRoomCountLocked(v.userID)+v.w.pendingForLocked(v.userID).claims >= gclLevel {
+		return ErrGCLNotEnough
+	}
+	target := v.w.getEntityLocked(r.TargetID)
+	if target == nil || !target.IsStructure() {
+		return ErrInvalidTarget
+	}
 	if v.actor.CountActiveParts(PartClaim) == 0 {
 		return ErrNoBodyPart
 	}
-	target := v.room.Entities[r.TargetID]
-	if target == nil || target.Type != StructureController {
-		return ErrInvalidTarget
+	if !nearSameRoom(v.actor, target) {
+		return ErrNotInRange
 	}
-	if target.User != "" {
+	if target.Type != StructureController || target.User != "" {
 		return ErrInvalidTarget
 	}
 	if target.ReservationUser != "" && target.ReservationUser != v.userID && target.ReservationEndTime > v.w.GameTime {
 		return ErrInvalidTarget
 	}
-	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
-		return ErrNotInRange
+	if safeModeBlocks(v.w, v.room, v.userID) {
+		return ErrNoBodyPart
 	}
-	gclLevel, _, _ := v.w.UserGCLInfoLocked(v.userID)
-	if v.w.OwnedRoomCountLocked(v.userID) >= gclLevel {
-		return ErrGCLNotEnough
-	}
+	v.w.pendingForLocked(v.userID).claims++
 	return OK
+}
+
+// nearSameRoom is RoomPosition.isNearTo: the same room and at most one tile apart.
+func nearSameRoom(a, b *Entity) bool {
+	return a.Room == b.Room && ChebyshevDist(a.X, a.Y, b.X, b.Y) <= 1
 }
 
 func (r ClaimControllerRequest) apply(a creepContext) {
@@ -616,22 +629,24 @@ func (r ReserveControllerRequest) key() creepActionKey {
 	return creepActionKey{r.ActorID, kindReserveController}
 }
 
+// validate follows game/creeps.js reserveController: the target, NOT_IN_RANGE, the
+// controller's owner and reservation, and NO_BODYPART last.
 func (r ReserveControllerRequest) validate(v actorContext) int {
-	if v.actor.CountActiveParts(PartClaim) == 0 {
-		return ErrNoBodyPart
-	}
-	target := v.room.Entities[r.TargetID]
-	if target == nil || target.Type != StructureController {
+	target := v.w.getEntityLocked(r.TargetID)
+	if target == nil || !target.IsStructure() {
 		return ErrInvalidTarget
 	}
-	if target.User != "" {
+	if !nearSameRoom(v.actor, target) {
+		return ErrNotInRange
+	}
+	if target.Type != StructureController || target.User != "" {
 		return ErrInvalidTarget
 	}
 	if target.ReservationUser != "" && target.ReservationUser != v.userID && target.ReservationEndTime > v.w.GameTime {
 		return ErrInvalidTarget
 	}
-	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
-		return ErrNotInRange
+	if v.actor.CountActiveParts(PartClaim) == 0 {
+		return ErrNoBodyPart
 	}
 	return OK
 }
@@ -668,24 +683,30 @@ func (r AttackControllerRequest) key() creepActionKey {
 	return creepActionKey{r.ActorID, kindAttackController}
 }
 
+// validate follows game/creeps.js attackController: the target, NO_BODYPART, NOT_IN_RANGE,
+// a controller neither owned nor reserved, TIRED while upgrades are blocked, NO_BODYPART in
+// another player's safe mode, then invulnerability.
 func (r AttackControllerRequest) validate(v actorContext) int {
+	target := v.w.getEntityLocked(r.TargetID)
+	if target == nil || target.Type != StructureController {
+		return ErrInvalidTarget
+	}
 	if v.actor.CountActiveParts(PartClaim) == 0 {
 		return ErrNoBodyPart
 	}
-	target := v.room.Entities[r.TargetID]
-	if target == nil || target.Type != StructureController {
-		return ErrInvalidTarget
+	if !nearSameRoom(v.actor, target) {
+		return ErrNotInRange
 	}
 	hasOwner := target.User != ""
 	hasRes := target.ReservationUser != "" && target.ReservationEndTime > v.w.GameTime
 	if !hasOwner && !hasRes {
 		return ErrInvalidTarget
 	}
-	if target.UpgradeBlocked > v.w.GameTime || (target.SafeMode > v.w.GameTime && target.User != v.userID) {
+	if target.UpgradeBlocked > v.w.GameTime {
 		return ErrTired
 	}
-	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
-		return ErrNotInRange
+	if safeModeBlocks(v.w, v.room, v.userID) {
+		return ErrNoBodyPart
 	}
 	if target.invulnerableFor(v.w) {
 		return ErrInvalidTarget
@@ -733,6 +754,9 @@ func (r AttackRequest) validate(v actorContext) int {
 	if v.actor.CountActiveParts(PartAttack) == 0 {
 		return ErrNoBodyPart
 	}
+	if safeModeBlocks(v.w, v.room, v.userID) {
+		return ErrNoBodyPart
+	}
 	target := v.room.Entities[r.TargetID]
 	if target == nil || target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) || target.invulnerableFor(v.w) {
 		return ErrInvalidTarget
@@ -778,6 +802,9 @@ func (r RangedAttackRequest) validate(v actorContext) int {
 	if v.actor.CountActiveParts(PartRangedAttack) == 0 {
 		return ErrNoBodyPart
 	}
+	if safeModeBlocks(v.w, v.room, v.userID) {
+		return ErrNoBodyPart
+	}
 	target := v.room.Entities[r.TargetID]
 	if target == nil || target.ID == v.actor.ID || !target.HasHits() || (target.Type == TypeCreep && target.Spawning) {
 		return ErrInvalidTarget
@@ -815,6 +842,9 @@ func (r RangedMassAttackRequest) key() creepActionKey {
 
 func (r RangedMassAttackRequest) validate(v actorContext) int {
 	if v.actor.CountActiveParts(PartRangedAttack) == 0 {
+		return ErrNoBodyPart
+	}
+	if safeModeBlocks(v.w, v.room, v.userID) {
 		return ErrNoBodyPart
 	}
 	return OK
@@ -866,6 +896,9 @@ func (r HealRequest) validate(v actorContext) int {
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
 		return ErrNotInRange
 	}
+	if safeModeBlocks(v.w, v.room, v.userID) {
+		return ErrNoBodyPart
+	}
 	return OK
 }
 
@@ -897,6 +930,9 @@ func (r RangedHealRequest) validate(v actorContext) int {
 	target := v.room.Entities[r.TargetID]
 	if target == nil || target.Type != TypeCreep || target.Spawning {
 		return ErrInvalidTarget
+	}
+	if safeModeBlocks(v.w, v.room, v.userID) {
+		return ErrNoBodyPart
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 3 {
 		return ErrNotInRange
@@ -941,6 +977,9 @@ func (r DismantleRequest) validate(v actorContext) int {
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
 		return ErrNotInRange
+	}
+	if safeModeBlocks(v.w, v.room, v.userID) {
+		return ErrNoBodyPart
 	}
 	if target.invulnerableFor(v.w) {
 		return ErrInvalidTarget
