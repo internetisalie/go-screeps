@@ -229,13 +229,17 @@ func TestConstructionSiteExtractorAndRampartRules(t *testing.T) {
 		t.Fatalf("expected ERR_INVALID_TARGET placing extractor off mineral, got %d", code)
 	}
 
-	// Rampart over hostile structure must fail.
+	// utils.js checkConstructionSite: a rampart may cover any structure, a hostile one included,
+	// but no other site may share a tile with a structure other than a road or rampart.
 	room.Entities["hostile_ext"] = &Entity{
 		ID: "hostile_ext", Type: StructureExtension, Room: room.Name, X: 20, Y: 20,
 		User: bob, Hits: 1000, HitsMax: 1000,
 	}
-	if _, code := w.CreateConstructionSite(alice, room.Name, 20, 20, StructureRampart); code != ErrInvalidTarget {
-		t.Fatalf("expected ERR_INVALID_TARGET placing rampart over hostile structure, got %d", code)
+	if _, code := w.CreateConstructionSite(alice, room.Name, 20, 20, StructureTower); code != ErrInvalidTarget {
+		t.Fatalf("expected ERR_INVALID_TARGET placing a tower over a structure, got %d", code)
+	}
+	if _, code := w.CreateConstructionSite(alice, room.Name, 20, 20, StructureRampart); code != OK {
+		t.Fatalf("expected OK placing rampart over hostile structure, got %d", code)
 	}
 }
 

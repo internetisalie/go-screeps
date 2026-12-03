@@ -153,43 +153,47 @@ func (w *World) createConstructionSiteLocked(userID, roomName string, x, y int, 
 	return id, OK
 }
 
+// validateConstructionSiteLocked follows Room.createConstructionSite (game/rooms.js) and, with
+// checkPending false, the processor's room/create-construction-site.js: ERR_INVALID_ARGS for a
+// position off the map or an unknown type, ERR_NOT_OWNER in a room another player owns or
+// reserves, ERR_RCL_NOT_ENOUGH, ERR_INVALID_TARGET for a tile checkConstructionSite refuses,
+// then ERR_FULL at MAX_CONSTRUCTION_SITES of the user's sites across all rooms.
 func (w *World) validateConstructionSiteLocked(userID, roomName string, x, y int, structureType string, checkPending bool) (*Room, int, int) {
 	room, ok := w.Rooms[roomName]
 	if !ok {
 		return nil, 0, ErrInvalidArgs
 	}
-	if x <= 0 || x >= RoomSize-1 || y <= 0 || y >= RoomSize-1 {
-		return nil, 0, ErrInvalidTarget
+	if !InBounds(x, y) {
+		return nil, 0, ErrInvalidArgs
 	}
 	cost, validType := ConstructionCost[structureType]
 	if !validType {
 		return nil, 0, ErrInvalidArgs
 	}
-	if room.TerrainAt(x, y) == TerrainMaskWall {
-		return nil, 0, ErrInvalidTarget
+	if siteRoomClaimedByOther(w, room, userID) {
+		return nil, 0, ErrNotOwner
 	}
-	if structureType == StructureRoad { // create-construction-site.js: ×5 on swamp
-		cost *= roadTerrainRatio(room, x, y)
-	}
-
-	// Check RCL structure limit.
-	maxAllowed := structureAllowance(room, userID, structureType)
-	counts := existingSites(room, userID, structureType)
-	if checkPending {
-		if code := counts.includePending(w.pendingSitesLocked(userID), userID, roomName, structureType, x, y); code != OK {
-			return nil, 0, code
-		}
-	}
-	if counts.sites >= ConstructionSiteMaxNum {
-		return nil, 0, ErrFull
-	}
-	if counts.structures >= maxAllowed {
+	if !controllerAllowsAnother(room, structureType) {
 		return nil, 0, ErrRCLNotEnough
 	}
-
-	// Check conflicting objects on the same tile.
-	if !validSiteOccupants(room, userID, structureType, x, y) {
+	if !siteTileValid(room, structureType, x, y) {
 		return nil, 0, ErrInvalidTarget
+	}
+	sites := w.userSiteCountLocked(userID)
+	if checkPending {
+		pending := w.pendingSitesLocked(userID)
+		for _, p := range pending {
+			if p.request.Room == roomName && p.request.X == x && p.request.Y == y {
+				return nil, 0, ErrInvalidTarget
+			}
+		}
+		sites += len(pending)
+	}
+	if sites >= ConstructionSiteMaxNum {
+		return nil, 0, ErrFull
+	}
+	if structureType == StructureRoad { // create-construction-site.js: ×5 on swamp, ×150 on wall
+		cost *= roadTerrainRatio(room, x, y)
 	}
 	return room, cost, OK
 }

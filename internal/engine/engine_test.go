@@ -455,7 +455,7 @@ func TestIntentValidationErrors(t *testing.T) {
 	if _, code := w.CreateConstructionSite(user, room.Name, 25, 25, "badStruct"); code != ErrInvalidArgs {
 		t.Fatalf("expected ERR_INVALID_ARGS for bad structure type, got %d", code)
 	}
-	if _, code := w.CreateConstructionSite(user, room.Name, spawn.X, spawn.Y, StructureRoad); code != ErrInvalidTarget {
+	if _, code := w.CreateConstructionSite(user, room.Name, spawn.X, spawn.Y, StructureContainer); code != ErrInvalidTarget {
 		t.Fatalf("expected ERR_INVALID_TARGET on spawn tile, got %d", code)
 	}
 	if capAvail := room.EnergyCapacityAvailable(user); capAvail != SpawnEnergyCapacity {

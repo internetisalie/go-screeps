@@ -67,7 +67,8 @@ func (r *Room) IsWalkableFor(x, y int, moverUser string, ignoreCreeps bool) bool
 	if !InBounds(x, y) {
 		return false
 	}
-	if r.TerrainAt(x, y) == TerrainMaskWall {
+	// movement.js checkObstacleAtXY: a road makes a wall tile walkable (a tunnel).
+	if r.TerrainAt(x, y) == TerrainMaskWall && !r.HasRoad(x, y) {
 		return false
 	}
 	for _, e := range r.Entities {

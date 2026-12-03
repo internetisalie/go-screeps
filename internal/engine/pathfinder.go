@@ -54,6 +54,31 @@ type PathOpts struct {
 	CostMatrix   *CostMatrix
 	Flee         bool
 	MoverUser    string
+	// GameTime is the current tick, set by callers that apply the mover's safe mode (rooms.js
+	// makePathfindingGrid2: in a room under the mover's own safe mode only the mover's own
+	// creeps block). Zero leaves every creep blocking.
+	GameTime int64
+}
+
+// blocks reports whether object e is an obstacle for this search.
+func (o PathOpts) blocks(room *Room, e *Entity) bool {
+	if e.Type == TypeCreep {
+		return o.creepBlocks(room, e)
+	}
+	return e.IsObstacle(o.MoverUser)
+}
+
+// creepBlocks reports whether creep e is an obstacle for this search.
+func (o PathOpts) creepBlocks(room *Room, e *Entity) bool {
+	if o.IgnoreCreeps || e.Spawning {
+		return false
+	}
+	if o.GameTime > 0 && o.MoverUser != "" && e.User != o.MoverUser {
+		if ctrl := room.FindController(); ctrl != nil && ctrl.User == o.MoverUser && ctrl.SafeMode > o.GameTime {
+			return false
+		}
+	}
+	return true
 }
 
 // PathStep represents one step along a computed path.
@@ -264,23 +289,18 @@ func buildMovementCosts(room *Room, swampCost uint8, plainCost uint8, opts PathO
 		}
 	}
 
-	// Overlay entities (roads and obstacles).
-	for _, e := range room.Entities {
-		if !InBounds(e.X, e.Y) {
-			continue
-		}
-		idx := e.Y*RoomSize + e.X
-		if e.Type == StructureRoad {
-			if !opts.IgnoreRoads && tileCost[idx] < 255 {
-				tileCost[idx] = 1
+	// Overlay roads, then obstacles. A road costs 1 even on a wall tile (a tunnel), unless
+	// roads are ignored.
+	if !opts.IgnoreRoads {
+		for _, e := range room.Entities {
+			if e.Type == StructureRoad && InBounds(e.X, e.Y) {
+				tileCost[e.Y*RoomSize+e.X] = 1
 			}
-			continue
 		}
-		if e.Type == TypeCreep && opts.IgnoreCreeps {
-			continue
-		}
-		if e.IsObstacle(opts.MoverUser) {
-			tileCost[idx] = 255
+	}
+	for _, e := range room.Entities {
+		if InBounds(e.X, e.Y) && e.Type != StructureRoad && opts.blocks(room, e) {
+			tileCost[e.Y*RoomSize+e.X] = 255
 		}
 	}
 
@@ -453,15 +473,15 @@ func GoalTilesBlocked(room *Room, g Goal, opts PathOpts) bool {
 		return false
 	}
 	var open goalTiles
-	n := nonWallGoalTiles(room, g, &open)
+	n := passableGoalTiles(room, g, opts, &open)
 	if n == 0 {
 		return true
 	}
 	for _, e := range room.Entities {
-		if (e.Type == TypeCreep && opts.IgnoreCreeps) || !InBounds(e.X, e.Y) {
+		if !InBounds(e.X, e.Y) || ChebyshevDist(e.X, e.Y, g.X, g.Y) > g.Range {
 			continue
 		}
-		if ChebyshevDist(e.X, e.Y, g.X, g.Y) > g.Range || !e.IsObstacle(opts.MoverUser) {
+		if !opts.blocks(room, e) {
 			continue
 		}
 		n = removeGoalTile(&open, n, e.Y*RoomSize+e.X)
@@ -475,13 +495,13 @@ func GoalTilesBlocked(room *Room, g Goal, opts PathOpts) bool {
 // goalTiles holds the tile indexes of a goal square of range at most goalBlockedMaxRange.
 type goalTiles [(2*goalBlockedMaxRange + 1) * (2*goalBlockedMaxRange + 1)]int
 
-// nonWallGoalTiles fills open with the in-bounds, non-wall tiles within g.Range of g and
-// returns how many there are.
-func nonWallGoalTiles(room *Room, g Goal, open *goalTiles) int {
+// passableGoalTiles fills open with the in-bounds tiles within g.Range of g that are not
+// wall, or are wall under a road the search uses, and returns how many there are.
+func passableGoalTiles(room *Room, g Goal, opts PathOpts, open *goalTiles) int {
 	n := 0
 	for y := g.Y - g.Range; y <= g.Y+g.Range; y++ {
 		for x := g.X - g.Range; x <= g.X+g.Range; x++ {
-			if InBounds(x, y) && room.Terrain[y*RoomSize+x] != TerrainMaskWall {
+			if InBounds(x, y) && (room.Terrain[y*RoomSize+x] != TerrainMaskWall || !opts.IgnoreRoads && room.HasRoad(x, y)) {
 				open[n] = y*RoomSize + x
 				n++
 			}

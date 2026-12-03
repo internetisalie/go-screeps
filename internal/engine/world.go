@@ -122,6 +122,9 @@ type Entity struct {
 	// Controller: energy upgraded into it this tick (the reference's _upgraded), read and
 	// cleared by tickController.
 	upgraded int
+	// Controller: the upgradeBlocked an attackController set this tick (the reference's
+	// _upgradeBlocked), stored by tickController so every attacker in the tick counts.
+	upgradeBlockedNext int64
 }
 
 // SetAction logs an action target for the current tick (used by viewer action beams).

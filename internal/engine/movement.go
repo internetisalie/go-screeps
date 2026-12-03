@@ -133,13 +133,13 @@ func resolveMovement(w *World, moveIntents []MoveRequest) {
 		desired, towed := desiredDestinations(creepIDs, byCreep, room, &w.pulls)
 
 		// Fixed-point collision resolution:
-		// 1) If multiple creeps target the same tile, towed creeps win, then pullers, then
-		//    the lowest creep ID.
+		// 1) If multiple creeps target the same tile, the first in claimOrder wins.
 		// 2) If a creep targets a tile occupied by a stationary creep, cancel it.
-		resolveDestinationConflicts(claimOrder(creepIDs, towed), desired, room)
+		safeOwner := safeModeOwner(w, room)
+		resolveDestinationConflicts(claimOrder(creepIDs, desired, towed, room), desired, room, safeOwner)
 
 		// Commit surviving moves and add terrain fatigue.
-		commitRoomMoves(creepIDs, desired, towed, room)
+		commitRoomMoves(w, creepIDs, desired, towed, room, safeOwner)
 
 		// Decay fatigue for all live creeps in the room by 2 * active PartMove parts.
 		decayMovementFatigue(creepIDs, room)
@@ -194,31 +194,91 @@ func moveTarget(c *Entity, in MoveRequest, room *Room) (nx, ny int, ok bool) {
 	return c.X + DirDX[in.Direction], c.Y + DirDY[in.Direction], true
 }
 
-// claimOrder is the order creeps claim contested tiles in (movement.js check: rate2 pulled,
-// rate3 pulling): towed creeps, then their pullers, then the rest, each by ID.
-func claimOrder(creepIDs []string, towed map[string]string) []string {
-	if len(towed) == 0 {
-		return creepIDs
+// claimOrder is the order creeps claim contested tiles in, following movement.js check:
+//   - rate1: 100 when the creep on the contested tile is moving onto this creep's tile (a
+//     swap), otherwise the number of creeps moving onto this creep's tile (its queue);
+//   - rate2: being towed; rate3: pulling;
+//   - rate4: MOVE power over weight (non-MOVE, non-CARRY parts plus loaded CARRY, at least 1).
+//
+// Each rate is a property of the creep, not of the tile it contests, so one global order
+// gives every tile the creep the reference would pick. Ties fall back to creep ID where the
+// reference keeps intent order.
+func claimOrder(creepIDs []string, desired map[string]int, towed map[string]string, room *Room) []string {
+	claims := make(map[int]int, len(desired))
+	for _, dest := range desired {
+		claims[dest]++
+	}
+	movingFrom := make(map[int][]int) // tile -> destinations of the creeps moving off it
+	for id, dest := range desired {
+		c := room.Entities[id]
+		movingFrom[c.Y*RoomSize+c.X] = append(movingFrom[c.Y*RoomSize+c.X], dest)
 	}
 	pulling := make(map[string]bool, len(towed))
 	for _, p := range towed {
 		pulling[p] = true
 	}
-	rank := func(id string) int {
-		switch {
-		case towed[id] != "":
-			return 0
-		case pulling[id]:
+	type rates struct {
+		queue          int
+		towed, pulling bool
+		moves, weight  int
+	}
+	r := make(map[string]rates, len(desired))
+	for _, id := range creepIDs {
+		dest, ok := desired[id]
+		if !ok {
+			continue
+		}
+		c := room.Entities[id]
+		here := c.Y*RoomSize + c.X
+		queue := claims[here]
+		if slices.Contains(movingFrom[dest], here) {
+			queue = 100
+		}
+		r[id] = rates{
+			queue:   queue,
+			towed:   towed[id] != "",
+			pulling: pulling[id],
+			moves:   bodyPower(c.Body, PartMove, "fatigue", 1),
+			weight:  max(creepHeavyParts(c), 1),
+		}
+	}
+	b2i := func(b bool) int {
+		if b {
 			return 1
 		}
-		return 2
+		return 0
 	}
 	out := slices.Clone(creepIDs)
-	slices.SortStableFunc(out, func(a, b string) int { return rank(a) - rank(b) })
+	slices.SortStableFunc(out, func(a, b string) int {
+		ra, rb := r[a], r[b]
+		if c := rb.queue - ra.queue; c != 0 {
+			return c
+		}
+		if c := b2i(rb.towed) - b2i(ra.towed); c != 0 {
+			return c
+		}
+		if c := b2i(rb.pulling) - b2i(ra.pulling); c != 0 {
+			return c
+		}
+		// rb.moves/rb.weight - ra.moves/ra.weight, without division.
+		return rb.moves*ra.weight - ra.moves*rb.weight
+	})
 	return out
 }
 
-func resolveDestinationConflicts(creepIDs []string, desired map[string]int, room *Room) {
+// safeModeOwner is the user whose safe mode covers the room this tick, or "".
+func safeModeOwner(w *World, room *Room) string {
+	if ctrl := room.FindController(); ctrl != nil && ctrl.User != "" && ctrl.SafeMode > w.GameTime {
+		return ctrl.User
+	}
+	return ""
+}
+
+// resolveDestinationConflicts cancels moves until none clash: a contested tile goes to the
+// first claimant in creepIDs, and no creep moves onto a creep that stays put. In a room under
+// safe mode (movement.js checkObstacleAtXY) the owner's creeps are blocked only by the
+// owner's own creeps, and share tiles with anyone else's.
+func resolveDestinationConflicts(creepIDs []string, desired map[string]int, room *Room, safeOwner string) {
 	for {
 		changed := false
 
@@ -237,12 +297,16 @@ func resolveDestinationConflicts(creepIDs []string, desired map[string]int, room
 			}
 		}
 
-		// Build set of tiles occupied by stationary creeps.
+		// Tiles occupied by stationary creeps, and those holding one of the safe-mode owner's.
 		stationary := make(map[int]bool)
+		stationaryOwner := make(map[int]bool)
 		for _, id := range creepIDs {
 			if _, moving := desired[id]; !moving {
 				c := room.Entities[id]
 				stationary[c.Y*RoomSize+c.X] = true
+				if safeOwner != "" && c.User == safeOwner {
+					stationaryOwner[c.Y*RoomSize+c.X] = true
+				}
 			}
 		}
 
@@ -252,7 +316,11 @@ func resolveDestinationConflicts(creepIDs []string, desired map[string]int, room
 			if !ok {
 				continue
 			}
-			if stationary[dest] {
+			blocked := stationary[dest]
+			if safeOwner != "" && room.Entities[id].User == safeOwner {
+				blocked = stationaryOwner[dest]
+			}
+			if blocked {
 				delete(desired, id)
 				changed = true
 			}
@@ -264,7 +332,7 @@ func resolveDestinationConflicts(creepIDs []string, desired map[string]int, room
 	}
 }
 
-func commitRoomMoves(creepIDs []string, desired map[string]int, towed map[string]string, room *Room) {
+func commitRoomMoves(w *World, creepIDs []string, desired map[string]int, towed map[string]string, room *Room, safeOwner string) {
 	for _, id := range creepIDs {
 		dest, ok := desired[id]
 		if !ok {
@@ -283,6 +351,13 @@ func commitRoomMoves(creepIDs []string, desired map[string]int, towed map[string
 			road.NextDecayTime = max(road.NextDecayTime-int64(RoadWearout*len(c.Body)), 1)
 		}
 
+		// movement.js execute: stepping onto another user's construction site destroys it
+		// and drops half its progress as energy, unless someone else's safe mode covers the
+		// room.
+		if safeOwner == "" || safeOwner == c.User {
+			trampleSite(w, room, c, nx, ny)
+		}
+
 		// movement.js: a step from inside the room onto an exit tile costs no fatigue.
 		if isAtEdge(nx, ny) && !fromEdge {
 			c.Fatigue = 0
@@ -293,6 +368,21 @@ func commitRoomMoves(creepIDs []string, desired map[string]int, towed map[string
 			mult := terrainFatigueMultiplier(room, nx, ny)
 			fatigueBearer(c, towed, room).Fatigue += heavy * mult
 		}
+	}
+}
+
+// trampleSite removes a construction site of another user under a creep that just stepped
+// onto (x, y), dropping floor(progress/2) energy when progress is over 1.
+func trampleSite(w *World, room *Room, c *Entity, x, y int) {
+	for id, e := range room.Entities {
+		if e.Type != TypeConstructionSite || e.X != x || e.Y != y || e.User == c.User {
+			continue
+		}
+		delete(room.Entities, id)
+		if e.Progress > 1 {
+			dropResource(w, room, x, y, ResourceEnergy, e.Progress/2)
+		}
+		return
 	}
 }
 
@@ -408,8 +498,11 @@ func DirectionTo(fx, fy, tx, ty int) int {
 // IsObstacle reports whether this entity blocks creep movement.
 func (e *Entity) IsObstacle(moverUser string) bool {
 	switch e.Type {
-	case StructureRoad, StructureContainer, TypeConstructionSite, TypeResource, TypeTombstone, TypeRuin:
+	case StructureRoad, StructureContainer, TypeResource, TypeTombstone, TypeRuin:
 		return false
+	case TypeConstructionSite:
+		// movement.js checkObstacleAtXY: a mover's own site of an obstacle type blocks it.
+		return moverUser != "" && e.User == moverUser && obstacleTypes[e.StructureType]
 	case StructureRampart:
 		return !e.IsPublic && moverUser != "" && e.User != "" && e.User != moverUser
 	case TypeCreep:

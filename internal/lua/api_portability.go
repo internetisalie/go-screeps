@@ -333,7 +333,9 @@ func (vm *BotVM) findPathCosts(t *rt.Thread, po findPathOpts) engine.RoomCostsFu
 		terrain := &engine.Room{Terrain: room.Terrain}
 		cm := engine.NewCostMatrix()
 		if vm.visibleRooms[name] {
-			cm = engine.ObjectCostMatrix(room, po.path)
+			objOpts := po.path
+			objOpts.GameTime = vm.world.GameTime
+			cm = engine.ObjectCostMatrix(room, objOpts)
 		}
 		vm.world.RUnlock()
 		if po.costCB.Type() == rt.FunctionType {

@@ -57,9 +57,14 @@ The reference's order is `processor.js`: intents first against where creeps stoo
 creep that acts and moves in one tick acts from where it stood.
 
 Movement within a room: the last move intent per creep counts. A creep moves only without fatigue and
-with an active MOVE part, unless it is being pulled onto its puller's tile. Contested tiles go to towed
-creeps, then pullers, then the lowest creep ID; moves into a tile whose creep stays put are cancelled,
-repeated until nothing changes (`resolveDestinationConflicts`). Path searches (`moveTo`,
+with an active MOVE part, unless it is being pulled onto its puller's tile. A contested tile goes, as in
+`movement.js`, to a swap partner, then the creep with the longest queue behind it, then towed creeps,
+pullers, and the most MOVE power per weight, with the lowest creep ID breaking ties (`claimOrder`). Moves
+into a tile whose creep stays put are cancelled, repeated until nothing changes
+(`resolveDestinationConflicts`); under safe mode the room owner's creeps are blocked only by their own.
+A creep's own obstacle-type construction sites block it, a road makes a wall tile walkable, and stepping
+onto another player's site destroys it unless that player's safe mode covers the room (`trampleSite`).
+Path searches (`moveTo`,
 `PathFinder.search`) are A* over world coordinates, so they cross rooms (`pathfinder.go`,
 `pathfinder_rooms.go`); see engine-parity.md for how this differs from the native jump-point search.
 

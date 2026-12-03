@@ -96,7 +96,8 @@ func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeReques
 		if ctrl == nil || ctrl.Type != StructureController || ctrl.User != in.userID || ctrl.Level <= 0 {
 			continue
 		}
-		if ctrl.SafeMode > w.GameTime || ctrl.SafeModeCooldown > w.GameTime || ctrl.SafeModeAvailable <= 0 {
+		// The bot saw the world at GameTime-1, so check the timing against that tick.
+		if ctrl.SafeMode > w.GameTime || ctrl.SafeModeAvailable <= 0 || !safeModeReady(ctrl, w.GameTime-1) {
 			continue
 		}
 		ctrl.SafeModeAvailable--
@@ -291,7 +292,12 @@ func tickController(e *Entity, w *World, room *Room) {
 	}
 	// controllers/tick.js: a stronghold's controller (user 2) neither downgrades nor ages.
 	if e.User == "" || e.Level <= 0 || e.User == InvaderUserID {
+		e.upgradeBlockedNext = 0
 		return
+	}
+	if e.upgradeBlockedNext != 0 {
+		e.UpgradeBlocked = e.upgradeBlockedNext
+		e.upgradeBlockedNext = 0
 	}
 	if e.DowngradeTime == 0 {
 		e.DowngradeTime = now + int64(ControllerDowngrade[e.Level]) + 1

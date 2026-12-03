@@ -711,7 +711,7 @@ func (r AttackControllerRequest) apply(a creepContext) {
 	}
 	if target.User != "" {
 		target.DowngradeTime -= int64(parts * ControllerClaimDowngrade)
-		target.UpgradeBlocked = w.GameTime + ControllerAttackBlockedUpgrade
+		target.upgradeBlockedNext = w.GameTime + ControllerAttackBlockedUpgrade
 	} else if target.ReservationUser != "" && target.ReservationEndTime > w.GameTime {
 		target.ReservationEndTime -= int64(parts * ControllerReserve)
 		if target.ReservationEndTime <= w.GameTime {

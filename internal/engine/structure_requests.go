@@ -68,26 +68,43 @@ func (r LinkTransferRequest) validate(v actorContext) int {
 
 type ActivateSafeModeRequest struct{ ActorID string }
 
+// QueueActivateSafeMode follows StructureController.activateSafeMode: a user activates at
+// most one controller a tick, the last call winning.
 func (w *World) QueueActivateSafeMode(user string, r ActivateSafeModeRequest) int {
 	return w.queueActor(user, r.ActorID, false, r.validate, func(p *pendingRequests) {
-		p.safeModes = append(p.safeModes, authorized[ActivateSafeModeRequest]{user, r})
+		p.safeModes = append(p.safeModes[:0], authorized[ActivateSafeModeRequest]{user, r})
 	})
 }
 
+// validate follows game/structures.js activateSafeMode: ERR_NOT_OWNER, then
+// ERR_NOT_ENOUGH_RESOURCES, then ERR_TIRED (cooldown, blocked upgrades or a downgrade timer
+// below half less CONTROLLER_DOWNGRADE_SAFEMODE_THRESHOLD), then ERR_BUSY when any of the
+// user's controllers is in safe mode.
 func (r ActivateSafeModeRequest) validate(v actorContext) int {
-	if v.actor.Type != StructureController || v.actor.User != v.userID || v.actor.Level <= 0 {
+	ctrl, now := v.actor, v.w.GameTime
+	if ctrl.Type != StructureController || ctrl.User != v.userID || ctrl.Level <= 0 {
 		return ErrNotOwner
 	}
-	if v.actor.SafeMode > v.w.GameTime {
-		return ErrBusy
-	}
-	if v.actor.SafeModeCooldown > v.w.GameTime {
-		return ErrTired
-	}
-	if v.actor.SafeModeAvailable <= 0 {
+	if ctrl.SafeModeAvailable <= 0 {
 		return ErrNotEnoughResources
 	}
+	if !safeModeReady(ctrl, now) {
+		return ErrTired
+	}
+	for _, room := range v.w.Rooms {
+		if c := room.FindController(); c != nil && c.User == v.userID && c.SafeMode > now {
+			return ErrBusy
+		}
+	}
 	return OK
+}
+
+// safeModeReady is the timing half of activateSafeMode, shared by the API and the processor
+// (controllers/activateSafeMode.js): no cooldown or upgrade block running, and the downgrade
+// timer at least CONTROLLER_DOWNGRADE[level]/2 - CONTROLLER_DOWNGRADE_SAFEMODE_THRESHOLD.
+func safeModeReady(ctrl *Entity, now int64) bool {
+	return ctrl.SafeModeCooldown <= now && ctrl.UpgradeBlocked <= now &&
+		ctrl.DowngradeTime-now >= int64(ControllerDowngrade[ctrl.Level]/2-ControllerDowngradeSafemodeThreshold)
 }
 
 type CreateConstructionSiteRequest struct {

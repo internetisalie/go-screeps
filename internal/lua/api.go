@@ -1710,6 +1710,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		vm.world.RUnlock()
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
+	pathOpts.GameTime = vm.world.GameTime
 
 	if target := strings.ToUpper(strings.TrimSpace(tr)); tr != "" && target != room.Name {
 		dir, ops, err := vm.crossRoomMoveDirection(t, actor, room, target, tx, ty, hasRange, customRange, moveMaxRooms(optsVal), pathOpts, reuse)

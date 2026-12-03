@@ -6,17 +6,20 @@ import (
 )
 
 const (
-	UpgradeControllerPower         = 1
-	SafeModeDuration               = 20000
-	SafeModeCooldown               = 50000
-	ControllerReserve              = 1
-	ControllerReserveMax           = 5000
-	ControllerClaimDowngrade       = 300
-	ControllerAttackBlockedUpgrade = 1000
-	ControllerDowngradeRestore     = 100
-	ControllerMaxUpgradePerTick    = 15
-	GCLPow                         = 2.4
-	GCLMultiply                    = 50000 // Local-sim GCL scale (GCL 2 at 50k upgrade energy)
+	UpgradeControllerPower = 1
+	SafeModeDuration       = 20000
+	SafeModeCooldown       = 50000
+	// ControllerDowngradeSafemodeThreshold: safe mode needs the downgrade timer at least half
+	// full less this many ticks.
+	ControllerDowngradeSafemodeThreshold = 5000
+	ControllerReserve                    = 1
+	ControllerReserveMax                 = 5000
+	ControllerClaimDowngrade             = 300
+	ControllerAttackBlockedUpgrade       = 1000
+	ControllerDowngradeRestore           = 100
+	ControllerMaxUpgradePerTick          = 15
+	GCLPow                               = 2.4
+	GCLMultiply                          = 50000 // Local-sim GCL scale (GCL 2 at 50k upgrade energy)
 
 )
 

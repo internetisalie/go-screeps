@@ -70,8 +70,7 @@ func ObjectCostMatrix(room *Room, opts PathOpts) *CostMatrix {
 			if !opts.IgnoreRoads && cm.Get(e.X, e.Y) == 0 {
 				cm.Set(e.X, e.Y, 1)
 			}
-		case e.Type == TypeCreep && opts.IgnoreCreeps:
-		case e.IsObstacle(opts.MoverUser):
+		case opts.blocks(room, e):
 			cm.Set(e.X, e.Y, 255)
 		}
 	}
