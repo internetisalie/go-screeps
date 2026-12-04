@@ -1066,8 +1066,11 @@ function CombatAgent:runScout()
         return
     end
 
+    -- Fleeing counts toward the visit, and the way home ignores hostiles: a scout that steps
+    -- away from one on its way to the exit only walks back past it the next tick.
+    mem.exploreTicks = (mem.exploreTicks or 0) + 1
     local hostiles = room:find(screeps.FIND.HOSTILE_CREEPS) or {} ---@type Creep[]
-    if #hostiles > 0 then
+    if #hostiles > 0 and mem.exploreTicks < 12 then
         local nearest = creep.pos:findClosestByRange(hostiles)
         if nearest and creep.pos:getRangeTo(nearest) <= 5 then
             self:stepAwayFrom(nearest.pos)
@@ -1075,7 +1078,6 @@ function CombatAgent:runScout()
         end
     end
 
-    mem.exploreTicks = (mem.exploreTicks or 0) + 1
     if mem.exploreTicks < 12 then
         if creep.pos:getRangeTo(25, 25) > 6 then
             creep:moveTo(25, 25)

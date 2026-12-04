@@ -222,6 +222,11 @@ the energy available now; others size the body to capacity and wait.
 one hostile (lowest hits, nearest to the anchor), then heal, then repair; safe mode, when available, as soon as
 the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive.
 
+**Room crossings** (`CreepAgent:moveAcrossExit`): a creep keeps the exit tile it picked while it crosses a
+room, and its path there avoids every other exit tile, which would carry it out of the room. A scout reaches a
+two-hop room through a neighbour that borders it and has no recent hostiles, and drops the target when there
+is none. A remote builder sent home by an idle or hostile remote room builds at home for 50 ticks first.
+
 **Counter-raids**: assault creeps rally near the exit toward the target and launch together when 3 (4 at
 capacity 800+) are staged with a healer, or after 220 ticks with at least two.
 
@@ -311,11 +316,33 @@ A bot runtime error or any Lua error fails the test; a test is capped at 20,000 
 - `cmd/scenario` prints Lunar's Lunity events as JSON lines, so it can stand in as the interpreter of a Lunar
   "Lua Test" run configuration: `bin/scenario [-run test_a,test_b] file.lua|dir ...`.
 
-`bots/scenarios/exits.lua` holds four tests: raider re-adoption of unknown roles left on an exit, raider
-economy creeps outside an owned room going home, and two starter scout targeting cases.
+`bots/scenarios/exits.lua` holds six tests: raider re-adoption of unknown roles left on an exit, raider
+economy creeps outside an owned room going home, three starter scout targeting and routing cases, and a
+starter scout keeping off exit tiles on its way to another exit.
 
 Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
 scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
+
+## Behaviour checks
+
+Scenario tests pin down cases someone has already thought of. To find the ones nobody has,
+`internal/behave` watches whole matches for creeps that look broken from outside: a `Watcher` reads every
+creep after each tick and flags one that, over the last 20 ticks, moved at least 10 times, stood on at most
+3 tiles, and had no action applied (being healed or handed energy does not count as acting). An episode
+runs from the first such window to the last; when it opens, sim-bench notes the creep's Memory (role, job,
+target room, exit tile).
+
+```
+go run ./cmd/sim-bench -seed 7 -ticks 10000 -report 0 -oscillation 20
+go run ./cmd/sim-bench -state copy-of-world_state.json -ticks 5000 -report 0 -oscillation 20
+```
+
+The report counts episodes and creep-ticks by player, then lists the longest with tiles and Memory. Pass a
+copy of a save to `-state`: the run does not write it, but a copy keeps the original out of reach.
+
+Episodes of a few dozen ticks happen in fights (a melee creep chasing a kiting one). Long ones, or many
+alike, are bugs. Seeds 7, 42, 99, 1234 and 2024 over 10,000 ticks show only the border standoff listed
+under Open.
 
 ## Open
 
@@ -325,3 +352,7 @@ scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`).
+- Raid border standoff: raider brawlers and skirmishers step on and off the exit into the starter's room
+  while melee defenders, which never step onto an exit, shuffle beside them; neither side attacks, for up to
+  300 ticks. `sim-bench -seed 99 -oscillation 10` shows it.
+- No test runs the behaviour checks; they are a manual sim-bench report.

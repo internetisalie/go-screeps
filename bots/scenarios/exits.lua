@@ -105,3 +105,65 @@ function test_starter_scout_skips_targets_behind_hostile_room()
         assert(r == "W9N7", "scout entered " .. r .. " at tick " .. i)
     end
 end
+
+-- A 2-hop target picked through a safe neighbour used to be approached by findExitTo's route,
+-- which can run through the hostile one: the scout stepped in, saw the hostiles, went home and
+-- picked the same target, for hundreds of ticks. It must go around. (The way home from the
+-- target may cross the hostile room: the scout then retreats home, which is where it is going.)
+function test_starter_scout_goes_around_hostile_neighbour()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.room("W9N8", { controller = false })
+    sim.room("W10N7", { controller = false })
+    sim.room("W10N8", { controller = false })
+    sim.bot("Starter", "starter", "W9N7")
+    sim.creep { user = "Invader", room = "W9N8", x = 25, y = 25, name = "invader_1", body = { "attack", "move" } }
+    sim.memory("Starter", {
+        roomIntel = {
+            W9N8 = { hostiles = 1, lastSeen = sim.time(), sources = 0, exits = { ["5"] = "W9N7", ["7"] = "W10N8" } },
+            W10N7 = { hostiles = 0, lastSeen = sim.time(), sources = 0, exits = { ["1"] = "W10N8", ["3"] = "W9N7" } },
+        },
+    })
+    local name = sim.creep {
+        user = "Starter", room = "W9N7", x = 25, y = 10, name = "scout_1", body = { "move" },
+        memory = { role = "scout", room = "W9N7", targetRoom = "W10N8" },
+    }
+    local rooms = track(name, 200)
+    for i, r in ipairs(rooms) do
+        if r == "W10N8" then
+            return
+        end
+        assert(r ~= "W9N8", "scout entered hostile W9N8 at tick " .. i)
+    end
+    error("scout never reached W10N8; last in " .. tostring(rooms[#rooms]))
+end
+
+-- Exit tiles are walkable, so the way to an exit could run along the room's edge (here a
+-- corridor beside it), step onto another exit and leave the room it meant to cross.
+function test_starter_scout_keeps_off_other_exits()
+    local rows = {}
+    for y = 0, 49 do
+        if y == 0 then
+            rows[#rows + 1] = string.rep("#", 11) .. string.rep(".", 38) .. "#"
+        elseif y < 40 then
+            rows[#rows + 1] = ".." .. string.rep("#", 9) .. string.rep(".", 39)
+        else
+            rows[#rows + 1] = string.rep(".", 50)
+        end
+    end
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.room("W8N7", { controller = false, rows = rows })
+    sim.room("W8N8", { controller = false })
+    sim.bot("Starter", "starter", "W9N7")
+    local name = sim.creep {
+        user = "Starter", room = "W8N7", x = 1, y = 5, name = "scout_1", body = { "move" },
+        memory = { role = "scout", room = "W9N7", targetRoom = "W8N8" },
+    }
+    local rooms, crossings = track(name, 150)
+    for i, r in ipairs(rooms) do
+        if r == "W8N8" then
+            return
+        end
+        assert(r == "W8N7", "scout left W8N7 for " .. r .. " at tick " .. i)
+    end
+    error("scout never reached W8N8 (" .. crossings .. " crossings)")
+end

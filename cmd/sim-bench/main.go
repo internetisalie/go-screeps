@@ -32,6 +32,7 @@ func main() {
 	knownTarget := flag.Bool("known-raid-target", false, "Initialize Raider with intel naming the starter room as its target")
 	trace := flag.String("trace-creep", "", "Measure one creep's route searches, actual movement and productive actions during replay")
 	outcomes := flag.Bool("outcomes", false, "Report per-bot turn percentiles, errors and applied creep action counts")
+	oscillation := flag.Int("oscillation", 0, "Report creeps that keep moving among a few tiles without acting, the N longest episodes (0 disables, -1 all)")
 	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy")
 	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
@@ -87,11 +88,14 @@ func main() {
 	defer probe.report()
 	metrics := startOutcomes(runner, *outcomes)
 	defer metrics.report()
+	osc := startOscillation(runner, *oscillation != 0)
+	defer reportOscillation(osc, max(*oscillation, 0))
 
 	for i := 1; i <= *ticks; i++ {
 		runner.StepTick()
 		probe.observe(world)
 		metrics.observe(world)
+		observeOscillation(osc, world)
 		if *reportEvery > 0 && (i == 1 || i%*reportEvery == 0 || i == *ticks) {
 			printSnapshot(i)
 		}

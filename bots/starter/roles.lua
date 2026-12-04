@@ -8,8 +8,38 @@ local structuresOf <const> = require("structures")
 local runBuilderOrder <const> = require("builder_orders")
 local RoomPlanner <const> = require("planner")
 local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and hauler targets.
-local exitMoveOpts <const> = { range = 0, reusePath = 20 } -- Room crossings: long, static routes.
 local NO_PATH_BACKOFF <const> = 20 -- ticks before retrying an unreachable exit
+
+---@param cm CostMatrix
+---@param exit {x: integer, y: integer}
+local function blockExit(cm, exit, x, y)
+    if x ~= exit.x or y ~= exit.y then
+        cm:set(x, y, 255)
+    end
+end
+
+---moveTo options for the way to exit: a long, static route, with no other exit tile of its
+---room on it. A path that runs along the edge, as through a corridor beside it, steps onto an
+---exit and out of the room.
+---@param exit {room: string, x: integer, y: integer}
+---@return table
+local function exitOpts(exit)
+    return {
+        range = 0,
+        reusePath = 20,
+        costCallback = function(roomName, cm)
+            if roomName == exit.room then
+                for i = 0, 49 do
+                    blockExit(cm, exit, i, 0)
+                    blockExit(cm, exit, i, 49)
+                    blockExit(cm, exit, 0, i)
+                    blockExit(cm, exit, 49, i)
+                end
+            end
+            return cm
+        end,
+    }
+end
 
 ---@class RoomIntelEntry
 ---@field owner? string
@@ -95,6 +125,8 @@ end
 
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
+-- A remote builder sent home by an idle or hostile remote stays home this long.
+local REMOTE_REST_TICKS <const> = 50
 
 ---Construct a CreepAgent bound to a specific owned Creep.
 ---@param creep Creep
@@ -413,6 +445,50 @@ function CreepAgent.pickNextScoutRoom(homeRoomName)
     return bestRoom
 end
 
+---The neighbour of homeRoomName a scout crosses into on its way to targetRoom: targetRoom itself
+---when adjacent, otherwise a neighbour bordering it without recent hostiles (a scout turns back
+---on sight of them), or nil when there is none. Left to findExitTo, the route to a 2-hop room
+---can run through the hostile neighbour that pickNextScoutRoom meant to avoid.
+---@param homeRoomName string
+---@param targetRoom string
+---@return string|nil
+function CreepAgent.scoutVia(homeRoomName, targetRoom)
+    local map = screeps.Game.map
+    if not map or not map.describeExits then
+        return targetRoom
+    end
+    local exits = map.describeExits(homeRoomName)
+    if type(exits) ~= "table" then
+        return targetRoom
+    end
+    local now = screeps.Game.time or 0
+    local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
+    local neighbours = {} ---@type string[]
+    for _, adjName in pairs(exits) do
+        if adjName == targetRoom then
+            return targetRoom
+        end
+        if type(adjName) == "string" and adjName ~= "" then
+            table.insert(neighbours, adjName)
+        end
+    end
+    table.sort(neighbours)
+    for _, adjName in ipairs(neighbours) do
+        local info = intelMap[adjName]
+        local hostile = info and (info.hostiles or 0) > 0 and info.lastSeen
+            and (now - info.lastSeen) <= HOSTILE_INTEL_TTL
+        local beyond = info and info.exits or map.describeExits(adjName)
+        if not hostile and type(beyond) == "table" then
+            for _, nextName in pairs(beyond) do
+                if nextName == targetRoom then
+                    return adjName
+                end
+            end
+        end
+    end
+    return nil
+end
+
 ---Inspect staging assault wave in homeRoom and return (stagedList, hasHealer).
 ---@param room Room
 ---@return Creep[] staged
@@ -499,7 +575,7 @@ function CreepAgent:moveAcrossExit(targetRoom, fallbackDir)
         exit = { room = room.name, dir = exitDir, x = exitPos.x, y = exitPos.y }
         mem.exitTile = exit
     end
-    if creep:moveTo(exit.x, exit.y, exitMoveOpts) == screeps.ERR.NO_PATH then
+    if creep:moveTo(exit.x, exit.y, exitOpts(exit)) == screeps.ERR.NO_PATH then
         exit.retry = now + NO_PATH_BACKOFF
         return false
     end
@@ -1155,8 +1231,14 @@ function CreepAgent:scout()
             self.memory.targetRoom = targetRoom
         end
 
+        local via = targetRoom and CreepAgent.scoutVia(homeRoom, targetRoom)
+        if targetRoom and not via then
+            -- Beyond a room with hostiles only: the scout would turn back there and pick it again.
+            self.memory.targetRoom = nil
+            targetRoom = nil
+        end
         if targetRoom then
-            if not self:moveAcrossExit(targetRoom, nil) then
+            if not self:moveAcrossExit(via, nil) then
                 -- Unreachable for now: choose again next tick.
                 self.memory.targetRoom = nil
             end
@@ -1771,11 +1853,14 @@ function CreepAgent:remoteBuilder()
     local homeRoom = self.memory.homeRoom or room.name
     self.memory.homeRoom = homeRoom
     local rmem = screeps.Memory and screeps.Memory.rooms and screeps.Memory.rooms[homeRoom]
+    local now = screeps.Game.time or 0
     if room.name == homeRoom then
         self.memory.targetRoom = rmem and rmem.remoteRoom or nil
     end
     local targetRoom = self.memory.targetRoom
-    if not targetRoom then
+    -- Sent home by an idle or hostile remote: help here for a while, or it is straight back
+    -- across the exit and home again, tick after tick.
+    if not targetRoom or (room.name == homeRoom and now < (self.memory.remoteRest or 0)) then
         self:builder()
         return
     end
@@ -1791,12 +1876,12 @@ function CreepAgent:remoteBuilder()
     -- Evacuate if hostiles appear in the remote room.
     local hostiles = scanRoom(room, screeps.FIND.HOSTILE_CREEPS) ---@type Creep[]
     if #hostiles > 0 then
+        self.memory.remoteRest = now + REMOTE_REST_TICKS
         self:moveAcrossExit(homeRoom, nil)
         return
     end
 
     -- Periodically lay down remote source containers and roads back toward homeRoom.
-    local now=screeps.Game.time or 0
     if now >= (room.memory.nextRoadReview or 0) then
         room.memory.nextRoadReview=now+25
         RoomPlanner.planRemoteRoom(room, homeRoom)
@@ -1831,6 +1916,7 @@ function CreepAgent:remoteBuilder()
             return
         end
         -- Nothing to build/repair: return home to help build locally.
+        self.memory.remoteRest = now + REMOTE_REST_TICKS
         self:moveAcrossExit(homeRoom, nil)
     else
         -- Harvest or withdraw locally in the remote room.
