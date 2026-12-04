@@ -62,3 +62,24 @@ func reportOscillation(w *behave.Watcher, limit int) {
 	}
 	fmt.Print(behave.Report(w.Episodes(), limit))
 }
+
+// startIdle watches for workers that stop working (behave.IdleWatcher).
+func startIdle(r *lua.LocalRunner, enabled bool) *behave.IdleWatcher {
+	if !enabled {
+		return nil
+	}
+	return &behave.IdleWatcher{Describe: func(user, creep string) string { return creepNote(r, user, creep) }}
+}
+
+func observeIdle(w *behave.IdleWatcher, world *engine.World) {
+	if w != nil {
+		w.Observe(world)
+	}
+}
+
+func reportIdle(w *behave.IdleWatcher, limit int) {
+	if w == nil {
+		return
+	}
+	fmt.Print(behave.IdleReport(w.Episodes(), limit))
+}

@@ -139,8 +139,11 @@ all of these hold: same version, room and role; before `review`; target still vi
 
 When the action is out of range, the order moves the creep (`moveTo`, range 1 or 3, `reusePath` 8,
 `maxOps` 500) and checks actual movement on the next tick, because an accepted move intent is not progress.
-Three ticks on the same tile mark the target blocked for that creep for 12 ticks (`memory.blockedJob`); a
-failed `moveTo` backs off `2^failures` ticks. Fatigue does not count as a failure.
+After three ticks on the same tile the creep searches again with `maxOps` 4000 and keeps doing so for that
+target (`memory.wideTo`, which outlives the job): a target behind a long detour is beyond a 500-op search,
+whose partial path ends at the tile nearest by range, often a dead end. Three more ticks stuck mark the
+target blocked for that creep for 12 ticks (`memory.blockedJob`). A failed `moveTo` backs off
+`2^failures` ticks. Fatigue does not count as a failure.
 
 Haulers check their load state first and resume only a job in the matching phase; other roles call
 `Hive.resume` in their dispatcher (`bots/starter/roles.lua` `CreepAgent.run`, `bots/raider/economy.lua`
@@ -243,7 +246,8 @@ its scouts have found.
 outside an owned room walks home before working.
 
 **Finding a target.** A scout (`{MOVE}`) visits the least recently seen adjacent room, spends 12 ticks
-there and comes back. Every visible room that is not the raider's is scored into `Memory.scoutedRooms`:
+there and comes back. A room with no reachable exit toward it is skipped as if just seen
+(`Memory.scoutBlocked`). Every visible room that is not the raider's is scored into `Memory.scoutedRooms`:
 100 per hostile spawn, 20 per hostile creep, 10 per hostile structure, 50 for a hostile controller. The
 highest-scoring room becomes `Memory.raidTarget`. A new scout is spawned when there is none and the target is
 missing or its intel is older than 250 ticks.
@@ -268,11 +272,14 @@ counted across all rooms.
 
 **The attack** (`CombatAgent:handleRaidTransit`). New raiders hold at a rally point four tiles in from the
 exit toward the target. The wave launches when every member of the chosen squad is staged; all staged
-creeps switch to `state = "raid"` together and cross, stepping off exit tiles in intermediate rooms. Home
+creeps switch to `state = "raid"` together and cross, stepping off exit tiles in intermediate rooms. A
+creep leaving a room takes the exit tile nearest by path, chosen once per room and direction
+(`memory.exitTile`). Home
 defence takes precedence while hostiles are in the home room. In the target room all raiders share one
 focus target per tick (`selectRaidTarget`, cached in `Memory.raidFocus*`): hostile creeps first (healers,
 then armed creeps, then the most damaged and nearest), then towers, spawns, other structures, and finally
-hostile construction sites, which brawlers stomp. Below 25% hits a raider retreats toward a medic or home;
+hostile construction sites, which brawlers stomp. Below 25% hits a raider retreats toward a medic or home, and a raider
+that goes home rejoins the rally for the next wave;
 skirmishers keep firing and kite melee creeps at range 3. Medics heal the most wounded ally and otherwise
 follow the nearest fighter at range 2.
 
@@ -330,23 +337,36 @@ scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
 ## Behaviour checks
 
 Scenario tests pin down cases someone has already thought of. To find the ones nobody has,
-`internal/behave` watches whole matches for creeps that look broken from outside: a `Watcher` reads every
-creep after each tick and flags one that, over the last 20 ticks, moved at least 10 times, stood on at most
-3 tiles, and had no action applied (being healed or handed energy does not count as acting). An episode
-runs from the first such window to the last; when it opens, sim-bench notes the creep's Memory (role, job,
-target room, exit tile).
+`internal/behave` watches whole matches for creeps that look broken from outside. Both watchers read every
+creep after each tick; when an episode opens, sim-bench notes the creep's Memory (role, job, target room,
+exit tile).
+
+- **Oscillation** (`Watcher`): over the last 20 ticks a creep moved at least 10 times, stood on at most 3
+  tiles, and had no action applied (being healed or handed energy does not count as acting). An episode
+  runs from the first such window to the last.
+- **Idle workers** (`IdleWatcher`): a creep with WORK or CARRY parts and no ATTACK, RANGED_ATTACK, HEAL or
+  CLAIM part goes 300 ticks without working: no harvest, build, repair, upgrade, dismantle, transfer,
+  withdraw or pickup, and nothing handed to it. The episode runs until it works again or dies. It is
+  *wandering* if it moved on at least one tick in ten, otherwise *waiting*.
 
 ```
-go run ./cmd/sim-bench -seed 7 -ticks 10000 -report 0 -oscillation 20
-go run ./cmd/sim-bench -state copy-of-world_state.json -ticks 5000 -report 0 -oscillation 20
+go run ./cmd/sim-bench -seed 7 -ticks 10000 -report 0 -oscillation 20 -idle 20
+go run ./cmd/sim-bench -state copy-of-world_state.json -ticks 5000 -report 0 -oscillation 20 -idle 20
 ```
 
-The report counts episodes and creep-ticks by player, then lists the longest with tiles and Memory. Pass a
-copy of a save to `-state`: the run does not write it, but a copy keeps the original out of reach.
+Each report counts episodes and creep-ticks by player, then lists the longest with Memory. Pass a copy of
+a save to `-state`: the run does not write it, but a copy keeps the original out of reach.
 
-Episodes of a few dozen ticks happen in fights (a melee creep chasing a kiting one). Long ones, or many
-alike, are bugs. Seeds 7, 42, 99, 1234 and 2024 over 10,000 ticks show three episodes, none over 28 ticks,
-all raiders at the starter's exit.
+Oscillation episodes of a few dozen ticks happen in fights (a melee creep chasing a kiting one). A worker
+may wait with nothing to do: the starter's carrier at controller level 2 waits up to about 1000 ticks
+between piles to move, and spawning it anyway delivers more energy over a match than spawning it only when
+energy lies on the floor. A worker stuck for most of its 1500-tick life, or wandering, is a bug.
+
+`TestBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, skipped with `-short`) plays the starter against
+the raider for 3000 ticks on seeds 1–5 and fails on an oscillation over 60 ticks, an idle episode over 1200
+ticks (600 if wandering), or over 4000 idle creep-ticks in a match. Each seed takes about 4 seconds; they
+run in parallel. Today the longest oscillation is 20 ticks and the most idle creep-ticks in a match about
+1400.
 
 ## Open
 
@@ -356,4 +376,4 @@ all raiders at the starter's exit.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`).
-- No test runs the behaviour checks; they are a manual sim-bench report.
+- The behaviour test covers generated worlds only; saves and longer matches are a manual sim-bench report.

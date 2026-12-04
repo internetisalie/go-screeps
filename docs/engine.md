@@ -304,6 +304,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, and CPU (mean, percentiles, interrupts, bucket). |
 | `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
 | `-oscillation N` | Lists the N longest episodes of creeps moving without getting anywhere (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |
+| `-idle N` | Lists the N longest episodes of workers going 300 ticks without working (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |
 | `-cpuprofile FILE` | Go CPU profile of the loop. |
 | `-tick-timings N` | Phase timings every N ticks. |
 | `-autosave-every N` | Writes saves every N ticks to a temporary directory under the user cache directory (removed at exit), to include save cost. |

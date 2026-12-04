@@ -3,6 +3,10 @@ local H = {}
 local ENERGY = sc.RESOURCE.ENERGY
 local ranges = {pickup=1,withdraw=1,transfer=1,harvest=1,build=3,repair=3,upgradeController=3}
 local moves = {[1]={range=1,reusePath=8,maxOps=500},[3]={range=3,reusePath=8,maxOps=500}}
+-- A target behind a long detour is out of reach of a 500-op search, whose partial path ends at
+-- the tile nearest by range, often a dead end. A creep stuck there searches once more with
+-- room for the detour before the job is given up.
+local wideMoves = {[1]={range=1,reusePath=8,maxOps=4000},[3]={range=3,reusePath=8,maxOps=4000}}
 
 -- A resolved order never owns the role's state machine. A changed room, role,
 -- load boundary, or stale target returns control to the bot's policy.
@@ -20,11 +24,16 @@ local function execute(creep, o, target)
     local pos=creep.pos
     if o.x==pos.x and o.y==pos.y then o.failures=(o.failures or 0)+1
     elseif o.x then o.failures=nil end
+    -- memory.wideTo outlives the job, which is rebuilt every review: a narrow search from
+    -- part way along the detour would lead back into the dead end.
+    local m=creep.memory
+    local wide=m.wideTo==o.id
     if (o.failures or 0)>=3 then
-        creep.memory.blockedJob={id=o.id,untilTick=now+12};return false
+        if wide then m.blockedJob={id=o.id,untilTick=now+12};return false end
+        m.wideTo,o.failures,wide=o.id,nil,true
     end
     o.x,o.y=pos.x,pos.y
-    rc=creep:moveTo(target,moves[o.range]);if rc~=sc.OK then o.retry=now+2^(o.failures or 0) end
+    rc=creep:moveTo(target,(wide and wideMoves or moves)[o.range]);if rc~=sc.OK then o.retry=now+2^(o.failures or 0) end
     return true
 end
 

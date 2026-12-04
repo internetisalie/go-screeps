@@ -570,6 +570,11 @@ function CombatAgent.pickNextScoutTarget(homeRoom)
         if entry.roomName then
             local info = screeps.Memory.scoutedRooms[entry.roomName]
             local seen = (info and info.lastSeen) or -9999
+            -- A room with no reachable exit toward it counts as seen when that was found.
+            local blocked = screeps.Memory.scoutBlocked and screeps.Memory.scoutBlocked[entry.roomName]
+            if blocked and blocked > seen then
+                seen = blocked
+            end
             if seen < oldestTick then
                 oldestTick = seen
                 best = entry
@@ -701,12 +706,21 @@ function CombatAgent:moveAcrossExit(targetRoom, fallbackDir)
         return false
     end
 
-    local exitTiles = room:find(exitDir) or {} ---@type RoomPosition[]
-    if #exitTiles == 0 then
-        return false
+    -- The exit tile is chosen by path, once per room and direction: the nearest by range can
+    -- sit behind walls, and a creep sent at it dithers in front of them.
+    local mem = self.memory
+    local cached = mem.exitTile
+    if not (cached and cached.room == room.name and cached.dir == exitDir) then
+        local exitTiles = room:find(exitDir) or {} ---@type RoomPosition[]
+        local exitPos = #exitTiles > 0 and creep.pos:findClosestByPath(exitTiles) or nil
+        if not exitPos then
+            mem.exitTile = nil
+            return false
+        end
+        cached = { room = room.name, dir = exitDir, x = exitPos.x, y = exitPos.y }
+        mem.exitTile = cached
     end
-    local exitPos = creep.pos:findClosestByRange(exitTiles) or exitTiles[1]
-    creep:moveTo(exitPos, { range = 0 })
+    creep:moveTo(screeps.RoomPosition(cached.x, cached.y, room.name), { range = 0 })
     return true
 end
 
@@ -952,6 +966,9 @@ function CombatAgent:handleLowHP()
     local homeRoom = self.memory.homeRoom
     if homeRoom and room.name ~= homeRoom then
         if self:moveAcrossExit(homeRoom, nil) then
+            -- Home, it rejoins the rally for the next wave; still in the raid, it would cross
+            -- straight back and bounce on the border.
+            self.memory.state = "rally"
             return true
         end
     end
@@ -1052,8 +1069,13 @@ function CombatAgent:runScout()
             mem.targetRoom = tRoom
             mem.targetDir = tDir
         end
-        if mem.targetRoom or mem.targetDir then
-            self:moveAcrossExit(mem.targetRoom, mem.targetDir)
+        if (mem.targetRoom or mem.targetDir) and not self:moveAcrossExit(mem.targetRoom, mem.targetDir) then
+            -- No way out on that side: the next pick is another room.
+            if mem.targetRoom then
+                screeps.Memory.scoutBlocked = screeps.Memory.scoutBlocked or {}
+                screeps.Memory.scoutBlocked[mem.targetRoom] = screeps.Game.time or 0
+            end
+            mem.targetRoom, mem.targetDir = nil, nil
         end
         return
     end

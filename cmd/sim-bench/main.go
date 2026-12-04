@@ -33,6 +33,7 @@ func main() {
 	trace := flag.String("trace-creep", "", "Measure one creep's route searches, actual movement and productive actions during replay")
 	outcomes := flag.Bool("outcomes", false, "Report per-bot turn percentiles, errors and applied creep action counts")
 	oscillation := flag.Int("oscillation", 0, "Report creeps that keep moving among a few tiles without acting, the N longest episodes (0 disables, -1 all)")
+	idle := flag.Int("idle", 0, "Report workers (WORK or CARRY, no combat or claim parts) that go 300 ticks without working, the N longest episodes (0 disables, -1 all)")
 	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy")
 	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
@@ -53,20 +54,9 @@ func main() {
 	useNPCScript(runner, engine.KeeperUserID, *npcKeeper)
 	useNPCScript(runner, engine.InvaderUserID, *npcInvader)
 
-	_, homeOwner := world.RoomOwner(*homeRoom)
-	if homeOwner == "" {
-		homeOwner = "Hivemind"
-	}
-	if err := runner.AttachEmbeddedBot(homeOwner, *homeRoom, bots.StarterFS, "starter"); err != nil {
-		log.Fatalf("attach starter bot: %v", err)
-	}
-
-	_, rivalOwner := world.RoomOwner(*rivalRoom)
-	if rivalOwner == "" || rivalOwner == homeOwner {
-		rivalOwner = "RaiderBot"
-	}
-	if err := runner.AttachEmbeddedBot(rivalOwner, *rivalRoom, bots.RaiderFS, "raider"); err != nil {
-		log.Fatalf("attach raider bot: %v", err)
+	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom)
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	startTick := world.GameTime
@@ -90,12 +80,15 @@ func main() {
 	defer metrics.report()
 	osc := startOscillation(runner, *oscillation != 0)
 	defer reportOscillation(osc, max(*oscillation, 0))
+	idler := startIdle(runner, *idle != 0)
+	defer reportIdle(idler, max(*idle, 0))
 
 	for i := 1; i <= *ticks; i++ {
 		runner.StepTick()
 		probe.observe(world)
 		metrics.observe(world)
 		observeOscillation(osc, world)
+		observeIdle(idler, world)
 		if *reportEvery > 0 && (i == 1 || i%*reportEvery == 0 || i == *ticks) {
 			printSnapshot(i)
 		}
@@ -112,6 +105,26 @@ func main() {
 }
 
 // useNPCScript drives user's creeps with the Lua script src names, if any.
+// attachBots runs the starter bot in home and the raider in rival, under the rooms' owners
+// when the world has them.
+func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string) (homeOwner, rivalOwner string, err error) {
+	_, homeOwner = world.RoomOwner(home)
+	if homeOwner == "" {
+		homeOwner = "Hivemind"
+	}
+	if err := runner.AttachEmbeddedBot(homeOwner, home, bots.StarterFS, "starter"); err != nil {
+		return "", "", fmt.Errorf("attach starter bot: %w", err)
+	}
+	_, rivalOwner = world.RoomOwner(rival)
+	if rivalOwner == "" || rivalOwner == homeOwner {
+		rivalOwner = "RaiderBot"
+	}
+	if err := runner.AttachEmbeddedBot(rivalOwner, rival, bots.RaiderFS, "raider"); err != nil {
+		return "", "", fmt.Errorf("attach raider bot: %w", err)
+	}
+	return homeOwner, rivalOwner, nil
+}
+
 func useNPCScript(runner *lua.LocalRunner, user, src string) {
 	if src == "" {
 		return
