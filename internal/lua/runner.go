@@ -23,6 +23,19 @@ type EmpireStats struct {
 	GCLLevel    int
 	GCLProgress int
 	GCLTotal    int
+	// EnergyIn and EnergyOut are the primary bot's energy harvested and spent per tick,
+	// averaged over the last EnergyTicks ticks (at most energyWindow; 0 before two ticks).
+	EnergyIn, EnergyOut float64
+	EnergyTicks         int
+}
+
+// energyWindow is how many ticks the top bar's energy rates average over.
+const energyWindow = 100
+
+// energySample is the primary bot's energy ledger after a tick.
+type energySample struct {
+	tick   int64
+	ledger engine.EnergyLedger
 }
 
 // LocalRunner orchestrates an engine.World and one or more sandboxed Lua BotVMs.
@@ -36,6 +49,9 @@ type LocalRunner struct {
 	npcs    []*NPCScript
 	// lastEventID is the newest world event copied into the bot logs.
 	lastEventID uint64
+	// energy holds the primary bot's ledger after each of the last energyWindow+1 ticks,
+	// oldest first, under stateMu.
+	energy []energySample
 
 	stateMu     sync.RWMutex
 	activeRoom  string
@@ -257,6 +273,7 @@ func (r *LocalRunner) step(background bool) bool {
 	botsDone := time.Now()
 	r.world.Step()
 	r.logWorldEventsLocked()
+	r.recordEnergyLocked()
 	worldDone := time.Now()
 	r.refreshSummariesLocked()
 	summariesDone := time.Now()
@@ -458,7 +475,39 @@ func (r *LocalRunner) EmpireStats() EmpireStats {
 	if primaryUser != "" {
 		st.GCLLevel, st.GCLProgress, st.GCLTotal = r.world.UserGCLInfoLocked(primaryUser)
 	}
+	r.stateMu.RLock()
+	if n := len(r.energy); n >= 2 {
+		first, last := r.energy[0], r.energy[n-1]
+		ticks := float64(last.tick - first.tick)
+		st.EnergyTicks = int(ticks)
+		st.EnergyIn = float64(last.ledger.Harvested-first.ledger.Harvested) / ticks
+		st.EnergyOut = float64(last.ledger.Spent-first.ledger.Spent) / ticks
+	}
+	r.stateMu.RUnlock()
 	return st
+}
+
+// recordEnergyLocked keeps the primary bot's ledger after a tick (caller holds stepMu).
+// A ledger lower than the last one means the world was replaced, and starts the window over.
+func (r *LocalRunner) recordEnergyLocked() {
+	if len(r.bots) == 0 {
+		return
+	}
+	r.world.RLock()
+	s := energySample{tick: r.world.GameTime}
+	r.world.RUnlock()
+	s.ledger = r.world.EnergyLedger(r.bots[0].UserID)
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	if n := len(r.energy); n > 0 {
+		if last := r.energy[n-1]; s.tick <= last.tick || s.ledger.Harvested < last.ledger.Harvested || s.ledger.Spent < last.ledger.Spent {
+			r.energy = r.energy[:0]
+		}
+	}
+	r.energy = append(r.energy, s)
+	if len(r.energy) > energyWindow+1 {
+		r.energy = append(r.energy[:0], r.energy[len(r.energy)-energyWindow-1:]...)
+	}
 }
 
 // FindEntityRoom returns the room name currently containing entityID (used for cross-room creep following).

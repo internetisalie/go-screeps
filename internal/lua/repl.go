@@ -56,6 +56,30 @@ func (r *LocalRunner) EvalConsole(username, src string) (string, error) {
 	return "", fmt.Errorf("%w: %q", ErrNoSuchBot, username)
 }
 
+// ReloadBot reloads a directory bot's scripts now, between ticks, whether or not a file
+// changed, keeping Memory. It does nothing for an embedded bot.
+func (r *LocalRunner) ReloadBot(username string) error {
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
+	vm := r.botLocked(username)
+	if vm == nil {
+		return fmt.Errorf("%w: %q", ErrNoSuchBot, username)
+	}
+	if vm.R == nil {
+		return fmt.Errorf("bot VM %q is closed", vm.Username)
+	}
+	r.world.RLock()
+	vm.gameTime = r.world.GameTime
+	r.world.RUnlock()
+	vm.world = r.world
+	if _, err := vm.reload(true); err != nil {
+		msg := "reload error: " + luaErrorText(err)
+		vm.logError(msg, msg)
+		return err
+	}
+	return nil
+}
+
 func (vm *BotVM) evalConsole(world *engine.World, src string) (string, error) {
 	if vm.R == nil {
 		return "", fmt.Errorf("bot VM %q is closed", vm.Username)

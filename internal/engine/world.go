@@ -163,6 +163,7 @@ type World struct {
 
 	nextID uint64
 	output map[string]*ColonyOutput
+	energy map[string]*EnergyLedger
 	npcs   map[string]NPCController // NPC user -> controller (npc.go); not persisted
 	// corePretick, if set, replaces the stronghold AI's pretick for every core (tests).
 	corePretick func(v *NPCView, core *Entity)

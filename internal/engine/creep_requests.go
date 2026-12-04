@@ -413,6 +413,7 @@ func (r BuildRequest) apply(a creepContext) {
 	bonus := workBoostBonus(actor.Body, "build", BuildPower, baseEffect)
 	amt := min(int(math.Floor(float64(baseEffect)+bonus)), rem)
 	actor.SubStore(ResourceEnergy, baseEffect)
+	w.noteSpent(actor.User, baseEffect)
 	target.Progress += amt
 	actor.SetAction("build", target.X, target.Y)
 	if o := w.output[actor.User]; o != nil {
@@ -471,6 +472,7 @@ func (r RepairRequest) apply(a creepContext) {
 	maxHits := min(int(math.Floor(float64(baseEffect)+bonus)), needed)
 	if energyNeeded > 0 && maxHits > 0 {
 		actor.SubStore(ResourceEnergy, energyNeeded)
+		a.w.noteSpent(actor.User, energyNeeded)
 		target.Hits += maxHits
 		if target.Hits > target.HitsMax {
 			target.Hits = target.HitsMax
@@ -541,6 +543,7 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 		return
 	}
 	actor.SubStore(ResourceEnergy, energySpent)
+	w.noteSpent(actor.User, energySpent)
 	if w.UserGCL == nil {
 		w.UserGCL = make(map[string]int)
 	}

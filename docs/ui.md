@@ -6,9 +6,9 @@ build next. How the code is organised (models, panes, the scene, styling, tests)
 [`internal/ui/README.md`](../internal/ui/README.md) and is not repeated here; the use-case checklist is
 [ui-use-cases.md](ui-use-cases.md).
 
-**Status (2026-12-03):** Five pages (World, Colonies, Profiler, Logs, Console), the Snapshots dialog and
+**Status (2026-12-04):** Five pages (World, Colonies, Profiler, Logs, Console), the Snapshots dialog and
 the failure banner are built for local simulations; a remote session shows World only. Not built from
-the storyboards: the remote-server and bot-slot panels of SB-5, and the scripts tree and hot-reload card
+the storyboards: the remote-server and bot-slot panels of SB-5, and the scripts tree
 of SB-4. The SB-6 shortcuts overlay was dropped.
 
 ## Pages and the top bar
@@ -28,7 +28,10 @@ and the failure banner (below).
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
 **Top bar.** Left to right: the room in view, the tick, a rate badge, then for a local simulation GCL
-level with a progress bar and percentage, and colony, room and creep counts. The badge shows the
+level with a progress bar and percentage, colony, room and creep counts, and the first bot's energy:
+harvested and spent per tick over the last 100 ticks, then the net in green or red
+(`LocalRunner.EmpireStats`, from `World.EnergyLedger`; spending counts spawning, renewing, building,
+repairing, upgrading and tower actions). The badge shows the
 *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in its tooltip, or
 `PAUSED`; a remote session shows the requested rate. The tick, badge and percentage have minimum widths
 so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
@@ -94,7 +97,9 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar, the edge pills a
   one kind's icon). Clicking one opens its room and, when it has a tile, centres on that tile and
   selects it.
 - **Minimap (Empire)** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
-  terrain, ownership tint, structure and creep blips. Clicking a room switches to it. Its header holds the
+  terrain, ownership tint, structure and creep blips. A room with a combat or danger event in the last
+  100 ticks is outlined with a corner flag in red; one with a raid event, or that a bot's raid is under
+  way against, in the raid colour (`roomAlerts`). Clicking a room switches to it. Its header holds the
   room field: empty, it shows the room under the pointer on the minimap (or the room in view) as a
   placeholder; Enter or the jump button goes there and clears it. Under the header a star bookmarks the
   room in view (or unpins it) and a pill per bookmarked room jumps there; the bookmarks are those of the
@@ -157,6 +162,12 @@ A 240 px rail of cards: every loaded bot in runner order, then the NPC scripts b
 for an interrupted turn or a bucket under 200 (where the stock bot stops background planning), grey
 before the first turn, green otherwise. A bot that has not run since the metrics began (a paused load)
 is still listed.
+
+A bot loaded from a directory (`-bot Name=Dir@Room`) has a reload row under its card: "Reloads when a
+file changes" until the first reload, then "Reloaded at tick N" (its tooltip gives the file count and
+whether a file change or the button caused it) or, in red, "Reload failed at tick N" with the error as
+the tooltip. Its button reloads the scripts now, keeping Memory, between ticks whether running or paused
+(`LocalRunner.ReloadBot`).
 
 An NPC script ([npc-scripts.md](npc-scripts.md), started with `-npc-keeper` / `-npc-invader`) gets a
 card such as "Source Keeper": mean CPU with the number of rooms it ran over and its limit in each, and
@@ -267,15 +278,14 @@ the format is in [engine.md](engine.md#persistence).
 |---|---|---|
 | SB-5 left: remote-server connection (URL, credentials, health, reconnect, switch local/remote) | UC-1.7 | Not started; remote mode is CLI flags only (`-server`, `-user`, `-pass`). |
 | SB-5 right: bot slot manager (add, swap, remove bots; templates) | UC-6.4 | Not started; the roster is fixed by flags at launch. |
-| SB-4 left: scripts tree and hot-reload card with a Reload button | UC-6.1 | Not started; directory bots reload when a `.lua` file's modification time changes (`BotVM.CheckReload`) and the Logs page records it. |
+| SB-4 left: scripts tree | UC-6.1 | Not started; the hot-reload status and Reload button are on the bot cards. |
 | SB-6: keyboard shortcuts overlay and global hotkeys | UC-8.1 | Dropped. |
 
 ## Open
 
-- World: raid and combat marks on its minimap.
 - Selection card: a creep's role and task are read only from the bundled bots' Memory conventions;
   another bot's creep shows none. Speech bubbles of creeps on one tile overlap.
-- Top bar: net energy income and spend per tick.
+- Top bar: energy is the first bot's alone.
 - Profiler: Lua heap per bot (needs golua support).
 - The SB-4 and SB-5 panels in the table above.
 - Colonies: not checked at the smallest supported window size (an expanded card taller than its

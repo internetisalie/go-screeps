@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -112,5 +114,56 @@ func TestWorkbenchNPCScript(t *testing.T) {
 	}
 	if console := gowakutest.New(t, pane(consolePage), opts); !shows(console, "NPC scripts have no console.") {
 		t.Errorf("Console page:\n%s", console.Dump())
+	}
+}
+
+// A directory bot's card has a reload row: what the last reload did, and a button that
+// reloads now without picking the bot. An embedded bot has none.
+func TestWorkbenchReloadRow(t *testing.T) {
+	w := engine.NewWorld()
+	w.GenerateRoom("W1N1", 1)
+	w.GenerateRoom("W2N1", 2)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "main.lua"), []byte("return function() end"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := lua.NewLocalRunner(w, "W1N1")
+	defer runner.Close()
+	if err := runner.AddEmbeddedBot("Emb", "W2N1", fstest.MapFS{"main.lua": {Data: []byte("return function() end")}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.AddDirBot("Dir", "W1N1", dir); err != nil {
+		t.Fatal(err)
+	}
+	runner.StepTick()
+	var m workbenchModel
+	opts := gowakutest.Options{Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
+	pane := workbenchPane{model: &m, runner: runner, page: profilerPage}
+	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
+
+	tt := gowakutest.New(t, pane, opts)
+	if !shows(tt, "Reloads when a file changes") || shows(tt, "Reload Emb's scripts from disk now, keeping Memory") {
+		t.Fatalf("before a reload:\n%s", tt.Dump())
+	}
+	tt.Tap("Reload scripts")
+	if m.reloading != "Dir" || m.bot != "" {
+		t.Errorf("after the button: reloading %q, picked %q", m.reloading, m.bot)
+	}
+	m.reloading = "" // gowaku.Post does not run in tests
+
+	if err := runner.ReloadBot("Dir"); err != nil {
+		t.Fatal(err)
+	}
+	if tt = gowakutest.New(t, pane, opts); !shows(tt, "Reloaded at tick "+groupDigits(float64(w.GameTime))) {
+		t.Errorf("after a reload:\n%s", tt.Dump())
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.lua"), []byte("return function( end"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if runner.ReloadBot("Dir") == nil {
+		t.Fatal("a broken main.lua reloaded")
+	}
+	if tt = gowakutest.New(t, pane, opts); !shows(tt, "Reload failed at tick "+groupDigits(float64(w.GameTime))) {
+		t.Errorf("after a failed reload:\n%s", tt.Dump())
 	}
 }

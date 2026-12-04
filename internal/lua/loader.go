@@ -58,31 +58,65 @@ func (vm *BotVM) LoadDir(dirPath string) error {
 	return vm.loadMain()
 }
 
+// ReloadStatus is a directory bot's last script reload.
+type ReloadStatus struct {
+	Tick   int64  // the game tick it ran in
+	Files  int    // .lua files found in the directory
+	Err    string // why main.lua did not load; empty when it did
+	Forced bool   // asked for with Reload rather than seen as a file change
+}
+
 // CheckReload checks if any .lua file in dirPath has been modified, added, or removed.
 // If so, it clears the user module cache and reloads main.lua while preserving Memory.
-func (vm *BotVM) CheckReload() (bool, error) {
+func (vm *BotVM) CheckReload() (bool, error) { return vm.reload(false) }
+
+// reload reloads main.lua and clears the module cache when a .lua file changed, or always when
+// forced, keeping Memory.
+func (vm *BotVM) reload(force bool) (bool, error) {
 	if vm.dirPath == "" {
 		return false, nil
 	}
-
+	st := ReloadStatus{Tick: vm.gameTime, Forced: force}
 	current, err := scanDirModTimes(vm.dirPath)
 	if err != nil {
+		st.Err = err.Error()
+		vm.noteReload(st)
 		return false, err
 	}
-
-	if !modTimesChanged(vm.modTimes, current) {
+	if !force && !modTimesChanged(vm.modTimes, current) {
 		return false, nil
 	}
 
 	vm.modTimes = current
 	vm.clearUserModules()
-
+	st.Files = len(current)
 	if err := vm.loadMain(); err != nil {
+		st.Err = luaErrorText(err)
+		vm.noteReload(st)
 		return true, err
 	}
+	vm.noteReload(st)
 
 	vm.logSystem(LogInfo, "", fmt.Sprintf("Reloaded scripts (%d files) from %s", len(current), vm.dirPath))
 	return true, nil
+}
+
+func (vm *BotVM) noteReload(st ReloadStatus) {
+	vm.statsMu.Lock()
+	vm.reloaded = &st
+	vm.statsMu.Unlock()
+}
+
+// Reloads reports whether the bot was loaded from a directory, and so reloads, and its last
+// reload, nil before the first.
+func (vm *BotVM) Reloads() (bool, *ReloadStatus) {
+	vm.statsMu.RLock()
+	defer vm.statsMu.RUnlock()
+	if vm.reloaded == nil {
+		return vm.dirPath != "", nil
+	}
+	st := *vm.reloaded
+	return vm.dirPath != "", &st
 }
 
 func (vm *BotVM) loadMain() error {

@@ -162,9 +162,11 @@ func (r RenewCreepRequest) applySpawn(w *World, room *Room, spawn *Entity, userI
 	if target.AgeTime+effect > w.GameTime-1+CreepLifeTime {
 		return
 	}
-	if !chargeEnergy(spawn, room, renewCost(target), nil) {
+	cost := renewCost(target)
+	if !chargeEnergy(spawn, room, cost, nil) {
 		return
 	}
+	w.noteSpent(userID, cost)
 	target.SetAction("healed", spawn.X, spawn.Y)
 	target.AgeTime += effect
 	for i := range target.Body {

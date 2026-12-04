@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
@@ -15,6 +16,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
+	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
@@ -42,6 +44,8 @@ type workbenchModel struct {
 	span    int    // the Profiler's window in ticks; zero selects the default
 	logs    logsModel
 	console consoleModel
+	// reloading is the bot whose Reload is running; one reload runs at a time.
+	reloading string
 }
 
 // workbenchPane is the Profiler, Logs or Console page with the Bots rail
@@ -85,10 +89,20 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 		selected = 0
 	}
 
+	vms := map[string]*lua.BotVM{}
+	for _, vm := range s.Widget().runner.Bots() {
+		vms[vm.Username] = vm
+	}
 	cards := make([]core.Widget, 0, len(m.Bots))
 	for i, b := range m.Bots {
 		b.Turns = b.Turns[max(0, len(b.Turns)-span):]
-		cards = append(cards, s.workbenchBotCard(th, b, i == selected))
+		card := s.workbenchBotCard(th, b, i == selected)
+		if vm := vms[b.Username]; vm != nil && !b.NPC {
+			if dir, last := vm.Reloads(); dir {
+				card = widgets.Column(card, s.reloadRow(th, b.Username, last))
+			}
+		}
+		cards = append(cards, card)
 	}
 	if len(cards) == 0 {
 		cards = append(cards, widgets.Empty(th, "No bots are loaded."))
@@ -213,6 +227,45 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 		Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },
 		Child: widgets.Card(th, selected, geom.All(8), body),
 	}
+}
+
+// reloadRow is a directory bot's last script reload, with a button that reloads it now.
+func (s *workbenchPaneState) reloadRow(th *theme.Theme, bot string, last *lua.ReloadStatus) core.Widget {
+	sty := styleOf(th)
+	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
+	status, tip := "Reloads when a file changes", "No reload since the bot loaded"
+	switch {
+	case s.reloading == bot:
+		status, tip = "Reloading…", "Waiting for the tick to finish"
+	case last != nil && last.Err != "":
+		status, tip = fmt.Sprintf("Reload failed at tick %s", groupDigits(float64(last.Tick))), last.Err
+		caption = caption.WithColor(sty.Status.Danger)
+	case last != nil:
+		how := "a file changed"
+		if last.Forced {
+			how = "asked for"
+		}
+		status = fmt.Sprintf("Reloaded at tick %s", groupDigits(float64(last.Tick)))
+		tip = fmt.Sprintf("%d files; %s. Memory was kept.", last.Files, how)
+	}
+	button := widgets.IconButton("Reload scripts", "Reload "+bot+"'s scripts from disk now, keeping Memory", icons.Glyph("reset"), false, func() { s.reload(bot) })
+	return basic.Padding{Insets: geom.Insets{Left: 8, Right: 4}, Child: basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+		basic.Expanded{Child: overlay.Tooltip{Message: tip, Child: basic.Text{Content: status, Style: caption.WithMaxLines(1)}}},
+		button,
+	}}}
+}
+
+// reload reloads bot's scripts off the UI thread, since it waits for the tick in progress.
+func (s *workbenchPaneState) reload(bot string) {
+	runner := s.Widget().runner
+	if runner == nil || s.reloading != "" {
+		return
+	}
+	s.SetState(func() { s.reloading = bot })
+	go func() {
+		_ = runner.ReloadBot(bot) // the result shows in the row and the bot's log
+		gowaku.Post(func() { s.SetState(func() { s.reloading = "" }) })
+	}()
 }
 
 func (s *workbenchPaneState) workbenchSpanPicker(th *theme.Theme, span int) core.Widget {

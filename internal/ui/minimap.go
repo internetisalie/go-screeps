@@ -17,6 +17,47 @@ type minimapPainter struct {
 	style                         *viewerStyle
 	world                         *engine.World
 	center, hovered, primaryOwner string
+	// alerts marks rooms with recent fighting (combatAlert) or a raid (raidAlert).
+	alerts map[string]roomAlert
+}
+
+// roomAlert is how urgently the minimap marks a room: a raid aimed at it or creeps entering
+// it uninvited, or fighting that killed creeps or destroyed structures there.
+type roomAlert int
+
+const (
+	noAlert roomAlert = iota
+	raidAlert
+	combatAlert
+)
+
+// alertWindow is how many ticks an event keeps its room marked.
+const alertWindow = 100
+
+// roomAlerts marks the rooms with combat, danger or raid events in the last alertWindow
+// ticks, and the rooms a bot's raid is under way against.
+func roomAlerts(events []engine.WorldEvent, now int64, raidTargets []string) map[string]roomAlert {
+	alerts := map[string]roomAlert{}
+	raise := func(room string, a roomAlert) {
+		if room != "" && a > alerts[room] {
+			alerts[room] = a
+		}
+	}
+	for _, ev := range events {
+		if now-ev.Tick > alertWindow {
+			continue
+		}
+		switch ev.Kind {
+		case "combat", "danger":
+			raise(ev.Room, combatAlert)
+		case "raid":
+			raise(ev.Room, raidAlert)
+		}
+	}
+	for _, r := range raidTargets {
+		raise(r, raidAlert)
+	}
+	return alerts
 }
 
 func mmFill(col geom.Color) paint.Paint {
@@ -194,11 +235,19 @@ func (s *worldPaneState) sidebarMinimap() core.Widget {
 		}
 	}}
 	m.sector.center, m.sector.hovered = s.snap.Room, s.hoverMinimapRoom
-	if s.session.localRunner != nil {
-		m.sector.world = s.session.localRunner.World()
-		if summaries := s.session.localRunner.BotSummaries(); len(summaries) > 0 {
+	if runner := s.session.localRunner; runner != nil {
+		m.sector.world = runner.World()
+		summaries := runner.BotSummaries()
+		if len(summaries) > 0 {
 			m.sector.primaryOwner = summaries[0].Username
 		}
+		var raids []string
+		for _, b := range summaries {
+			if b.RaidActive {
+				raids = append(raids, b.RaidTarget)
+			}
+		}
+		m.sector.alerts = roomAlerts(runner.World().RecentEvents(0), s.snap.GameTime, raids)
 	}
 	return m
 }
@@ -309,6 +358,10 @@ func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
 				drawCreepBlips(rm, ox, cellW, oy, cellH, w, primaryOwner, sty, c)
 			}
 
+			if a := p.alerts[rName]; a != noAlert {
+				drawRoomAlert(c, sty, a, ox, oy, cellW, cellH)
+			}
+
 			// Hover highlight cell.
 			if rName != "" && rName == p.hovered {
 				c.DrawRect(geom.Rect{X: ox + 0.5, Y: oy + 0.5, W: cellW - 1, H: cellH - 1},
@@ -316,4 +369,20 @@ func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
 			}
 		}
 	}
+}
+
+// drawRoomAlert outlines an alerted room and puts a flag in its top-right corner: red for
+// fighting, the raid colour for a raid.
+func drawRoomAlert(c *paint.Canvas, sty *viewerStyle, a roomAlert, ox, oy, cellW, cellH float32) {
+	col := sty.Status.Raid
+	if a == combatAlert {
+		col = sty.Status.Danger
+	}
+	c.DrawRect(geom.Rect{X: ox + 1, Y: oy + 1, W: cellW - 2, H: cellH - 2}, mmStroke(2, col))
+	var flag paint.Path
+	flag.MoveTo(ox+cellW-12, oy+1)
+	flag.LineTo(ox+cellW-1, oy+1)
+	flag.LineTo(ox+cellW-1, oy+12)
+	flag.Close()
+	c.DrawPath(&flag, mmFill(col))
 }

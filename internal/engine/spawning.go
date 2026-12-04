@@ -151,6 +151,7 @@ func startSpawn(w *World, userID string, in SpawnCreepRequest) {
 	if cost <= 0 || !chargeEnergy(spawn, room, cost, in.EnergyStructures) {
 		return
 	}
+	w.noteSpent(userID, cost)
 
 	// Build creep body & entity (initially spawning at spawn's coordinates).
 	body := make([]BodyPart, len(in.Body))

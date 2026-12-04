@@ -85,6 +85,7 @@ type BotVM struct {
 	subdir        string
 	dirPath       string
 	modTimes      map[string]time.Time
+	reloaded      *ReloadStatus // the last reload, guarded by statsMu
 	loadedModules map[string]bool
 	requireCount  int
 

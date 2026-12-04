@@ -26,6 +26,7 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		amt := min(power, target.Energy)
 		target.Energy -= amt
 		target.InvaderHarvested += amt
+		w.noteHarvested(actor.User, amt)
 		stored := actor.AddStore(ResourceEnergy, amt)
 		if overflow := amt - stored; overflow > 0 {
 			dropResource(w, room, actor.X, actor.Y, ResourceEnergy, overflow)

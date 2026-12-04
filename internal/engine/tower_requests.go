@@ -30,6 +30,7 @@ func (r TowerAttackRequest) applyTower(w *World, room *Room, tower, target *Enti
 		return
 	}
 	tower.SubStore(ResourceEnergy, TowerEnergyCost)
+	w.noteSpent(tower.User, TowerEnergyCost)
 	// towers/attack.js has no safe-mode check, and a rampart on the tile takes the hit.
 	effective, dmg := combatTarget(room, target), towerEffectPower(TowerPowerAttack, dist)
 	deltas.addDamage(effective, dmg)
@@ -67,6 +68,7 @@ func (r TowerHealRequest) applyTower(w *World, room *Room, tower, target *Entity
 		return
 	}
 	tower.SubStore(ResourceEnergy, TowerEnergyCost)
+	w.noteSpent(tower.User, TowerEnergyCost)
 	amount := towerEffectPower(TowerPowerHeal, dist)
 	deltas.addHeal(target, amount)
 	room.logEvent(EventHeal, tower.ID, map[string]any{"targetId": target.ID, "amount": amount, "healType": EventHealTypeRanged})
@@ -103,6 +105,7 @@ func (r TowerRepairRequest) applyTower(w *World, room *Room, tower, target *Enti
 		return
 	}
 	tower.SubStore(ResourceEnergy, TowerEnergyCost)
+	w.noteSpent(tower.User, TowerEnergyCost)
 	amount := towerEffectPower(TowerPowerRepair, dist)
 	deltas.addHeal(target, amount)
 	room.logEvent(EventRepair, tower.ID, map[string]any{"targetId": target.ID, "amount": amount, "energySpent": TowerEnergyCost})

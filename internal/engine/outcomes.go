@@ -21,3 +21,43 @@ func (w *World) ColonyOutput(id string) ColonyOutput {
 	}
 	return ColonyOutput{}
 }
+
+// EnergyLedger counts a player's energy since the world was made or loaded: Harvested from
+// sources, and Spent on spawning and renewing creeps, building, repairing, upgrading and tower
+// actions. It is not saved.
+type EnergyLedger struct{ Harvested, Spent int64 }
+
+// EnergyLedger returns user's energy counts.
+func (w *World) EnergyLedger(user string) EnergyLedger {
+	w.RLock()
+	defer w.RUnlock()
+	if l := w.energy[user]; l != nil {
+		return *l
+	}
+	return EnergyLedger{}
+}
+
+// ledgerLocked is user's ledger, made on first use. Caller holds the write lock.
+func (w *World) ledgerLocked(user string) *EnergyLedger {
+	if w.energy == nil {
+		w.energy = map[string]*EnergyLedger{}
+	}
+	l := w.energy[user]
+	if l == nil {
+		l = new(EnergyLedger)
+		w.energy[user] = l
+	}
+	return l
+}
+
+func (w *World) noteHarvested(user string, n int) {
+	if user != "" && n > 0 {
+		w.ledgerLocked(user).Harvested += int64(n)
+	}
+}
+
+func (w *World) noteSpent(user string, n int) {
+	if user != "" && n > 0 {
+		w.ledgerLocked(user).Spent += int64(n)
+	}
+}

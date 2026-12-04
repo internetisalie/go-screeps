@@ -12,7 +12,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | Priority | Done | Partial | Planned | Total |
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
-| **Should** | 7 | 5 | 1 | **13** |
+| **Should** | 10 | 2 | 1 | **13** |
 | **Could** | 0 | 0 | 7 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
@@ -33,7 +33,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 - **UC-2.1 Pan, Zoom, Orbit & Reset Camera** **`[Must]`** `[Done]` — Drag to pan, wheel to zoom about the pointer, right-drag to orbit, Yaw button for 90° turns, Reset Cam.
 - **UC-2.2 Seamless Multi-Room Navigation** **`[Must]`** `[Done]` — Panning across a room edge makes the neighbour current; four yaw-tracked edge pills switch rooms; the surrounding rooms are drawn.
 - **UC-2.3 Room Jump & Bookmarks** **`[Must]`** `[Done]` — A room field in the World page's minimap header, and under it a star that bookmarks the room in view and a pill per bookmarked room that jumps there. The Colonies page shares the bookmarks (saved with the world) and has a directory of bookmarked, owned and nearby rooms.
-- **UC-2.4 Sector Minimap / World Overview** **`[Should]`** `[Partial]` — Collapsible 5×5 minimap in the World sidebar with terrain, ownership tint, structure and creep blips, and click-to-switch-room; the Colonies page has a 5×5 sector map that marks rooms with hostiles. Missing: raid / combat marks on the World minimap.
+- **UC-2.4 Sector Minimap / World Overview** **`[Should]`** `[Done]` — Collapsible 5×5 minimap in the World sidebar with terrain, ownership tint, structure and creep blips, and click-to-switch-room. A room with a combat or danger event in the last 100 ticks is outlined and flagged red; a room with a raid event, or that a bot's raid is under way against, in the raid colour. The Colonies page has a 5×5 sector map that marks rooms with hostiles.
 - **UC-2.5 Follow Selected Unit** **`[Should]`** `[Done]` — Follow on the selection card keeps the camera on the creep and switches rooms when it crosses an exit.
 - **UC-2.6 Jump to Event** **`[Should]`** `[Done]` — The Colonies page's Event Detail, and an entry of the World event feed, open World centred on the event's tile when it has one (`WorldEvent.HasTile`), else on its room; the World feed also selects the tile. Event rows on Colonies jump to the room.
 
@@ -50,7 +50,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 
 ## 4. Colony & Empire Observability
 - **UC-4.1 Colony Dashboard Cards** **`[Must]`** `[Done]` — Per-colony cards on the Colonies page: RCL, energy / capacity, spawn HP, roles actual / desired, next spawn and saving, threat, remote / raid target. See [ui.md](ui.md#colonies).
-- **UC-4.2 Empire & GCL Header** **`[Should]`** `[Partial]` — The top bar shows GCL level and progress, colonies, rooms and creeps. Missing: net energy income / spend per tick.
+- **UC-4.2 Empire & GCL Header** **`[Should]`** `[Done]` — The top bar shows GCL level and progress, colonies, rooms and creeps, and energy harvested and spent per tick over the last 100 ticks with the net.
 - **UC-4.3 Bot CPU & Memory Profiler** **`[Should]`** `[Partial]` — Profiler page (F3): per bot and NPC script, metered CPU per tick (mean, peak, min, share of the limit, interrupted turns, wall time), bucket, CPU and bucket charts over 60 / 300 / 1,000 ticks, and Engine Timing (where a tick's wall time goes). Missing: Lua memory usage (golua does not report a bot's heap).
 - **UC-4.4 Colony Event Feed with Filters** **`[Must]`** `[Done]` — The Colonies page's event list and the World sidebar's event feed filter by category (`All`, `Combat`, `Raid`, `RCL`, `Build`, `Danger`, `Spawn`; icons on World).
 - **UC-4.5 Per-Bot Console & Interactive Lua REPL** **`[Should]`** `[Done]` — Logs page (F4) with the Bots rail, level filters (`All`, `Info`, `Warn`, `Error`), search, Clear and error tracebacks, for bots and NPC scripts; Console page (F6) with a Lua prompt in the bot's VM.
@@ -66,7 +66,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 ---
 
 ## 6. Bot Management & Live Coding
-- **UC-6.1 Hot-Reload Status & Manual Reload** **`[Should]`** `[Partial]` — Directory bots reload when a `.lua` file is added, removed or modified (checked by modification time) and keep `Memory`; the reload is logged on the Logs page and a failed reload raises the failure banner. Missing: a reload badge and a manual **Reload Scripts** button (the SB-4 hot-reload card).
+- **UC-6.1 Hot-Reload Status & Manual Reload** **`[Should]`** `[Done]` — Directory bots reload when a `.lua` file is added, removed or modified (checked by modification time) and keep `Memory`. Each directory bot's card in the Bots rail shows its last reload (tick, or a failure in red with the error as its tooltip) and a **Reload scripts** button that reloads now, paused or running; reloads are logged on the Logs page and a failed one raises the failure banner.
 - **UC-6.2 Sandbox Error Banner** **`[Must]`** `[Done]` — A bot whose turn fails (a Lua error, a CPU interrupt, or a failed hot reload) gets a banner pinned under the top bar on every page: bot name, the error, the top of its Lua stack, how many turns in a row it has failed and whether it still is, with **Copy error**, **Logs** and dismiss. A dismissed banner returns when the bot starts a new run of failures. The engine enforces no `Memory` size limit, so there is no memory-limit failure to report.
 - **UC-6.3 Live `Memory` Tree Explorer** **`[Should]`** `[Done]` — Console page: a collapsible tree of each bot's `Memory`, read live, with a go-to-path box, Copy as JSON / Copy path / Insert path, and opening at a creep's memory from the selection card.
 - **UC-6.4 Bot Slot Manager (Local Sim)** **`[Should]`** `[Planned]` — Assign or swap bot scripts (`starter`, `raider`, or local directory) for any room, or spawn a rival bot into an empty room mid-match.

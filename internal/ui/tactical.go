@@ -9,6 +9,7 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
+	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
 
@@ -137,6 +138,9 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 			basic.ConstrainedBox{MinWidth: percentLabelWidth, Child: widgets.Muted(th, fmt.Sprintf("%d%%", pct))},
 			widgets.Muted(th, fmt.Sprintf("•  Colonies %d   Rooms %d   Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps)),
 		)
+		if rates := energyRates(emp, th); rates != nil {
+			children = append(children, rates)
+		}
 	}
 
 	children = append(children, basic.Expanded{Child: basic.SizedBox{}})
@@ -532,4 +536,23 @@ func (s *worldPaneState) bookmarkBar(th *theme.Theme) core.Widget {
 		pills = append(pills, widgets.Muted(th, "Star a room to bookmark it."))
 	}
 	return basic.Wrap{Spacing: 4, RunSpacing: 4, Children: pills}
+}
+
+// energyRates is the primary bot's energy income and spend per tick, and the net, with a
+// tooltip saying what they count. Nothing before two ticks have run.
+func energyRates(emp lua.EmpireStats, th *theme.Theme) core.Widget {
+	if emp.EnergyTicks <= 0 {
+		return nil
+	}
+	sty := styleOf(th)
+	net := emp.EnergyIn - emp.EnergyOut
+	netCol := sty.Status.Success
+	if net < 0 {
+		netCol = sty.Status.Danger
+	}
+	tip := fmt.Sprintf("Energy per tick over the last %d ticks: harvested from sources, and spent on spawning, renewing, building, repairing, upgrading and towers", emp.EnergyTicks)
+	return overlay.Tooltip{Message: tip, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+		widgets.Muted(th, fmt.Sprintf("•  Energy +%.1f  −%.1f", emp.EnergyIn, emp.EnergyOut)),
+		basic.Text{Content: fmt.Sprintf("net %+.1f/t", net), Style: th.Text.Caption.WithColor(netCol)},
+	}}}
 }
