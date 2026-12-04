@@ -13,6 +13,7 @@ import (
 	"go-screeps/internal/lua"
 
 	"github.com/bankai-tensei/gowaku/gowakutest"
+	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/semantics"
 )
 
@@ -187,6 +188,22 @@ func TestAddBotDialog(t *testing.T) {
 		t.Error("Add is enabled with no script picked")
 	}
 	r.tt.Tap("Raider")
+
+	// The start room is typed with suggestions: a room that is not free is refused, and Enter
+	// takes a suggestion without adding the bot.
+	r.tt.Tap("Start room (unowned)")
+	r.tt.Key(input.KeyA, input.ModControl)
+	r.tt.Type("w9n9")
+	if !r.shows("W9N9 is not a free room.") || !r.disabled("Add") {
+		t.Fatalf("a room that is not free:\n%s", r.tt.Dump())
+	}
+	r.tt.Key(input.KeyA, input.ModControl)
+	r.tt.Type("w3")
+	r.tt.Key(input.KeyDown, 0)
+	r.tt.Key(input.KeyEnter, 0)
+	if n, _ := r.tt.Find("Start room (unowned)"); n == nil || n.Value != "W3N1" || len(r.runner.Bots()) != 2 || r.disabled("Add") {
+		t.Fatalf("after taking a suggestion (field %+v):\n%s", n, r.tt.Dump())
+	}
 	r.tt.Tap("Add")
 	r.wait(func() bool { return r.m.bot == "Kestrel" })
 	r.closed("Add Bot")

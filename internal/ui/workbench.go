@@ -115,7 +115,8 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 	}
 	var add core.Widget
 	if s.Widget().runner != nil {
-		add = widgets.IconButton("Add bot", "Add a bot to the match", gicons.Plus(), false, s.addBot)
+		// Inset by a card's border and padding, so that + lines up with the cards' trash cans.
+		add = basic.Padding{Insets: geom.Insets{Right: 9}, Child: widgets.IconButton("Add bot", "Add a bot to the match", gicons.Plus(), false, s.addBot)}
 	}
 	left := basic.SizedBox{Width: 240, Child: widgets.Panel(th, icons.Glyph("bots"), "Bots", add, cards...)}
 
@@ -226,10 +227,11 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 	}}
 	if editable {
 		bot := b.Username
-		name.Children = append(name.Children,
+		// The two buttons sit together, apart from the status, under the rail's + button.
+		name.Children = append(name.Children, basic.Padding{Insets: geom.Insets{Left: 4}, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Children: []core.Widget{
 			widgets.IconButton("Change script", "Change the script "+bot+" runs", gicons.Edit(), false, func() { s.changeScript(bot) }),
 			widgets.IconButton("Remove bot", "Remove "+bot+" from the match", gicons.Trash(), false, func() { s.confirmRemove(bot) }),
-		)
+		}}})
 	}
 	if s.removing == b.Username {
 		status = "removing…"

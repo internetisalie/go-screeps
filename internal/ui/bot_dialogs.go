@@ -248,11 +248,14 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 		if len(s.rooms) == 0 {
 			body = append(body, basic.Text{Content: "Every room with a controller has an owner.", Style: caption})
 		} else {
-			opts := make([]field.DropdownOption[string], len(s.rooms))
-			for i, r := range s.rooms {
-				opts[i] = field.DropdownOption[string]{Value: r, Label: r}
+			body = append(body, field.Autocomplete[string]{
+				Label: "Start room (unowned)", Value: s.room, Placeholder: "W1N1", Suggestions: s.roomSuggestions,
+				OnChange: func(v string) { s.SetState(func() { s.room, s.err = v, "" }) },
+				OnSubmit: func(string) {}, // Enter without a suggestion picked adds nothing
+			})
+			if room := s.startRoom(); room == "" && strings.TrimSpace(s.room) != "" {
+				body = append(body, basic.Text{Content: strings.ToUpper(strings.TrimSpace(s.room)) + " is not a free room.", Style: caption.WithColor(sty.Status.Danger)})
 			}
-			body = append(body, field.DropdownMenu[string]{Label: "Start room (unowned)", Value: s.room, Options: opts, OnChange: func(r string) { s.SetState(func() { s.room, s.err = r, "" }) }})
 		}
 	}
 	body = append(body, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
@@ -283,6 +286,34 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 	}
 }
 
+// startRoom is the free room the room field names, whatever its case, or "".
+func (s *botDialogState) startRoom() string {
+	room := strings.ToUpper(strings.TrimSpace(s.room))
+	if slices.Contains(s.rooms, room) {
+		return room
+	}
+	return ""
+}
+
+// roomSuggestions are the free rooms for the room field: all of them while it names one, as when
+// it opens; otherwise those that start with the text, then those that contain it.
+func (s *botDialogState) roomSuggestions(query string) []string {
+	q := strings.ToUpper(strings.TrimSpace(query))
+	if q == "" || slices.Contains(s.rooms, q) {
+		return s.rooms
+	}
+	var starts, contains []string
+	for _, r := range s.rooms {
+		switch {
+		case strings.HasPrefix(r, q):
+			starts = append(starts, r)
+		case strings.Contains(r, q):
+			contains = append(contains, r)
+		}
+	}
+	return append(starts, contains...)
+}
+
 // canApply reports whether Apply or Add can run: a script is picked, and for a change it is not
 // the one running now; a new bot needs a free room. Nothing runs while one is running.
 func (s *botDialogState) canApply() bool {
@@ -290,7 +321,7 @@ func (s *botDialogState) canApply() bool {
 	case s.busy, s.sel == (lua.BotScript{}):
 		return false
 	case s.Widget().bot == "":
-		return len(s.rooms) > 0
+		return s.startRoom() != ""
 	}
 	return !s.sel.Same(s.current)
 }
@@ -367,7 +398,7 @@ func (s *botDialogState) apply() {
 			return
 		}
 	}
-	name, room, post := strings.TrimSpace(s.name), s.room, s.Poster()
+	name, room, post := strings.TrimSpace(s.name), s.startRoom(), s.Poster()
 	s.SetState(func() { s.busy, s.err = true, "" })
 	go func() {
 		var err error

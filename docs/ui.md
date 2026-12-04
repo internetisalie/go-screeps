@@ -174,7 +174,8 @@ as the snapshots dialog does.
 
 - **+** in the rail's header opens **Add Bot**: a name, offered from a pool of player-style names no
   player has (Ashford, Kestrel, …) and editable; a start room among those with a controller no player
-  owns; and a script. Add loads the script, then places a new player's spawn in the room
+  owns, typed with suggestions (Down lists them all, Enter takes the highlighted one and adds
+  nothing, and a room that is not free is named in red); and a script. Add loads the script, then places a new player's spawn in the room
   (`LocalRunner.PlaceBot`).
 - A bot's card (not an NPC script's) has a **pencil**, which opens **Change Script** for that bot (its
   colour, name and home room), and a **trash can**, which asks "Remove Hivemind?" ("Its creeps die and
