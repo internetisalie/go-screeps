@@ -64,7 +64,7 @@ func (v viewerApp) CreateState() core.State {
 	}
 
 	s := &viewerState{
-		worldScene: worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick)},
+		worldScene: worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick), openedAt: time.Now()},
 		world:      worldModel{roomCtrl: &field.InputController{}},
 		initRoom:   v.room,
 		launchRoom: v.room,
@@ -110,7 +110,8 @@ func (v viewerApp) CreateState() core.State {
 						return
 					}
 					moving := s.motion.advance(time.Now())
-					if s.centerOnFollowedUnit() || moving || iso.ShadersWarming() {
+					loading := s.modelsLoading()
+					if s.centerOnFollowedUnit() || moving || loading {
 						s.signal.Notify()
 					}
 				})
@@ -172,7 +173,33 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 	runner.RefreshSummaries()
 	s.syncViewerState()
 	s.applySnapshot(runner.Snapshot())
-	s.session.startTicks(s.motion.tickPeriod)
+	s.simHeld = true
+	s.releaseSim()
+}
+
+// releaseSim starts the held simulation once the World page has drawn every object model
+// (iso.ModelsReady), or when another page is shown, since only the World page draws them.
+func (s *viewerState) releaseSim() {
+	if s.simHeld && s.session.localRunner != nil && (iso.ModelsReady() || s.page != worldPage) {
+		s.simHeld = false
+		s.session.startTicks(s.motion.tickPeriod)
+	}
+}
+
+// modelsLoading rebuilds the World page while it compiles the object models, so the loading notice
+// counts up, and releases the simulation when they are done or another page is shown. It reports
+// whether the World page is still loading them.
+func (s *viewerState) modelsLoading() bool {
+	if s.modelsShown {
+		return false
+	}
+	s.releaseSim()
+	if s.page != worldPage {
+		return false
+	}
+	ready := iso.ModelsReady()
+	s.SetState(func() { s.modelsShown = ready })
+	return !ready
 }
 
 // openMemory shows bot's Memory on the Console page, the tree open at path.

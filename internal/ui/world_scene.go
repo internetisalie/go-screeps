@@ -30,6 +30,13 @@ type worldScene struct {
 	blueprintAt   time.Time
 	blueprintRoom string
 	signal        layout.RepaintSignal
+	// openedAt is when the viewer opened; the loading notice shows its text only after
+	// loadingNoticeDelay, so a start with the models already cached does not flash it.
+	openedAt time.Time
+	// simHeld is set while the simulation waits for the object models (iso.ModelsReady).
+	simHeld bool
+	// modelsShown is set once the viewer has rebuilt with the models ready, without the notice.
+	modelsShown bool
 
 	update  func(func()) // applies a change and redraws the viewer
 	persist func()       // saves the view with the world

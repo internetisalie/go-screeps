@@ -1,0 +1,89 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"go-screeps/internal/iso"
+	"go-screeps/internal/iso/shaders"
+
+	"github.com/bankai-tensei/gowaku/gowakutest"
+)
+
+// While the object models compile, the World page shows only the loading notice, its count after
+// loadingNoticeDelay; once they are ready it shows the world's controls.
+func TestWorldLoadingNotice(t *testing.T) {
+	t.Cleanup(func() { iso.SetModelsWarmed(shaders.ObjectKinds) })
+	iso.SetModelsWarmed(3)
+	sc, _, _ := testScene(t)
+	sc.openedAt = time.Now()
+	var m worldModel
+	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
+	// Each test frame draws the world, which warms the next models, so the count moves on.
+	notice := func() bool { return strings.Contains(tt.Dump(), "Loading 3D models…") }
+	if notice() {
+		t.Errorf("notice shown before %v:\n%s", loadingNoticeDelay, tt.Dump())
+	}
+	if _, ok := tt.Find("W1N1"); ok {
+		t.Errorf("room watermark drawn over the loading cover:\n%s", tt.Dump())
+	}
+
+	sc.update(func() { sc.openedAt = time.Now().Add(-loadingNoticeDelay) })
+	tt.Pump()
+	if want := fmt.Sprintf(" of %d", shaders.ObjectKinds); !notice() || !strings.Contains(tt.Dump(), want) {
+		t.Errorf("no loading count after the delay:\n%s", tt.Dump())
+	}
+
+	iso.SetModelsWarmed(shaders.ObjectKinds)
+	sc.update(func() {})
+	tt.Pump()
+	if notice() {
+		t.Errorf("notice still shown with the models ready:\n%s", tt.Dump())
+	}
+	if _, ok := tt.Find("Reset Cam"); !ok {
+		t.Errorf("no world controls with the models ready:\n%s", tt.Dump())
+	}
+}
+
+// The simulation waits for the models while the World page shows, and starts when they are ready
+// or another page is shown.
+func TestSimHeldForModels(t *testing.T) {
+	t.Cleanup(func() { iso.SetModelsWarmed(shaders.ObjectKinds) })
+	for _, tc := range []struct {
+		name  string
+		ready bool
+		page  viewerPage
+		want  bool
+	}{
+		{"loading on World", false, worldPage, false},
+		{"ready on World", true, worldPage, true},
+		{"loading on Logs", false, logsPage, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sc, _, _ := testScene(t)
+			sc.session.appCtx = t.Context()
+			t.Cleanup(func() {
+				if sc.session.simCancel != nil {
+					sc.session.simCancel()
+				}
+			})
+			iso.SetModelsWarmed(0)
+			if tc.ready {
+				iso.SetModelsWarmed(shaders.ObjectKinds)
+			}
+			s := &viewerState{page: tc.page}
+			s.session = sc.session
+			s.simHeld = true
+			s.releaseSim()
+			if started := s.session.simCancel != nil; started != tc.want || s.simHeld == tc.want {
+				t.Errorf("started %v, held %v; want started %v", started, s.simHeld, tc.want)
+			}
+			if s.session.simCancel != nil {
+				s.session.simCancel()
+			}
+		})
+	}
+}

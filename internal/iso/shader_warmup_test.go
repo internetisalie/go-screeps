@@ -1,29 +1,69 @@
 package iso
 
-import "testing"
+import (
+	"testing"
+	"time"
 
-// A frame draws one model it has not drawn before and holds the rest back until later frames;
-// a model once drawn is never held back again.
-func TestShaderWarmup(t *testing.T) {
-	var w shaderWarmup
-	w.beginFrame()
-	if w.shader(1) == nil {
-		t.Fatal("the first new model of a frame was held back")
+	"github.com/bankai-tensei/gowaku/paint"
+
+	"go-screeps/internal/iso/shaders"
+)
+
+// The warm-up takes one new model a slow frame and doubles while frames are fast, and the world is
+// ready once every model has been drawn.
+func TestModelWarmup(t *testing.T) {
+	w := modelWarmup{batch: 1}
+	var cv paint.Canvas
+	start := time.Unix(0, 0)
+	slow := 2 * fastFrame
+
+	// Slow frames, as with an empty shader cache: one model each.
+	for i := 1; i <= 3; i++ {
+		w.warm(&cv, start.Add(time.Duration(i)*slow))
+		if w.warmed != i {
+			t.Fatalf("after slow frame %d: warmed %d, want %d", i, w.warmed, i)
+		}
 	}
-	if w.shader(9) != nil || !w.waiting {
-		t.Fatal("a second new model in the same frame was drawn")
+	// Fast frames, as with a warm cache: 2, 4, 8 … new models.
+	now := start.Add(3 * slow)
+	want := 3
+	for _, batch := range []int{2, 4, 8} {
+		now = now.Add(time.Millisecond)
+		w.warm(&cv, now)
+		want = min(want+batch, shaders.ObjectKinds)
+		if w.warmed != want {
+			t.Fatalf("fast frame with batch %d: warmed %d, want %d", batch, w.warmed, want)
+		}
 	}
-	if w.shader(1) == nil {
-		t.Fatal("a model already drawn was held back")
+	// A slow frame drops back to one.
+	now = now.Add(slow)
+	w.warm(&cv, now)
+	if want = min(want+1, shaders.ObjectKinds); w.warmed != want {
+		t.Fatalf("slow frame after fast ones: warmed %d, want %d", w.warmed, want)
 	}
-	w.beginFrame()
-	if w.waiting {
-		t.Error("a new frame still reports a held-back model")
+	for w.warmed < shaders.ObjectKinds {
+		now = now.Add(time.Millisecond)
+		w.warm(&cv, now)
 	}
-	if w.shader(9) == nil || w.shader(1) == nil {
-		t.Fatal("the held-back model did not get its turn")
+	// Done: further frames change nothing.
+	w.warm(&cv, now.Add(time.Millisecond))
+	if w.warmed != shaders.ObjectKinds {
+		t.Fatalf("warmed %d past the end, want %d", w.warmed, shaders.ObjectKinds)
 	}
-	if w.shader(0) != nil || w.shader(99) != nil {
-		t.Error("a kind with no model has a shader")
+}
+
+func TestModelsReady(t *testing.T) {
+	before, _ := ModelsWarmed()
+	t.Cleanup(func() { SetModelsWarmed(before) })
+	SetModelsWarmed(0)
+	if ModelsReady() {
+		t.Fatal("ready with no model drawn")
+	}
+	if done, total := ModelsWarmed(); done != 0 || total != shaders.ObjectKinds {
+		t.Fatalf("ModelsWarmed = %d, %d; want 0, %d", done, total, shaders.ObjectKinds)
+	}
+	SetModelsWarmed(shaders.ObjectKinds + 5)
+	if !ModelsReady() {
+		t.Fatal("not ready with every model drawn")
 	}
 }

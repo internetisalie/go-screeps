@@ -128,9 +128,13 @@ MSL for Metal on macOS, and the outputs are committed, so an ordinary build
 does not need either tool. `objects.hlsl` is compiled once per object model
 (`objects_kNN`, with `OBJ_KIND` fixed): as one shader it took Intel's Vulkan
 driver about 30 s to compile with an empty shader cache, all on the UI thread,
-and the desktop offered to kill the window. Per model it takes 0.1–1.4 s, and
-the renderer introduces at most one new model per frame (`iso/shader_warmup.go`).
-Keep the ray-march loops `[loop]`: unrolled, every step inlines the whole scene.
+and the desktop offered to kill the window. Per model it takes 0.2–1.1 s. The
+World page compiles them before it shows the world, a few a frame under a
+"Loading 3D models" notice, and the simulation starts when they are done or
+another page is shown (`iso/shader_warmup.go`); with a warm cache that takes a
+few frames. Mark loops `[loop]`: unrolled, every step inlines the scene, and
+the ruined tower's rubble and flame loops alone took its compile from 1.1 s to
+2.7 s.
 
 `cmd/sim-bench` runs a matchup without the viewer, from a generated world, a
 `db.json` (`-db`) or a viewer save (`-state`). `-outcomes` reports per-bot turn

@@ -394,6 +394,9 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	layers := []core.Widget{s.worldSurface()}
+	if !iso.ModelsReady() {
+		return basic.Stack{Children: append(layers, s.loadingNotice(th))}
+	}
 
 	// Top-left subtle room watermark
 	watermark := basic.Text{Content: s.snap.Room, Style: th.Text.Title.WithColor(sty.Text.Watermark)}
@@ -420,6 +423,22 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	}
 
 	return basic.Stack{Children: layers}
+}
+
+// loadingNoticeDelay is how long the loading notice stays blank: with the models in the driver's
+// cache the World page draws them all in a few frames, and the notice should not flash.
+const loadingNoticeDelay = 300 * time.Millisecond
+
+// loadingNotice covers the world while it compiles the object models (iso.ModelsReady): the world
+// is not drawn until they are, and the simulation waits.
+func (s *worldPaneState) loadingNotice(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
+	var text core.Widget = basic.SizedBox{}
+	if time.Since(s.openedAt) >= loadingNoticeDelay {
+		done, total := iso.ModelsWarmed()
+		text = widgets.Muted(th, fmt.Sprintf("Loading 3D models…  %d of %d", done, total))
+	}
+	return basic.PositionedFill{Child: basic.Container{Color: sty.Surface.Background, Child: basic.Center{Child: text}}}
 }
 
 // Bottom Hotkey Hint Strip matching SB-1.jpg.

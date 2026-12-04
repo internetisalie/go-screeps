@@ -679,7 +679,7 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
                 float3(-0.386, 0.460, 0.075), float3(-0.531, 0.142, 0.100), float3(-0.356, -0.508, 0.070),
                 float3(-0.129, -0.483, 0.105), float3(0.437, -0.366, 0.085), float3(0.465, -0.124, 0.095)
             };
-            for (int i = 0; i < 9; i++) {
+            [loop] for (int i = 0; i < 9; i++) {
                 float3 c = chunks[i];
                 float3 rq = p - float3(c.x, c.z * 0.45, c.y);
                 rq.xz = rot2(rq.xz, float(i) * 2.3);
@@ -702,7 +702,7 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
             float4(-0.07, 0.20, -0.06, 0.62), float4(0.10, 0.20, -0.12, 0.44), float4(-0.15, 0.20, 0.06, 0.38),
             float4(0.08, 0.45, 0.30, 0.24), float4(-0.30, 0.14, -0.30, 0.22)
         };
-        for (int f = 0; f < 5; f++) {
+        [loop] for (int f = 0; f < 5; f++) {
             float4 fi = fires[f];
             float3 fq = p - fi.xyz;
             float flick = 0.80 + 0.12 * sin(t * 11.0 + float(f) * 2.1) + 0.08 * sin(t * 23.0 + float(f) * 4.3);

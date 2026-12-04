@@ -786,12 +786,12 @@ func (p *Painter) Paint(cv *paint.Canvas, sz geom.Size) {
 func (f *renderFrame) draw() {
 	f.fitCamera()
 	f.p.LastSize = f.sz
-	objectShaders.beginFrame()
 	f.cv.Save()
 	f.cv.ClipRect(geom.Rect{W: f.sz.W, H: f.sz.H})
 
 	// Background
 	f.cv.DrawRect(geom.Rect{W: f.sz.W, H: f.sz.H}, paint.Paint{Color: geom.Hex(0x0f1216)})
+	models.warm(f.cv, time.Now())
 
 	f.snap = f.p.Snap
 	f.cam = f.p.Cam
@@ -2751,7 +2751,10 @@ func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, anim
 func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, obj screeps.RoomObject, showHP bool) bool {
 	// Render true 3D raymarched SDF models on the GPU when available.
 	if kind, pX, pTop, pBot, ok := sdfObjectKind(obj); ok {
-		if shader := objectShaders.shader(kind); shader != nil {
+		if !ModelsReady() {
+			return true // the loading notice covers the world until the models are compiled
+		}
+		if shader := shaders.Objects(kind); shader != nil {
 			factionCol := objectFactionColor(obj)
 
 			en, capVal := objEnergy(obj)
