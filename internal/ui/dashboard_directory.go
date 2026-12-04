@@ -106,12 +106,17 @@ func (s *coloniesPaneState) directoryRow(th *theme.Theme, name, status string, a
 
 func (s *coloniesPaneState) toggleBookmark(name string) {
 	s.SetState(func() {
-		i, found := slices.BinarySearch(s.bookmarks, name)
-		if found {
-			s.bookmarks = slices.Delete(s.bookmarks, i, i+1)
-		} else {
-			s.bookmarks = slices.Insert(s.bookmarks, i, name)
-		}
+		toggleBookmark(&s.bookmarks, name)
 		s.Widget().saved()
 	})
+}
+
+// toggleBookmark adds name to the sorted list, or takes it out when it is there.
+func toggleBookmark(list *[]string, name string) {
+	i, found := slices.BinarySearch(*list, name)
+	if found {
+		*list = slices.Delete(*list, i, i+1)
+	} else {
+		*list = slices.Insert(*list, i, name)
+	}
 }

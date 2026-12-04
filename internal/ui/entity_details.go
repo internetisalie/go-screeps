@@ -19,7 +19,26 @@ type entityDetails struct {
 	store                       *storeDetails
 	controller                  *controllerDetails
 	spawning                    *spawnDetails
+	site                        *siteDetails
+	cooldown                    *cooldownDetails
+	assignment                  *creepAssignment // from the creep's bot Memory; only the selection card reads it
 }
+
+// siteDetails is a construction site's build progress.
+type siteDetails struct {
+	structureType   string
+	progress, total int
+}
+
+// cooldownDetails is the ticks a link or extractor waits before it can act again, out of the
+// longest wait it can have.
+type cooldownDetails struct {
+	remaining, full int
+}
+
+// cooldownFull is the longest cooldown of each structure that has one: an extractor waits
+// EXTRACTOR_COOLDOWN ticks, a link one tick per tile sent across the room.
+var cooldownFull = map[string]int{"extractor": 5, "link": 49}
 
 type creepDetails struct {
 	fatigue, ttl, carryParts int
@@ -69,6 +88,15 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 		d.controller = describeController(obj, tick)
 	case "spawn", "invaderCore":
 		d.spawning = describeSpawn(obj, tick)
+	case "constructionSite":
+		d.site = &siteDetails{}
+		d.site.structureType, _ = obj.Raw["structureType"].(string)
+		d.site.progress, _ = intField(obj.Raw, "progress")
+		d.site.total, _ = intField(obj.Raw, "progressTotal")
+	}
+	if full, ok := cooldownFull[obj.Type]; ok {
+		n, _ := intField(obj.Raw, "cooldown") // the snapshot leaves out a cooldown of 0
+		d.cooldown = &cooldownDetails{remaining: n, full: max(full, n)}
 	}
 	return d
 }
@@ -77,6 +105,7 @@ type controllerDetails struct {
 	level, progress, progressTotal     int
 	downgrade, safeModeAvailable       *int // Zero is meaningful; nil means unavailable.
 	safeMode, reserved, upgradeBlocked int  // Remaining active ticks.
+	safeModeCooldown                   int  // Ticks until safe mode can be activated again.
 	reservationUser                    string
 }
 
@@ -97,6 +126,7 @@ func describeController(obj screeps.RoomObject, tick int64) *controllerDetails {
 		return 0
 	}
 	c.safeMode = remaining("safeMode")
+	c.safeModeCooldown = remaining("safeModeCooldown")
 	if n, ok := intField(obj.Raw, "safeModeAvailable"); ok {
 		c.safeModeAvailable = &n
 	}

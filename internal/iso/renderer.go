@@ -14,6 +14,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/text"
 )
 
 const (
@@ -590,6 +591,12 @@ type Painter struct {
 	CreepPos       map[string][2]float32 // interpolated (x, y) per creep ID
 	ShowVisuals    bool
 	Blueprints     map[string][]screeps.VisualOp
+	HideBlueprints bool
+	HideSpeech     bool
+	HideBorders    bool
+	// Speech lays out what creeps say this tick; the page that owns the painter sets its
+	// Shaper and Style in Build. Without a Shaper no speech is drawn.
+	Speech         *text.Labels
 	HideBeams      bool
 	HideHPBars     bool
 	ShowGrid       bool
@@ -822,6 +829,7 @@ func (f *renderFrame) draw() {
 	f.drawBorders()
 	f.drawBeams()
 	f.drawVisuals()
+	f.drawSpeech()
 	f.cv.Restore()
 }
 
@@ -1660,7 +1668,7 @@ func drawRaisedCreep(it drawItem, f *renderFrame) {
 
 func (f *renderFrame) drawBorders() {
 	// Room Boundary Delineation: crisp translucent borders along every rendered 50x50 room
-	if f.multiRoom {
+	if f.multiRoom && !f.p.HideBorders {
 		for _, r := range f.visRooms {
 			if !r.isCenter {
 				drawRoomBorderYaw(f.cv, &f.path, r, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, hexAlpha(0x78909c, 0.35), 1.0)
@@ -1703,16 +1711,58 @@ func (f *renderFrame) drawBeams() {
 }
 
 func (f *renderFrame) drawVisuals() {
-	// Pass 4: RoomVisual overlay (if enabled)
-	if f.p.ShowVisuals {
-		for _, r := range f.visRooms {
+	// Pass 4: bot blueprints and the RoomVisual overlay, each a layer of its own.
+	for _, r := range f.visRooms {
+		if !f.p.HideBlueprints {
 			for _, v := range f.p.Blueprints[r.snap.Room] {
 				drawVisualOp(f.cv, &f.path, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, float32(r.offX), float32(r.offY), v)
 			}
+		}
+		if f.p.ShowVisuals {
 			for _, v := range r.snap.Visuals {
 				drawVisualOp(f.cv, &f.path, f.originX, f.originY, f.halfW, f.halfH, f.cosY, f.sinY, float32(r.offX), float32(r.offY), v)
 			}
 		}
+	}
+}
+
+// Speech bubble colours and padding, in pixels: the bubble keeps its size at every zoom so
+// the text stays readable.
+var (
+	speechFill   = geom.RGBA(0.96, 0.97, 0.98, 0.92)
+	speechStroke = geom.RGBA(0.12, 0.16, 0.22, 0.55)
+	speechInk    = geom.RGBA(0.07, 0.09, 0.12, 1)
+)
+
+const speechPadX, speechPadY = 4, 2
+
+// drawSpeech draws what each creep said this tick (Creep.say) in a bubble above it.
+func (f *renderFrame) drawSpeech() {
+	if f.p.HideSpeech || f.p.Speech == nil || f.p.Speech.Shaper == nil {
+		return
+	}
+	for _, c := range f.allCreeps {
+		say, _ := c.obj.Raw["say"].(string)
+		if say == "" {
+			continue
+		}
+		frx, fry := rotateYawF(c.gfx, c.gfy, f.cosY, f.sinY)
+		cx := f.originX + (frx-fry)*f.halfW
+		tip := f.originY + (frx+fry)*f.halfH - 2.2*f.halfH
+		l := f.p.Speech.Get(say)
+		sz := l.Size()
+		box := geom.Rect{X: cx - sz.W/2 - speechPadX, Y: tip - sz.H - 2*speechPadY - 3, W: sz.W + 2*speechPadX, H: sz.H + 2*speechPadY}
+		if box.X+box.W < 0 || box.X > f.sz.W || box.Y+box.H < 0 || box.Y > f.sz.H {
+			continue
+		}
+		f.cv.DrawRRect(geom.RRectAll(box, 4), paint.Paint{Color: speechFill, Stroke: &paint.Stroke{Width: 1, Color: speechStroke}})
+		f.path.Reset() // the pointer under the bubble
+		f.path.MoveTo(cx-3, box.Y+box.H-0.5)
+		f.path.LineTo(cx+3, box.Y+box.H-0.5)
+		f.path.LineTo(cx, tip)
+		f.path.Close()
+		f.cv.DrawPath(&f.path, paint.Paint{Color: speechFill})
+		f.cv.DrawText(l, geom.Offset{X: cx, Y: box.Y + box.H/2}, paint.TextAnchor{X: 0.5, Y: 0.5}, speechInk)
 	}
 }
 

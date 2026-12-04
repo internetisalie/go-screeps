@@ -99,6 +99,12 @@ func (c controllerSection) rows() []core.Widget {
 			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
 		})
 	}
+	if rem := ctrl.safeModeCooldown; rem > 0 {
+		rows = append(rows, basic.Text{
+			Content: fmt.Sprintf("Safe Mode Cooldown: %d ticks", rem),
+			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+		})
+	}
 	if rem := ctrl.reserved; rem > 0 {
 		resOwner := ctrl.reservationUser
 		if u := users[resOwner]; u != "" {
@@ -143,9 +149,10 @@ func (s storeSection) rows() []core.Widget {
 }
 
 type creepActivitySection struct {
-	creep  *creepDetails
-	action string
-	th     *theme.Theme
+	creep      *creepDetails
+	action     string
+	assignment *creepAssignment
+	th         *theme.Theme
 }
 
 func (c creepActivitySection) rows() []core.Widget {
@@ -154,6 +161,14 @@ func (c creepActivitySection) rows() []core.Widget {
 	th := c.th
 	if len(c.creep.body) > 0 {
 		rows = append(rows, inspectorSection(bodyPartsGraph(c.creep.body, c.creep.ttl, th)))
+	}
+	if a := c.assignment; a != nil {
+		if a.role != "" {
+			rows = append(rows, labelledLine(th, "Role:", a.role, th.Color.Ink))
+		}
+		if a.task != "" {
+			rows = append(rows, labelledLine(th, "Task:", a.task, th.Color.Ink))
+		}
 	}
 	act := c.action
 	if act == "" {
@@ -180,4 +195,20 @@ func (c creepActivitySection) rows() []core.Widget {
 		},
 	}))
 	return rows
+}
+
+// labelledLine is a muted label and a one-line value.
+func labelledLine(th *theme.Theme, label, value string, color geom.Color) core.Widget {
+	return basic.Row{
+		Size:    layout.MainMin,
+		Cross:   layout.CrossCenter,
+		Spacing: 5,
+		Children: []core.Widget{
+			widgets.Muted(th, label),
+			basic.Expanded{Child: overlay.Tooltip{Message: value, Child: basic.Text{
+				Content: value,
+				Style:   th.Text.Caption.WithColor(color).WithMaxLines(1),
+			}}},
+		},
+	}
 }

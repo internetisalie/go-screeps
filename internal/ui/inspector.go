@@ -163,10 +163,6 @@ func (s *worldPaneState) followButton(id string) core.Widget {
 	}}
 }
 
-func (s *worldPaneState) buildObjectCard(obj screeps.RoomObject, users map[string]string, gameTime int64, trailing core.Widget, th *theme.Theme) core.Widget {
-	return entityCard{details: describeEntity(obj, gameTime), users: users, trailing: trailing, th: th}
-}
-
 // creepControls are a creep's card buttons: its Memory in the Console, when
 // the simulation is local, and Follow.
 func (s *worldPaneState) creepControls(obj screeps.RoomObject) core.Widget {
@@ -196,9 +192,9 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		return nil
 	}
 
-	terrainName, moveCost := s.selectedTerrain()
-
+	terrainName := s.selectedTerrain()
 	tileObjs := selectionStack(s)
+	cost := tileCostOf(terrainName, s.tileObjects(s.cam.SelectedX, s.cam.SelectedY), s.snap.Users)
 
 	rows := []core.Widget{
 		basic.Row{
@@ -221,7 +217,8 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 				}, th),
 			},
 		},
-		widgets.Muted(th, fmt.Sprintf("Terrain: %s • Move Cost: %d", terrainName, moveCost)),
+		widgets.Muted(th, cost.terrainLine(terrainName)),
+		widgets.Muted(th, cost.pathLine()),
 	}
 
 	if len(tileObjs) > 0 {
@@ -244,7 +241,9 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		if selObj.Type == "creep" || selObj.Type == "powerCreep" {
 			followToggle = s.creepControls(selObj)
 		}
-		rows = append(rows, s.buildObjectCard(selObj, s.snap.Users, s.snap.GameTime, followToggle, th))
+		d := describeEntity(selObj, s.snap.GameTime)
+		d.assignment = s.creepAssignment(selObj)
+		rows = append(rows, entityCard{details: d, users: s.snap.Users, trailing: followToggle, th: th})
 	} else {
 		rows = append(rows, widgets.Empty(th, "Empty tile."))
 	}
@@ -283,17 +282,29 @@ func selectionStack(s *worldPaneState) []screeps.RoomObject {
 	return tileObjs
 }
 
-func (s *worldPaneState) selectedTerrain() (string, int) {
-	terrainName, moveCost := "plain", 2
+// selectedTerrain names the selected tile's terrain.
+func (s *worldPaneState) selectedTerrain() string {
 	if len(s.snap.Terrain) >= iso.GridSize*iso.GridSize {
 		switch s.snap.Terrain[s.cam.SelectedY*iso.GridSize+s.cam.SelectedX] {
 		case '1':
-			terrainName, moveCost = "wall", 255
+			return "wall"
 		case '2':
-			terrainName, moveCost = "swamp", 10
+			return "swamp"
 		case '3':
-			terrainName, moveCost = "wall+swamp", 255
+			return "wall+swamp"
 		}
 	}
-	return terrainName, moveCost
+	return "plain"
+}
+
+// tileObjects is every object on a tile of the room in view, the followed creep's filter
+// aside.
+func (s *worldPaneState) tileObjects(x, y int) []screeps.RoomObject {
+	var objs []screeps.RoomObject
+	for _, o := range s.snap.Objects {
+		if o.X == x && o.Y == y {
+			objs = append(objs, o)
+		}
+	}
+	return objs
 }

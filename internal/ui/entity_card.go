@@ -33,6 +33,12 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
 		})
 	}
+	if site := d.site; site != nil && site.structureType != "" {
+		staticRows = append(staticRows, basic.Text{
+			Content: "Building: " + site.structureType,
+			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+		})
+	}
 	if mt := d.mineralType; mt != nil {
 		staticRows = append(staticRows, basic.Text{
 			Content: "Type: " + *mt,
@@ -169,6 +175,16 @@ func (c entityCard) telemetryRows() []core.Widget {
 		rows = append(rows, controllerSection{ctrl: d.controller, users: c.users, th: th}.rows()...)
 	}
 	rows = append(rows, c.resourceRows()...)
+	if site := d.site; site != nil && site.total > 0 {
+		rows = append(rows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", site.progress, site.total), site.progress, site.total, sty.Gauge.Progress, th))
+	}
+	if cd := d.cooldown; cd != nil {
+		value := "Ready"
+		if cd.remaining > 0 {
+			value = fmt.Sprintf("%d ticks", cd.remaining)
+		}
+		rows = append(rows, stacked.gauge("Cooldown", value, cd.remaining, cd.full, sty.Gauge.Cooldown, th))
+	}
 	if sp := d.spawning; sp != nil {
 		rows = append(rows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), sty.Gauge.Spawn, th))
 	}
@@ -179,7 +195,7 @@ func (c entityCard) telemetryRows() []core.Widget {
 		rows = append(rows, storeSection{store: d.store, mode: mode, th: th}.rows()...)
 	}
 	if d.creep != nil {
-		rows = append(rows, creepActivitySection{creep: d.creep, action: d.action, th: th}.rows()...)
+		rows = append(rows, creepActivitySection{creep: d.creep, action: d.action, assignment: d.assignment, th: th}.rows()...)
 	}
 	if d.decay != nil {
 		rem := *d.decay

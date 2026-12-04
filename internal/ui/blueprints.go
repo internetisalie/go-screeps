@@ -11,7 +11,7 @@ import (
 // Sample plans at display cadence independently of simulation speed. Switching rooms
 // or explicitly enabling the layer requests a fresh sample immediately.
 func (s *worldScene) refreshBlueprints(force bool) {
-	if !s.painter.ShowVisuals || s.session.localRunner == nil {
+	if s.painter.HideBlueprints || s.session.localRunner == nil {
 		return
 	}
 	if !force && s.blueprintRoom == s.snap.Room && time.Since(s.blueprintAt) < 250*time.Millisecond {

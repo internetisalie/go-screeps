@@ -18,9 +18,12 @@ import (
 	"go-screeps/internal/ui/widgets"
 )
 
+// eventKinds are the event filters, "All" first: a label and the WorldEvent.Kind it keeps.
+var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}}
+
 func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 	var filters, rows []core.Widget
-	for _, item := range []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}} {
+	for _, item := range eventKinds {
 		filters = append(filters, sbRadioTextItem(item.label, s.eventFilter == item.kind, func() { s.SetState(func() { s.eventFilter = item.kind }) }, th))
 	}
 	var preview engine.WorldEvent

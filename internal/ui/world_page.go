@@ -6,6 +6,7 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/input"
+	"github.com/bankai-tensei/gowaku/text"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/field"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
@@ -22,6 +23,9 @@ type worldModel struct {
 	hoverMinimapRoom string                 // the room under the pointer on the minimap
 	selectedStackIdx int                    // the entity picked among those on the selected tile
 	roomCtrl         *field.InputController // the room field in the minimap header
+	creepMem         creepMemoryRead        // the selected creep's Memory, for its role and task
+	eventFilter      string                 // the Event Feed's kind filter; "" keeps all
+	speech           text.Labels            // the layouts of what creeps say, for the painter
 
 	dragging  bool
 	orbiting  bool
@@ -43,6 +47,10 @@ type worldPane struct {
 	reset func() // starts the local simulation afresh
 	// openConsole shows a bot's Memory at path on the Console page.
 	openConsole func(bot string, path lua.MemoryPath)
+	// bookmarks are the bookmarked rooms, sorted, shared with Colonies; saved stores them
+	// with the world. Without them the page shows no bookmarks.
+	bookmarks *[]string
+	saved     func()
 }
 
 func (worldPane) CreateState() core.State { return &worldPaneState{} }
@@ -62,7 +70,11 @@ func (s *worldPaneState) DidUpdateWidget(core.Widget) {
 }
 
 func (s *worldPaneState) Build(ctx core.BuildContext) core.Widget {
-	return s.shortcuts(s.buildSB1(basic.ThemeOf(ctx)))
+	th := basic.ThemeOf(ctx)
+	s.speech.Shaper, _ = core.DependOn[*text.Shaper](ctx)
+	s.speech.Style = th.Text.Caption.WithSize(10.5)
+	s.painter.Speech = &s.speech
+	return s.shortcuts(s.buildSB1(th))
 }
 
 // shortcuts wires the keys the page's tooltips name: H for zen mode, Space

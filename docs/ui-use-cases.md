@@ -11,8 +11,8 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 
 | Priority | Done | Partial | Planned | Total |
 | :--- | :---: | :---: | :---: | :---: |
-| **Must** | 10 | 6 | 0 | **16** |
-| **Should** | 6 | 6 | 1 | **13** |
+| **Must** | 16 | 0 | 0 | **16** |
+| **Should** | 7 | 5 | 1 | **13** |
 | **Could** | 0 | 0 | 7 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
@@ -32,19 +32,19 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 ## 2. Camera, Navigation & World Map
 - **UC-2.1 Pan, Zoom, Orbit & Reset Camera** **`[Must]`** `[Done]` — Drag to pan, wheel to zoom about the pointer, right-drag to orbit, Yaw button for 90° turns, Reset Cam.
 - **UC-2.2 Seamless Multi-Room Navigation** **`[Must]`** `[Done]` — Panning across a room edge makes the neighbour current; four yaw-tracked edge pills switch rooms; the surrounding rooms are drawn.
-- **UC-2.3 Room Jump & Bookmarks** **`[Must]`** `[Partial]` — A room field in the World page's minimap header. The Colonies page has bookmarks (star toggle, saved with the world) and a directory of bookmarked, owned and nearby rooms. Missing: bookmarks or quick-jump buttons on the World page.
+- **UC-2.3 Room Jump & Bookmarks** **`[Must]`** `[Done]` — A room field in the World page's minimap header, and under it a star that bookmarks the room in view and a pill per bookmarked room that jumps there. The Colonies page shares the bookmarks (saved with the world) and has a directory of bookmarked, owned and nearby rooms.
 - **UC-2.4 Sector Minimap / World Overview** **`[Should]`** `[Partial]` — Collapsible 5×5 minimap in the World sidebar with terrain, ownership tint, structure and creep blips, and click-to-switch-room; the Colonies page has a 5×5 sector map that marks rooms with hostiles. Missing: raid / combat marks on the World minimap.
 - **UC-2.5 Follow Selected Unit** **`[Should]`** `[Done]` — Follow on the selection card keeps the camera on the creep and switches rooms when it crosses an exit.
-- **UC-2.6 Jump to Event** **`[Should]`** `[Partial]` — The Colonies page's Event Detail jumps to World centred on the event's tile when it has one (`WorldEvent.HasTile`), else to its room; event rows there jump to the room. Clicking a World event-feed entry switches to its room. Missing: centring on the tile from the World feed.
+- **UC-2.6 Jump to Event** **`[Should]`** `[Done]` — The Colonies page's Event Detail, and an entry of the World event feed, open World centred on the event's tile when it has one (`WorldEvent.HasTile`), else on its room; the World feed also selects the tile. Event rows on Colonies jump to the room.
 
 ---
 
 ## 3. Inspection & Selection
 - **UC-3.1 Hover Quick-Inspect Tooltip** **`[Must]`** `[Done]` — The hovered tile's top entity in a floating card: icon, name, coordinates, type, owner, HP, last action, and how many more share the tile.
 - **UC-3.2 Click-to-Select & Stacked Entity Disambiguation** **`[Must]`** `[Done]` — Clicking a tile selects it; when several entities share it, icon tabs in the selection card (and `Tab`) pick each one.
-- **UC-3.3 Location Detail Pane** **`[Must]`** `[Partial]` — The selection card shows room, `(x, y)`, terrain (`plain` / `swamp` / `wall`), its base move cost, and the entities on the tile. Missing: the real CostMatrix cost, with roads and structures counted.
-- **UC-3.4 Unit (Creep) Detail Inspector** **`[Must]`** `[Partial]` — Name, owner, HP, TTL, fatigue, store, body-part tiles, an `Action:` line (last tick's action and target tile, from the action log), Follow, and a Console button that opens `Memory.creeps[name]` in the Memory tree. Missing: the creep's role and the task or target object its bot assigned.
-- **UC-3.5 Structure Detail Inspector** **`[Must]`** `[Partial]` — Controller (RCL, progress, downgrade, Safe Mode, reservation, `upgradeBlocked`), spawns and invader cores (spawning creep and progress), energy and stores, hits, decay timers, source regeneration, mineral type and amount. Missing: cooldowns (link, extractor, lab and others; the snapshot carries them) and construction-site progress, which is drawn on the map but not shown in the card.
+- **UC-3.3 Location Detail Pane** **`[Must]`** `[Done]` — The selection card shows room, `(x, y)`, terrain (`plain` / `swamp` / `wall`), the fatigue a step there costs per part, the path cost a default search gives the tile (roads 1, swamp 5, obstacles 255, with the player a private rampart lets through or an obstacle site blocks), whether a creep stands there, and the entities on the tile.
+- **UC-3.4 Unit (Creep) Detail Inspector** **`[Must]`** `[Done]` — Name, owner, HP, TTL, fatigue, store, body-part tiles, the `Role:` and `Task:` its bot keeps in Memory (the bundled bots' `role`, `job`, `builderOrder` and `targetRoom`, the target named by type and tile), an `Action:` line (last tick's action and target tile, from the action log), Follow, and a Console button that opens `Memory.creeps[name]` in the Memory tree.
+- **UC-3.5 Structure Detail Inspector** **`[Must]`** `[Done]` — Controller (RCL, progress, downgrade, Safe Mode and its cooldown, reservation, `upgradeBlocked`), spawns and invader cores (spawning creep and progress), construction sites (structure and build progress), link and extractor cooldowns, energy and stores, hits, decay timers, source regeneration, mineral type and amount.
 
 ---
 
@@ -52,13 +52,13 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 - **UC-4.1 Colony Dashboard Cards** **`[Must]`** `[Done]` — Per-colony cards on the Colonies page: RCL, energy / capacity, spawn HP, roles actual / desired, next spawn and saving, threat, remote / raid target. See [ui.md](ui.md#colonies).
 - **UC-4.2 Empire & GCL Header** **`[Should]`** `[Partial]` — The top bar shows GCL level and progress, colonies, rooms and creeps. Missing: net energy income / spend per tick.
 - **UC-4.3 Bot CPU & Memory Profiler** **`[Should]`** `[Partial]` — Profiler page (F3): per bot and NPC script, metered CPU per tick (mean, peak, min, share of the limit, interrupted turns, wall time), bucket, CPU and bucket charts over 60 / 300 / 1,000 ticks, and Engine Timing (where a tick's wall time goes). Missing: Lua memory usage (golua does not report a bot's heap).
-- **UC-4.4 Colony Event Feed with Filters** **`[Must]`** `[Partial]` — The Colonies page's event list filters by category (`All`, `Combat`, `Raid`, `RCL`, `Build`, `Danger`, `Spawn`). Missing: filters on the World sidebar's event feed.
+- **UC-4.4 Colony Event Feed with Filters** **`[Must]`** `[Done]` — The Colonies page's event list and the World sidebar's event feed filter by category (`All`, `Combat`, `Raid`, `RCL`, `Build`, `Danger`, `Spawn`; icons on World).
 - **UC-4.5 Per-Bot Console & Interactive Lua REPL** **`[Should]`** `[Done]` — Logs page (F4) with the Bots rail, level filters (`All`, `Info`, `Warn`, `Error`), search, Clear and error tracebacks, for bots and NPC scripts; Console page (F6) with a Lua prompt in the bot's VM.
 
 ---
 
 ## 5. Tactical Visual Overlays & Layers
-- **UC-5.1 Layer Toggle Bar** **`[Must]`** `[Partial]` — Toggles for Visuals (`RoomVisual` and blueprint plans together), Beams, HP Bars, Grid and Tower DPS. Missing: creep speech bubbles, room borders, and a blueprint toggle separate from Visuals.
+- **UC-5.1 Layer Toggle Bar** **`[Must]`** `[Done]` — Toggles for Visuals (`RoomVisual`), Blueprints (bot plans), Speech (`Creep.say` bubbles), Borders (room boundaries), Beams, HP Bars, Grid and Tower DPS.
 - **UC-5.2 Tower Damage & Range Heatmap** **`[Should]`** `[Done]` — Tower DPS layer with a legend (600 per tick at range ≤ 5 down to 150 at range ≥ 20).
 - **UC-5.3 Pathfinding / CostMatrix Inspector** **`[Could]`** `[Planned]` — Visualize walkable basins, exit anchors, or a selected creep's planned path.
 - **UC-5.4 Energy & Logistics Overlay** **`[Could]`** `[Planned]` — Highlight source → container → storage → extension bay flow and energy fill levels.

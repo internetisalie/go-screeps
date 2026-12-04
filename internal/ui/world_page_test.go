@@ -18,6 +18,8 @@ type worldHost struct {
 	model       *worldModel
 	scene       *worldScene
 	openConsole func(bot string, path lua.MemoryPath)
+	bookmarks   *[]string
+	saved       func()
 }
 
 func (worldHost) CreateState() core.State { return &worldHostState{} }
@@ -30,7 +32,8 @@ func (h *worldHostState) InitState() {
 }
 
 func (h *worldHostState) Build(core.BuildContext) core.Widget {
-	return worldPane{model: h.Widget().model, scene: h.Widget().scene, reset: func() {}, openConsole: h.Widget().openConsole}
+	w := h.Widget()
+	return worldPane{model: w.model, scene: w.scene, reset: func() {}, openConsole: w.openConsole, bookmarks: w.bookmarks, saved: w.saved}
 }
 
 // The World page's keys do what its tooltips say, and what the page keeps

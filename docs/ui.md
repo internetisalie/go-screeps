@@ -54,15 +54,15 @@ cards.
 
 The 3D isometric map with its controls. Storyboards [SB-1](mockups/SB-1.jpg) (chrome, sidebar, minimap)
 and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
-[ui-world](captures/ui-world.png), a followed builder selected.
+[ui-world](captures/ui-world.png), an upgrader selected; its bot says each creep's role.
 
 ### Layout
 
 | Region | Contents | What stays put |
 |---|---|---|
 | Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; Reset simulation; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
-| Layers strip | Toggles: Visuals (`RoomVisual` and bot blueprints together), Beams, HP Bars, Grid, Tower DPS. | — |
-| Left sidebar, 288 px | Heading "Bots · highest-RCL colony"; a card per bot (emblem, name, RCL, home room, creep total, energy gauge, one status line: threat, raid target, next spawn, or "Economy stable"); click opens the bot's home room. Then Event Feed (Live) and Minimap (Empire), each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
+| Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS. | — |
+| Left sidebar, 288 px | Heading "Bots · highest-RCL colony"; a card per bot (emblem, name, RCL, home room, creep total, energy gauge, one status line: threat, raid target, next spawn, or "Economy stable"); click opens the bot's home room. Then Event Feed (Live), with its kind filter, and Minimap (Empire) with the bookmark row under its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); Tower DPS legend (top right, while that layer is on); four room-edge pills that follow the camera's yaw; hover card (bottom left); selection card, 312 px (bottom right). | — |
 | Hint bar | Mouse help and the session status text. | — |
 
@@ -75,23 +75,35 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar, the edge pills a
   (`worldScene.recenterOnPan`). Reset Cam keeps the yaw and refits.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.
-- **Selection card** (`inspector.go` `buildFloatingSelectionCard`): location and terrain with its base
-  move cost; when several entities share the tile, icon tabs (and Tab) pick one; then the entity card
-  (`entity_card.go`): HP, controller progress, downgrade, safe mode, reservation and upgrade block;
-  source energy and regeneration; mineral type and amount; spawning creep and progress (spawns and
-  invader cores); store; decay. A creep adds fatigue, its body as lettered part tiles with TTL, and an
-  `Action:` line from the engine's action log (last tick's action and target tile, or Idle). Its header
-  has a Console button that opens `Memory.creeps[name]` in the Console's Memory tree, and Follow.
+- **Selection card** (`inspector.go` `buildFloatingSelectionCard`): location; terrain with the fatigue
+  a step costs per part; the path cost a default search gives the tile (`tile_cost.go`: plain 1, swamp
+  5, road 1, obstacles 255; a private rampart's owner and an obstacle site's owner see it differently,
+  and a creep on the tile is noted). When several entities share the tile, icon tabs (and Tab) pick
+  one; then the entity card (`entity_card.go`): HP, controller progress, downgrade, safe mode and its
+  cooldown, reservation and upgrade block; construction-site structure and progress; link and
+  extractor cooldown; source energy and regeneration; mineral type and amount; spawning creep and
+  progress (spawns and invader cores); store; decay. A creep adds fatigue, its body as lettered part
+  tiles with TTL, `Role:` and `Task:` lines, and an `Action:` line from the engine's action log (last
+  tick's action and target tile, or Idle). Role and task come from `Memory.creeps[name]`, read off the
+  UI thread once a tick (`creep_assignment.go`): `role`, a `job` (`Hive.act`) or `builderOrder`, and
+  `targetRoom`, the target named by type and tile when it is in the room. Its header has a Console
+  button that opens `Memory.creeps[name]` in the Console's Memory tree, and Follow.
 - **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
-- **Event Feed (Live)**: all world events, newest first, with icon and room tag; clicking one switches to
-  its room. It has no filters.
+- **Event Feed (Live)**: world events, newest first, with icon and room tag, filtered by kind (All, or
+  one kind's icon). Clicking one opens its room and, when it has a tile, centres on that tile and
+  selects it.
 - **Minimap (Empire)** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
   terrain, ownership tint, structure and creep blips. Clicking a room switches to it. Its header holds the
   room field: empty, it shows the room under the pointer on the minimap (or the room in view) as a
-  placeholder; Enter or the jump button goes there and clears it.
-- **Blueprints** (`blueprints.go`): a bot's planned structures drawn on the map while Visuals is on,
-  sampled at display rate.
+  placeholder; Enter or the jump button goes there and clears it. Under the header a star bookmarks the
+  room in view (or unpins it) and a pill per bookmarked room jumps there; the bookmarks are those of the
+  Colonies page, saved with the world.
+- **Blueprints** (`blueprints.go`): a bot's planned structures drawn on the map while that layer is
+  on, sampled at display rate.
+- **Speech**: what each creep said this tick (`Creep.say`) in a bubble above it, drawn by the renderer
+  at a fixed size (`iso` `drawSpeech`, laid out through the page's `text.Labels`).
+- **Borders**: the outlines of the rooms around the one in view.
 
 ## Colonies
 
@@ -260,12 +272,9 @@ the format is in [engine.md](engine.md#persistence).
 
 ## Open
 
-- World: bookmarks on the World page; filters on its Event Feed; centring on an event's tile from that
-  feed (only Colonies does it); raid and combat marks on its minimap.
-- Selection card: the CostMatrix cost of a tile (roads and structures counted), a creep's role and the
-  bot's assigned task, structure cooldowns (link, extractor, lab and others are in the snapshot but not
-  shown), and construction-site progress (drawn on the map, not in the card).
-- Layers: creep speech bubbles, room borders, a blueprint toggle separate from Visuals.
+- World: raid and combat marks on its minimap.
+- Selection card: a creep's role and task are read only from the bundled bots' Memory conventions;
+  another bot's creep shows none. Speech bubbles of creeps on one tile overlap.
 - Top bar: net energy income and spend per tick.
 - Profiler: Lua heap per bot (needs golua support).
 - The SB-4 and SB-5 panels in the table above.

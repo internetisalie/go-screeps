@@ -86,8 +86,9 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 		},
 		widgets.RoomTag(th, ev.Room),
 	)
-	return interact.GestureDetector{
-		OnTap: func() {
+	return interact.Pressable{
+		Label: fmt.Sprintf("Show %s in %s", ev.Message, ev.Room),
+		OnPress: func() {
 			if r.onSelect != nil {
 				r.onSelect(ev)
 			}

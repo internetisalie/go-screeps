@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
+	gicons "github.com/bankai-tensei/gowaku/icons"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
@@ -252,13 +254,25 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 	}
 }
 
-// Row 3: Layers Bar (Visuals, Beams, HP Bars, Grid, Tower DPS).
+// Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS).
 func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
 		widgets.Muted(th, "Layers:"),
 		sbIconPill(icons.Glyph("visuals"), "Visuals", s.painter.ShowVisuals, func() {
-			s.update(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals; s.refreshBlueprints(true) })
+			s.update(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals })
+			s.signal.Notify()
+		}, th),
+		sbIconPill(icons.Glyph("blueprint"), "Blueprints", !s.painter.HideBlueprints, func() {
+			s.update(func() { s.painter.HideBlueprints = !s.painter.HideBlueprints; s.refreshBlueprints(true) })
+			s.signal.Notify()
+		}, th),
+		sbIconPill(icons.Glyph("speech"), "Speech", !s.painter.HideSpeech, func() {
+			s.update(func() { s.painter.HideSpeech = !s.painter.HideSpeech })
+			s.signal.Notify()
+		}, th),
+		sbIconPill(icons.Glyph("borders"), "Borders", !s.painter.HideBorders, func() {
+			s.update(func() { s.painter.HideBorders = !s.painter.HideBorders })
 			s.signal.Notify()
 		}, th),
 		sbIconPill(icons.Glyph("beams"), "Beams", !s.painter.HideBeams, func() {
@@ -331,11 +345,14 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	}})
 	var feed core.Widget = basic.SizedBox{}
 	if !s.collapseEvents && s.session.localRunner != nil {
-		feed = eventFeed{events: s.session.localRunner.World().RecentEvents(0), th: th, onSelect: func(ev engine.WorldEvent) {
-			if ev.Room != "" {
-				s.switchRoom(ev.Room)
+		sections = append(sections, s.eventFilterBar(th))
+		var events []engine.WorldEvent
+		for _, ev := range s.session.localRunner.World().RecentEvents(0) {
+			if s.eventFilter == "" || ev.Kind == s.eventFilter {
+				events = append(events, ev)
 			}
-		}}
+		}
+		feed = eventFeed{events: events, th: th, onSelect: s.openEvent}
 	}
 	sections = append(sections, basic.Expanded{Child: feed})
 
@@ -347,6 +364,9 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
 		trailing: s.roomJump(),
 	}})
+	if bar := s.bookmarkBar(th); bar != nil {
+		sections = append(sections, bar)
+	}
 	if !s.collapseMinimap {
 		sections = append(sections, s.sidebarMinimap())
 	}
@@ -447,4 +467,69 @@ func (s *worldPaneState) roomJump() core.Widget {
 		}},
 		widgets.IconButton("Jump to room", "Jump to room (Enter)", icons.Glyph("jump"), false, func() { jump(ctrl.Text()) }),
 	}}
+}
+
+// eventFilterBar picks the kind of event the feed shows: All, or one kind by its icon.
+func (s *worldPaneState) eventFilterBar(th *theme.Theme) core.Widget {
+	var items []core.Widget
+	for _, k := range eventKinds {
+		pick := func() { s.SetState(func() { s.eventFilter = k.kind }) }
+		active := s.eventFilter == k.kind
+		if spec, ok := eventIcon(th, k.kind); ok {
+			items = append(items, sbRadioIconItem(th, spec.path, "Show "+k.label+" events", active, pick))
+		} else {
+			items = append(items, sbRadioTextItem(k.label, active, pick, th))
+		}
+	}
+	return basic.Row{Children: []core.Widget{sbRadioGroup(th, items...)}}
+}
+
+// openEvent shows an event in World: its room, and its tile, centred and selected, when it
+// has one.
+func (s *worldPaneState) openEvent(ev engine.WorldEvent) {
+	if ev.Room == "" {
+		return
+	}
+	s.switchRoom(ev.Room)
+	if !ev.HasTile {
+		return
+	}
+	s.update(func() {
+		s.cam.CenterOnTile(ev.X, ev.Y)
+		s.cam.Fitted = true
+		s.cam.SelectedX, s.cam.SelectedY = ev.X, ev.Y
+		s.selectedStackIdx = 0
+	})
+	s.signal.Notify()
+}
+
+// bookmarkBar is a star that bookmarks the room in view, or unpins it, and a pill per
+// bookmarked room that jumps there. The bookmarks are those of the Colonies page.
+func (s *worldPaneState) bookmarkBar(th *theme.Theme) core.Widget {
+	list := s.Widget().bookmarks
+	if list == nil || s.snap.Room == "" {
+		return nil
+	}
+	room := s.snap.Room
+	pinned := slices.Contains(*list, room)
+	label := "Bookmark " + room
+	if pinned {
+		label = "Unpin " + room
+	}
+	star := widgets.IconButton(label, label, gicons.Star(), pinned, func() {
+		s.SetState(func() {
+			toggleBookmark(list, room)
+			if saved := s.Widget().saved; saved != nil {
+				saved()
+			}
+		})
+	})
+	pills := []core.Widget{star}
+	for _, name := range *list {
+		pills = append(pills, sbPill(name, name == room, func() { s.switchRoom(name) }, th))
+	}
+	if len(*list) == 0 {
+		pills = append(pills, widgets.Muted(th, "Star a room to bookmark it."))
+	}
+	return basic.Wrap{Spacing: 4, RunSpacing: 4, Children: pills}
 }
