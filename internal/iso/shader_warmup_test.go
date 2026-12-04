@@ -30,7 +30,7 @@ func TestModelWarmup(t *testing.T) {
 	for _, batch := range []int{2, 4, 8} {
 		now = now.Add(time.Millisecond)
 		w.warm(&cv, now)
-		want = min(want+batch, shaders.ObjectKinds)
+		want = min(want+batch, shaders.ObjectShaders)
 		if w.warmed != want {
 			t.Fatalf("fast frame with batch %d: warmed %d, want %d", batch, w.warmed, want)
 		}
@@ -38,17 +38,17 @@ func TestModelWarmup(t *testing.T) {
 	// A slow frame drops back to one.
 	now = now.Add(slow)
 	w.warm(&cv, now)
-	if want = min(want+1, shaders.ObjectKinds); w.warmed != want {
+	if want = min(want+1, shaders.ObjectShaders); w.warmed != want {
 		t.Fatalf("slow frame after fast ones: warmed %d, want %d", w.warmed, want)
 	}
-	for w.warmed < shaders.ObjectKinds {
+	for w.warmed < shaders.ObjectShaders {
 		now = now.Add(time.Millisecond)
 		w.warm(&cv, now)
 	}
 	// Done: further frames change nothing.
 	w.warm(&cv, now.Add(time.Millisecond))
-	if w.warmed != shaders.ObjectKinds {
-		t.Fatalf("warmed %d past the end, want %d", w.warmed, shaders.ObjectKinds)
+	if w.warmed != shaders.ObjectShaders {
+		t.Fatalf("warmed %d past the end, want %d", w.warmed, shaders.ObjectShaders)
 	}
 }
 
@@ -59,10 +59,10 @@ func TestModelsReady(t *testing.T) {
 	if ModelsReady() {
 		t.Fatal("ready with no model drawn")
 	}
-	if done, total := ModelsWarmed(); done != 0 || total != shaders.ObjectKinds {
-		t.Fatalf("ModelsWarmed = %d, %d; want 0, %d", done, total, shaders.ObjectKinds)
+	if done, total := ModelsWarmed(); done != 0 || total != shaders.ObjectShaders {
+		t.Fatalf("ModelsWarmed = %d, %d; want 0, %d", done, total, shaders.ObjectShaders)
 	}
-	SetModelsWarmed(shaders.ObjectKinds + 5)
+	SetModelsWarmed(shaders.ObjectShaders + 5)
 	if !ModelsReady() {
 		t.Fatal("not ready with every model drawn")
 	}

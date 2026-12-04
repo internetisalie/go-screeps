@@ -24,7 +24,7 @@ const fastFrame = 100 * time.Millisecond
 
 type modelWarmup struct {
 	mu     sync.Mutex
-	warmed int       // models 1 to warmed have been drawn
+	warmed int       // object shaders 0 to warmed-1 (shaders.ObjectShader) have been drawn
 	batch  int       // how many new models the next frame draws
 	last   time.Time // when the last warm-up frame was drawn
 }
@@ -40,7 +40,7 @@ func ModelsReady() bool {
 func ModelsWarmed() (done, total int) {
 	models.mu.Lock()
 	defer models.mu.Unlock()
-	return models.warmed, shaders.ObjectKinds
+	return models.warmed, shaders.ObjectShaders
 }
 
 // warm draws, 2 px wide at the frame's corner, every model drawn on earlier frames (so a frame in
@@ -49,31 +49,32 @@ func ModelsWarmed() (done, total int) {
 func (w *modelWarmup) warm(cv *paint.Canvas, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.warmed >= shaders.ObjectKinds {
+	if w.warmed >= shaders.ObjectShaders {
 		return
 	}
 	if !w.last.IsZero() {
 		if now.Sub(w.last) < fastFrame {
-			w.batch = min(2*w.batch, shaders.ObjectKinds)
+			w.batch = min(2*w.batch, shaders.ObjectShaders)
 		} else {
 			w.batch = 1
 		}
 	}
 	w.last = now
-	upTo := min(w.warmed+w.batch, shaders.ObjectKinds)
-	for k := 1; k <= upTo; k++ {
-		if sh := shaders.Objects(float32(k)); sh != nil {
-			cv.DrawShader(geom.Rect{W: 2, H: 2}, paint.ShaderCall{Shader: sh, Params: paint.ShaderParams{float32(k), 1, 0, 0}})
+	upTo := min(w.warmed+w.batch, shaders.ObjectShaders)
+	for i := range upTo {
+		kind, flags := shaders.ObjectShader(i)
+		if sh := shaders.Objects(kind, flags); sh != nil {
+			cv.DrawShader(geom.Rect{W: 2, H: 2}, paint.ShaderCall{Shader: sh, Params: paint.ShaderParams{kind, 1, 0, 0, 0, 0, 0, flags}})
 		}
 	}
 	w.warmed = upTo
 }
 
 // SetModelsWarmed sets how many object models count as drawn, for tests, whose frames never reach
-// a driver: ObjectKinds or more makes the world draw at once, 0 starts the warm-up again.
+// a driver: ObjectShaders or more makes the world draw at once, 0 starts the warm-up again.
 func SetModelsWarmed(n int) {
 	models.mu.Lock()
 	defer models.mu.Unlock()
-	models.warmed = min(n, shaders.ObjectKinds)
+	models.warmed = min(n, shaders.ObjectShaders)
 	models.batch, models.last = 1, time.Time{}
 }

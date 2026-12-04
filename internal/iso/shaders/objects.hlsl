@@ -861,7 +861,11 @@ float4 shade(ShaderInput i) {
     float energy = i.params[0].w;
 
     float3 factionCol = i.params[1].rgb;
+#ifdef OBJ_FLAGS
+    float flags = OBJ_FLAGS; // the creep model is compiled once per role; see the Makefile
+#else
     float flags = i.params[1].w;
+#endif
 
     float anchorX = i.params[2].x;
     float anchorY = i.params[2].y;

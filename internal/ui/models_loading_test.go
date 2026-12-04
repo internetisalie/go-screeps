@@ -15,7 +15,7 @@ import (
 // While the object models compile, the World page shows only the loading notice, its count after
 // loadingNoticeDelay; once they are ready it shows the world's controls.
 func TestWorldLoadingNotice(t *testing.T) {
-	t.Cleanup(func() { iso.SetModelsWarmed(shaders.ObjectKinds) })
+	t.Cleanup(func() { iso.SetModelsWarmed(shaders.ObjectShaders) })
 	iso.SetModelsWarmed(3)
 	sc, _, _ := testScene(t)
 	sc.openedAt = time.Now()
@@ -33,11 +33,11 @@ func TestWorldLoadingNotice(t *testing.T) {
 
 	sc.update(func() { sc.openedAt = time.Now().Add(-loadingNoticeDelay) })
 	tt.Pump()
-	if want := fmt.Sprintf(" of %d", shaders.ObjectKinds); !notice() || !strings.Contains(tt.Dump(), want) {
+	if want := fmt.Sprintf(" of %d", shaders.ObjectShaders); !notice() || !strings.Contains(tt.Dump(), want) {
 		t.Errorf("no loading count after the delay:\n%s", tt.Dump())
 	}
 
-	iso.SetModelsWarmed(shaders.ObjectKinds)
+	iso.SetModelsWarmed(shaders.ObjectShaders)
 	sc.update(func() {})
 	tt.Pump()
 	if notice() {
@@ -51,7 +51,7 @@ func TestWorldLoadingNotice(t *testing.T) {
 // The simulation waits for the models while the World page shows, and starts when they are ready
 // or another page is shown.
 func TestSimHeldForModels(t *testing.T) {
-	t.Cleanup(func() { iso.SetModelsWarmed(shaders.ObjectKinds) })
+	t.Cleanup(func() { iso.SetModelsWarmed(shaders.ObjectShaders) })
 	for _, tc := range []struct {
 		name  string
 		ready bool
@@ -72,7 +72,7 @@ func TestSimHeldForModels(t *testing.T) {
 			})
 			iso.SetModelsWarmed(0)
 			if tc.ready {
-				iso.SetModelsWarmed(shaders.ObjectKinds)
+				iso.SetModelsWarmed(shaders.ObjectShaders)
 			}
 			s := &viewerState{page: tc.page}
 			s.session = sc.session

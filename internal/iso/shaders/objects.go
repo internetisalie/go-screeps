@@ -10,27 +10,65 @@ import (
 // ObjectKinds is the number of object models, numbered from 1 (iso sdfModels).
 const ObjectKinds = 17
 
-// objects holds one raymarched SDF shader per model, indexed by kind; nil where the platform has
-// none. Each is objects.hlsl compiled with its kind fixed: a driver compiles the whole file as one
-// shader so slowly that a first start with an empty shader cache stopped answering the desktop.
-var objects [ObjectKinds + 1]*paint.Shader
+const (
+	// CreepKind is the creep's model, whose look is picked by its role (the shader's flags).
+	CreepKind = 9
+	// CreepRoles is the number of creep roles, numbered from 0 (iso creepRoleFlag).
+	CreepRoles = 12
+)
 
-// Objects is the shader for an object model kind, or nil.
-func Objects(kind float32) *paint.Shader {
+// ObjectShaders is the number of object shaders: one a model, and the creep's one a role.
+const ObjectShaders = ObjectKinds - 1 + CreepRoles
+
+// objects holds one raymarched SDF shader per model, indexed by kind, and creeps one per creep
+// role; nil where the platform has none. Each is objects.hlsl compiled with its kind (and role)
+// fixed: a driver compiles the whole file as one shader so slowly that a first start with an empty
+// shader cache stopped answering the desktop, and the creep model with every role took 0.85 s.
+var (
+	objects [ObjectKinds + 1]*paint.Shader
+	creeps  [CreepRoles]*paint.Shader
+)
+
+// Objects is the shader for an object model kind with the given flags, or nil. Flags pick the
+// creep's role; other kinds read them at draw time.
+func Objects(kind, flags float32) *paint.Shader {
 	k := int(kind + 0.5)
 	if k < 1 || k > ObjectKinds {
 		return nil
 	}
+	if k == CreepKind {
+		return creeps[min(max(int(flags+0.5), 0), CreepRoles-1)]
+	}
 	return objects[k]
 }
 
-// loadObjects makes the shaders from files named objects_kNN.<ext>, set by code from the file.
+// ObjectShader is the kind and flags that draw object shader i, for i from 0 to ObjectShaders-1.
+func ObjectShader(i int) (kind, flags float32) {
+	if i < CreepKind-1 {
+		return float32(i + 1), 0
+	}
+	if i < CreepKind-1+CreepRoles {
+		return CreepKind, float32(i - (CreepKind - 1))
+	}
+	return float32(i - CreepRoles + 2), 0
+}
+
+// loadObjects makes the shaders from files named objects_kNN.<ext> and, for the creep,
+// objects_k09_rNN.<ext>, set by code from the file.
 func loadObjects(fsys fs.FS, ext string, shader func(name string, code []byte) paint.Shader) {
-	for k := 1; k <= ObjectKinds; k++ {
-		code, err := fs.ReadFile(fsys, fmt.Sprintf("objects_k%02d.%s", k, ext))
+	load := func(name string) *paint.Shader {
+		code, err := fs.ReadFile(fsys, name+"."+ext)
 		if err != nil {
 			panic(err) // embedded at build time
 		}
-		objects[k] = paint.NewShader(shader(fmt.Sprintf("screeps_objects_k%02d", k), code))
+		return paint.NewShader(shader("screeps_"+name, code))
+	}
+	for k := 1; k <= ObjectKinds; k++ {
+		if k != CreepKind {
+			objects[k] = load(fmt.Sprintf("objects_k%02d", k))
+		}
+	}
+	for r := range CreepRoles {
+		creeps[r] = load(fmt.Sprintf("objects_k%02d_r%02d", CreepKind, r))
 	}
 }

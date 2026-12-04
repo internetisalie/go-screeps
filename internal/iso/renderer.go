@@ -2754,7 +2754,17 @@ func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, a
 		if !ModelsReady() {
 			return true // the loading notice covers the world until the models are compiled
 		}
-		if shader := shaders.Objects(kind); shader != nil {
+		var flags float32
+		if obj.Type == "spawn" && len(obj.Spawning) > 0 {
+			flags = 4
+		} else if obj.Type == "invaderCore" && obj.Raw != nil {
+			if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
+				flags = 1
+			}
+		} else if obj.Type == "creep" || obj.Type == "powerCreep" {
+			flags = creepRoleFlag(obj)
+		}
+		if shader := shaders.Objects(kind, flags); shader != nil {
 			factionCol := objectFactionColor(obj)
 
 			en, capVal := objEnergy(obj)
@@ -2763,17 +2773,6 @@ func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, a
 				enRatio = geom.Clamp32(float32(en)/float32(capVal), 0, 1)
 			} else if en > 0 {
 				enRatio = 1
-			}
-
-			var flags float32
-			if obj.Type == "spawn" && len(obj.Spawning) > 0 {
-				flags = 4
-			} else if obj.Type == "invaderCore" && obj.Raw != nil {
-				if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
-					flags = 1
-				}
-			} else if obj.Type == "creep" || obj.Type == "powerCreep" {
-				flags = creepRoleFlag(obj)
 			}
 
 			rx := hw * pX

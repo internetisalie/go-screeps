@@ -11,6 +11,6 @@ import (
 // Tests draw no frames through a driver, so the World page would wait on its object models for
 // ever; they start with the models drawn. TestLoadingNotice resets that for itself.
 func TestMain(m *testing.M) {
-	iso.SetModelsWarmed(shaders.ObjectKinds)
+	iso.SetModelsWarmed(shaders.ObjectShaders)
 	os.Exit(m.Run())
 }

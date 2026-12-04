@@ -126,9 +126,11 @@ an installed v2.15.0 binary built with the same toolchain instead, run
 HLSL (`internal/iso/shaders/`), compiled to SPIR-V for Vulkan on Linux and to
 MSL for Metal on macOS, and the outputs are committed, so an ordinary build
 does not need either tool. `objects.hlsl` is compiled once per object model
-(`objects_kNN`, with `OBJ_KIND` fixed): as one shader it took Intel's Vulkan
-driver about 30 s to compile with an empty shader cache, all on the UI thread,
-and the desktop offered to kill the window. Per model it takes 0.2–1.1 s. The
+(`objects_kNN`, with `OBJ_KIND` fixed), and the creep once per role
+(`objects_k09_rNN`, with `OBJ_FLAGS` fixed as well): as one shader it took
+Intel's Vulkan driver about 30 s to compile with an empty shader cache, all on
+the UI thread, and the desktop offered to kill the window. Per shader it takes
+0.2–0.4 s, and 1.1 s for the ruined tower. The
 World page compiles them before it shows the world, a few a frame under a
 "Loading 3D models" notice, and the simulation starts when they are done or
 another page is shown (`iso/shader_warmup.go`); with a warm cache that takes a
