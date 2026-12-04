@@ -156,7 +156,7 @@ type botDialogState struct {
 	vm      *lua.BotVM    // the bot changed; nil when adding
 	current lua.BotScript // what it runs now
 	sel     lua.BotScript // the script picked in the list
-	chosen  []string      // folders picked with Choose folder…, newest first
+	chosen  []string      // folders picked with Choose folder, newest first
 	typing  bool          // there is no system folder chooser: the folder is typed
 	typed   string
 	name    string
@@ -174,7 +174,6 @@ const (
 
 func (s *botDialogState) InitState() {
 	d := s.Widget()
-	s.sel = lua.BotScript{Embedded: scriptStarter}
 	if d.bot == "" {
 		s.rooms = freeRooms(d.runner)
 		if len(s.rooms) > 0 {
@@ -258,7 +257,7 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 	}
 	body = append(body, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
 		basic.Expanded{Child: basic.Text{Content: "Script", Style: th.Text.Caption.WithWeight(600)}},
-		control.Button{Label: "Choose folder…", Icon: gicons.Folder(), Size: control.ButtonSmall, OnPress: s.chooseFolder},
+		widgets.IconButton("Choose folder", "Choose a folder that holds the bot's main.lua", gicons.Folder(), false, s.chooseFolder),
 	}}, s.scriptList(th))
 	if s.typing {
 		body = append(body, field.Input{
@@ -271,7 +270,7 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 		body = append(body, basic.Text{Content: s.err, Style: caption.WithColor(sty.Status.Danger)})
 	}
 	apply := s.apply
-	if s.busy || (d.bot == "" && len(s.rooms) == 0) {
+	if !s.canApply() {
 		apply = nil
 	}
 	return overlay.Dialog{
@@ -282,6 +281,18 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 			control.Button{Label: verb, Style: control.ButtonPrimary, OnPress: apply},
 		},
 	}
+}
+
+// canApply reports whether Apply or Add can run: a script is picked, and for a change it is not
+// the one running now; a new bot needs a free room. Nothing runs while one is running.
+func (s *botDialogState) canApply() bool {
+	switch {
+	case s.busy, s.sel == (lua.BotScript{}):
+		return false
+	case s.Widget().bot == "":
+		return len(s.rooms) > 0
+	}
+	return !s.sel.Same(s.current)
 }
 
 // scriptList is the scripts to pick from, in a list of fixed height.
@@ -355,10 +366,6 @@ func (s *botDialogState) apply() {
 			s.SetState(func() { s.err = problem })
 			return
 		}
-	}
-	if d.bot != "" && script.Same(s.current) {
-		d.close()
-		return
 	}
 	name, room, post := strings.TrimSpace(s.name), s.room, s.Poster()
 	s.SetState(func() { s.busy, s.err = true, "" })

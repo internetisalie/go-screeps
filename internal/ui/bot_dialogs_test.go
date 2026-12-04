@@ -13,6 +13,7 @@ import (
 	"go-screeps/internal/lua"
 
 	"github.com/bankai-tensei/gowaku/gowakutest"
+	"github.com/bankai-tensei/gowaku/semantics"
 )
 
 func idleScripts() map[string]fs.FS {
@@ -62,6 +63,11 @@ func newBotsRail(t *testing.T) *botsRail {
 	return r
 }
 
+func (r *botsRail) disabled(label string) bool {
+	n, ok := r.tt.Find(label)
+	return ok && n.State&semantics.Disabled != 0
+}
+
 func (r *botsRail) shows(label string) bool { _, ok := r.tt.Find(label); return ok }
 
 // wait waits for done, then lets a closing dialog finish closing.
@@ -96,6 +102,9 @@ func TestChangeScriptDialog(t *testing.T) {
 	if r.m.bot != "" || !r.shows("Change Script") || !r.shows("· home room W1N1") {
 		t.Fatalf("dialog:\n%s", r.tt.Dump())
 	}
+	if !r.disabled("Apply") {
+		t.Error("Apply is enabled with the running script picked")
+	}
 	r.tt.Tap("Raider")
 	r.tt.Tap("Apply")
 	r.wait(func() bool { return r.m.bot == "Hivemind" })
@@ -110,7 +119,7 @@ func TestChangeScriptDialog(t *testing.T) {
 func TestChangeScriptFolder(t *testing.T) {
 	r := newBotsRail(t)
 	r.tt.Tap("Change script")
-	r.tt.Tap("Choose folder…")
+	r.tt.Tap("Choose folder")
 	empty := t.TempDir()
 	r.tt.FileDialog().Choose(empty)
 	r.tt.Tap("Apply")
@@ -118,7 +127,7 @@ func TestChangeScriptFolder(t *testing.T) {
 		t.Fatalf("an empty folder:\n%s", r.tt.Dump())
 	}
 
-	r.tt.Tap("Choose folder…")
+	r.tt.Tap("Choose folder")
 	r.tt.FileDialog().Choose(scriptDir(t, "return function( end"))
 	r.tt.Tap("Apply")
 	r.wait(func() bool {
@@ -130,7 +139,7 @@ func TestChangeScriptFolder(t *testing.T) {
 	}
 
 	good := scriptDir(t, "return function() end")
-	r.tt.Tap("Choose folder…")
+	r.tt.Tap("Choose folder")
 	r.tt.FileDialog().Choose(good)
 	r.tt.Tap("Apply")
 	r.wait(func() bool { return r.m.bot == "Hivemind" })
@@ -173,6 +182,9 @@ func TestAddBotDialog(t *testing.T) {
 	n, ok := r.tt.Find("Name")
 	if !r.shows("Add Bot") || !ok || n.Value != "Kestrel" {
 		t.Fatalf("dialog (name %+v):\n%s", n, r.tt.Dump())
+	}
+	if !r.disabled("Add") {
+		t.Error("Add is enabled with no script picked")
 	}
 	r.tt.Tap("Raider")
 	r.tt.Tap("Add")

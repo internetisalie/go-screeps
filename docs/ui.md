@@ -181,12 +181,13 @@ as the snapshots dialog does.
   its rooms become ruins. This can't be undone.") before removing it (`LocalRunner.RemoveBot`,
   `World.RemoveUser`). The rail shows "removing…" until it is done.
 - Both dialogs pick the script from one list of fixed height: Starter and Raider (built in), then
-  folders picked with **Choose folder…** beside the Script heading (the system folder chooser; a path field where there is
+  folders picked with the folder button beside the Script heading (the system folder chooser; a path field where there is
   none), the last five folders used (kept in the user config directory as
   `go-screeps/recent_bot_dirs.json`) and any folder a bot runs now. A folder must hold `main.lua`. A
   change takes effect between ticks, running or paused (`LocalRunner.ReplaceBotScript`); the bot keeps
   its name, colour, rooms, creeps, Memory and log, since a bot is not named after its script. A script
-  that does not load is reported in the dialog, which stays open, and the old one runs on.
+  that does not load is reported in the dialog, which stays open, and the old one runs on. Apply is
+  disabled until another script than the running one is picked, and Add until any is.
 
 A bot loaded from a folder has a reload row under its card: "Reloads when a file changes" until the
 first reload, then "Reloaded at tick N" (its tooltip gives the file count and whether a file change or
