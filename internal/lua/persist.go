@@ -247,6 +247,15 @@ func (vm *BotVM) ExportMemory() map[string]any {
 	return luaTableToMap(tbl)
 }
 
+// MemorySize is the size of the bot's Memory as a save file holds it: compact JSON, in bytes.
+func (vm *BotVM) MemorySize() int {
+	data, err := json.Marshal(vm.ExportMemory())
+	if err != nil {
+		return 0
+	}
+	return len(data)
+}
+
 // ImportMemory populates the bot VM's existing screeps.Memory table in-place with data from mem,
 // keeping any Lua references captured from require("screeps").Memory synchronized.
 func (vm *BotVM) ImportMemory(mem map[string]any) {

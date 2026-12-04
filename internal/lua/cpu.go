@@ -100,7 +100,14 @@ type CPUTurn struct {
 	TickLimit   float64 // hard budget the turn ran under
 	Bucket      float64 // bucket after the turn
 	Interrupted bool    // the turn reached tickLimit (or the wall backstop)
+	// Alloc is the bytes the turn allocated, as golua counts them against TurnMemoryLimit: it
+	// never counts down for what the garbage collector frees.
+	Alloc uint64
 }
+
+// TurnMemoryLimit is how many bytes a bot's turn, or an NPC script's call, may allocate before
+// it is stopped.
+const TurnMemoryLimit = 64 * 1024 * 1024
 
 // ErrCPULimit marks a turn interrupted at Game.cpu.tickLimit.
 var ErrCPULimit = errors.New("CPU limit reached")

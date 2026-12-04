@@ -28,6 +28,11 @@ type TurnSample struct {
 	BucketMax                     float64
 	Wall                          time.Duration
 	Interrupted, Failed           bool
+	// Alloc is the bytes the turn allocated (CPUTurn.Alloc).
+	Alloc uint64
+	// Memory is the size of the bot's Memory as saved, in bytes, measured at most every
+	// memorySizeEvery; -1 for an NPC script, which has none.
+	Memory int
 	// Rooms is how many rooms an NPC script's tick ran in; Limit is theirs summed.
 	Rooms int
 }
@@ -77,6 +82,28 @@ type runnerMetrics struct {
 	turns map[string]*ring[TurnSample]
 	order []BotMetrics      // names in runner order, without turns
 	seen  map[string]uint64 // last recorded CPUTurn.Seq per bot, NPCTurn.Seq per NPC script
+	// memory is each bot's last measured Memory size, and when it was measured.
+	memory map[string]memorySize
+}
+
+type memorySize struct {
+	bytes int
+	at    time.Time
+}
+
+// memorySizeEvery is how often a bot's Memory is encoded to measure it.
+const memorySizeEvery = time.Second
+
+// memorySize is the size of vm's Memory as saved, measured again when the last is older than
+// memorySizeEvery. The step lock is held, so the bot is between turns.
+func (m *runnerMetrics) memorySize(vm *BotVM, now time.Time) int {
+	last, ok := m.memory[vm.Username]
+	if ok && now.Sub(last.at) < memorySizeEvery {
+		return last.bytes
+	}
+	last = memorySize{bytes: vm.MemorySize(), at: now}
+	m.memory[vm.Username] = last
+	return last.bytes
 }
 
 func (m *runnerMetrics) record(tick TickSample, bots []*BotVM, npcs []*NPCScript) {
@@ -84,7 +111,7 @@ func (m *runnerMetrics) record(tick TickSample, bots []*BotVM, npcs []*NPCScript
 	defer m.mu.Unlock()
 	m.ticks.push(tick)
 	if m.turns == nil {
-		m.turns, m.seen = map[string]*ring[TurnSample]{}, map[string]uint64{}
+		m.turns, m.seen, m.memory = map[string]*ring[TurnSample]{}, map[string]uint64{}, map[string]memorySize{}
 	}
 	m.order = m.order[:0]
 	for _, vm := range bots {
@@ -99,7 +126,7 @@ func (m *runnerMetrics) record(tick TickSample, bots []*BotVM, npcs []*NPCScript
 		m.seen[vm.Username] = turn.Seq
 		wall, errText := vm.Stats()
 		cfg := vm.CPU.normalized()
-		m.push(vm.Username, TurnSample{Tick: tick.Tick, CPU: turn.Used, Limit: vm.cpuLimit(), TickLimit: turn.TickLimit, Bucket: turn.Bucket, BucketMax: cfg.BucketMax, Wall: wall, Interrupted: turn.Interrupted, Failed: errText != ""})
+		m.push(vm.Username, TurnSample{Tick: tick.Tick, CPU: turn.Used, Limit: vm.cpuLimit(), TickLimit: turn.TickLimit, Bucket: turn.Bucket, BucketMax: cfg.BucketMax, Wall: wall, Interrupted: turn.Interrupted, Failed: errText != "", Alloc: turn.Alloc, Memory: m.memorySize(vm, tick.End)})
 	}
 	for _, s := range npcs {
 		name := s.Name()
@@ -110,7 +137,7 @@ func (m *runnerMetrics) record(tick TickSample, bots []*BotVM, npcs []*NPCScript
 		}
 		m.seen[name] = turn.Seq
 		limit := s.CPU * float64(turn.Calls)
-		m.push(name, TurnSample{Tick: turn.Tick, CPU: turn.Used, Limit: limit, TickLimit: limit, Wall: turn.Wall, Interrupted: turn.Interrupted, Failed: turn.Failed, Rooms: turn.Calls})
+		m.push(name, TurnSample{Tick: turn.Tick, CPU: turn.Used, Limit: limit, TickLimit: limit, Wall: turn.Wall, Interrupted: turn.Interrupted, Failed: turn.Failed, Rooms: turn.Calls, Alloc: turn.Alloc, Memory: -1})
 	}
 }
 
@@ -180,6 +207,8 @@ type TurnStats struct {
 	Limit, Bucket, BucketMin   float64
 	BucketMax                  float64
 	WallMean                   time.Duration
+	AllocMean, AllocPeak       float64 // bytes allocated per turn
+	Memory                     int     // the newest Memory size, in bytes; -1 for an NPC script
 }
 
 // SummarizeTurns reduces turns (oldest first) to their CPU and bucket figures.
@@ -189,12 +218,14 @@ func SummarizeTurns(turns []TurnSample) TurnStats {
 		return s
 	}
 	last := turns[len(turns)-1]
-	s.Turns, s.Limit, s.Bucket, s.BucketMax = len(turns), last.Limit, last.Bucket, last.BucketMax
+	s.Turns, s.Limit, s.Bucket, s.BucketMax, s.Memory = len(turns), last.Limit, last.Bucket, last.BucketMax, last.Memory
 	s.Min, s.BucketMin = turns[0].CPU, turns[0].Bucket
-	var cpu float64
+	var cpu, alloc float64
 	var wall time.Duration
 	for _, t := range turns {
 		cpu += t.CPU
+		alloc += float64(t.Alloc)
+		s.AllocPeak = max(s.AllocPeak, float64(t.Alloc))
 		wall += t.Wall
 		s.Peak, s.Min = max(s.Peak, t.CPU), min(s.Min, t.CPU)
 		s.BucketMin = min(s.BucketMin, t.Bucket)
@@ -206,6 +237,7 @@ func SummarizeTurns(turns []TurnSample) TurnStats {
 		}
 	}
 	s.Mean = cpu / float64(len(turns))
+	s.AllocMean = alloc / float64(len(turns))
 	s.WallMean = wall / time.Duration(len(turns))
 	return s
 }

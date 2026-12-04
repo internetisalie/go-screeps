@@ -169,3 +169,39 @@ func TestWorkbenchReloadRow(t *testing.T) {
 		t.Errorf("after a failed reload:\n%s", tt.Dump())
 	}
 }
+
+// The Profiler gives a bot's Memory size as saved and charts what its turns allocate.
+func TestProfilerMemory(t *testing.T) {
+	w := engine.NewWorld()
+	w.GenerateRoom("W1N1", 1)
+	runner := lua.NewLocalRunner(w, "W1N1")
+	defer runner.Close()
+	src := `return function(game, memory) memory.big = string.rep("x", 3000) end`
+	if err := runner.AddEmbeddedBot("Alpha", "W1N1", fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}, "bot"); err != nil {
+		t.Fatal(err)
+	}
+	runner.StepTick()
+	runner.StepTick()
+	var m workbenchModel
+	tt := gowakutest.New(t, workbenchPane{model: &m, runner: runner, page: profilerPage}, gowakutest.Options{Width: 1200, Height: 800, Theme: viewerTheme(), Dark: true})
+	st := lua.SummarizeTurns(runner.Metrics(lua.MetricsCapacity).Bots[0].Turns)
+	for _, label := range []string{
+		"Memory", formatBytes(float64(st.Memory)), "Allocated per turn",
+		"avg " + formatBytes(st.AllocMean) + " · peak " + formatBytes(st.AllocPeak) + " · turn limit 64.0 MiB",
+	} {
+		if _, ok := tt.Find(label); !ok {
+			t.Errorf("no %q:\n%s", label, tt.Dump())
+		}
+	}
+	if st.Memory < 3000 || st.Memory > 3100 || st.AllocPeak < 3000 {
+		t.Errorf("stats %+v; want about 3000 bytes of Memory and at least as much allocated", st)
+	}
+}
+
+func TestFormatBytes(t *testing.T) {
+	for v, want := range map[float64]string{0: "0 B", 1023: "1023 B", 1536: "1.5 KiB", 64 << 20: "64.0 MiB"} {
+		if got := formatBytes(v); got != want {
+			t.Errorf("formatBytes(%v) = %q, want %q", v, got, want)
+		}
+	}
+}

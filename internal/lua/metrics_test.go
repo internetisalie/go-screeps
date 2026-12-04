@@ -124,3 +124,40 @@ func TestSummarizeTicks(t *testing.T) {
 func cpuTestFS(src string) fstest.MapFS {
 	return fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}
 }
+
+// A turn's sample carries what it allocated and the size of Memory as saved; the size is
+// measured again only after memorySizeEvery.
+func TestMetricsAllocAndMemorySize(t *testing.T) {
+	w := engine.NewWorld()
+	w.GenerateRoom("W3N3", 3)
+	runner := NewLocalRunner(w, "W3N3")
+	defer runner.Close()
+	if err := runner.AddEmbeddedBot("Hoarder", "W3N3", cpuTestFS(`
+local n = 0
+return function(game, memory)
+    n = n + 1
+    if n == 1 then memory.big = string.rep("x", 20000) end
+    if n == 2 then memory.big = nil end
+end
+`), "bot"); err != nil {
+		t.Fatal(err)
+	}
+	runner.StepTick()
+	turns := runner.Metrics(MetricsCapacity).Bots[0].Turns
+	first := turns[0]
+	if first.Alloc < 20000 || first.Memory < 20000 {
+		t.Fatalf("first turn = %+v; want 20000 bytes allocated and in Memory", first)
+	}
+	runner.StepTick()
+	if s := SummarizeTurns(runner.Metrics(MetricsCapacity).Bots[0].Turns); s.AllocPeak != float64(first.Alloc) || s.Memory != first.Memory {
+		t.Errorf("summary = %+v; want the first turn's peak, and Memory not measured again within a second", s)
+	}
+
+	m, vm := &runner.metrics, runner.Bots()[0]
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	at := m.memory["Hoarder"].at
+	if got := m.memorySize(vm, at.Add(memorySizeEvery)); got >= 20000 {
+		t.Errorf("Memory measured after a second = %d bytes; want it without big", got)
+	}
+}

@@ -58,6 +58,7 @@ type NPCTurn struct {
 	Calls       int           // rooms run
 	Used        float64       // CPU, summed over the rooms
 	Wall        time.Duration // wall time, summed over the rooms
+	Alloc       uint64        // bytes allocated, summed over the rooms (CPUTurn.Alloc)
 	Interrupted bool          // a call ran out of CPU
 	Failed      bool          // a call raised
 }
@@ -168,7 +169,9 @@ func (s *NPCScript) Tick(v *engine.NPCView) {
 	s.turn.Calls++
 	s.turn.Wall += time.Since(start)
 	if ctx != nil {
-		s.turn.Used += unitsCPU(ctx.UsedResources().Cpu)
+		used := ctx.UsedResources()
+		s.turn.Used += unitsCPU(used.Cpu)
+		s.turn.Alloc += used.Memory
 	}
 	s.turn.Interrupted = s.turn.Interrupted || killed
 	s.turn.Failed = s.turn.Failed || (err != nil && !killed)

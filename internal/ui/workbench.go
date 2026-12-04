@@ -397,16 +397,18 @@ func chartTitle(th *theme.Theme, title, note string) core.Widget {
 	}}
 }
 
-// workbenchProfiler charts a bot's CPU and bucket; an NPC script's, its CPU
-// alone, a tick of every room it ran in against their summed limits.
+// workbenchProfiler charts a bot's CPU, bucket and allocation, and gives the
+// size of its Memory; an NPC script's, its CPU and allocation, a tick of every
+// room it ran in against their summed limits.
 func (s *workbenchPaneState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics, span int) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
 	cpu := make([]float32, len(b.Turns))
 	bucket := make([]float32, len(b.Turns))
+	alloc := make([]float32, len(b.Turns))
 	cut := make([]bool, len(b.Turns))
 	for i, t := range b.Turns {
-		cpu[i], bucket[i], cut[i] = float32(t.CPU), float32(t.Bucket), t.Interrupted
+		cpu[i], bucket[i], alloc[i], cut[i] = float32(t.CPU), float32(t.Bucket), float32(t.Alloc), t.Interrupted
 	}
 	figures := []core.Widget{
 		statBlock(th, "CPU (per tick)", fmt.Sprintf("%.2f", st.Mean), fmt.Sprintf("%s of limit (%s)", percent(st.Mean, st.Limit), trimFloat(st.Limit)), sty.Chart.CPU),
@@ -437,7 +439,15 @@ func (s *workbenchPaneState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics
 			basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: bucket, top: float32(max(st.BucketMax, 1)), style: sty, line: sty.Chart.Bucket}}},
 		)
 	}
-	stats := basic.SizedBox{Width: 230, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: figures}}
+	if !b.NPC {
+		figures = append(figures, statBlock(th, "Memory", formatBytes(float64(st.Memory)), "as saved, JSON", sty.Chart.Memory))
+	}
+	charts = append(charts,
+		chartTitle(th, "Allocated per turn", "avg "+formatBytes(st.AllocMean)+" · peak "+formatBytes(st.AllocPeak)+" · turn limit "+formatBytes(lua.TurnMemoryLimit)),
+		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: alloc, top: float32(max(st.AllocPeak, 1) * 1.15), style: sty, line: sty.Chart.Memory}}},
+	)
+	// The figures scroll when the panel is shorter than they are.
+	stats := basic.SizedBox{Width: 230, Child: basic.Scroll{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 10, Children: figures}}}
 	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: widgets.Column(charts...)}}}
 	return widgets.Panel(th, icons.Glyph("profiler"), title, s.workbenchSpanPicker(th, span), basic.Expanded{Child: body})
 }
@@ -591,6 +601,18 @@ func formatMs(d time.Duration) string {
 }
 
 // trimFloat prints 2 as "2" and 2.5 as "2.5".
+// formatBytes is a byte count in B, KiB or MiB.
+func formatBytes(v float64) string {
+	switch {
+	case v >= 1<<20:
+		return fmt.Sprintf("%.1f MiB", v/(1<<20))
+	case v >= 1<<10:
+		return fmt.Sprintf("%.1f KiB", v/(1<<10))
+	default:
+		return fmt.Sprintf("%.0f B", max(v, 0))
+	}
+}
+
 func trimFloat(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
 // groupDigits rounds v and separates thousands: 9985.4 -> "9,985".

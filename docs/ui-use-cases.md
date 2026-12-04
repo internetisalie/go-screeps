@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-03, UC-6.4 and UC-1.7 since):** 28 Done, 1 Partial, 11 not built (all Could or Won't); every status was
+**Status (2026-12-03, UC-6.4, UC-1.7 and UC-4.3 since):** 29 Done, 0 Partial, 11 not built (all Could or Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -12,7 +12,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | Priority | Done | Partial | Planned | Total |
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
-| **Should** | 12 | 1 | 0 | **13** |
+| **Should** | 13 | 0 | 0 | **13** |
 | **Could** | 0 | 0 | 7 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
@@ -51,7 +51,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 ## 4. Colony & Empire Observability
 - **UC-4.1 Colony Dashboard Cards** **`[Must]`** `[Done]` — Per-colony cards on the Colonies page: RCL, energy / capacity, spawn HP, roles actual / desired, next spawn and saving, threat, remote / raid target. See [ui.md](ui.md#colonies).
 - **UC-4.2 Empire & GCL Header** **`[Should]`** `[Done]` — The top bar shows GCL level and progress, colonies, rooms and creeps, and energy harvested and spent per tick over the last 100 ticks with the net.
-- **UC-4.3 Bot CPU & Memory Profiler** **`[Should]`** `[Partial]` — Profiler page (F3): per bot and NPC script, metered CPU per tick (mean, peak, min, share of the limit, interrupted turns, wall time), bucket, CPU and bucket charts over 60 / 300 / 1,000 ticks, and Engine Timing (where a tick's wall time goes). Missing: Lua memory usage (golua does not report a bot's heap).
+- **UC-4.3 Bot CPU & Memory Profiler** **`[Should]`** `[Done]` — Profiler page (F3): per bot and NPC script, metered CPU per tick (mean, peak, min, share of the limit, interrupted turns, wall time), bucket, the bot's `Memory` size as saved, bytes allocated per turn against the turn's memory limit, charts over 60 / 300 / 1,000 ticks, and Engine Timing (where a tick's wall time goes). A live Lua heap figure is out of scope: golua does not report one, and only a fork could estimate it.
 - **UC-4.4 Colony Event Feed with Filters** **`[Must]`** `[Done]` — The Colonies page's event list and the World sidebar's event feed filter by category (`All`, `Combat`, `Raid`, `RCL`, `Build`, `Danger`, `Spawn`; icons on World).
 - **UC-4.5 Per-Bot Console & Interactive Lua REPL** **`[Should]`** `[Done]` — Logs page (F4) with the Bots rail, level filters (`All`, `Info`, `Warn`, `Error`), search, Clear and error tracebacks, for bots and NPC scripts; Console page (F6) with a Lua prompt in the bot's VM.
 

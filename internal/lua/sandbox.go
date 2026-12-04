@@ -26,9 +26,9 @@ import (
 
 const (
 	defaultMaxLogs      = 500
-	defaultMaxMemory    = 64 * 1024 * 1024 // 64 MiB per bot execution context
-	cpuUnitsPerMs       = 70_000           // golua units per CPU: ~14 ns per Lua instruction, measured
-	loadTimeLimit       = 2 * time.Second  // module loading and console commands, outside tick accounting
+	defaultMaxMemory    = TurnMemoryLimit
+	cpuUnitsPerMs       = 70_000          // golua units per CPU: ~14 ns per Lua instruction, measured
+	loadTimeLimit       = 2 * time.Second // module loading and console commands, outside tick accounting
 	maxLogLineLen       = 4096
 	maxVisualsPerTick   = 500
 	maxVisualPolyPoints = 256
@@ -440,7 +440,8 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	vm.turnSeq++
 	turn := CPUTurn{Seq: vm.turnSeq, TickLimit: limit}
 	if ctx != nil {
-		turn.Used = unitsCPU(ctx.UsedResources().Cpu)
+		used := ctx.UsedResources()
+		turn.Used, turn.Alloc = unitsCPU(used.Cpu), used.Memory
 	}
 	logMsg := ""
 	kind := ""

@@ -30,7 +30,7 @@ type (
 	BadgeFallback struct{ Ink geom.Color }
 	// Chart colors the bot workbench: series, reference lines, and the
 	// phases of a simulation tick.
-	Chart    struct{ CPU, Bucket, Limit, Interrupt, Grid, Bots, World, Summaries, Autosave, Between geom.Color }
+	Chart    struct{ CPU, Bucket, Memory, Limit, Interrupt, Grid, Bots, World, Summaries, Autosave, Between geom.Color }
 	Control  struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
 	Danger   struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
 	Emblem   struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
@@ -63,6 +63,7 @@ var Default = &Style{
 	Chart: Chart{
 		CPU:       geom.Hex(0x38bdf8),
 		Bucket:    geom.Hex(0xc084fc),
+		Memory:    geom.Hex(0x2dd4bf),
 		Limit:     geom.Hex(0xfbbf24),
 		Interrupt: geom.Hex(0xf87171),
 		Grid:      geom.Hex(0x1e2a3c),

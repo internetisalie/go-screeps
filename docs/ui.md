@@ -210,15 +210,20 @@ time appears only in Engine Timing, where it decides throughput.
 
 - **CPU & Bucket Profiler** (the selected bot), with a window switch of 60, 300 or 1,000 ticks:
   mean CPU and its share of the limit; avg, peak, min, interrupted turns, mean wall time; bucket now and
-  its lowest. Two area charts, one value per tick: CPU against a limit line, with red marks on
-  interrupted turns, and Bucket from 0 to its maximum. For an NPC script, CPU alone, scaled to its peak,
-  since its limit is a backstop far above what it uses.
+  its lowest; **Memory**, the size of the bot's `Memory` as a save holds it (compact JSON, measured at
+  most once a second, `BotVM.MemorySize`). Three area charts, one value per tick: CPU against a limit
+  line, with red marks on interrupted turns; Bucket from 0 to its maximum; and **Allocated per turn**,
+  noted with its mean, its peak and the 64 MiB a turn may allocate (`lua.TurnMemoryLimit`). For an NPC
+  script, CPU scaled to its peak, since its limit is a backstop far above what it uses, and allocation;
+  it has no bucket and no Memory. The figures scroll when the panel is shorter than they are.
 - **Engine Timing** (all bots, same window): measured t/s against the requested rate (or "paused"), wall
   time per tick, and a stacked bar of where a tick goes: bots (the slowest bot), world step, summaries,
   autosave, lock + between; then wall time per tick as a chart. These are the `-tick-timings` log fields.
 - Data: a 1,000-tick ring on the runner (`internal/lua/metrics.go`, `MetricsCapacity`), copied when the
   page rebuilds, never once per tick.
-- Lua heap is not charted: golua does not report a bot's live heap.
+- Allocation is what golua counts against the turn's memory limit (`CPUTurn.Alloc`). It never counts
+  down for what the garbage collector frees, so it measures churn, not what the bot holds. golua does
+  not report a bot's live heap, so the Profiler has none.
 
 ### Logs
 
@@ -332,7 +337,6 @@ The SB-5 storyboard's left panel, as a dialog from the toolbar's server button (
 - Selection card: a creep's role and task are read only from the bundled bots' Memory conventions;
   another bot's creep shows none. Speech bubbles of creeps on one tile overlap.
 - Top bar: energy is the first bot's alone.
-- Profiler: Lua heap per bot (needs golua support).
 - The SB-4 scripts tree in the table above.
 - Colonies: not checked at the smallest supported window size (an expanded card taller than its
   viewport must stay reachable by scrolling), and Max-speed behaviour not compared with World on the same
