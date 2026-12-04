@@ -44,6 +44,8 @@ type SaveFile struct {
 	// Buckets holds each bot's Game.cpu.bucket. A bot missing here starts full.
 	Buckets map[string]float64 `json:"cpuBuckets,omitempty"`
 	Viewer  *ViewerState       `json:"viewer,omitempty"`
+	// Bots are the bots and their scripts; a save made before bots could change has none.
+	Bots []SavedBot `json:"bots,omitempty"`
 }
 
 // luaValueToGo converts a Lua value to a JSON-safe Go value.
@@ -334,6 +336,7 @@ func (r *LocalRunner) captureStateLocked() SaveFile {
 		Memories: memories,
 		Buckets:  buckets,
 		Viewer:   vs,
+		Bots:     r.savedBotsLocked(),
 	}
 }
 

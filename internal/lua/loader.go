@@ -64,6 +64,8 @@ type ReloadStatus struct {
 	Files  int    // .lua files found in the directory
 	Err    string // why main.lua did not load; empty when it did
 	Forced bool   // asked for with Reload rather than seen as a file change
+	// Script is the script a ReplaceBotScript put in, by its Label; empty for a reload.
+	Script string
 }
 
 // CheckReload checks if any .lua file in dirPath has been modified, added, or removed.

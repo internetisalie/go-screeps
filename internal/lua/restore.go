@@ -39,7 +39,10 @@ func (r *LocalRunner) PrepareRestore(sf *SaveFile, home string) (*LocalRunner, e
 		return nil, fmt.Errorf("snapshot has no room %q", home)
 	}
 	next := NewLocalRunner(world, home)
-	for _, src := range r.botSources() {
+	r.stateMu.RLock()
+	next.embedded = r.embedded
+	r.stateMu.RUnlock()
+	for _, src := range r.restoreSources(sf) {
 		if err := next.restoreBot(src, sf); err != nil {
 			next.Close()
 			return nil, err
@@ -75,4 +78,27 @@ func (r *LocalRunner) restoreBot(src botSource, sf *SaveFile) error {
 	}
 	r.bots = append(r.bots, vm)
 	return nil
+}
+
+// restoreSources are the bots a snapshot was saved with, or, for a save from before bots could
+// change, this runner's bots.
+func (r *LocalRunner) restoreSources(sf *SaveFile) []botSource {
+	current := r.botSources()
+	if len(sf.Bots) == 0 {
+		return current
+	}
+	out := make([]botSource, 0, len(sf.Bots))
+	for _, b := range sf.Bots {
+		src := botSource{user: b.Name, dir: b.Dir, subdir: b.Embedded}
+		if b.Dir == "" {
+			src.fsys = r.resolve(BotScript{Embedded: b.Embedded}).FS
+			for _, c := range current {
+				if src.fsys == nil && c.dir == "" && c.subdir == b.Embedded {
+					src.fsys = c.fsys
+				}
+			}
+		}
+		out = append(out, src)
+	}
+	return out
 }

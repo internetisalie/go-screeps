@@ -65,7 +65,8 @@ func (v viewerApp) CreateState() core.State {
 
 	s := &viewerState{
 		worldScene: worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick), openedAt: time.Now()},
-		world:      worldModel{roomCtrl: &field.InputController{}},
+		world:      worldModel{roomCtrl: &field.InputController{}, recent: defaultRecentDirs()},
+		workbench:  workbenchModel{recent: defaultRecentDirs()},
 		initRoom:   v.room,
 		launchRoom: v.room,
 	}

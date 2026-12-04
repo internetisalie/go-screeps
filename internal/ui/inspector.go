@@ -247,6 +247,9 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 	} else {
 		rows = append(rows, widgets.Empty(th, "Empty tile."))
 	}
+	if place := s.placeBotSection(th); place != nil {
+		rows = append(rows, place)
+	}
 
 	return basic.SizedBox{
 		Width: 312,

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log"
 	"os"
 	"strings"
@@ -127,10 +128,7 @@ func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) strin
 
 func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) (*lua.LocalRunner, *lua.ViewerState) {
 	s.stopLocal(ignoreSaved)
-	roomName := strings.ToUpper(strings.TrimSpace(room))
-	if roomName == "" {
-		roomName = "W9N7"
-	}
+	roomName := launchRoomName(room)
 	world := engine.NewWorld()
 	statePath := strings.TrimSpace(v.statePath)
 	if ignoreSaved && statePath != "" {
@@ -147,6 +145,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	ensureNeighborhood(world, roomName, v.seed, 2)
 
 	runner := lua.NewLocalRunner(world, roomName)
+	runner.SetEmbeddedScripts(embeddedScripts)
 	runner.SetTickTimingWindow(v.timingWindow)
 	useNPCScript(runner, engine.KeeperUserID, v.npcKeeper)
 	useNPCScript(runner, engine.InvaderUserID, v.npcInvader)
@@ -154,6 +153,9 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	attachExisting := migrated || loadedSave != nil
 	switch roster := v.bots.(type) {
 	case embeddedBots:
+		if attachSavedBots(runner, loadedSave) {
+			break
+		}
 		primaryOwner := "LuaBot"
 		if attachExisting {
 			_, ownerName := world.RoomOwner(roomName)
@@ -189,6 +191,9 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	}
 	return runner, nil
 }
+
+// embeddedScripts are the built-in script sets, by the name saves and the viewer use.
+var embeddedScripts = map[string]fs.FS{"starter": bots.StarterFS, "raider": bots.RaiderFS}
 
 func restoreSavedWorld(ignoreSaved bool, statePath string, world *engine.World) *lua.SaveFile {
 	var loadedSave *lua.SaveFile
@@ -297,4 +302,26 @@ func useNPCScript(runner *lua.LocalRunner, user, src string) {
 	if err != nil {
 		log.Printf("npc script %q: %v; using the built-in AI", src, err)
 	}
+}
+
+// attachSavedBots runs the bots a save lists, as placed, replaced and removed in the viewer, and
+// reports whether it listed any.
+func attachSavedBots(runner *lua.LocalRunner, save *lua.SaveFile) bool {
+	if save == nil || len(save.Bots) == 0 {
+		return false
+	}
+	for _, b := range save.Bots {
+		if err := runner.AttachBot(b.Name, lua.BotScript{Dir: b.Dir, Embedded: b.Embedded}); err != nil {
+			log.Printf("failed to restore bot %q: %v", b.Name, err)
+		}
+	}
+	return true
+}
+
+// launchRoomName is the room a local simulation opens on: room, or W9N7.
+func launchRoomName(room string) string {
+	if name := strings.ToUpper(strings.TrimSpace(room)); name != "" {
+		return name
+	}
+	return "W9N7"
 }

@@ -97,6 +97,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar, the edge pills a
   UI thread once a tick (`creep_assignment.go`): `role`, a `job` (`Hive.act`) or `builderOrder`, and
   `targetRoom`, the target named by type and tile when it is in the room. Its header has a Console
   button that opens `Memory.creeps[name]` in the Console's Memory tree, and Follow.
+- **Place bot** (`world_place_bot.go`): in a local simulation, the selection card of a room with a
+  controller and no owner ends with Place bot…, which opens a form: a name, offered from a pool of
+  player-style names no player has (Ashford, Kestrel, …) and editable; the script (Starter, Raider,
+  recent directories, Other directory… with a path field); and Place. Placing loads the script first,
+  then puts a new player's spawn in the room (`LocalRunner.PlaceBot`); an error shows in the form.
 - **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
 - **Event Feed (Live)**: world events, newest first, with icon and room tag, filtered by kind (All, or
@@ -169,11 +174,25 @@ for an interrupted turn or a bucket under 200 (where the stock bot stops backgro
 before the first turn, green otherwise. A bot that has not run since the metrics began (a paused load)
 is still listed.
 
-A bot loaded from a directory (`-bot Name=Dir@Room`) has a reload row under its card: "Reloads when a
-file changes" until the first reload, then "Reloaded at tick N" (its tooltip gives the file count and
-whether a file change or the button caused it) or, in red, "Reload failed at tick N" with the error as
-the tooltip. Its button reloads the scripts now, keeping Memory, between ticks whether running or paused
-(`LocalRunner.ReloadBot`).
+A bot's card (not an NPC script's) has a ⋯ menu, the Bot Slot Manager (`workbench_slots.go`):
+
+- **Replace script ▸**: Starter and Raider (the built-in sets; the current script is checked and
+  disabled), then the last five directories a script came from, with when (kept in the user config
+  directory as `go-screeps/recent_bot_dirs.json`) and any other directory a running bot uses, then
+  **Other directory…**, which opens a path field under the card and checks for `main.lua` before
+  anything changes. A pick replaces the script between ticks, running or paused, with no confirmation
+  (`LocalRunner.ReplaceBotScript`). The bot keeps its name, colour, rooms, creeps, Memory and log; a bot
+  is not named after its script. A script that does not load leaves the old one running.
+- **Remove bot…** asks under the card, "Remove Hivemind? Its rooms become ruins.", then removes the
+  bot (`LocalRunner.RemoveBot`, `World.RemoveUser`): its creeps leave tombstones, its structures become
+  ruins and its controllers turn neutral.
+
+Under the card, a script row says what the last change did: "Replaced with Raider at tick N" or, in
+red, "Replacing with Raider failed at tick N" with the error as the tooltip. A directory bot's row also
+covers reloads: "Reloads when a file changes" until the first, then "Reloaded at tick N" (its tooltip
+gives the file count and whether a file change or the button caused it) or, in red, "Reload failed at
+tick N". Its button reloads the scripts now, keeping Memory, between ticks whether running or paused
+(`LocalRunner.ReloadBot`); a directory put in by Replace script hot-reloads the same way.
 
 An NPC script ([npc-scripts.md](npc-scripts.md), started with `-npc-keeper` / `-npc-invader`) gets a
 card such as "Source Keeper": mean CPU with the number of rooms it ran over and its limit in each, and

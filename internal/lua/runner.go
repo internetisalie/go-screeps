@@ -62,6 +62,8 @@ type LocalRunner struct {
 	summaries   []BotSummary
 	viewerState *ViewerState
 	loopCancel  context.CancelFunc
+	// embedded holds the built-in script sets by name (SetEmbeddedScripts).
+	embedded map[string]fs.FS
 
 	loopWg   sync.WaitGroup
 	periodCh chan time.Duration

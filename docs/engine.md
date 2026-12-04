@@ -272,12 +272,19 @@ viewer's `-db -migrate`, and `sim-bench -db`).
 | `world` | `engine.WorldState` (`internal/engine/persist.go`): game time, users, GCL, rooms with terrain and every entity (including NPC creep memory, effects, cores, ruins), flags, RawMemory segments, the raid, stronghold and keeper-room switches. |
 | `memories` | Each bot's `Memory`, by username. Functions, userdata, NaN and cycles are dropped; nesting beyond 64 levels or values beyond 50,000 are silently left out. |
 | `cpuBuckets` | Each bot's bucket; a bot missing here starts full. |
+| `bots` | Each bot's name and script: a directory, or a built-in set (`starter`, `raider`) by name. A launch with the default roster and a snapshot restore bring back these bots, including those placed, replaced or removed in the viewer; `-bot` rosters still win at launch. |
 | `viewer` | Camera, room, speed, pause and bookmarks. |
 | `snapshot` | Name, tick and summary, for named snapshots. |
 
 Writes are atomic (temp file, fsync, rename). The viewer autosaves every 100 ticks and on exit to
 `world_state.json` (see the top-level README for where); the next launch resumes from it and re-attaches
-bots by username. Lua globals, the bots' code, and the choice of NPC scripts are not saved.
+bots by username, each with the script the save names. Lua globals, the bots' code, and the choice of
+NPC scripts are not saved.
+
+**Removing a player** (`World.RemoveUser`) is leaving the game: creeps leave tombstones, owned
+structures become ruins, construction sites, flags and reservations go, owned controllers return to
+neutral, and each room they owned records "<name> left the game". The user entry stays, so ruins and
+logs still name them.
 
 **Snapshots** (`internal/lua/snapshots.go`): named saves in the user config directory under
 `go-screeps/snapshots/<id>.json`, plus a `quick` slot for F5/F9. A load builds a new, stopped runner
