@@ -137,7 +137,7 @@ func Run() error {
 	timings := flag.Int("tick-timings", 0, "Log elapsed time by tick phase every N completed local ticks (0 disables)")
 	seed := flag.Int64("seed", 42, "Room generation seed in -local mode")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script in -local mode: a directory holding main.lua, or \"lua\" for the bundled port")
-	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script from a directory holding main.lua in -local mode")
+	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script in -local mode: a directory holding main.lua, or \"lua\" for the bundled port")
 	strongholds := flag.Bool("strongholds", true, "Generate invader strongholds in keeper rooms in new -local worlds")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	profile := flag.Bool("pprof", false, "Serve Go CPU and allocation profiles on 127.0.0.1:6060")

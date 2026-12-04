@@ -4,10 +4,11 @@ How to run the invaders or the source keepers from a Lua script instead of the e
 and the `npc` API such a script gets. It is for anyone writing or changing an NPC AI. How NPCs fit into
 the tick is in [engine.md](engine.md#npcs).
 
-**Status (2026-12-03):** Invaders (user `2`) and source keepers (user `3`) can each be driven by a script,
-in `sim-bench` and in the viewer. One script is bundled: `bots/npc/keeper/main.lua`, a port of the keeper
-AI that plays exactly as the Go one does (`TestNPCScriptKeeperMatchesGo`). Strongholds cannot be
-scripted.
+**Status (2026-12-04):** Invaders (user `2`) and source keepers (user `3`) can each be driven by a script,
+in `sim-bench` and in the viewer. Two scripts are bundled, ports of the Go AIs that play exactly as they
+do: `bots/npc/keeper/main.lua` (`TestNPCScriptKeeperMatchesGo`) and `bots/npc/invader/main.lua`
+(`TestNPCScriptInvaderMatchesGo`). Raids themselves, when they come and what they bring, stay in the
+engine. Strongholds cannot be scripted.
 
 ## Running a script
 
@@ -18,11 +19,11 @@ of the reference pretick AIs (`internal/engine/invaders.go`, `internal/engine/ke
 ```bash
 go run ./cmd/sim-bench -npc-keeper lua            # the bundled keeper script
 go run ./cmd/sim-bench -npc-keeper path/to/dir    # any directory holding main.lua
-go run ./cmd/sim-bench -npc-invader path/to/dir
+go run ./cmd/sim-bench -npc-invader lua           # the bundled invader script
 ./go-screeps -local -npc-keeper lua               # the viewer (make build) takes the same flags
 ```
 
-`lua` names the bundled script and exists only for keepers (`bots.NPCScriptFS`). When a script fails to
+`lua` names the bundled script (`bots.NPCScriptFS`). When a script fails to
 load, the viewer keeps the built-in AI and says so in its log; `sim-bench` stops. Neither choice is
 saved: pass the flag again after reloading a save.
 
@@ -55,6 +56,7 @@ Only creep memory is saved with the world. Lua globals last as long as the proce
 | `npc.object(id)` | One object, or nil. |
 | `npc.terrain(x, y)` | The terrain mask: 0 plain, 1 wall, 2 swamp. |
 | `npc.getMemory(creep, key)` / `npc.setMemory(creep, key, value)` | Creep memory, string values; nil forgets. `sourceId` is the keepers' `memory_sourceId`; `setMemory(creep, "move", nil)` drops `moveTo`'s cached path. |
+| `npc.movePath(creep)` | The steps left on `moveTo`'s cached path (`memory_move`), as `{x, y}` tables, or nil. The invaders break the structure on its next tile. |
 | `npc.hasActiveBodyparts(creep, part)` | fake-runtime `hasActiveBodyparts`. |
 | `npc.findPath(x, y \| from, goals, opts)` | fake-runtime `findPath`: a list of `{x, y}` steps. Goals are `{x, y, range}`. |
 | `npc.findClosestByPath(x, y \| from, objects, opts)` | fake-runtime `findClosestByPath`: an object, or nil. |
@@ -82,6 +84,5 @@ CPU: listing objects costs 200 units per object, each path helper 5,000 units, a
 
 ## Open
 
-- No invader script is bundled; `-npc-invader` needs a directory.
 - The stronghold AI (invader cores and their creeps) has no script seam (`internal/engine/stronghold_ai.go`).
 - The script choice is not saved with the world.

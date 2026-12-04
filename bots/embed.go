@@ -19,19 +19,23 @@ var StarterFS embed.FS
 //go:embed raider/*.lua
 var RaiderFS embed.FS
 
-// NPCFS embeds the NPC scripts, one directory each (npc/keeper), for lua.NewNPCScript.
+// NPCFS embeds the NPC scripts, one directory each (npc/keeper, npc/invader), for
+// lua.NewNPCScript.
 //
 //go:embed npc
 var NPCFS embed.FS
 
 // NPCScriptFS is the files of the NPC script src names for user: "lua" for the bundled
-// keeper script, else a directory holding main.lua.
+// script (npc/keeper or npc/invader), else a directory holding main.lua.
 func NPCScriptFS(user, src string) (fs.FS, error) {
 	if src == "lua" {
-		if user != engine.KeeperUserID {
-			return nil, errors.New("only keepers have a bundled script")
+		switch user {
+		case engine.KeeperUserID:
+			return fs.Sub(NPCFS, "npc/keeper")
+		case engine.InvaderUserID:
+			return fs.Sub(NPCFS, "npc/invader")
 		}
-		return fs.Sub(NPCFS, "npc/keeper")
+		return nil, errors.New("no bundled script for NPC user " + user)
 	}
 	if info, err := os.Stat(src); err != nil || !info.IsDir() {
 		return nil, errors.New("not a directory")

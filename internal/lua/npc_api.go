@@ -23,6 +23,7 @@ func (s *NPCScript) newAPI() *rt.Table {
 	set("terrain", s.luaTerrain, 2)
 	set("getMemory", s.luaGetMemory, 2)
 	set("setMemory", s.luaSetMemory, 3)
+	set("movePath", s.luaMovePath, 1)
 	set("hasActiveBodyparts", s.luaHasActiveBodyparts, 2)
 	set("findPath", s.luaFindPath, 4)
 	set("findClosestByPath", s.luaFindClosestByPath, 4)
@@ -176,6 +177,27 @@ func (s *NPCScript) luaGetMemory(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.NilValue), nil
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(val)), nil
+}
+
+// luaMovePath is npc.movePath(creep): the steps left on moveTo's cached path (memory_move's
+// path), as {x, y} tables, or nil when there is none.
+func (s *NPCScript) luaMovePath(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, err := idArg(c, 0)
+	if err != nil {
+		return nil, err
+	}
+	mem := s.v.Memory(id)
+	if mem == nil || mem.Move == nil || len(mem.Move.Path) == 0 {
+		return c.PushingNext1(t.Runtime, rt.NilValue), nil
+	}
+	out := rt.NewTable()
+	for i, tile := range mem.Move.Path {
+		step := rt.NewTable()
+		tblSet(step, "x", rt.IntValue(int64(tile%engine.RoomSize)))
+		tblSet(step, "y", rt.IntValue(int64(tile/engine.RoomSize)))
+		tblSetInt(out, i+1, rt.TableValue(step))
+	}
+	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
 }
 
 // luaSetMemory is npc.setMemory(creep, key, value): value a string, nil to forget. "move" can

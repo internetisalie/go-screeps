@@ -36,7 +36,7 @@ func main() {
 	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy")
 	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
-	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script from a directory holding main.lua")
+	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	flag.Parse()
 
 	world := engine.NewWorld()
