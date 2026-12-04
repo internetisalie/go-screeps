@@ -2243,6 +2243,10 @@ func layerOrder(typ string) int {
 	}
 }
 
+// NPCColor marks an NPC script, such as the Source Keepers' or the Invaders', where a player
+// would show its own colour: a steel blue-grey that no player has.
+var NPCColor = geom.Hex(0x78909c)
+
 // UserColor is the colour a player is drawn in, by user ID.
 func UserColor(user string) geom.Color {
 	switch user {

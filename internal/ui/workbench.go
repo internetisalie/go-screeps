@@ -19,6 +19,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
+	"go-screeps/internal/iso"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
@@ -102,7 +103,11 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 	for i, b := range m.Bots {
 		b.Turns = b.Turns[max(0, len(b.Turns)-span):]
 		vm := vms[b.Username]
-		card := s.workbenchBotCard(th, b, i == selected, vm != nil && !b.NPC)
+		userID := ""
+		if vm != nil {
+			userID = vm.UserID
+		}
+		card := s.workbenchBotCard(th, b, userID, i == selected, vm != nil && !b.NPC)
 		if vm != nil && !b.NPC {
 			if dir, last := vm.Reloads(); dir {
 				card = widgets.Column(card, s.reloadRow(th, b.Username, last))
@@ -199,32 +204,51 @@ func workbenchBots(vms []*lua.BotVM, npcs []string, metrics []lua.BotMetrics) []
 	return out
 }
 
-// botHealth picks a bot's status dot: an error in the window, then an
-// interrupted turn or a low bucket, then running. An NPC script has no bucket.
-func botHealth(sty *viewerStyle, st lua.TurnStats, npc bool) (geom.Color, string) {
+// botProblem is what is wrong with a bot over the window, in the colour to say it in: a failed
+// turn, then an interrupted one, then a low bucket. A bot with nothing wrong, or no turns yet,
+// has none. An NPC script has no bucket.
+func botProblem(sty *viewerStyle, st lua.TurnStats, npc bool) (geom.Color, string) {
 	switch {
 	case st.Turns == 0:
-		return sty.Text.Watermark, "no turns yet"
+		return geom.Color{}, ""
 	case st.Failed > 0:
-		return sty.Status.Danger, fmt.Sprintf("%d failed turns", st.Failed)
+		return sty.Status.Danger, plural(st.Failed, "failed turn")
 	case st.Interrupted > 0:
 		return sty.Status.Warning, fmt.Sprintf("%d interrupted", st.Interrupted)
 	case !npc && st.Bucket < bucketLow:
 		return sty.Status.Warning, "bucket low"
 	}
-	return sty.Status.Success, "running"
+	return geom.Color{}, ""
 }
 
-func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, selected, editable bool) core.Widget {
+func plural(n int, unit string) string {
+	if n == 1 {
+		return "1 " + unit
+	}
+	return fmt.Sprintf("%d %ss", n, unit)
+}
+
+// workbenchBotCard is a bot's card in the rail: its colour (iso.UserColor, or iso.NPCColor for an
+// NPC script) and name, what is wrong with it if anything, and its CPU and bucket.
+func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, userID string, selected, editable bool) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
-	dot, status := botHealth(sty, st, b.NPC)
+	ink, status := botProblem(sty, st, b.NPC)
 	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
+	if s.removing == b.Username {
+		ink, status = sty.Text.Secondary, "removing…"
+	}
+	dot := iso.UserColor(userID)
+	if b.NPC {
+		dot = iso.NPCColor
+	}
 	name := basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
 		basic.Text{Content: "●", Style: th.Text.Caption.WithColor(dot)},
 		basic.Expanded{Child: basic.Text{Content: b.Username, Style: th.Text.Caption.WithWeight(600).WithMaxLines(1)}},
-		basic.Text{Content: status, Style: caption},
 	}}
+	if status != "" {
+		name.Children = append(name.Children, basic.Text{Content: status, Style: caption.WithColor(ink)})
+	}
 	if editable {
 		bot := b.Username
 		// The two buttons sit together, apart from the status, under the rail's + button.
@@ -232,10 +256,6 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 			widgets.IconButton("Change script", "Change the script "+bot+" runs", gicons.Edit(), false, func() { s.changeScript(bot) }),
 			widgets.IconButton("Remove bot", "Remove "+bot+" from the match", gicons.Trash(), false, func() { s.confirmRemove(bot) }),
 		}}})
-	}
-	if s.removing == b.Username {
-		status = "removing…"
-		name.Children[2] = basic.Text{Content: status, Style: caption}
 	}
 	body := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 3, Children: []core.Widget{
 		name,

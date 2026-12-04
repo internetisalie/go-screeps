@@ -163,11 +163,12 @@ rail and its selection (`workbench.go`). Local simulations only.
 ### Bots rail and NPC scripts
 
 A 240 px rail of cards: every loaded bot in runner order, then the NPC scripts by name
-(`workbenchBots`). A bot's card shows a status dot, mean CPU over the Profiler's window with its share of
-`Game.cpu.limit`, and the bucket. The dot (`botHealth`) is red when a turn in the window failed, amber
-for an interrupted turn or a bucket under 200 (where the stock bot stops background planning), grey
-before the first turn, green otherwise. A bot that has not run since the metrics began (a paused load)
-is still listed.
+(`workbenchBots`). A bot's card shows a dot in the bot's colour (the one the map draws it in;
+NPC scripts share a steel blue-grey no player has), mean CPU over the Profiler's window with its share
+of `Game.cpu.limit`, and the bucket. Beside the name it says what is wrong, if anything
+(`botProblem`), the worst first: "N failed turns" in red, then "N interrupted" or "bucket low" (under
+200, where the stock bot stops background planning) in amber. A bot with nothing wrong, or no turns
+yet, says nothing. A bot that has not run since the metrics began (a paused load) is still listed.
 
 The Bot Slot Manager (`bot_dialogs.go`) works from the rail; its dialogs shade the window behind them
 as the snapshots dialog does.

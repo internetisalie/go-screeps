@@ -20,25 +20,27 @@ func TestGroupDigits(t *testing.T) {
 	}
 }
 
-// The status dot ranks failures over interrupts over a low bucket.
-func TestBotHealth(t *testing.T) {
+// A card names only what is wrong, failures over interrupts over a low bucket; a bot with
+// nothing wrong, or no turns yet, says nothing.
+func TestBotProblem(t *testing.T) {
 	sty := defaultViewerStyle
 	for _, tc := range []struct {
 		st   lua.TurnStats
 		want string
 	}{
-		{lua.TurnStats{}, "no turns yet"},
-		{lua.TurnStats{Turns: 5, Failed: 1, Interrupted: 2, Bucket: 100}, "1 failed turns"},
+		{lua.TurnStats{}, ""},
+		{lua.TurnStats{Turns: 5, Failed: 1, Interrupted: 2, Bucket: 100}, "1 failed turn"},
+		{lua.TurnStats{Turns: 5, Failed: 3}, "3 failed turns"},
 		{lua.TurnStats{Turns: 5, Interrupted: 2, Bucket: 100}, "2 interrupted"},
 		{lua.TurnStats{Turns: 5, Bucket: bucketLow - 1}, "bucket low"},
-		{lua.TurnStats{Turns: 5, Bucket: bucketLow}, "running"},
+		{lua.TurnStats{Turns: 5, Bucket: bucketLow}, ""},
 	} {
-		if _, got := botHealth(sty, tc.st, false); got != tc.want {
-			t.Errorf("botHealth(%+v) = %q, want %q", tc.st, got, tc.want)
+		if _, got := botProblem(sty, tc.st, false); got != tc.want {
+			t.Errorf("botProblem(%+v) = %q, want %q", tc.st, got, tc.want)
 		}
 	}
-	if _, got := botHealth(sty, lua.TurnStats{Turns: 5}, true); got != "running" {
-		t.Errorf("an NPC script with no bucket is %q, want running", got)
+	if _, got := botProblem(sty, lua.TurnStats{Turns: 5}, true); got != "" {
+		t.Errorf("an NPC script with no bucket is %q, want nothing", got)
 	}
 }
 
@@ -106,7 +108,7 @@ func TestWorkbenchNPCScript(t *testing.T) {
 	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
 
 	tt := gowakutest.New(t, pane(profilerPage), opts)
-	if !shows(tt, "CPU Profiler (Source Keeper, NPC script)") || !shows(tt, "NPC script · no bucket") || !shows(tt, "1 room, limit 50 each") || shows(tt, "Bucket") || !shows(tt, "1 failed turns") {
+	if !shows(tt, "CPU Profiler (Source Keeper, NPC script)") || !shows(tt, "NPC script · no bucket") || !shows(tt, "1 room, limit 50 each") || shows(tt, "Bucket") || !shows(tt, "1 failed turn") {
 		t.Errorf("profiler:\n%s", tt.Dump())
 	}
 	if logs := gowakutest.New(t, pane(logsPage), opts); !shows(logs, "Logs · Source Keeper") || !shows(logs, "main.lua:1: keeper trouble") {
