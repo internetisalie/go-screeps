@@ -766,12 +766,16 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
 float3 calcNormalAndCurv(float3 p, float d0, float kind, float energy, float flags, float t, out float curv) {
     float h = 0.005;
     float2 e = float2(h, -h);
-    float d1 = mapScene(p + e.xyy, kind, energy, flags, t).x;
-    float d2 = mapScene(p + e.yyx, kind, energy, flags, t).x;
-    float d3 = mapScene(p + e.yxy, kind, energy, flags, t).x;
-    float d4 = mapScene(p + e.xxx, kind, energy, flags, t).x;
-    curv = (d1 + d2 + d3 + d4 - 4.0 * d0) / (h * 4.0);
-    float3 g = e.xyy * d1 + e.yyx * d2 + e.yxy * d3 + e.xxx * d4;
+    // A loop rather than four calls, so the compiler inlines mapScene once here.
+    const float3 taps[4] = { e.xyy, e.yyx, e.yxy, e.xxx };
+    float sum = 0.0;
+    float3 g = float3(0.0, 0.0, 0.0);
+    [loop] for (int k = 0; k < 4; k++) {
+        float dk = mapScene(p + taps[k], kind, energy, flags, t).x;
+        sum += dk;
+        g += taps[k] * dk;
+    }
+    curv = (sum - 4.0 * d0) / (h * 4.0);
     float len = length(g);
     return len > 1e-6 ? g / len : float3(0.0, 1.0, 0.0);
 }
@@ -779,7 +783,7 @@ float3 calcNormalAndCurv(float3 p, float d0, float kind, float energy, float fla
 float calcSoftShadow(float3 ro, float3 rd, float kind, float energy, float flags, float t) {
     float res = 1.0;
     float d = 0.035;
-    for (int s = 0; s < 12; s++) {
+    [loop] for (int s = 0; s < 12; s++) {
         float h = mapScene(ro + rd * d, kind, energy, flags, t).x;
         res = min(res, 7.0 * h / max(d, 0.015));
         d += clamp(h, 0.03, 0.18);
@@ -792,12 +796,11 @@ float calcSoftShadow(float3 ro, float3 rd, float kind, float energy, float flags
 
 float calcAO(float3 pos, float3 N, float kind, float energy, float flags, float t) {
     float occ = 0.0;
-    float d1 = mapScene(pos + N * 0.05, kind, energy, flags, t).x;
-    occ += (0.05 - d1);
-    float d2 = mapScene(pos + N * 0.14, kind, energy, flags, t).x;
-    occ += (0.14 - d2) * 0.65;
-    float d3 = mapScene(pos + N * 0.30, kind, energy, flags, t).x;
-    occ += (0.30 - d3) * 0.35;
+    const float2 taps[3] = { float2(0.05, 1.0), float2(0.14, 0.65), float2(0.30, 0.35) };
+    [loop] for (int k = 0; k < 3; k++) {
+        float dk = mapScene(pos + N * taps[k].x, kind, energy, flags, t).x;
+        occ += (taps[k].x - dk) * taps[k].y;
+    }
     return clamp(1.0 - 2.6 * occ, 0.22, 1.0);
 }
 
@@ -848,7 +851,11 @@ float4 evalUpgraderGlass(float3 ro, float3 rd, float maxT, float t, float px) {
 }
 
 float4 shade(ShaderInput i) {
+#ifdef OBJ_KIND
+    float kind = OBJ_KIND; // one model per compiled shader; see the Makefile
+#else
     float kind = i.params[0].x;
+#endif
     float cosY = i.params[0].y;
     float sinY = i.params[0].z;
     float energy = i.params[0].w;
@@ -884,7 +891,7 @@ float4 shade(ShaderInput i) {
     float bestT = 0.0;
     bool didHit = false;
 
-    for (int step = 0; step < 44; step++) {
+    [loop] for (int step = 0; step < 44; step++) {
         float3 p = ro + rd * dist;
         hit = mapScene(p, kind, energy, flags, i.time);
         minYel = min(minYel, hit.z);

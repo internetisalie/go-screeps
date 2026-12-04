@@ -125,7 +125,12 @@ an installed v2.15.0 binary built with the same toolchain instead, run
 `make shaders` needs `dxc` and `spirv-cross`. The shaders are written once in
 HLSL (`internal/iso/shaders/`), compiled to SPIR-V for Vulkan on Linux and to
 MSL for Metal on macOS, and the outputs are committed, so an ordinary build
-does not need either tool.
+does not need either tool. `objects.hlsl` is compiled once per object model
+(`objects_kNN`, with `OBJ_KIND` fixed): as one shader it took Intel's Vulkan
+driver about 30 s to compile with an empty shader cache, all on the UI thread,
+and the desktop offered to kill the window. Per model it takes 0.1–1.4 s, and
+the renderer introduces at most one new model per frame (`iso/shader_warmup.go`).
+Keep the ray-march loops `[loop]`: unrolled, every step inlines the whole scene.
 
 `cmd/sim-bench` runs a matchup without the viewer, from a generated world, a
 `db.json` (`-db`) or a viewer save (`-state`). `-outcomes` reports per-bot turn

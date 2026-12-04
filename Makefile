@@ -4,7 +4,10 @@ SPIRV_CROSS ?= $(shell command -v spirv-cross 2>/dev/null || echo $(HOME)/.local
 GOWAKU_DIR := $(shell go list -m -f '{{.Dir}}' github.com/bankai-tensei/gowaku)
 HLSL_INC := $(GOWAKU_DIR)/internal/shadertool/hlsl
 SHADER_DIR := internal/iso/shaders
-SHADERS := terrain objects
+# objects.hlsl is compiled once per object kind with the kind fixed (OBJ_KIND), so each shader
+# holds one model: a driver compiles the whole file as one shader many times more slowly.
+OBJECT_KINDS := 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17
+SHADER_FILES := $(SHADER_DIR)/terrain $(foreach k,$(OBJECT_KINDS),$(SHADER_DIR)/objects_k$(k))
 
 .PHONY: all build test bench shaders snapshot clean run scenario
 
@@ -41,14 +44,15 @@ scenario:
 	go build -o bin/scenario ./cmd/scenario
 	bin/scenario bots/scenarios
 
-shaders: $(foreach s,$(SHADERS),$(SHADER_DIR)/$(s).spv $(SHADER_DIR)/$(s).metal)
+shaders: $(foreach s,$(SHADER_FILES),$(s).spv $(s).metal)
 
-$(SHADER_DIR)/%.spv: $(SHADER_DIR)/%.hlsl
+# A shader's HLSL between gowaku's prelude and epilogue, as SPIR-V and as Metal.
+define spirv_recipe
 	@set -euo pipefail; \
 	tmpdir=$$(mktemp -d); \
 	trap 'rm -rf "$$tmpdir"' EXIT; \
 	cat "$(HLSL_INC)/prelude.hlsli" "$(HLSL_INC)/blend.hlsli" "$<" "$(HLSL_INC)/epilogue.hlsli" > "$$tmpdir/shader.hlsl"; \
-	"$(DXC)" -spirv -fspv-target-env=vulkan1.0 -T ps_6_0 -E main -O3 \
+	"$(DXC)" -spirv -fspv-target-env=vulkan1.0 -T ps_6_0 -E main -O3 $(DXC_FLAGS) \
 		-fvk-bind-register b0 0 0 0 \
 		-fvk-bind-register s0 0 1 0 \
 		-fvk-bind-register t0 0 0 1 \
@@ -57,19 +61,35 @@ $(SHADER_DIR)/%.spv: $(SHADER_DIR)/%.hlsl
 		-fvk-bind-register t3 0 0 4 \
 		-fvk-bind-register t4 0 0 5 \
 		"$$tmpdir/shader.hlsl" -Fo "$@"
+endef
 
-$(SHADER_DIR)/%.metal: $(SHADER_DIR)/%.hlsl
+define metal_recipe
 	@set -euo pipefail; \
 	tmpdir=$$(mktemp -d); \
 	trap 'rm -rf "$$tmpdir"' EXIT; \
 	cat "$(HLSL_INC)/prelude.hlsli" "$(HLSL_INC)/blend.hlsli" "$<" "$(HLSL_INC)/epilogue.hlsli" > "$$tmpdir/shader.hlsl"; \
-	"$(DXC)" -spirv -fspv-target-env=vulkan1.0 -T ps_6_0 -E main -O3 \
+	"$(DXC)" -spirv -fspv-target-env=vulkan1.0 -T ps_6_0 -E main -O3 $(DXC_FLAGS) \
 		-fvk-bind-register b0 0 0 0 \
 		-fvk-bind-register t0 0 0 1 \
 		-fvk-bind-register t1 0 1 2 \
 		-fvk-bind-register t3 0 3 3 \
 		"$$tmpdir/shader.hlsl" -Fo "$$tmpdir/shader.spv"; \
 	"$(SPIRV_CROSS)" --msl --msl-version 20100 --msl-decoration-binding --output "$@" "$$tmpdir/shader.spv"
+endef
+
+$(SHADER_DIR)/terrain.spv: $(SHADER_DIR)/terrain.hlsl
+	$(spirv_recipe)
+
+$(SHADER_DIR)/terrain.metal: $(SHADER_DIR)/terrain.hlsl
+	$(metal_recipe)
+
+$(SHADER_DIR)/objects_k%.spv $(SHADER_DIR)/objects_k%.metal: DXC_FLAGS = -D OBJ_KIND=$*.0
+
+$(SHADER_DIR)/objects_k%.spv: $(SHADER_DIR)/objects.hlsl
+	$(spirv_recipe)
+
+$(SHADER_DIR)/objects_k%.metal: $(SHADER_DIR)/objects.hlsl
+	$(metal_recipe)
 
 snapshot:
 	goreleaser release --snapshot --clean

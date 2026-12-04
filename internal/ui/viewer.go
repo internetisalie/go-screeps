@@ -110,7 +110,7 @@ func (v viewerApp) CreateState() core.State {
 						return
 					}
 					moving := s.motion.advance(time.Now())
-					if s.centerOnFollowedUnit() || moving {
+					if s.centerOnFollowedUnit() || moving || iso.ShadersWarming() {
 						s.signal.Notify()
 					}
 				})
