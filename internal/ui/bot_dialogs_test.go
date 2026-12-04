@@ -176,6 +176,26 @@ func TestRemoveBotConfirm(t *testing.T) {
 	}
 }
 
+// The confirmation opens with Cancel holding the keyboard: Enter or Space right away keeps the bot.
+func TestRemoveBotConfirmFocus(t *testing.T) {
+	r := newBotsRail(t)
+	for _, k := range []input.KeyCode{input.KeyEnter, input.KeySpace} {
+		r.tt.Tap("Remove bot")
+		r.tt.Settle()
+		cancel, _ := r.tt.Find("Cancel")
+		remove, _ := r.tt.Find("Remove")
+		if cancel.State&semantics.Focused == 0 || remove.State&semantics.Focused != 0 {
+			t.Fatalf("focus not on Cancel:\n%s", r.tt.Dump())
+		}
+		r.tt.Key(k, 0)
+		r.tt.Settle()
+		r.closed("Remove Hivemind?")
+		if len(r.runner.Bots()) != 2 || r.m.removing != "" {
+			t.Fatalf("%v removed the bot", k)
+		}
+	}
+}
+
 // + adds a bot under a free player name of its own, in a free room.
 func TestAddBotDialog(t *testing.T) {
 	r := newBotsRail(t)

@@ -180,7 +180,7 @@ as the snapshots dialog does.
   (`LocalRunner.PlaceBot`).
 - A bot's card (not an NPC script's) has a **pencil**, which opens **Change Script** for that bot (its
   colour, name and home room), and a **trash can**, which asks "Remove Hivemind?" ("Its creeps die and
-  its rooms become ruins. This can't be undone.") before removing it (`LocalRunner.RemoveBot`,
+  its rooms become ruins. This can't be undone.") before removing it; Cancel holds the keyboard, so Enter or Space keeps the bot (`LocalRunner.RemoveBot`,
   `World.RemoveUser`). The rail shows "removing…" until it is done.
 - Both dialogs pick the script from one list of fixed height: Starter and Raider (built in), then
   folders picked with the folder button beside the Script heading (the system folder chooser; a path field where there is
