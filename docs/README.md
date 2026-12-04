@@ -17,6 +17,7 @@ building and running; read these when changing the code.
 | [htn.md](htn.md) | The budgeted HTN planner behind `require('htn')`. |
 | [ui.md](ui.md) | The viewer, page by page, against its storyboards. Code structure is in [internal/ui/README.md](../internal/ui/README.md). |
 | [ui-use-cases.md](ui-use-cases.md) | The viewer's use cases in MoSCoW priority, with what is built. |
+| [gowaku-tips.md](gowaku-tips.md) | How the viewer uses gowaku: state, dialogs, layout traps, styling, shaders, gowakutest. |
 
 ## Images
 

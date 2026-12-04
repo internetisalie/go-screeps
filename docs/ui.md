@@ -4,7 +4,8 @@ The desktop viewer's design, page by page: what each page shows, the layout and 
 which storyboard it follows, and what is still open. For people changing the viewer or judging what to
 build next. How the code is organised (models, panes, the scene, styling, tests) is in
 [`internal/ui/README.md`](../internal/ui/README.md) and is not repeated here; the use-case checklist is
-[ui-use-cases.md](ui-use-cases.md).
+[ui-use-cases.md](ui-use-cases.md). How the viewer uses gowaku, and its traps, is in
+[gowaku-tips.md](gowaku-tips.md).
 
 **Status (2026-12-04):** Five pages (World, Colonies, Profiler, Logs, Console), the Snapshots dialog and
 the failure banner are built for local simulations; a remote session shows World only. The Remote
