@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-03):** 16 Done, 12 Partial, 12 not built (11 of them Could or Won't); every status was
+**Status (2026-12-04):** 27 Done, 2 Partial, 11 not built (all Could or Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -12,7 +12,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | Priority | Done | Partial | Planned | Total |
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
-| **Should** | 10 | 2 | 1 | **13** |
+| **Should** | 11 | 2 | 0 | **13** |
 | **Could** | 0 | 0 | 7 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
