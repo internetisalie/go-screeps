@@ -37,10 +37,16 @@ func TestObjects(t *testing.T) {
 	}
 }
 
-// ObjectShader names each shader once.
+// ObjectShader names each shader once, and each has a name of its own.
 func TestObjectShader(t *testing.T) {
 	seen := map[any]int{}
+	names := map[string]bool{}
 	for i := range ObjectShaders {
+		name := ObjectShaderName(i)
+		if name == "" || names[name] {
+			t.Errorf("shader %d: name %q", i, name)
+		}
+		names[name] = true
 		kind, flags := ObjectShader(i)
 		sh := Objects(kind, flags)
 		if sh == nil {

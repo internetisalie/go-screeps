@@ -74,9 +74,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar, the edge pills a
 ### Behaviour
 
 - **Loading the 3D models** (`tactical.go` `loadingNotice`, `iso/shader_warmup.go`): until the GPU
-  driver has compiled every object model's shader, the viewport is covered and reads "Loading 3D
-  models… n of 28" (a shader per model, and per creep role) (blank for the first 300 ms, so a warm cache does not flash it). The simulation
-  waits until they are done or another page is shown (`viewerState.releaseSim`).
+  driver has compiled every object shader (one a model, and the creep's one a role: 28), the viewport
+  is covered by a card with "Loading 3D models", the count, a bar and the next model's name
+  ([capture](captures/ui-loading.png)). It stays blank for the first 300 ms, so a warm cache does not
+  flash it. The simulation waits until the shaders are done or another page is shown
+  (`viewerState.releaseSim`).
 - **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 4×) about the pointer, right-drag
   orbits. Panning across a room edge makes the neighbouring room current and generates its neighbourhood
   (`worldScene.recenterOnPan`). Reset Cam keeps the yaw and refits.

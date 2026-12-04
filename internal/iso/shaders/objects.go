@@ -53,6 +53,27 @@ func ObjectShader(i int) (kind, flags float32) {
 	return float32(i - CreepRoles + 2), 0
 }
 
+// ObjectShaderName names the model object shader i draws, for the loading notice.
+func ObjectShaderName(i int) string {
+	kind, flags := ObjectShader(i)
+	if kind == CreepKind {
+		return creepRoleNames[int(flags)] + " creep"
+	}
+	return kindNames[int(kind)]
+}
+
+var (
+	kindNames = [ObjectKinds + 1]string{
+		1: "Spawn", 2: "Controller", 3: "Source", 4: "Mineral", 5: "Extension", 6: "Tower", 7: "Storage",
+		8: "Container", 10: "Dropped resource", 11: "Wall", 12: "Tombstone", 13: "Extractor", 14: "Link",
+		15: "Terminal", 16: "Ruined tower", 17: "Invader core",
+	}
+	creepRoleNames = [CreepRoles]string{
+		"Harvester", "Hauler", "Builder", "Upgrader", "Scout", "Defender", "Dismantler", "Healer",
+		"Skirmisher", "Claimer", "Mineral harvester", "Pioneer",
+	}
+)
+
 // loadObjects makes the shaders from files named objects_kNN.<ext> and, for the creep,
 // objects_k09_rNN.<ext>, set by code from the file.
 func loadObjects(fsys fs.FS, ext string, shader func(name string, code []byte) paint.Shader) {

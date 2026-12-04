@@ -12,8 +12,9 @@ import (
 	"github.com/bankai-tensei/gowaku/gowakutest"
 )
 
-// While the object models compile, the World page shows only the loading notice, its count after
-// loadingNoticeDelay; once they are ready it shows the world's controls.
+// While the object models compile, the World page shows only the loading card, after
+// loadingNoticeDelay, with the count and the next model's name; once they are ready it shows the
+// world's controls.
 func TestWorldLoadingNotice(t *testing.T) {
 	t.Cleanup(func() { iso.SetModelsWarmed(shaders.ObjectShaders) })
 	iso.SetModelsWarmed(3)
@@ -23,7 +24,7 @@ func TestWorldLoadingNotice(t *testing.T) {
 	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
 	// Each test frame draws the world, which warms the next models, so the count moves on.
-	notice := func() bool { return strings.Contains(tt.Dump(), "Loading 3D models…") }
+	notice := func() bool { return strings.Contains(tt.Dump(), "Loading 3D models") }
 	if notice() {
 		t.Errorf("notice shown before %v:\n%s", loadingNoticeDelay, tt.Dump())
 	}
@@ -33,8 +34,16 @@ func TestWorldLoadingNotice(t *testing.T) {
 
 	sc.update(func() { sc.openedAt = time.Now().Add(-loadingNoticeDelay) })
 	tt.Pump()
-	if want := fmt.Sprintf(" of %d", shaders.ObjectShaders); !notice() || !strings.Contains(tt.Dump(), want) {
-		t.Errorf("no loading count after the delay:\n%s", tt.Dump())
+	dump := tt.Dump()
+	if want := fmt.Sprintf(" / %d", shaders.ObjectShaders); !notice() || !strings.Contains(dump, want) {
+		t.Errorf("no loading count after the delay:\n%s", dump)
+	}
+	named := false
+	for i := range shaders.ObjectShaders {
+		named = named || strings.Contains(dump, `"`+shaders.ObjectShaderName(i)+`"`)
+	}
+	if !named {
+		t.Errorf("no model named on the loading card:\n%s", dump)
 	}
 
 	iso.SetModelsWarmed(shaders.ObjectShaders)

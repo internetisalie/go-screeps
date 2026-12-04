@@ -9,6 +9,7 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
+	"go-screeps/internal/iso/shaders"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
@@ -20,6 +21,7 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
+	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/field"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
@@ -429,16 +431,37 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 // cache the World page draws them all in a few frames, and the notice should not flash.
 const loadingNoticeDelay = 300 * time.Millisecond
 
+// loadingNoticeWidth is the loading card's width.
+const loadingNoticeWidth = 380
+
 // loadingNotice covers the world while it compiles the object models (iso.ModelsReady): the world
-// is not drawn until they are, and the simulation waits.
+// is not drawn until they are, and the simulation waits. A card shows how many are done and names
+// the next.
 func (s *worldPaneState) loadingNotice(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	var text core.Widget = basic.SizedBox{}
+	var card core.Widget = basic.SizedBox{}
 	if time.Since(s.openedAt) >= loadingNoticeDelay {
 		done, total := iso.ModelsWarmed()
-		text = widgets.Muted(th, fmt.Sprintf("Loading 3D models…  %d of %d", done, total))
+		next := ""
+		if done < total {
+			next = shaders.ObjectShaderName(done)
+		}
+		heading := basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
+			basic.Expanded{Child: basic.Text{Content: "Loading 3D models", Style: th.Text.Headline.WithColor(sty.Text.Primary)}},
+			basic.Text{Content: fmt.Sprintf("%d / %d", done, total), Style: th.Text.Body.WithColor(sty.Text.Secondary)},
+		}}
+		bar := basic.SizedBox{Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{float32(done) / float32(total), sty.Status.Accent, sty.Gauge.Track}}}
+		card = basic.SizedBox{Width: loadingNoticeWidth, Child: basic.Container{
+			Color:   sty.Surface.Card,
+			Radius:  sty.Metrics.CardRadius,
+			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
+			Padding: geom.Symmetric(theme.Space20, theme.Space16),
+			Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space12, Children: []core.Widget{
+				heading, bar, widgets.Muted(th, next),
+			}},
+		}}
 	}
-	return basic.PositionedFill{Child: basic.Container{Color: sty.Surface.Background, Child: basic.Center{Child: text}}}
+	return basic.PositionedFill{Child: basic.Container{Color: sty.Surface.Background, Child: basic.Center{Child: card}}}
 }
 
 // Bottom Hotkey Hint Strip matching SB-1.jpg.
