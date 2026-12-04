@@ -1,0 +1,49 @@
+-- Economy staffing: problems found by the idle-worker check (sim-bench -idle) in long matches.
+
+local sim = require("sim")
+
+---Two miners, one per source, the one named `expiring` with ttl ticks to live; then the
+---replacement the colony would spawn for it. Returns the expiring miner's source and the
+---replacement's.
+local function handover(expiring)
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.bot("Starter", "starter", "W9N7")
+    local miners = {
+        a = { x = 11, y = 11 },
+        b = { x = 39, y = 39 },
+    }
+    for name, at in pairs(miners) do
+        sim.creep {
+            user = "Starter", room = "W9N7", x = at.x, y = at.y, name = "miner_" .. name,
+            body = { "work", "work", "move" }, ttl = name == expiring and 100 or nil,
+            memory = { role = "miner", room = "W9N7" },
+        }
+    end
+    sim.tick()
+    local creeps = sim.memory("Starter").creeps
+    local a, b = creeps.miner_a.sourceId, creeps.miner_b.sourceId
+    assert(a and b and a ~= b, "miners share a source: " .. tostring(a) .. ", " .. tostring(b))
+
+    -- Inside the 80-tick handover the colony spawns the replacement.
+    sim.tick(30)
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 25, y = 30, name = "miner_new",
+        body = { "work", "work", "move" }, memory = { role = "miner", room = "W9N7" },
+    }
+    sim.tick()
+    creeps = sim.memory("Starter").creeps
+    return creeps["miner_" .. expiring].sourceId, creeps.miner_new.sourceId
+end
+
+-- A replacement miner used to count the miner it replaces, find both sources taken and go to
+-- the first, where it waited a lifetime behind a healthy miner while the other source went
+-- unworked. Run once per source, so the first source is not right by chance.
+function test_starter_replacement_miner_takes_expiring_source_a()
+    local old, new = handover("a")
+    assert(new == old, "replacement took " .. tostring(new) .. ", expiring miner works " .. tostring(old))
+end
+
+function test_starter_replacement_miner_takes_expiring_source_b()
+    local old, new = handover("b")
+    assert(new == old, "replacement took " .. tostring(new) .. ", expiring miner works " .. tostring(old))
+end

@@ -34,11 +34,28 @@ func main() {
 	outcomes := flag.Bool("outcomes", false, "Report per-bot turn percentiles, errors and applied creep action counts")
 	oscillation := flag.Int("oscillation", 0, "Report creeps that keep moving among a few tiles without acting, the N longest episodes (0 disables, -1 all)")
 	idle := flag.Int("idle", 0, "Report workers (WORK or CARRY, no combat or claim parts) that go 300 ticks without working, the N longest episodes (0 disables, -1 all)")
+	snapEvery := flag.Int("snapshot-every", 0, "Write a save to -snapshot-dir every N game ticks, named tick-<game time>.json, to start later runs and tests from")
+	snapDir := flag.String("snapshot-dir", "", "Directory for -snapshot-every saves")
+	grow := flag.String("grow", "", "Extend a line of snapshots: start from the newest tick-<N>.json in this directory (a new world for -seed when there is none) and write -snapshot-every saves back to it")
+	regrow := flag.Bool("regrow", false, "With -grow, delete the line's snapshots and start it again from its seed, for bots that have changed")
 	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy")
 	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	flag.Parse()
+	var line *snapshotLine
+	if *grow != "" {
+		var err error
+		if line, err = openLine(*grow, *seed, *regrow); err != nil {
+			log.Fatal(err)
+		}
+		*state, *seed = line.newest(), line.Seed
+		if *snapEvery <= 0 {
+			*snapEvery = *ticks
+		}
+	} else if *snapEvery > 0 {
+		line = &snapshotLine{dir: *snapDir, Seed: *seed, Snapshots: map[string]snapshotInfo{}}
+	}
 
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
@@ -54,7 +71,7 @@ func main() {
 	useNPCScript(runner, engine.KeeperUserID, *npcKeeper)
 	useNPCScript(runner, engine.InvaderUserID, *npcInvader)
 
-	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom)
+	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom, saved != nil)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -89,6 +106,7 @@ func main() {
 		metrics.observe(world)
 		observeOscillation(osc, world)
 		observeIdle(idler, world)
+		line.snapshot(runner, world, *snapEvery)
 		if *reportEvery > 0 && (i == 1 || i%*reportEvery == 0 || i == *ticks) {
 			printSnapshot(i)
 		}
@@ -106,21 +124,29 @@ func main() {
 
 // useNPCScript drives user's creeps with the Lua script src names, if any.
 // attachBots runs the starter bot in home and the raider in rival, under the rooms' owners
-// when the world has them.
-func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string) (homeOwner, rivalOwner string, err error) {
+// when the world has them. In a match restored from a save, a bot whose room is no longer
+// owned has lost and is left out: attaching it would claim the room again with a new spawn.
+func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string, restored bool) (homeOwner, rivalOwner string, err error) {
 	_, homeOwner = world.RoomOwner(home)
-	if homeOwner == "" {
-		homeOwner = "Hivemind"
-	}
-	if err := runner.AttachEmbeddedBot(homeOwner, home, bots.StarterFS, "starter"); err != nil {
-		return "", "", fmt.Errorf("attach starter bot: %w", err)
-	}
 	_, rivalOwner = world.RoomOwner(rival)
-	if rivalOwner == "" || rivalOwner == homeOwner {
-		rivalOwner = "RaiderBot"
+	if restored && homeOwner == "" && rivalOwner == "" {
+		return "", "", fmt.Errorf("neither %s nor %s is owned in the save", home, rival)
 	}
-	if err := runner.AttachEmbeddedBot(rivalOwner, rival, bots.RaiderFS, "raider"); err != nil {
-		return "", "", fmt.Errorf("attach raider bot: %w", err)
+	if homeOwner != "" || !restored {
+		if homeOwner == "" {
+			homeOwner = "Hivemind"
+		}
+		if err := runner.AttachEmbeddedBot(homeOwner, home, bots.StarterFS, "starter"); err != nil {
+			return "", "", fmt.Errorf("attach starter bot: %w", err)
+		}
+	}
+	if rivalOwner != "" || !restored {
+		if rivalOwner == "" || rivalOwner == homeOwner {
+			rivalOwner = "RaiderBot"
+		}
+		if err := runner.AttachEmbeddedBot(rivalOwner, rival, bots.RaiderFS, "raider"); err != nil {
+			return "", "", fmt.Errorf("attach raider bot: %w", err)
+		}
 	}
 	return homeOwner, rivalOwner, nil
 }

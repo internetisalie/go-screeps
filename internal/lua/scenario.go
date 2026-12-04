@@ -311,16 +311,7 @@ func (h *scenarioHost) creep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if user == "" || room == "" || !okx || !oky {
 		return nil, errors.New("want {user=, room=, x=, y=, body={...}}")
 	}
-	var parts []string
-	if body, ok := tblGet(spec, "body").TryTable(); ok {
-		for i := 1; ; i++ {
-			p, ok := tblGetInt(body, i).TryString()
-			if !ok {
-				break
-			}
-			parts = append(parts, p)
-		}
-	}
+	parts := bodyParts(spec)
 	name, _ := tblGet(spec, "name").TryString()
 	if name == "" {
 		name = fmt.Sprintf("%s_%d_%d_%d", user, x, y, len(parts))
@@ -332,8 +323,14 @@ func (h *scenarioHost) creep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			return nil, fmt.Errorf("creep %s: memory given but %s has no bot", name, user)
 		}
 	}
-	if _, err := h.world.PlaceCreep(user, room, name, x, y, parts); err != nil {
+	e, err := h.world.PlaceCreep(user, room, name, x, y, parts)
+	if err != nil {
 		return nil, err
+	}
+	if ttl, ok := fieldInt(spec, "ttl"); ok {
+		h.world.Lock()
+		e.AgeTime = h.world.GameTime + int64(ttl)
+		h.world.Unlock()
 	}
 	if hasMem {
 		if err := setCreepMemory(vm, name, mem); err != nil {
@@ -341,6 +338,21 @@ func (h *scenarioHost) creep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		}
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(name)), nil
+}
+
+// bodyParts reads spec.body, a list of part names.
+func bodyParts(spec *rt.Table) []string {
+	var parts []string
+	if body, ok := tblGet(spec, "body").TryTable(); ok {
+		for i := 1; ; i++ {
+			p, ok := tblGetInt(body, i).TryString()
+			if !ok {
+				break
+			}
+			parts = append(parts, p)
+		}
+	}
+	return parts
 }
 
 // setCreepMemory writes a copy of mem to the bot's Memory.creeps[name].

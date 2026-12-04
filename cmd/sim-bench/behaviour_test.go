@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"go-screeps/internal/behave"
@@ -16,16 +18,18 @@ import (
 // 2 may wait for energy to move for up to about 1000 ticks; waiting is allowed, wandering is
 // not.
 const (
-	behaviourTicks    = 3000
+	behaviourTicks    = 3000 // from a new world
+	snapshotTicks     = 1500 // from a late-game save, where ticks are slower
 	maxOscillation    = 60   // ticks; the longest now is 20
 	maxIdle           = 1200 // ticks without working
 	maxWandering      = 600  // ticks without working while moving on one tick in ten
 	maxIdleCreepTicks = 4000 // per match; now under 2000
 )
 
-// TestBotBehaviour plays the starter against the raider on several seeds and fails on a creep
-// that keeps moving among a few tiles without acting, or a worker that goes a long time
-// without working.
+// TestBotBehaviour plays the starter against the raider for behaviourTicks from a new world
+// on each of several seeds, and for snapshotTicks from each committed late-game snapshot
+// (testdata/lines, grown with sim-bench -grow), and fails on a creep that keeps moving among a few tiles without
+// acting or a worker that goes a long time without working.
 func TestBotBehaviour(t *testing.T) {
 	if testing.Short() {
 		t.Skip("plays whole matches")
@@ -33,23 +37,43 @@ func TestBotBehaviour(t *testing.T) {
 	for _, seed := range []int64{1, 2, 3, 4, 5} {
 		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
 			t.Parallel()
-			world := engine.NewWorld()
-			loadMatch(world, "", "", "W9N7", "W9N8", seed)
-			runner := lua.NewLocalRunner(world, "W9N7")
-			defer runner.Close()
-			if _, _, err := attachBots(world, runner, "W9N7", "W9N8"); err != nil {
-				t.Fatal(err)
-			}
-			osc := startOscillation(runner, true)
-			idle := startIdle(runner, true)
-			for range behaviourTicks {
-				runner.StepTick()
-				osc.Observe(world)
-				idle.Observe(world)
-			}
-			checkBehaviour(t, osc.Episodes(), idle.Episodes())
+			playBehaviour(t, seed, "", behaviourTicks)
 		})
 	}
+	snaps, err := filepath.Glob(filepath.Join("testdata", "lines", "*", "tick-*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range snaps {
+		name := filepath.Base(filepath.Dir(path)) + "/" + strings.TrimSuffix(filepath.Base(path), ".json")
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			playBehaviour(t, 0, path, snapshotTicks)
+		})
+	}
+}
+
+// playBehaviour plays ticks from a new world for seed, or from the save at state, and checks
+// what the creeps did.
+func playBehaviour(t *testing.T, seed int64, state string, ticks int) {
+	world := engine.NewWorld()
+	saved := loadMatch(world, state, "", "W9N7", "W9N8", seed)
+	runner := lua.NewLocalRunner(world, "W9N7")
+	defer runner.Close()
+	if _, _, err := attachBots(world, runner, "W9N7", "W9N8", saved != nil); err != nil {
+		t.Fatal(err)
+	}
+	if saved != nil {
+		runner.ApplySavedBots(saved)
+	}
+	osc := startOscillation(runner, true)
+	idle := startIdle(runner, true)
+	for range ticks {
+		runner.StepTick()
+		osc.Observe(world)
+		idle.Observe(world)
+	}
+	checkBehaviour(t, osc.Episodes(), idle.Episodes())
 }
 
 func checkBehaviour(t *testing.T, osc []behave.Episode, idle []behave.IdleEpisode) {

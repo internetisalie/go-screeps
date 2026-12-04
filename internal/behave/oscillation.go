@@ -70,6 +70,9 @@ type creepTrack struct {
 	open       *Episode
 	tiles      map[Tile]bool
 	seen       int64
+	// last is the creep's most recent closed episode, as an index into done, or -1. A window
+	// that qualifies again while overlapping it continues that episode.
+	last int
 }
 
 // passive actions are logged on the creep acted on, not by it.
@@ -93,7 +96,7 @@ func (wt *Watcher) Observe(w *engine.World) {
 			}
 			ct := wt.creeps[e.ID]
 			if ct == nil {
-				ct = &creepTrack{name: e.Name, user: w.Users[e.User]}
+				ct = &creepTrack{name: e.Name, user: w.Users[e.User], last: -1}
 				wt.creeps[e.ID] = ct
 			}
 			acted := false
@@ -132,6 +135,9 @@ func (wt *Watcher) push(ct *creepTrack, s sample) {
 	if len(ct.samples) < n || !wt.oscillating(ct.samples) {
 		wt.close(ct)
 		return
+	}
+	if ct.open == nil && ct.last >= 0 && wt.done[ct.last].End >= ct.samples[0].tick {
+		wt.reopen(ct)
 	}
 	if ct.open == nil {
 		ct.open = &Episode{Creep: ct.name, User: ct.user, Start: ct.samples[0].tick}
@@ -178,8 +184,38 @@ func (wt *Watcher) close(ct *creepTrack) {
 	}
 	ep := *ct.open
 	ep.Tiles = sortedTiles(ct.tiles)
+	ct.last = len(wt.done)
 	wt.done = append(wt.done, ep)
 	ct.open, ct.tiles = nil, nil
+}
+
+// reopen continues the creep's last episode, which ended inside the current window: the
+// ticks between are part of it, and the moves and tiles in them are counted.
+func (wt *Watcher) reopen(ct *creepTrack) {
+	ep := wt.done[ct.last]
+	wt.done = slices.Delete(wt.done, ct.last, ct.last+1)
+	for _, other := range wt.creeps {
+		if other.last > ct.last {
+			other.last--
+		}
+	}
+	ct.last = -1
+	ct.tiles = map[Tile]bool{}
+	for _, t := range ep.Tiles {
+		ct.tiles[t] = true
+	}
+	// The newest sample is the current tick, which push adds itself.
+	gap := ct.samples[:len(ct.samples)-1]
+	for i, p := range gap {
+		if p.tick <= ep.End {
+			continue
+		}
+		ct.tiles[p.tile] = true
+		if i > 0 && p.tile != gap[i-1].tile {
+			ep.Moves++
+		}
+	}
+	ct.open = &ep
 }
 
 func sortedTiles(set map[Tile]bool) []Tile {

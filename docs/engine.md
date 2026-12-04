@@ -305,6 +305,8 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
 | `-oscillation N` | Lists the N longest episodes of creeps moving without getting anywhere (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |
 | `-idle N` | Lists the N longest episodes of workers going 300 ticks without working (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |
+| `-snapshot-every N`, `-snapshot-dir D` | Write a save to D every N game ticks, as `tick-<game time>.json`. |
+| `-grow D`, `-regrow` | Extend the snapshot line in D from its newest save (`-regrow`: start it again from its seed). See [bots.md](bots.md#snapshot-lines). |
 | `-cpuprofile FILE` | Go CPU profile of the loop. |
 | `-tick-timings N` | Phase timings every N ticks. |
 | `-autosave-every N` | Writes saves every N ticks to a temporary directory under the user cache directory (removed at exit), to include save cost. |

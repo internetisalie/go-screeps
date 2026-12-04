@@ -1,0 +1,13 @@
+{
+  "seed": 4,
+  "snapshots": {
+    "100000": {
+      "bots": "c9751b81442a41cd",
+      "revision": "a03186452fcc+dirty"
+    },
+    "50000": {
+      "bots": "c9751b81442a41cd",
+      "revision": "a03186452fcc+dirty"
+    }
+  }
+}

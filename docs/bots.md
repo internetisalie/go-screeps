@@ -176,7 +176,7 @@ layout is planned in the background slot (`Colony:plan`, `RaiderColony:plan`), n
 | | Starter (`bots/starter/planner.lua`) | Raider (`bots/raider/planner.lua`) |
 |---|---|---|
 | Stored as | `Memory.rooms[r].plan` (packed strings) | `Memory.rooms[r].raiderPlan` |
-| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, walls and rampart gates two tiles in from exits, roads | Compact: source containers, roads, checkerboard extensions around the spawn, towers and ramparts from RCL 3, storage from RCL 4 |
+| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward), roads | Compact: source containers, roads, checkerboard extensions around the spawn, towers and ramparts from RCL 3, storage from RCL 4 |
 | Site placement limit | 5 extensions and 6 roads per run | 6 active sites in total |
 
 **Resumable roads.** The layout geometry is computed in one slice. Roads are not: the planner writes a
@@ -229,12 +229,20 @@ one hostile (lowest hits, nearest to the anchor), then heal, then repair; safe m
 the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive.
 
 **Room crossings** (`CreepAgent:moveAcrossExit`): a creep keeps the exit tile it picked while it crosses a
-room, and its path there avoids every other exit tile, which would carry it out of the room. A scout reaches a
+room, and its path there avoids every other exit tile, which would carry it out of the room. It takes the
+exit tile nearest by range; when no path reaches that one, it backs off 20 ticks and then takes the one
+nearest by path. A scout reaches a
 two-hop room through a neighbour that borders it and has no recent hostiles, and drops the target when there
 is none. A remote builder sent home by an idle or hostile remote room builds at home for 50 ticks first.
 
-**Counter-raids**: assault creeps rally near the exit toward the target and launch together when 3 (4 at
-capacity 800+) are staged with a healer, or after 220 ticks with at least two.
+**Counter-raids**: the target is an adjacent room owned by another player whose intel shows hostile creeps
+or a hostile structure other than the controller; a room left with only its controller is no target, since
+a wave would wait there for the controller to downgrade. Assault creeps rally near the exit toward the
+target and launch together when 3 (4 at capacity 800+) are staged with a healer, or after 220 ticks with at
+least two.
+
+**Miners** are replaced 80 ticks before they expire. A replacement takes the source with the fewest miners,
+not counting one in its last 80 ticks, so it goes to the source of the miner it replaces.
 
 ## Raider
 
@@ -362,11 +370,29 @@ may wait with nothing to do: the starter's carrier at controller level 2 waits u
 between piles to move, and spawning it anyway delivers more energy over a match than spawning it only when
 energy lies on the floor. A worker stuck for most of its 1500-tick life, or wandering, is a bug.
 
-`TestBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, skipped with `-short`) plays the starter against
-the raider for 3000 ticks on seeds 1–5 and fails on an oscillation over 60 ticks, an idle episode over 1200
-ticks (600 if wandering), or over 4000 idle creep-ticks in a match. Each seed takes about 4 seconds; they
-run in parallel. Today the longest oscillation is 20 ticks and the most idle creep-ticks in a match about
-1400.
+### Snapshot lines
+
+Late-game states take too long to replay from tick 0 in a test (a match runs at 300–900 ticks per second,
+slower as colonies grow), so they are grown once and saved. A *line* is a directory of saves of one match,
+`tick-<game time>.json`, with a `manifest.json` holding the seed and, per save, a fingerprint of the bot
+Lua that played up to it and the commit sim-bench was built from. `-grow` extends a line a chunk at a time:
+
+```
+go run ./cmd/sim-bench -grow lines/seed1 -seed 1 -ticks 25000 -report 0      # starts the line
+go run ./cmd/sim-bench -grow lines/seed1 -ticks 25000 -report 0              # each run adds 25,000
+go run ./cmd/sim-bench -grow lines/seed1 -regrow -ticks 25000 -report 0      # starts again from the seed
+```
+
+A save made by older bots is still a valid world to test today's bots from, but no longer one today's bots
+would reach. `-grow` warns when it extends a line whose newest save other bots made; `-regrow` deletes the
+line's saves and starts it again, for after a fix that changes how matches go.
+
+### The behaviour test
+
+`TestBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, skipped with `-short`) plays the starter against the
+raider for 3000 ticks from a new world on seeds 1–5 and for 1500 ticks from every save in
+`cmd/sim-bench/testdata/lines` (the 50,000- and 100,000-tick saves of the lines for seeds 1–5), and fails on an oscillation over 60 ticks, an idle episode over 1200 ticks (600 if wandering), or over 4000
+idle creep-ticks in a match. The cases run in parallel.
 
 ## Open
 
@@ -375,5 +401,10 @@ run in parallel. Today the longest oscillation is 20 ticks and the most idle cre
 - Two order formats coexist: the starter builder's `builderOrder` and the shared `Hive` job.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
-- Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`).
-- The behaviour test covers generated worlds only; saves and longer matches are a manual sim-bench report.
+- Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
+  replacement (`economy.lua`) and exit gate placement (`planner.lua`).
+- The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
+  in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the
+  background: a match runs at 300–900 ticks per second, most of it in Lua.
+- Over 25,000 ticks the starter still idles 1,000–8,000 creep-ticks per line, mostly remote creeps
+  wandering between jobs; none of it stays over the behaviour test's limits.

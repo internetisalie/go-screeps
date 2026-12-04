@@ -15,6 +15,7 @@
 ---@field body BodyPartType[]
 ---@field name? string
 ---@field memory? table Written to Memory.creeps[name] of the owner's bot.
+---@field ttl? integer Ticks to live (default a full lifetime).
 
 ---@class SimCreepState
 ---@field room string
@@ -38,7 +39,7 @@ function sim.room(name, opts) end
 ---@param room string
 function sim.bot(user, code, room) end
 
----Place a full-health creep with a fresh lifetime.
+---Place a full-health creep, with a fresh lifetime unless spec.ttl says otherwise.
 ---@param spec SimCreepSpec
 ---@return string name
 function sim.creep(spec) end

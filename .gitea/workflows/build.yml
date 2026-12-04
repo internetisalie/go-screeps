@@ -30,7 +30,8 @@ jobs:
         run: make lint
 
       - name: Test
-        run: go test -count=1 -timeout 60s ./...
+        # TestBotBehaviour plays 15 matches: about 45 s on 4 cores.
+        run: go test -count=1 -timeout 180s ./...
 
   snapshot:
     needs: test

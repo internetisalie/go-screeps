@@ -966,7 +966,25 @@ function RoomPlanner:ensurePlan()
         perimSeen[k] = true
         table.insert(plan.perimeter, { x = x, y = y, stype = stype })
     end
+    -- A gate tile must have open ground beside it both inward and outward, or the gate opens
+    -- onto rock and the wall seals the exit.
+    local function openAt(isHorizontal, p, line)
+        local x, y = isHorizontal and p or line, isHorizontal and line or p
+        return x >= 0 and x <= 49 and y >= 0 and y <= 49 and terrain:get(x, y) ~= 1
+    end
+    local function passable(isHorizontal, p, innerCoord, inward)
+        if not openAt(isHorizontal, p, innerCoord) then
+            return false
+        end
+        local into, out = false, false
+        for q = p - 1, p + 1 do
+            into = into or openAt(isHorizontal, q, innerCoord + inward)
+            out = out or openAt(isHorizontal, q, innerCoord - inward)
+        end
+        return into and out
+    end
     local function fortifyEdge(isHorizontal, edgeCoord, innerCoord)
+        local inward = edgeCoord == 0 and 1 or -1
         local runStart = nil
         for i = 1, 48 do
             local ex, ey = isHorizontal and i or edgeCoord, isHorizontal and edgeCoord or i
@@ -978,10 +996,17 @@ function RoomPlanner:ensurePlan()
                 local mid = (runStart + runEnd) // 2
                 local lo = math.max(2, runStart - 2)
                 local hi = math.min(47, runEnd + 2)
+                local gate = mid
+                for p = lo, hi do
+                    if passable(isHorizontal, p, innerCoord, inward)
+                        and (not passable(isHorizontal, gate, innerCoord, inward) or math.abs(p - mid) < math.abs(gate - mid)) then
+                        gate = p
+                    end
+                end
                 for p = lo, hi do
                     local px = isHorizontal and p or innerCoord
                     local py = isHorizontal and innerCoord or p
-                    local stype = (math.abs(p - mid) <= 1) and screeps.STRUCTURE.RAMPART or screeps.STRUCTURE.WALL
+                    local stype = (math.abs(p - gate) <= 1) and screeps.STRUCTURE.RAMPART or screeps.STRUCTURE.WALL
                     addPerim(px, py, stype)
                 end
                 runStart = nil

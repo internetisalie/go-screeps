@@ -96,3 +96,18 @@ func TestOscillationEndsOnDeathAndWork(t *testing.T) {
 		t.Fatalf("episodes = %+v", eps)
 	}
 }
+
+// A creep moving on every other tick sits at the MinMoves limit, so windows qualify and lapse
+// in turn; that is one episode, not a run of overlapping ones.
+func TestOscillationFlickerIsOneEpisode(t *testing.T) {
+	w, c := world()
+	wt := &behave.Watcher{}
+	run(wt, w, c, 60, func(i int) (int, string) { return 10 + (i/2)%2, "" })
+	eps := wt.Episodes()
+	if len(eps) != 1 || eps[0].Ticks() < 40 || len(eps[0].Tiles) != 2 {
+		t.Fatalf("episodes %+v", eps)
+	}
+	if eps[0].Moves != 29 {
+		t.Errorf("moves %d, want 29", eps[0].Moves)
+	}
+}

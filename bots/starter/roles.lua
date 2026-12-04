@@ -8,6 +8,8 @@ local structuresOf <const> = require("structures")
 local runBuilderOrder <const> = require("builder_orders")
 local RoomPlanner <const> = require("planner")
 local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and hauler targets.
+-- A miner with this many ticks to live or fewer is being replaced (PRESPAWN_TTL.miner in colony.lua).
+local MINER_HANDOVER <const> = 80
 local NO_PATH_BACKOFF <const> = 20 -- ticks before retrying an unreachable exit
 
 ---@param cm CostMatrix
@@ -248,10 +250,19 @@ function CreepAgent.recordRoomIntel(room)
         end
     end
 
+    -- What an assault can destroy: hostile structures other than the controller.
+    local structures = 0
+    for _, st in ipairs(scanRoom(room, screeps.FIND.HOSTILE_STRUCTURES)) do
+        if st.structureType ~= screeps.STRUCTURE.CONTROLLER then
+            structures = structures + 1
+        end
+    end
+
     screeps.Memory.roomIntel[room.name] = {
         sources = #sources,
         owner = owner,
         hostiles = #hostiles,
+        structures = structures,
         exits = exits,
         lastSeen = now,
     }
@@ -558,14 +569,18 @@ function CreepAgent:moveAcrossExit(targetRoom, fallbackDir)
     end
     -- Keep the chosen exit tile while crossing this room: re-picking it each
     -- tick breaks ties differently and defeats path reuse. An unreachable
-    -- exit floods the path search, so back off before trying again.
+    -- exit floods the path search, so back off before trying again. The
+    -- nearest exit tile by range can sit in a pocket no path reaches; after
+    -- one has failed, the next is picked by path.
     local mem = self.memory
     local now = screeps.Game.time or 0
     local exit = mem.exitTile
+    local byPath = false
     if exit and exit.retry then
         if exit.room == room.name and exit.dir == exitDir and now < exit.retry then
             return false
         end
+        byPath = exit.room == room.name and exit.dir == exitDir
         exit = nil
     end
     if not exit or exit.room ~= room.name or exit.dir ~= exitDir then
@@ -573,7 +588,16 @@ function CreepAgent:moveAcrossExit(targetRoom, fallbackDir)
         if #exitTiles == 0 then
             return false
         end
-        local exitPos = creep.pos:findClosestByRange(exitTiles) or exitTiles[1]
+        local exitPos
+        if byPath then
+            exitPos = creep.pos:findClosestByPath(exitTiles)
+            if not exitPos then
+                mem.exitTile = { room = room.name, dir = exitDir, retry = now + NO_PATH_BACKOFF }
+                return false
+            end
+        else
+            exitPos = creep.pos:findClosestByRange(exitTiles) or exitTiles[1]
+        end
         exit = { room = room.name, dir = exitDir, x = exitPos.x, y = exitPos.y }
         mem.exitTile = exit
     end
@@ -866,7 +890,11 @@ function CreepAgent:resolveMinerSource()
 
     local myCreeps = scanRoom(self.room, screeps.FIND.MY_CREEPS) ---@type Creep[]
     for _, c in ipairs(myCreeps) do
-        if c.id ~= self.creep.id and c.memory and c.memory.role == "miner" and c.memory.sourceId then
+        -- A miner about to expire is the one this creep replaces (colony.lua spawns the
+        -- replacement MINER_HANDOVER ticks ahead): counting it sends the replacement to the
+        -- other source, to wait a lifetime behind a healthy miner while this one goes unworked.
+        local expiring = c.ticksToLive and c.ticksToLive <= MINER_HANDOVER
+        if c.id ~= self.creep.id and c.memory and c.memory.role == "miner" and c.memory.sourceId and not expiring then
             if assignedCounts[c.memory.sourceId] ~= nil then
                 assignedCounts[c.memory.sourceId] = assignedCounts[c.memory.sourceId] + 1
             end
@@ -1623,6 +1651,11 @@ function CreepAgent:handleAssaultTransit()
         if homeRoom and room and room.name ~= homeRoom then
             self:moveAcrossExit(homeRoom, nil)
             return false
+        end
+        -- Back home from a called-off assault: left on the exit, the engine would carry it
+        -- straight back across.
+        if CreepAgent.isOnEdge(creep.pos) then
+            self:stepOffEdge()
         end
         return false
     end

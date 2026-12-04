@@ -17,7 +17,7 @@ local HOSTILE_INTEL_TTL <const> = 250
 
 ---@type table<string, integer>
 local PRESPAWN_TTL <const> = {
-    miner = 80,
+    miner = 80, -- MINER_HANDOVER in roles.lua
     hauler = 80,
     harvester = 80,
     remoteHarvester = 140,
@@ -520,7 +520,10 @@ function Colony:updateAttackTarget()
     local enemyRoom = nil
     for _, rName in ipairs(adj) do
         local info = intelMap[rName]
-        if info and info.owner and info.owner ~= "" and info.owner ~= myOwner then
+        -- A room left with only its controller is no target: waves would stand in it with
+        -- nothing to hit until the controller downgrades, thousands of ticks later.
+        local worthIt = info and (info.structures == nil or info.structures > 0 or (info.hostiles or 0) > 0)
+        if info and info.owner and info.owner ~= "" and info.owner ~= myOwner and worthIt then
             enemyRoom = rName
             break
         end
