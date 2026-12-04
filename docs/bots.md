@@ -218,6 +218,9 @@ defender under threat, then miners, harvesters, haulers, upgraders, builders, de
 roles, reserver, claimer, pioneers, mineral harvester, healers, dismantlers, assault. Emergency spawns use
 the energy available now; others size the body to capacity and wait.
 
+**Defenders** never step onto an exit tile, and hold where they are for 15 ticks after the last hostile
+leaves the room, so one that hops back across the exit comes back into reach.
+
 **Defense** (`bots/starter/defense.lua`): threat level 0–3 from a part-weighted strength score; towers focus
 one hostile (lowest hits, nearest to the anchor), then heal, then repair; safe mode, when available, as soon as
 the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive.
@@ -316,9 +319,10 @@ A bot runtime error or any Lua error fails the test; a test is capped at 20,000 
 - `cmd/scenario` prints Lunar's Lunity events as JSON lines, so it can stand in as the interpreter of a Lunar
   "Lua Test" run configuration: `bin/scenario [-run test_a,test_b] file.lua|dir ...`.
 
-`bots/scenarios/exits.lua` holds six tests: raider re-adoption of unknown roles left on an exit, raider
-economy creeps outside an owned room going home, three starter scout targeting and routing cases, and a
-starter scout keeping off exit tiles on its way to another exit.
+`bots/scenarios/exits.lua` holds seven tests: raider re-adoption of unknown roles left on an exit, raider
+economy creeps outside an owned room going home, three starter scout targeting and routing cases, a
+starter scout keeping off exit tiles on its way to another exit, and a starter defender hitting a creep
+that bounces on an exit.
 
 Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
 scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
@@ -341,8 +345,8 @@ The report counts episodes and creep-ticks by player, then lists the longest wit
 copy of a save to `-state`: the run does not write it, but a copy keeps the original out of reach.
 
 Episodes of a few dozen ticks happen in fights (a melee creep chasing a kiting one). Long ones, or many
-alike, are bugs. Seeds 7, 42, 99, 1234 and 2024 over 10,000 ticks show only the border standoff listed
-under Open.
+alike, are bugs. Seeds 7, 42, 99, 1234 and 2024 over 10,000 ticks show three episodes, none over 28 ticks,
+all raiders at the starter's exit.
 
 ## Open
 
@@ -352,7 +356,4 @@ under Open.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`).
-- Raid border standoff: raider brawlers and skirmishers step on and off the exit into the starter's room
-  while melee defenders, which never step onto an exit, shuffle beside them; neither side attacks, for up to
-  300 ticks. `sim-bench -seed 99 -oscillation 10` shows it.
 - No test runs the behaviour checks; they are a manual sim-bench report.

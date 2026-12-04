@@ -167,3 +167,26 @@ function test_starter_scout_keeps_off_other_exits()
     end
     error("scout never reached W8N8 (" .. crossings .. " crossings)")
 end
+
+-- A raider on the exit tile into the starter's room steps in and out every tick. A defender
+-- that walked back to its patrol post whenever the room looked clear let it in again and
+-- never came within reach: hundreds of ticks with no blow struck. Holding on lets it hit.
+function test_starter_defender_hits_creep_bouncing_on_exit()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.room("W9N8", { controller = false })
+    sim.bot("Starter", "starter", "W9N7")
+    local raider = sim.creep { user = "Raider", room = "W9N7", x = 24, y = 0, name = "raider_1", body = { "tough", "move" } }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 26, y = 4, name = "defender_1", body = { "attack", "move" },
+        memory = { role = "defender", room = "W9N7" },
+    }
+    local start = sim.get(raider).hits
+    for _ = 1, 40 do
+        sim.tick()
+        local c = sim.get(raider)
+        if not c or c.hits < start then
+            return
+        end
+    end
+    error("defender never hit the raider bouncing on the exit")
+end

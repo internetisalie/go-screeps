@@ -127,6 +127,8 @@ local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 -- A remote builder sent home by an idle or hostile remote stays home this long.
 local REMOTE_REST_TICKS <const> = 50
+-- A defender stays where it is this long after the last hostile leaves its room.
+local DEFENDER_HOLD_TICKS <const> = 15
 
 ---Construct a CreepAgent bound to a specific owned Creep.
 ---@param creep Creep
@@ -1122,8 +1124,16 @@ function CreepAgent:defender()
         return
     end
 
+    local now = screeps.Game.time or 0
     local hostiles = scanRoom(room, screeps.FIND.HOSTILE_CREEPS) ---@type Creep[]
+    if #hostiles == 0 and now < (self.memory.holdUntil or 0) then
+        -- A hostile just left, most often back across the exit it came in by: hold here. Walking
+        -- off to patrol only frees the way for it to step in again, and it bounces in and out
+        -- with nobody ever in reach.
+        return
+    end
     if #hostiles > 0 then
+        self.memory.holdUntil = now + DEFENDER_HOLD_TICKS
         -- Prefer interior hostiles (not standing on exit border tiles) when available.
         ---@type Creep[]
         local interiorHostiles = {}
