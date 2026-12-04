@@ -145,8 +145,8 @@ type botDialog struct {
 	recent recentDirs
 	bot    string
 	close  func()
-	// done runs on the UI thread after a change.
-	done func()
+	// done runs on the UI thread after a change, with the bot changed or added.
+	done func(bot string)
 }
 
 func (d botDialog) CreateState() core.State { return &botDialogState{} }
@@ -256,7 +256,10 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 			body = append(body, field.DropdownMenu[string]{Label: "Start room (unowned)", Value: s.room, Options: opts, OnChange: func(r string) { s.SetState(func() { s.room, s.err = r, "" }) }})
 		}
 	}
-	body = append(body, basic.Text{Content: "Script", Style: th.Text.Caption.WithWeight(600)}, s.scriptList(th))
+	body = append(body, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
+		basic.Expanded{Child: basic.Text{Content: "Script", Style: th.Text.Caption.WithWeight(600)}},
+		control.Button{Label: "Choose folder…", Icon: gicons.Folder(), Size: control.ButtonSmall, OnPress: s.chooseFolder},
+	}}, s.scriptList(th))
 	if s.typing {
 		body = append(body, field.Input{
 			Value: s.typed, Label: "Folder", HideLabel: true, Placeholder: "~/my-bot",
@@ -264,7 +267,6 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 			OnSubmit: func(v string) { s.pickFolder(expandPath(v)) },
 		})
 	}
-	body = append(body, basic.Row{Children: []core.Widget{control.Button{Label: "Choose folder…", Icon: gicons.Folder(), Size: control.ButtonSmall, OnPress: s.chooseFolder}}})
 	if s.err != "" {
 		body = append(body, basic.Text{Content: s.err, Style: caption.WithColor(sty.Status.Danger)})
 	}
@@ -377,7 +379,10 @@ func (s *botDialogState) apply() {
 			}
 			d.close()
 			if d.done != nil {
-				d.done()
+				if d.bot != "" {
+					name = d.bot
+				}
+				d.done(name)
 			}
 		})
 	}()

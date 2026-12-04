@@ -285,14 +285,7 @@ func (s *workbenchPaneState) showBotDialog(bot string) {
 		return
 	}
 	overlay.ShowDialog(s.Context(), func(dismiss func()) core.Widget {
-		return botDialog{runner: runner, recent: s.recent, bot: bot, close: dismiss, done: func() {
-			s.SetState(func() {
-				if bot == "" {
-					return
-				}
-				s.bot = bot
-			})
-		}}
+		return botDialog{runner: runner, recent: s.recent, bot: bot, close: dismiss, done: func(picked string) { s.SetState(func() { s.bot = picked }) }}
 	})
 }
 

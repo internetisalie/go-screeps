@@ -181,7 +181,7 @@ as the snapshots dialog does.
   its rooms become ruins. This can't be undone.") before removing it (`LocalRunner.RemoveBot`,
   `World.RemoveUser`). The rail shows "removing…" until it is done.
 - Both dialogs pick the script from one list of fixed height: Starter and Raider (built in), then
-  folders picked with **Choose folder…** (the system folder chooser; a path field where there is
+  folders picked with **Choose folder…** beside the Script heading (the system folder chooser; a path field where there is
   none), the last five folders used (kept in the user config directory as
   `go-screeps/recent_bot_dirs.json`) and any folder a bot runs now. A folder must hold `main.lua`. A
   change takes effect between ticks, running or paused (`LocalRunner.ReplaceBotScript`); the bot keeps

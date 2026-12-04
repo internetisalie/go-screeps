@@ -98,7 +98,10 @@ func TestChangeScriptDialog(t *testing.T) {
 	}
 	r.tt.Tap("Raider")
 	r.tt.Tap("Apply")
-	r.wait(func() bool { return r.hive().Embedded == "raider" })
+	r.wait(func() bool { return r.m.bot == "Hivemind" })
+	if r.hive().Embedded != "raider" {
+		t.Errorf("Hivemind runs %+v", r.hive())
+	}
 	r.closed("Change Script")
 }
 
@@ -130,7 +133,10 @@ func TestChangeScriptFolder(t *testing.T) {
 	r.tt.Tap("Choose folder…")
 	r.tt.FileDialog().Choose(good)
 	r.tt.Tap("Apply")
-	r.wait(func() bool { return r.hive().Dir == good })
+	r.wait(func() bool { return r.m.bot == "Hivemind" })
+	if r.hive().Dir != good {
+		t.Errorf("Hivemind runs %+v", r.hive())
+	}
 	r.closed("Change Script")
 	if got := r.m.recent.list(); len(got) != 1 || got[0].Path != good {
 		t.Errorf("recent folders: %+v", got)
@@ -153,7 +159,7 @@ func TestRemoveBotConfirm(t *testing.T) {
 	}
 	r.tt.Tap("Remove bot")
 	r.tt.Tap("Remove")
-	r.wait(func() bool { return len(r.runner.Bots()) == 1 })
+	r.wait(func() bool { return r.m.removing == "" && len(r.runner.Bots()) == 1 })
 	r.closed("Hivemind")
 	if owner, _ := r.w.RoomOwner("W1N1"); owner != "" {
 		t.Errorf("W1N1 still owned by %q", owner)
@@ -170,7 +176,7 @@ func TestAddBotDialog(t *testing.T) {
 	}
 	r.tt.Tap("Raider")
 	r.tt.Tap("Add")
-	r.wait(func() bool { return len(r.runner.Bots()) == 3 })
+	r.wait(func() bool { return r.m.bot == "Kestrel" })
 	r.closed("Add Bot")
 	if _, owner := r.w.RoomOwner("W3N1"); owner != "Kestrel" {
 		t.Errorf("W3N1 owner %q", owner)
