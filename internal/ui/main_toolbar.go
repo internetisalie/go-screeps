@@ -39,7 +39,9 @@ var pageInfo = map[viewerPage]struct {
 func (p viewerPage) devPage() bool { return p == profilerPage || p == logsPage || p == consolePage }
 
 // mainToolbar is groups of icon-only buttons for what the viewer shows: the
-// map views, the bot development pages, and the Snapshots dialog. Names and
+// map views, the bot development pages, and the Remote Server and Snapshots
+// dialogs. The server button is lit while the viewer shows a server, and
+// Snapshots, which saves the local simulation, is off then. Names and
 // shortcuts are in tooltips. Command buttons elsewhere keep their labels
 // (commandButton).
 func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
@@ -59,7 +61,10 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 	return toolGroups(th,
 		[]core.Widget{nav(worldPage), nav(coloniesPage)},
 		[]core.Widget{nav(profilerPage), nav(logsPage), nav(consolePage)},
-		[]core.Widget{widgets.IconButton("Snapshots", "Snapshots (F5 quicksave · F9 quickload)", icons.Glyph("memory"), false, snapshots)},
+		[]core.Widget{
+			widgets.IconButton("Remote Server", "Remote Server", icons.Glyph("server"), s.session.remote != nil, s.openRemoteDialog),
+			widgets.IconButton("Snapshots", "Snapshots (F5 quicksave · F9 quickload)", icons.Glyph("memory"), false, snapshots),
+		},
 	)
 }
 

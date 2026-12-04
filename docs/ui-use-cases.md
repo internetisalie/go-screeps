@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-03, UC-6.4 since):** 27 Done, 2 Partial, 11 not built (all Could or Won't); every status was
+**Status (2026-12-03, UC-6.4 and UC-1.7 since):** 28 Done, 1 Partial, 11 not built (all Could or Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -12,7 +12,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | Priority | Done | Partial | Planned | Total |
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
-| **Should** | 11 | 2 | 0 | **13** |
+| **Should** | 12 | 1 | 0 | **13** |
 | **Could** | 0 | 0 | 7 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
@@ -25,7 +25,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 - **UC-1.4 Reset Simulation** **`[Must]`** `[Done]` — Reset starts a fresh world (a new seed for a generated world).
 - **UC-1.5 Seed Picker & Match Presets** **`[Could]`** `[Planned]` — UI seed input and match presets (*Hivemind vs Raider*, *Sandbox Solo*, *4-Way FFA*); the CLI `-seed` already gives reproducible runs.
 - **UC-1.6 Save / Load State Snapshots** **`[Should]`** `[Done]` — Autosave to `-state`, a **Simulation Snapshots** dialog (Save As, Load…, Load Selected, Delete, with a preview) and **Quicksave / Quickload** on F5 / F9. See [ui.md](ui.md#snapshots).
-- **UC-1.7 Remote Server Connection** **`[Should]`** `[Partial]` — CLI flags (`-server`, `-user`, `-pass`) connect to a remote Screeps server, shown on the World page. Missing: a connection dialog in the viewer (URL, email/token, room selector, connection health, manual reconnect) and switching between local and remote without a restart.
+- **UC-1.7 Remote Server Connection** **`[Should]`** `[Done]` — A Remote Server dialog from the toolbar: server URL (with recent servers), email, password, initial room, connection health (latency, protocol, player, or why it fails), Reconnect, and switching between local and remote without a restart. The `-server`, `-user` and `-pass` flags still launch remote. See [ui.md](ui.md#remote-server).
 
 ---
 

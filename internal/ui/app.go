@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/bankai-tensei/gowaku"
+	"github.com/bankai-tensei/gowaku/core"
 )
 
 var (
@@ -25,6 +26,17 @@ func setMainWindow(w *gowaku.WindowHandle) {
 	mainWinMu.Lock()
 	mainWin = w
 	mainWinMu.Unlock()
+}
+
+// windowOf is the window ctx is in, or nil outside gowaku.Run, as under gowakutest, where
+// gowaku.WindowOf panics.
+func windowOf(ctx core.BuildContext) (w *gowaku.WindowHandle) {
+	defer func() {
+		if recover() != nil {
+			w = nil
+		}
+	}()
+	return gowaku.WindowOf(ctx)
 }
 
 func activateMainWindow() {
@@ -156,20 +168,22 @@ func Run() error {
 		}
 		defer stop()
 	}
-	var launch launchMode = remoteLaunch{serverURL: *server, username: *user, password: *pass}
+	remote := remoteLaunch{serverURL: *server, username: *user, password: *pass}
+	var source worldSource = generatedWorld{}
+	path := strings.TrimSpace(*dbPath)
+	if *migrate {
+		source = migratedDatabase(path)
+	} else if path != "" {
+		source = roomDatabase(path)
+	}
+	var roster botRoster = embeddedBots{rival: *rival}
+	if spec := strings.TrimSpace(*botSpec); spec != "" {
+		roster = directoryBots(spec)
+	}
+	localSim := localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader, strongholds: *strongholds}
+	var launch launchMode = remote
 	if *local {
-		var source worldSource = generatedWorld{}
-		path := strings.TrimSpace(*dbPath)
-		if *migrate {
-			source = migratedDatabase(path)
-		} else if path != "" {
-			source = roomDatabase(path)
-		}
-		var roster botRoster = embeddedBots{rival: *rival}
-		if spec := strings.TrimSpace(*botSpec); spec != "" {
-			roster = directoryBots(spec)
-		}
-		launch = localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader, strongholds: *strongholds}
+		launch = localSim
 	}
 	app := gowaku.App{
 		Title:     "Go-Screeps",
@@ -177,7 +191,7 @@ func Run() error {
 		Height:    800,
 		ThemeMode: gowaku.ThemeDark,
 		Theme:     viewerTheme(),
-		Home:      viewerApp{room: *room, launch: launch},
+		Home:      viewerApp{room: *room, launch: launch, remote: remote, local: localSim},
 	}
 	return gowaku.Run(app)
 }

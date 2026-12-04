@@ -37,6 +37,10 @@ type viewerApp struct {
 	core.StatefulBase
 	room   string
 	launch launchMode
+	// remote and local are the server and the local simulation the Remote Server dialog switches
+	// to, from the flags; launch is one of them.
+	remote remoteLaunch
+	local  localLaunch
 }
 
 type viewerState struct {
@@ -48,6 +52,9 @@ type viewerState struct {
 	world      worldModel     // the World page, kept while another page shows
 	initRoom   string
 	launchRoom string
+	// remoteConfig is the server the Remote Server dialog offers, last connected to or from the flags.
+	remoteConfig remoteLaunch
+	servers      recentServers // the servers the Remote Server dialog offers
 }
 
 func (v viewerApp) CreateState() core.State {
@@ -64,12 +71,16 @@ func (v viewerApp) CreateState() core.State {
 	}
 
 	s := &viewerState{
-		worldScene: worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick), openedAt: time.Now()},
-		world:      worldModel{roomCtrl: &field.InputController{}},
-		workbench:  workbenchModel{recent: defaultRecentDirs()},
-		initRoom:   v.room,
-		launchRoom: v.room,
+		worldScene:   worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick), openedAt: time.Now()},
+		world:        worldModel{roomCtrl: &field.InputController{}},
+		workbench:    workbenchModel{recent: defaultRecentDirs()},
+		initRoom:     v.room,
+		launchRoom:   v.room,
+		remoteConfig: v.remote,
+		servers:      defaultRecentServers(),
 	}
+	local := v.local
+	s.localConfig = &local
 	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.motion.creepPos, ShowVisuals: true}
 	s.update, s.persist = s.SetState, s.syncViewerState
 
@@ -241,7 +252,7 @@ func (s *viewerState) Dispose() {
 }
 
 func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
-	if w := gowaku.WindowOf(ctx); w != nil {
+	if w := windowOf(ctx); w != nil {
 		setMainWindow(w)
 	}
 	th := basic.ThemeOf(ctx)

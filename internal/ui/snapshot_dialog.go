@@ -22,7 +22,7 @@ import (
 )
 
 func (s *viewerState) snapshotShortcuts(child core.Widget) core.Widget {
-	if s.localConfig == nil {
+	if s.session.localRunner == nil {
 		return child
 	}
 	return interact.Actions{Child: child, Actions: []interact.Action{

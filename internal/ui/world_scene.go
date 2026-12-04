@@ -19,7 +19,7 @@ import (
 // read it, so it belongs to the viewer rather than to a page. Its operations
 // redraw through update and save through persist, which the viewer supplies.
 type worldScene struct {
-	localConfig   *localLaunch // how the local world was launched; nil for a server
+	localConfig   *localLaunch // how the local world is launched, from the flags
 	session       viewerSession
 	snap          screeps.RoomSnapshot
 	cam           iso.Camera

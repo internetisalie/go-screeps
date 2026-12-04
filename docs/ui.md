@@ -7,9 +7,9 @@ build next. How the code is organised (models, panes, the scene, styling, tests)
 [ui-use-cases.md](ui-use-cases.md).
 
 **Status (2026-12-04):** Five pages (World, Colonies, Profiler, Logs, Console), the Snapshots dialog and
-the failure banner are built for local simulations; a remote session shows World only. Not built from
-the storyboards: the remote-server and bot-slot panels of SB-5, and the scripts tree
-of SB-4. The SB-6 shortcuts overlay was dropped.
+the failure banner are built for local simulations; a remote session shows World only. The Remote
+Server dialog switches between the two. Not built from the storyboards: the scripts tree of SB-4. The
+SB-6 shortcuts overlay was dropped.
 
 ## Pages and the top bar
 
@@ -24,6 +24,7 @@ and the failure banner (below).
 | Profiler | F3 | [SB-4](mockups/SB-4.jpg) | [ui-profiler](captures/ui-profiler.png), [NPC script](captures/ui-profiler-npc.png) | `workbench.go` |
 | Logs | F4 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
 | Console | F6 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
+| Remote Server (dialog) | — | SB-5, left panel | — | `remote_dialog.go`, `recent_servers.go` |
 | Snapshots (dialog) | F5 save, F9 load | [SB-5](mockups/SB-5.jpg), centre panel | [ui-snapshots](captures/ui-snapshots.png) | `snapshot_dialog.go`, `snapshot_widgets.go` |
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
@@ -51,7 +52,7 @@ planned (UC-8.1).
 
 **Remote sessions.** Without a local runner the Colonies, Profiler, Logs, Console and Snapshots buttons
 are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
-cards.
+cards. The Remote Server button, before Snapshots in the same toolbar group, is lit.
 
 ## World
 
@@ -300,12 +301,29 @@ the format is in [engine.md](engine.md#persistence).
   autosave path (loading never makes a snapshot the autosave file), and the saved camera, room, speed,
   pause state and bookmarks are applied before ticks start.
 
+## Remote Server
+
+The SB-5 storyboard's left panel, as a dialog from the toolbar's server button (`remote_dialog.go`).
+
+- **Fields:** Server URL (offering the last five servers connected to, with their email, from
+  `recent_servers.json` in the user config directory; passwords are not kept), Email, Password (masked,
+  with an eye button inside the field that shows it) and Initial Room. A URL without a scheme gets
+  `http://`. The fields start from the server last connected to, or from `-server`, `-user`, `-pass`.
+- **Header:** the connection state at the right: Local simulation, Connecting…, Connected or Retrying.
+- **Banner** (a remote session only), above the buttons: "Connected to *host*" with latency, protocol and
+  player (`screeps.Client.Health`: `/api/version` is timed every 10 s, `/api/auth/me` names the player);
+  "Connecting to *host*…"; or "Can't connect to *host*" with the reason while the client retries.
+- **Buttons:** in a local simulation, Cancel and **Connect** (off until URL and email are set). In a
+  remote session, **Reconnect** (with what the fields say now) and **Switch to Local Sim**. Enter in a
+  field connects. The dialog stays open after connecting to show how it goes.
+- **Switching:** connecting saves and stops the local simulation (its autosave, as on quitting) and
+  shows World. Switch to Local Sim closes the connection and opens the local simulation from its
+  autosave, configured by the `-local` flags (their defaults when the viewer was launched remote).
+
 ## Not built from the storyboards
 
 | Storyboard part | Use case | Status |
 |---|---|---|
-| SB-5 left: remote-server connection (URL, credentials, health, reconnect, switch local/remote) | UC-1.7 | Not started; remote mode is CLI flags only (`-server`, `-user`, `-pass`). |
-| SB-5 right: bot slot manager (add, swap, remove bots; templates) | UC-6.4 | Not started; the roster is fixed by flags at launch. |
 | SB-4 left: scripts tree | UC-6.1 | Not started; the hot-reload status and Reload button are on the bot cards. |
 | SB-6: keyboard shortcuts overlay and global hotkeys | UC-8.1 | Dropped. |
 
@@ -315,7 +333,7 @@ the format is in [engine.md](engine.md#persistence).
   another bot's creep shows none. Speech bubbles of creeps on one tile overlap.
 - Top bar: energy is the first bot's alone.
 - Profiler: Lua heap per bot (needs golua support).
-- The SB-4 and SB-5 panels in the table above.
+- The SB-4 scripts tree in the table above.
 - Colonies: not checked at the smallest supported window size (an expanded card taller than its
   viewport must stay reachable by scrolling), and Max-speed behaviour not compared with World on the same
   save. Both were acceptance checks of the original plan.

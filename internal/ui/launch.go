@@ -12,10 +12,28 @@ type (
 	remoteLaunch struct{ serverURL, username, password string }
 )
 
-func (r remoteLaunch) start(s *viewerState, room string) {
-	client := screeps.NewClient(r.serverURL, r.username, r.password, s.session.onUpdate)
-	s.session.provider = remoteRoomProvider{client, s.session.appCtx}
-	go client.Start(s.session.appCtx, room)
+func (r remoteLaunch) start(s *viewerState, room string) { s.connectRemote(r, room) }
+
+// openRemote connects to r's server, showing room, in place of any session open.
+func (s *viewerSession) openRemote(r remoteLaunch, room string) *screeps.Client {
+	s.stopLocal(false)
+	s.stopRemote()
+	ctx, cancel := context.WithCancel(s.appCtx)
+	client := screeps.NewClient(r.serverURL, r.username, r.password, s.onUpdate)
+	s.remote, s.remoteCancel = client, cancel
+	s.provider = remoteRoomProvider{client, ctx}
+	go client.Start(ctx, room)
+	return client
+}
+
+// stopRemote closes the connection to a server, if any.
+func (s *viewerSession) stopRemote() {
+	if s.remoteCancel != nil {
+		s.remoteCancel()
+	}
+	if s.remote != nil {
+		s.remote, s.remoteCancel, s.provider = nil, nil, nil
+	}
 }
 
 type remoteRoomProvider struct {

@@ -13,6 +13,7 @@ import (
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/screeps"
 )
 
 type viewerSession struct {
@@ -21,7 +22,10 @@ type viewerSession struct {
 	onUpdate    func()
 	provider    worldProvider
 	localRunner *lua.LocalRunner
-	cancel      context.CancelFunc
+	// remote is the server connection when the session is remote, closed by remoteCancel.
+	remote       *screeps.Client
+	remoteCancel context.CancelFunc
+	cancel       context.CancelFunc
 }
 
 func (s *viewerSession) stopLocal(discard bool) {
@@ -45,6 +49,7 @@ func (s *viewerSession) close() {
 		s.cancel()
 	}
 	s.stopLocal(false)
+	s.stopRemote()
 }
 
 func (s *viewerSession) startTicks(period time.Duration) {
@@ -127,6 +132,7 @@ func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) strin
 }
 
 func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) (*lua.LocalRunner, *lua.ViewerState) {
+	s.stopRemote()
 	s.stopLocal(ignoreSaved)
 	roomName := launchRoomName(room)
 	world := engine.NewWorld()

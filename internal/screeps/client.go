@@ -82,6 +82,8 @@ type Client struct {
 	users    map[string]string
 	status   string
 
+	health Health
+
 	wsMu sync.Mutex
 	conn *websocket.Conn
 
@@ -100,6 +102,31 @@ func NewClient(baseURL, email, password string, onUpdate func()) *Client {
 		status:   "Connecting...",
 		onUpdate: onUpdate,
 	}
+}
+
+// Health is how the connection to the server stands.
+type Health struct {
+	// Connected says the socket is open and signed in.
+	Connected bool
+	// Problem is why the last attempt failed while the client retries; empty while connected or
+	// before the first attempt ends.
+	Problem string
+	// Latency is the round trip of the last /api/version request.
+	Latency time.Duration
+	// Protocol is the API protocol the server reports; 0 when it reports none.
+	Protocol int
+	// Player is the signed-in user's name, from /api/auth/me.
+	Player string
+}
+
+// pingEvery is how often a connected client measures its latency.
+const pingEvery = 10 * time.Second
+
+// Health reports how the connection stands.
+func (c *Client) Health() Health {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.health
 }
 
 // Snapshot returns a thread-safe copy of the current room state.
@@ -136,6 +163,9 @@ func (c *Client) Start(ctx context.Context, initialRoom string) {
 			return
 		}
 		if err := c.runSession(ctx); err != nil && ctx.Err() == nil {
+			c.mu.Lock()
+			c.health.Connected, c.health.Problem = false, err.Error()
+			c.mu.Unlock()
 			c.setStatus(fmt.Sprintf("Disconnected (%v) — retrying...", err))
 			select {
 			case <-ctx.Done():
@@ -203,6 +233,12 @@ func (c *Client) runSession(ctx context.Context) error {
 	c.token = token
 	room := c.room
 	c.mu.Unlock()
+	c.measure(ctx)
+	if player, err := c.player(ctx, token); err == nil {
+		c.mu.Lock()
+		c.health.Player = player
+		c.mu.Unlock()
+	}
 
 	if room != "" {
 		if terrain, err := c.fetchTerrain(ctx, room); err == nil {
@@ -252,7 +288,11 @@ func (c *Client) runSession(ctx context.Context) error {
 	c.conn = conn
 	c.wsMu.Unlock()
 
+	c.mu.Lock()
+	c.health.Connected, c.health.Problem = true, ""
+	c.mu.Unlock()
 	c.setStatus("Connected")
+	go c.ping(ctx, conn)
 
 	// Wait briefly for auth ok, then subscribe to current room.
 	subscribed := false
@@ -400,6 +440,72 @@ func (c *Client) signIn(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("signin failed: %s", res.Error)
 	}
 	return res.Token, nil
+}
+
+// measure times a /api/version request, and keeps the protocol it reports.
+func (c *Client) measure(ctx context.Context) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/version", nil)
+	if err != nil {
+		return
+	}
+	start := time.Now()
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var res struct {
+		Protocol int `json:"protocol"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&res) != nil {
+		return
+	}
+	c.mu.Lock()
+	c.health.Latency, c.health.Protocol = time.Since(start), res.Protocol
+	c.mu.Unlock()
+}
+
+// ping measures the latency every pingEvery while conn is the client's socket.
+func (c *Client) ping(ctx context.Context, conn *websocket.Conn) {
+	t := time.NewTicker(pingEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		c.wsMu.Lock()
+		current := c.conn == conn
+		c.wsMu.Unlock()
+		if !current {
+			return
+		}
+		c.measure(ctx)
+		c.notify()
+	}
+}
+
+// player is the name of the user token signs in as.
+func (c *Client) player(ctx context.Context, token string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/auth/me", nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("X-Token", token)
+	req.Header.Set("X-Username", token)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var res struct {
+		Username string `json:"username"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		return "", err
+	}
+	return res.Username, nil
 }
 
 func (c *Client) fetchTerrain(ctx context.Context, room string) (string, error) {
