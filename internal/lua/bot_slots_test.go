@@ -69,7 +69,8 @@ func TestReplaceBotScript(t *testing.T) {
 	}
 }
 
-// A script that does not load leaves the old one running, and the failure is recorded.
+// A script that does not load leaves the old one running and its last reload as it was, and the
+// failure is logged.
 func TestReplaceBotScriptFails(t *testing.T) {
 	r, _ := slotsFixture(t)
 	if err := r.ReplaceBotScript("Hive", BotScript{Embedded: "b"}); err != nil {
@@ -84,8 +85,11 @@ func TestReplaceBotScriptFails(t *testing.T) {
 	if err := r.ReplaceBotScript("Hive", BotScript{Dir: dir}); err == nil {
 		t.Fatal("a broken script replaced the bot's")
 	}
-	if _, st := vm.Reloads(); st == nil || st.Err == "" || st.Script != dir {
-		t.Fatalf("status after a failed replace: %+v", st)
+	if _, st := vm.Reloads(); st == nil || st.Err != "" || st.Script != "B" {
+		t.Fatalf("a failed replace changed the last reload: %+v", st)
+	}
+	if !logHas(r, "Hive", "replace script error") {
+		t.Error("the failure is not in the bot's log")
 	}
 	r.StepTick()
 	if b := memNum(r, "Hive", "b"); b != 2 {

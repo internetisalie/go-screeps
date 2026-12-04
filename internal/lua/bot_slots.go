@@ -82,9 +82,9 @@ func (r *LocalRunner) resolve(s BotScript) BotScript {
 }
 
 // ReplaceBotScript gives username's bot a new script between ticks, whether running or paused.
-// The bot keeps its name, rooms, creeps, Memory and log, as a hot reload does. If the new
-// script does not load, the bot keeps running the old one, and the error is returned, logged
-// and kept as the bot's last reload.
+// The bot keeps its name, rooms, creeps, Memory and log, as a hot reload does, and the change is
+// kept as its last reload. If the new script does not load, the bot keeps running the old one,
+// and the error is returned and logged.
 func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	s = r.resolve(s)
 	r.stepMu.Lock()
@@ -102,15 +102,13 @@ func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	vm.world = r.world
 
 	oldFS, oldSubdir, oldDir, oldTimes := vm.fsys, vm.subdir, vm.dirPath, vm.modTimes
-	st := ReloadStatus{Tick: vm.gameTime, Forced: true, Script: s.Label()}
 	if err := vm.loadScript(s); err != nil {
 		vm.fsys, vm.subdir, vm.dirPath, vm.modTimes = oldFS, oldSubdir, oldDir, oldTimes
-		st.Err = luaErrorText(err)
-		vm.noteReload(st)
-		msg := "replace script error: " + st.Err
+		msg := "replace script error: " + luaErrorText(err)
 		vm.logError(msg, msg)
 		return err
 	}
+	st := ReloadStatus{Tick: vm.gameTime, Forced: true, Script: s.Label()}
 	st.Files = len(vm.modTimes)
 	vm.noteReload(st)
 	vm.logSystem(LogInfo, "", "Script replaced with "+s.Label())

@@ -2072,7 +2072,7 @@ func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY f
 	if obj.Type == "rampart" {
 		col := geom.Hex(0x36c778)
 		if obj.User != "" {
-			col = mixColor(col, userColor(obj.User), 0.35)
+			col = mixColor(col, UserColor(obj.User), 0.35)
 		}
 		fill := col
 		fill.A = 0.16
@@ -2084,7 +2084,7 @@ func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY f
 	if obj.Type == "constructionSite" {
 		col := geom.Hex(0x4fc3f7)
 		if obj.User != "" {
-			col = mixColor(col, userColor(obj.User), 0.45)
+			col = mixColor(col, UserColor(obj.User), 0.45)
 		}
 		fill := col
 		fill.A = 0.14
@@ -2121,14 +2121,14 @@ func objectFactionColor(obj screeps.RoomObject) geom.Color {
 		factionCol = geom.Hex(0x00acc1)
 	case "controller":
 		if obj.User != "" {
-			factionCol = mixColor(geom.Hex(0x80cbc4), userColor(obj.User), 0.55)
+			factionCol = mixColor(geom.Hex(0x80cbc4), UserColor(obj.User), 0.55)
 		} else {
 			factionCol = geom.Hex(0x90a4ae)
 		}
 	case "spawn":
-		factionCol = mixColor(geom.Hex(0x66bb6a), userColor(obj.User), 0.55)
+		factionCol = mixColor(geom.Hex(0x66bb6a), UserColor(obj.User), 0.55)
 	case "tower":
-		factionCol = mixColor(geom.Hex(0xef5350), userColor(obj.User), 0.40)
+		factionCol = mixColor(geom.Hex(0xef5350), UserColor(obj.User), 0.40)
 	case "storage", "terminal", "factory":
 		factionCol = geom.Hex(0xab47bc)
 	case "container":
@@ -2136,7 +2136,7 @@ func objectFactionColor(obj screeps.RoomObject) geom.Color {
 	case "constructedWall":
 		factionCol = geom.Hex(0x607d8b)
 	default:
-		factionCol = userColor(obj.User)
+		factionCol = UserColor(obj.User)
 	}
 	return factionCol
 }
@@ -2243,7 +2243,8 @@ func layerOrder(typ string) int {
 	}
 }
 
-func userColor(user string) geom.Color {
+// UserColor is the colour a player is drawn in, by user ID.
+func UserColor(user string) geom.Color {
 	switch user {
 	case "2": // Invader
 		return geom.Hex(0xef5350)
@@ -2551,7 +2552,7 @@ func drawFallbackController(cv *paint.Canvas, p *paint.Path, cx float32, cy floa
 	right := geom.Hex(0x455a64)
 	core := geom.Hex(0xb0bec5)
 	if obj.User != "" {
-		uCol := userColor(obj.User)
+		uCol := UserColor(obj.User)
 		top = mixColor(geom.Hex(0x80cbc4), uCol, 0.55)
 		left = darken(top, 0.78)
 		right = darken(top, 0.58)
@@ -2567,7 +2568,7 @@ func drawFallbackController(cv *paint.Canvas, p *paint.Path, cx float32, cy floa
 }
 
 func drawFallbackSpawn(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, animSec float32, obj screeps.RoomObject) {
-	uCol := userColor(obj.User)
+	uCol := UserColor(obj.User)
 	ringCol := mixColor(geom.Hex(0x66bb6a), uCol, 0.50)
 	spawning := len(obj.Spawning) > 0
 	pulse := float32(0.5 + 0.5*math.Sin(float64(animSec)*5.0))
@@ -2614,7 +2615,7 @@ func drawFallbackExtension(cv *paint.Canvas, p *paint.Path, cx float32, cy float
 }
 
 func drawFallbackTower(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, obj screeps.RoomObject) {
-	uCol := userColor(obj.User)
+	uCol := UserColor(obj.User)
 	turretCol := mixColor(geom.Hex(0xef5350), uCol, 0.35)
 	drawSoftShadow(cv, p, cx, cy, hw*0.86, hh*0.86)
 	bTop, bLeft, bRight := tintedBase(turretCol)
@@ -2668,7 +2669,7 @@ func drawFallbackTombstone(cv *paint.Canvas, p *paint.Path, cx float32, cy float
 }
 
 func drawFallbackCreep(cv *paint.Canvas, p *paint.Path, cx float32, cy float32, hw float32, hh float32, z float32, h float32, obj screeps.RoomObject) {
-	col := userColor(obj.User)
+	col := UserColor(obj.User)
 	bTop, bLeft, bRight := tintedBase(col)
 	hasAttack, hasHeal, _, _ := creepRoleFlags(obj)
 	en, _ := objEnergy(obj)

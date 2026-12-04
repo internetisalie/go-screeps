@@ -10,12 +10,14 @@ import (
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
+	gicons "github.com/bankai-tensei/gowaku/icons"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
+	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
@@ -45,8 +47,9 @@ type workbenchModel struct {
 	console consoleModel
 	// reloading is the bot whose Reload is running; one reload runs at a time.
 	reloading string
-	slots     slotsModel
-	// recent is where the menus' recent script directories are kept.
+	// removing is the bot whose removal is running.
+	removing string
+	// recent is where the recent bot folders are kept.
 	recent recentDirs
 }
 
@@ -101,21 +104,20 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 		vm := vms[b.Username]
 		card := s.workbenchBotCard(th, b, i == selected, vm != nil && !b.NPC)
 		if vm != nil && !b.NPC {
-			dir, last := vm.Reloads()
-			rows := []core.Widget{card}
-			for _, row := range []core.Widget{s.scriptRow(th, b.Username, dir, last), s.slotStepRow(th, b.Username)} {
-				if row != nil {
-					rows = append(rows, row)
-				}
+			if dir, last := vm.Reloads(); dir {
+				card = widgets.Column(card, s.reloadRow(th, b.Username, last))
 			}
-			card = widgets.Column(rows...)
 		}
 		cards = append(cards, card)
 	}
 	if len(cards) == 0 {
 		cards = append(cards, widgets.Empty(th, "No bots are loaded."))
 	}
-	left := basic.SizedBox{Width: 240, Child: widgets.Panel(th, icons.Glyph("bots"), "Bots", nil, cards...)}
+	var add core.Widget
+	if s.Widget().runner != nil {
+		add = widgets.IconButton("Add bot", "Add a bot to the match", gicons.Plus(), false, s.addBot)
+	}
+	left := basic.SizedBox{Width: 240, Child: widgets.Panel(th, icons.Glyph("bots"), "Bots", add, cards...)}
 
 	main := s.workbenchMain(th, page, m, selected, span)
 	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: main}}}}
@@ -212,7 +214,7 @@ func botHealth(sty *viewerStyle, st lua.TurnStats, npc bool) (geom.Color, string
 	return sty.Status.Success, "running"
 }
 
-func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, selected, menu bool) core.Widget {
+func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, selected, editable bool) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
 	dot, status := botHealth(sty, st, b.NPC)
@@ -222,8 +224,16 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 		basic.Expanded{Child: basic.Text{Content: b.Username, Style: th.Text.Caption.WithWeight(600).WithMaxLines(1)}},
 		basic.Text{Content: status, Style: caption},
 	}}
-	if menu {
-		name.Children = append(name.Children, s.botMenuButton(b.Username))
+	if editable {
+		bot := b.Username
+		name.Children = append(name.Children,
+			widgets.IconButton("Change script", "Change the script "+bot+" runs", gicons.Edit(), false, func() { s.changeScript(bot) }),
+			widgets.IconButton("Remove bot", "Remove "+bot+" from the match", gicons.Trash(), false, func() { s.confirmRemove(bot) }),
+		)
+	}
+	if s.removing == b.Username {
+		status = "removing…"
+		name.Children[2] = basic.Text{Content: status, Style: caption}
 	}
 	body := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 3, Children: []core.Widget{
 		name,
@@ -238,6 +248,82 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 		Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },
 		Child: widgets.Card(th, selected, geom.All(8), body),
 	}
+}
+
+// reloadRow is a directory bot's last script reload, with a button that reloads it now.
+func (s *workbenchPaneState) reloadRow(th *theme.Theme, bot string, last *lua.ReloadStatus) core.Widget {
+	sty := styleOf(th)
+	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
+	status, tip := "Reloads when a file changes", "No reload since the bot loaded"
+	switch {
+	case s.reloading == bot:
+		status, tip = "Reloading…", "Waiting for the tick to finish"
+	case last != nil && last.Script != "":
+		status = fmt.Sprintf("Script changed at tick %s", groupDigits(float64(last.Tick)))
+		tip = fmt.Sprintf("Now runs %s. Memory was kept.", last.Script)
+	case last != nil && last.Err != "":
+		status, tip = fmt.Sprintf("Reload failed at tick %s", groupDigits(float64(last.Tick))), last.Err
+		caption = caption.WithColor(sty.Status.Danger)
+	case last != nil:
+		how := "a file changed"
+		if last.Forced {
+			how = "asked for"
+		}
+		status = fmt.Sprintf("Reloaded at tick %s", groupDigits(float64(last.Tick)))
+		tip = fmt.Sprintf("%d files; %s. Memory was kept.", last.Files, how)
+	}
+	button := widgets.IconButton("Reload scripts", "Reload "+bot+"'s scripts from disk now, keeping Memory", icons.Glyph("reset"), false, func() { s.reload(bot) })
+	return basic.Padding{Insets: geom.Insets{Left: 8, Right: 4}, Child: basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+		basic.Expanded{Child: overlay.Tooltip{Message: tip, Child: basic.Text{Content: status, Style: caption.WithMaxLines(1)}}},
+		button,
+	}}}
+}
+
+func (s *workbenchPaneState) showBotDialog(bot string) {
+	runner := s.Widget().runner
+	if runner == nil {
+		return
+	}
+	overlay.ShowDialog(s.Context(), func(dismiss func()) core.Widget {
+		return botDialog{runner: runner, recent: s.recent, bot: bot, close: dismiss, done: func() {
+			s.SetState(func() {
+				if bot == "" {
+					return
+				}
+				s.bot = bot
+			})
+		}}
+	})
+}
+
+func (s *workbenchPaneState) addBot()                 { s.showBotDialog("") }
+func (s *workbenchPaneState) changeScript(bot string) { s.showBotDialog(bot) }
+
+func (s *workbenchPaneState) confirmRemove(bot string) {
+	overlay.ShowDialog(s.Context(), func(dismiss func()) core.Widget {
+		return removeBotDialog(bot, dismiss, func() { s.removeBot(bot) })
+	})
+}
+
+// removeBot removes bot off the UI thread, since it waits for the tick in progress.
+func (s *workbenchPaneState) removeBot(bot string) {
+	runner := s.Widget().runner
+	if runner == nil || s.removing != "" {
+		return
+	}
+	post := s.Poster()
+	s.SetState(func() { s.removing = bot })
+	go func() {
+		_ = runner.RemoveBot(bot) // a bot already gone has nothing left to remove
+		post(func() {
+			s.SetState(func() {
+				s.removing = ""
+				if s.bot == bot {
+					s.bot = ""
+				}
+			})
+		})
+	}()
 }
 
 // reload reloads bot's scripts off the UI thread, since it waits for the tick in progress.

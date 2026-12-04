@@ -26,8 +26,6 @@ type worldModel struct {
 	creepMem         creepMemoryRead        // the selected creep's Memory, for its role and task
 	eventFilter      string                 // the Event Feed's kind filter; "" keeps all
 	speech           text.Labels            // the layouts of what creeps say, for the painter
-	place            placeBotForm           // the selection card's Place bot form
-	recent           recentDirs             // where the recent script directories are kept
 
 	dragging  bool
 	orbiting  bool
