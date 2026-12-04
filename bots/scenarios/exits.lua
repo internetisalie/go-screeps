@@ -190,3 +190,43 @@ function test_starter_defender_hits_creep_bouncing_on_exit()
     end
     error("defender never hit the raider bouncing on the exit")
 end
+
+---Rows for a room whose east exit at y 26-27 opens into a strip one tile wide, x 48, walled
+---off from the room at x 47 except below y 27, as an exit wall leaves it; with east, the
+---rows of the neighbour beyond that exit.
+local function stripRows(east)
+    local rows = {}
+    for y = 0, 49 do
+        local r = {}
+        for x = 0, 49 do
+            local wall
+            if east then
+                wall = x <= 1 and y >= 20 and y <= 25
+            else
+                wall = (x == 47 and y >= 20 and y <= 27) or (x >= 48 and y >= 20 and y <= 25)
+            end
+            r[#r + 1] = wall and "#" or "."
+        end
+        rows[#rows + 1] = table.concat(r)
+    end
+    return rows
+end
+
+-- Assault creeps back from a called-off raid stood still on the first tiles off the exit,
+-- and those that came after had nowhere to step, so the engine carried them back across:
+-- a dismantler bounced on the border for 955 ticks (seed 1, about 300,800 ticks in).
+function test_starter_assault_home_clears_exit()
+    sim.room("W9N7", { rows = stripRows(), sources = { { 10, 10 }, { 40, 40 } } })
+    sim.room("W8N7", { rows = stripRows(true), controller = false })
+    sim.bot("Starter", "starter", "W9N7")
+    local mem = { role = "dismantler", room = "W9N7", state = "assault" }
+    local body = { "work", "move" }
+    sim.creep { user = "Starter", room = "W9N7", x = 48, y = 26, name = "dismantler_a", body = body, memory = mem }
+    sim.creep { user = "Starter", room = "W9N7", x = 48, y = 27, name = "dismantler_b", body = body, memory = mem }
+    sim.creep { user = "Starter", room = "W8N7", x = 1, y = 26, name = "dismantler_c", body = body, memory = mem }
+    local rooms, crossings = track("dismantler_c", 40)
+    local c = sim.get("dismantler_c")
+    assert(c and c.room == "W9N7" and not onEdge(c),
+        "dismantler_c ends in " .. tostring(c and c.room) .. " after " .. crossings .. " crossings")
+    assert(crossings <= 2, crossings .. " crossings; last rooms " .. table.concat(rooms, ",", math.max(1, #rooms - 5)))
+end

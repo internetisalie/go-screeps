@@ -1653,9 +1653,15 @@ function CreepAgent:handleAssaultTransit()
             return false
         end
         -- Back home from a called-off assault: left on the exit, the engine would carry it
-        -- straight back across.
+        -- straight back across. Off it, it clears the exit too, so the next creep home has
+        -- somewhere to step.
         if CreepAgent.isOnEdge(creep.pos) then
             self:stepOffEdge()
+        elseif room and math.min(creep.pos.x, creep.pos.y, 49 - creep.pos.x, 49 - creep.pos.y) <= 3 then
+            local spawn = scanRoom(room, screeps.FIND.MY_SPAWNS)[1]
+            if spawn then
+                creep:moveTo(spawn, { range = 4 })
+            end
         end
         return false
     end

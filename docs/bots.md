@@ -239,7 +239,8 @@ is none. A remote builder sent home by an idle or hostile remote room builds at 
 or a hostile structure other than the controller; a room left with only its controller is no target, since
 a wave would wait there for the controller to downgrade. Assault creeps rally near the exit toward the
 target and launch together when 3 (4 at capacity 800+) are staged with a healer, or after 220 ticks with at
-least two.
+least two. When the target is called off they go home, step off the exit and walk to within 4 of the spawn,
+leaving the tiles by the exit free for the creeps behind them.
 
 **Miners** are replaced 80 ticks before they expire. A replacement takes the source with the fewest miners,
 not counting one in its last 80 ticks, so it goes to the source of the miner it replaces.
