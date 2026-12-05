@@ -176,7 +176,7 @@ layout is planned in the background slot (`Colony:plan`, `RaiderColony:plan`), n
 | | Starter (`bots/starter/planner.lua`) | Raider (`bots/raider/planner.lua`) |
 |---|---|---|
 | Stored as | `Memory.rooms[r].plan` (packed strings) | `Memory.rooms[r].raiderPlan` |
-| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward), roads | Compact: source containers, roads, checkerboard extensions around the spawn, towers and ramparts from RCL 3, storage from RCL 4 |
+| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, roads; a bay or extension that would cut its neighbouring free tiles off from each other is skipped. From RCL 4, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward); a wall that would cut off ground reachable from the spawn becomes a rampart | Compact: source containers, roads, checkerboard extensions around the spawn, towers and ramparts from RCL 3, storage from RCL 4 |
 | Site placement limit | 5 extensions and 6 roads per run | 6 active sites in total |
 
 **Resumable roads.** The layout geometry is computed in one slice. Roads are not: the planner writes a
@@ -322,7 +322,7 @@ see:
 | Function | Does |
 |---|---|
 | `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources. Non-wall edge tiles are exits. |
-| `sim.bot(user, code, room)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. |
+| `sim.bot(user, code, room, opts)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8). Scenario bots keep the CPU limit but get a 2 s wall-clock backstop per tick, so a busy machine does not fail them. |
 | `sim.creep{user, room, x, y, body, name, memory}` | Place a creep; an unknown user is created as a passive owner. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
@@ -403,7 +403,8 @@ idle creep-ticks in a match. The cases run in parallel.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
-  replacement (`economy.lua`) and exit gate placement (`planner.lua`).
+  replacement (`economy.lua`), and exit gate placement and plan connectivity in three late-game rooms
+  (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the
   background: a match runs at 300–900 ticks per second, most of it in Lua.

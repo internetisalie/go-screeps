@@ -26,6 +26,7 @@ local scanRoom <const> = require("room_scan")
 ---@field roads PlanCoord[]
 ---@field ramparts PlanCoord[]
 ---@field perimeter PerimeterSlot[]
+---@field perimeterPlanned? boolean Exit walls planned (at RCL 4, RoomPlanner.planPerimeter)
 ---@field lastTick integer
 ---@field rcl integer
 
@@ -754,6 +755,99 @@ function RoomPlanner:ensurePlan()
     reserved[RoomPlanner.tileKey(sx, sy)] = screeps.STRUCTURE.SPAWN
     local vState = { solid = reserved }
 
+    -- Sources, the controller and the mineral block movement like structures do.
+    local fixed = {} ---@type table<integer, boolean>
+    for _, o in ipairs(sources) do
+        fixed[RoomPlanner.tileKey(o.pos.x, o.pos.y)] = true
+    end
+    for _, o in ipairs(minerals) do
+        fixed[RoomPlanner.tileKey(o.pos.x, o.pos.y)] = true
+    end
+    if ctrlPos then
+        fixed[RoomPlanner.tileKey(ctrlPos.x, ctrlPos.y)] = true
+    end
+
+    -- Open ground before anything is built, each tile read once when first asked about:
+    -- terrain:get crosses into the engine.
+    local ground = setmetatable({}, {
+        __index = function(t, k)
+            local open = terrain:get(k // 50, k % 50) ~= 1 and not fixed[k]
+            rawset(t, k, open)
+            return open
+        end,
+    }) ---@type table<integer, boolean>
+
+    ---Whether creeps can stand on (x, y) once the plan and the tiles in extra are built.
+    ---@param extra table<integer, boolean>
+    local function walkable(x, y, extra)
+        if x < 0 or x > 49 or y < 0 or y > 49 then
+            return false
+        end
+        local k = RoomPlanner.tileKey(x, y)
+        if not ground[k] or extra[k] then
+            return false
+        end
+        local r = reserved[k]
+        return r == nil or r == screeps.STRUCTURE.CONTAINER or r == screeps.STRUCTURE.RAMPART
+    end
+
+    ---Whether building on the tiles in extra leaves the open ground around them connected:
+    ---a layout that splits it seals off sources, extensions or whole parts of the room, and
+    ---the creeps sent there wait out their lives. Only the ground within 2 tiles is searched,
+    ---to keep planning inside one tick's CPU; ground joined only by a longer way round counts
+    ---as split, so the tiles stay free.
+    ---@param extra table<integer, boolean>
+    ---@return boolean
+    local function keepsConnected(extra)
+        local around, minX, minY, maxX, maxY = {}, 49, 49, 0, 0
+        for k in pairs(extra) do
+            local x, y = k // 50, k % 50
+            minX, minY, maxX, maxY = math.min(minX, x), math.min(minY, y), math.max(maxX, x), math.max(maxY, y)
+            for dx = -1, 1 do
+                for dy = -1, 1 do
+                    local nx, ny = x + dx, y + dy
+                    if walkable(nx, ny, extra) then
+                        around[RoomPlanner.tileKey(nx, ny)] = true
+                    end
+                end
+            end
+        end
+        local want = 0
+        local start
+        for k in pairs(around) do
+            want = want + 1
+            start = start or k
+        end
+        if want <= 1 then
+            return true
+        end
+        local pad = 2
+        local seen, queue, head, found = { [start] = true }, { start }, 1, 1
+        while head <= #queue do
+            local k = queue[head]
+            head = head + 1
+            local x, y = k // 50, k % 50
+            for dx = -1, 1 do
+                for dy = -1, 1 do
+                    local nx, ny = x + dx, y + dy
+                    local nk = RoomPlanner.tileKey(nx, ny)
+                    if not seen[nk] and nx >= minX - pad and nx <= maxX + pad and ny >= minY - pad
+                        and ny <= maxY + pad and walkable(nx, ny, extra) then
+                        seen[nk] = true
+                        queue[#queue + 1] = nk
+                        if around[nk] then
+                            found = found + 1
+                            if found == want then
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+
     -- 1. Source containers + controller container.
     for _, src in ipairs(sources) do
         if src.pos then
@@ -815,7 +909,7 @@ function RoomPlanner:ensurePlan()
                                             end
                                         end
                                     end
-                                    if not blocked then
+                                    if not blocked and keepsConnected({ [key] = true }) then
                                         reserved[key] = true
                                         table.insert(list, { x = x, y = y })
                                     end
@@ -922,7 +1016,13 @@ function RoomPlanner:ensurePlan()
                                     end
                                 end
                             end
-                            if #freeNeighbors >= 6 and bestEntryIdx then
+                            local bayTiles = {} ---@type table<integer, boolean>
+                            for idx, nb in ipairs(freeNeighbors) do
+                                if idx ~= bestEntryIdx then
+                                    bayTiles[RoomPlanner.tileKey(nb.x, nb.y)] = true
+                                end
+                            end
+                            if #freeNeighbors >= 6 and bestEntryIdx and keepsConnected(bayTiles) then
                                 bayRoadTiles[cKey] = true
                                 table.insert(plan.bays, { x = bx, y = by })
                                 local entry = freeNeighbors[bestEntryIdx]
@@ -953,18 +1053,136 @@ function RoomPlanner:ensurePlan()
         table.insert(plan.ramparts, { x = pt.x, y = pt.y })
     end
 
-    -- 6b. Exit-chokepoint perimeter fortifications (wall + rampart gates at distance 2 from exits).
+    -- 6b. Exit walls are planned when they are built, at RCL 4: RoomPlanner.planPerimeter.
+
+    -- 7. BFS-routed roads connecting Spawn to Sources, Controller, Storage, Mineral, and Extension Bays.
+    local roadSeen = {}
+    for k in pairs(bayRoadTiles) do
+        local rx, ry = k // 50, k % 50
+        if not roadSeen[k] and not reserved[k] and terrain:get(rx, ry) ~= 1 then
+            roadSeen[k] = true
+            table.insert(plan.roads, { x = rx, y = ry })
+        end
+    end
+    ---@type (PlanCoord|RoomPosition)[]
+    local targets = {}
+    for _, src in ipairs(sources) do
+        if src.pos then
+            table.insert(targets, src.pos)
+        end
+    end
+    if ctrlPos then
+        table.insert(targets, ctrlPos)
+    end
+    if plan.storage then
+        table.insert(targets, plan.storage)
+    end
+    if plan.mineralContainer then
+        table.insert(targets, plan.mineralContainer)
+    end
+    for _, bay in ipairs(plan.bays) do
+        table.insert(targets, bay)
+    end
+
+    local draft={plan=plan,goals={},cursor=1,used={}}
+    for k in pairs(reserved) do draft.used[(k//50)..':'..(k%50)]=true end
+    for _,p in ipairs(plan.roads) do draft.used[p.x..':'..p.y]=true end
+    for _,p in ipairs(targets) do draft.goals[#draft.goals+1]={x=p.x,y=p.y,roomName=self.room.name} end
+    rmem.layoutDraft=draft
+    return existing
+end
+
+---The exit walls for plan: a line of walls two tiles in from each stretch of exit, with a
+---rampart gate where there is open ground on both sides. Planned on its own, when the room
+---reaches RCL 4, because the check that the walls cut nothing off searches the whole room,
+---too much to add to the tick that plans the rest.
+---@param room Room
+---@param terrain RoomTerrain
+---@param plan RoomPlan
+---@return PerimeterSlot[]
+function RoomPlanner.planPerimeter(room, terrain, plan)
+    local WALL, RAMPART, ROAD = screeps.STRUCTURE.WALL, screeps.STRUCTURE.RAMPART, screeps.STRUCTURE.ROAD
+    local perimeter = {} ---@type PerimeterSlot[]
+
+    -- Tiles the plan builds on: true where creeps cannot pass, ROAD where they can.
+    local reserved = {} ---@type table<integer, boolean|string>
+    local function mark(list, value)
+        for _, pt in ipairs(list or {}) do
+            reserved[RoomPlanner.tileKey(pt.x, pt.y)] = value
+        end
+    end
+    mark(plan.extensions, true)
+    mark(plan.towers, true)
+    mark(plan.links, true)
+    mark({ plan.storage }, true)
+    mark({ { x = plan.spawnX, y = plan.spawnY } }, true)
+    for _, find in ipairs({ screeps.FIND.SOURCES, screeps.FIND.MINERALS }) do
+        for _, o in ipairs(scanRoom(room, find)) do
+            reserved[RoomPlanner.tileKey(o.pos.x, o.pos.y)] = true
+        end
+    end
+    if room.controller then
+        reserved[RoomPlanner.tileKey(room.controller.pos.x, room.controller.pos.y)] = true
+    end
+    mark(plan.roads, ROAD)
+    mark(plan.containers, ROAD)
+    mark({ plan.mineralContainer }, ROAD)
+
+    local ground = {} ---@type table<integer, boolean>
+    for x = 0, 49 do
+        for y = 0, 49 do
+            ground[RoomPlanner.tileKey(x, y)] = terrain:get(x, y) ~= 1
+        end
+    end
+    local function passableAt(k)
+        local r = reserved[k]
+        return ground[k] and (r == nil or r == ROAD or r == RAMPART)
+    end
+
+    ---Open ground reachable from the spawn with the plan and the walls so far built.
+    ---@return table<integer, boolean>
+    local function reachable()
+        local k0 = RoomPlanner.tileKey(plan.spawnX, plan.spawnY)
+        local seen, queue, n, head = { [k0] = true }, { k0 }, 1, 1
+        while head <= n do
+            local k = queue[head]
+            head = head + 1
+            local x, y = k // 50, k % 50
+            for dx = -1, 1 do
+                local nx = x + dx
+                if nx >= 0 and nx <= 49 then
+                    for dy = -1, 1 do
+                        local ny = y + dy
+                        local nk = nx * 50 + ny
+                        if ny >= 0 and ny <= 49 and not seen[nk] and passableAt(nk) then
+                            seen[nk] = true
+                            n = n + 1
+                            queue[n] = nk
+                        end
+                    end
+                end
+            end
+        end
+        seen[k0] = nil
+        return seen
+    end
+
     local perimSeen = {} ---@type table<integer, boolean>
     local function addPerim(x, y, stype)
         if not RoomPlanner.inBuildBounds(x, y) then
             return
         end
         local k = RoomPlanner.tileKey(x, y)
-        if perimSeen[k] or reserved[k] or terrain:get(x, y) == 1 then
+        if perimSeen[k] or not ground[k] or reserved[k] == true then
             return
         end
+        -- A wall would cut a planned road; a rampart keeps it.
+        if reserved[k] == ROAD then
+            stype = RAMPART
+        end
         perimSeen[k] = true
-        table.insert(plan.perimeter, { x = x, y = y, stype = stype })
+        reserved[k] = stype
+        table.insert(perimeter, { x = x, y = y, stype = stype })
     end
     -- A gate tile must have open ground beside it both inward and outward, or the gate opens
     -- onto rock and the wall seals the exit.
@@ -1013,46 +1231,41 @@ function RoomPlanner:ensurePlan()
             end
         end
     end
+    local before = reachable()
     fortifyEdge(true, 0, 2)
     fortifyEdge(true, 49, 47)
     fortifyEdge(false, 0, 2)
     fortifyEdge(false, 49, 47)
-
-    -- 7. BFS-routed roads connecting Spawn to Sources, Controller, Storage, Mineral, and Extension Bays.
-    local roadSeen = {}
-    for k in pairs(bayRoadTiles) do
-        local rx, ry = k % 50, k // 50
-        if not roadSeen[k] and not reserved[k] and terrain:get(rx, ry) ~= 1 then
-            roadSeen[k] = true
-            table.insert(plan.roads, { x = rx, y = ry })
+    -- Walls that cut off ground the spawn reached before become ramparts, which our creeps
+    -- cross: those between the ground cut off and the ground still reached.
+    for _ = 1, 10 do
+        local now = reachable()
+        local opened = false
+        for _, slot in ipairs(perimeter) do
+            if slot.stype == WALL then
+                local lost, kept = false, false
+                for dx = -1, 1 do
+                    for dy = -1, 1 do
+                        local nk = RoomPlanner.tileKey(slot.x + dx, slot.y + dy)
+                        if now[nk] then
+                            kept = true
+                        elseif before[nk] and passableAt(nk) then
+                            lost = true
+                        end
+                    end
+                end
+                if lost and kept then
+                    slot.stype = RAMPART
+                    reserved[RoomPlanner.tileKey(slot.x, slot.y)] = RAMPART
+                    opened = true
+                end
+            end
+        end
+        if not opened then
+            break
         end
     end
-    ---@type (PlanCoord|RoomPosition)[]
-    local targets = {}
-    for _, src in ipairs(sources) do
-        if src.pos then
-            table.insert(targets, src.pos)
-        end
-    end
-    if ctrlPos then
-        table.insert(targets, ctrlPos)
-    end
-    if plan.storage then
-        table.insert(targets, plan.storage)
-    end
-    if plan.mineralContainer then
-        table.insert(targets, plan.mineralContainer)
-    end
-    for _, bay in ipairs(plan.bays) do
-        table.insert(targets, bay)
-    end
-
-    local draft={plan=plan,goals={},cursor=1,used={}}
-    for k in pairs(reserved) do draft.used[(k//50)..':'..(k%50)]=true end
-    for _,p in ipairs(plan.roads) do draft.used[p.x..':'..p.y]=true end
-    for _,p in ipairs(targets) do draft.goals[#draft.goals+1]={x=p.x,y=p.y,roomName=self.room.name} end
-    rmem.layoutDraft=draft
-    return existing
+    return perimeter
 end
 
 ---Plan structures and place construction sites for this room at the given RCL.
@@ -1224,6 +1437,15 @@ function RoomPlanner:plan(rcl)
     end
 
     -- 6b. Exit-chokepoint perimeter fortifications at RCL >= 4.
+    if rcl >= 4 and plan and not plan.perimeterPlanned then
+        plan.perimeter = RoomPlanner.planPerimeter(room, terrain, plan)
+        plan.perimeterPlanned = true
+        local stored = self.memory.plan
+        if type(stored) == "table" then
+            stored.perimeter = packPositions(plan.perimeter)
+            stored.perimeterPlanned = true
+        end
+    end
     if rcl >= 4 and plan and plan.perimeter and #plan.perimeter > 0 then
         local perimPlaced = 0
         for _, slot in ipairs(plan.perimeter) do

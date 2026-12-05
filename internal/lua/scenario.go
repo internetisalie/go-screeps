@@ -28,7 +28,7 @@ import (
 // the sim module (a global, also require("sim")), which bots never see:
 //
 //	sim.room(name, {rows = {...}, controller = {x, y} | false, sources = {{x, y}, ...}})
-//	sim.bot(user, code, room)        attach bot code (a ScenarioBots key) owning room
+//	sim.bot(user, code, room, opts?) attach bot code (a ScenarioBots key) owning room; opts.level sets the RCL
 //	sim.creep{user=, room=, x=, y=, body={...}, name=, memory={...}} -> name
 //	sim.tick([n])                    run n ticks (default 1): bots, then the engine
 //	sim.get(name) -> {room, x, y, fatigue, hits, user} | nil
@@ -183,7 +183,7 @@ func (h *scenarioHost) module() *rt.Table {
 		}, "sim."+name, nArgs, false)))
 	}
 	def("room", 2, h.room)
-	def("bot", 3, h.bot)
+	def("bot", 4, h.bot)
 	def("creep", 1, h.creep)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
@@ -287,7 +287,43 @@ func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err := h.runner.AttachEmbeddedBot(user, room, b.FS, b.Subdir); err != nil {
 		return nil, err
 	}
+	// The CPU limit still holds; the wall clock, a backstop for stalled Go calls, would fail
+	// tests on a busy machine, as when go test runs packages side by side.
+	if vm := h.botVM(user); vm != nil {
+		vm.turnWall = scenarioTurnWall
+	}
+	if c.NArgs() > 3 {
+		if err := h.setLevel(c, room); err != nil {
+			return nil, err
+		}
+	}
 	return c.Next(), nil
+}
+
+// scenarioTurnWall is the wall-clock backstop for a scenario bot's turn.
+const scenarioTurnWall = 2 * time.Second
+
+// setLevel applies sim.bot's opts.level to the controller of room.
+func (h *scenarioHost) setLevel(c *rt.GoCont, room string) error {
+	opts, err := c.TableArg(3)
+	if err != nil {
+		return err
+	}
+	level, ok := fieldInt(opts, "level")
+	if !ok {
+		return nil
+	}
+	if level < 1 || level > 8 {
+		return fmt.Errorf("level %d out of range", level)
+	}
+	h.world.Lock()
+	defer h.world.Unlock()
+	ctrl := h.world.Rooms[room].FindController()
+	if ctrl == nil {
+		return fmt.Errorf("room %s has no controller", room)
+	}
+	ctrl.Level, ctrl.Progress, ctrl.ProgressTotal = level, 0, engine.ControllerLevels[level]
+	return nil
 }
 
 func (h *scenarioHost) botVM(user string) *BotVM {

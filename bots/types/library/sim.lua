@@ -33,11 +33,13 @@ sim = {}
 ---@param opts? SimRoomOpts
 function sim.room(name, opts) end
 
----Attach bot code ("starter" or "raider") for user, claiming room's controller and placing Spawn1.
+---Attach bot code ("starter" or "raider") for user, claiming room's controller and placing Spawn1;
+---opts.level sets the controller's level (default 1).
 ---@param user string
 ---@param code string
 ---@param room string
-function sim.bot(user, code, room) end
+---@param opts? {level?: integer}
+function sim.bot(user, code, room, opts) end
 
 ---Place a full-health creep, with a fresh lifetime unless spec.ttl says otherwise.
 ---@param spec SimCreepSpec
