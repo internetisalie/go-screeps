@@ -47,3 +47,27 @@ function test_starter_replacement_miner_takes_expiring_source_b()
     local old, new = handover("b")
     assert(new == old, "replacement took " .. tostring(new) .. ", expiring miner works " .. tostring(old))
 end
+
+-- A colony that claims its remote room to expand has no remote room left, and its remote
+-- haulers stood by the spawn for the rest of their lives (seed 3, about 432,100 ticks in).
+-- Without a remote room a remote hauler hauls at home.
+function test_starter_remote_hauler_without_remote_hauls_at_home()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.bot("Starter", "starter", "W9N7")
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 11, y = 11, name = "miner_a",
+        body = { "work", "work", "move" }, memory = { role = "miner", room = "W9N7" },
+    }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 20, y = 20, name = "remoteHauler_a",
+        body = { "carry", "move" }, memory = { role = "remoteHauler", room = "W9N7" },
+    }
+    for _ = 1, 100 do
+        sim.tick()
+        if sim.memory("Starter").creeps.remoteHauler_a.working then
+            return
+        end
+    end
+    local c = sim.get("remoteHauler_a")
+    error("remoteHauler_a never loaded energy; at " .. c.x .. "," .. c.y)
+end

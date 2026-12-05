@@ -1497,6 +1497,12 @@ function CreepAgent:remoteHauler()
         self.memory.targetRoom = rmem.remoteRoom
     end
     local targetRoom = self.memory.targetRoom
+    -- No remote room, as when the colony claims it to expand: haul at home rather than wait
+    -- out a lifetime by the spawn.
+    if not targetRoom and room.name == homeRoom then
+        self:hauler()
+        return
+    end
 
     self:updateWorkingState()
 
