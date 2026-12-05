@@ -46,6 +46,11 @@ function sim.bot(user, code, room, opts) end
 ---@return string name
 function sim.creep(spec) end
 
+---Place a construction site.
+---@param spec {user: string, room: string, x: integer, y: integer, type: string}
+---@return string id
+function sim.site(spec) end
+
 ---Run n ticks (default 1): every bot's turn, then the engine. A bot runtime error fails the test.
 ---@param n? integer
 function sim.tick(n) end

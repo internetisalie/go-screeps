@@ -4,6 +4,9 @@ local scan = require('room_scan')
 local structures = require('structures')
 local candidatesKey = {} -- room wrappers, unlike orders, live for one tick
 local workMove = { range = 3, maxOps = 500, reusePath = 5 }
+-- After a failed move: a site reached the long way round, through swamp, needs a wider
+-- search than 500 ops, which would otherwise fail on every site and every builder.
+local wideMove = { range = 3, maxOps = 4000, reusePath = 5 }
 local function candidates(room, priority)
     if room[candidatesKey] then return room[candidatesKey] end
     local list = {}
@@ -48,7 +51,7 @@ local function assign(agent, now, priority)
         end
         table.sort(options,function(a,b) return a.rank<b.rank or (a.rank==b.rank and a.target.id<b.target.id) end)
         for i=1,math.min(#options,64) do goals[i]={pos=options[i].target.pos,range=3} end
-        local route=sc.PathFinder.search(agent.creep.pos,goals,{maxOps=500,roomCallback=require('hive').structureCosts})
+        local route=sc.PathFinder.search(agent.creep.pos,goals,{maxOps=wideMove.maxOps,roomCallback=require('hive').structureCosts})
         if route and not route.incomplete then
             local endpoint=route.path[#route.path] or agent.creep.pos
             for i=1,#goals do
@@ -105,7 +108,7 @@ return function(agent, priority)
         end
     end
     if (creep.fatigue or 0)>0 or (o.retry or 0)>now then return end
-    rc=creep:moveTo(target,workMove)
+    rc=creep:moveTo(target,((o.failures or 0)>0 or (o.detour or 0)>0) and wideMove or workMove)
     if rc==sc.OK then o.x,o.y=creep.pos.x,creep.pos.y
     elseif rc~=sc.ERR.TIRED then blocked(agent,o,now) end
 end

@@ -185,6 +185,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("room", 2, h.room)
 	def("bot", 4, h.bot)
 	def("creep", 1, h.creep)
+	def("site", 1, h.site)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
 	def("memory", 2, h.memory)
@@ -368,12 +369,41 @@ func (h *scenarioHost) creep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		e.AgeTime = h.world.GameTime + int64(ttl)
 		h.world.Unlock()
 	}
+	if energy, ok := fieldInt(spec, "energy"); ok {
+		h.world.Lock()
+		if e.Store == nil {
+			e.Store = map[string]int{}
+		}
+		e.Store[engine.ResourceEnergy] = energy
+		h.world.Unlock()
+	}
 	if hasMem {
 		if err := setCreepMemory(vm, name, mem); err != nil {
 			return nil, err
 		}
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(name)), nil
+}
+
+// site places a construction site, {user=, room=, x=, y=, type=}, and returns its id.
+func (h *scenarioHost) site(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	spec, err := c.TableArg(0)
+	if err != nil {
+		return nil, err
+	}
+	user, _ := tblGet(spec, "user").TryString()
+	room, _ := tblGet(spec, "room").TryString()
+	kind, _ := tblGet(spec, "type").TryString()
+	x, okx := fieldInt(spec, "x")
+	y, oky := fieldInt(spec, "y")
+	if user == "" || room == "" || kind == "" || !okx || !oky {
+		return nil, errors.New("want {user=, room=, x=, y=, type=}")
+	}
+	id, code := h.world.CreateConstructionSite(h.world.EnsureUser(user), room, x, y, kind)
+	if code != engine.OK {
+		return nil, fmt.Errorf("site %s at %s %d,%d: error %d", kind, room, x, y, code)
+	}
+	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }
 
 // bodyParts reads spec.body, a list of part names.

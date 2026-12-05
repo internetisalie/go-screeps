@@ -159,10 +159,11 @@ survives refills: when the builder runs dry it refills and returns to the same s
   is preferred to a journey. Candidates are computed once per room per tick.
 - **Progress** is measured, not assumed: the order records the creep's position before moving and checks it
   next tick. No movement, or 15 moves without getting closer than its best range so far, counts as a failure; failures
-  back off `2^failures` ticks.
+  back off `2^failures` ticks. Moves search with `maxOps` 500, and with 4000 once the order has failed or
+  is detouring, so a site reached the long way round through swamp is still found.
 - **Blocked targets:** three failures put the target on the creep's cooldown list (`builderCooldown`) for 50
   ticks. While any target is on cooldown and the best remaining one is out of range, assignment runs one
-  multi-goal `PathFinder.search` (`maxOps` 500, up to 64 goals, structures from `hive.structureCosts`)
+  multi-goal `PathFinder.search` (`maxOps` 4000, up to 64 goals, structures from `hive.structureCosts`)
   and takes the first target the path actually reaches.
 - With nothing to build or repair, the builder upgrades the controller.
 
@@ -325,7 +326,8 @@ see:
 |---|---|
 | `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources. Non-wall edge tiles are exits. |
 | `sim.bot(user, code, room, opts)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8). Scenario bots keep the CPU limit but get a 2 s wall-clock backstop per tick, so a busy machine does not fail them. |
-| `sim.creep{user, room, x, y, body, name, memory}` | Place a creep; an unknown user is created as a passive owner. |
+| `sim.creep{user, room, x, y, body, name, memory, ttl, energy}` | Place a creep, carrying `energy` if given; an unknown user is created as a passive owner. |
+| `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
@@ -406,7 +408,8 @@ idle creep-ticks in a match. The cases run in parallel.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
-  replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers without a remote room (`economy.lua`), and exit gate placement and plan connectivity in three late-game rooms
+  replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers without a remote room (`economy.lua`), builders
+  reaching sites the long way round through swamp (`builders.lua`), and exit gate placement and plan connectivity in three late-game rooms
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the
