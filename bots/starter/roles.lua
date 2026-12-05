@@ -1404,15 +1404,13 @@ function CreepAgent:remoteHarvester()
         end
     end
 
+    -- No remote room, as when the colony claims it to expand: harvest at home rather than wait
+    -- out a lifetime by the spawn.
     if not targetRoom then
         if room.name ~= homeRoom then
             self:moveAcrossExit(homeRoom, nil)
         else
-            local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
-            local spawn = CreepAgent.findClosest(creep.pos, spawns)
-            if spawn and spawn.pos and creep.pos:getRangeTo(spawn) > 4 then
-                creep:moveTo(spawn)
-            end
+            self:harvester()
         end
         return
     end

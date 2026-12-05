@@ -71,3 +71,23 @@ function test_starter_remote_hauler_without_remote_hauls_at_home()
     local c = sim.get("remoteHauler_a")
     error("remoteHauler_a never loaded energy; at " .. c.x .. "," .. c.y)
 end
+
+-- Remote harvesters stood by the spawn for their whole lives in the same way (seed 5, about
+-- 462,000 ticks in). Without a remote room a remote harvester harvests at home.
+function test_starter_remote_harvester_without_remote_harvests_at_home()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.bot("Starter", "starter", "W9N7")
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 25, y = 25, name = "remoteHarvester_a",
+        body = { "work", "work", "carry", "move", "move", "move" },
+        memory = { role = "remoteHarvester", room = "W9N7" },
+    }
+    for _ = 1, 100 do
+        sim.tick()
+        if sim.memory("Starter").creeps.remoteHarvester_a.working then
+            return
+        end
+    end
+    local c = sim.get("remoteHarvester_a")
+    error("remoteHarvester_a never filled up; at " .. c.x .. "," .. c.y)
+end

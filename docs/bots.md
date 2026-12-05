@@ -235,7 +235,8 @@ exit tile nearest by range; when no path reaches that one, it backs off 20 ticks
 nearest by path. A scout reaches a
 two-hop room through a neighbour that borders it and has no recent hostiles, and drops the target when there
 is none. A remote builder sent home by an idle or hostile remote room builds at home for 50 ticks first. A remote hauler
-whose colony has no remote room, as after claiming it to expand, hauls at home.
+or remote harvester whose colony has no remote room, as after claiming it to expand, hauls or
+harvests at home.
 
 **Counter-raids**: the target is an adjacent room owned by another player whose intel shows hostile creeps
 or a hostile structure other than the controller; a room left with only its controller is no target, since
@@ -408,7 +409,7 @@ idle creep-ticks in a match. The cases run in parallel.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
-  replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers without a remote room (`economy.lua`), builders
+  replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
   reaching sites the long way round through swamp (`builders.lua`), and exit gate placement and plan connectivity in three late-game rooms
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
