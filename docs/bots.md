@@ -225,6 +225,15 @@ the energy available now; others size the body to capacity and wait.
 **Defenders** never step onto an exit tile, and hold where they are for 15 ticks after the last hostile
 leaves the room, so one that hops back across the exit comes back into reach.
 
+**Parking** (`CreepAgent:park`): creeps with nothing to do wait near the spawn on a tile 3–12 away that blocks
+nobody. That tile has no structure, site or road, and open ground with none of those, and no other creep, on
+all eight sides. Every way past it goes round it, so a waiting creep never closes a corridor, a gate or the way
+out of the spawn's ring of extensions. These creeps park:
+- idle defenders;
+- scouts with no room left to scout;
+- haulers with nothing to fetch or deliver;
+- remote creeps held at home by hostiles in their remote room.
+
 **Defense** (`bots/starter/defense.lua`): threat level 0–3 from a part-weighted strength score; towers focus
 one hostile (lowest hits, nearest to the anchor), then heal, then repair; safe mode, when available, as soon as
 the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive.
@@ -410,7 +419,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), and exit gate placement and plan connectivity in three late-game rooms
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), and exit gate placement and plan connectivity in three late-game rooms
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

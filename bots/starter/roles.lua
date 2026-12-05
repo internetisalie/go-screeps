@@ -549,6 +549,89 @@ function CreepAgent:stepOffEdge()
     return false
 end
 
+-- Nothing a creep must stand by, walk round or fill: structures, sites, sources, minerals.
+local function parkBlockers(room)
+    local blocked = {}
+    for _, find in ipairs({ screeps.FIND.STRUCTURES, screeps.FIND.CONSTRUCTION_SITES,
+        screeps.FIND.SOURCES, screeps.FIND.MINERALS }) do
+        for _, o in ipairs(scanRoom(room, find) or {}) do
+            if o.pos then blocked[o.pos.x * 50 + o.pos.y] = true end
+        end
+    end
+    return blocked
+end
+
+---A tile to wait on that blocks nobody: no structure, site or road on it, and open ground with
+---none on all eight sides. Every way past it goes round it, so a creep standing there never
+---closes a corridor, a gate or the way out of the spawn's ring of extensions, as the tiles
+---beside a spawn can.
+---@param anchor RoomPosition
+---@return integer|nil, integer|nil
+function CreepAgent:findParkSpot(anchor)
+    local room = self.room
+    local terrain = room and room.getTerrain and room:getTerrain()
+    if not terrain or not anchor then return nil end
+    local blocked = parkBlockers(room)
+    local creeps = {}
+    for _, c in ipairs(scanRoom(room, screeps.FIND.CREEPS) or {}) do
+        if c.name ~= self.creep.name and c.pos then creeps[c.pos.x * 50 + c.pos.y] = true end
+    end
+    local function open(x, y)
+        return terrain:get(x, y) ~= 1 and not blocked[x * 50 + y]
+    end
+    for r = 3, 12 do
+        for dx = -r, r do
+            for dy = -r, r do
+                local x, y = anchor.x + dx, anchor.y + dy
+                if (math.abs(dx) == r or math.abs(dy) == r) and x >= 3 and x <= 46 and y >= 3 and y <= 46 then
+                    local ok = true
+                    for nx = x - 1, x + 1 do
+                        for ny = y - 1, y + 1 do
+                            if not open(nx, ny) or creeps[nx * 50 + ny] then ok = false end
+                        end
+                    end
+                    if ok then return x, y end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+---Wait near anchor without standing in anyone's way (CreepAgent:findParkSpot).
+---@param anchor RoomPosition
+function CreepAgent:park(anchor)
+    local creep, mem, room = self.creep, self.memory, self.room
+    local spot = mem.park
+    if spot and (spot.room ~= room.name or (spot.anchorX ~= anchor.x or spot.anchorY ~= anchor.y)) then
+        spot = nil
+    end
+    if spot and creep.pos.x == spot.x and creep.pos.y == spot.y then return end
+    if spot then
+        -- Re-pick when something was built there or another creep took it.
+        local taken = parkBlockers(room)[spot.x * 50 + spot.y]
+        for _, c in ipairs(scanRoom(room, screeps.FIND.CREEPS) or {}) do
+            if c.name ~= creep.name and c.pos and c.pos.x == spot.x and c.pos.y == spot.y then taken = true end
+        end
+        if taken then spot = nil end
+    end
+    if not spot then
+        local x, y = self:findParkSpot(anchor)
+        if not x then mem.park = nil; return end
+        spot = { room = room.name, x = x, y = y, anchorX = anchor.x, anchorY = anchor.y }
+        mem.park = spot
+    end
+    creep:moveTo(spot.x, spot.y, { range = 0, reusePath = 10 })
+end
+
+---Wait near the closest spawn of this room (CreepAgent:park), or where it is when there is none.
+function CreepAgent:parkBySpawn()
+    local spawn = CreepAgent.findClosest(self.creep.pos, scanRoom(self.room, screeps.FIND.MY_SPAWNS))
+    if spawn and spawn.pos then
+        self:park(spawn.pos)
+    end
+end
+
 ---@param targetRoom? string
 ---@param fallbackDir? FindConstant
 ---@return boolean
@@ -1048,7 +1131,9 @@ function CreepAgent:hauler()
 
         if CreepAgent.getUsedEnergy(creep.store) > 0 then
             self.memory.working = true
+            return
         end
+        self:parkBySpawn()
         return
     end
 
@@ -1081,11 +1166,7 @@ function CreepAgent:hauler()
         return
     end
 
-    local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
-    local spawn = CreepAgent.findClosest(creep.pos, spawns)
-    if spawn and creep.pos:getRangeTo(spawn) > 3 then
-        creep:moveTo(spawn, travelOpts)
-    end
+    self:parkBySpawn()
 end
 
 ---4. Upgrader: withdraws from controller link/container/storage or harvests, upgrades controller.
@@ -1227,15 +1308,11 @@ function CreepAgent:defender()
         end
     end
 
-    -- Patrol near primary spawn / north-east perimeter (staying inside x=2..47, y=2..47).
+    -- Wait near the primary spawn, off the ways in and out of it.
     local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
     local spawn = CreepAgent.findClosest(creep.pos, spawns)
     if spawn and spawn.pos then
-        local px = CreepAgent.clamp(spawn.pos.x + 3, 2, 47)
-        local py = CreepAgent.clamp(spawn.pos.y - 3, 2, 47)
-        if creep.pos:getRangeTo(px, py) > 2 then
-            creep:moveTo(px, py)
-        end
+        self:park(spawn.pos)
     else
         local px = CreepAgent.clamp(creep.pos.x, 2, 47)
         local py = CreepAgent.clamp(creep.pos.y, 2, 47)
@@ -1290,11 +1367,7 @@ function CreepAgent:scout()
             self:stepOffEdge()
             return
         end
-        local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
-        local spawn = CreepAgent.findClosest(creep.pos, spawns)
-        if spawn and spawn.pos and creep.pos:getRangeTo(spawn) > 4 then
-            creep:moveTo(spawn)
-        end
+        self:parkBySpawn()
         return
     end
 
@@ -1420,11 +1493,7 @@ function CreepAgent:remoteHarvester()
         if room.name == homeRoom then
             local rIntel = screeps.Memory and screeps.Memory.roomIntel and screeps.Memory.roomIntel[targetRoom]
             if rIntel and (rIntel.hostiles or 0) > 0 then
-                local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
-                local spawn = CreepAgent.findClosest(creep.pos, spawns)
-                if spawn and spawn.pos and creep.pos:getRangeTo(spawn) > 4 then
-                    creep:moveTo(spawn)
-                end
+                self:parkBySpawn()
                 return
             end
         elseif CreepAgent.isOnEdge(creep.pos) then
@@ -1528,11 +1597,7 @@ function CreepAgent:remoteHauler()
             if room.name == homeRoom then
                 local rIntel = screeps.Memory and screeps.Memory.roomIntel and screeps.Memory.roomIntel[targetRoom]
                 if rIntel and (rIntel.hostiles or 0) > 0 then
-                    local spawns = scanRoom(room, screeps.FIND.MY_SPAWNS) ---@type StructureSpawn[]
-                    local spawn = CreepAgent.findClosest(creep.pos, spawns)
-                    if spawn and spawn.pos and creep.pos:getRangeTo(spawn) > 4 then
-                        creep:moveTo(spawn)
-                    end
+                    self:parkBySpawn()
                     return
                 end
             elseif CreepAgent.isOnEdge(creep.pos) then
