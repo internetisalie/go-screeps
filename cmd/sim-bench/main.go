@@ -122,10 +122,10 @@ func main() {
 	printFinalMatchEvents(world, runner)
 }
 
-// useNPCScript drives user's creeps with the Lua script src names, if any.
 // attachBots runs the starter bot in home and the raider in rival, under the rooms' owners
 // when the world has them. In a match restored from a save, a bot whose room is no longer
-// owned has lost and is left out: attaching it would claim the room again with a new spawn.
+// owned, or is owned by the other bot, has lost and is left out: attaching it would claim
+// the room back.
 func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string, restored bool) (homeOwner, rivalOwner string, err error) {
 	_, homeOwner = world.RoomOwner(home)
 	_, rivalOwner = world.RoomOwner(rival)
@@ -140,6 +140,9 @@ func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string
 			return "", "", fmt.Errorf("attach starter bot: %w", err)
 		}
 	}
+	if restored && rivalOwner == homeOwner {
+		rivalOwner = ""
+	}
 	if rivalOwner != "" || !restored {
 		if rivalOwner == "" || rivalOwner == homeOwner {
 			rivalOwner = "RaiderBot"
@@ -151,6 +154,7 @@ func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string
 	return homeOwner, rivalOwner, nil
 }
 
+// useNPCScript drives user's creeps with the Lua script src names, if any.
 func useNPCScript(runner *lua.LocalRunner, user, src string) {
 	if src == "" {
 		return

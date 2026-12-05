@@ -11,6 +11,7 @@ local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and haule
 -- A miner with this many ticks to live or fewer is being replaced (PRESPAWN_TTL.miner in colony.lua).
 local MINER_HANDOVER <const> = 80
 local NO_PATH_BACKOFF <const> = 20 -- ticks before retrying an unreachable exit
+local RECYCLE_AFTER <const> = 100 -- ticks an assault creep waits for a new target before recycling
 
 ---@param cm CostMatrix
 ---@param exit {x: integer, y: integer}
@@ -1267,6 +1268,7 @@ function CreepAgent:scout()
         if not targetRoom then
             targetRoom = CreepAgent.pickNextScoutRoom(homeRoom)
             self.memory.targetRoom = targetRoom
+    self.memory.noTargetSince = nil
         end
 
         local via = targetRoom and CreepAgent.scoutVia(homeRoom, targetRoom)
@@ -1644,12 +1646,21 @@ function CreepAgent:handleAssaultTransit()
     local rmem = homeRoom and screeps.Memory and screeps.Memory.rooms and screeps.Memory.rooms[homeRoom]
     local targetRoom = rmem and rmem.attackTarget
 
+    local now = screeps.Game.time
     if not targetRoom then
-        if self.memory then
-            self.memory.targetRoom = nil
-        end
+        local mem = self.memory or {}
+        mem.targetRoom = nil
+        mem.noTargetSince = mem.noTargetSince or now
         if homeRoom and room and room.name ~= homeRoom then
             self:moveAcrossExit(homeRoom, nil)
+            return false
+        end
+        -- A wave whose target is gone would wait out its life at home: give the body back.
+        local spawn = room and scanRoom(room, screeps.FIND.MY_SPAWNS)[1] ---@type StructureSpawn|nil
+        if spawn and now - mem.noTargetSince >= RECYCLE_AFTER then
+            if spawn:recycleCreep(creep) == screeps.ERR.NOT_IN_RANGE then
+                creep:moveTo(spawn)
+            end
             return false
         end
         -- Back home from a called-off assault: left on the exit, the engine would carry it
@@ -1658,7 +1669,6 @@ function CreepAgent:handleAssaultTransit()
         if CreepAgent.isOnEdge(creep.pos) then
             self:stepOffEdge()
         elseif room and math.min(creep.pos.x, creep.pos.y, 49 - creep.pos.x, 49 - creep.pos.y) <= 3 then
-            local spawn = scanRoom(room, screeps.FIND.MY_SPAWNS)[1]
             if spawn then
                 creep:moveTo(spawn, { range = 4 })
             end

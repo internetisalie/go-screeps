@@ -41,6 +41,11 @@ local StructureSpawn = {}
 ---@return ScreepsReturnCode
 function StructureSpawn:spawnCreep(body, name, opts) end
 
+---Kill an adjacent creep of yours and drop part of its body's cost as energy.
+---@param target Creep
+---@return ScreepsReturnCode
+function StructureSpawn:recycleCreep(target) end
+
 ---@class ControllerReservation
 ---@field username string
 ---@field ticksToEnd integer

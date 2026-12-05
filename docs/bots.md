@@ -240,7 +240,8 @@ or a hostile structure other than the controller; a room left with only its cont
 a wave would wait there for the controller to downgrade. Assault creeps rally near the exit toward the
 target and launch together when 3 (4 at capacity 800+) are staged with a healer, or after 220 ticks with at
 least two. When the target is called off they go home, step off the exit and walk to within 4 of the spawn,
-leaving the tiles by the exit free for the creeps behind them.
+leaving the tiles by the exit free for the creeps behind them. After 100 ticks with no target they are
+recycled at a spawn.
 
 **Miners** are replaced 80 ticks before they expire. A replacement takes the source with the fewest miners,
 not counting one in its last 80 ticks, so it goes to the source of the miner it replaces.
@@ -386,7 +387,8 @@ go run ./cmd/sim-bench -grow lines/seed1 -regrow -ticks 25000 -report 0      # s
 
 A save made by older bots is still a valid world to test today's bots from, but no longer one today's bots
 would reach. `-grow` warns when it extends a line whose newest save other bots made; `-regrow` deletes the
-line's saves and starts it again, for after a fix that changes how matches go.
+line's saves and starts it again, for after a fix that changes how matches go. A resumed match attaches a
+bot only to a room it still owns: once the starter has taken the raider's room, the raider is left out.
 
 ### The behaviour test
 
@@ -403,7 +405,7 @@ idle creep-ticks in a match. The cases run in parallel.
 - The legacy raid policy remains in `bots/raider/colony.lua` and `combat.lua` behind `Memory.legacyRaid`,
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
-  replacement (`economy.lua`), and exit gate placement and plan connectivity in three late-game rooms
+  replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), and exit gate placement and plan connectivity in three late-game rooms
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

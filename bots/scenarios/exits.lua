@@ -230,3 +230,17 @@ function test_starter_assault_home_clears_exit()
         "dismantler_c ends in " .. tostring(c and c.room) .. " after " .. crossings .. " crossings")
     assert(crossings <= 2, crossings .. " crossings; last rooms " .. table.concat(rooms, ",", math.max(1, #rooms - 5)))
 end
+
+-- A wave whose target was gone stood at home for the rest of its life: two dismantlers waited
+-- 1500 ticks each (seed 1, about 400,700 ticks in). Without a target it goes back to a spawn.
+function test_starter_assault_without_target_is_recycled()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.bot("Starter", "starter", "W9N7")
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 25, y = 40, name = "dismantler_a",
+        body = { "work", "move" }, memory = { role = "dismantler", room = "W9N7" },
+    }
+    sim.tick(150)
+    local c = sim.get("dismantler_a")
+    assert(c == nil, "dismantler_a still at " .. tostring(c and (c.x .. "," .. c.y)) .. " after 150 ticks without a target")
+end
