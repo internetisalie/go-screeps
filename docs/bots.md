@@ -299,8 +299,9 @@ At each spawn the colony checks live energy minus the reserve (`nextSpawn` reads
 while it waits).
 
 **Spawn order** (`RaiderColony:manageSpawning`): a harvester when there is none, defenders under threat (up to
-3), harvesters (including the reserved replacement), haulers, upgraders, builders, scout, then squad members
-counted across all rooms.
+3), harvesters (including the reserved replacement), haulers, upgraders, builders, scout, then squad members.
+Each colony fills its own wave: squad members are counted by `memory.homeRoom`, wherever they are, since a
+wave gathers and launches from the colony that spawned it.
 
 **The attack** (`CombatAgent:handleRaidTransit`). New raiders hold at a rally point four tiles in from the
 exit toward the target. The wave launches when every member of the chosen squad is staged; all staged
@@ -430,7 +431,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), and exit gate placement and plan connectivity in three late-game rooms
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), a raider colony filling its own wave (`raids.lua`), and exit gate placement and plan connectivity in three late-game rooms
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

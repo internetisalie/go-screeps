@@ -138,6 +138,26 @@ function RaiderColony:countRoomRoles()
     return counts
 end
 
+-- Wave members a colony spawned, wherever they are now. A wave gathers and
+-- launches from its own colony (CombatAgent:handleRaidTransit), so each colony
+-- fills its own wave: counting the whole bot's raiders let a colony spawn the
+-- one member another colony lacked, which then waited at its own rally point
+-- for a wave that never formed.
+---@return RaiderRoleCounts
+function RaiderColony:countWaveMembers()
+    local counts = RaiderColony.makeRoleCounter()
+    local roomName = self.room.name
+    for _, creep in pairs(screeps.Game.creeps or {}) do
+        local mem = creep.memory
+        local role = mem and mem.role
+        if (role == "brawler" or role == "skirmisher" or role == "medic") and mem.homeRoom == roomName then
+            counts[role] = counts[role] + 1
+            counts.total = counts.total + 1
+        end
+    end
+    return counts
+end
+
 ---@return boolean
 function RaiderColony:needsScout()
     if self.globalCounts.scout > 0 then
@@ -162,7 +182,7 @@ function RaiderColony:manageSpawning()
     local room = self.room
     local rmem = self.memory
     local roomCounts = self.roomCounts
-    local globalCounts = self.globalCounts
+    local wave = self:countWaveMembers()
     local rcl = self.rcl
 
     local energyAvail = room.energyAvailable or 0
@@ -264,13 +284,13 @@ function RaiderColony:manageSpawning()
     elseif wantScout > 0 then
         roleToSpawn = "scout"
         budget = 50
-    elseif globalCounts.brawler < wantBrawlers and globalCounts.brawler <= globalCounts.skirmisher then
+    elseif wave.brawler < wantBrawlers and wave.brawler <= wave.skirmisher then
         roleToSpawn = "brawler"
-    elseif globalCounts.skirmisher < wantSkirmishers then
+    elseif wave.skirmisher < wantSkirmishers then
         roleToSpawn = "skirmisher"
-    elseif globalCounts.medic < wantMedics then
+    elseif wave.medic < wantMedics then
         roleToSpawn = "medic"
-    elseif globalCounts.brawler < wantBrawlers then
+    elseif wave.brawler < wantBrawlers then
         roleToSpawn = "brawler"
     end
 
