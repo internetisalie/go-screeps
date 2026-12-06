@@ -358,9 +358,6 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
 		trailing: s.roomJump(),
 	}})
-	if bar := s.bookmarkBar(th); bar != nil {
-		sections = append(sections, bar)
-	}
 	if !s.collapseMinimap {
 		sections = append(sections, s.sidebarMinimap())
 	}
@@ -475,32 +472,92 @@ func viewportCorner(at layout.Alignment, child core.Widget) core.Widget {
 	return basic.Align{Alignment: at, Child: basic.Container{Padding: geom.All(theme.Space12), Child: child}}
 }
 
-// roomJump is the minimap header's room field and its jump button. The empty
-// field shows the room under the pointer on the minimap, or else the room in
-// view, as its placeholder; a jump clears it again.
+// roomJump is the minimap header's controls: a star that bookmarks the room
+// in view or unpins it, the room field, and the jump button. The field
+// suggests bookmarks as a room is typed, and its caret lists them all; taking
+// one jumps there. The empty field shows the room under the pointer on the
+// minimap, or else the room in view, as its placeholder; a jump clears it.
 func (s *worldPaneState) roomJump() core.Widget {
 	placeholder := s.hoverMinimapRoom
 	if placeholder == "" {
 		placeholder = s.snap.Room
 	}
-	ctrl := s.roomCtrl
 	jump := func(name string) {
-		if strings.TrimSpace(name) == "" {
+		name = strings.TrimSpace(name)
+		if name == "" {
 			return
 		}
-		ctrl.Replace(0, len(ctrl.Text()), "")
+		s.SetState(func() { s.roomText = "" })
 		s.switchRoom(name)
 	}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
-		basic.SizedBox{Width: 72, Child: field.Input{
-			Controller:  ctrl,
-			Label:       "Room",
-			HideLabel:   true,
-			Placeholder: placeholder,
-			OnSubmit:    jump,
-		}},
-		widgets.IconButton("Jump to room", "Jump to room (Enter)", icons.Glyph("jump"), false, func() { jump(ctrl.Text()) }),
+	var bookmarks []string
+	list := s.Widget().bookmarks
+	if list != nil {
+		bookmarks = *list
+	}
+	input := field.Autocomplete[string]{
+		Value:       s.roomText,
+		Label:       "Room",
+		HideLabel:   true,
+		Placeholder: placeholder,
+		Options:     bookmarks,
+		OnChange:    func(v string) { s.roomText = v },
+		OnSelect:    jump,
+		OnSubmit:    jump,
+	}
+	roomField := basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
+		showAll := func() { overlay.ShowMenuBelow(ctx, ctx.RenderObject(), s.bookmarkMenu(jump), false) }
+		caret := widgets.IconButton("Bookmarks", "", gicons.ChevronDown(), false, showAll)
+		return basic.SizedBox{Width: roomFieldWidth, Child: basic.Stack{Children: []core.Widget{
+			input,
+			basic.Positioned{AnchorRight: true, Right: 1, Top: 1, Child: caret},
+		}}}
 	}}
+	children := []core.Widget{roomField, widgets.IconButton("Jump to room", "Jump to room (Enter)", icons.Glyph("jump"), false, func() { jump(s.roomText) })}
+	if list != nil && s.snap.Room != "" {
+		children = append([]core.Widget{s.bookmarkToggle(list)}, children...)
+	}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: children}
+}
+
+// roomFieldWidth is the minimap header's room field, with room for a room
+// name and its caret.
+const roomFieldWidth = 92
+
+// bookmarkToggle is the star that bookmarks the room in view, or unpins it,
+// lit while the room is bookmarked.
+func (s *worldPaneState) bookmarkToggle(list *[]string) core.Widget {
+	room := s.snap.Room
+	pinned := slices.Contains(*list, room)
+	label := "Bookmark " + room
+	if pinned {
+		label = "Unpin " + room
+	}
+	return widgets.IconButton(label, label, gicons.Star(), pinned, func() {
+		s.SetState(func() {
+			toggleBookmark(list, room)
+			if saved := s.Widget().saved; saved != nil {
+				saved()
+			}
+		})
+	})
+}
+
+// bookmarkMenu lists the bookmarks, the room in view checked; taking one
+// jumps there.
+func (s *worldPaneState) bookmarkMenu(jump func(string)) []overlay.MenuItem {
+	var items []overlay.MenuItem
+	if list := s.Widget().bookmarks; list != nil {
+		for _, name := range *list {
+			items = append(items, overlay.MenuItem{Action: interact.Action{
+				Label: name, OnInvoke: func() { jump(name) }, Checkable: true, Checked: name == s.snap.Room,
+			}})
+		}
+	}
+	if len(items) == 0 {
+		items = append(items, overlay.MenuItem{Action: interact.Action{Label: "No bookmarks: star a room"}})
+	}
+	return items
 }
 
 // eventFilterBar picks the kind of event the feed shows: All, or one kind by its icon.
@@ -535,37 +592,6 @@ func (s *worldPaneState) openEvent(ev engine.WorldEvent) {
 		s.selectedStackIdx = 0
 	})
 	s.signal.Notify()
-}
-
-// bookmarkBar is a star that bookmarks the room in view, or unpins it, and a pill per
-// bookmarked room that jumps there. The bookmarks are those of the Colonies page.
-func (s *worldPaneState) bookmarkBar(th *theme.Theme) core.Widget {
-	list := s.Widget().bookmarks
-	if list == nil || s.snap.Room == "" {
-		return nil
-	}
-	room := s.snap.Room
-	pinned := slices.Contains(*list, room)
-	label := "Bookmark " + room
-	if pinned {
-		label = "Unpin " + room
-	}
-	star := widgets.IconButton(label, label, gicons.Star(), pinned, func() {
-		s.SetState(func() {
-			toggleBookmark(list, room)
-			if saved := s.Widget().saved; saved != nil {
-				saved()
-			}
-		})
-	})
-	pills := []core.Widget{star}
-	for _, name := range *list {
-		pills = append(pills, sbPill(name, name == room, func() { s.switchRoom(name) }, th))
-	}
-	if len(*list) == 0 {
-		pills = append(pills, widgets.Muted(th, "Star a room to bookmark it."))
-	}
-	return basic.Wrap{Spacing: 4, RunSpacing: 4, Children: pills}
 }
 
 // energyRates is the primary bot's energy income and spend per tick, and the net, with a

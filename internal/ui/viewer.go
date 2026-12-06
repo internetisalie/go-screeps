@@ -13,7 +13,6 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/field"
 )
 
 type worldProvider interface {
@@ -73,7 +72,6 @@ func (v viewerApp) CreateState() core.State {
 
 	s := &viewerState{
 		worldScene:   worldScene{cam: iso.NewCamera(), speedIdx: speedIdx, motion: newCreepMotion(initTick), openedAt: time.Now()},
-		world:        worldModel{roomCtrl: &field.InputController{}},
 		workbench:    workbenchModel{recent: defaultRecentDirs()},
 		initRoom:     v.room,
 		launchRoom:   v.room,

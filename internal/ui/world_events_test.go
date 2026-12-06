@@ -7,6 +7,7 @@ import (
 	"go-screeps/internal/engine"
 
 	"github.com/bankai-tensei/gowaku/gowakutest"
+	"github.com/bankai-tensei/gowaku/input"
 )
 
 // The World feed filters by kind, and an event with a tile opens on that tile, selected.
@@ -75,8 +76,9 @@ func TestWorldLayerToggles(t *testing.T) {
 	}
 }
 
-// The star bookmarks the room in view, shared with Colonies and saved; a bookmark's pill
-// jumps to its room.
+// The star bookmarks the room in view, shared with Colonies and saved. The room
+// field's caret lists the bookmarks, and typing suggests them; taking one jumps
+// to its room.
 func TestWorldBookmarks(t *testing.T) {
 	sc, _, _ := testScene(t)
 	var m worldModel
@@ -89,8 +91,16 @@ func TestWorldBookmarks(t *testing.T) {
 	if _, ok := tt.Find("Unpin W1N1"); !ok {
 		t.Fatalf("no Unpin star:\n%s", tt.Dump())
 	}
+	tt.Tap("Bookmarks")
 	tt.Tap("W2N1")
 	if sc.snap.Room != "W2N1" {
-		t.Errorf("bookmark pill went to %s", sc.snap.Room)
+		t.Fatalf("the bookmark menu went to %s", sc.snap.Room)
+	}
+	tt.Tap("Room")
+	tt.Type("w1")
+	tt.Key(input.KeyDown, 0)
+	tt.Key(input.KeyEnter, 0)
+	if sc.snap.Room != "W1N1" {
+		t.Errorf("the suggested bookmark went to %s", sc.snap.Room)
 	}
 }

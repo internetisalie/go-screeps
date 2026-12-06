@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"math"
+	"slices"
+
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
 
@@ -19,6 +22,9 @@ type minimapPainter struct {
 	center, hovered, primaryOwner string
 	// alerts marks rooms with recent fighting (combatAlert) or a raid (raidAlert).
 	alerts map[string]roomAlert
+	// bookmarks are the bookmarked rooms, each starred in its top-left corner;
+	// the room in view gets an outline star when it is not one of them.
+	bookmarks []string
 }
 
 // roomAlert is how urgently the minimap marks a room: a raid aimed at it or creeps entering
@@ -237,6 +243,9 @@ func (s *worldPaneState) sidebarMinimap() core.Widget {
 		}
 	}}
 	m.sector.center, m.sector.hovered = s.snap.Room, s.hoverMinimapRoom
+	if list := s.Widget().bookmarks; list != nil {
+		m.sector.bookmarks = *list
+	}
 	if runner := s.session.localRunner; runner != nil {
 		m.sector.world = runner.World()
 		summaries := runner.BotSummaries()
@@ -363,6 +372,7 @@ func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
 			if a := p.alerts[rName]; a != noAlert {
 				drawRoomAlert(c, sty, a, ox, oy, cellW, cellH)
 			}
+			p.drawBookmark(c, rName, ox, oy)
 
 			// Hover highlight cell.
 			if rName != "" && rName == p.hovered {
@@ -371,6 +381,44 @@ func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
 			}
 		}
 	}
+}
+
+// bookmarkStarRadius is the outer radius of the star in a bookmarked room's
+// top-left corner.
+const bookmarkStarRadius = 6
+
+// drawBookmark stars the room cell at (ox, oy) if room is bookmarked, or
+// outlines a star there if it is the room in view and is not.
+func (p *minimapPainter) drawBookmark(c *paint.Canvas, room string, ox, oy float32) {
+	switch {
+	case p.bookmarks == nil:
+	case slices.Contains(p.bookmarks, room):
+		drawBookmarkStar(c, mmFill(p.style.Status.Warning), ox, oy)
+	case room == p.center:
+		drawBookmarkStar(c, mmStroke(1, p.style.Text.Primary), ox, oy)
+	}
+}
+
+// drawBookmarkStar draws the bookmark star in the top-left corner of the room
+// cell at (ox, oy): filled for a bookmark, outlined for the room in view.
+func drawBookmarkStar(c *paint.Canvas, pt paint.Paint, ox, oy float32) {
+	cx, cy := ox+2+bookmarkStarRadius, oy+2+bookmarkStarRadius
+	var star paint.Path
+	for k := range 10 {
+		r := float32(bookmarkStarRadius)
+		if k%2 == 1 {
+			r *= 0.42
+		}
+		a := float64(k)*math.Pi/5 - math.Pi/2
+		x, y := cx+r*float32(math.Cos(a)), cy+r*float32(math.Sin(a))
+		if k == 0 {
+			star.MoveTo(x, y)
+		} else {
+			star.LineTo(x, y)
+		}
+	}
+	star.Close()
+	c.DrawPath(&star, pt)
 }
 
 // drawRoomAlert outlines an alerted room and puts a flag in its top-right corner: red for

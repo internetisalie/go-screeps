@@ -67,7 +67,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 |---|---|---|
 | Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; Reset simulation; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
 | Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS. | — |
-| Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark row under its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
+| Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); Tower DPS legend (top right, while that layer is on); four room-edge pills that follow the camera's yaw; hover card (bottom left); selection card, 312 px (bottom right). | — |
 | Hint bar | Mouse help and the session status text. | — |
 
@@ -107,10 +107,12 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar, the edge pills a
 - **Minimap** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
   terrain, ownership tint, structure and creep blips. A room with a combat or danger event in the last
   100 ticks is outlined with a corner flag in red; one with a raid event, or that a bot's raid is under
-  way against, in the raid colour (`roomAlerts`). Clicking a room switches to it. Its header holds the
-  room field: empty, it shows the room under the pointer on the minimap (or the room in view) as a
-  placeholder; Enter or the jump button goes there and clears it. Under the header a star bookmarks the
-  room in view (or unpins it) and a pill per bookmarked room jumps there; the bookmarks are those of the
+  way against, in the raid colour (`roomAlerts`). A bookmarked room has a gold star in its top-left
+  corner, and the room in view an outline star when it is not bookmarked. Clicking a room switches to
+  it. Its header holds a star that bookmarks the room in view (lit while it is bookmarked), the room
+  field and the jump button. Empty, the field shows the room under the pointer on the minimap (or the
+  room in view) as a placeholder; typing suggests matching bookmarks, its caret lists them all, and
+  taking one, Enter or the jump button goes there and clears it. The bookmarks are those of the
   Colonies page, saved with the world.
 - **Blueprints** (`blueprints.go`): a bot's planned structures drawn on the map while that layer is
   on, sampled at display rate.

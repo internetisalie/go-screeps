@@ -8,7 +8,6 @@ import (
 	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/text"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/field"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 )
 
@@ -19,13 +18,13 @@ type worldModel struct {
 	zenMode          bool
 	collapseEvents   bool
 	collapseMinimap  bool
-	hoverRoom        string                 // the room under the pointer in the viewport
-	hoverMinimapRoom string                 // the room under the pointer on the minimap
-	selectedStackIdx int                    // the entity picked among those on the selected tile
-	roomCtrl         *field.InputController // the room field in the minimap header
-	creepMem         creepMemoryRead        // the selected creep's Memory, for its role and task
-	eventFilter      string                 // the Event Feed's kind filter; "" keeps all
-	speech           text.Labels            // the layouts of what creeps say, for the painter
+	hoverRoom        string          // the room under the pointer in the viewport
+	hoverMinimapRoom string          // the room under the pointer on the minimap
+	selectedStackIdx int             // the entity picked among those on the selected tile
+	roomText         string          // what is typed in the minimap header's room field
+	creepMem         creepMemoryRead // the selected creep's Memory, for its role and task
+	eventFilter      string          // the Event Feed's kind filter; "" keeps all
+	speech           text.Labels     // the layouts of what creeps say, for the painter
 
 	dragging  bool
 	orbiting  bool
