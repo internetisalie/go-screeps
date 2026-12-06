@@ -314,7 +314,7 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 }
 
 // buildLeftSidebar is the World page's 288px sidebar: the bot cards at their
-// natural height, the Event Feed (Live) filling what is left and scrolling
+// natural height, the Events feed filling what is left and scrolling
 // inside itself, and the 5x5 Empire Minimap pinned to the bottom. Either of
 // the last two collapses to its header; a collapsed feed leaves its space
 // empty so the minimap stays at the bottom.
@@ -322,9 +322,9 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	var sections []core.Widget
 
-	heading := "Room overview"
+	heading := "Room"
 	if s.session.localRunner != nil {
-		heading = "Bots · highest-RCL colony"
+		heading = "Bots"
 	}
 	sections = append(sections, basic.Text{
 		Content: heading,
@@ -345,10 +345,10 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 
 	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
 
-	// 2. Event Feed (Live) — collapsible
+	// 2. Events — collapsible
 	headingStyle := th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary)
 	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
-		title: "Event Feed (Live)", style: headingStyle, expanded: !s.collapseEvents,
+		title: "Events", style: headingStyle, expanded: !s.collapseEvents,
 		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
 	}})
 	var feed core.Widget = basic.SizedBox{}
@@ -368,9 +368,9 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 
 	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
 
-	// 3. Minimap (Empire) — collapsible graphical 5x5 sector radar centered on s.snap.Room
+	// 3. Minimap — collapsible graphical 5x5 sector radar centered on s.snap.Room
 	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
-		title: "Minimap (Empire)", style: headingStyle, expanded: !s.collapseMinimap,
+		title: "Minimap", style: headingStyle, expanded: !s.collapseMinimap,
 		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
 		trailing: s.roomJump(),
 	}})

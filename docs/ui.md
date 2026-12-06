@@ -67,7 +67,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 |---|---|---|
 | Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; Reset simulation; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
 | Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS. | — |
-| Left sidebar, 288 px | Heading "Bots · highest-RCL colony"; a card per bot (emblem, name, RCL, home room, creep total, energy gauge, one status line: threat, raid target, next spawn, or "Economy stable"); click opens the bot's home room. Then Event Feed (Live), with its kind filter, and Minimap (Empire) with the bookmark row under its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
+| Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a card per bot (emblem, name, RCL, home room, creep total, energy gauge, one status line: threat, raid target, next spawn, or "Economy stable"); click opens the bot's home room. Then Events, with its kind filter, and Minimap with the bookmark row under its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); Tower DPS legend (top right, while that layer is on); four room-edge pills that follow the camera's yaw; hover card (bottom left); selection card, 312 px (bottom right). | — |
 | Hint bar | Mouse help and the session status text. | — |
 
@@ -101,10 +101,10 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar, the edge pills a
   button that opens `Memory.creeps[name]` in the Console's Memory tree, and Follow.
 - **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
-- **Event Feed (Live)**: world events, newest first, with icon and room tag, filtered by kind (All, or
+- **Events**: world events, newest first, with icon and room tag, filtered by kind (All, or
   one kind's icon). Clicking one opens its room and, when it has a tile, centres on that tile and
   selects it.
-- **Minimap (Empire)** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
+- **Minimap** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
   terrain, ownership tint, structure and creep blips. A room with a combat or danger event in the last
   100 ticks is outlined with a corner flag in red; one with a raid event, or that a bot's raid is under
   way against, in the raid colour (`roomAlerts`). Clicking a room switches to it. Its header holds the

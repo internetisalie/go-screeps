@@ -86,7 +86,7 @@ func TestWorldPane(t *testing.T) {
 	// The minimap is pinned to the bottom of the sidebar, the feed taking
 	// the height between, so collapsing the feed leaves the minimap in place.
 	minimapTop := func() float32 {
-		n, ok := tt.Find("▾ Minimap (Empire)")
+		n, ok := tt.Find("▾ Minimap")
 		if !ok {
 			t.Fatalf("no minimap header:\n%s", tt.Dump())
 		}
@@ -99,7 +99,7 @@ func TestWorldPane(t *testing.T) {
 
 	// Collapsing a section is the page's alone.
 	before := *updates
-	tt.Tap("▾ Event Feed (Live)")
+	tt.Tap("▾ Events")
 	if !m.collapseEvents || *updates != before {
 		t.Errorf("collapse: %v, %d viewer redraws", m.collapseEvents, *updates-before)
 	}
