@@ -21,6 +21,16 @@ type FixtureRoom struct {
 	Controller *[2]int
 	// Sources places a full source at each {x, y}.
 	Sources [][2]int
+	// Minerals places a mineral deposit at each At.
+	Minerals []FixtureMineral
+}
+
+// FixtureMineral is a mineral deposit of Type (hydrogen when empty) holding Amount; zero
+// Amount is a depleted deposit.
+type FixtureMineral struct {
+	At     [2]int
+	Type   string
+	Amount int
 }
 
 // AddFixtureRoom adds a room built from f. The room must not exist yet.
@@ -64,8 +74,44 @@ func (w *World) AddFixtureRoom(name string, f FixtureRoom) (*Room, error) {
 			Energy: SourceEnergyCapacity, EnergyCapacity: SourceEnergyCapacity,
 		}
 	}
+	for _, m := range f.Minerals {
+		if err := place("mineral", m.At); err != nil {
+			return nil, err
+		}
+		mt := m.Type
+		if mt == "" {
+			mt = ResourceHydrogen
+		}
+		id := w.nextEntityID("min")
+		room.Entities[id] = &Entity{
+			ID: id, Type: TypeMineral, Room: name, X: m.At[0], Y: m.At[1],
+			MineralType: mt, Density: DensityModerate, MineralAmount: m.Amount,
+		}
+	}
 	w.Rooms[name] = room
 	return room, nil
+}
+
+// AddFixtureStructure places a finished structure of type st at x, y in room, as
+// construction would leave it, owned by user (a name; the user is made if new). It skips
+// the construction rules: a test sets up the room it needs.
+func (w *World) AddFixtureStructure(user, roomName, st string, x, y int) (string, error) {
+	userID := w.EnsureUser(user)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	room := w.Rooms[roomName]
+	if room == nil {
+		return "", fmt.Errorf("no room %s", roomName)
+	}
+	if _, ok := StructureHits[st]; !ok {
+		return "", fmt.Errorf("unknown structure type %q", st)
+	}
+	if !InBounds(x, y) || room.Terrain[y*RoomSize+x] == TerrainMaskWall {
+		return "", fmt.Errorf("room %s: %s at %d,%d is off the map or on a wall", roomName, st, x, y)
+	}
+	e := newBuiltStructure(w, room, userID, st, x, y)
+	room.Entities[e.ID] = e
+	return e.ID, nil
 }
 
 // fixtureTerrain fills room.Terrain from FixtureRoom.Rows and walls the corners.

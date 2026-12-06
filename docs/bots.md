@@ -334,10 +334,11 @@ see:
 
 | Function | Does |
 |---|---|
-| `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources. Non-wall edge tiles are exits. |
+| `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources, and minerals as `{x, y, amount=, type=}` (hydrogen by default; amount 0 is depleted). Non-wall edge tiles are exits. |
 | `sim.bot(user, code, room, opts)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8). Scenario bots keep the CPU limit but get a 2 s wall-clock backstop per tick, so a busy machine does not fail them. |
 | `sim.creep{user, room, x, y, body, name, memory, ttl, energy}` | Place a creep, carrying `energy` if given; an unknown user is created as a passive owner. |
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
+| `sim.structure{user, room, x, y, type}` | Place a finished structure, skipping the construction rules; returns its id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |

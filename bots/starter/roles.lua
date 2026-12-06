@@ -2087,6 +2087,13 @@ function CreepAgent:mineralHarvester()
         if creep:transfer(storage, resType) == screeps.ERR.NOT_IN_RANGE then
             creep:moveTo(storage)
         end
+    else
+        -- The mineral takes 50,000 ticks to refill: rather than wait out its life beside it,
+        -- the creep gives its body back.
+        local spawn = scanRoom(room, screeps.FIND.MY_SPAWNS)[1] ---@type StructureSpawn|nil
+        if spawn and spawn:recycleCreep(creep) == screeps.ERR.NOT_IN_RANGE then
+            creep:moveTo(spawn)
+        end
     end
 end
 

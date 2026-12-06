@@ -26,9 +26,11 @@ import (
 // global test_* functions, Lunity style; each runs in a fresh, empty world that it builds with
 // the sim module (a global, also require("sim")), which bots never see:
 //
-//	sim.room(name, {rows = {...}, controller = {x, y} | false, sources = {{x, y}, ...}})
+//	sim.room(name, {rows = {...}, controller = {x, y} | false, sources = {{x, y}, ...},
+//	         minerals = {{x, y, amount=, type=}, ...}})
 //	sim.bot(user, code, room, opts?) attach bot code (a ScenarioBots key) owning room; opts.level sets the RCL
 //	sim.creep{user=, room=, x=, y=, body={...}, name=, memory={...}} -> name
+//	sim.structure{user=, room=, x=, y=, type=} -> id of a finished structure
 //	sim.tick([n])                    run n ticks (default 1): bots, then the engine
 //	sim.get(name) -> {room, x, y, fatigue, hits, user} | nil
 //	sim.memory(user[, patch]) -> copy of the bot's Memory, after merging patch's top-level keys
@@ -185,6 +187,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("bot", 4, h.bot)
 	def("creep", 1, h.creep)
 	def("site", 1, h.site)
+	def("structure", 1, h.structure)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
 	def("memory", 2, h.memory)
@@ -226,37 +229,59 @@ func (h *scenarioHost) room(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	f := engine.FixtureRoom{Controller: &[2]int{25, 25}}
 	if opts, ok := argAt(c, 1).TryTable(); ok {
-		if rows, ok := tblGet(opts, "rows").TryTable(); ok {
-			for i := 1; ; i++ {
-				s, ok := tblGetInt(rows, i).TryString()
-				if !ok {
-					break
-				}
-				f.Rows = append(f.Rows, s)
-			}
-		}
-		v := tblGet(opts, "controller")
-		if b, isBool := v.TryBool(); isBool && !b {
-			f.Controller = nil
-		} else if !v.IsNil() {
-			if f.Controller, err = fieldXY(v); err != nil {
-				return nil, fmt.Errorf("controller: %w", err)
-			}
-		}
-		if srcs, ok := tblGet(opts, "sources").TryTable(); ok {
-			for i := 1; !tblGetInt(srcs, i).IsNil(); i++ {
-				p, err := fieldXY(tblGetInt(srcs, i))
-				if err != nil {
-					return nil, fmt.Errorf("sources[%d]: %w", i, err)
-				}
-				f.Sources = append(f.Sources, *p)
-			}
+		if f, err = fixtureRoomOpts(f, opts); err != nil {
+			return nil, err
 		}
 	}
 	if _, err := h.world.AddFixtureRoom(name, f); err != nil {
 		return nil, err
 	}
 	return c.Next(), nil
+}
+
+// fixtureRoomOpts reads sim.room's options table into f.
+func fixtureRoomOpts(f engine.FixtureRoom, opts *rt.Table) (engine.FixtureRoom, error) {
+	var err error
+	if rows, ok := tblGet(opts, "rows").TryTable(); ok {
+		for i := 1; ; i++ {
+			s, ok := tblGetInt(rows, i).TryString()
+			if !ok {
+				break
+			}
+			f.Rows = append(f.Rows, s)
+		}
+	}
+	v := tblGet(opts, "controller")
+	if b, isBool := v.TryBool(); isBool && !b {
+		f.Controller = nil
+	} else if !v.IsNil() {
+		if f.Controller, err = fieldXY(v); err != nil {
+			return f, fmt.Errorf("controller: %w", err)
+		}
+	}
+	if srcs, ok := tblGet(opts, "sources").TryTable(); ok {
+		for i := 1; !tblGetInt(srcs, i).IsNil(); i++ {
+			p, err := fieldXY(tblGetInt(srcs, i))
+			if err != nil {
+				return f, fmt.Errorf("sources[%d]: %w", i, err)
+			}
+			f.Sources = append(f.Sources, *p)
+		}
+	}
+	if mins, ok := tblGet(opts, "minerals").TryTable(); ok {
+		for i := 1; !tblGetInt(mins, i).IsNil(); i++ {
+			v := tblGetInt(mins, i)
+			p, err := fieldXY(v)
+			if err != nil {
+				return f, fmt.Errorf("minerals[%d]: %w", i, err)
+			}
+			t, _ := v.TryTable()
+			amount, _ := fieldInt(t, "amount")
+			kind, _ := tblGet(t, "type").TryString()
+			f.Minerals = append(f.Minerals, engine.FixtureMineral{At: *p, Type: kind, Amount: amount})
+		}
+	}
+	return f, nil
 }
 
 func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
@@ -401,6 +426,27 @@ func (h *scenarioHost) site(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	id, code := h.world.CreateConstructionSite(h.world.EnsureUser(user), room, x, y, kind)
 	if code != engine.OK {
 		return nil, fmt.Errorf("site %s at %s %d,%d: error %d", kind, room, x, y, code)
+	}
+	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
+}
+
+// structure places a finished structure, {user=, room=, x=, y=, type=}, and returns its id.
+func (h *scenarioHost) structure(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	spec, err := c.TableArg(0)
+	if err != nil {
+		return nil, err
+	}
+	user, _ := tblGet(spec, "user").TryString()
+	room, _ := tblGet(spec, "room").TryString()
+	kind, _ := tblGet(spec, "type").TryString()
+	x, okx := fieldInt(spec, "x")
+	y, oky := fieldInt(spec, "y")
+	if user == "" || room == "" || kind == "" || !okx || !oky {
+		return nil, errors.New("want {user=, room=, x=, y=, type=}")
+	}
+	id, err := h.world.AddFixtureStructure(user, room, kind, x, y)
+	if err != nil {
+		return nil, err
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }

@@ -91,3 +91,25 @@ function test_starter_remote_harvester_without_remote_harvests_at_home()
     local c = sim.get("remoteHarvester_a")
     error("remoteHarvester_a never filled up; at " .. c.x .. "," .. c.y)
 end
+
+-- A mineral harvester that emptied the room's mineral stood by it for the rest of its life,
+-- about 1000 ticks, since a mineral takes 50,000 to refill (lines6, every seed, from about
+-- 160,000 ticks). With the mineral empty and nothing carried, it gives its body back.
+function test_starter_mineral_harvester_recycles_when_mineral_is_empty()
+    sim.room("W9N7", { sources = { { 10, 10 } }, minerals = { { 30, 30, amount = 0 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 6 })
+    sim.structure { user = "Starter", room = "W9N7", x = 30, y = 30, type = "extractor" }
+    sim.structure { user = "Starter", room = "W9N7", x = 20, y = 20, type = "storage" }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 31, y = 31, name = "mineralHarvester_a",
+        body = { "work", "work", "carry", "move" }, memory = { role = "mineralHarvester", room = "W9N7" },
+    }
+    for _ = 1, 150 do
+        sim.tick()
+        if not sim.get("mineralHarvester_a") then
+            return
+        end
+    end
+    local c = sim.get("mineralHarvester_a")
+    error("mineralHarvester_a still alive by an empty mineral; at " .. c.x .. "," .. c.y)
+end

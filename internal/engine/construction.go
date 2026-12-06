@@ -99,20 +99,30 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 	if st == StructureSpawn || st == StructureTower || st == StructureStorage || st == StructureLink {
 		w.recordEventLocked(room.Name, "build", fmt.Sprintf("%s built %s", w.userNameLocked(site.User), st), site)
 	}
-	id := w.nextEntityID(st)
+	e := newBuiltStructure(w, room, site.User, st, site.X, site.Y)
+	if st == StructureSpawn && site.Name != "" { // creeps/build.js: the spawn takes the site's name
+		e.Name = site.Name
+	}
+
+	room.Entities[e.ID] = e
+}
+
+// newBuiltStructure is a structure of type st at x, y as construction leaves it: full hits and
+// an empty store, owned by user unless it is a road, container or wall.
+func newBuiltStructure(w *World, room *Room, user, st string, x, y int) *Entity {
 	e := &Entity{
-		ID:      id,
+		ID:      w.nextEntityID(st),
 		Type:    st,
 		Room:    room.Name,
-		X:       site.X,
-		Y:       site.Y,
+		X:       x,
+		Y:       y,
 		Hits:    StructureHits[st],
 		HitsMax: StructureHitsMax[st],
 	}
 
 	// Roads, containers, and walls are neutral; other structures belong to the builder.
 	if st != StructureRoad && st != StructureContainer && st != StructureWall {
-		e.User = site.User
+		e.User = user
 	}
 
 	if st == StructureRampart {
@@ -124,11 +134,7 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 		e.HitsMax *= ratio
 	}
 	initializeBuiltStructure(w, room, e)
-	if st == StructureSpawn && site.Name != "" { // creeps/build.js: the spawn takes the site's name
-		e.Name = site.Name
-	}
-
-	room.Entities[id] = e
+	return e
 }
 
 func initializeBuiltStructure(w *World, room *Room, e *Entity) {
