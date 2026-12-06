@@ -134,9 +134,9 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	}
 }
 
-// cardEnergyBarWidth is the card's energy bar: a glance at how full the
-// colony is, with the figures in its tooltip.
-const cardEnergyBarWidth = 36
+// cardEnergyBarWidth is the card's energy pill, the battery icon inside it: a
+// glance at how full the colony is, with the figures in its tooltip.
+const cardEnergyBarWidth = 48
 
 // title is the card's first line: emblem, name, home room and RCL.
 func (c colonyCard) title() core.Widget {
@@ -168,7 +168,7 @@ func (c colonyCard) stats(status string, statusCol geom.Color, progress float32)
 	if bs.EnergyCap > 0 {
 		ratio = geom.Clamp32(float32(bs.EnergyAvail)/float32(bs.EnergyCap), 0, 1)
 	}
-	bar := basic.SizedBox{Width: cardEnergyBarWidth, Child: progressPill(ratio, sty.Gauge.Energy, sty.Gauge.Track, nil)}
+	bar := basic.SizedBox{Width: cardEnergyBarWidth, Child: progressPill(ratio, sty.Gauge.Energy, sty.Gauge.Track, stat(energyIcon, energy))}
 	var goal core.Widget = basic.Text{Content: status, Style: th.Text.Caption.WithColor(statusCol).WithMaxLines(1)}
 	if progress >= 0 {
 		goal = progressPill(progress, statusCol, sty.Gauge.Track, goal)
@@ -178,9 +178,7 @@ func (c colonyCard) stats(status string, statusCol geom.Color, progress float32)
 		stat(creepIcon, "creeps"),
 		basic.Text{Content: fmt.Sprint(total), Style: caption},
 		basic.SizedBox{Width: 6},
-		overlay.Tooltip{Message: energy, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
-			stat(energyIcon, energy), bar,
-		}}},
+		overlay.Tooltip{Message: energy, Child: bar},
 		basic.SizedBox{Width: 6},
 		basic.Expanded{Child: goal},
 	}}
