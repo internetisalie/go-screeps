@@ -324,10 +324,10 @@ func (vm *BotVM) parseFindPathOpts(optsVal rt.Value) findPathOpts {
 // or replace; then the terrain under it. A room the bot cannot see has terrain only.
 func (vm *BotVM) findPathCosts(t *rt.Thread, po findPathOpts) engine.RoomCostsFunc {
 	return func(name string) (*[engine.RoomSize * engine.RoomSize]uint8, error) {
-		vm.world.RLock()
+		vm.rlockWorld()
 		room := vm.world.Rooms[name]
 		if room == nil {
-			vm.world.RUnlock()
+			vm.runlockWorld()
 			return nil, nil
 		}
 		terrain := &engine.Room{Terrain: room.Terrain}
@@ -337,7 +337,7 @@ func (vm *BotVM) findPathCosts(t *rt.Thread, po findPathOpts) engine.RoomCostsFu
 			objOpts.GameTime = vm.world.GameTime
 			cm = engine.ObjectCostMatrix(room, objOpts)
 		}
-		vm.world.RUnlock()
+		vm.runlockWorld()
 		if po.costCB.Type() == rt.FunctionType {
 			ud := rt.NewUserData(cm, vm.costMatMT)
 			ret, err := rt.Call1(t, po.costCB, rt.StringValue(name), rt.UserDataValue(ud))
@@ -571,8 +571,8 @@ func (vm *BotVM) lookArea(t *rt.Thread, roomName string, types []string, top, le
 	top, left = max(top, 0), max(left, 0)
 	bottom, right = min(bottom, engine.RoomSize-1), min(right, engine.RoomSize-1)
 	t.RequireCPU(chargeFindCall)
-	vm.world.RLock()
-	defer vm.world.RUnlock()
+	vm.rlockWorld()
+	defer vm.runlockWorld()
 	room := vm.world.Rooms[roomName]
 	if room == nil {
 		return nil

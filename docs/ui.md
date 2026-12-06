@@ -274,7 +274,7 @@ A creep's Console button on the World page opens this page with the tree at its 
 
 ## Failure banner
 
-A bot whose turns fail (a Lua error, a CPU interrupt, a failed hot reload) gets a banner pinned under
+A bot whose turns fail (a Lua error, a CPU interrupt, a failed hot reload, a Go panic in a binding) gets a banner pinned under
 the top bar on every page (`failure_banner.go`). Capture:
 [ui-failure-banner](captures/ui-failure-banner.png).
 
@@ -285,6 +285,11 @@ the top bar on every page (`failure_banner.go`). Capture:
   The banner sits at a fixed place in the tree, so a dismissal survives page switches.
 - It lists bots from `BotSummaries`; NPC script failures show in their Logs and status dot only.
 - The engine has no `Memory` size limit, so there is no memory-limit failure to report.
+- A Go panic in the host API (`lua/panic.go`) fails only that turn: its `Memory` changes are discarded,
+  the world locks the binding held are released, and the Go stack goes to stderr.
+- **Launch problems** (`viewerSession.warnings`) get their own banners above the bots' — a save that
+  could not be read (moved to `<state>.bad-<unix time>` before the new world's first autosave), bots
+  or NPC scripts that would not load, a malformed `-bot` entry — with **Copy** and dismiss.
 
 ## Snapshots
 

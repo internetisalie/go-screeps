@@ -193,6 +193,7 @@ func Run() error {
 		Theme:     viewerTheme(),
 		Home:      viewerApp{room: *room, launch: launch, remote: remote, local: localSim},
 	}
+	defer quitOnSignal(gowaku.Quit)()
 	return gowaku.Run(app)
 }
 

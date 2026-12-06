@@ -22,6 +22,9 @@ bot in a connected neighbour, and opens the viewer. The world and the bots'
 `Memory` are saved every 100 ticks and on exit, to `world_state.json` in the
 working directory if one exists there, otherwise under the user config
 directory (`go-screeps/world_state.json`); the next launch resumes from it.
+Ctrl-C or SIGTERM saves and quits as closing the window does. A save that
+cannot be read is moved aside to `world_state.json.bad-<unix time>`, and the
+viewer says so.
 
 Without `-local` the viewer connects to a Screeps private server instead
 (`-server`, `-user`, `-pass`) and shows its rooms on the World page only.

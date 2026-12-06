@@ -272,7 +272,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	if s.session.localRunner != nil {
 		failures = botFailures(s.session.localRunner.BotSummaries())
 	}
-	banners := failureBanners{failures: failures, openLogs: s.openLogs}
+	banners := failureBanners{failures: failures, warnings: s.session.warnings, openLogs: s.openLogs}
 	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), banners, basic.Expanded{Child: body}}})
 }
 

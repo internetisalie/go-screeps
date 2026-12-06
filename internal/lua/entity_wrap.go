@@ -93,10 +93,10 @@ func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
 	}
 	vm.charge(chargeRoomWrap)
 
-	vm.world.RLock()
+	vm.rlockWorld()
 	room := vm.world.Rooms[roomName]
 	if room == nil {
-		vm.world.RUnlock()
+		vm.runlockWorld()
 		return nil
 	}
 	energyAvail := room.EnergyAvailable(vm.UserID)
@@ -106,7 +106,7 @@ func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
 		ctrlID = ctrl.ID
 	}
 	storageID = firstOfType(room, engine.StructureStorage)
-	vm.world.RUnlock()
+	vm.runlockWorld()
 
 	// Rooms are rebuilt each tick: bots cache per-tick scans on room tables.
 	if w == nil || w.serial != vm.wrapSerial {
@@ -178,13 +178,13 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 	}
 	vm.charge(chargeEntityWrap)
 
-	vm.world.RLock()
+	vm.rlockWorld()
 	e := vm.world.Rooms[roomName].Entities[id]
 	var typ string
 	if e != nil {
 		typ = e.Type
 	}
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	if e == nil {
 		return nil
 	}
@@ -203,8 +203,8 @@ func (vm *BotVM) wrapEntityByID(id string) *rt.Table {
 		rTbl = vm.wrapRoomByName(roomName)
 	}
 
-	vm.world.RLock()
-	defer vm.world.RUnlock()
+	vm.rlockWorld()
+	defer vm.runlockWorld()
 	e = vm.world.Rooms[roomName].Entities[id]
 	if e == nil {
 		w.serial = 0

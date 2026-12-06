@@ -65,6 +65,7 @@ type BotVM struct {
 	// tells a repeat of it from a new failure (see logError).
 	failure        TurnFailure
 	failureKind    string
+	worldReads     int           // world read locks the running binding holds; see rlockWorld
 	loadLimit      time.Duration // overrides loadTimeLimit in tests
 	turnWall       time.Duration // overrides a turn's wall backstop in tests
 	turnLimit      float64
@@ -279,7 +280,8 @@ func (vm *BotVM) DoString(src string) error {
 	if err != nil {
 		return err
 	}
-	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() error {
+	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() (perr error) {
+		defer recoverGoPanic(vm.Username, &perr, vm.releaseWorld)
 		_, callErr := callRoot(vm.R.MainThread(), rt.FunctionValue(clos))
 		return callErr
 	})
@@ -386,6 +388,38 @@ func (vm *BotVM) callLoop(th *rt.Thread) error {
 	return err
 }
 
+// turnError names a failed turn for the log and TurnFailure. A turn that
+// ended part way, killed at the CPU limit or by a Go panic, loses its Memory
+// changes; a killed one also counts as interrupted and as using its whole limit.
+func (vm *BotVM) turnError(err error, ctx rt.RuntimeContext, th *rt.Thread, turn *CPUTurn, snapshotted bool) (logMsg, kind string, outErr error) {
+	logMsg, kind = luaErrorText(err), luaErrorText(err)
+	var termErr rt.ContextTerminationError
+	killed := (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr)
+	switch {
+	case killed:
+		logMsg = fmt.Sprintf("CPU limit exceeded (%.0f CPU); turn stopped, Memory changes discarded", turn.TickLimit)
+		kind = "cpu limit"
+		turn.Interrupted = true
+		turn.Used = max(turn.Used, turn.TickLimit)
+		err = fmt.Errorf("%w: %w", ErrCPULimit, err)
+	case errors.Is(err, ErrGoPanic):
+		// The binding stopped part way, so Memory may be half updated.
+		logMsg += "; Memory changes discarded"
+		kind = "go panic"
+	default:
+		return logMsg, kind, err
+	}
+	if vm.trace == nil {
+		// The unwinding skipped the message handler; the thread still
+		// points at the frame that was running.
+		vm.trace = luaTrace(th.CurrentCont())
+	}
+	if snapshotted {
+		tblSet(vm.screepsMod, "Memory", vm.mem.restore())
+	}
+	return logMsg, kind, err
+}
+
 // RunTick executes one tick of the bot's exported loop(Game, Memory) function against world.
 // The whole turn, Game preparation included, is metered against Game.cpu.tickLimit
 // (see cpu.go). An interrupted turn keeps its intents and loses its Memory changes.
@@ -424,7 +458,8 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	def := vm.contextDef(cpuUnits(limit), wallMs)
 	snapshotted := false
 	th := vm.R.MainThread()
-	ctx, err := th.CallContext(def, func() error {
+	ctx, err := th.CallContext(def, func() (perr error) {
+		defer recoverGoPanic(vm.Username, &perr, vm.releaseWorld)
 		var cancel context.CancelFunc
 		vm.tickContext, cancel = context.WithTimeout(context.Background(), time.Duration(def.HardLimits.Millis)*time.Millisecond)
 		defer func() { cancel(); vm.tickContext = nil }()
@@ -443,27 +478,9 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 		used := ctx.UsedResources()
 		turn.Used, turn.Alloc = unitsCPU(used.Cpu), used.Memory
 	}
-	logMsg := ""
-	kind := ""
+	logMsg, kind := "", ""
 	if err != nil {
-		logMsg = luaErrorText(err)
-		kind = logMsg
-		var termErr rt.ContextTerminationError
-		if (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr) {
-			logMsg = fmt.Sprintf("CPU limit exceeded (%.0f CPU); turn stopped, Memory changes discarded", limit)
-			kind = "cpu limit"
-			if vm.trace == nil {
-				// The kill unwinds past the message handler; the thread
-				// still points at the frame that was running.
-				vm.trace = luaTrace(th.CurrentCont())
-			}
-			turn.Interrupted = true
-			turn.Used = max(turn.Used, limit)
-			if snapshotted {
-				tblSet(vm.screepsMod, "Memory", vm.mem.restore())
-			}
-			err = fmt.Errorf("%w: %w", ErrCPULimit, err)
-		}
+		logMsg, kind, err = vm.turnError(err, ctx, th, &turn, snapshotted)
 	}
 	vm.settleBucket(turn.Used)
 	turn.Bucket = vm.Bucket

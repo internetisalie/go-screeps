@@ -102,7 +102,8 @@ func (vm *BotVM) evalConsole(world *engine.World, src string) (string, error) {
 	vm.world = world
 	snapshotted := false
 	th := vm.R.MainThread()
-	ctx, err := th.CallContext(def, func() error {
+	ctx, err := th.CallContext(def, func() (perr error) {
+		defer recoverGoPanic(vm.Username, &perr, vm.releaseWorld)
 		var cancel context.CancelFunc
 		vm.tickContext, cancel = context.WithTimeout(context.Background(), limit)
 		defer func() { cancel(); vm.tickContext = nil }()
@@ -130,6 +131,10 @@ func (vm *BotVM) evalConsole(world *engine.World, src string) (string, error) {
 				tblSet(vm.screepsMod, "Memory", vm.mem.restore())
 			}
 			return out.String(), fmt.Errorf("%w (%v); Memory changes discarded", ErrConsoleCap, limit)
+		}
+		if errors.Is(err, ErrGoPanic) && snapshotted {
+			tblSet(vm.screepsMod, "Memory", vm.mem.restore())
+			return out.String(), fmt.Errorf("%w; Memory changes discarded", err)
 		}
 		return out.String(), err
 	}

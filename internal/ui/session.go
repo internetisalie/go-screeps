@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
@@ -26,6 +27,16 @@ type viewerSession struct {
 	remote       *screeps.Client
 	remoteCancel context.CancelFunc
 	cancel       context.CancelFunc
+	// warnings are the problems the latest local launch hit: a save that
+	// could not be read, bots that would not attach. The viewer shows them.
+	warnings []string
+}
+
+// warn logs a launch problem and keeps it for the viewer to show.
+func (s *viewerSession) warn(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	log.Print(msg)
+	s.warnings = append(s.warnings, msg)
 }
 
 func (s *viewerSession) stopLocal(discard bool) {
@@ -134,16 +145,16 @@ func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) strin
 func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) (*lua.LocalRunner, *lua.ViewerState) {
 	s.stopRemote()
 	s.stopLocal(ignoreSaved)
+	s.warnings = nil
 	roomName := launchRoomName(room)
-	world := engine.NewWorld()
 	statePath := strings.TrimSpace(v.statePath)
 	if ignoreSaved && statePath != "" {
 		_ = os.Remove(statePath)
 	}
 
-	loadedSave := restoreSavedWorld(ignoreSaved, statePath, world)
+	world, loadedSave := restoreSavedWorld(ignoreSaved, statePath, s.warn)
 
-	loadWorldSource(loadedSave, v, world)
+	loadWorldSource(loadedSave, v, world, s.warn)
 	if loadedSave == nil {
 		world.SetInvaders(true)             // new worlds get raids; a save keeps its own setting
 		world.SetStrongholds(v.strongholds) // new worlds get strongholds by default; a save keeps its own setting
@@ -153,13 +164,13 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	runner := lua.NewLocalRunner(world, roomName)
 	runner.SetEmbeddedScripts(embeddedScripts)
 	runner.SetTickTimingWindow(v.timingWindow)
-	useNPCScript(runner, engine.KeeperUserID, v.npcKeeper)
-	useNPCScript(runner, engine.InvaderUserID, v.npcInvader)
+	useNPCScript(runner, engine.KeeperUserID, v.npcKeeper, s.warn)
+	useNPCScript(runner, engine.InvaderUserID, v.npcInvader, s.warn)
 	_, migrated := v.source.(migratedDatabase)
 	attachExisting := migrated || loadedSave != nil
 	switch roster := v.bots.(type) {
 	case embeddedBots:
-		if attachSavedBots(runner, loadedSave) {
+		if attachSavedBots(runner, loadedSave, s.warn) {
 			break
 		}
 		primaryOwner := "LuaBot"
@@ -169,19 +180,19 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 				primaryOwner = ownerName
 			}
 			if err := runner.AttachEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-				log.Printf("failed to attach embedded starter bot for %q in %s: %v", primaryOwner, roomName, err)
+				s.warn("failed to attach embedded starter bot for %q in %s: %v", primaryOwner, roomName, err)
 			}
 		} else {
 			if err := runner.AddEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-				log.Printf("failed to spawn embedded starter bot: %v", err)
+				s.warn("failed to spawn embedded starter bot: %v", err)
 			}
 		}
 
 		// Optional competing Raider Lua bot in an adjacent connected room (default: "auto").
-		attachRival(roster.rival, world, roomName, primaryOwner, v.seed, runner)
+		attachRival(roster.rival, world, roomName, primaryOwner, v.seed, runner, s.warn)
 
 	case directoryBots:
-		attachDirectories(roster, runner, world, roomName, v.seed, attachExisting)
+		attachDirectories(roster, runner, world, roomName, v.seed, attachExisting, s.warn)
 	}
 
 	if loadedSave != nil {
@@ -201,40 +212,51 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 // embeddedScripts are the built-in script sets, by the name saves and the viewer use.
 var embeddedScripts = map[string]fs.FS{"starter": bots.StarterFS, "raider": bots.RaiderFS}
 
-func restoreSavedWorld(ignoreSaved bool, statePath string, world *engine.World) *lua.SaveFile {
-	var loadedSave *lua.SaveFile
-	if !ignoreSaved && statePath != "" {
-		sf, err := lua.LoadSaveFile(statePath)
-		if err == nil {
-			if err := world.ImportState(sf.World); err != nil {
-				log.Printf("failed to restore state from %q: %v", statePath, err)
-			} else {
-				loadedSave = sf
-				log.Printf("restored world state from %q (tick %d, rooms %d)", statePath, world.GameTime, len(world.Rooms))
-			}
-		} else if !errors.Is(err, os.ErrNotExist) {
-			log.Printf("failed to load state file %q: %v (starting fresh)", statePath, err)
-		}
+// restoreSavedWorld loads the save at statePath into a new world, unless
+// ignoreSaved. A save that exists but cannot be read or imported is renamed to
+// <statePath>.bad-<unix time> before the simulation starts fresh, so the first
+// autosave does not overwrite it.
+func restoreSavedWorld(ignoreSaved bool, statePath string, warn func(string, ...any)) (*engine.World, *lua.SaveFile) {
+	world := engine.NewWorld()
+	if ignoreSaved || statePath == "" {
+		return world, nil
 	}
-	return loadedSave
+	sf, err := lua.LoadSaveFile(statePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return world, nil
+	}
+	if err == nil {
+		if err = world.ImportState(sf.World); err == nil {
+			log.Printf("restored world state from %q (tick %d, rooms %d)", statePath, world.GameTime, len(world.Rooms))
+			return world, sf
+		}
+		world = engine.NewWorld() // the import may have stopped part way
+	}
+	bad := fmt.Sprintf("%s.bad-%d", statePath, time.Now().Unix())
+	if mvErr := os.Rename(statePath, bad); mvErr != nil {
+		warn("could not read save %q: %v; could not move it aside either (%v), so the next autosave will replace it", statePath, err, mvErr)
+	} else {
+		warn("could not read save %q: %v; moved it to %q and started a new world", statePath, err, bad)
+	}
+	return world, nil
 }
 
-func loadWorldSource(loadedSave *lua.SaveFile, v localLaunch, world *engine.World) {
+func loadWorldSource(loadedSave *lua.SaveFile, v localLaunch, world *engine.World, warn func(string, ...any)) {
 	if loadedSave == nil {
 		switch dbPath := v.source.(type) {
 		case migratedDatabase:
 			if err := world.ImportFullDBJSON(string(dbPath)); err != nil {
-				log.Printf("local db migrate %q failed: %v (falling back to generated room)", dbPath, err)
+				warn("local db migrate %q failed: %v (falling back to generated room)", dbPath, err)
 			}
 		case roomDatabase:
 			if err := world.LoadFromDBJSON(string(dbPath)); err != nil {
-				log.Printf("local db load %q failed: %v (falling back to generated room)", dbPath, err)
+				warn("local db load %q failed: %v (falling back to generated room)", dbPath, err)
 			}
 		}
 	}
 }
 
-func attachRival(rival string, world *engine.World, roomName, primaryOwner string, seed int64, runner *lua.LocalRunner) {
+func attachRival(rival string, world *engine.World, roomName, primaryOwner string, seed int64, runner *lua.LocalRunner, warn func(string, ...any)) {
 	if rivalSpec := strings.TrimSpace(rival); rivalSpec != "" {
 		rivalRoom := ""
 		if strings.EqualFold(rivalSpec, "auto") {
@@ -251,7 +273,7 @@ func attachRival(rival string, world *engine.World, roomName, primaryOwner strin
 				rivalOwner = "RaiderBot"
 			}
 			if err := runner.AttachEmbeddedBot(rivalOwner, rivalRoom, bots.RaiderFS, "raider"); err != nil {
-				log.Printf("failed to attach competing raider bot for %q in %s: %v", rivalOwner, rivalRoom, err)
+				warn("failed to attach competing raider bot for %q in %s: %v", rivalOwner, rivalRoom, err)
 			} else {
 				log.Printf("competing raider bot %q active in %s", rivalOwner, rivalRoom)
 			}
@@ -259,7 +281,7 @@ func attachRival(rival string, world *engine.World, roomName, primaryOwner strin
 	}
 }
 
-func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *engine.World, roomName string, seed int64, attachExisting bool) {
+func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *engine.World, roomName string, seed int64, attachExisting bool, warn func(string, ...any)) {
 	for raw := range strings.SplitSeq(string(roster), ",") {
 		entry := strings.TrimSpace(raw)
 		if entry == "" {
@@ -267,7 +289,7 @@ func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *eng
 		}
 		eqIdx := strings.IndexByte(entry, '=')
 		if eqIdx <= 0 || eqIdx == len(entry)-1 {
-			log.Printf("ignoring malformed -bot entry %q (expected Name=Dir@Room)", entry)
+			warn("ignoring malformed -bot entry %q (expected Name=Dir@Room)", entry)
 			continue
 		}
 		botName := strings.TrimSpace(entry[:eqIdx])
@@ -285,11 +307,11 @@ func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *eng
 		}
 		if attachExisting {
 			if err := runner.AttachDirBot(botName, botRoom, botDir); err != nil {
-				log.Printf("failed to attach bot %q (%s@%s): %v", botName, botDir, botRoom, err)
+				warn("failed to attach bot %q (%s@%s): %v", botName, botDir, botRoom, err)
 			}
 		} else {
 			if err := runner.AddDirBot(botName, botRoom, botDir); err != nil {
-				log.Printf("failed to add bot %q (%s@%s): %v", botName, botDir, botRoom, err)
+				warn("failed to add bot %q (%s@%s): %v", botName, botDir, botRoom, err)
 			}
 		}
 	}
@@ -297,7 +319,7 @@ func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *eng
 
 // useNPCScript drives user's creeps with the Lua script src names, if any; the engine's own AI
 // stays when the script cannot load.
-func useNPCScript(runner *lua.LocalRunner, user, src string) {
+func useNPCScript(runner *lua.LocalRunner, user, src string, warn func(string, ...any)) {
 	if src == "" {
 		return
 	}
@@ -306,19 +328,19 @@ func useNPCScript(runner *lua.LocalRunner, user, src string) {
 		err = runner.SetNPCScript(user, src, fsys)
 	}
 	if err != nil {
-		log.Printf("npc script %q: %v; using the built-in AI", src, err)
+		warn("npc script %q: %v; using the built-in AI", src, err)
 	}
 }
 
 // attachSavedBots runs the bots a save lists, as placed, replaced and removed in the viewer, and
 // reports whether it listed any.
-func attachSavedBots(runner *lua.LocalRunner, save *lua.SaveFile) bool {
+func attachSavedBots(runner *lua.LocalRunner, save *lua.SaveFile, warn func(string, ...any)) bool {
 	if save == nil || len(save.Bots) == 0 {
 		return false
 	}
 	for _, b := range save.Bots {
 		if err := runner.AttachBot(b.Name, lua.BotScript{Dir: b.Dir, Embedded: b.Embedded}); err != nil {
-			log.Printf("failed to restore bot %q: %v", b.Name, err)
+			warn("failed to restore bot %q: %v", b.Name, err)
 		}
 	}
 	return true

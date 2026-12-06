@@ -664,7 +664,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	structsTbl := rt.NewTable()
 	sitesTbl := rt.NewTable()
 
-	world.RLock()
+	vm.rlockWorld()
 	gameTime := world.GameTime
 	vm.expireRoutes(gameTime)
 	var visibleRooms []string
@@ -672,7 +672,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 
 	ownedEntities := vm.ownedEntitiesLocked(world, visibleRooms)
 
-	world.RUnlock()
+	vm.runlockWorld()
 
 	tblSet(game, "time", rt.IntValue(gameTime))
 
@@ -715,9 +715,9 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	}, 0, false)))
 	tblSet(game, "cpu", rt.TableValue(cpuTbl))
 
-	world.RLock()
+	vm.rlockWorld()
 	gclLevel, gclProgress, gclTotal := world.UserGCLInfoLocked(vm.UserID)
-	world.RUnlock()
+	vm.runlockWorld()
 	gclTbl := rt.NewTable()
 	tblSet(gclTbl, "level", rt.IntValue(int64(gclLevel)))
 	tblSet(gclTbl, "progress", rt.IntValue(int64(gclProgress)))
@@ -730,8 +730,8 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 		if rName == "" || vm.world == nil {
 			return c.PushingNext1(t.Runtime, rt.NilValue), nil
 		}
-		vm.world.RLock()
-		defer vm.world.RUnlock()
+		vm.rlockWorld()
+		defer vm.runlockWorld()
 		if vm.world.Rooms[rName] == nil {
 			return c.PushingNext1(t.Runtime, rt.NilValue), nil
 		}
@@ -840,12 +840,12 @@ func (vm *BotVM) addVisualIfAllowed(roomName string, op screeps.VisualOp) {
 func (vm *BotVM) newRoomTerrain(roomName string) rt.Value {
 	var grid *[engine.RoomSize * engine.RoomSize]uint8
 	if vm.world != nil {
-		vm.world.RLock()
+		vm.rlockWorld()
 		if room := vm.world.Rooms[roomName]; room != nil {
 			cp := room.Terrain
 			grid = &cp
 		}
-		vm.world.RUnlock()
+		vm.runlockWorld()
 	}
 	return rt.UserDataValue(rt.NewUserData(grid, vm.terrainMT))
 }
@@ -1099,12 +1099,12 @@ func (vm *BotVM) storeGetUsedCapacity(t *rt.Thread, c *rt.GoCont) (rt.Cont, erro
 	if ref.id == "" || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(0)), nil
 	}
-	vm.world.RLock()
+	vm.rlockWorld()
 	var val int
 	if e := vm.findStoreEntityLocked(ref); e != nil {
 		val = e.UsedCapacity(res)
 	}
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(val))), nil
 }
 
@@ -1117,12 +1117,12 @@ func (vm *BotVM) storeGetFreeCapacity(t *rt.Thread, c *rt.GoCont) (rt.Cont, erro
 	if ref.id == "" || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(0)), nil
 	}
-	vm.world.RLock()
+	vm.rlockWorld()
 	var val int
 	if e := vm.findStoreEntityLocked(ref); e != nil {
 		val = e.FreeCapacity(res)
 	}
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(val))), nil
 }
 
@@ -1135,12 +1135,12 @@ func (vm *BotVM) storeGetCapacity(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if ref.id == "" || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(0)), nil
 	}
-	vm.world.RLock()
+	vm.rlockWorld()
 	var val int
 	if e := vm.findStoreEntityLocked(ref); e != nil {
 		val = e.Capacity(res)
 	}
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(val))), nil
 }
 
@@ -1555,9 +1555,9 @@ func (vm *BotVM) roomFindExitTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	// As in Screeps, the target need not be adjacent: route through rooms
 	// and return the exit toward the first one.
-	vm.world.RLock()
+	vm.rlockWorld()
 	exitConst, expanded := firstExitToward(vm.world, fx, fy, tx, ty)
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	t.RequireCPU(uint64(expanded) * chargeRouteRoom)
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(exitConst))), nil
 }
@@ -1726,10 +1726,10 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	hasRange, customRange, reuse := parseMoveOptions(optsVal, &pathOpts)
 
 	t.RequireCPU(chargeMoveCall)
-	vm.world.RLock()
+	vm.rlockWorld()
 	actor, room := vm.lookupActor(id)
 	if code := checkMoveActor(actor, room, vm.UserID); code != engine.OK {
-		vm.world.RUnlock()
+		vm.runlockWorld()
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 	}
 	pathOpts.GameTime = vm.world.GameTime
@@ -1738,7 +1738,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		dest.room = strings.ToUpper(strings.TrimSpace(tr))
 	}
 	if dest.room == room.Name && (actor.X == tx && actor.Y == ty || vm.moveInRange(hasRange, customRange, room, actor, tx, ty)) {
-		vm.world.RUnlock()
+		vm.runlockWorld()
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
 	}
 	dir, code, err := vm.moveToDirection(t, actor, room, dest, optsVal, pathOpts, hasRange, customRange, reuse)
@@ -1758,7 +1758,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) moveToDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, pathOpts engine.PathOpts, hasRange bool, customRange, reuse int) (dir, code int, err error) {
 	if reuse > 0 {
 		if dir, code, _, ok := vm.routeStep(actor, room, dest, reuse); ok {
-			vm.world.RUnlock()
+			vm.runlockWorld()
 			return dir, code, nil
 		}
 	}
@@ -1770,7 +1770,7 @@ func (vm *BotVM) moveToDirection(t *rt.Thread, actor *engine.Entity, room *engin
 	default:
 		var ops int
 		dir, ops = vm.chooseMoveDirection(hasRange, customRange, room, dest, actor, pathOpts, reuse)
-		vm.world.RUnlock()
+		vm.runlockWorld()
 		t.RequireCPU(uint64(ops) * chargePathOp)
 	}
 	if err != nil || dir == 0 {
@@ -1802,7 +1802,7 @@ func moveRange(hasRange bool, customRange int, room *engine.Room, tx, ty int, us
 // the world read lock held; it releases it, since the callback runs bot code.
 func (vm *BotVM) callbackMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, reuse int) (int, error) {
 	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	steps, err := vm.findPathSteps(t, from, ax, ay, dest.room, dest.x, dest.y, vm.parseFindPathOpts(optsVal))
 	if err != nil {
 		return 0, err
@@ -1819,9 +1819,9 @@ func (vm *BotVM) storeRoute(actorID, room string, dest routeDest, reuse int, ste
 	if reuse <= 0 {
 		return
 	}
-	vm.world.RLock()
+	vm.rlockWorld()
 	vm.rememberRoute(actorID, room, dest, steps)
-	vm.world.RUnlock()
+	vm.runlockWorld()
 }
 
 // parseMoveToTarget reads moveTo's target, given as (x, y[, opts]) or (target[, opts]), from
@@ -1861,7 +1861,7 @@ func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room
 		rng = max(1, customRange)
 	}
 	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
-	vm.world.RUnlock()
+	vm.runlockWorld()
 
 	var ops int
 	search := func(opts engine.PathOpts) ([]engine.PathStep, error) {
@@ -1895,8 +1895,8 @@ func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room
 // rooms the bot can see, terrain only in the rest. Rooms outside the world are blocked.
 func (vm *BotVM) moveRoomCosts(opts engine.PathOpts) engine.RoomCostsFunc {
 	return func(name string) (*[engine.RoomSize * engine.RoomSize]uint8, error) {
-		vm.world.RLock()
-		defer vm.world.RUnlock()
+		vm.rlockWorld()
+		defer vm.runlockWorld()
 		room := vm.world.Rooms[name]
 		if room == nil {
 			return nil, nil
@@ -2526,8 +2526,8 @@ func (vm *BotVM) searchRoomCosts(t *rt.Thread, opts engine.PathOpts, roomCallbac
 				}
 			}
 		}
-		vm.world.RLock()
-		defer vm.world.RUnlock()
+		vm.rlockWorld()
+		defer vm.runlockWorld()
 		room := vm.world.Rooms[name]
 		if room == nil {
 			return nil, nil
@@ -2555,14 +2555,14 @@ func (vm *BotVM) pathFinderSearchRoom(t *rt.Thread, c *rt.GoCont, normRoom, room
 	}
 
 	t.RequireCPU(chargeMoveCall)
-	vm.world.RLock()
+	vm.rlockWorld()
 	var pathRes engine.PathResult
 	if room := vm.world.Rooms[normRoom]; room != nil {
 		pathRes = engine.SearchPath(&engine.Room{Name: room.Name, Terrain: room.Terrain}, ox, oy, goals, opts)
 	} else {
 		pathRes = engine.SearchPath(nil, ox, oy, goals, opts)
 	}
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	t.RequireCPU(uint64(pathRes.Ops) * chargePathOp)
 
 	pathTbl := rt.NewTable()
@@ -2743,7 +2743,7 @@ func (vm *BotVM) bindOwnedEntities(ownedEntities []entitySnap, creepsTbl, spawns
 }
 
 func (vm *BotVM) findRoomExits(roomName string, findConst int, resTbl *rt.Table) *rt.Table {
-	vm.world.RLock()
+	vm.rlockWorld()
 	room := vm.world.Rooms[roomName]
 	var coords [][2]int
 	if room != nil {
@@ -2758,7 +2758,7 @@ func (vm *BotVM) findRoomExits(roomName string, findConst int, resTbl *rt.Table)
 			addEdge(findConst)
 		}
 	}
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	for i, coord := range coords {
 		tblSetInt(resTbl, i+1, rt.TableValue(vm.newRoomPosition(coord[0], coord[1], roomName)))
 	}
@@ -2779,7 +2779,7 @@ func (vm *BotVM) matchingRoomIDs(roomName string, findConst int) []string {
 	if ids, ok := vm.findIDs[key]; ok {
 		return ids
 	}
-	vm.world.RLock()
+	vm.rlockWorld()
 	room := vm.world.Rooms[roomName]
 	var ids []string
 	if room != nil {
@@ -2789,7 +2789,7 @@ func (vm *BotVM) matchingRoomIDs(roomName string, findConst int) []string {
 			}
 		}
 	}
-	vm.world.RUnlock()
+	vm.runlockWorld()
 	sort.Strings(ids)
 	if vm.findIDs == nil {
 		vm.findIDs = make(map[roomQuery][]string)

@@ -28,6 +28,9 @@ const bannerTraceFrames = 4
 type failureBanners struct {
 	core.StatefulBase
 	failures []lua.TurnFailure // one per bot, as BotSummaries lists them
+	// warnings are the latest launch's problems (viewerSession.warnings),
+	// each shown until dismissed.
+	warnings []string
 	openLogs func(bot string)
 }
 
@@ -36,6 +39,8 @@ func (failureBanners) CreateState() core.State { return &failureBannersState{} }
 type failureBannersState struct {
 	core.StateOf[failureBanners]
 	dismissed map[string]uint64 // bot → the ID of the run its banner was closed on
+	// dismissedWarnings are the launch warnings that were closed.
+	dismissedWarnings map[string]bool
 }
 
 // botFailures lists the runs of failed turns in the summaries.
@@ -51,6 +56,11 @@ func botFailures(sums []lua.BotSummary) []lua.TurnFailure {
 
 func (s *failureBannersState) Build(ctx core.BuildContext) core.Widget {
 	var rows []core.Widget
+	for _, w := range s.Widget().warnings {
+		if !s.dismissedWarnings[w] {
+			rows = append(rows, s.warningBanner(ctx, w))
+		}
+	}
 	for _, f := range s.Widget().failures {
 		if s.dismissed[f.Entry.Bot] != f.ID {
 			rows = append(rows, s.banner(ctx, f))
@@ -109,6 +119,36 @@ func (s *failureBannersState) banner(ctx core.BuildContext, f lua.TurnFailure) c
 			basic.Padding{Insets: geom.Insets{Top: 2}, Child: basic.Icon{Path: icons.Glyph("pulse"), Size: 16, Color: sty.Status.Danger}},
 			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: lines}},
 			basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: actions},
+		}},
+	}
+}
+
+// warningBanner shows one launch problem, such as a save that could not be
+// read, until it is dismissed.
+func (s *failureBannersState) warningBanner(ctx core.BuildContext, msg string) core.Widget {
+	th := basic.ThemeOf(ctx)
+	sty := styleOf(th)
+	return basic.Container{
+		Color: sty.Danger.Surface, Border: paint.Stroke{Width: 1, Color: sty.Danger.Border}, Padding: geom.Symmetric(12, 6),
+		Child: basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{
+			basic.Padding{Insets: geom.Insets{Top: 2}, Child: basic.Icon{Path: icons.Glyph("pulse"), Size: 16, Color: sty.Status.Warning}},
+			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: []core.Widget{
+				basic.Text{Content: "Launch problem", Style: th.Text.Control.WithColor(sty.Status.Warning)},
+				basic.Text{Content: msg, Style: th.Text.Code.WithColor(sty.Danger.Text).WithMaxLines(3)},
+			}}},
+			basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
+				control.Button{Label: "Copy", Style: control.ButtonQuiet, Size: control.ButtonSmall, OnPress: func() {
+					ctx.Host().SetClipboardText(msg)
+				}},
+				widgets.IconButton("Dismiss", "Dismiss this warning", icons.Glyph("close"), false, func() {
+					s.SetState(func() {
+						if s.dismissedWarnings == nil {
+							s.dismissedWarnings = map[string]bool{}
+						}
+						s.dismissedWarnings[msg] = true
+					})
+				}),
+			}},
 		}},
 	}
 }

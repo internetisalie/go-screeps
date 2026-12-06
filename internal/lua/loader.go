@@ -134,7 +134,8 @@ func (vm *BotVM) loadMain() error {
 	}
 
 	var retVal rt.Value
-	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() error {
+	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() (perr error) {
+		defer recoverGoPanic(vm.Username, &perr, vm.releaseWorld)
 		var callErr error
 		retVal, callErr = callRoot(vm.R.MainThread(), rt.FunctionValue(clos))
 		return callErr

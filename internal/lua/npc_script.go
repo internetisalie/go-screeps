@@ -92,7 +92,8 @@ func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
 	}
 	ms := uint64(loadTimeLimit / time.Millisecond)
 	var res rt.Value
-	_, err = r.MainThread().CallContext(s.contextDef(ms*cpuUnitsPerMs, ms), func() error {
+	_, err = r.MainThread().CallContext(s.contextDef(ms*cpuUnitsPerMs, ms), func() (perr error) {
+		defer recoverGoPanic("npc", &perr, nil)
 		var callErr error
 		res, callErr = callRoot(r.MainThread(), rt.FunctionValue(clos))
 		return callErr
@@ -157,7 +158,8 @@ func (s *NPCScript) Tick(v *engine.NPCView) {
 	th := s.r.MainThread()
 	s.trace = nil
 	start := time.Now()
-	ctx, err := th.CallContext(s.contextDef(cpuUnits(s.CPU), wallMs), func() error {
+	ctx, err := th.CallContext(s.contextDef(cpuUnits(s.CPU), wallMs), func() (perr error) {
+		defer recoverGoPanic(s.Name(), &perr, nil)
 		_, callErr := callRoot(th, s.tickFn, rt.TableValue(s.api))
 		return callErr
 	})
