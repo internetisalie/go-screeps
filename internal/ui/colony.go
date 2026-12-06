@@ -116,16 +116,10 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 
 	targetRoom := bs.HomeRoom
 	card := widgets.Card(th, c.active, geom.Symmetric(9, 7), basic.Column{
-		Size:    layout.MainMin,
-		Cross:   layout.CrossStretch,
-		Spacing: 4,
-		Children: []core.Widget{
-			c.header(),
-			basic.Text{
-				Content: "● " + statusLine,
-				Style:   th.Text.Caption.WithColor(statusCol).WithMaxLines(1),
-			},
-		},
+		Size:     layout.MainMin,
+		Cross:    layout.CrossStretch,
+		Spacing:  5,
+		Children: []core.Widget{c.title(), c.stats(statusLine, statusCol)},
 	})
 	if targetRoom == "" || c.onRoom == nil {
 		return card
@@ -140,14 +134,20 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 // colony is, with the figures in its tooltip.
 const cardEnergyBarWidth = 36
 
-// header is the emblem beside two lines: the name with the home room and RCL,
-// then the creep count and the energy bar.
-func (c colonyCard) header() core.Widget {
+// title is the card's first line: emblem, name, home room and RCL.
+func (c colonyCard) title() core.Widget {
 	bs, sty, th := c.summary, styleOf(c.th), c.th
-	emblem := basic.SizedBox{Width: 26, Height: 26, Child: control.CustomPaint{Painter: botIconPainter{style: sty, primary: c.primary}}}
+	emblem := basic.SizedBox{Width: 22, Height: 22, Child: control.CustomPaint{Painter: botIconPainter{style: sty, primary: c.primary}}}
 	name := basic.Text{Content: bs.Username, Style: th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary).WithMaxLines(1)}
-	title := basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{basic.Expanded{Child: name}, widgets.RoomTag(th, bs.HomeRoom), rclBadge(bs.RCL, th)}}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+		emblem, basic.Expanded{Child: name}, widgets.RoomTag(th, bs.HomeRoom), rclBadge(bs.RCL, th),
+	}}
+}
 
+// stats is the second line: the creep count, the energy bar, and what the bot
+// is doing in the room left, cut short with the whole of it in a tooltip.
+func (c colonyCard) stats(status string, statusCol geom.Color) core.Widget {
+	bs, sty, th := c.summary, styleOf(c.th), c.th
 	total := 0
 	for _, count := range bs.RoleCounts {
 		total += count
@@ -164,16 +164,17 @@ func (c colonyCard) header() core.Widget {
 		ratio = geom.Clamp32(float32(bs.EnergyAvail)/float32(bs.EnergyCap), 0, 1)
 	}
 	bar := basic.SizedBox{Width: cardEnergyBarWidth, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Gauge.Energy, sty.Gauge.Track}}}
-	stats := basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
+	goal := overlay.Tooltip{Message: status, Child: basic.Text{Content: "● " + status, Style: th.Text.Caption.WithColor(statusCol).WithMaxLines(1)}}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
 		stat(creepIcon, "creeps"),
 		basic.Text{Content: fmt.Sprint(total), Style: caption},
-		basic.SizedBox{Width: 8},
+		basic.SizedBox{Width: 6},
 		overlay.Tooltip{Message: energy, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
 			stat(energyIcon, energy), bar,
 		}}},
+		basic.SizedBox{Width: 6},
+		basic.Expanded{Child: goal},
 	}}
-	identity := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 3, Children: []core.Widget{title, stats}}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: []core.Widget{emblem, basic.Expanded{Child: identity}}}
 }
 
 func rclBadge(level int, th *theme.Theme) core.Widget {
