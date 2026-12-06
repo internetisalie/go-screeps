@@ -510,7 +510,8 @@ func (s *worldPaneState) roomJump() core.Widget {
 		caret := widgets.IconButton("Bookmarks", "", gicons.ChevronDown(), false, showAll)
 		return basic.SizedBox{Width: roomFieldWidth, Child: basic.Stack{Children: []core.Widget{
 			input,
-			basic.Positioned{AnchorRight: true, Right: 1, Top: 1, Child: caret},
+			// Centred in the 30 px field: the small button is 24 px.
+			basic.Positioned{AnchorRight: true, Right: 3, Top: 3, Child: caret},
 		}}}
 	}}
 	children := []core.Widget{roomField, widgets.IconButton("Jump to room", "Jump to room (Enter)", icons.Glyph("jump"), false, func() { jump(s.roomText) })}
