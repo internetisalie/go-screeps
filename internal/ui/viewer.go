@@ -50,6 +50,7 @@ type viewerState struct {
 	workbench  workbenchModel // the Profiler, Logs and Console pages, kept while another page shows
 	colonies   coloniesModel  // the Colonies page, kept while another page shows
 	world      worldModel     // the World page, kept while another page shows
+	frames     *frameClock    // animation frames, run only while something moves
 	initRoom   string
 	launchRoom string
 	// remoteConfig is the server the Remote Server dialog offers, last connected to or from the flags.
@@ -108,28 +109,19 @@ func (v viewerApp) CreateState() core.State {
 
 	v.launch.start(s, v.room)
 
-	// 60 FPS ease ticker when creeps are mid-step
-	go func() {
-		ticker := time.NewTicker(16 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				gowaku.Post(func() {
-					if ctx.Err() != nil {
-						return
-					}
-					moving := s.motion.advance(time.Now())
-					loading := s.modelsLoading()
-					if s.centerOnFollowedUnit() || moving || loading {
-						s.signal.Notify()
-					}
-				})
-			}
+	// 60 FPS frames while creeps ease between tiles, the camera follows one, or
+	// the models load; none while the view is still (see frameClock).
+	s.frames = newFrameClock()
+	s.frames.Wake()
+	go s.frames.run(ctx, 16*time.Millisecond, gowaku.Post, func() bool {
+		moving := s.motion.advance(time.Now())
+		loading := s.modelsLoading()
+		active := s.centerOnFollowedUnit() || moving || loading
+		if active {
+			s.signal.Notify()
 		}
-	}()
+		return active
+	})
 
 	return s
 }
@@ -252,6 +244,11 @@ func (s *viewerState) Dispose() {
 }
 
 func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
+	// Any change of state (a new snapshot, following a creep, a page switch)
+	// may start an animation.
+	if s.frames != nil {
+		s.frames.Wake()
+	}
 	if w := windowOf(ctx); w != nil {
 		setMainWindow(w)
 	}

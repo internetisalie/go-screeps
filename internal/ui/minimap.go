@@ -187,21 +187,23 @@ func drawStructureBlips(rm *engine.Room, ox float32, cellW float32, oy float32, 
 			bsz = 2.0
 		case engine.StructureSpawn, engine.StructureController:
 			bsz = 3.2
-			if e.User == "" {
+			switch {
+			case e.User == "":
 				blipCol = sty.Map.NeutralBuilding
-			} else if w.Users[e.User] == primaryOwner {
+			case w.Users[e.User] == primaryOwner:
 				blipCol = sty.Map.HomeBuilding // medium-bright blue
-			} else {
+			default:
 				blipCol = sty.Map.RivalBuilding // medium-bright purple
 			}
 		case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
 			engine.StructureContainer, engine.StructureLink, engine.StructureExtractor, engine.StructureKeeperLair:
 			bsz = 2.2
-			if w.Users[e.User] == primaryOwner {
+			switch {
+			case w.Users[e.User] == primaryOwner:
 				blipCol = sty.Map.HomeStructure
-			} else if e.User != "" {
+			case e.User != "":
 				blipCol = sty.Map.RivalStructure
-			} else {
+			default:
 				blipCol = sty.Map.NeutralStructure
 			}
 		default:

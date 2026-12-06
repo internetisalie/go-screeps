@@ -303,10 +303,12 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 		Color:   sty.Surface.Background,
 		Padding: geom.Symmetric(10, 5),
 		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child: basic.Row{
-			Cross:    layout.CrossCenter,
-			Spacing:  6,
-			Children: children,
+		// Wraps to a second line in a narrow window rather than cutting pills off.
+		Child: basic.Wrap{
+			Cross:      layout.CrossCenter,
+			Spacing:    6,
+			RunSpacing: 4,
+			Children:   children,
 		},
 	}
 }
@@ -360,7 +362,9 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		}
 		feed = eventFeed{events: events, th: th, onSelect: s.openEvent}
 	}
-	sections = append(sections, basic.Expanded{Child: feed})
+	// Clipped: in a short window the feed may get no height at all, and must
+	// not draw over the minimap.
+	sections = append(sections, basic.Expanded{Child: basic.ClipRect{Child: feed}})
 
 	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
 

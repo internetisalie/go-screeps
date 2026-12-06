@@ -63,17 +63,18 @@ func main() {
 	world.SetStrongholds(*strongholds)
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
-	if *autosave > 0 {
-		defer configureAutosave(runner, *autosave)()
-	}
-	defer runner.Close()
 	runner.SetTickTimingWindow(*timings)
 	useNPCScript(runner, engine.KeeperUserID, *npcKeeper)
 	useNPCScript(runner, engine.InvaderUserID, *npcInvader)
 
 	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom, saved != nil)
 	if err != nil {
+		runner.Close()
 		log.Fatal(err)
+	}
+	defer runner.Close()
+	if *autosave > 0 {
+		defer configureAutosave(runner, *autosave)()
 	}
 
 	startTick := world.GameTime

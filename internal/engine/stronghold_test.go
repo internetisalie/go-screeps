@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -113,7 +114,7 @@ func TestSpawnStronghold(t *testing.T) {
 	if core.StrongholdID != "W4N4_1" {
 		t.Errorf("strongholdId %q", core.StrongholdID)
 	}
-	if !strings.Contains("silicon metal biomass mist", c.DepositType) || c.DepositType == "" {
+	if !slices.Contains(strongholdDepositTypes, c.DepositType) {
 		t.Errorf("deposit %q", c.DepositType)
 	}
 	if core.EffectEnd(EffectInvulnerability) != deploy {

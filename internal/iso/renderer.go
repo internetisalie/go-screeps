@@ -1142,13 +1142,14 @@ func (f *renderFrame) drawBatchedWalls(dst *paint.Canvas) {
 				}
 
 				var tp *paint.Path
-				if d >= 3 {
+				switch {
+				case d >= 3:
 					tp = &faces[4]
 					visible[4] = true
-				} else if d == 2 {
+				case d == 2:
 					tp = &faces[3]
 					visible[3] = true
-				} else {
+				default:
 					tp = &faces[2]
 					visible[2] = true
 				}
@@ -2760,13 +2761,14 @@ func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, a
 			return true // the loading notice covers the world until the models are compiled
 		}
 		var flags float32
-		if obj.Type == "spawn" && len(obj.Spawning) > 0 {
+		switch {
+		case obj.Type == "spawn" && len(obj.Spawning) > 0:
 			flags = 4
-		} else if obj.Type == "invaderCore" && obj.Raw != nil {
+		case obj.Type == "invaderCore" && obj.Raw != nil:
 			if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
 				flags = 1
 			}
-		} else if obj.Type == "creep" || obj.Type == "powerCreep" {
+		case obj.Type == "creep" || obj.Type == "powerCreep":
 			flags = creepRoleFlag(obj)
 		}
 		if shader := shaders.Objects(kind, flags); shader != nil {

@@ -86,11 +86,12 @@ func (g *roomGenerator) seedTerrain(seed int64, noiseSeed uint64) {
 	smoothGrid(&swampGrid, 2, 5, 4, false)
 
 	for i := range RoomSize * RoomSize {
-		if wallGrid[i] {
+		switch {
+		case wallGrid[i]:
 			g.Terrain[i] = TerrainMaskWall
-		} else if swampGrid[i] {
+		case swampGrid[i]:
 			g.Terrain[i] = TerrainMaskSwamp
-		} else {
+		default:
 			g.Terrain[i] = TerrainMaskPlain
 		}
 	}

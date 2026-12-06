@@ -13,7 +13,6 @@ import (
 
 	"go-screeps/internal/engine"
 
-	"github.com/arnodel/golua/lib"
 	"github.com/arnodel/golua/lib/base"
 	"github.com/arnodel/golua/lib/mathlib"
 	"github.com/arnodel/golua/lib/packagelib"
@@ -139,6 +138,23 @@ type BotVM struct {
 	ordered *orderedIter
 }
 
+// loadLibs runs loaders and returns their cleanups, last first. It is golua's
+// lib.LoadLibs without that package, which would link golib's Go interop,
+// iolib, oslib and debuglib into the binary.
+func loadLibs(r *rt.Runtime, loaders ...packagelib.Loader) func() {
+	var cleanups []func()
+	for _, loader := range loaders {
+		if cleanup := loader.Run(r); cleanup != nil {
+			cleanups = append(cleanups, cleanup)
+		}
+	}
+	return func() {
+		for i := len(cleanups) - 1; i >= 0; i-- {
+			cleanups[i]()
+		}
+	}
+}
+
 // newSandboxRuntime is a Lua 5.4 runtime with only the safe standard libraries: no io, os,
 // debug, file loading or package searchers, leaving package.loaded.
 func newSandboxRuntime() (*rt.Runtime, func()) {
@@ -147,7 +163,7 @@ func newSandboxRuntime() (*rt.Runtime, func()) {
 	// Open only safe standard libraries (no io, os, debug, golib, runtimelib).
 	// packagelib.LibLoader is required by tablelib/stringlib/mathlib/utf8lib registration;
 	// all filesystem/loader fields on package are stripped immediately below.
-	cleanup := lib.LoadLibs(
+	cleanup := loadLibs(
 		r,
 		base.LibLoader,
 		packagelib.LibLoader,

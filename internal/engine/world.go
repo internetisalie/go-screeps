@@ -382,7 +382,7 @@ func smoothNoise2D(x, y float64, seed uint64) float64 {
 	hash := func(ix, iy int) float64 {
 		h := uint64(ix)*374761393 + uint64(iy)*668265263 + seed*1442695040888963407
 		h = (h ^ (h >> 13)) * 1274126177
-		h = h ^ (h >> 16)
+		h ^= (h >> 16)
 		return float64(h&0xFFFFFF) / float64(0x1000000)
 	}
 	x0 := int(math.Floor(x))

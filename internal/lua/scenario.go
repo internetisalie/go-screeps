@@ -12,7 +12,6 @@ import (
 
 	rt "github.com/arnodel/golua/runtime"
 
-	"github.com/arnodel/golua/lib"
 	"github.com/arnodel/golua/lib/base"
 	"github.com/arnodel/golua/lib/mathlib"
 	"github.com/arnodel/golua/lib/packagelib"
@@ -120,7 +119,7 @@ func RunScenarioTest(path string, src []byte, test string, bots map[string]Scena
 	h := &scenarioHost{runner: runner, world: runner.World(), bots: bots}
 
 	r := rt.New(log)
-	defer lib.LoadLibs(r, base.LibLoader, packagelib.LibLoader, tablelib.LibLoader,
+	defer loadLibs(r, base.LibLoader, packagelib.LibLoader, tablelib.LibLoader,
 		stringlib.LibLoader, mathlib.LibLoader, utf8lib.LibLoader)()
 	installOrderedNext(r, 0)
 	simMod := h.module()

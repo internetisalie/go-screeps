@@ -261,7 +261,10 @@ func (c *Client) runSession(ctx context.Context) error {
 	}
 	u.Path = "/socket/websocket"
 
-	conn, _, err := websocket.DefaultDialer.DialContext(ctx, u.String(), nil)
+	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, u.String(), nil)
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close() // the handshake response; a failed one carries the server's reason
+	}
 	if err != nil {
 		return err
 	}

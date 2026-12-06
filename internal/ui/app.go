@@ -15,6 +15,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/core"
+	"github.com/bankai-tensei/gowaku/geom"
 )
 
 var (
@@ -121,6 +122,10 @@ func acquireSingleInstance() (net.Listener, bool) {
 	return nil, true
 }
 
+// viewerMinSize is the smallest the window goes; every page is tested to fit
+// it (TestViewerPagesFitEverySize).
+var viewerMinSize = geom.Size{W: 1024, H: 700}
+
 // Run parses the viewer flags and opens the desktop application.
 func Run() error {
 	server := flag.String("server", "http://localhost:21025", "Screeps server base URL")
@@ -189,6 +194,7 @@ func Run() error {
 		Title:     "Go-Screeps",
 		Width:     1280,
 		Height:    800,
+		MinSize:   viewerMinSize,
 		ThemeMode: gowaku.ThemeDark,
 		Theme:     viewerTheme(),
 		Home:      viewerApp{room: *room, launch: launch, remote: remote, local: localSim},

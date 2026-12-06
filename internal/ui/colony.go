@@ -101,13 +101,14 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	bs, th := c.summary, c.th
 	statusCol := sty.Status.Success
 	statusLine := "Economy stable"
-	if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
+	switch {
+	case bs.ThreatLevel > 0 || bs.Hostiles > 0:
 		statusCol = sty.Status.Danger
 		statusLine = fmt.Sprintf("Threat L%d (%d hostiles)", bs.ThreatLevel, bs.Hostiles)
-	} else if bs.RaidTarget != "" {
+	case bs.RaidTarget != "":
 		statusCol = sty.Status.Warning
 		statusLine = fmt.Sprintf("Raid → %s", bs.RaidTarget)
-	} else if bs.NextSpawn != "" {
+	case bs.NextSpawn != "":
 		statusLine = bs.NextSpawn
 	}
 

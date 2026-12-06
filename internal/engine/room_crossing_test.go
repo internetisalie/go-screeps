@@ -86,14 +86,15 @@ func northwardCrossings(t *testing.T, prev RoomPathStep, path []RoomPathStep) in
 	t.Helper()
 	crossings := 0
 	for _, p := range path {
-		if p.Room != prev.Room {
+		switch {
+		case p.Room != prev.Room:
 			crossings++
 			if prev.Y != 0 || p.Y != RoomSize-1 || p.X != prev.X {
 				t.Fatalf("crossing %+v -> %+v is not straight across the border", prev, p)
 			}
-		} else if ChebyshevDist(p.X, p.Y, prev.X, prev.Y) != 1 {
+		case ChebyshevDist(p.X, p.Y, prev.X, prev.Y) != 1:
 			t.Fatalf("step %+v -> %+v is not adjacent", prev, p)
-		} else if (prev.Y == 0 || prev.Y == RoomSize-1) && p.Y == prev.Y {
+		case (prev.Y == 0 || prev.Y == RoomSize-1) && p.Y == prev.Y:
 			t.Fatalf("step %+v -> %+v runs along an exit", prev, p)
 		}
 		prev = p

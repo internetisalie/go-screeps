@@ -10,7 +10,7 @@ formatters:
 
 linters:
   default: standard
-  enable: [depguard, durationcheck, errorlint, gocyclo, makezero, misspell, noctx, revive, unconvert, unparam, whitespace]
+  enable: [bodyclose, depguard, durationcheck, errorlint, gocritic, gocyclo, makezero, misspell, noctx, nolintlint, revive, unconvert, unparam, whitespace]
   exclusions:
     rules:
       # The detailed inspector is retained for the dashboard storyboard; the
@@ -21,8 +21,16 @@ linters:
         text: '(buildInspector|selectAndCenter) is unused'
         linters: [unused]
   settings:
+    gocritic:
+      disabled-checks:
+        # The pathfinder names world coordinates X, Y and room coordinates x, y,
+        # as the reference's pathfinder does.
+        - captLocal
     gocyclo:
       min-complexity: 15
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     revive:
       enable-default-rules: false
       rules:
@@ -36,3 +44,8 @@ linters:
           deny:
             - pkg: github.com/bankai-tensei/gowaku
               desc: keep the simulation and planner independent of the desktop UI
+        golua-libs:
+          files: ["$all", "!$test"]
+          deny:
+            - pkg: github.com/arnodel/golua/lib$
+              desc: it links golib (Go interop), iolib, oslib and debuglib into the binary; load the safe libraries with loadLibs (internal/lua/sandbox.go)
