@@ -138,6 +138,10 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 // glance at how full the colony is, with the figures in its tooltip.
 const cardEnergyBarWidth = 48
 
+// cardCreepCountWidth fits a three-digit creep count, so the pills after it
+// line up from card to card whatever the count.
+const cardCreepCountWidth = 22
+
 // title is the card's first line: emblem, name, home room and RCL.
 func (c colonyCard) title() core.Widget {
 	bs, sty, th := c.summary, styleOf(c.th), c.th
@@ -176,7 +180,7 @@ func (c colonyCard) stats(status string, statusCol geom.Color, progress float32)
 	goal = overlay.Tooltip{Message: status, Child: goal}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
 		stat(creepIcon, "creeps"),
-		basic.Text{Content: fmt.Sprint(total), Style: caption},
+		basic.SizedBox{Width: cardCreepCountWidth, Child: basic.Text{Content: fmt.Sprint(total), Style: caption}},
 		basic.SizedBox{Width: 6},
 		overlay.Tooltip{Message: energy, Child: bar},
 		basic.SizedBox{Width: 6},
