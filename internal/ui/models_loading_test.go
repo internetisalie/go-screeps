@@ -28,8 +28,9 @@ func TestWorldLoadingNotice(t *testing.T) {
 	if notice() {
 		t.Errorf("notice shown before %v:\n%s", loadingNoticeDelay, tt.Dump())
 	}
-	if _, ok := tt.Find("W1N1"); ok {
-		t.Errorf("room watermark drawn over the loading cover:\n%s", tt.Dump())
+	// The bot card names its home room; the room watermark would be a second W1N1.
+	if n := len(tt.FindAll("W1N1")); n != 1 {
+		t.Errorf("%d W1N1 labels while loading, want the bot card's alone (no watermark over the cover):\n%s", n, tt.Dump())
 	}
 
 	sc.update(func() { sc.openedAt = time.Now().Add(-loadingNoticeDelay) })
@@ -54,6 +55,9 @@ func TestWorldLoadingNotice(t *testing.T) {
 	}
 	if _, ok := tt.Find("Reset Cam"); !ok {
 		t.Errorf("no world controls with the models ready:\n%s", tt.Dump())
+	}
+	if n := len(tt.FindAll("W1N1")); n != 2 {
+		t.Errorf("%d W1N1 labels with the models ready, want the card's and the watermark", n)
 	}
 }
 

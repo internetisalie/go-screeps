@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
@@ -14,6 +15,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
+	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
 type botIconPainter struct {
@@ -113,16 +115,15 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	}
 
 	targetRoom := bs.HomeRoom
-	card := widgets.Card(th, c.active, geom.All(9), basic.Column{
+	card := widgets.Card(th, c.active, geom.Symmetric(9, 7), basic.Column{
 		Size:    layout.MainMin,
 		Cross:   layout.CrossStretch,
-		Spacing: 5,
+		Spacing: 4,
 		Children: []core.Widget{
 			c.header(),
-			compact.gauge("Energy", fmt.Sprintf("%d / %d", bs.EnergyAvail, bs.EnergyCap), bs.EnergyAvail, bs.EnergyCap, sty.Gauge.Energy, th),
 			basic.Text{
 				Content: "● " + statusLine,
-				Style:   th.Text.Caption.WithColor(statusCol),
+				Style:   th.Text.Caption.WithColor(statusCol).WithMaxLines(1),
 			},
 		},
 	})
@@ -135,17 +136,43 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	}
 }
 
+// cardEnergyBarWidth is the card's energy bar: a glance at how full the
+// colony is, with the figures in its tooltip.
+const cardEnergyBarWidth = 36
+
+// header is the emblem beside two lines: the name with the home room and RCL,
+// then the creep count and the energy bar.
 func (c colonyCard) header() core.Widget {
-	bs, sty := c.summary, styleOf(c.th)
-	emblem := basic.SizedBox{Width: 30, Height: 30, Child: control.CustomPaint{Painter: botIconPainter{style: sty, primary: c.primary}}}
-	name := basic.Text{Content: bs.Username, Style: c.th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary)}
-	title := basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: name}, rclBadge(bs.RCL, c.th)}}
+	bs, sty, th := c.summary, styleOf(c.th), c.th
+	emblem := basic.SizedBox{Width: 26, Height: 26, Child: control.CustomPaint{Painter: botIconPainter{style: sty, primary: c.primary}}}
+	name := basic.Text{Content: bs.Username, Style: th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary).WithMaxLines(1)}
+	title := basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{basic.Expanded{Child: name}, widgets.RoomTag(th, bs.HomeRoom), rclBadge(bs.RCL, th)}}
+
 	total := 0
 	for _, count := range bs.RoleCounts {
 		total += count
 	}
-	detail := basic.Text{Content: fmt.Sprintf("%s • %d creeps total", bs.HomeRoom, total), Style: c.th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)}
-	identity := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space2, Children: []core.Widget{title, detail}}
+	caption := th.Text.Caption.WithColor(sty.Text.Secondary)
+	stat := func(icon *paint.Path, label string) core.Widget {
+		return basic.Icon{Path: icon, Size: 12, Color: sty.Text.Secondary, Label: label}
+	}
+	creepIcon, _ := icons.Entity("creep")
+	energyIcon, _ := icons.Event("economy")
+	energy := fmt.Sprintf("%d / %d energy", bs.EnergyAvail, bs.EnergyCap)
+	ratio := float32(0)
+	if bs.EnergyCap > 0 {
+		ratio = geom.Clamp32(float32(bs.EnergyAvail)/float32(bs.EnergyCap), 0, 1)
+	}
+	bar := basic.SizedBox{Width: cardEnergyBarWidth, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Gauge.Energy, sty.Gauge.Track}}}
+	stats := basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
+		stat(creepIcon, "creeps"),
+		basic.Text{Content: fmt.Sprint(total), Style: caption},
+		basic.SizedBox{Width: 8},
+		overlay.Tooltip{Message: energy, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
+			stat(energyIcon, energy), bar,
+		}}},
+	}}
+	identity := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 3, Children: []core.Widget{title, stats}}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: []core.Widget{emblem, basic.Expanded{Child: identity}}}
 }
 
