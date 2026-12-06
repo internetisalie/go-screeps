@@ -206,10 +206,13 @@ activates safe mode, runs towers and links, spawns and logs decisions.
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
 `pioneer`, `assault`, `dismantler`, `healer`.
 
-**Energy staffing** (`bots/starter/energy_plan.lua`) is a plain rule: with energy capacity of at least 550
-and at least one source container, stationary miners (one per container) plus `max(2, miners)` haulers, and
-one mobile harvester if some source has no container; otherwise two or three mobile harvesters, plus a
-carrier from RCL 2 or when energy lies on the floor.
+**Energy staffing** (`bots/starter/energy_plan.lua`): once energy has to be carried (RCL 2+, or energy on the
+floor) and capacity is at least 300, every source gets stationary miners, with or without a container, and
+`max(2, sources)` haulers. A miner body is WORK first (2 to 5, then MOVE, CARRY and a second MOVE as they fit),
+and a source gets `ceil(5 / WORK)` miners, as many as the open tiles beside it allow
+(`bots/starter/source_seats.lua`). One miner stands on the source's container; the rest harvest beside it and
+their overflow drops for haulers. Before that, two or three mobile harvesters supply the room, with a carrier
+when energy lies on the floor.
 
 **Roster** (`Colony:computeTargetRoster`) adds upgraders (1, then 2 from RCL 2, and one
 more, up to 4, each time spawn energy sits full with nothing to spawn), builders (by site count and

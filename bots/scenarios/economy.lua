@@ -113,3 +113,46 @@ function test_starter_mineral_harvester_recycles_when_mineral_is_empty()
     local c = sim.get("mineralHarvester_a")
     error("mineralHarvester_a still alive by an empty mineral; at " .. c.x .. "," .. c.y)
 end
+
+-- In long matches the starter spent 15,000-23,000 ticks at RCL 2, using about a fifth of
+-- its sources' output: static miners waited for 550 energy capacity and a source container,
+-- so the room ran on one-WORK harvesters walking to the spawn. With 300 capacity at RCL 2
+-- the sources now get miners that drop what they harvest for haulers to fetch.
+function test_starter_drop_mines_at_rcl2_without_containers()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 2 })
+    for _ = 1, 60 do
+        sim.tick(10)
+        local miners = 0
+        for _, m in pairs(sim.memory("Starter", {}).creeps or {}) do
+            if m.role == "miner" then miners = miners + 1 end
+        end
+        if miners >= 1 then
+            return
+        end
+    end
+    error("no miner by tick " .. sim.time() .. " at RCL 2 with 300 energy capacity")
+end
+
+-- A 300-capacity miner has 2 WORK, 4 energy a tick of a source's 10, so the source gets
+-- three, as many as its open tiles allow. One beside a container harvests next to the one
+-- on it, rather than queueing for the container's tile.
+function test_starter_small_miners_share_a_source()
+    sim.room("W9N7", { sources = { { 25, 10 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 2 })
+    sim.structure { user = "Starter", room = "W9N7", x = 25, y = 11, type = "container" }
+    for _ = 1, 150 do
+        sim.tick(10)
+        local harvesting = 0
+        for name, m in pairs(sim.memory("Starter", {}).creeps or {}) do
+            local c = sim.get(name)
+            if m.role == "miner" and c and math.abs(c.x - 25) <= 1 and math.abs(c.y - 10) <= 1 then
+                harvesting = harvesting + 1
+            end
+        end
+        if harvesting >= 2 then
+            return
+        end
+    end
+    error("fewer than two miners beside the source by tick " .. sim.time())
+end

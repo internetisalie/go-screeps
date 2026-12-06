@@ -10,6 +10,7 @@ local DefenseManager <const> = require("defense")
 
 local runProcess <const> = require("process")
 local energyPlan <const> = require("energy_plan")
+local sourceSeats <const> = require("source_seats")
 local CpuBudget <const> = require("cpu_budget")
 local Hive <const> = require("hive")
 local SCOUT_INTEL_TTL <const> = 1500
@@ -110,27 +111,24 @@ end
 ---@param budget integer
 ---@return BodyPartType[]|nil
 function Colony.buildMinerBody(budget)
-    if budget < 300 then
+    if budget < 250 then
         return nil
     end
-    local workParts = math.max(2, math.min(5, (budget - 100) // 100))
-    ---@type BodyPartType[]
+    -- WORK first (energy_plan sizes the miner count to it), then MOVE, then a CARRY
+    -- for a source link and a second MOVE when they fit.
     local body = {}
-    local cost = 0
-    for _ = 1, workParts do
-        table.insert(body, screeps.PART.WORK)
-        cost = cost + 100
+    local work = energyPlan.minerWork(budget)
+    for _ = 1, work do
+        body[#body + 1] = screeps.PART.WORK
     end
+    body[#body + 1] = screeps.PART.MOVE
+    local cost = work * 100 + 50
     if cost + 50 <= budget then
-        table.insert(body, screeps.PART.CARRY)
+        body[#body + 1] = screeps.PART.CARRY
         cost = cost + 50
     end
-    local moveParts = (cost + 100 <= budget) and 2 or 1
-    for _ = 1, moveParts do
-        if cost + 50 <= budget then
-            table.insert(body, screeps.PART.MOVE)
-            cost = cost + 50
-        end
+    if cost + 50 <= budget then
+        body[#body + 1] = screeps.PART.MOVE
     end
     return body
 end
@@ -200,7 +198,7 @@ end
 ---@return integer
 function Colony.minRoleCost(role)
     if role == "miner" then
-        return 300
+        return 250
     elseif role == "hauler" then
         return 150
     elseif role == "defender" then
@@ -566,9 +564,12 @@ function Colony:computeTargetRoster(energyCap)
     local damaged = structuresOf.damaged(room)
     local dropped = scanRoom(room, screeps.FIND.DROPPED_RESOURCES) ---@type Resource[]
 
-    local sourceCount = math.max(1, #sources)
+    local seats = {}
+    for i, src in ipairs(sources) do
+        seats[i] = sourceSeats(room, src)
+    end
     local srcContainers = self:countSourceContainers(sources)
-    local supply = energyPlan(sourceCount, srcContainers, energyCap, rcl >= 2 or #dropped > 0)
+    local supply = energyPlan.staff(seats, srcContainers, energyCap, rcl >= 2 or #dropped > 0)
     self.memory.energyPlan = nil -- retired cached plan from older saves
 
     local hasDamaged = false

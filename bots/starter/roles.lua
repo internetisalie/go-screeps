@@ -7,6 +7,8 @@ local scanRoom <const> = require("room_scan")
 local structuresOf <const> = require("structures")
 local runBuilderOrder <const> = require("builder_orders")
 local RoomPlanner <const> = require("planner")
+local energyPlan <const> = require("energy_plan")
+local sourceSeats <const> = require("source_seats")
 local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and hauler targets.
 -- A miner with this many ticks to live or fewer is being replaced (PRESPAWN_TTL.miner in colony.lua).
 local MINER_HANDOVER <const> = 80
@@ -1015,13 +1017,14 @@ function CreepAgent:resolveMinerSource()
         end
     end
 
-    local chosen = sources[1]
-    local minCount = assignedCounts[chosen.id] or 0
+    -- The source with the most room for another miner: the fewest assigned, against the
+    -- number energy_plan staffs it with for the room's capacity.
+    local capacity = self.room.energyCapacityAvailable or 300
+    local chosen, bestFree = sources[1], -math.huge
     for _, src in ipairs(sources) do
-        local cnt = assignedCounts[src.id] or 0
-        if cnt < minCount then
-            minCount = cnt
-            chosen = src
+        local free = energyPlan.minersPerSource(sourceSeats(self.room, src), capacity) - (assignedCounts[src.id] or 0)
+        if free > bestFree then
+            chosen, bestFree = src, free
         end
     end
 
@@ -1075,8 +1078,17 @@ function CreepAgent:miner()
         return CreepAgent.findContainersNear(self.room, source.pos, 1, nil)[1]
     end) --[[@as StructureContainer|nil]]
 
-    if container and container.pos then
-        if creep.pos.x ~= container.pos.x or creep.pos.y ~= container.pos.y then
+    -- The container tile is one seat: a second miner on the source harvests beside it,
+    -- and its overflow drops for haulers.
+    if container and container.pos and (creep.pos.x ~= container.pos.x or creep.pos.y ~= container.pos.y) then
+        local seated = false
+        for _, c in ipairs(scanRoom(self.room, screeps.FIND.CREEPS)) do
+            if c.pos and c.pos.x == container.pos.x and c.pos.y == container.pos.y then
+                seated = true
+                break
+            end
+        end
+        if not seated then
             creep:moveTo(container, travelOpts)
             return
         end
@@ -1467,13 +1479,14 @@ function CreepAgent:resolveRemoteSource()
         end
     end
 
-    local chosen = sources[1]
-    local minCount = assignedCounts[chosen.id] or 0
+    -- The source with the most room for another miner: the fewest assigned, against the
+    -- number energy_plan staffs it with for the room's capacity.
+    local capacity = self.room.energyCapacityAvailable or 300
+    local chosen, bestFree = sources[1], -math.huge
     for _, src in ipairs(sources) do
-        local cnt = assignedCounts[src.id] or 0
-        if cnt < minCount then
-            minCount = cnt
-            chosen = src
+        local free = energyPlan.minersPerSource(sourceSeats(self.room, src), capacity) - (assignedCounts[src.id] or 0)
+        if free > bestFree then
+            chosen, bestFree = src, free
         end
     end
 
