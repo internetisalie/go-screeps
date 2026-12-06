@@ -145,6 +145,15 @@ whose partial path ends at the tile nearest by range, often a dead end. Three mo
 target blocked for that creep for 12 ticks (`memory.blockedJob`). A failed `moveTo` backs off
 `2^failures` ticks. Fatigue does not count as a failure.
 
+**Moving round other creeps** (`Hive.moveTo`, used for every starter move). A path is planned through
+other creeps: the engine lets two creeps that move into each other's tiles swap, so creeps meeting head-on
+in a one-tile corridor pass. Planning round creeps, as `moveTo` does by default, each sees the other as a
+wall and finds only a partial path into a side pocket, so no one orders the move the swap needs. A creep
+that has not moved for two ticks it tried to move in is behind one that is not moving; it plans round
+creeps, with no path reuse, for the next five ticks (`memory.stuck`). A target in the creep's own room is
+reached within that room (`maxRooms` 1). Harvesters, miners, haulers, upgraders, builders and mineral
+harvesters that end up outside their room walk home first: their roles work only there.
+
 Haulers check their load state first and resume only a job in the matching phase; other roles call
 `Hive.resume` in their dispatcher (`bots/starter/roles.lua` `CreepAgent.run`, `bots/raider/economy.lua`
 `EconomyAgent.run`). Combat roles do not use orders.
@@ -251,7 +260,9 @@ the spawn is damaged, or when a hostile is within range 4 of it and no defender 
 **Room crossings** (`CreepAgent:moveAcrossExit`): a creep keeps the exit tile it picked while it crosses a
 room, and its path there avoids every other exit tile, which would carry it out of the room. It takes the
 exit tile nearest by range; when no path reaches that one, it backs off 20 ticks and then takes the one
-nearest by path. A scout reaches a
+nearest by path. A creep that starts its turn on the exit tile it chose was sent back: every tile beside its
+landing was taken, so it could not step off the edge. It takes an exit tile two or more along instead
+of bouncing at the same one every tick. A scout reaches a
 two-hop room through a neighbour that borders it and has no recent hostiles, and drops the target when there
 is none. A remote builder sent home by an idle or hostile remote room builds at home for 50 ticks first. A remote hauler
 or remote harvester whose colony has no remote room, as after claiming it to expand, hauls or
@@ -361,10 +372,11 @@ A bot runtime error or any Lua error fails the test; a test is capped at 20,000 
 - `cmd/scenario` prints Lunar's Lunity events as JSON lines, so it can stand in as the interpreter of a Lunar
   "Lua Test" run configuration: `bin/scenario [-run test_a,test_b] file.lua|dir ...`.
 
-`bots/scenarios/exits.lua` holds seven tests: raider re-adoption of unknown roles left on an exit, raider
+`bots/scenarios/exits.lua` holds nine tests: raider re-adoption of unknown roles left on an exit, raider
 economy creeps outside an owned room going home, three starter scout targeting and routing cases, a
-starter scout keeping off exit tiles on its way to another exit, and a starter defender hitting a creep
-that bounces on an exit.
+starter scout keeping off exit tiles on its way to another exit, a starter defender hitting a creep
+that bounces on an exit, a starter creep crossing at another exit tile when its landing is blocked, and a
+starter builder outside its room going home.
 
 Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
 scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
@@ -432,7 +444,8 @@ idle creep-ticks in a match. The cases run in parallel.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
   reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), a raider colony filling its own wave (`raids.lua`), and exit gate placement and plan connectivity in three late-game rooms
-  (`planner.lua`).
+  (`planner.lua`). No scenario reproduces a head-on jam in a corridor (`Hive.moveTo`); it is checked only on
+  replays of grown lines.
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the
   background: a match runs at 300–900 ticks per second, most of it in Lua.

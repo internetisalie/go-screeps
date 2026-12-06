@@ -8,6 +8,62 @@ local moves = {[1]={range=1,reusePath=8,maxOps=500},[3]={range=3,reusePath=8,max
 -- room for the detour before the job is given up.
 local wideMoves = {[1]={range=1,reusePath=8,maxOps=4000},[3]={range=3,reusePath=8,maxOps=4000}}
 
+-- Moves plan through other creeps: two creeps meeting head-on in a one-tile corridor, or at a
+-- room edge, each saw the other as a wall, neither ordered a move, and the swap the engine makes
+-- for two creeps moving into each other's tiles never happened. A creep that has not moved for
+-- STUCK_TICKS ticks it tried to move in is behind one that is not moving, so it plans round
+-- creeps, from scratch, for AVOID_TICKS ticks.
+local STUCK_TICKS = 2
+local AVOID_TICKS = 5
+local variants = setmetatable({}, {__mode='k'})
+local NO_OPTS = {}
+
+---Like creep:moveTo, as moveTo(creep, target, opts) or moveTo(creep, x, y, opts), planning
+---through other creeps unless the creep is stuck or opts.ignoreCreeps says otherwise.
+function H.moveTo(creep,a,b,c)
+    local opts
+    if type(a)=='number' then opts=c else opts=b end
+    opts=opts or NO_OPTS
+    local m=creep.memory or {}
+    local now=sc.Game.time
+    local pos=creep.pos
+    local s=m.stuck
+    if s and s.t==now-1 and s.x==pos.x and s.y==pos.y and s.r==pos.roomName then
+        if (creep.fatigue or 0)==0 then s.n=s.n+1 end
+    elseif s and (s.avoid or 0)>now then
+        s.n=0
+    else
+        s={n=0}
+    end
+    s.t,s.x,s.y,s.r=now,pos.x,pos.y,pos.roomName
+    if s.n>=STUCK_TICKS then s.avoid=now+AVOID_TICKS end
+    m.stuck=s
+    -- A target in the creep's room is reached within it: a route through the next room, as
+    -- round a jam, would leave a creep whose role works one room where its role cannot see.
+    local tp=type(a)=='number' and pos or (a.pos or a)
+    local local_=opts.maxRooms==nil and tp.roomName==pos.roomName
+    local v=opts
+    if opts.ignoreCreeps==nil or local_ then
+        local set=variants[opts]
+        if not set then set={};variants[opts]=set end
+        local avoid=(opts.ignoreCreeps==nil and (s.avoid or 0)>now) and 'avoid' or 'free'
+        local key=avoid..(local_ and '1' or '')
+        v=set[key]
+        if not v then
+            v={}
+            for k,x in pairs(opts) do v[k]=x end
+            if opts.ignoreCreeps==nil then
+                v.ignoreCreeps=avoid=='free'
+                if avoid=='avoid' then v.reusePath=0 end
+            end
+            if local_ then v.maxRooms=1 end
+            set[key]=v
+        end
+    end
+    if type(a)=='number' then return creep:moveTo(a,b,v) end
+    return creep:moveTo(a,v)
+end
+
 -- A resolved order never owns the role's state machine. A changed room, role,
 -- load boundary, or stale target returns control to the bot's policy.
 local function execute(creep, o, target)
@@ -33,7 +89,7 @@ local function execute(creep, o, target)
         m.wideTo,o.failures,wide=o.id,nil,true
     end
     o.x,o.y=pos.x,pos.y
-    rc=creep:moveTo(target,(wide and wideMoves or moves)[o.range]);if rc~=sc.OK then o.retry=now+2^(o.failures or 0) end
+    rc=H.moveTo(creep,target,(wide and wideMoves or moves)[o.range]);if rc~=sc.OK then o.retry=now+2^(o.failures or 0) end
     return true
 end
 

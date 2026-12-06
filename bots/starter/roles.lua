@@ -536,16 +536,16 @@ function CreepAgent:stepOffEdge()
     end
     local x, y = creep.pos.x, creep.pos.y
     if x <= 0 then
-        creep:moveTo(2, CreepAgent.clamp(y, 2, 47))
+        Hive.moveTo(creep, 2, CreepAgent.clamp(y, 2, 47))
         return true
     elseif x >= 49 then
-        creep:moveTo(47, CreepAgent.clamp(y, 2, 47))
+        Hive.moveTo(creep, 47, CreepAgent.clamp(y, 2, 47))
         return true
     elseif y <= 0 then
-        creep:moveTo(CreepAgent.clamp(x, 2, 47), 2)
+        Hive.moveTo(creep, CreepAgent.clamp(x, 2, 47), 2)
         return true
     elseif y >= 49 then
-        creep:moveTo(CreepAgent.clamp(x, 2, 47), 47)
+        Hive.moveTo(creep, CreepAgent.clamp(x, 2, 47), 47)
         return true
     end
     return false
@@ -623,7 +623,7 @@ function CreepAgent:park(anchor)
         spot = { room = room.name, x = x, y = y, anchorX = anchor.x, anchorY = anchor.y }
         mem.park = spot
     end
-    creep:moveTo(spot.x, spot.y, { range = 0, reusePath = 10 })
+    Hive.moveTo(creep, spot.x, spot.y, { range = 0, reusePath = 10 })
 end
 
 ---Wait near the closest spawn of this room (CreepAgent:park), or where it is when there is none.
@@ -669,6 +669,24 @@ function CreepAgent:moveAcrossExit(targetRoom, fallbackDir)
         byPath = exit.room == room.name and exit.dir == exitDir
         exit = nil
     end
+    -- A creep that starts its turn on the exit tile it chose was sent back: it crossed, found
+    -- every tile beside its landing taken, and stood on the edge until the move across returned
+    -- it. Crossing there again would repeat that every tick, so take an exit tile two or more
+    -- along instead.
+    local pos = creep.pos
+    if exit and exit.room == room.name and exit.dir == exitDir and pos.x == exit.x and pos.y == exit.y then
+        local best, bestRange = nil, nil
+        for _, t in ipairs(scanRoom(room, exitDir)) do
+            local r = math.max(math.abs(t.x - pos.x), math.abs(t.y - pos.y))
+            if r >= 2 and (not best or r < bestRange) then
+                best, bestRange = t, r
+            end
+        end
+        if best then
+            exit = { room = room.name, dir = exitDir, x = best.x, y = best.y }
+            mem.exitTile = exit
+        end
+    end
     if not exit or exit.room ~= room.name or exit.dir ~= exitDir then
         local exitTiles = scanRoom(room, exitDir)
         if #exitTiles == 0 then
@@ -687,7 +705,7 @@ function CreepAgent:moveAcrossExit(targetRoom, fallbackDir)
         exit = { room = room.name, dir = exitDir, x = exitPos.x, y = exitPos.y }
         mem.exitTile = exit
     end
-    if creep:moveTo(exit.x, exit.y, exitOpts(exit)) == screeps.ERR.NO_PATH then
+    if Hive.moveTo(creep, exit.x, exit.y, exitOpts(exit)) == screeps.ERR.NO_PATH then
         exit.retry = now + NO_PATH_BACKOFF
         return false
     end
@@ -1089,7 +1107,7 @@ function CreepAgent:miner()
             end
         end
         if not seated then
-            creep:moveTo(container, travelOpts)
+            Hive.moveTo(creep, container, travelOpts)
             return
         end
     end
@@ -1319,7 +1337,7 @@ function CreepAgent:defender()
             local rampart = self:findCombatRampart(target, engageRange)
             if rampart and rampart.pos then
                 if creep.pos.x ~= rampart.pos.x or creep.pos.y ~= rampart.pos.y then
-                    creep:moveTo(rampart)
+                    Hive.moveTo(creep, rampart)
                 end
                 if hasMelee and range <= 1 then
                     creep:attack(target)
@@ -1334,16 +1352,16 @@ function CreepAgent:defender()
             if hasMelee then
                 if creep:attack(target) == screeps.ERR.NOT_IN_RANGE then
                     if CreepAgent.isOnEdge(target.pos) then
-                        creep:moveTo(chaseX, chaseY)
+                        Hive.moveTo(creep, chaseX, chaseY)
                     else
-                        creep:moveTo(target)
+                        Hive.moveTo(creep, target)
                     end
                 end
             elseif hasRanged and range > 3 then
                 if CreepAgent.isOnEdge(target.pos) then
-                    creep:moveTo(chaseX, chaseY)
+                    Hive.moveTo(creep, chaseX, chaseY)
                 else
-                    creep:moveTo(target)
+                    Hive.moveTo(creep, target)
                 end
             end
             return
@@ -1359,7 +1377,7 @@ function CreepAgent:defender()
         local px = CreepAgent.clamp(creep.pos.x, 2, 47)
         local py = CreepAgent.clamp(creep.pos.y, 2, 47)
         if creep.pos.x ~= px or creep.pos.y ~= py then
-            creep:moveTo(px, py)
+            Hive.moveTo(creep, px, py)
         end
     end
 end
@@ -1440,7 +1458,7 @@ function CreepAgent:scout()
     self.memory.scoutTicks = (self.memory.scoutTicks or 0) + 1
     if self.memory.scoutTicks < 4 then
         if creep.pos:getRangeTo(25, 25) > 8 then
-            creep:moveTo(25, 25)
+            Hive.moveTo(creep, 25, 25)
         end
     else
         self.memory.targetRoom = nil
@@ -1559,7 +1577,7 @@ function CreepAgent:remoteHarvester()
     end
 
     if creep:harvest(source) == screeps.ERR.NOT_IN_RANGE then
-        creep:moveTo(source)
+        Hive.moveTo(creep, source)
         return
     end
 
@@ -1694,7 +1712,7 @@ function CreepAgent:remoteHauler()
         end
         local anchor = CreepAgent.findClosest(creep.pos, harvesters) or self:findNearestSource()
         if anchor and anchor.pos and creep.pos:getRangeTo(anchor) > 2 then
-            creep:moveTo(anchor)
+            Hive.moveTo(creep, anchor)
         end
         return
     end
@@ -1742,7 +1760,7 @@ function CreepAgent:remoteHauler()
     local spawn = CreepAgent.findClosest(creep.pos, spawns)
     if spawn and spawn.pos then
         if creep.pos:getRangeTo(spawn) > 2 then
-            creep:moveTo(spawn)
+            Hive.moveTo(creep, spawn)
         elseif creep.drop and CreepAgent.getUsedEnergy(creep.store) > 0 then
             creep:drop(screeps.RESOURCE.ENERGY)
         end
@@ -1771,7 +1789,7 @@ function CreepAgent:handleAssaultTransit()
         local spawn = room and scanRoom(room, screeps.FIND.MY_SPAWNS)[1] ---@type StructureSpawn|nil
         if spawn and now - mem.noTargetSince >= RECYCLE_AFTER then
             if spawn:recycleCreep(creep) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(spawn)
+                Hive.moveTo(creep, spawn)
             end
             return false
         end
@@ -1782,7 +1800,7 @@ function CreepAgent:handleAssaultTransit()
             self:stepOffEdge()
         elseif room and math.min(creep.pos.x, creep.pos.y, 49 - creep.pos.x, 49 - creep.pos.y) <= 3 then
             if spawn then
-                creep:moveTo(spawn, { range = 4 })
+                Hive.moveTo(creep, spawn, { range = 4 })
             end
         end
         return false
@@ -1842,7 +1860,7 @@ function CreepAgent:handleAssaultTransit()
                 end
             else
                 if creep.pos:getRangeTo(rx, ry) > 2 then
-                    creep:moveTo(rx, ry)
+                    Hive.moveTo(creep, rx, ry)
                 end
                 return false
             end
@@ -1945,7 +1963,7 @@ function CreepAgent:assault()
         local myCreeps = scanRoom(self.room, screeps.FIND.MY_CREEPS) ---@type Creep[]
         for _, ally in ipairs(myCreeps) do
             if ally.id ~= creep.id and ally.memory and ally.memory.role == "healer" then
-                creep:moveTo(ally)
+                Hive.moveTo(creep, ally)
                 return
             end
         end
@@ -1953,12 +1971,12 @@ function CreepAgent:assault()
     local target = self:selectAssaultTarget()
     if not target then
         if creep.pos:getRangeTo(25, 25) > 5 then
-            creep:moveTo(25, 25)
+            Hive.moveTo(creep, 25, 25)
         end
         return
     end
     if creep:attack(target) == screeps.ERR.NOT_IN_RANGE then
-        creep:moveTo(target)
+        Hive.moveTo(creep, target)
     end
 end
 
@@ -1973,7 +1991,7 @@ function CreepAgent:dismantler()
         local myCreeps = scanRoom(self.room, screeps.FIND.MY_CREEPS) ---@type Creep[]
         for _, ally in ipairs(myCreeps) do
             if ally.id ~= creep.id and ally.memory and ally.memory.role == "healer" then
-                creep:moveTo(ally)
+                Hive.moveTo(creep, ally)
                 return
             end
         end
@@ -2008,12 +2026,12 @@ function CreepAgent:dismantler()
 
     if not best then
         if creep.pos:getRangeTo(25, 25) > 5 then
-            creep:moveTo(25, 25)
+            Hive.moveTo(creep, 25, 25)
         end
         return
     end
     if creep:dismantle(best) == screeps.ERR.NOT_IN_RANGE then
-        creep:moveTo(best)
+        Hive.moveTo(creep, best)
     end
 end
 
@@ -2119,7 +2137,7 @@ function CreepAgent:mineralHarvester()
 
     if carried > 0 and (free == 0 or (mineral.mineralAmount or 0) <= 0) then
         if creep:transfer(storage, resType) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(storage)
+            Hive.moveTo(creep, storage)
         end
         return
     end
@@ -2128,14 +2146,14 @@ function CreepAgent:mineralHarvester()
         Hive.act(creep, "harvest", mineral)
     elseif carried > 0 then
         if creep:transfer(storage, resType) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(storage)
+            Hive.moveTo(creep, storage)
         end
     else
         -- The mineral takes 50,000 ticks to refill: rather than wait out its life beside it,
         -- the creep gives its body back.
         local spawn = scanRoom(room, screeps.FIND.MY_SPAWNS)[1] ---@type StructureSpawn|nil
         if spawn and spawn:recycleCreep(creep) == screeps.ERR.NOT_IN_RANGE then
-            creep:moveTo(spawn)
+            Hive.moveTo(creep, spawn)
         end
     end
 end
@@ -2174,9 +2192,9 @@ function CreepAgent:healer()
             creep:heal(wounded)
         elseif d <= 3 then
             creep:rangedHeal(wounded)
-            creep:moveTo(wounded)
+            Hive.moveTo(creep, wounded)
         else
-            creep:moveTo(wounded)
+            Hive.moveTo(creep, wounded)
         end
         return
     end
@@ -2186,13 +2204,13 @@ function CreepAgent:healer()
             if creep.pos:getRangeTo(lead) <= 1 then
                 creep:heal(lead) -- pre-heal frontline siege/assault creep
             else
-                creep:moveTo(lead)
+                Hive.moveTo(creep, lead)
             end
         end
         return
     end
     if creep.pos:getRangeTo(25, 25) > 5 then
-        creep:moveTo(25, 25)
+        Hive.moveTo(creep, 25, 25)
     end
 end
 
@@ -2226,13 +2244,13 @@ function CreepAgent:reserver()
         local myOwner = myRoom and myRoom.controller and myRoom.controller.owner and myRoom.controller.owner.username
         if myOwner and ctrl.reservation.username ~= myOwner then
             if creep:attackController(ctrl) == screeps.ERR.NOT_IN_RANGE then
-                creep:moveTo(ctrl)
+                Hive.moveTo(creep, ctrl)
             end
             return
         end
     end
     if creep:reserveController(ctrl) == screeps.ERR.NOT_IN_RANGE then
-        creep:moveTo(ctrl)
+        Hive.moveTo(creep, ctrl)
     end
 end
 
@@ -2258,7 +2276,7 @@ function CreepAgent:claimer()
         return
     end
     if creep:claimController(ctrl) == screeps.ERR.NOT_IN_RANGE then
-        creep:moveTo(ctrl)
+        Hive.moveTo(creep, ctrl)
     end
 end
 
@@ -2327,9 +2345,21 @@ local ROLE_HANDLERS <const> = {
     healer = CreepAgent.healer,
 }
 
+-- Roles that work only in their own room (memory.room) and do not look beyond it.
+---@type table<string, boolean>
+local HOME_ROLES <const> = {
+    harvester = true, miner = true, hauler = true, upgrader = true, builder = true, mineralHarvester = true,
+}
+
 ---Execute this creep's role behavior for the current tick.
 function CreepAgent:execute()
     local role = self.memory.role or "harvester"
+    local home = self.memory.room
+    if HOME_ROLES[role] and home and self.room and self.room.name ~= home then
+        -- Pushed or routed out of its room: its role would stand here for good.
+        self:moveAcrossExit(home, nil)
+        return
+    end
     local handler = ROLE_HANDLERS[role] or CreepAgent.harvester
     handler(self)
 end

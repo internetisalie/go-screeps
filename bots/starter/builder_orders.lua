@@ -108,7 +108,7 @@ return function(agent, priority)
         end
     end
     if (creep.fatigue or 0)>0 or (o.retry or 0)>now then return end
-    rc=creep:moveTo(target,((o.failures or 0)>0 or (o.detour or 0)>0) and wideMove or workMove)
+    rc=require('hive').moveTo(creep,target,((o.failures or 0)>0 or (o.detour or 0)>0) and wideMove or workMove)
     if rc==sc.OK then o.x,o.y=creep.pos.x,creep.pos.y
     elseif rc~=sc.ERR.TIRED then blocked(agent,o,now) end
 end
