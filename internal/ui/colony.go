@@ -164,7 +164,7 @@ func (c colonyCard) stats(status string, statusCol geom.Color) core.Widget {
 		ratio = geom.Clamp32(float32(bs.EnergyAvail)/float32(bs.EnergyCap), 0, 1)
 	}
 	bar := basic.SizedBox{Width: cardEnergyBarWidth, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Gauge.Energy, sty.Gauge.Track}}}
-	goal := overlay.Tooltip{Message: status, Child: basic.Text{Content: "● " + status, Style: th.Text.Caption.WithColor(statusCol).WithMaxLines(1)}}
+	goal := overlay.Tooltip{Message: status, Child: basic.Text{Content: status, Style: th.Text.Caption.WithColor(statusCol).WithMaxLines(1)}}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
 		stat(creepIcon, "creeps"),
 		basic.Text{Content: fmt.Sprint(total), Style: caption},
