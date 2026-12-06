@@ -52,13 +52,21 @@ func sbRadioGroup(th *theme.Theme, items ...core.Widget) core.Widget {
 }
 
 func sbRadioTextItem(label string, active bool, onTap func(), th *theme.Theme) core.Widget {
+	return radioTextItem(label, active, onTap, th, styleOf(th).Metrics.PillPadding)
+}
+
+// compactSegmentPadding narrows a segment that shares a line, such as the
+// Events header's filter.
+var compactSegmentPadding = geom.Symmetric(5, 4)
+
+func radioTextItem(label string, active bool, onTap func(), th *theme.Theme, pad geom.Insets) core.Widget {
 	sty := styleOf(th)
 	p := sty.Segment(active)
 	return interact.GestureDetector{
 		OnTap: onTap,
 		Child: basic.Container{
 			Color:   p.Surface,
-			Padding: sty.Metrics.PillPadding,
+			Padding: pad,
 			Radius:  sty.Metrics.SegmentRadius,
 			Child: basic.Text{
 				Content: label,
@@ -90,6 +98,10 @@ func sbIconPill(icon *paint.Path, label string, active bool, onTap func(), th *t
 // sbRadioIconItem is an icon segment of a radio group. With no onTap it is
 // disabled: drawn faint, and taps do nothing.
 func sbRadioIconItem(th *theme.Theme, icon *paint.Path, tooltip string, active bool, onTap func()) core.Widget {
+	return radioIconItem(th, icon, tooltip, active, onTap, styleOf(th).Metrics.IconPadding)
+}
+
+func radioIconItem(th *theme.Theme, icon *paint.Path, tooltip string, active bool, onTap func(), pad geom.Insets) core.Widget {
 	sty := styleOf(th)
 	p := sty.Segment(active)
 	if onTap == nil {
@@ -101,7 +113,7 @@ func sbRadioIconItem(th *theme.Theme, icon *paint.Path, tooltip string, active b
 			OnTap: onTap,
 			Child: basic.Container{
 				Color:   p.Surface,
-				Padding: sty.Metrics.IconPadding,
+				Padding: pad,
 				Radius:  sty.Metrics.SegmentRadius,
 				Child: basic.Icon{
 					Path:  icon,

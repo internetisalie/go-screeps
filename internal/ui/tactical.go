@@ -347,13 +347,18 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 
 	// 2. Events — collapsible
 	headingStyle := th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary)
+	showFeed := !s.collapseEvents && s.session.localRunner != nil
+	var filter core.Widget
+	if showFeed {
+		filter = s.eventFilterBar(th) // on the header's line, to leave the feed the height
+	}
 	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
 		title: "Events", style: headingStyle, expanded: !s.collapseEvents,
-		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
+		toggle:   func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
+		trailing: filter,
 	}})
 	var feed core.Widget = basic.SizedBox{}
-	if !s.collapseEvents && s.session.localRunner != nil {
-		sections = append(sections, s.eventFilterBar(th))
+	if showFeed {
 		var events []engine.WorldEvent
 		for _, ev := range s.session.localRunner.World().RecentEvents(0) {
 			if s.eventFilter == "" || ev.Kind == s.eventFilter {
@@ -526,12 +531,12 @@ func (s *worldPaneState) eventFilterBar(th *theme.Theme) core.Widget {
 		pick := func() { s.SetState(func() { s.eventFilter = k.kind }) }
 		active := s.eventFilter == k.kind
 		if spec, ok := eventIcon(th, k.kind); ok {
-			items = append(items, sbRadioIconItem(th, spec.path, "Show "+k.label+" events", active, pick))
+			items = append(items, radioIconItem(th, spec.path, "Show "+k.label+" events", active, pick, compactSegmentPadding))
 		} else {
-			items = append(items, sbRadioTextItem(k.label, active, pick, th))
+			items = append(items, radioTextItem(k.label, active, pick, th, compactSegmentPadding))
 		}
 	}
-	return basic.Row{Children: []core.Widget{sbRadioGroup(th, items...)}}
+	return sbRadioGroup(th, items...)
 }
 
 // openEvent shows an event in World: its room, and its tile, centred and selected, when it
