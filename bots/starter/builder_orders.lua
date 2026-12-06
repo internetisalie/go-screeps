@@ -33,10 +33,10 @@ local function assign(agent, now, priority)
     for _, c in ipairs(candidates(agent.room, priority)) do
         if not skip[c.target.id] then
             local d = agent.creep.pos:getRangeTo(c.target)
-            -- Prefer build work already in range to a speculative journey.
-            -- Preserve site tier within each group; repairs still follow builds.
+            -- Within a tier, prefer build work already in range to a journey. The tier
+            -- still comes first: a road beside the builder must not outrank an extension.
             local score = c.rank
-            if c.action=='build' and d<=3 then score=score-10 end
+            if c.action=='build' and d<=3 then score=score-0.5 end
             if score < rank or (score==rank and (d < distance or (d==distance and c.target.id < best.target.id))) then
                 best, rank, distance = c, score, d
             end

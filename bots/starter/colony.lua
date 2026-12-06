@@ -14,6 +14,10 @@ local CpuBudget <const> = require("cpu_budget")
 local Hive <const> = require("hive")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
+-- Upgraders the colony adds while its spawn energy sits full with nothing to spawn.
+local MAX_SURPLUS_UPGRADERS <const> = 4
+-- Safe mode ticks left below which a peacetime guard is spawned: about one creep life.
+local SAFE_MODE_GUARD_LEAD <const> = 1500
 
 ---@type table<string, integer>
 local PRESPAWN_TTL <const> = {
@@ -598,6 +602,12 @@ function Colony:computeTargetRoster(energyCap)
 
     if rcl >= 2 then
         targets.upgrader = 2
+        -- Spawn energy full and nothing to spawn: the income outruns two upgraders, so
+        -- add one more each time it happens, up to the cap. Below it, the extras age out.
+        local idle = type(self.memory.nextSpawn) == "string" and self.memory.nextSpawn:sub(1, 4) == "idle"
+        if idle and (room.energyAvailable or 0) >= energyCap and rcl < 8 then
+            targets.upgrader = math.min(MAX_SURPLUS_UPGRADERS, math.max(2, self.counts.upgrader + 1))
+        end
     end
 
     if #sites >= 5 then
@@ -606,7 +616,10 @@ function Colony:computeTargetRoster(energyCap)
         targets.builder = 1
     end
 
-    if targets.defender == 0 and rcl >= 2 then
+    -- A standing guard is wasted while safe mode keeps hostiles from attacking. Spawn it
+    -- once safe mode has less than a creep's life to run.
+    local safeLeft = (room.controller and room.controller.safeMode) or 0
+    if targets.defender == 0 and rcl >= 2 and safeLeft < SAFE_MODE_GUARD_LEAD then
         if energyCap >= 500 then
             targets.defender = 2
         elseif energyCap >= 400 then

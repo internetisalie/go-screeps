@@ -78,3 +78,21 @@ function test_starter_builder_reaches_site_round_swamp()
     local c = sim.get("builder_a")
     error("builder_a never got within range of the walls at 31-33,47; at " .. c.x .. "," .. c.y)
 end
+
+-- In long matches the starter took 15,000 ticks to build its five RCL 2 extensions: a road
+-- site within range 3 outranked every extension, and roads are placed along the paths
+-- builders walk. The tier now comes first; being in range only breaks ties within it.
+function test_starter_builder_puts_extension_before_nearby_road()
+    sim.room("W9N7", { sources = { { 10, 10 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 2 })
+    local road = sim.site { user = "Starter", room = "W9N7", x = 31, y = 20, type = "road" }
+    sim.site { user = "Starter", room = "W9N7", x = 40, y = 32, type = "extension" }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 30, y = 20, name = "builder_a", energy = 50,
+        body = { "work", "carry", "move" }, memory = { role = "builder", room = "W9N7", working = true },
+    }
+    sim.tick(3)
+    local order = sim.memory("Starter", {}).creeps.builder_a.builderOrder
+    assert(order, "builder_a has no order")
+    assert(order.target ~= road, "builder_a chose the road beside it over the extension")
+end

@@ -917,6 +917,12 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         return true
     end
 
+    local spare = self:findSpareSpawnEnergy()
+    if spare then
+        Hive.act(creep, "withdraw", spare)
+        return true
+    end
+
     local source = self:findNearestSource()
     if source then
         Hive.act(creep, "harvest", source)
@@ -924,6 +930,30 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
     end
 
     return false
+end
+
+---A spawn or extension to draw from when the room's spawn energy is full and the colony
+---has nothing to spawn: energy that would otherwise sit there while workers walk to a source.
+---@return Structure|nil
+function CreepAgent:findSpareSpawnEnergy()
+    local room = self.room
+    local cap = room.energyCapacityAvailable or 0
+    if cap == 0 or (room.energyAvailable or 0) < cap then
+        return nil
+    end
+    local rmem = screeps.Memory and screeps.Memory.rooms and screeps.Memory.rooms[room.name]
+    local plan = rmem and rmem.nextSpawn
+    if type(plan) ~= "string" or plan:sub(1, 4) ~= "idle" then
+        return nil
+    end
+    local stores = {}
+    for _, s in ipairs(scanRoom(room, screeps.FIND.MY_STRUCTURES)) do ---@cast s Structure
+        if (s.structureType == screeps.STRUCTURE.SPAWN or s.structureType == screeps.STRUCTURE.EXTENSION)
+            and CreepAgent.getUsedEnergy(s.store) > 0 then
+            stores[#stores + 1] = s
+        end
+    end
+    return CreepAgent.findClosest(self.creep.pos, stores)
 end
 
 ---1. Harvester: bootstrap / fallback mobile harvester.

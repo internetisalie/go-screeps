@@ -155,8 +155,9 @@ The starter's builder has its own order, `memory.builderOrder = {v=1, room, targ
 survives refills: when the builder runs dry it refills and returns to the same site.
 
 - **Assignment** ranks construction sites by the role's site priority, then repairs: ramparts below
-  `min(50,000, RCL × 10,000)` hits and other non-wall structures below 80% hits. A build already within range 3
-  is preferred to a journey. Candidates are computed once per room per tick.
+  `min(50,000, RCL × 10,000)` hits and other non-wall structures below 80% hits. Within a site tier, a build already
+  within range 3 is preferred to a journey; the tier comes first, so a road beside the builder never outranks
+  an extension. Candidates are computed once per room per tick.
 - **Progress** is measured, not assumed: the order records the creep's position before moving and checks it
   next tick. No movement, or 15 moves without getting closer than its best range so far, counts as a failure; failures
   back off `2^failures` ticks. Moves search with `maxOps` 500, and with 4000 once the order has failed or
@@ -210,8 +211,10 @@ and at least one source container, stationary miners (one per container) plus `m
 one mobile harvester if some source has no container; otherwise two or three mobile harvesters, plus a
 carrier from RCL 2 or when energy lies on the floor.
 
-**Roster** (`Colony:computeTargetRoster`) adds upgraders (1, then 2 from RCL 2), builders (by site count and
-damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+), a
+**Roster** (`Colony:computeTargetRoster`) adds upgraders (1, then 2 from RCL 2, and one
+more, up to 4, each time spawn energy sits full with nothing to spawn), builders (by site count and
+damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
+none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
 expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester
 at RCL 6+, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
@@ -221,6 +224,10 @@ by another player.
 defender under threat, then miners, harvesters, haulers, upgraders, builders, defenders, scout, remote
 roles, reserver, claimer, pioneers, mineral harvester, healers, dismantlers, assault. Emergency spawns use
 the energy available now; others size the body to capacity and wait.
+
+**Worker energy** (`CreepAgent:acquireWorkerEnergy`): upgraders try the controller's link and container first;
+then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
+extension if spawn energy is full and nothing is waiting to spawn, and only then harvest a source themselves.
 
 **Defenders** never step onto an exit tile, and hold where they are for 15 ticks after the last hostile
 leaves the room, so one that hops back across the exit comes back into reach.
