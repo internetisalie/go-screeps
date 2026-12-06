@@ -46,6 +46,11 @@ type LogEntry struct {
 	Message string
 	// Trace is the Lua stack of an error, innermost call first.
 	Trace []string
+	// Source is an error's line of bot code, as "main.lua:12: local x = c.pos",
+	// when the error names one. Hint says in plain English what the error
+	// usually means (ExplainError). Both are empty for other entries.
+	Source string
+	Hint   string
 }
 
 // String is the plain-text form: "[bot] message", errors as "[bot] error: message".
@@ -119,7 +124,10 @@ type TurnFailure struct {
 // failures of the same kind are one run. It is the message itself, except for
 // a CPU interrupt, whose message carries a limit that moves with the bucket.
 func (vm *BotVM) logError(kind, msg string) {
-	e := vm.appendEntry(LogEntry{Tick: vm.gameTime, Level: LogError, Bot: vm.Username, Room: roomNameRE.FindString(msg), Message: msg, Trace: vm.trace})
+	e := vm.appendEntry(LogEntry{
+		Tick: vm.gameTime, Level: LogError, Bot: vm.Username, Room: roomNameRE.FindString(msg), Message: msg, Trace: vm.trace,
+		Source: vm.sourceLine(msg, vm.trace), Hint: ExplainError(msg),
+	})
 	vm.trace = nil
 	vm.statsMu.Lock()
 	defer vm.statsMu.Unlock()

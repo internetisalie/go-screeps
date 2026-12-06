@@ -245,11 +245,15 @@ func logRow(th *theme.Theme, e lua.LogEntry) core.Widget {
 		line = append(line, widgets.Tag(th, badge, ink, border))
 	}
 	row := basic.Row{Cross: layout.CrossStart, Spacing: 6, Children: line}
-	if len(e.Trace) == 0 {
+	explain := explainLines(th, e.Source, e.Hint)
+	if len(e.Trace) == 0 && len(explain) == 0 {
 		return row
 	}
-	trace := make([]core.Widget, 0, len(e.Trace)+1)
-	trace = append(trace, basic.Text{Content: "stack traceback:", Style: code.WithColor(ink)})
+	trace := make([]core.Widget, 0, len(e.Trace)+len(explain)+1)
+	trace = append(trace, explain...)
+	if len(e.Trace) > 0 {
+		trace = append(trace, basic.Text{Content: "stack traceback:", Style: code.WithColor(ink)})
+	}
 	for _, frame := range e.Trace {
 		trace = append(trace, basic.Padding{Insets: geom.Insets{Left: 24}, Child: basic.Text{Content: frame, Style: code.WithColor(ink)}})
 	}

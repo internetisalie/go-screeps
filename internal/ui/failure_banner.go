@@ -12,6 +12,7 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 )
@@ -85,6 +86,7 @@ func (s *failureBannersState) banner(ctx core.BuildContext, f lua.TurnFailure) c
 		}},
 		basic.Text{Content: f.Entry.Message, Style: code.WithMaxLines(3)},
 	}
+	lines = append(lines, explainLines(th, f.Entry.Source, f.Entry.Hint)...)
 	trace := f.Entry.Trace
 	if len(trace) > bannerTraceFrames {
 		trace = trace[:bannerTraceFrames]
@@ -132,10 +134,10 @@ func (s *failureBannersState) warningBanner(ctx core.BuildContext, msg string) c
 		Color: sty.Danger.Surface, Border: paint.Stroke{Width: 1, Color: sty.Danger.Border}, Padding: geom.Symmetric(12, 6),
 		Child: basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{
 			basic.Padding{Insets: geom.Insets{Top: 2}, Child: basic.Icon{Path: icons.Glyph("pulse"), Size: 16, Color: sty.Status.Warning}},
-			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: []core.Widget{
+			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: append([]core.Widget{
 				basic.Text{Content: "Launch problem", Style: th.Text.Control.WithColor(sty.Status.Warning)},
 				basic.Text{Content: msg, Style: th.Text.Code.WithColor(sty.Danger.Text).WithMaxLines(3)},
-			}}},
+			}, explainLines(th, "", lua.ExplainError(msg))...)}},
 			basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
 				control.Button{Label: "Copy", Style: control.ButtonQuiet, Size: control.ButtonSmall, OnPress: func() {
 					ctx.Host().SetClipboardText(msg)
@@ -153,6 +155,20 @@ func (s *failureBannersState) warningBanner(ctx core.BuildContext, msg string) c
 	}
 }
 
+// explainLines shows the line of bot code an error came from and what the
+// error usually means (lua.ExplainError), whichever of them there is.
+func explainLines(th *theme.Theme, source, hint string) []core.Widget {
+	sty := styleOf(th)
+	var out []core.Widget
+	if source != "" {
+		out = append(out, basic.Text{Content: source, Style: th.Text.Code.WithColor(sty.Text.Primary).WithMaxLines(1)})
+	}
+	if hint != "" {
+		out = append(out, basic.Text{Content: hint, Style: th.Text.Body.WithColor(sty.Text.Secondary)})
+	}
+	return out
+}
+
 // failureWhen says when the run happened and whether it goes on:
 // "failed at t1204", or "failed 37 turns in a row, t1200–t1236 · running again".
 func failureWhen(f lua.TurnFailure) string {
@@ -167,10 +183,13 @@ func failureWhen(f lua.TurnFailure) string {
 }
 
 // failureText is what Copy error puts on the clipboard: the bot, the tick,
-// the message and the whole stack, in Lua's traceback layout.
+// the message, the failing line and the whole stack, in Lua's traceback layout.
 func failureText(f lua.TurnFailure) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "[%s] %s: %s\n", f.Entry.Bot, failureWhen(f), f.Entry.Message)
+	if f.Entry.Source != "" {
+		b.WriteString(f.Entry.Source + "\n")
+	}
 	if len(f.Entry.Trace) > 0 {
 		b.WriteString("stack traceback:\n")
 		for _, frame := range f.Entry.Trace {

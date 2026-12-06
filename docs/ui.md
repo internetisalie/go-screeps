@@ -238,7 +238,7 @@ report decisions when they change through `Hive.notice`.
 - Level filter `All Info Warn Error`, a search box (message, room or traceback, case-insensitive), and
   Clear, which hides lines logged so far for that bot.
 - Rows: tick, level, message, a room tag (or `SYS` for an engine line about no room); errors and warnings
-  coloured, tracebacks indented below.
+  coloured; under an error, the line of bot code it names, a plain-English hint and the traceback.
 - The log follows new lines while scrolled to the end. Scrolled up, it holds still (new lines and lines
   the ring drops do not move it) and a round button jumps back, with a count of new lines.
 
@@ -281,8 +281,13 @@ the top bar on every page (`failure_banner.go`). Capture:
 [ui-failure-banner](captures/ui-failure-banner.png).
 
 - Bot name; "failed at t*N*" or "failed *k* turns in a row, t*a*–t*b*", then "still failing" or "running
-  again"; the message; the top four stack frames and how many more.
-- **Copy error** (bot, run, message and the whole traceback), **Logs** (opens that bot's log), and
+  again"; the message; the line of bot code it names (`LogEntry.Source`, from the message or the
+  innermost Lua frame); a plain-English hint (`LogEntry.Hint`); the top four stack frames and how many more.
+- Hints come from `lua.ExplainError`, a table of golua's runtime and compile messages (nil index or
+  call, arithmetic, concatenation, comparison, length, CPU limit, host-API panic, `error()` with a
+  table, missing module, missing `end`, `!=`, `+=`). golua's messages name no variable, so a hint says
+  what usually causes the error and the source line shows where. An error the bot raised itself gets no hint.
+- **Copy error** (bot, run, message, source line and the whole traceback), **Logs** (opens that bot's log), and
   dismiss. A dismissed banner returns when the bot starts a new run of failures (`lua.TurnFailure.ID`).
   The banner sits at a fixed place in the tree, so a dismissal survives page switches.
 - It lists bots from `BotSummaries`; NPC script failures show in their Logs and status dot only.
@@ -291,7 +296,8 @@ the top bar on every page (`failure_banner.go`). Capture:
   the world locks the binding held are released, and the Go stack goes to stderr.
 - **Launch problems** (`viewerSession.warnings`) get their own banners above the bots' — a save that
   could not be read (moved to `<state>.bad-<unix time>` before the new world's first autosave), bots
-  or NPC scripts that would not load, a malformed `-bot` entry — with **Copy** and dismiss.
+  or NPC scripts that would not load, a malformed `-bot` entry — with a hint when `lua.ExplainError`
+  knows the message, **Copy** and dismiss.
 
 ## Snapshots
 
