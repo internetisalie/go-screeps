@@ -12,20 +12,16 @@ import (
 // pillHeight is the height of a progressPill, a caption line with room round it.
 const pillHeight = 18
 
-// Pill fill strengths: under a label the fill is faint so the text keeps its
-// contrast; a pill with no label carries its meaning in the fill alone.
+// Pill fill strengths: under text the fill is faint so the words keep their
+// contrast; under an icon it is strong enough to read as a gauge at a glance.
 const (
-	labelledPillFill = 0.24
-	barePillFill     = 0.7
+	textPillFill = 0.24
+	iconPillFill = 0.6
 )
 
-// progressPill is a rounded track filled to ratio in color, with an optional
-// label on top: the bot card's energy bar and its goal.
-func progressPill(ratio float32, color, track geom.Color, label core.Widget) core.Widget {
-	alpha := float32(barePillFill)
-	if label != nil {
-		alpha = labelledPillFill
-	}
+// progressPill is a rounded track filled to ratio in color at alpha, with an
+// optional label on top: the bot card's energy bar and its goal.
+func progressPill(ratio float32, color geom.Color, alpha float32, track geom.Color, label core.Widget) core.Widget {
 	children := []core.Widget{control.CustomPaint{Painter: pillPainter{ratio: geom.Clamp32(ratio, 0, 1), fill: color.WithAlpha(alpha), track: track}}}
 	if label != nil {
 		children = append(children, basic.Padding{Insets: geom.Insets{Left: 7, Right: 7}, Child: basic.Align{Alignment: layout.AlignCenterLeft, Child: label}})

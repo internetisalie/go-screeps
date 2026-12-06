@@ -168,10 +168,10 @@ func (c colonyCard) stats(status string, statusCol geom.Color, progress float32)
 	if bs.EnergyCap > 0 {
 		ratio = geom.Clamp32(float32(bs.EnergyAvail)/float32(bs.EnergyCap), 0, 1)
 	}
-	bar := basic.SizedBox{Width: cardEnergyBarWidth, Child: progressPill(ratio, sty.Gauge.Energy, sty.Gauge.Track, stat(energyIcon, energy))}
+	bar := basic.SizedBox{Width: cardEnergyBarWidth, Child: progressPill(ratio, sty.Gauge.Energy, iconPillFill, sty.Gauge.Track, basic.Icon{Path: energyIcon, Size: 12, Color: sty.Text.Primary, Label: energy})}
 	var goal core.Widget = basic.Text{Content: status, Style: th.Text.Caption.WithColor(statusCol).WithMaxLines(1)}
 	if progress >= 0 {
-		goal = progressPill(progress, statusCol, sty.Gauge.Track, goal)
+		goal = progressPill(progress, statusCol, textPillFill, sty.Gauge.Track, goal)
 	}
 	goal = overlay.Tooltip{Message: status, Child: goal}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
