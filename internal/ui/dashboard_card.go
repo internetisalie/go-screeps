@@ -18,7 +18,7 @@ import (
 	"go-screeps/internal/ui/widgets"
 )
 
-const summaryCardHeight = 66
+const summaryCardHeight = 70
 
 type roomCardLayout struct {
 	room   dashboardRoom
@@ -44,7 +44,7 @@ func (c roomCardLayout) identity() core.Widget {
 
 func (c roomCardLayout) energy() core.Widget {
 	r := c.room
-	return stacked.gauge("ϟ  Energy", fmt.Sprintf("%d / %d (%d%%)", r.energy, r.capacity, 100*r.energy/max(1, r.capacity)), r.energy, r.capacity, styleOf(c.th).Status.Success, c.th)
+	return stacked.gauge("ϟ  Energy", fmt.Sprintf("%d / %d (%d%%)", r.energy, r.capacity, 100*r.energy/max(1, r.capacity)), r.energy, r.capacity, styleOf(c.th).Gauge.Energy, c.th)
 }
 
 func (c roomCardLayout) summaryEnergy() core.Widget {
@@ -52,7 +52,7 @@ func (c roomCardLayout) summaryEnergy() core.Widget {
 	ratio := geom.Clamp32(float32(r.energy)/float32(max(1, r.capacity)), 0, 1)
 	return basic.Column{Cross: layout.CrossStart, Spacing: 2, Children: []core.Widget{
 		c.text(fmt.Sprintf("ϟ Energy   %d / %d (%d%%)", r.energy, r.capacity, 100*r.energy/max(1, r.capacity))),
-		basic.SizedBox{Width: 108, Height: 3, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Status.Success, sty.Gauge.Track}}},
+		basic.SizedBox{Width: 108, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Gauge.Energy, sty.Gauge.Track}}},
 	}}
 }
 

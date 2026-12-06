@@ -118,22 +118,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 			pct = int(ratio * 100)
 		}
 		const gclBarW = float32(84)
-		gclBar := basic.SizedBox{
-			Width:  gclBarW,
-			Height: 7,
-			Child: basic.Container{
-				Color:  sty.Gauge.Track,
-				Radius: 3,
-				Child: basic.Align{
-					Alignment: layout.AlignCenterLeft,
-					Child: basic.SizedBox{
-						Width:  max(float32(3), gclBarW*ratio),
-						Height: 7,
-						Child:  basic.Container{Color: sty.Status.Accent, Radius: 3},
-					},
-				},
-			},
-		}
+		gclBar := basic.SizedBox{Width: gclBarW, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Status.Accent, sty.Gauge.Track}}}
 		children = append(children,
 			basic.Text{Content: fmt.Sprintf("GCL %d", emp.GCLLevel), Style: th.Text.Caption.WithColor(sty.Text.Primary)},
 			gclBar,
