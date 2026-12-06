@@ -687,6 +687,9 @@ function Colony:manageSpawning()
     end)
     local targets, scoutTarget = rmem.desiredRoles, rmem.scoutTarget
 
+    -- The goal's progress for the viewer's bot card: energy saved toward the
+    -- next body, or ticks of the body spawning. Cleared for goals without one.
+    rmem.nextSpawnHave, rmem.nextSpawnNeed = nil, nil
     local spawn = RoomPlanner.getPrimarySpawn(room)
     if not spawn then
         rmem.nextSpawn = "no spawn"
@@ -695,6 +698,10 @@ function Colony:manageSpawning()
     if spawn.spawning then
         local sname = (type(spawn.spawning) == "table" and spawn.spawning.name) or nil
         rmem.nextSpawn = sname and ("spawning " .. tostring(sname)) or "spawning"
+        local need = type(spawn.spawning) == "table" and spawn.spawning.needTime
+        if need and need > 0 then
+            rmem.nextSpawnHave, rmem.nextSpawnNeed = need - (spawn.spawning.remainingTime or 0), need
+        end
         return
     end
 
@@ -789,13 +796,15 @@ function Colony:manageSpawning()
     end
 
     if not body then
-        rmem.nextSpawn = string.format("saving for %s (%d/%d)", roleToSpawn, energyAvail, Colony.minRoleCost(roleToSpawn))
+        rmem.nextSpawn = "saving for " .. roleToSpawn
+        rmem.nextSpawnHave, rmem.nextSpawnNeed = energyAvail, Colony.minRoleCost(roleToSpawn)
         return
     end
 
     local cost = Colony.bodyCost(body)
     if energyAvail < cost then
-        rmem.nextSpawn = string.format("saving for %s (%d/%d)", roleToSpawn, energyAvail, cost)
+        rmem.nextSpawn = "saving for " .. roleToSpawn
+        rmem.nextSpawnHave, rmem.nextSpawnNeed = energyAvail, cost
         return
     end
 

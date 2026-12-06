@@ -103,6 +103,7 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	bs, th := c.summary, c.th
 	statusCol := sty.Status.Success
 	statusLine := "Economy stable"
+	progress := float32(-1)
 	switch {
 	case bs.ThreatLevel > 0 || bs.Hostiles > 0:
 		statusCol = sty.Status.Danger
@@ -112,6 +113,9 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 		statusLine = fmt.Sprintf("Raid → %s", bs.RaidTarget)
 	case bs.NextSpawn != "":
 		statusLine = bs.NextSpawn
+		if bs.NextSpawnNeed > 0 {
+			progress = float32(bs.NextSpawnHave) / float32(bs.NextSpawnNeed)
+		}
 	}
 
 	targetRoom := bs.HomeRoom
@@ -119,7 +123,7 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 		Size:     layout.MainMin,
 		Cross:    layout.CrossStretch,
 		Spacing:  5,
-		Children: []core.Widget{c.title(), c.stats(statusLine, statusCol)},
+		Children: []core.Widget{c.title(), c.stats(statusLine, statusCol, progress)},
 	})
 	if targetRoom == "" || c.onRoom == nil {
 		return card
@@ -145,8 +149,9 @@ func (c colonyCard) title() core.Widget {
 }
 
 // stats is the second line: the creep count, the energy bar, and what the bot
-// is doing in the room left, cut short with the whole of it in a tooltip.
-func (c colonyCard) stats(status string, statusCol geom.Color) core.Widget {
+// is doing in the room left, cut short with the whole of it in a tooltip. A
+// goal with progress (progress >= 0) sits on a pill filled that far.
+func (c colonyCard) stats(status string, statusCol geom.Color, progress float32) core.Widget {
 	bs, sty, th := c.summary, styleOf(c.th), c.th
 	total := 0
 	for _, count := range bs.RoleCounts {
@@ -163,8 +168,12 @@ func (c colonyCard) stats(status string, statusCol geom.Color) core.Widget {
 	if bs.EnergyCap > 0 {
 		ratio = geom.Clamp32(float32(bs.EnergyAvail)/float32(bs.EnergyCap), 0, 1)
 	}
-	bar := basic.SizedBox{Width: cardEnergyBarWidth, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Gauge.Energy, sty.Gauge.Track}}}
-	goal := overlay.Tooltip{Message: status, Child: basic.Text{Content: status, Style: th.Text.Caption.WithColor(statusCol).WithMaxLines(1)}}
+	bar := basic.SizedBox{Width: cardEnergyBarWidth, Child: progressPill(ratio, sty.Gauge.Energy, sty.Gauge.Track, nil)}
+	var goal core.Widget = basic.Text{Content: status, Style: th.Text.Caption.WithColor(statusCol).WithMaxLines(1)}
+	if progress >= 0 {
+		goal = progressPill(progress, statusCol, sty.Gauge.Track, goal)
+	}
+	goal = overlay.Tooltip{Message: status, Child: goal}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
 		stat(creepIcon, "creeps"),
 		basic.Text{Content: fmt.Sprint(total), Style: caption},

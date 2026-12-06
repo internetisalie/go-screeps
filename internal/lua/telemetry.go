@@ -15,15 +15,18 @@ const maxTelemetryScan = 2048
 // BotSummary holds a high-level snapshot of one Lua bot's economy, planning,
 // and combat/raid strategy for display in the viewer's Bot Brain sidebar panel.
 type BotSummary struct {
-	Username                          string
-	HomeRoom                          string
-	RCL                               int
-	EnergyAvail                       int
-	EnergyCap                         int
-	CreepCount                        int
-	RoleCounts                        map[string]int
-	DesiredRoles                      map[string]int
-	NextSpawn                         string
+	Username     string
+	HomeRoom     string
+	RCL          int
+	EnergyAvail  int
+	EnergyCap    int
+	CreepCount   int
+	RoleCounts   map[string]int
+	DesiredRoles map[string]int
+	NextSpawn    string
+	// NextSpawnHave and NextSpawnNeed are the goal's progress, when it has
+	// one: energy saved toward the next body, or ticks of it spawning.
+	NextSpawnHave, NextSpawnNeed      int
 	ThreatLevel                       int
 	Hostiles                          int
 	RemoteRoom                        string
@@ -263,6 +266,8 @@ func (sum *BotSummary) readRoomMemory(memTbl *rt.Table, bestRoom string) {
 				sum.HarvesterShortfalls, _ = asInt(tblGet(rm, "harvesterShortfalls"))
 				if ns, ok := tblGet(rm, "nextSpawn").TryString(); ok && ns != "" {
 					sum.NextSpawn = ns
+					sum.NextSpawnHave, _ = asInt(tblGet(rm, "nextSpawnHave"))
+					sum.NextSpawnNeed, _ = asInt(tblGet(rm, "nextSpawnNeed"))
 				}
 				sum.readDesiredRoles(rm)
 

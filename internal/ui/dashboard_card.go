@@ -83,8 +83,10 @@ func (c roomCardLayout) expanded(strategy lua.BotSummary) core.Widget {
 	threat, ink := c.threat(strategy.ThreatLevel)
 	next, saving := strategy.NextSpawn, "none"
 	if goal, ok := strings.CutPrefix(next, "saving for "); ok {
-		next, saving, _ = strings.Cut(goal, " (")
-		saving = strings.TrimSuffix(saving, ")")
+		next = goal
+		if strategy.NextSpawnNeed > 0 {
+			saving = fmt.Sprintf("%d/%d", strategy.NextSpawnHave, strategy.NextSpawnNeed)
+		}
 	} else {
 		next = strings.TrimPrefix(next, "spawning ")
 	}
