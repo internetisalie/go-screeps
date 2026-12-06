@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"image"
 	"log"
 	"net"
 	"os"
@@ -16,6 +17,8 @@ import (
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
+
+	"go-screeps/internal/desktop"
 )
 
 var (
@@ -190,8 +193,15 @@ func Run() error {
 	if *local {
 		launch = localSim
 	}
+	installDesktopFile()
+	icons := make([]image.Image, len(desktop.IconSizes))
+	for i, size := range desktop.IconSizes {
+		icons[i] = desktop.Icon(size)
+	}
 	app := gowaku.App{
-		Title:     "Go-Screeps",
+		Title:     desktop.Name,
+		AppID:     desktop.AppID,
+		Icon:      icons,
 		Width:     1280,
 		Height:    800,
 		MinSize:   viewerMinSize,
@@ -227,4 +237,20 @@ func checkLaunchModeFlags(local bool, botSpec string) error {
 		return conflict
 	}
 	return nil
+}
+
+// installDesktopFile writes the desktop file and icon the desktop matches the window with by its
+// app id, before the window opens. A failure costs only the icon, so it is logged, not returned.
+func installDesktopFile() {
+	p, ok := desktop.PathsFor(os.Environ())
+	if !ok {
+		return
+	}
+	exe, err := os.Executable()
+	if err == nil {
+		err = desktop.Install(p, exe)
+	}
+	if err != nil {
+		log.Printf("desktop file not written; the window shows the default icon: %v", err)
+	}
 }
