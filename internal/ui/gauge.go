@@ -44,6 +44,9 @@ func (g gauge) Build(core.BuildContext) core.Widget {
 		ink = sty.Text.Secondary
 	}
 	value := basic.Text{Content: g.valueText, Style: caption.WithColor(ink)}
+	if g.mode == compact && g.valueText == "" {
+		return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.SizedBox{Width: sty.Metrics.GaugeLabelWidth, Child: label}, basic.Expanded{Child: track}}}
+	}
 	if g.mode == compact {
 		return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.SizedBox{Width: sty.Metrics.GaugeLabelWidth, Child: label}, basic.Expanded{Child: track}, basic.Expanded{Child: basic.Align{Alignment: layout.AlignCenterRight, Child: value}}}}
 	}

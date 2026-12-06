@@ -57,12 +57,14 @@ func (s *worldPaneState) buildSB1(th *theme.Theme) core.Widget {
 }
 
 // Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, page toolbar).
-// Minimum widths of the empire bar's changing labels: "Tick 9999999",
-// "999 t/s" or "PAUSED" in its badge, and "100%".
+// Minimum widths of the empire bar's changing labels: "Tick 9999999", and
+// "999 t/s" or "PAUSED" in its badge.
 const (
-	tickLabelWidth    = 76
-	rateBadgeWidth    = 62
-	percentLabelWidth = 32
+	tickLabelWidth = 76
+	rateBadgeWidth = 62
+	// gclGaugeWidth is the top bar's GCL gauge: its label and an 84 px bar,
+	// with the figures in its tooltip.
+	gclGaugeWidth = 44 + 6 + 84
 )
 
 func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
@@ -111,18 +113,10 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 
 	if s.session.localRunner != nil {
 		emp := s.session.localRunner.EmpireStats()
-		ratio := float32(0)
-		pct := 0
-		if emp.GCLTotal > 0 {
-			ratio = geom.Clamp32(float32(emp.GCLProgress)/float32(emp.GCLTotal), 0, 1)
-			pct = int(ratio * 100)
-		}
-		const gclBarW = float32(84)
-		gclBar := basic.SizedBox{Width: gclBarW, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Status.Accent, sty.Gauge.Track}}}
+		gcl := compact.gauge(fmt.Sprintf("GCL %d", emp.GCLLevel), "", emp.GCLProgress, emp.GCLTotal, sty.Status.Accent, th)
+		gclTip := fmt.Sprintf("%d / %d control points to GCL %d", emp.GCLProgress, emp.GCLTotal, emp.GCLLevel+1)
 		children = append(children,
-			basic.Text{Content: fmt.Sprintf("GCL %d", emp.GCLLevel), Style: th.Text.Caption.WithColor(sty.Text.Primary)},
-			gclBar,
-			basic.ConstrainedBox{MinWidth: percentLabelWidth, Child: widgets.Muted(th, fmt.Sprintf("%d%%", pct))},
+			overlay.Tooltip{Message: gclTip, Child: basic.SizedBox{Width: gclGaugeWidth, Child: gcl}},
 			widgets.Muted(th, fmt.Sprintf("•  Colonies %d   Rooms %d   Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps)),
 		)
 		if rates := energyRates(emp, th); rates != nil {

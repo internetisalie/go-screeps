@@ -30,12 +30,12 @@ and the failure banner (below).
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
 **Top bar.** Left to right: the room in view, the tick, a rate badge, then for a local simulation GCL
-level with a progress bar and percentage, colony, room and creep counts, and the first bot's energy:
+level with a progress bar (control points in its tooltip), colony, room and creep counts, and the first bot's energy:
 harvested and spent per tick over the last 100 ticks, then the net in green or red
 (`LocalRunner.EmpireStats`, from `World.EnergyLedger`; spending counts spawning, renewing, building,
 repairing, upgrading and tower actions). The badge shows the
 *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in its tooltip, or
-`PAUSED`; a remote session shows the requested rate. The tick, badge and percentage have minimum widths
+`PAUSED`; a remote session shows the requested rate. The tick and badge have minimum widths, and the GCL gauge a fixed one,
 so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
 pill.
 

@@ -10,7 +10,6 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
@@ -44,16 +43,7 @@ func (c roomCardLayout) identity() core.Widget {
 
 func (c roomCardLayout) energy() core.Widget {
 	r := c.room
-	return stacked.gauge("ϟ  Energy", fmt.Sprintf("%d / %d (%d%%)", r.energy, r.capacity, 100*r.energy/max(1, r.capacity)), r.energy, r.capacity, styleOf(c.th).Gauge.Energy, c.th)
-}
-
-func (c roomCardLayout) summaryEnergy() core.Widget {
-	r, sty := c.room, styleOf(c.th)
-	ratio := geom.Clamp32(float32(r.energy)/float32(max(1, r.capacity)), 0, 1)
-	return basic.Column{Cross: layout.CrossStart, Spacing: 2, Children: []core.Widget{
-		c.text(fmt.Sprintf("ϟ Energy   %d / %d (%d%%)", r.energy, r.capacity, 100*r.energy/max(1, r.capacity))),
-		basic.SizedBox{Width: 108, Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{ratio, sty.Gauge.Energy, sty.Gauge.Track}}},
-	}}
+	return stacked.gauge("ϟ  Energy", fmt.Sprintf("%d / %d", r.energy, r.capacity), r.energy, r.capacity, styleOf(c.th).Gauge.Energy, c.th)
 }
 
 func (c roomCardLayout) threat(level int) (string, geom.Color) {
@@ -72,7 +62,7 @@ func (c roomCardLayout) compact() core.Widget {
 	th := c.th
 	threat, ink := c.threat(0)
 	header := basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(c.room.level, th)}}
-	metrics := basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Child: c.summaryEnergy()}, c.text(fmt.Sprintf("Creeps  %d", c.room.creeps))}}
+	metrics := basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Child: c.energy()}, c.text(fmt.Sprintf("Creeps  %d", c.room.creeps))}}
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 3, Child: widgets.Column(header, metrics)}, basic.Expanded{Child: widgets.Column(basic.Text{Content: "△  " + threat, Style: th.Text.Caption.WithColor(ink)}, c.text("◎  "+dashboardValue(c.target)))}, c.text("⌄")}}
 }
 
