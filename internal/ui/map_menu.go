@@ -25,8 +25,8 @@ func (s *worldPaneState) openTileMenu(ctx core.BuildContext, pos geom.Offset) {
 }
 
 // tileMenu is what can be done with a tile and the entity on top of it: copy
-// them for the Console, send a test raid in from the nearest edge, and follow,
-// open or change a creep.
+// them for the Console, send a test raid in from the nearest edge, place
+// structures and energy, and follow, open or change a creep.
 func (s *worldPaneState) tileMenu(ctx core.BuildContext, x, y int) []overlay.MenuItem {
 	copyText := func(label, text string) overlay.MenuItem {
 		return overlay.MenuItem{Action: interact.Action{Label: label, OnInvoke: func() { ctx.Host().SetClipboardText(text) }}}
@@ -39,6 +39,9 @@ func (s *worldPaneState) tileMenu(ctx core.BuildContext, x, y int) []overlay.Men
 	items = append(items, copyText("Copy RoomPosition", fmt.Sprintf("new RoomPosition(%d, %d, '%s')", x, y, s.snap.Room)))
 	if raid := s.raidMenu(x, y); len(raid) > 0 {
 		items = append(items, overlay.MenuItem{Separator: true}, overlay.MenuItem{Action: interact.Action{Label: "Send test raid"}, Items: raid})
+	}
+	if place := s.placeMenu(x, y); len(place) > 0 {
+		items = append(items, overlay.MenuItem{Action: interact.Action{Label: "Place"}, Items: place})
 	}
 	if len(objs) == 0 || (objs[0].Type != "creep" && objs[0].Type != "powerCreep") {
 		return items

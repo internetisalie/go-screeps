@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
@@ -84,4 +85,102 @@ func (s *worldPaneState) sandboxMenu(obj screeps.RoomObject) []overlay.MenuItem 
 		{Separator: true},
 		edit("Kill (leaves a tombstone)", lua.SandboxEdit{Kill: true}),
 	}
+}
+
+// placeSites are the construction sites Place offers, roughly in the order a
+// base grows.
+var placeSites = []string{
+	engine.StructureRoad, engine.StructureExtension, engine.StructureContainer, engine.StructureTower,
+	engine.StructureRampart, engine.StructureWall, engine.StructureSpawn, engine.StructureStorage, engine.StructureLink,
+}
+
+// placeMenu is Place's submenu for a tile of the room in view: construction
+// sites, greyed where the game's rules refuse them, a built container or
+// storage full of energy, and an energy pile. Sites and structures go to the
+// room's owner; in a room nobody owns, each bot gets a submenu of its own. It
+// is empty outside a local simulation and on a wall.
+func (s *worldPaneState) placeMenu(x, y int) []overlay.MenuItem {
+	runner, room := s.session.localRunner, s.snap.Room
+	if runner == nil || terrainAt(&s.snap, x, y) == "wall" {
+		return nil
+	}
+	do := func(label string, edit func(*engine.World) error) overlay.MenuItem {
+		return overlay.MenuItem{Action: interact.Action{Label: label, OnInvoke: func() { _ = runner.SandboxDo(edit) }}}
+	}
+	forOwner := func(owner string) []overlay.MenuItem {
+		var sites []overlay.MenuItem
+		for _, st := range placeSites {
+			label := strings.ToUpper(st[:1]) + st[1:]
+			if st == engine.StructureWall {
+				label = "Wall"
+			}
+			if runner.World().SandboxSiteCode(owner, room, x, y, st) != engine.OK {
+				sites = append(sites, overlay.MenuItem{Action: interact.Action{Label: label}})
+				continue
+			}
+			sites = append(sites, do(label, func(w *engine.World) error {
+				if code := w.SandboxSite(owner, room, x, y, st); code != engine.OK {
+					return fmt.Errorf("site refused: %d", code)
+				}
+				return nil
+			}))
+		}
+		fits := runner.World().SandboxStructureFits(room, x, y)
+		built := func(label, st string) overlay.MenuItem {
+			if !fits {
+				return overlay.MenuItem{Action: interact.Action{Label: label}}
+			}
+			return do(label, func(w *engine.World) error { return w.SandboxStructure(owner, room, x, y, st) })
+		}
+		return []overlay.MenuItem{
+			{Action: interact.Action{Label: "Construction site"}, Items: sites},
+			built("Built container (full of energy)", engine.StructureContainer),
+			built("Built storage (full of energy)", engine.StructureStorage),
+		}
+	}
+	var items []overlay.MenuItem
+	if owner := s.roomOwner(); owner != "" {
+		items = forOwner(owner)
+	} else {
+		for _, bot := range runner.Bots() {
+			items = append(items, overlay.MenuItem{Action: interact.Action{Label: "For " + bot.Username}, Items: forOwner(bot.UserID)})
+		}
+	}
+	return append(items, overlay.MenuItem{Separator: true}, do("Energy pile (1,000)", func(w *engine.World) error {
+		return w.SandboxEnergyPile(room, x, y, 1000)
+	}))
+}
+
+// roomOwner is the ID of the player who owns the room in view's controller,
+// or "".
+func (s *worldPaneState) roomOwner() string {
+	for _, o := range s.snap.Objects {
+		if o.Type == "controller" {
+			return o.User
+		}
+	}
+	return ""
+}
+
+// controllerSandboxButton opens an owned controller's Sandbox menu: set its
+// RCL, or raise its owner's GCL a level.
+func (s *worldPaneState) controllerSandboxButton(ctrl screeps.RoomObject) core.Widget {
+	runner, room := s.session.localRunner, s.snap.Room
+	return basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
+		return widgets.IconButton("Sandbox", "Sandbox: change this controller now", icons.Glyph("flask"), false, func() {
+			var levels []overlay.MenuItem
+			for n := 1; n <= 8; n++ {
+				levels = append(levels, overlay.MenuItem{Action: interact.Action{
+					Label: fmt.Sprintf("RCL %d", n), Checkable: true, Checked: n == ctrl.Level,
+					OnInvoke: func() { _ = runner.SandboxDo(func(w *engine.World) error { return w.SandboxRCL(room, n) }) },
+				}})
+			}
+			overlay.ShowMenuBelow(ctx, ctx.RenderObject(), []overlay.MenuItem{
+				{Action: interact.Action{Label: "Set RCL"}, Items: levels},
+				{Action: interact.Action{Label: "GCL +1 for " + s.snap.Users[ctrl.User], OnInvoke: func() {
+					_ = runner.SandboxDo(func(w *engine.World) error { w.SandboxGCLUp(ctrl.User); return nil })
+				}}},
+			}, false)
+		})
+	}}
 }

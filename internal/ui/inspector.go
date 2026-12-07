@@ -240,13 +240,16 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		}
 
 		selObj := tileObjs[s.selectedStackIdx]
-		var followToggle core.Widget
-		if selObj.Type == "creep" || selObj.Type == "powerCreep" {
-			followToggle = s.creepControls(selObj)
+		var controls core.Widget
+		switch {
+		case selObj.Type == "creep" || selObj.Type == "powerCreep":
+			controls = s.creepControls(selObj)
+		case selObj.Type == "controller" && selObj.User != "" && s.session.localRunner != nil:
+			controls = s.controllerSandboxButton(selObj)
 		}
 		d := describeEntity(selObj, s.snap.GameTime)
 		d.assignment = s.creepAssignment(selObj)
-		rows = append(rows, entityCard{details: d, users: s.snap.Users, trailing: followToggle, th: th})
+		rows = append(rows, entityCard{details: d, users: s.snap.Users, trailing: controls, th: th})
 	} else {
 		rows = append(rows, widgets.Empty(th, "Empty tile."))
 	}

@@ -96,7 +96,16 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   path". Shift+click on the same tile again takes it away, and it goes with the selection.
 - **Tile menu** (`map_menu.go`): a right click without a drag selects the tile, without following,
   and opens Copy ID (the top entity's), Copy RoomPosition (`new RoomPosition(x, y, 'room')`), in a
-  local simulation Send test raid, and for a creep Follow, Open in Memory and the Sandbox submenu.
+  local simulation Send test raid and Place, and for a creep Follow, Open in Memory and the Sandbox
+  submenu.
+- **Place** (`sandbox_menu.go` `placeMenu`, `engine/sandbox_place.go`): a construction site by the
+  game's own rules, those it would refuse greyed; a built container or storage full of energy,
+  greyed on a tile that already holds a structure other than a road or rampart; and a 1,000-energy
+  pile. Sites and structures go to the room's owner, or in a room nobody owns to the bot picked
+  from a submenu per bot. Each lands at once between ticks, paused or running.
+- **Controller Sandbox menu** (`controllerSandboxButton`): an owned controller's card has a flask
+  button whose menu sets the RCL from 1 to 8, starting the level afresh with a full downgrade timer
+  and recording it in the event feed, and raises the owner's GCL to the start of the next level.
 - **Send test raid** (`sandbox_menu.go` `raidMenu`, `engine/sandbox.go` `SandboxRaid`): names the
   room's open edge nearest the tile and offers a lone melee invader, a small squad (melee, ranged,
   healer) or a big boosted squad of five. The squad enters on that edge's open tiles, the first

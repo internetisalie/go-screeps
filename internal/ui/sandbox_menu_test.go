@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/screeps"
 
 	"github.com/bankai-tensei/gowaku/gowakutest"
 )
@@ -81,4 +82,93 @@ func TestRaidMenu(t *testing.T) {
 	if invaders != 3 {
 		t.Errorf("%d invaders on the south edge, want 3", invaders)
 	}
+}
+
+// Place offers sites by the game's rules for the room's owner, greying those
+// refused, and places sites, full structures and energy at once.
+func TestPlaceMenu(t *testing.T) {
+	sc, _, _ := testScene(t)
+	runner := sc.session.localRunner
+	runner.SetPaused(true)
+	s := &worldPaneState{worldScene: sc}
+	x, y := openTile(t, sc)
+	items := s.placeMenu(x, y)
+	if len(items) != 5 || items[0].Action.Label != "Construction site" {
+		t.Fatalf("menu %+v", items)
+	}
+	enabled := map[string]bool{}
+	for _, it := range items[0].Items {
+		enabled[it.Action.Label] = it.Action.Enabled()
+	}
+	if !enabled["Road"] || enabled["Tower"] {
+		t.Errorf("at RCL 1: %v", enabled)
+	}
+	items[1].Action.OnInvoke() // the full container
+	items[4].Action.OnInvoke() // the energy pile
+	on := tileTypes(runner.Snapshot(), x, y)
+	if on["container"] != engine.ContainerCapacity || on["resource"] == 0 {
+		t.Errorf("on the tile: %v", on)
+	}
+	if again := s.placeMenu(x, y); again[1].Action.Enabled() || again[2].Action.Enabled() {
+		t.Error("a built structure is offered on the container's tile")
+	}
+	if s.placeMenu(0, 0) != nil {
+		t.Error("Place offered on a wall")
+	}
+}
+
+// An owned controller's Sandbox button sets its RCL.
+func TestControllerSandbox(t *testing.T) {
+	sc, _, _ := testScene(t)
+	runner := sc.session.localRunner
+	runner.SetPaused(true)
+	for _, o := range sc.snap.Objects {
+		if o.Type == "controller" {
+			sc.cam.SelectedX, sc.cam.SelectedY = o.X, o.Y
+		}
+	}
+	var m worldModel
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	for _, it := range []string{"Sandbox", "Set RCL", "RCL 5"} {
+		if _, ok := tt.Find(it); !ok {
+			t.Fatalf("no %q:\n%s", it, tt.Dump())
+		}
+		tt.Tap(it)
+	}
+	for _, o := range runner.Snapshot().Objects {
+		if o.Type == "controller" && o.Level != 5 {
+			t.Errorf("controller at RCL %d", o.Level)
+		}
+	}
+}
+
+// openTile is a plain tile of the room in view with nothing on it.
+func openTile(t *testing.T, sc *worldScene) (int, int) {
+	t.Helper()
+	used := map[[2]int]bool{}
+	for _, o := range sc.snap.Objects {
+		used[[2]int{o.X, o.Y}] = true
+	}
+	for y := 10; y < 40; y++ {
+		for x := 10; x < 40; x++ {
+			if terrainAt(&sc.snap, x, y) == "plain" && !used[[2]int{x, y}] {
+				return x, y
+			}
+		}
+	}
+	t.Fatal("no open tile")
+	return 0, 0
+}
+
+// tileTypes are the types of the objects on (x, y), each with its stored
+// energy, or 1 for one that stores none.
+func tileTypes(snap screeps.RoomSnapshot, x, y int) map[string]int {
+	on := map[string]int{}
+	for _, o := range snap.Objects {
+		if o.X == x && o.Y == y {
+			n, _ := intField(o.Store, "energy")
+			on[o.Type] = max(n, 1)
+		}
+	}
+	return on
 }

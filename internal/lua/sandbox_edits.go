@@ -1,5 +1,7 @@
 package lua
 
+import "go-screeps/internal/engine"
+
 // SandboxEdit is one of the viewer's sandbox edits to a creep: set exactly one
 // field.
 type SandboxEdit struct {
@@ -44,4 +46,18 @@ func (r *LocalRunner) SandboxRaid(room string, x, y int, kinds []string, boosted
 		r.notifyDebug()
 	}
 	return n, err
+}
+
+// SandboxDo runs edit on the world now, between ticks, and tells the viewer
+// when it succeeds; edit calls one of the engine's Sandbox edits.
+func (r *LocalRunner) SandboxDo(edit func(*engine.World) error) error {
+	if err := r.lockStep(); err != nil {
+		return err
+	}
+	err := edit(r.world)
+	r.stepMu.Unlock()
+	if err == nil {
+		r.notifyDebug()
+	}
+	return err
 }
