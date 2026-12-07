@@ -130,7 +130,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   the room's energy went over the window, as wide as the energy a tick: yellow from a source, amber from
   a container, the ground or a tombstone, orange from other stores and links, green into upgrading, blue
   into building and repairing. Energy a creep carries counts from where it took it (`engine`'s
-  `EnergyFlows`: a source, store or pile), so a hauler's trips draw container → storage. Arrows of one
+  `EnergyFlows`: a source, store or pile), so a hauler's trips draw container → storage; energy carried
+  in from another room counts from the edge tile the creep entered on, also amber. Arrows of one
   kind from one tile into one type of target merge per cluster of targets within 3 tiles, ending at the
   cluster's weighted centre; at most 40 are drawn, none under 0.05 a tick. An arrow fades by how long
   ago its energy last moved, down to 20% for energy that last moved at the window's start, and one from

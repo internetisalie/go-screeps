@@ -211,7 +211,7 @@ func arrowColor(kind, fromType string, pal style.Energy) geom.Color {
 		return pal.Work
 	case fromType == engine.TypeSource:
 		return pal.Harvest
-	case fromType == engine.StructureContainer || fromType == engine.TypeResource || fromType == engine.TypeTombstone || fromType == engine.TypeRuin:
+	case fromType == engine.StructureContainer || fromType == engine.TypeResource || fromType == engine.TypeTombstone || fromType == engine.TypeRuin || fromType == engine.EndExit:
 		return pal.Haul
 	}
 	return pal.Deliver

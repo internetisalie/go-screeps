@@ -18,9 +18,14 @@ const (
 	FlowTower = "tower"
 )
 
+// EndExit is the type of a flow's start where a creep carried its energy in
+// from another room: the tile it entered on.
+const EndExit = "exit"
+
 // FlowEnd is where energy left or arrived: a tile, and the type of what was
-// there (a structure type, TypeSource, TypeResource for the ground, or
-// TypeCreep for a creep whose energy came from nowhere known).
+// there (a structure type, TypeSource, TypeResource for the ground, EndExit
+// for the edge energy came in at, or TypeCreep for a creep whose energy came
+// from nowhere known).
 type FlowEnd struct {
 	X, Y int
 	Type string

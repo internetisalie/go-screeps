@@ -581,6 +581,10 @@ func commitTransfers(w *World, transfers []transfer) {
 		tr.creep.X = tr.nx
 		tr.creep.Y = tr.ny
 		tr.toRoom.Entities[tr.creep.ID] = tr.creep
+		if tr.creep.energyFrom.Type != "" {
+			// Where it got its energy is a tile of the room it left.
+			tr.creep.energyFrom = FlowEnd{X: tr.nx, Y: tr.ny, Type: EndExit}
+		}
 
 		// Record cross-room incursion when a creep enters a room owned by another player.
 		for _, ent := range tr.toRoom.Entities {

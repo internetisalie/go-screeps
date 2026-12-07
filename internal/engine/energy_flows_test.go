@@ -89,3 +89,23 @@ func TestEnergyFlowSpawn(t *testing.T) {
 		t.Fatalf("spawn: %+v", s)
 	}
 }
+
+// Energy a creep carries into another room comes from the edge it entered
+// on, not from the tile of the room it left where it picked the energy up.
+func TestEnergyFlowFromAnotherRoom(t *testing.T) {
+	w, room, user, _ := setupTestRoom(t)
+	other := &Room{Name: "other", Entities: map[string]*Entity{}}
+	hauler := addTestCreep(w, room, user, "hauler", 49, 20, []string{PartCarry, PartMove})
+	hauler.energyFrom = FlowEnd{X: 30, Y: 30, Type: TypeResource}
+	idle := addTestCreep(w, room, user, "idle", 10, 10, []string{PartMove})
+	commitTransfers(w, []transfer{
+		{creep: hauler, fromRoom: room, toRoom: other, nx: 0, ny: 20},
+		{creep: idle, fromRoom: room, toRoom: other, nx: 0, ny: 10},
+	})
+	if got := carried(hauler); got != (FlowEnd{X: 0, Y: 20, Type: EndExit}) {
+		t.Errorf("energy carried in comes from %+v", got)
+	}
+	if idle.energyFrom.Type != "" {
+		t.Errorf("a creep with no energy got an origin: %+v", idle.energyFrom)
+	}
+}
