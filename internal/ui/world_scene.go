@@ -42,6 +42,7 @@ type worldScene struct {
 
 	update  func(func()) // applies a change and redraws the viewer
 	persist func()       // saves the view with the world
+	wake    func()       // starts animation frames; nil until the viewer runs them
 }
 
 func (s *worldScene) applySnapshot(newSnap screeps.RoomSnapshot) {

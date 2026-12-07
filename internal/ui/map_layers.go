@@ -34,26 +34,6 @@ type mapLayers struct {
 	fresh        []freshEvent // events with a tile in the room in view, still fading
 	lastEvent    uint64       // the newest event seen, so only later ones ping
 	primed       bool         // lastEvent is set: events from before the view opened do not ping
-	heldAt       time.Time    // when the game paused, the time the pings stay at; zero while it runs
-}
-
-// holdPings stops the pings' clock while the game is paused, so a ping does
-// not fade unseen, and starts it again where it stopped. It returns the time
-// the pings are at.
-func (l *mapLayers) holdPings(paused bool, now time.Time) time.Time {
-	switch {
-	case paused && l.heldAt.IsZero():
-		l.heldAt = now
-	case !paused && !l.heldAt.IsZero():
-		for i := range l.fresh {
-			l.fresh[i].born = l.fresh[i].born.Add(now.Sub(l.heldAt))
-		}
-		l.heldAt = time.Time{}
-	}
-	if !l.heldAt.IsZero() {
-		return l.heldAt
-	}
-	return now
 }
 
 type freshEvent struct {
@@ -84,7 +64,6 @@ func (s *worldScene) refreshLayers(now time.Time) {
 			l.max = max(l.max, int(n))
 		}
 	}
-	now = l.holdPings(runner.Paused(), now)
 	kept := l.fresh[:0]
 	for _, f := range l.fresh {
 		if now.Sub(f.born) < iso.PingLife && f.ev.Room == s.snap.Room {
@@ -131,11 +110,7 @@ func (s *worldPaneState) paintLayers(th *theme.Theme) core.Widget {
 	if l.traffic && s.session.localRunner != nil {
 		s.painter.Traffic = iso.Traffic{Counts: &l.counts, Max: l.max, Colors: [3]geom.Color{sty.Traffic.Low, sty.Traffic.Mid, sty.Traffic.High}}
 	}
-	s.painter.Pings, s.painter.PingClock = s.painter.Pings[:0], time.Time{}
-	if runner := s.session.localRunner; runner != nil {
-		l.holdPings(runner.Paused(), time.Now())
-		s.painter.PingClock = l.heldAt
-	}
+	s.painter.Pings = s.painter.Pings[:0]
 	for _, f := range l.fresh {
 		if s.eventFilter != "" && f.ev.Kind != s.eventFilter {
 			continue
@@ -208,4 +183,25 @@ func (p trafficScale) Paint(cv *paint.Canvas, sz geom.Size) {
 		StopCount: 3,
 		Stops:     [paint.MaxGradientStops]paint.GradientStop{{Offset: 0, Color: p.low}, {Offset: 0.5, Color: p.mid}, {Offset: 1, Color: p.high}},
 	}})
+}
+
+// pingEvent flashes an event's tile again, from the start: the Event Feed
+// calls it when the event is opened, so pressing a row shows where it
+// happened, paused or not.
+func (s *worldScene) pingEvent(ev engine.WorldEvent, now time.Time) {
+	if !ev.HasTile || s.session.localRunner == nil {
+		return
+	}
+	l := &s.layers
+	kept := l.fresh[:0]
+	for _, f := range l.fresh {
+		if f.ev.ID != ev.ID {
+			kept = append(kept, f)
+		}
+	}
+	kept = append(kept, freshEvent{ev: ev, born: now})
+	l.fresh = kept
+	if s.wake != nil {
+		s.wake()
+	}
 }

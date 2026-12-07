@@ -102,8 +102,8 @@ func (v viewerApp) CreateState() core.State {
 			}
 		})
 		s.signal.Notify()
-		if len(s.layers.fresh) > 0 && s.frames != nil {
-			s.frames.Wake() // the pings fade frame by frame
+		if len(s.layers.fresh) > 0 && s.wake != nil {
+			s.wake() // the pings fade frame by frame
 		}
 	}
 	s.session.onUpdate = scheduler.request
@@ -114,12 +114,13 @@ func (v viewerApp) CreateState() core.State {
 	// event pings fade or the models load; none while the view is still (see
 	// frameClock).
 	s.frames = newFrameClock()
+	s.wake = s.frames.Wake
 	s.frames.Wake()
 	go s.frames.run(ctx, 16*time.Millisecond, gowaku.Post, func() bool {
 		now := time.Now()
 		moving := s.motion.advance(now)
 		loading := s.modelsLoading()
-		active := s.centerOnFollowedUnit() || moving || loading || (s.layers.heldAt.IsZero() && iso.PingsLive(s.painter.Pings, now))
+		active := s.centerOnFollowedUnit() || moving || loading || iso.PingsLive(s.painter.Pings, now)
 		if active {
 			s.signal.Notify()
 		}

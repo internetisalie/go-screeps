@@ -604,11 +604,8 @@ type Painter struct {
 	// Marks are the selection's path, range outlines and ruler.
 	Marks Marks
 	// Traffic tints the room in view by where creeps stood; Pings flash fresh events' tiles.
-	Traffic Traffic
-	Pings   []Ping
-	// PingClock is the time the pings are drawn at, held while the game is
-	// paused; zero is the time now.
-	PingClock      time.Time
+	Traffic        Traffic
+	Pings          []Ping
 	LastSize       geom.Size
 	groundLayer    paint.Layer
 	groundKey      groundCacheKey

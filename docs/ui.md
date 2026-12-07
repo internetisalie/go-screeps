@@ -106,8 +106,9 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Event Pings** (`map_layers.go`, `iso/traffic.go`): an event with a tile in the room in view sends
   two rings spreading out from that tile, fills and outlines it in the event's colour, and floats a chip
   with its icon above it. The chip grows with the zoom, and an event off screen keeps its chip on the
-  viewport's nearest edge. A ping lasts 5 seconds, fading over the last 2, and holds while the game is
-  paused. Pings follow the Event Feed's kind filter; events from before the view opened do not ping.
+  viewport's nearest edge. A ping lasts 5 seconds of wall time at any speed, paused or not, fading over
+  the last 2. Pings follow the Event Feed's kind filter; events from before the view opened do not ping.
+  Pressing an event in the feed pings it again from the start, whether or not the layer is on.
 - Traffic, its window and Event Pings are saved with the view, like Visuals.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.
@@ -127,8 +128,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
 - **Events**: world events, newest first, with icon and room tag, filtered by kind (All, or
-  one kind's icon). Clicking one opens its room and, when it has a tile, centres on that tile and
-  selects it.
+  one kind's icon). Clicking one opens its room and, when it has a tile, centres on that tile,
+  selects it and pings it.
 - **Minimap** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
   terrain, ownership tint, structure and creep blips. A room with a combat or danger event in the last
   100 ticks is outlined with a corner flag in red; one with a raid event, or that a bot's raid is under

@@ -594,8 +594,8 @@ func (s *worldPaneState) eventFilterBar(th *theme.Theme) core.Widget {
 	return widgets.SegmentGroup(th, items...)
 }
 
-// openEvent shows an event in World: its room, and its tile, centred and selected, when it
-// has one.
+// openEvent shows an event in World: its room, and its tile, centred, selected and
+// pinged again, when it has one.
 func (s *worldPaneState) openEvent(ev engine.WorldEvent) {
 	if ev.Room == "" {
 		return
@@ -609,6 +609,7 @@ func (s *worldPaneState) openEvent(ev engine.WorldEvent) {
 		s.cam.Fitted = true
 		s.cam.SelectedX, s.cam.SelectedY = ev.X, ev.Y
 		s.selectedStackIdx = 0
+		s.pingEvent(ev, time.Now())
 	})
 	s.signal.Notify()
 }

@@ -64,20 +64,23 @@ func TestTrafficLayer(t *testing.T) {
 	}
 }
 
-// A ping holds while the game is paused and carries on from there after.
-func TestPingsHoldWhilePaused(t *testing.T) {
-	t0 := time.Unix(1000, 0)
-	l := mapLayers{fresh: []freshEvent{{born: t0}}}
-	if got := l.holdPings(false, t0.Add(time.Second)); !got.Equal(t0.Add(time.Second)) {
-		t.Fatalf("running: clock %v", got)
+// Opening an event pings it again from the start, once however often it is
+// pressed, paused or not.
+func TestOpenEventPingsAgain(t *testing.T) {
+	sc, _, _ := testScene(t)
+	sc.session.localRunner.SetPaused(true)
+	t0 := time.Now()
+	ev := engine.WorldEvent{ID: 7, Room: sc.snap.Room, X: 10, Y: 12, HasTile: true, Kind: "spawn"}
+	woke := 0
+	sc.wake = func() { woke++ }
+	sc.pingEvent(ev, t0.Add(time.Second))
+	sc.pingEvent(ev, t0.Add(2*time.Second))
+	if len(sc.layers.fresh) != 1 || !sc.layers.fresh[0].born.Equal(t0.Add(2*time.Second)) || woke != 2 {
+		t.Fatalf("pressed twice: %+v, woke %d", sc.layers.fresh, woke)
 	}
-	l.holdPings(true, t0.Add(2*time.Second))
-	if got := l.holdPings(true, t0.Add(time.Minute)); !got.Equal(t0.Add(2 * time.Second)) {
-		t.Errorf("paused a minute: clock %v, want it held at 2s", got.Sub(t0))
-	}
-	now := t0.Add(time.Minute + time.Second)
-	l.holdPings(false, now)
-	if age := now.Sub(l.fresh[0].born); age != 2*time.Second {
-		t.Errorf("after resuming: ping aged %v, want 2s", age)
+	now := t0.Add(time.Minute)
+	sc.pingEvent(engine.WorldEvent{ID: 8, Room: sc.snap.Room}, now)
+	if len(sc.layers.fresh) != 1 {
+		t.Errorf("an event with no tile pinged")
 	}
 }

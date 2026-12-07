@@ -107,13 +107,9 @@ func PingsLive(pings []Ping, now time.Time) bool {
 	return false
 }
 
-// drawPings flashes the tiles of fresh events, above everything, as they are
-// at PingClock (the time now, when it is zero).
+// drawPings flashes the tiles of fresh events, above everything.
 func (f *renderFrame) drawPings() {
-	now := f.p.PingClock
-	if now.IsZero() {
-		now = time.Now()
-	}
+	now := time.Now()
 	for _, p := range f.p.Pings {
 		age := now.Sub(p.Born)
 		if age >= PingLife || age < 0 {
