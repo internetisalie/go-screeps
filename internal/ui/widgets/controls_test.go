@@ -7,6 +7,7 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/gowakutest"
 	"github.com/bankai-tensei/gowaku/input"
+	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/semantics"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 )
@@ -74,5 +75,30 @@ func TestControlsEaseAndAnswerTheKeyboard(t *testing.T) {
 		if !has(t, tt, "Grid", semantics.Checked) {
 			t.Errorf("Space on the focused pill did not turn it on:\n%s", tt.Dump())
 		}
+	}
+}
+
+// card is one PressableCard filling a 200 by 80 box at the top left.
+type card struct{ core.StatelessBase }
+
+func (card) Build(ctx core.BuildContext) core.Widget {
+	th := basic.ThemeOf(ctx)
+	return basic.Align{Alignment: layout.AlignTopLeft, Child: basic.SizedBox{Width: 200, Height: 80,
+		Child: PressableCard(th, "Bot", false, geom.All(8), func() {}, basic.SizedBox{})}}
+}
+
+// A pressable card lightens under the pointer, as the pills do.
+func TestPressableCardTintsOnHover(t *testing.T) {
+	tt := gowakutest.New(t, card{}, gowakutest.Options{Width: 300, Height: 120})
+	tt.Settle()
+	luma := func() int {
+		c := tt.Screenshot().NRGBAAt(100, 40)
+		return int(c.R) + int(c.G) + int(c.B)
+	}
+	idle := luma()
+	tt.Hover("Bot")
+	tt.Settle()
+	if hover := luma(); hover <= idle {
+		t.Errorf("hovered card is no lighter: %d, idle %d", hover, idle)
 	}
 }

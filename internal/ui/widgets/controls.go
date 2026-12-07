@@ -150,3 +150,24 @@ func segment(th *theme.Theme, label string, active bool, onTap func(), pad geom.
 		}.Widget()}
 	}}
 }
+
+// PressableCard is a Card that does something when pressed: it tints on hover
+// and press like the pills, shows the focus ring, and reports selected to
+// assistive tech. A nil onPress gives the plain Card.
+func PressableCard(th *theme.Theme, label string, selected bool, padding geom.Insets, onPress func(), child core.Widget) core.Widget {
+	if onPress == nil {
+		return Card(th, selected, padding, child)
+	}
+	sty := style.Of(th)
+	p := sty.Card(selected)
+	var state semantics.State
+	if selected {
+		state = semantics.Selected
+	}
+	return interact.Pressable{Label: label, State: state, OnPress: onPress, Build: func(s interact.PressState) core.Widget {
+		return interact.FocusRing{Visible: s.FocusVisible, Radius: sty.Metrics.CardRadius, Child: Eased{
+			Color: PressFill(p.Surface, sty.Text.Primary, s), Radius: sty.Metrics.CardRadius, Padding: padding,
+			Border: paint.Stroke{Width: 1, Color: p.Border}, Child: child,
+		}.Widget()}
+	}}
+}

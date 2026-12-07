@@ -107,7 +107,9 @@ viewer extends it in `viewerTheme()` with its own roles in package `style`:
   controls share the same selected style.
 - Pills and segments (`widgets.Pill`, `SegmentGroup`, `TextSegment`,
   `IconSegment`) are `interact.Pressable`s: they take focus, answer Space and
-  Enter, and tint on hover and press with `widgets.PressFill`. Ease a control's
+  Enter, and tint on hover and press with `widgets.PressFill`. A card that
+  does something when pressed is a `widgets.PressableCard`, which behaves the
+  same way; selection alone gets the accent border. Ease a control's
   state change with `widgets.Eased`, which uses one duration and curve
   (`StateDuration`, `StateCurve`). Change colour only: gowaku eases colour
   even under reduced motion, but jumps moves and resizes.

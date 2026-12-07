@@ -16,7 +16,6 @@ import (
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/iso"
@@ -279,10 +278,7 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 	if stoppedAt != nil {
 		body.Children = append([]core.Widget{name, stoppedAt}, body.Children[1:]...)
 	}
-	return interact.Pressable{
-		Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },
-		Child: widgets.Card(th, selected, geom.All(8), body),
-	}
+	return widgets.PressableCard(th, b.Username, selected, geom.All(8), func() { s.SetState(func() { s.bot = b.Username }) }, body)
 }
 
 // reloadRow is a directory bot's last script reload, with a button that reloads it now.

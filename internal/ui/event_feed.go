@@ -13,7 +13,6 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/collection"
 	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 )
 
 // eventFeed is a read-only view of the supplied events, newest first. It
@@ -87,17 +86,13 @@ func (r eventRow) Build(core.BuildContext) core.Widget {
 		},
 		widgets.RoomTag(th, ev.Room),
 	)
-	return interact.Pressable{
-		Label: fmt.Sprintf("Show %s in %s", ev.Message, ev.Room),
-		OnPress: func() {
-			if r.onSelect != nil {
-				r.onSelect(ev)
-			}
-		},
-		Child: widgets.Card(th, r.selected, geom.Symmetric(7, 4), basic.Row{
-			Cross:    layout.CrossCenter,
-			Spacing:  6,
-			Children: rowChildren,
-		}),
-	}
+	return widgets.PressableCard(th, fmt.Sprintf("Show %s in %s", ev.Message, ev.Room), r.selected, geom.Symmetric(7, 4), func() {
+		if r.onSelect != nil {
+			r.onSelect(ev)
+		}
+	}, basic.Row{
+		Cross:    layout.CrossCenter,
+		Spacing:  6,
+		Children: rowChildren,
+	})
 }

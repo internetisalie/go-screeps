@@ -118,11 +118,11 @@ func (s *coloniesPaneState) dashboardCard(th *theme.Theme, r dashboardRoom, kind
 		art = overlay.Tooltip{Message: label, Child: interact.Pressable{Label: label, OnPress: func() { s.Widget().open(r.name) }, Child: art}}
 	}
 	// The height changes at once: the list scrolls to cards by their fixed heights.
-	card := basic.SizedBox{Height: height, Child: widgets.Card(th, expanded, geom.All(7), basic.Row{Cross: cross, Spacing: 8, Children: []core.Widget{art, basic.Expanded{Child: content}}})}
-	return interact.Pressable{Label: r.name, OnPress: func() {
+	// The height changes at once: the list scrolls to cards by their fixed heights.
+	return basic.SizedBox{Height: height, Child: widgets.PressableCard(th, r.name, expanded, geom.All(7), func() {
 		s.SetState(func() { s.selectedColony = r.name; s.sectorFocus = "" })
 		if !expanded {
 			s.cardScroll.JumpTo(float64(index * (summaryCardHeight + 6)))
 		}
-	}, Child: card}
+	}, basic.Row{Cross: cross, Spacing: 8, Children: []core.Widget{art, basic.Expanded{Child: content}}})}
 }

@@ -14,7 +14,6 @@ import (
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
@@ -119,19 +118,16 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 	}
 
 	targetRoom := bs.HomeRoom
-	card := widgets.Card(th, c.active, geom.Symmetric(9, 7), basic.Column{
+	var open func()
+	if targetRoom != "" && c.onRoom != nil {
+		open = func() { c.onRoom(targetRoom) }
+	}
+	return widgets.PressableCard(th, "Show "+bs.Username+" in "+targetRoom, c.active, geom.Symmetric(9, 7), open, basic.Column{
 		Size:     layout.MainMin,
 		Cross:    layout.CrossStretch,
 		Spacing:  5,
 		Children: []core.Widget{c.title(), c.stats(statusLine, statusCol, progress)},
 	})
-	if targetRoom == "" || c.onRoom == nil {
-		return card
-	}
-	return interact.GestureDetector{
-		OnTap: func() { c.onRoom(targetRoom) },
-		Child: card,
-	}
 }
 
 // cardEnergyBarWidth is the card's energy pill, the battery icon inside it: a
