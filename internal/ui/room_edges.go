@@ -5,36 +5,18 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
-	"go-screeps/internal/ui/widgets"
 
-	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/theme"
-	"github.com/bankai-tensei/gowaku/widgets/basic"
 )
 
+// roomEdge places a neighbouring room on screen: the midpoint of the shared
+// border, as a fraction of the viewport, and a label with a compass arrow that
+// follows the camera's yaw. Nothing draws these now (the minimap switches
+// rooms); they are kept for overlays that point at a neighbour.
 type roomEdge struct {
 	room, label string
 	at          layout.Alignment
-}
-
-type roomNavigation struct {
-	core.StatelessBase
-	room       string
-	cam        iso.Camera
-	size       geom.Size
-	selectRoom func(string)
-}
-
-func (n roomNavigation) Build(ctx core.BuildContext) core.Widget {
-	th := basic.ThemeOf(ctx)
-	var pills []core.Widget
-	for _, edge := range roomEdges(n.room, n.cam, n.size) {
-		pill := widgets.Pill(th, nil, edge.label, false, func() { n.selectRoom(edge.room) })
-		pills = append(pills, basic.Align{Alignment: edge.at, Child: basic.Container{Padding: geom.All(theme.Space4), Child: pill}})
-	}
-	return basic.Stack{Children: pills}
 }
 
 func compassArrow(sx, sy float32) string {

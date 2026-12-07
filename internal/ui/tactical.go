@@ -379,7 +379,7 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	}
 }
 
-// Viewport with edge neighbor-room pills, top-right Tower DPS legend, bottom-left Hover card, and bottom-right floating Selection card.
+// Viewport with top-right Tower DPS legend, bottom-left Hover card, and bottom-right floating Selection card.
 func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	layers := []core.Widget{s.worldSurface()}
@@ -394,11 +394,6 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	// Top-right floating Tower DPS gradient legend card (when Tower DPS layer is on)
 	if s.painter.ShowTowerDPS {
 		layers = append(layers, viewportCorner(layout.AlignTopRight, towerLegend{}))
-	}
-
-	// 4 Directional Edge Room Navigation Pills aligned to the true isometric room edges (rotates with camera yaw).
-	if !s.zenMode {
-		layers = append(layers, roomNavigation{room: s.snap.Room, cam: s.cam, size: s.painter.LastSize, selectRoom: s.switchRoom})
 	}
 
 	// Bottom-left Hover Quick-Inspect Card (UC-3.1)
