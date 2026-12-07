@@ -433,55 +433,8 @@ func removeBotDialog(bot string, dismiss, remove func()) core.Widget {
 		Title:   "Remove " + bot + "?",
 		Message: "Its creeps die and its rooms become ruins. This can't be undone.",
 		Actions: []core.Widget{
-			focusFirst{Child: control.Button{Label: "Cancel", OnPress: dismiss}},
+			widgets.FocusFirst{Child: control.Button{Label: "Cancel", OnPress: dismiss}},
 			control.Button{Label: "Remove", Style: control.ButtonDanger, OnPress: func() { dismiss(); remove() }},
 		},
 	}
-}
-
-// focusFirst gives the keyboard to the first control in Child when it is first laid out. A dialog
-// lets a focus taken inside it during its first layout stand over its own (gowaku ADR 0126);
-// control.Button has no Autofocus of its own.
-type focusFirst struct{ Child core.Widget }
-
-// Key implements core.Widget.
-func (focusFirst) Key() core.Key { return nil }
-
-// CreateRenderObject implements core.RenderWidget.
-func (focusFirst) CreateRenderObject() core.RenderObject { return &renderFocusFirst{} }
-
-// UpdateRenderObject implements core.RenderWidget.
-func (focusFirst) UpdateRenderObject(core.RenderObject) {}
-
-// ChildWidget implements core.SingleChildWidget.
-func (f focusFirst) ChildWidget() core.Widget { return f.Child }
-
-type renderFocusFirst struct {
-	layout.RenderProxy
-	done bool
-}
-
-// Layout implements core.RenderObject.
-func (r *renderFocusFirst) Layout(c layout.Constraints) geom.Size {
-	sz := r.RenderProxy.Layout(c)
-	if !r.done {
-		r.done = true
-		if t := firstFocusable(r); t != nil {
-			t.(interface{ RequestFocus() }).RequestFocus()
-		}
-	}
-	return sz
-}
-
-// firstFocusable is the first object at or below ro, depth first, that takes the keyboard.
-func firstFocusable(ro core.RenderObject) core.FocusTarget {
-	if t, ok := ro.(core.FocusTarget); ok && t.CanFocus() {
-		return t
-	}
-	for i := range ro.ChildCount() {
-		if t := firstFocusable(ro.ChildAt(i)); t != nil {
-			return t
-		}
-	}
-	return nil
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/widgets"
 )
 
 func (s *viewerState) snapshotShortcuts(child core.Widget) core.Widget {
@@ -206,7 +207,7 @@ func (d *snapshotDialogState) actions() []core.Widget {
 		// Cancel takes the focus, so a stray Enter or Space keeps what is at stake.
 		return []core.Widget{
 			basic.Expanded{Child: basic.SizedBox{}},
-			focusFirst{Child: control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = "" }) }}},
+			widgets.FocusFirst{Child: control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = "" }) }}},
 			d.dangerButton(verb, true, act),
 		}
 	}

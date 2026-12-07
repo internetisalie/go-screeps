@@ -31,9 +31,24 @@ func DialogHeader(th *theme.Theme, icon *paint.Path, title string, close func(),
 // DialogButtons is a dialog's button row: the others at even widths, then
 // the primary one twice as wide at the right.
 func DialogButtons(primary control.Button, others ...control.Button) core.Widget {
+	return dialogButtons(false, primary, others)
+}
+
+// GuardedDialogButtons is DialogButtons with the keyboard on the first of
+// the others, such as Cancel, so a stray Enter or Space doesn't press the
+// primary one.
+func GuardedDialogButtons(primary control.Button, others ...control.Button) core.Widget {
+	return dialogButtons(true, primary, others)
+}
+
+func dialogButtons(guarded bool, primary control.Button, others []control.Button) core.Widget {
 	var row []core.Widget
-	for _, b := range others {
-		row = append(row, basic.Expanded{Child: b})
+	for i, b := range others {
+		var w core.Widget = b
+		if guarded && i == 0 {
+			w = FocusFirst{Child: b}
+		}
+		row = append(row, basic.Expanded{Child: w})
 	}
 	primary.Style = control.ButtonPrimary
 	row = append(row, basic.Expanded{Flex: 2, Child: primary})

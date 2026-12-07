@@ -126,15 +126,17 @@ func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 	if _, ok := d.seed(); ok || !d.seedUsed() {
 		start = d.start
 	}
-	buttons := basic.Row{Spacing: 12, Cross: layout.CrossCenter, Children: []core.Widget{
+	warning := basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
 		basic.Icon{Path: icons.Glyph("reset"), Size: 16, Color: sty.Status.Warning},
 		basic.Expanded{Child: basic.Text{Content: newWorldWarning, Style: th.Text.Body.WithColor(sty.Status.Warning)}},
-		basic.SizedBox{Width: 120, Child: focusFirst{Child: control.Button{Label: "Cancel", OnPress: d.dialog.close}}},
-		basic.SizedBox{Width: 150, Child: control.Button{Label: "Start world", Style: control.ButtonPrimary, OnPress: start}},
 	}}
+	buttons := widgets.GuardedDialogButtons(
+		control.Button{Label: "Start world", Icon: icons.Glyph("world"), OnPress: start},
+		control.Button{Label: "Cancel", OnPress: d.dialog.close},
+	)
 	return widgets.WideDialog(th, "New World", 780, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
 		widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
-		columns, widgets.Divider(th), buttons,
+		columns, widgets.Divider(th), warning, buttons,
 	}})
 }
 
