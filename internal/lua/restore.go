@@ -76,7 +76,9 @@ func (r *LocalRunner) restoreBot(src botSource, sf *SaveFile) error {
 	if b, ok := sf.Buckets[src.user]; ok {
 		vm.Bucket = b
 	}
+	r.listMu.Lock()
 	r.bots = append(r.bots, vm)
+	r.listMu.Unlock()
 	return nil
 }
 

@@ -15,7 +15,9 @@ type PlannedStructure struct {
 // ConstructionPlans copies just the requested rooms' plans for a reader outside the VM.
 // Reading Memory under stepMu keeps Lua tables confined to the bot runtime.
 func (r *LocalRunner) ConstructionPlans(owners map[string]string) map[string][]PlannedStructure {
-	r.stepMu.Lock()
+	if r.lockStep() != nil {
+		return nil
+	}
 	defer r.stepMu.Unlock()
 	plans := make(map[string][]PlannedStructure)
 	for _, vm := range r.bots {

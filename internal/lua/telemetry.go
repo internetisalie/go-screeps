@@ -55,7 +55,9 @@ func (r *LocalRunner) BotSummaries() []BotSummary {
 
 // RefreshSummaries recomputes bot strategy summaries from current world and memory state.
 func (r *LocalRunner) RefreshSummaries() {
-	r.stepMu.Lock()
+	if r.lockStep() != nil {
+		return
+	}
 	defer r.stepMu.Unlock()
 	r.refreshSummariesLocked()
 }
@@ -175,7 +177,9 @@ func summarizeRoomPlanTable(rm *rt.Table) string {
 // RoomStrategy reads room-specific goals and roles for the expanded dashboard card.
 // The viewer calls this on demand; no additional work runs in bot ticks.
 func (r *LocalRunner) RoomStrategy(owner, roomName string, creepNames []string) BotSummary {
-	r.stepMu.Lock()
+	if r.lockStep() != nil {
+		return BotSummary{}
+	}
 	defer r.stepMu.Unlock()
 	for _, vm := range r.bots {
 		if vm.Username != owner {

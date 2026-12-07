@@ -150,7 +150,11 @@ func TestSnapshotRestoresItsBots(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.StepTick()
-	sf := r.CaptureSnapshot().state
+	draft, err := r.CaptureSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sf := draft.state
 	if len(sf.Bots) != 2 || sf.Bots[1] != (SavedBot{Name: "Ashford", Embedded: "b"}) {
 		t.Fatalf("saved bots: %+v", sf.Bots)
 	}

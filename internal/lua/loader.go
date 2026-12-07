@@ -104,7 +104,7 @@ func (vm *BotVM) reload(force bool) (bool, error) {
 	st.CPU, st.Wall = vm.lastLoad.CPU, vm.lastLoad.Wall
 	vm.noteReload(st)
 
-	vm.logSystem(LogInfo, "", fmt.Sprintf("Reloaded scripts (%d files) from %s in %.1f CPU, %s wall",
+	vm.logSystem("", fmt.Sprintf("Reloaded scripts (%d files) from %s in %.1f CPU, %s wall",
 		len(current), vm.dirPath, st.CPU, st.Wall.Round(time.Millisecond)))
 	return true, nil
 }

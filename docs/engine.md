@@ -162,6 +162,12 @@ then other keys in the table's own order. `pairs` sorts once per traversal and t
 about one unit per key per level. Screeps visits string keys in insertion order, which Lua tables do
 not record; sorted is the nearest reproducible choice.
 
+**Debugger.** `LocalRunner.ConnectDebugger` (`internal/lua/debug.go`) attaches bots to a golua
+debugger hub and dials an IDE's MobDebug listener; the viewer's [Debugger dialog](ui.md#debugger) drives
+it. Debugged bots compile with debug info. A bot stopped at a breakpoint holds the tick, and no CPU is
+charged while it waits, since no instructions run. Watches and expressions the IDE evaluates run in a
+context of their own, capped like the console, and are not charged to the turn.
+
 **Console.** `LocalRunner.EvalConsole` (`internal/lua/repl.go`) evaluates an expression or statements
 in a bot's VM, like the Screeps console. It runs between ticks under the step lock, refreshes `Game`
 first, and exposes `Game` and `Memory` as globals in a console environment that persists between

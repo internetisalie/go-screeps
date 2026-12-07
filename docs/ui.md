@@ -27,6 +27,7 @@ and the failure banner (below).
 | Console | F6 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
 | Remote Server (dialog) | — | SB-5, left panel | — | `remote_dialog.go`, `recent_servers.go` |
 | Snapshots (dialog) | F5 save, F9 load | [SB-5](mockups/SB-5.jpg), centre panel | [ui-snapshots](captures/ui-snapshots.png) | `snapshot_dialog.go`, `snapshot_widgets.go` |
+| Debugger (dialog) | — | — | — | `debug_dialog.go` |
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
 **Top bar.** Left to right: the room in view, the tick, a rate badge, then for a local simulation GCL
@@ -40,7 +41,8 @@ so the bar does not shift as they change. At the right is the page toolbar, and 
 pill.
 
 **Page toolbar** (`main_toolbar.go` `mainToolbar`). Three groups of icon-only buttons split by thin
-rules: map pages (World, Colonies), bot development pages (Profiler, Logs, Console), and Snapshots. Each
+rules: map pages (World, Colonies), bot development pages (Profiler, Logs, Console), and Remote Server,
+Snapshots and Debugger. Each
 button's name and key are in its tooltip, and the current page is lit. Rule for the whole viewer: a
 button that shows a page or a dialog is icon-only; a command button (Run, Clear, Save, Delete) keeps its
 label (`commandButton`). The group rule is not a segmented control; the recessed radio track
@@ -51,7 +53,7 @@ label (`commandButton`). The group rule is not a segmented control; the recessed
 (play/pause), `.` (step while paused) and Tab (next entity on the selected tile). No other keys are
 planned (UC-8.1).
 
-**Remote sessions.** Without a local runner the Colonies, Profiler, Logs, Console and Snapshots buttons
+**Remote sessions.** Without a local runner the Colonies, Profiler, Logs, Console, Snapshots and Debugger buttons
 are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
 cards. The Remote Server button, before Snapshots in the same toolbar group, is lit.
 
@@ -182,7 +184,8 @@ as the snapshots dialog does.
   owns, typed with suggestions (Down lists them all, Enter takes the highlighted one and adds
   nothing, and a room that is not free is named in red); and a script. Add loads the script, then places a new player's spawn in the room
   (`LocalRunner.PlaceBot`).
-- A bot's card (not an NPC script's) has a **pencil**, which opens **Change Script** for that bot (its
+- A bot's card (not an NPC script's) has a **bug**, which opens the [debugger dialog](#debugger) for that
+  bot alone, a **pencil**, which opens **Change Script** for that bot (its
   colour, name and home room), and a **trash can**, which asks "Remove Hivemind?" ("Its creeps die and
   its rooms become ruins. This can't be undone.") before removing it; Cancel holds the keyboard, so Enter or Space keeps the bot (`LocalRunner.RemoveBot`,
   `World.RemoveUser`). The rail shows "removing…" until it is done.
@@ -319,6 +322,33 @@ the format is in [engine.md](engine.md#persistence).
   untouched. Otherwise the old tick loop is stopped, the new runner takes over with the session's own
   autosave path (loading never makes a snapshot the autosave file), and the saved camera, room, speed,
   pause state and bookmarks are applied before ticks start.
+
+## Debugger
+
+A modal dialog (`debug_dialog.go`) that connects the bots' Lua to an IDE's MobDebug listener. Local
+simulations only. The toolbar's bug button debugs every bot; a bot card's bug button debugs that bot
+alone. The button is lit while a session is set up.
+
+- **Fields:** IDE address, `127.0.0.1:8172` by default (`lua.DefaultDebugAddr`), then the last address
+  connected to. go-screeps is the client: it dials the IDE, every second until the IDE listens and
+  again after the IDE disconnects. The note reads "Start your IDE's MobDebug listener first."
+- **Connecting** (`LocalRunner.ConnectDebugger`) reloads the debugged bots compiled with debug info,
+  keeping Memory, and attaches them to one debugger hub in all-stop mode: when one bot stops, the others
+  stop at their next line, and the IDE shows each as a thread. A new session stops at the first line run.
+- **Source paths** the IDE sees (`BotVM.debugSource`): a folder bot's files by absolute path; a built-in
+  script's as `bots/<script>/…`, its path in this repository; `hive.lua` a bot does not have as
+  `bots/shared/hive.lua`.
+- **Banner** while a session is set up: "Waiting for the IDE at …", "Connected to the IDE at …" or
+  "*Bot* stopped at *file:line*", with the bots debugged under it.
+- **Buttons:** Cancel and **Connect**; with a session, Close, **Disconnect** and **Reconnect**.
+  Disconnecting (`LocalRunner.DisconnectDebugger`) resumes any stopped bot; the bots compile without
+  debug info from their next reload.
+
+**While a bot is stopped** the tick waits for it. The rate badge reads `PAUSED IN DEBUGGER`, Step is off,
+and a banner under the top bar says where the bot stopped, with a Disconnect button. The stopped bot's
+card says "stopped" with *file:line*, the other bots' "waiting". The viewer keeps drawing: its reads
+take a separate lock (`LocalRunner.listMu`), and actions that need the tick (console, reload, script
+changes, adding or removing bots, saves) are refused with `lua.ErrDebugPaused` rather than waiting.
 
 ## Remote Server
 

@@ -45,8 +45,17 @@ type LocalRunner struct {
 	stepMu  sync.Mutex
 	timings atomic.Pointer[tickWindow]
 	metrics runnerMetrics
-	bots    []*BotVM
-	npcs    []*NPCScript
+	// bots and npcs change under stepMu and listMu both, so the viewer can read
+	// them under listMu alone while a bot stopped in the debugger holds stepMu.
+	listMu sync.RWMutex
+	bots   []*BotVM
+	npcs   []*NPCScript
+
+	// debugMu guards the debugger session (debug.go) and its state.
+	debugMu        sync.Mutex
+	debug          *debugSession
+	debugConnected bool
+	debugStop      *DebugStop
 	// lastEventID is the newest world event copied into the bot logs.
 	lastEventID uint64
 	// energy holds the primary bot's ledger after each of the last energyWindow+1 ticks,
@@ -62,6 +71,7 @@ type LocalRunner struct {
 	summaries   []BotSummary
 	viewerState *ViewerState
 	loopCancel  context.CancelFunc
+	onUpdate    func() // Start's, called when the debugger's state changes
 	// embedded holds the built-in script sets by name (SetEmbeddedScripts).
 	embedded map[string]fs.FS
 
@@ -89,8 +99,8 @@ func (r *LocalRunner) World() *engine.World {
 
 // Bots returns a copy of the registered BotVM slice.
 func (r *LocalRunner) Bots() []*BotVM {
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
+	r.listMu.RLock()
+	defer r.listMu.RUnlock()
 	out := make([]*BotVM, len(r.bots))
 	copy(out, r.bots)
 	return out
@@ -112,7 +122,9 @@ func (r *LocalRunner) AddEmbeddedBot(username, roomName string, fsys fs.FS, subd
 		vm.Close()
 		return fmt.Errorf("load embedded bot %q: %w", username, err)
 	}
+	r.listMu.Lock()
 	r.bots = append(r.bots, vm)
+	r.listMu.Unlock()
 
 	r.stateMu.Lock()
 	if r.activeRoom == "" {
@@ -139,7 +151,9 @@ func (r *LocalRunner) AddDirBot(username, roomName, dir string) error {
 		vm.Close()
 		return fmt.Errorf("load dir bot %q: %w", username, err)
 	}
+	r.listMu.Lock()
 	r.bots = append(r.bots, vm)
+	r.listMu.Unlock()
 
 	r.stateMu.Lock()
 	if r.activeRoom == "" {
@@ -203,7 +217,9 @@ func (r *LocalRunner) AttachEmbeddedBot(username, roomName string, fsys fs.FS, s
 		vm.Close()
 		return fmt.Errorf("load embedded bot %q: %w", username, err)
 	}
+	r.listMu.Lock()
 	r.bots = append(r.bots, vm)
+	r.listMu.Unlock()
 
 	r.stateMu.Lock()
 	if r.activeRoom == "" {
@@ -234,7 +250,9 @@ func (r *LocalRunner) AttachDirBot(username, roomName, dir string) error {
 		vm.Close()
 		return fmt.Errorf("load dir bot %q: %w", username, err)
 	}
+	r.listMu.Lock()
 	r.bots = append(r.bots, vm)
+	r.listMu.Unlock()
 
 	r.stateMu.Lock()
 	if r.activeRoom == "" {
@@ -247,6 +265,9 @@ func (r *LocalRunner) AttachDirBot(username, roomName, dir string) error {
 
 // StepTick runs all bots for the current tick and then advances the simulation world by 1 tick.
 func (r *LocalRunner) StepTick() {
+	if r.debugStopped() {
+		return // the tick in progress holds stepMu until the bot is continued
+	}
 	r.step(false)
 }
 
@@ -346,6 +367,7 @@ func (r *LocalRunner) Start(ctx context.Context, tickPeriod time.Duration, onUpd
 		r.loopCancel()
 	}
 	r.loopCancel = cancel
+	r.onUpdate = onUpdate
 	r.stateMu.Unlock()
 
 	r.loopWg.Go(func() {
@@ -427,8 +449,11 @@ func (r *LocalRunner) SetTickPeriod(d time.Duration) {
 
 // SetPaused pauses or resumes the background simulation loop.
 func (r *LocalRunner) SetPaused(paused bool) {
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
+	// Waiting for the tick in progress would wait for a bot stopped in the
+	// debugger; the flag alone stops the next tick.
+	if r.lockStep() == nil {
+		defer r.stepMu.Unlock()
+	}
 	r.stateMu.Lock()
 	r.paused = paused
 	r.stateMu.Unlock()
@@ -450,12 +475,12 @@ func (r *LocalRunner) SwitchRoom(room string) {
 
 // EmpireStats returns high-level colony, room, creep, and primary bot GCL telemetry.
 func (r *LocalRunner) EmpireStats() EmpireStats {
-	r.stepMu.Lock()
+	r.listMu.RLock()
 	var primaryUser string
 	if len(r.bots) > 0 {
 		primaryUser = r.bots[0].UserID
 	}
-	r.stepMu.Unlock()
+	r.listMu.RUnlock()
 
 	r.world.RLock()
 	defer r.world.RUnlock()
@@ -537,10 +562,10 @@ func (r *LocalRunner) Snapshot() screeps.RoomSnapshot {
 
 // Logs aggregates buffered log lines from all registered bots.
 func (r *LocalRunner) Logs() []string {
-	r.stepMu.Lock()
+	r.listMu.RLock()
 	bots := make([]*BotVM, len(r.bots))
 	copy(bots, r.bots)
-	r.stepMu.Unlock()
+	r.listMu.RUnlock()
 
 	var out []string
 	for _, vm := range bots {
@@ -551,6 +576,7 @@ func (r *LocalRunner) Logs() []string {
 
 // Close stops any background simulation loop, persists state (if configured), and shuts down all BotVMs.
 func (r *LocalRunner) Close() {
+	r.DisconnectDebugger() // a stopped bot would hold the loop's last tick
 	r.stateMu.Lock()
 	cancel := r.loopCancel
 	r.loopCancel = nil
@@ -575,11 +601,15 @@ func (r *LocalRunner) Close() {
 	for _, vm := range r.bots {
 		vm.Close()
 	}
+	r.listMu.Lock()
 	r.bots = nil
+	r.listMu.Unlock()
 	for _, s := range r.npcs {
 		s.Close()
 	}
+	r.listMu.Lock()
 	r.npcs = nil
+	r.listMu.Unlock()
 }
 
 // SetNPCScript drives user's NPC creeps with the Lua script in fsys (see NewNPCScript) in
@@ -591,7 +621,9 @@ func (r *LocalRunner) SetNPCScript(user, name string, fsys fs.FS) error {
 	}
 	s.OnError = func(msg string) { log.Printf("npc script %s: %s", name, msg) }
 	r.stepMu.Lock()
+	r.listMu.Lock()
 	r.npcs = append(r.npcs, s)
+	r.listMu.Unlock()
 	r.stepMu.Unlock()
 	r.world.SetNPCController(user, s)
 	return nil
@@ -622,8 +654,8 @@ func (r *LocalRunner) stepAndNotify(onUpdate func()) {
 // BotLogs returns a copy of username's recent log, oldest first, or nil for a
 // bot the runner does not have.
 func (r *LocalRunner) BotLogs(username string) []LogEntry {
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
+	r.listMu.RLock()
+	defer r.listMu.RUnlock()
 	for _, vm := range r.bots {
 		if vm != nil && vm.Username == username {
 			return vm.LogEntries()
@@ -639,7 +671,7 @@ func (r *LocalRunner) BotLogs(username string) []LogEntry {
 
 // NPCScripts are the NPC scripts the runner drives NPCs with.
 func (r *LocalRunner) NPCScripts() []*NPCScript {
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
+	r.listMu.RLock()
+	defer r.listMu.RUnlock()
 	return slices.Clone(r.npcs)
 }

@@ -268,7 +268,11 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 		failures = botFailures(s.session.localRunner.BotSummaries())
 	}
 	banners := failureBanners{failures: failures, warnings: s.session.warnings, openLogs: s.openLogs}
-	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), banners, basic.Expanded{Child: body}}})
+	var debugStop core.Widget = basic.SizedBox{}
+	if runner := s.session.localRunner; runner != nil {
+		debugStop = debugStopBanner(th, runner.DebugStatus(), func() { go runner.DisconnectDebugger() })
+	}
+	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), debugStop, banners, basic.Expanded{Child: body}}})
 }
 
 // openLogs shows bot's log on the Logs page.

@@ -87,7 +87,9 @@ func (r *LocalRunner) resolve(s BotScript) BotScript {
 // and the error is returned and logged.
 func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	s = r.resolve(s)
-	r.stepMu.Lock()
+	if err := r.lockStep(); err != nil {
+		return err
+	}
 	defer r.stepMu.Unlock()
 	vm := r.botLocked(username)
 	if vm == nil {
@@ -112,14 +114,16 @@ func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	st.Files = len(vm.modTimes)
 	st.CPU, st.Wall = vm.lastLoad.CPU, vm.lastLoad.Wall
 	vm.noteReload(st)
-	vm.logSystem(LogInfo, "", "Script replaced with "+s.Label())
+	vm.logSystem("", "Script replaced with "+s.Label())
 	return nil
 }
 
 // RemoveBot takes username's bot out of the simulation: its player leaves the world
 // (engine.World.RemoveUser), so its creeps die and its structures become ruins.
 func (r *LocalRunner) RemoveBot(username string) error {
-	r.stepMu.Lock()
+	if err := r.lockStep(); err != nil {
+		return err
+	}
 	defer r.stepMu.Unlock()
 	i := slices.IndexFunc(r.bots, func(vm *BotVM) bool { return vm != nil && vm.Username == username })
 	if i < 0 {
@@ -129,7 +133,9 @@ func (r *LocalRunner) RemoveBot(username string) error {
 		return err
 	}
 	r.bots[i].Close()
+	r.listMu.Lock()
 	r.bots = slices.Delete(r.bots, i, i+1)
+	r.listMu.Unlock()
 	r.refreshSummariesLocked()
 	return nil
 }
@@ -144,7 +150,9 @@ func (r *LocalRunner) PlaceBot(username, roomName string, s BotScript) error {
 		return errors.New("a bot needs a name")
 	}
 	s = r.resolve(s)
-	r.stepMu.Lock()
+	if err := r.lockStep(); err != nil {
+		return err
+	}
 	defer r.stepMu.Unlock()
 	if r.botLocked(username) != nil {
 		return fmt.Errorf("%w: %q", ErrBotExists, username)
@@ -171,8 +179,10 @@ func (r *LocalRunner) PlaceBot(username, roomName string, s BotScript) error {
 		vm.Close()
 		return err
 	}
+	r.listMu.Lock()
 	r.bots = append(r.bots, vm)
-	vm.logSystem(LogInfo, roomName, fmt.Sprintf("Placed in %s with %s", roomName, s.Label()))
+	r.listMu.Unlock()
+	vm.logSystem(roomName, fmt.Sprintf("Placed in %s with %s", roomName, s.Label()))
 	return nil
 }
 
@@ -180,7 +190,9 @@ func (r *LocalRunner) PlaceBot(username, roomName string, s BotScript) error {
 // brought back from a save.
 func (r *LocalRunner) AttachBot(username string, s BotScript) error {
 	s = r.resolve(s)
-	r.stepMu.Lock()
+	if err := r.lockStep(); err != nil {
+		return err
+	}
 	defer r.stepMu.Unlock()
 	if r.botLocked(username) != nil {
 		return fmt.Errorf("%w: %q", ErrBotExists, username)
@@ -194,7 +206,9 @@ func (r *LocalRunner) AttachBot(username string, s BotScript) error {
 		vm.Close()
 		return fmt.Errorf("load bot %q: %w", username, err)
 	}
+	r.listMu.Lock()
 	r.bots = append(r.bots, vm)
+	r.listMu.Unlock()
 	return nil
 }
 

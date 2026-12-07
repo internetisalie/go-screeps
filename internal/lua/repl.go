@@ -48,7 +48,9 @@ var (
 // src may be an expression (its values are returned) or statements. The
 // output is any print() lines followed by the returned values.
 func (r *LocalRunner) EvalConsole(username, src string) (string, error) {
-	r.stepMu.Lock()
+	if r.lockStep() != nil {
+		return "", ErrDebugPaused
+	}
 	defer r.stepMu.Unlock()
 	if vm := r.botLocked(username); vm != nil {
 		return vm.evalConsole(r.world, src)
@@ -59,7 +61,9 @@ func (r *LocalRunner) EvalConsole(username, src string) (string, error) {
 // ReloadBot reloads a directory bot's scripts now, between ticks, whether or not a file
 // changed, keeping Memory. It does nothing for an embedded bot.
 func (r *LocalRunner) ReloadBot(username string) error {
-	r.stepMu.Lock()
+	if err := r.lockStep(); err != nil {
+		return err
+	}
 	defer r.stepMu.Unlock()
 	vm := r.botLocked(username)
 	if vm == nil {

@@ -99,6 +99,7 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 	for _, vm := range s.Widget().runner.Bots() {
 		vms[vm.Username] = vm
 	}
+	dbg := s.Widget().runner.DebugStatus()
 	cards := make([]core.Widget, 0, len(m.Bots))
 	for i, b := range m.Bots {
 		b.Turns = b.Turns[max(0, len(b.Turns)-span):]
@@ -107,7 +108,7 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 		if vm != nil {
 			userID = vm.UserID
 		}
-		card := s.workbenchBotCard(th, b, userID, i == selected, vm != nil && !b.NPC)
+		card := s.workbenchBotCard(th, b, userID, i == selected, vm != nil && !b.NPC, dbg)
 		if vm != nil && !b.NPC {
 			if dir, last := vm.Reloads(); dir {
 				card = widgets.Column(card, s.reloadRow(th, b.Username, last))
@@ -230,13 +231,22 @@ func plural(n int, unit string) string {
 
 // workbenchBotCard is a bot's card in the rail: its colour (iso.UserColor, or iso.NPCColor for an
 // NPC script) and name, what is wrong with it if anything, and its CPU and bucket.
-func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, userID string, selected, editable bool) core.Widget {
+func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics, userID string, selected, editable bool, dbg lua.DebugStatus) core.Widget {
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
 	ink, status := botProblem(sty, st, b.NPC)
 	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
 	if s.removing == b.Username {
 		ink, status = sty.Text.Secondary, "removing…"
+	}
+	// While a bot is stopped in the debugger, the tick waits, and every other bot with it.
+	var stoppedAt core.Widget
+	switch {
+	case dbg.Stop != nil && dbg.Stop.Bot == b.Username:
+		ink, status = sty.Status.Warning, "stopped"
+		stoppedAt = basic.Text{Content: fmt.Sprintf("%s:%d", dbg.Stop.File, dbg.Stop.Line), Style: caption.WithColor(sty.Text.Primary).WithMaxLines(1)}
+	case dbg.Stop != nil:
+		ink, status = sty.Text.Secondary, "waiting"
 	}
 	dot := iso.UserColor(userID)
 	if b.NPC {
@@ -251,8 +261,9 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 	}
 	if editable {
 		bot := b.Username
-		// The two buttons sit together, apart from the status, under the rail's + button.
+		// The buttons sit together, apart from the status, under the rail's + button.
 		name.Children = append(name.Children, basic.Padding{Insets: geom.Insets{Left: 4}, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Children: []core.Widget{
+			widgets.IconButton("Debug", "Connect a Lua debugger to "+bot, icons.Glyph("debug"), dbg.Debugs(bot), func() { openDebugDialog(s.Context(), s.Widget().runner, bot) }),
 			widgets.IconButton("Change script", "Change the script "+bot+" runs", gicons.Edit(), false, func() { s.changeScript(bot) }),
 			widgets.IconButton("Remove bot", "Remove "+bot+" from the match", gicons.Trash(), false, func() { s.confirmRemove(bot) }),
 		}}})
@@ -265,6 +276,9 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 	if b.NPC {
 		body.Children[1] = basic.Text{Content: fmt.Sprintf("CPU %.2f  (%s)", st.Mean, npcRooms(b.Turns)), Style: caption}
 		body.Children[2] = basic.Text{Content: "NPC script · no bucket", Style: caption}
+	}
+	if stoppedAt != nil {
+		body.Children = append([]core.Widget{name, stoppedAt}, body.Children[1:]...)
 	}
 	return interact.Pressable{
 		Label: b.Username, OnPress: func() { s.SetState(func() { s.bot = b.Username }) },

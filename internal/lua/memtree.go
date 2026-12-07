@@ -196,7 +196,9 @@ type MemoryView struct {
 // ReadMemory lists the tables at paths in username's Memory. Like the
 // console it runs between ticks under the step lock.
 func (r *LocalRunner) ReadMemory(username string, paths []MemoryPath) (MemoryView, error) {
-	r.stepMu.Lock()
+	if r.lockStep() != nil {
+		return MemoryView{}, ErrDebugPaused
+	}
 	defer r.stepMu.Unlock()
 	vm := r.botLocked(username)
 	if vm == nil {
@@ -215,7 +217,9 @@ func (r *LocalRunner) ReadMemory(username string, paths []MemoryPath) (MemoryVie
 // MemoryJSON is the value at path in username's Memory as indented JSON, as
 // a snapshot would save it.
 func (r *LocalRunner) MemoryJSON(username string, path MemoryPath) (string, error) {
-	r.stepMu.Lock()
+	if r.lockStep() != nil {
+		return "", ErrDebugPaused
+	}
 	defer r.stepMu.Unlock()
 	vm := r.botLocked(username)
 	if vm == nil {

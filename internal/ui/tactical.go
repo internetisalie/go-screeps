@@ -90,6 +90,12 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		tpsBd = sty.Playback.PausedBorder
 		tpsFg = sty.Status.Warning
 	}
+	if s.session.localRunner != nil && s.session.localRunner.DebugStatus().Stop != nil {
+		tpsText, tpsTip = "PAUSED IN DEBUGGER", "A bot is stopped in the debugger; the tick waits for it"
+		tpsBg = sty.Playback.Paused
+		tpsBd = sty.Playback.PausedBorder
+		tpsFg = sty.Status.Warning
+	}
 
 	children := []core.Widget{
 		widgets.RoomTag(th, s.snap.Room),
@@ -154,7 +160,10 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 		// Step advances a paused simulation; while it plays there is
 		// nothing to step, so the button is disabled.
 		stepTip, step := "Step +1 tick (.)", s.stepTick
-		if !paused {
+		switch {
+		case s.session.localRunner.DebugStatus().Stop != nil:
+			stepTip, step = "Step +1 tick (a bot is stopped in the debugger)", nil
+		case !paused:
 			stepTip, step = "Step +1 tick (pause first)", nil
 		}
 		// Unified playback icon radio group: Pause | Play | Step

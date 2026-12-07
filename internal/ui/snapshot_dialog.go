@@ -187,7 +187,11 @@ func (d *snapshotDialogState) deleteSelected() {
 func (d *snapshotDialogState) beginSaveAs() {
 	s := d.dialog.viewer
 	s.syncViewerState()
-	draft := s.session.localRunner.CaptureSnapshot()
+	draft, err := s.session.localRunner.CaptureSnapshot()
+	if err != nil {
+		d.SetState(func() { d.message = err.Error() })
+		return
+	}
 	d.SetState(func() {
 		d.draft = &draft
 		d.draftName = defaultSnapshotName

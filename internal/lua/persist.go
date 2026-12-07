@@ -309,7 +309,9 @@ func (r *LocalRunner) SetViewerState(vs ViewerState) {
 
 // SaveState atomically writes the World state and all bot Lua Memory tables to path.
 func (r *LocalRunner) SaveState(path string) error {
-	r.stepMu.Lock()
+	if err := r.lockStep(); err != nil {
+		return err
+	}
 	defer r.stepMu.Unlock()
 	return r.saveStateLocked(path)
 }

@@ -53,7 +53,11 @@ func (s SnapshotStore) path(id string) (string, error) {
 
 // Save creates a named slot if id is empty, or atomically replaces the specified slot.
 func (s SnapshotStore) Save(r *LocalRunner, id, name string) (SnapshotInfo, error) {
-	return s.SaveDraft(r.CaptureSnapshot(), id, name)
+	draft, err := r.CaptureSnapshot()
+	if err != nil {
+		return SnapshotInfo{}, err
+	}
+	return s.SaveDraft(draft, id, name)
 }
 
 // SnapshotDraft holds the tick shown in the Save As preview while the user names it.
@@ -83,8 +87,10 @@ func (s SnapshotStore) SaveDraft(d SnapshotDraft, id, name string) (SnapshotInfo
 	return info, err
 }
 
-func (r *LocalRunner) CaptureSnapshot() SnapshotDraft {
-	r.stepMu.Lock()
+func (r *LocalRunner) CaptureSnapshot() (SnapshotDraft, error) {
+	if err := r.lockStep(); err != nil {
+		return SnapshotDraft{}, err
+	}
 	defer r.stepMu.Unlock()
 	sf := r.captureStateLocked()
 	info := SnapshotInfo{Tick: sf.World.GameTime, Created: time.Now(), Rooms: len(sf.World.Rooms), GCL: 1}
@@ -100,7 +106,7 @@ func (r *LocalRunner) CaptureSnapshot() SnapshotDraft {
 		info.GCL, _, _ = r.world.UserGCLInfoLocked(r.bots[0].UserID)
 		r.world.RUnlock()
 	}
-	return SnapshotDraft{sf, info}
+	return SnapshotDraft{sf, info}, nil
 }
 
 func (s SnapshotStore) Load(id string) (*SaveFile, error) {

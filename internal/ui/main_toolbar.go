@@ -39,9 +39,10 @@ var pageInfo = map[viewerPage]struct {
 func (p viewerPage) devPage() bool { return p == profilerPage || p == logsPage || p == consolePage }
 
 // mainToolbar is groups of icon-only buttons for what the viewer shows: the
-// map views, the bot development pages, and the Remote Server and Snapshots
-// dialogs. The server button is lit while the viewer shows a server, and
-// Snapshots, which saves the local simulation, is off then. Names and
+// map views, the bot development pages, and the Remote Server, Snapshots and
+// Debugger dialogs. The server button is lit while the viewer shows a server,
+// and the debugger button while a debugger session is set up; Snapshots and
+// Debugger, which work on the local simulation, are off with a server. Names and
 // shortcuts are in tooltips. Command buttons elsewhere keep their labels
 // (commandButton).
 func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
@@ -54,9 +55,12 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		}
 		return widgets.IconButton(info.name, info.name+" ("+info.key+")", info.icon, s.page == p, press)
 	}
-	var snapshots func()
+	var snapshots, debug func()
+	debugging := false
 	if local {
 		snapshots = s.openSnapshots
+		debug = func() { openDebugDialog(s.Context(), s.session.localRunner, "") }
+		debugging = s.session.localRunner.DebugStatus().Active
 	}
 	return toolGroups(th,
 		[]core.Widget{nav(worldPage), nav(coloniesPage)},
@@ -64,6 +68,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		[]core.Widget{
 			widgets.IconButton("Remote Server", "Remote Server", icons.Glyph("server"), s.session.remote != nil, s.openRemoteDialog),
 			widgets.IconButton("Snapshots", "Snapshots (F5 quicksave · F9 quickload)", icons.Glyph("memory"), false, snapshots),
+			widgets.IconButton("Debugger", "Connect a Lua debugger to all bots", icons.Glyph("debug"), debugging, debug),
 		},
 	)
 }

@@ -154,9 +154,9 @@ func (vm *BotVM) Failure() TurnFailure {
 	return vm.failure
 }
 
-// logSystem records an engine line about this bot.
-func (vm *BotVM) logSystem(level LogLevel, room, msg string) {
-	vm.AppendEntry(LogEntry{Tick: vm.gameTime, Level: level, Bot: vm.Username, Room: room, System: true, Message: msg})
+// logSystem records an engine line, at info level, about this bot.
+func (vm *BotVM) logSystem(room, msg string) {
+	vm.AppendEntry(LogEntry{Tick: vm.gameTime, Level: LogInfo, Bot: vm.Username, Room: room, System: true, Message: msg})
 }
 
 // captureTrace is the message handler of the bot's contexts: it records the
