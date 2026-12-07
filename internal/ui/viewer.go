@@ -112,7 +112,7 @@ func (v viewerApp) CreateState() core.State {
 
 	// 60 FPS frames while creeps ease between tiles, the camera follows one,
 	// event pings fade or the models load. Otherwise the World page still
-	// draws 30 a second, so the map's own animations (sources, spawns, the
+	// draws 15 a second (ambientEvery), so the map's own animations (sources, spawns, the
 	// shaders' time) run on the clock rather than on ticks, paused or not.
 	// Other pages draw none (see frameClock).
 	s.frames = newFrameClock()
@@ -123,19 +123,24 @@ func (v viewerApp) CreateState() core.State {
 	return s
 }
 
+// ambientEvery is how many frames apart the World page repaints while
+// nothing moves: every 4th 16 ms frame, 15 a second, enough for the map's slow
+// pulses and glows at a quarter of the GPU time of every frame.
+const ambientEvery = 4
+
 // animationFrames is the frame clock's step: it repaints the map every frame
-// while something moves, every other frame while the World page shows, and
-// reports whether to keep going.
+// while something moves, every ambientEvery-th frame while the World page
+// shows, and reports whether to keep going.
 func (s *viewerState) animationFrames() func() bool {
-	var odd bool
+	var n int
 	return func() bool {
 		now := time.Now()
 		moving := s.motion.advance(now)
 		loading := s.modelsLoading()
 		active := s.centerOnFollowedUnit() || moving || loading || iso.PingsLive(s.painter.Pings, now)
 		ambient := s.page == worldPage && iso.ModelsReady()
-		odd = !odd
-		if active || (ambient && odd) {
+		n = (n + 1) % ambientEvery
+		if active || (ambient && n == 0) {
 			s.signal.Notify()
 		}
 		return active || ambient

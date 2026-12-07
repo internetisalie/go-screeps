@@ -35,7 +35,7 @@ those calls onto the UI thread, where `applySnapshot` takes the new snapshot. At
 capped at 30 a second. A separate 16 ms ticker (`frame_clock.go`) eases
 creeps between tiles (`creep_motion.go`), keeps a followed creep centred and
 fades event pings at 60 frames a second; otherwise it still repaints the
-World page 30 times a second, so the map's own animations run on the clock,
+World page 15 times a second, so the map's own animations run on the clock,
 not on ticks, paused or not. It repaints through `worldScene.signal` without
 rebuilding any widgets, and stops on the other pages.
 
