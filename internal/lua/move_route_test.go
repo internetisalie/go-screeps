@@ -80,3 +80,26 @@ func TestReusedRouteUsedUp(t *testing.T) {
 		t.Fatalf("partial path used up: code %d done %v ok %v", code, done, ok)
 	}
 }
+
+// The viewer shows the path ahead of a creep: from its tile on, nothing for a creep off the
+// path or at its end.
+func TestRouteAhead(t *testing.T) {
+	route := moveRoute{dest: routeDest{room: "W1N1", x: 14, y: 10}, room: "W1N1", steps: straightPath(14)}
+	for _, c := range []struct {
+		x, y, first, n int
+		ok             bool
+	}{
+		{10, 10, 11, 4, true}, // at the start: every step
+		{12, 10, 13, 2, true}, // two along
+		{14, 10, 0, 0, false}, // at the end
+		{12, 11, 0, 0, false}, // pushed off
+	} {
+		got, ok := routeAhead(route, c.x, c.y)
+		if ok != c.ok || len(got.Steps) != c.n || (ok && got.Steps[0].X != c.first) {
+			t.Errorf("at (%d, %d): ok %v, %d steps %v", c.x, c.y, ok, len(got.Steps), got.Steps)
+		}
+		if ok && (got.DestX != 14 || got.DestRoom != "W1N1") {
+			t.Errorf("at (%d, %d): dest %+v", c.x, c.y, got)
+		}
+	}
+}

@@ -6,12 +6,18 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/input"
+	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 )
 
 func (s *worldPaneState) worldSurface() core.Widget {
-	return interact.MouseRegion{OnHover: s.hoverWorld, OnExit: s.leaveWorld, Child: interact.Listener{OnPointer: s.handlePointer, Child: control.CustomPaint{Painter: s.painter, Repaint: &s.signal}}}
+	return basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
+		return interact.MouseRegion{OnHover: s.hoverWorld, OnExit: s.leaveWorld, Child: interact.Listener{
+			OnPointer: func(e *core.PointerEvent) { s.handlePointer(ctx, e) },
+			Child:     control.CustomPaint{Painter: s.painter, Repaint: &s.signal},
+		}}
+	}}
 }
 
 func (s *worldPaneState) hoverWorld(pos geom.Offset) {
@@ -43,7 +49,7 @@ func (s *worldPaneState) leaveWorld() {
 	}
 }
 
-func (s *worldPaneState) handlePointer(e *core.PointerEvent) {
+func (s *worldPaneState) handlePointer(ctx core.BuildContext, e *core.PointerEvent) {
 	switch e.Kind {
 	case core.PointerDown:
 		s.pointerDown(e)
@@ -52,6 +58,11 @@ func (s *worldPaneState) handlePointer(e *core.PointerEvent) {
 		s.pointerMove(e)
 
 	case core.PointerUp, core.PointerCancel:
+		if s.orbiting && !s.dragMoved && e.Kind == core.PointerUp {
+			s.orbiting = false
+			s.openTileMenu(ctx, e.Pos)
+			return
+		}
 		s.pointerUp(e)
 
 	case core.PointerScroll:
@@ -68,6 +79,7 @@ func (s *worldPaneState) pointerDown(e *core.PointerEvent) {
 	s.lastPos = e.Pos
 	s.downPos = e.Pos
 	s.dragMoved = false
+	s.downMods = e.Modifiers
 	if e.Button == input.ButtonSecondary {
 		s.orbiting = true
 		s.dragging = false
@@ -79,6 +91,9 @@ func (s *worldPaneState) pointerDown(e *core.PointerEvent) {
 
 func (s *worldPaneState) pointerMove(e *core.PointerEvent) {
 	if s.orbiting {
+		if e.Pos.Sub(s.downPos).Length() > 4 {
+			s.dragMoved = true
+		}
 		dx := e.Pos.X - s.lastPos.X
 		s.lastPos = e.Pos
 		s.update(func() {
@@ -113,24 +128,14 @@ func (s *worldPaneState) pointerUp(e *core.PointerEvent) {
 	s.orbiting = false
 	if wasClick && s.painter.LastSize.W > 0 {
 		if hitRoom, gx, gy, ok := s.cam.ScreenToWorldTile(e.Pos, s.painter.LastSize, &s.snap, s.painter.Neighbors); ok {
+			if s.downMods&input.ModShift != 0 {
+				s.measureTo(hitRoom, gx, gy)
+				return
+			}
 			if hitRoom != "" && hitRoom != s.snap.Room {
 				s.switchRoom(hitRoom)
 			}
-			s.update(func() {
-				s.cam.SelectedX = gx
-				s.cam.SelectedY = gy
-				s.selectedStackIdx = 0
-				s.cam.FollowID = ""
-				s.followCam = false
-				for _, obj := range s.snap.Objects {
-					if obj.X == gx && obj.Y == gy && (obj.Type == "creep" || obj.Type == "powerCreep") {
-						s.cam.FollowID = obj.ID
-						s.followCam = true
-						s.centerOnFollowedUnit()
-						break
-					}
-				}
-			})
+			s.update(func() { s.selectTile(gx, gy, true) })
 			s.signal.Notify()
 		}
 	}
@@ -156,4 +161,41 @@ func (s *worldPaneState) pointerScroll(e *core.PointerEvent) {
 	if factor != 1.0 {
 		s.zoomAt(factor, e.Pos)
 	}
+}
+
+// selectTile selects a tile of the room in view. With follow, a creep on it is
+// followed and the camera moves onto it.
+func (s *worldPaneState) selectTile(x, y int, follow bool) {
+	s.cam.SelectedX = x
+	s.cam.SelectedY = y
+	s.selectedStackIdx = 0
+	s.cam.FollowID = ""
+	s.followCam = false
+	if !follow {
+		return
+	}
+	for _, obj := range s.snap.Objects {
+		if obj.X == x && obj.Y == y && (obj.Type == "creep" || obj.Type == "powerCreep") {
+			s.cam.FollowID = obj.ID
+			s.followCam = true
+			s.centerOnFollowedUnit()
+			break
+		}
+	}
+}
+
+// measureTo pins the ruler from the selected tile to a tile of the room in
+// view, or takes it away when it already ends there.
+func (s *worldPaneState) measureTo(room string, x, y int) {
+	if s.cam.SelectedX < 0 || (room != "" && room != s.snap.Room) {
+		return
+	}
+	s.update(func() {
+		if r := [2][2]int{{s.cam.SelectedX, s.cam.SelectedY}, {x, y}}; s.ruler == nil || *s.ruler != r {
+			s.ruler = &r
+		} else {
+			s.ruler = nil
+		}
+	})
+	s.signal.Notify()
 }

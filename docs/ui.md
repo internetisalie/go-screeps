@@ -71,7 +71,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 | Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS. | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); Tower DPS legend (top right, while that layer is on); hover card (bottom left); selection card, 312 px (bottom right). | — |
-| Hint bar | Mouse help and the session status text. | — |
+| Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |
 
 Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 
@@ -86,6 +86,17 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 4×) about the pointer, right-drag
   orbits. Panning across a room edge makes the neighbouring room current and generates its neighbourhood
   (`worldScene.recenterOnPan`). Reset Cam keeps the yaw and refits.
+- **Map marks** (`map_marks.go`, drawn by `iso/marks.go`): a selected creep gets outlines at range 1
+  (solid) and 3 (dashed), labelled at their left corners, and the path its `moveTo` will take: dots on
+  the tiles ahead, a hollow marker on the last, labelled with the creep's task and the steps left. The
+  path is what the bot VM keeps for `moveTo`'s `reusePath` (`LocalRunner.CreepRoute`), read with the
+  creep's Memory once a tick; a creep with no live path (tired, arrived, or moved some other way) has
+  none. Shift+click pins a ruler from the selected tile to another: a dashed line labelled with the
+  range and the cost of the cheapest path there (the per-tile costs above, creeps ignored), or "no
+  path". Shift+click on the same tile again takes it away, and it goes with the selection.
+- **Tile menu** (`map_menu.go`): a right click without a drag selects the tile, without following,
+  and opens Copy ID (the top entity's), Copy RoomPosition (`new RoomPosition(x, y, 'room')`), and for
+  a creep Follow and Open in Memory.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.
 - **Selection card** (`inspector.go` `buildFloatingSelectionCard`): location; terrain with the fatigue

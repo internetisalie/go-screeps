@@ -25,10 +25,13 @@ type worldModel struct {
 	creepMem         creepMemoryRead // the selected creep's Memory, for its role and task
 	eventFilter      string          // the Event Feed's kind filter; "" keeps all
 	speech           text.Labels     // the layouts of what creeps say, for the painter
+	ruler            *[2][2]int      // the tiles a Shift+click measures between: the selected one, and the clicked one
+	costCache        moveCostCache   // the room's step costs, for the ruler
 
 	dragging  bool
 	orbiting  bool
 	dragMoved bool
+	downMods  input.Modifiers // the keys held when the button went down
 	lastPos   geom.Offset
 	downPos   geom.Offset
 }

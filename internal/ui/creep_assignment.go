@@ -6,6 +6,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku"
 
+	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
 )
 
@@ -22,6 +23,9 @@ type creepMemoryRead struct {
 	tick    int64
 	reading bool
 	mem     map[string]any
+	// route is the creep's moveTo path ahead, when its bot keeps one (routeOK).
+	route   lua.CreepRoute
+	routeOK bool
 }
 
 // creepAssignmentOf reads the bundled bots' conventions: Memory.creeps[name].role, a job held
@@ -87,15 +91,19 @@ func (s *worldPaneState) creepAssignment(obj screeps.RoomObject) *creepAssignmen
 	who, tick := bot+"\x00"+obj.Name, s.snap.GameTime
 	if (r.who != who || r.tick != tick) && !r.reading {
 		r.reading = true
-		path := creepMemoryPath(obj)
+		path, room := creepMemoryPath(obj), s.snap.Room
 		go func() {
 			text, err := runner.MemoryJSON(bot, path)
 			var mem map[string]any
 			if err == nil {
 				_ = json.Unmarshal([]byte(text), &mem) // not a table: no assignment
 			}
+			route, routeOK := runner.CreepRoute(bot, obj.ID, room, obj.X, obj.Y)
 			gowaku.Post(func() {
-				set := func() { r.who, r.tick, r.reading, r.mem = who, tick, false, mem }
+				set := func() {
+					r.who, r.tick, r.reading, r.mem = who, tick, false, mem
+					r.route, r.routeOK = route, routeOK
+				}
 				if s.Mounted() {
 					s.SetState(set)
 				} else {

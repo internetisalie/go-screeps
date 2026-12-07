@@ -1,6 +1,10 @@
 package lua
 
-import "go-screeps/internal/engine"
+import (
+	"slices"
+
+	"go-screeps/internal/engine"
+)
 
 // routeDest is what a cached moveTo path leads to: the target's room and tile, as
 // creeps.js keys memory._move on dest alone, so changing the other options keeps the path.
@@ -76,4 +80,50 @@ func (vm *BotVM) rememberRoute(id, room string, dest routeDest, path []engine.Pa
 		vm.routes = make(map[string]moveRoute)
 	}
 	vm.routes[id] = moveRoute{dest: dest, room: room, created: vm.world.GameTime, steps: path}
+}
+
+// CreepRoute is the part of a creep's cached moveTo path still ahead of it: the room the
+// path lies in, where it leads, and its steps from the creep's next tile on.
+type CreepRoute struct {
+	Room         string
+	DestRoom     string
+	DestX, DestY int
+	Steps        []engine.PathStep
+}
+
+// CreepRoute returns what is left of the moveTo path a bot keeps for its creep id standing
+// at (x, y) in room. ok is false when the bot has no live path for it, or the creep is off
+// the path or at its end: then moveTo would search again, and there is nothing to show.
+func (r *LocalRunner) CreepRoute(username, id, room string, x, y int) (CreepRoute, bool) {
+	if r.lockStep() != nil {
+		return CreepRoute{}, false
+	}
+	defer r.stepMu.Unlock()
+	vm := r.botLocked(username)
+	if vm == nil {
+		return CreepRoute{}, false
+	}
+	route, found := vm.routes[id]
+	if !found || route.room != room || route.created+maxReusePath < vm.world.GameTime {
+		return CreepRoute{}, false
+	}
+	return routeAhead(route, x, y)
+}
+
+// routeAhead cuts route to the steps after (x, y): from the step that leaves the tile, or
+// after the step that reached it.
+func routeAhead(route moveRoute, x, y int) (CreepRoute, bool) {
+	out := CreepRoute{Room: route.room, DestRoom: route.dest.room, DestX: route.dest.x, DestY: route.dest.y}
+	for i, s := range route.steps {
+		switch {
+		case s.X-s.DX == x && s.Y-s.DY == y:
+			out.Steps = slices.Clone(route.steps[i:])
+		case s.X == x && s.Y == y:
+			out.Steps = slices.Clone(route.steps[i+1:])
+		default:
+			continue
+		}
+		return out, len(out.Steps) > 0
+	}
+	return CreepRoute{}, false
 }

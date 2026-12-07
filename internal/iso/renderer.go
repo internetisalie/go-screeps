@@ -596,11 +596,13 @@ type Painter struct {
 	HideBorders    bool
 	// Speech lays out what creeps say this tick; the page that owns the painter sets its
 	// Shaper and Style in Build. Without a Shaper no speech is drawn.
-	Speech         *text.Labels
-	HideBeams      bool
-	HideHPBars     bool
-	ShowGrid       bool
-	ShowTowerDPS   bool
+	Speech       *text.Labels
+	HideBeams    bool
+	HideHPBars   bool
+	ShowGrid     bool
+	ShowTowerDPS bool
+	// Marks are the selection's path, range outlines and ruler.
+	Marks          Marks
 	LastSize       geom.Size
 	groundLayer    paint.Layer
 	groundKey      groundCacheKey
@@ -822,6 +824,7 @@ func (f *renderFrame) draw() {
 	f.drawTowerZones()
 	f.drawHover()
 	f.drawSelection()
+	f.drawGroundMarks()
 	f.collectRoads()
 	f.drawRoads()
 	f.collectStructures()
@@ -831,6 +834,7 @@ func (f *renderFrame) draw() {
 	f.drawBeams()
 	f.drawVisuals()
 	f.drawSpeech()
+	f.drawRuler()
 	f.cv.Restore()
 }
 

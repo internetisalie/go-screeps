@@ -391,6 +391,11 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	watermark := basic.Text{Content: s.snap.Room, Style: th.Text.Title.WithColor(sty.Text.Watermark)}
 	layers = append(layers, viewportCorner(layout.AlignTopLeft, watermark))
 
+	// The selection's path, ranges and ruler, labelled.
+	if tags := s.markSelection(th); tags != nil {
+		layers = append(layers, tags)
+	}
+
 	// Top-right floating Tower DPS gradient legend card (when Tower DPS layer is on)
 	if s.painter.ShowTowerDPS {
 		layers = append(layers, viewportCorner(layout.AlignTopRight, towerLegend{}))
@@ -449,8 +454,11 @@ func (s *worldPaneState) loadingNotice(th *theme.Theme) core.Widget {
 // Bottom Hotkey Hint Strip matching SB-1.jpg.
 func (s *worldPaneState) buildHintBar(th *theme.Theme) core.Widget {
 	return widgets.Bar(th,
-		widgets.Muted(th, "Drag: Pan   •   Wheel: Zoom   •   Right-Drag: Orbit   •   Click: Inspect   •   Zen: H"),
-		basic.Expanded{Child: basic.SizedBox{}},
+		// The help gives way to the status on a narrow window, cut at the end of its line.
+		basic.Expanded{Child: basic.Text{
+			Content: "Drag: Pan  •  Wheel: Zoom  •  Right-Drag: Orbit  •  Click: Inspect  •  Right-Click: Menu  •  Shift+Click: Measure  •  Zen: H",
+			Style:   widgets.MutedStyle(th).WithMaxLines(1),
+		}},
 		widgets.Muted(th, strings.TrimSpace(s.snap.Status)),
 	)
 }

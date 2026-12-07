@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-03, UC-6.4, UC-1.7 and UC-4.3 since):** 29 Done, 0 Partial, 11 not built (all Could or Won't); every status was
+**Status (2026-12-03, UC-6.4, UC-1.7, UC-4.3 and UC-5.3 since):** 29 Done, 1 Partial, 10 not built (all Could or Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -13,7 +13,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
 | **Should** | 13 | 0 | 0 | **13** |
-| **Could** | 0 | 0 | 7 | **7** |
+| **Could** | 0 | 1 | 6 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
 ---
@@ -60,7 +60,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 ## 5. Tactical Visual Overlays & Layers
 - **UC-5.1 Layer Toggle Bar** **`[Must]`** `[Done]` — Toggles for Visuals (`RoomVisual`), Blueprints (bot plans), Speech (`Creep.say` bubbles), Borders (room boundaries), Beams, HP Bars, Grid and Tower DPS.
 - **UC-5.2 Tower Damage & Range Heatmap** **`[Should]`** `[Done]` — Tower DPS layer with a legend (600 per tick at range ≤ 5 down to 150 at range ≥ 20).
-- **UC-5.3 Pathfinding / CostMatrix Inspector** **`[Could]`** `[Planned]` — Visualize walkable basins, exit anchors, or a selected creep's planned path.
+- **UC-5.3 Pathfinding / CostMatrix Inspector** **`[Could]`** `[Partial]` — A selected creep shows the path its `moveTo` keeps, and Shift+click measures range and path cost from the selected tile. Missing: walkable basins, exit anchors, and a bot's own CostMatrix.
 - **UC-5.4 Energy & Logistics Overlay** **`[Could]`** `[Planned]` — Highlight source → container → storage → extension bay flow and energy fill levels.
 
 ---

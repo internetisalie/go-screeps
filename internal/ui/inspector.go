@@ -284,17 +284,7 @@ func selectionStack(s *worldPaneState) []screeps.RoomObject {
 
 // selectedTerrain names the selected tile's terrain.
 func (s *worldPaneState) selectedTerrain() string {
-	if len(s.snap.Terrain) >= iso.GridSize*iso.GridSize {
-		switch s.snap.Terrain[s.cam.SelectedY*iso.GridSize+s.cam.SelectedX] {
-		case '1':
-			return "wall"
-		case '2':
-			return "swamp"
-		case '3':
-			return "wall+swamp"
-		}
-	}
-	return "plain"
+	return terrainAt(&s.snap, s.cam.SelectedX, s.cam.SelectedY)
 }
 
 // tileObjects is every object on a tile of the room in view, the followed creep's filter
