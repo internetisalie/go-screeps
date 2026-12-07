@@ -119,7 +119,7 @@ func (v viewerApp) CreateState() core.State {
 		now := time.Now()
 		moving := s.motion.advance(now)
 		loading := s.modelsLoading()
-		active := s.centerOnFollowedUnit() || moving || loading || iso.PingsLive(s.painter.Pings, now)
+		active := s.centerOnFollowedUnit() || moving || loading || (s.layers.heldAt.IsZero() && iso.PingsLive(s.painter.Pings, now))
 		if active {
 			s.signal.Notify()
 		}

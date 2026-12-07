@@ -17,11 +17,23 @@ type Traffic struct {
 	Colors [3]geom.Color
 }
 
-// PingLife is how long an event's tile flashes.
-const PingLife = 3 * time.Second
+// PingLife is how long an event's tile flashes: at full strength, then fading
+// over the last PingFade.
+const (
+	PingLife = 5 * time.Second
+	PingFade = 2 * time.Second
+)
 
-// Ping flashes an event's tile of the room in view: its outline and a chip
-// with the event's icon above it, fading out over PingLife from Born.
+// pingRipple is how long each of a ping's two rings takes to spread out to
+// pingReach tiles, the second starting pingRipple/3 after the first.
+const (
+	pingRipple = 1200 * time.Millisecond
+	pingReach  = 2.5
+)
+
+// Ping flashes an event's tile of the room in view: rings spread from it, its
+// outline and a chip with the event's icon above it stay, then fade out, over
+// PingLife from Born.
 type Ping struct {
 	X, Y  int
 	Color geom.Color
@@ -33,8 +45,12 @@ type Ping struct {
 	Born            time.Time
 }
 
-// PingIconSize is the side of a ping's icon in its chip.
-const PingIconSize = 12
+// PingIconSize is the side of a ping's icon in its chip at zoom 1; the chip
+// grows with the zoom, up to pingMaxScale times.
+const (
+	PingIconSize = 12
+	pingMaxScale = 2.2
+)
 
 // tileDiamond sets f.path to a tile's outline, inset by in tiles.
 func (f *renderFrame) tileDiamond(x, y int, in float32) {
@@ -91,46 +107,71 @@ func PingsLive(pings []Ping, now time.Time) bool {
 	return false
 }
 
-// drawPings flashes the tiles of fresh events, above everything.
+// drawPings flashes the tiles of fresh events, above everything, as they are
+// at PingClock (the time now, when it is zero).
 func (f *renderFrame) drawPings() {
-	now := time.Now()
+	now := f.p.PingClock
+	if now.IsZero() {
+		now = time.Now()
+	}
 	for _, p := range f.p.Pings {
 		age := now.Sub(p.Born)
 		if age >= PingLife || age < 0 {
 			continue
 		}
-		fade := 1 - float32(age)/float32(PingLife)
+		fade := min(1, float32(PingLife-age)/float32(PingFade))
+		for k := range 2 {
+			t := float32(age-time.Duration(k)*pingRipple/3) / float32(pingRipple)
+			if t <= 0 || t >= 1 {
+				continue
+			}
+			ring := p.Color
+			ring.A = 0.9 * (1 - t)
+			f.tileDiamond(p.X, p.Y, -pingReach*t)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 2.5, Color: ring}})
+		}
 		fill, line := p.Color, p.Color
-		fill.A, line.A = 0.25*fade, 0.95*fade
+		fill.A, line.A = 0.35*fade, fade
 		f.tileDiamond(p.X, p.Y, 0)
 		f.cv.DrawPath(&f.path, paint.Paint{Color: fill})
-		f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 2, Color: line}})
-		if p.Icon == nil {
-			continue
+		f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 2.5, Color: line}})
+		if p.Icon != nil {
+			f.drawPingChip(p, fade)
 		}
-		// The chip floats just above the tile's top corner.
-		tx, ty := float32(p.X), float32(p.Y)
-		top := float32(1e9)
-		var topX float32
-		for _, c := range [4][2]float32{{tx - 0.5, ty - 0.5}, {tx + 0.5, ty - 0.5}, {tx + 0.5, ty + 0.5}, {tx - 0.5, ty + 0.5}} {
-			if px, py := f.tilePoint(c[0], c[1]); py < top {
-				top, topX = py, px
-			}
-		}
-		const pad, gap = 3, 4
-		side := float32(PingIconSize + 2*pad)
-		box := geom.Rect{X: topX - side/2, Y: top - gap - side, W: side, H: side}
-		surface, border, ink := p.Surface, p.Border, p.Color
-		surface.A *= fade
-		border.A *= fade
-		ink.A *= fade
-		f.cv.DrawRRect(geom.RRectAll(box, 4), paint.Paint{Color: surface})
-		border = mix(border, p.Color, 0.6)
-		border.A = 0.9 * fade
-		f.cv.DrawRRect(geom.RRectAll(box, 4), paint.Paint{Stroke: &paint.Stroke{Width: 1, Color: border}})
-		f.cv.Save()
-		f.cv.Translate(box.X+pad, box.Y+pad)
-		f.cv.DrawPath(p.Icon, paint.Paint{Color: ink})
-		f.cv.Restore()
 	}
+}
+
+// drawPingChip floats a ping's icon chip just above its tile's top corner, or
+// on the viewport's edge nearest the tile when that is off screen.
+func (f *renderFrame) drawPingChip(p Ping, fade float32) {
+	tx, ty := float32(p.X), float32(p.Y)
+	top := float32(math.MaxFloat32)
+	var topX float32
+	for _, c := range [4][2]float32{{tx - 0.5, ty - 0.5}, {tx + 0.5, ty - 0.5}, {tx + 0.5, ty + 0.5}, {tx - 0.5, ty + 0.5}} {
+		if px, py := f.tilePoint(c[0], c[1]); py < top {
+			top, topX = py, px
+		}
+	}
+	const pad, gap = 3, 4
+	side := float32(PingIconSize + 2*pad)
+	box := geom.Rect{X: -side / 2, Y: -gap - side, W: side, H: side}
+	sc := min(max(f.cam.Zoom, 1), pingMaxScale)
+	surface, ink := p.Surface, p.Color
+	surface.A *= fade
+	ink.A *= fade
+	border := mix(p.Border, p.Color, 0.6)
+	border.A = 0.9 * fade
+	// An event off screen keeps its chip on the viewport's nearest edge.
+	const margin = 6
+	half, tall := side/2*sc, (gap+side)*sc
+	topX = min(max(topX, margin+half), f.sz.W-margin-half)
+	top = min(max(top, margin+tall), f.sz.H-margin)
+	f.cv.Save()
+	f.cv.Translate(topX, top)
+	f.cv.Scale(sc)
+	f.cv.DrawRRect(geom.RRectAll(box, 4), paint.Paint{Color: surface})
+	f.cv.DrawRRect(geom.RRectAll(box, 4), paint.Paint{Stroke: &paint.Stroke{Width: 1, Color: border}})
+	f.cv.Translate(box.X+pad, box.Y+pad)
+	f.cv.DrawPath(p.Icon, paint.Paint{Color: ink})
+	f.cv.Restore()
 }

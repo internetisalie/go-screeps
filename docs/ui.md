@@ -103,9 +103,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   the last 1,000 ticks), because the UI does not see every tick at speed. The legend picks the window
   (100, 300 or 1,000 ticks, 300 by default), shows the scale from 0 to the busiest tile's visits, and
   says how many ticks are recorded while that is fewer than the window.
-- **Event Pings** (`map_layers.go`, `iso/traffic.go`): an event with a tile in the room in view flashes
-  that tile's outline in the event's colour, with a chip holding its icon above the tile, fading over
-  3 seconds. Pings follow the Event Feed's kind filter; events from before the view opened do not ping.
+- **Event Pings** (`map_layers.go`, `iso/traffic.go`): an event with a tile in the room in view sends
+  two rings spreading out from that tile, fills and outlines it in the event's colour, and floats a chip
+  with its icon above it. The chip grows with the zoom, and an event off screen keeps its chip on the
+  viewport's nearest edge. A ping lasts 5 seconds, fading over the last 2, and holds while the game is
+  paused. Pings follow the Event Feed's kind filter; events from before the view opened do not ping.
 - Traffic, its window and Event Pings are saved with the view, like Visuals.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.

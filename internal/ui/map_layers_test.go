@@ -2,6 +2,7 @@ package ui
 
 import (
 	"testing"
+	"time"
 
 	"go-screeps/internal/engine"
 
@@ -60,5 +61,23 @@ func TestTrafficLayer(t *testing.T) {
 	tt.Tap("Event Pings")
 	if !sc.layers.pings {
 		t.Error("Event Pings did not turn on")
+	}
+}
+
+// A ping holds while the game is paused and carries on from there after.
+func TestPingsHoldWhilePaused(t *testing.T) {
+	t0 := time.Unix(1000, 0)
+	l := mapLayers{fresh: []freshEvent{{born: t0}}}
+	if got := l.holdPings(false, t0.Add(time.Second)); !got.Equal(t0.Add(time.Second)) {
+		t.Fatalf("running: clock %v", got)
+	}
+	l.holdPings(true, t0.Add(2*time.Second))
+	if got := l.holdPings(true, t0.Add(time.Minute)); !got.Equal(t0.Add(2 * time.Second)) {
+		t.Errorf("paused a minute: clock %v, want it held at 2s", got.Sub(t0))
+	}
+	now := t0.Add(time.Minute + time.Second)
+	l.holdPings(false, now)
+	if age := now.Sub(l.fresh[0].born); age != 2*time.Second {
+		t.Errorf("after resuming: ping aged %v, want 2s", age)
 	}
 }
