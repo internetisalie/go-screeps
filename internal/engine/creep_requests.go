@@ -122,6 +122,9 @@ func (r PickupRequest) apply(a creepContext) {
 		delete(room.Entities, target.ID)
 	}
 	if taken > 0 {
+		if target.ResourceType == ResourceEnergy {
+			actor.energyFrom = endOf(target)
+		}
 		actor.SetAction("pickup", target.X, target.Y)
 	}
 }
@@ -158,6 +161,9 @@ func (r DropRequest) apply(a creepContext) {
 	}
 	dropped := actor.SubStore(res, amt)
 	if dropped > 0 {
+		if res == ResourceEnergy {
+			w.noteFlow(room.Name, FlowMove, carried(actor), groundEnd(room, actor.X, actor.Y), dropped)
+		}
 		dropResource(w, room, actor.X, actor.Y, res, dropped)
 	}
 }
@@ -219,6 +225,13 @@ func (r TransferRequest) apply(a creepContext) {
 		target.AddStore(res, taken)
 		if o := a.w.output[actor.User]; o != nil && res == ResourceEnergy {
 			o.EnergyDelivered += int64(taken)
+		}
+		if res == ResourceEnergy {
+			if target.Type == TypeCreep {
+				target.energyFrom = carried(actor)
+			} else {
+				a.w.noteFlow(room.Name, FlowMove, carried(actor), endOf(target), taken)
+			}
 		}
 		actor.SetAction("transfer", target.X, target.Y)
 		room.logTransfer(actor, target, res, taken)
@@ -303,6 +316,9 @@ func (r WithdrawRequest) apply(a creepContext) {
 	taken := target.SubStore(res, amt)
 	if taken > 0 {
 		actor.AddStore(res, taken)
+		if res == ResourceEnergy {
+			actor.energyFrom = endOf(target)
+		}
 		actor.SetAction("withdraw", target.X, target.Y)
 		room.logTransfer(target, actor, res, taken)
 	}
@@ -414,6 +430,7 @@ func (r BuildRequest) apply(a creepContext) {
 	amt := min(int(math.Floor(float64(baseEffect)+bonus)), rem)
 	actor.SubStore(ResourceEnergy, baseEffect)
 	w.noteSpent(actor.User, baseEffect)
+	w.noteFlow(room.Name, FlowBuild, carried(actor), endOf(target), baseEffect)
 	target.Progress += amt
 	actor.SetAction("build", target.X, target.Y)
 	if o := w.output[actor.User]; o != nil {
@@ -473,6 +490,7 @@ func (r RepairRequest) apply(a creepContext) {
 	if energyNeeded > 0 && maxHits > 0 {
 		actor.SubStore(ResourceEnergy, energyNeeded)
 		a.w.noteSpent(actor.User, energyNeeded)
+		a.w.noteFlow(room.Name, FlowRepair, carried(actor), endOf(target), energyNeeded)
 		target.Hits += maxHits
 		if target.Hits > target.HitsMax {
 			target.Hits = target.HitsMax
@@ -544,6 +562,7 @@ func (r UpgradeControllerRequest) apply(a creepContext) {
 	}
 	actor.SubStore(ResourceEnergy, energySpent)
 	w.noteSpent(actor.User, energySpent)
+	w.noteFlow(room.Name, FlowUpgrade, carried(actor), endOf(target), energySpent)
 	if w.UserGCL == nil {
 		w.UserGCL = make(map[string]int)
 	}

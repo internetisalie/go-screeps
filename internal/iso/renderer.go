@@ -608,8 +608,10 @@ type Painter struct {
 	// Marks are the selection's path, range outlines and ruler.
 	Marks Marks
 	// Traffic tints the room in view by where creeps stood; Pings flash fresh events' tiles.
-	Traffic        Traffic
-	Pings          []Ping
+	Traffic Traffic
+	Pings   []Ping
+	// Energy is the Energy layer, or nil.
+	Energy         *Energy
 	LastSize       geom.Size
 	groundLayer    paint.Layer
 	groundKey      groundCacheKey
@@ -839,6 +841,7 @@ func (f *renderFrame) draw() {
 	f.collectStructures()
 	f.collectCreeps()
 	f.drawItems()
+	f.drawEnergy()
 	f.drawBorders()
 	f.drawBeams()
 	f.drawVisuals()

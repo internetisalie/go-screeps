@@ -63,6 +63,7 @@ type LocalRunner struct {
 	energy []energySample
 	// traffic is where creeps stood over the last TrafficWindow ticks (Traffic).
 	traffic trafficLog
+	flows   flowLog
 
 	stateMu     sync.RWMutex
 	activeRoom  string
@@ -300,6 +301,7 @@ func (r *LocalRunner) step(background bool) bool {
 	r.logWorldEventsLocked()
 	r.recordEnergyLocked()
 	r.recordTrafficLocked()
+	r.recordFlowsLocked()
 	worldDone := time.Now()
 	r.refreshSummariesLocked()
 	summariesDone := time.Now()

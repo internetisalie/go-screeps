@@ -125,6 +125,9 @@ type Entity struct {
 	// Controller: the upgradeBlocked an attackController set this tick (the reference's
 	// _upgradeBlocked), stored by tickController so every attacker in the tick counts.
 	upgradeBlockedNext int64
+
+	// Creep: where its energy came from, for the viewer's energy flows; not saved.
+	energyFrom FlowEnd
 }
 
 // SetAction logs an action target for the current tick (used by viewer action beams).
@@ -165,6 +168,8 @@ type World struct {
 	output map[string]*ColonyOutput
 	energy map[string]*EnergyLedger
 	npcs   map[string]NPCController // NPC user -> controller (npc.go); not persisted
+	// flows are this tick's energy flows, for the viewer.
+	flows []EnergyFlow
 	// corePretick, if set, replaces the stronghold AI's pretick for every core (tests).
 	corePretick func(v *NPCView, core *Entity)
 

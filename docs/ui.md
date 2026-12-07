@@ -68,9 +68,9 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 | Region | Contents | What stays put |
 |---|---|---|
 | Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
-| Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS; in a local simulation also Traffic and Event Pings. HP Bars covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
+| Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS; in a local simulation also Traffic, Event Pings and Energy. HP Bars covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
-| Viewport | Room-name watermark (top left); Tower DPS and Traffic legends (top right, stacked, while their layers are on); hover card (bottom left); selection card, 312 px (bottom right). | — |
+| Viewport | Room-name watermark (top left); Tower DPS and Traffic legends and the Energy ledger (top right, stacked, while their layers are on); hover card (bottom left); selection card, 312 px (bottom right). | — |
 | Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |
 
 Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
@@ -124,7 +124,19 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   viewport's nearest edge. A ping lasts 5 seconds of wall time at any speed, paused or not, fading over
   the last 2. Pings follow the Event Feed's kind filter; events from before the view opened do not ping.
   Pressing an event in the feed pings it again from the start, whether or not the layer is on.
-- Traffic, its window and Event Pings are saved with the view, like Visuals.
+- **Energy** (`energy_layer.go`, drawn by `iso/energy.go`): dims the map and rings each extension,
+  spawn, tower, container and link on its tile, the ring filled round from one corner by how full the
+  store is; an empty one's ring is hollow and its tile tinted red. Curved arrows on the ground show where
+  the room's energy went over the window, as wide as the energy a tick: yellow from a source, amber from
+  a container, the ground or a tombstone, orange from other stores and links, green into upgrading, blue
+  into building and repairing. Energy a creep carries counts from where it took it (`engine`'s
+  `EnergyFlows`: a source, store or pile), so a hauler's trips draw container → storage. Arrows of one
+  kind from one tile into one type of target merge per cluster of targets within 3 tiles, ending at the
+  cluster's weighted centre; at most 40 are drawn, none under 0.05 a tick. The runner records every
+  room's flows every tick (`LocalRunner.EnergyFlows`, the last 1,000 ticks). The ledger (top right)
+  picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and upgrade, spawn, build,
+  repair and towers out, the storage's energy and trend, extensions full, and energy on the ground.
+- Traffic, its window, Event Pings, Energy and its window are saved with the view, like Visuals.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.
 - **Selection card** (`inspector.go` `buildFloatingSelectionCard`): location; terrain with the fatigue

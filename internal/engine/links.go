@@ -47,6 +47,7 @@ func transferLinkEnergy(intents []LinkTransferRequest, w *World) {
 		}
 		if room := w.Rooms[link.Room]; room != nil {
 			room.logTransfer(link, target, ResourceEnergy, sent)
+			w.noteFlow(room.Name, FlowMove, endOf(link), endOf(target), received)
 		}
 		link.Cooldown = ChebyshevDist(link.X, link.Y, target.X, target.Y) * LinkCooldown
 	}

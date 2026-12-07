@@ -180,6 +180,7 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 		runner.SetPaused(vs.Paused)
 		s.painter.ShowVisuals = vs.ShowVisuals
 		s.layers.traffic, s.layers.trafficTicks, s.layers.pings = vs.ShowTraffic, vs.TrafficTicks, vs.ShowPings
+		s.layers.energy, s.layers.energyTicks = vs.ShowEnergy, vs.EnergyTicks
 		if vs.Zoom > 0 {
 			s.cam.PanX = vs.PanX
 			s.cam.PanY = vs.PanY
@@ -259,6 +260,8 @@ func (s *viewerState) syncViewerState() {
 		ShowTraffic:  s.layers.traffic,
 		TrafficTicks: s.layers.trafficTicks,
 		ShowPings:    s.layers.pings,
+		ShowEnergy:   s.layers.energy,
+		EnergyTicks:  s.layers.energyTicks,
 	})
 }
 

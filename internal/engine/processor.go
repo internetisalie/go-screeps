@@ -13,6 +13,7 @@ func (w *World) Step() {
 	defer w.mu.Unlock()
 
 	w.GameTime++
+	w.flows = w.flows[:0]
 	if w.actorRooms == nil {
 		w.actorRooms = map[string]string{}
 	} else {

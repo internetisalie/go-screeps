@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-07):** 32 Done, 1 Partial, 7 not built (all Could or Won't); every status was
+**Status (2026-12-07):** 33 Done, 1 Partial, 6 not built (all Could or Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -13,7 +13,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
 | **Should** | 13 | 0 | 0 | **13** |
-| **Could** | 3 | 1 | 3 | **7** |
+| **Could** | 4 | 1 | 2 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
 ---
@@ -61,7 +61,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 - **UC-5.1 Layer Toggle Bar** **`[Must]`** `[Done]` — Toggles for Visuals (`RoomVisual`), Blueprints (bot plans), Speech (`Creep.say` bubbles), Borders (room boundaries), Beams, HP Bars (damaged creeps, and structures for 2 s after a repair or hit, with their damage), Grid and Tower DPS; in a local simulation, Traffic (a heatmap of where creeps stood over the last 100, 300 or 1,000 ticks) and Event Pings (an event's tile flashes with its icon).
 - **UC-5.2 Tower Damage & Range Heatmap** **`[Should]`** `[Done]` — Tower DPS layer with a legend (600 per tick at range ≤ 5 down to 150 at range ≥ 20).
 - **UC-5.3 Pathfinding / CostMatrix Inspector** **`[Could]`** `[Partial]` — A selected creep shows the path its `moveTo` keeps, and Shift+click measures range and path cost from the selected tile. Missing: walkable basins, exit anchors, and a bot's own CostMatrix.
-- **UC-5.4 Energy & Logistics Overlay** **`[Could]`** `[Planned]` — Highlight source → container → storage → extension bay flow and energy fill levels.
+- **UC-5.4 Energy & Logistics Overlay** **`[Could]`** `[Done]` — In a local simulation, the Energy layer rings each extension, spawn, tower, container and link by how full it is, draws arrows for where the room's energy went over the last 100, 300 or 1,000 ticks (from sources, containers and the ground into stores, the controller, sites and repairs), and a ledger panel gives harvest in, upgrade, spawn, build, repair and towers out, the storage's trend, extensions full and energy on the ground.
 
 ---
 

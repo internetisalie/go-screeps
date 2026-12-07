@@ -38,6 +38,10 @@ type ViewerState struct {
 	ShowTraffic  bool `json:"showTraffic,omitempty"`
 	TrafficTicks int  `json:"trafficTicks,omitempty"`
 	ShowPings    bool `json:"showPings,omitempty"`
+	// ShowEnergy is the Energy layer; EnergyTicks is the window its ledger
+	// and arrows sum over (0 is the default).
+	ShowEnergy  bool `json:"showEnergy,omitempty"`
+	EnergyTicks int  `json:"energyTicks,omitempty"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,

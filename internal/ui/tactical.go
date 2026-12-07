@@ -219,7 +219,7 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 }
 
 // Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS, and
-// locally Traffic and Event Pings).
+// locally Traffic, Event Pings and Energy).
 func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
@@ -280,7 +280,7 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 				s.signal.Notify()
 			}),
 	}
-	// Traffic and Event Pings read the local runner.
+	// Traffic, Event Pings and Energy read the local runner.
 	if s.session.localRunner != nil {
 		children = append(children,
 			widgets.Pill(th, icons.Glyph("traffic"), "Traffic", s.layers.traffic, func() {
@@ -289,6 +289,10 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 			}),
 			widgets.Pill(th, icons.Glyph("pulse"), "Event Pings", s.layers.pings, func() {
 				s.update(func() { s.layers.pings = !s.layers.pings; s.layers.fresh = nil })
+				s.persist()
+			}),
+			widgets.Pill(th, icons.Glyph("bolt"), "Energy", s.layers.energy, func() {
+				s.update(func() { s.layers.energy = !s.layers.energy; s.refreshLayers(time.Now()) })
 				s.persist()
 			}),
 		)
@@ -410,13 +414,17 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 		layers = append(layers, tags)
 	}
 
-	// Top-right legends for the layers that have one: Tower DPS, then Traffic.
+	// Top-right legends for the layers that have one: Tower DPS, Traffic,
+	// then the Energy ledger.
 	var legends []core.Widget
 	if s.painter.ShowTowerDPS {
 		legends = append(legends, towerLegend{})
 	}
 	if traffic := s.paintLayers(th); traffic != nil {
 		legends = append(legends, traffic)
+	}
+	if ledger := s.energyLayer(th); ledger != nil {
+		legends = append(legends, ledger)
 	}
 	if len(legends) > 0 {
 		layers = append(layers, viewportCorner(layout.AlignTopRight, basic.Column{

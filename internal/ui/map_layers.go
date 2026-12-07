@@ -6,6 +6,7 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
+	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
@@ -23,17 +24,21 @@ var trafficWindows = []int{100, 300, 1000}
 
 const defaultTrafficTicks = 300
 
-// mapLayers are the Traffic and Event Pings layers, which only a local
-// simulation can show: the runner counts traffic and keeps the events.
+// mapLayers are the Traffic, Event Pings and Energy layers, which only a
+// local simulation can show: the runner counts traffic and energy flows and
+// keeps the events.
 type mapLayers struct {
 	traffic      bool
 	trafficTicks int
 	counts       [roomTiles]uint16
 	span, max    int // the ticks counted, and the most any tile got
 	pings        bool
-	fresh        []freshEvent // events with a tile in the room in view, still fading
-	lastEvent    uint64       // the newest event seen, so only later ones ping
-	primed       bool         // lastEvent is set: events from before the view opened do not ping
+	energy       bool
+	energyTicks  int
+	energyData   lua.RoomEnergy // the room in view's energy over the window
+	fresh        []freshEvent   // events with a tile in the room in view, still fading
+	lastEvent    uint64         // the newest event seen, so only later ones ping
+	primed       bool           // lastEvent is set: events from before the view opened do not ping
 }
 
 type freshEvent struct {
@@ -49,13 +54,17 @@ func (l *mapLayers) ticks() int {
 	return l.trafficTicks
 }
 
-// refreshLayers reads the traffic and the new events after a snapshot.
+// refreshLayers reads the traffic, the energy flows and the new events
+// after a snapshot.
 func (s *worldScene) refreshLayers(now time.Time) {
 	l := &s.layers
 	runner := s.session.localRunner
 	if runner == nil {
-		l.fresh, l.span, l.max = nil, 0, 0
+		l.fresh, l.span, l.max, l.energyData = nil, 0, 0, lua.RoomEnergy{}
 		return
+	}
+	if l.energy {
+		l.energyData = runner.EnergyFlows(s.snap.Room, l.energyWindow())
 	}
 	if l.traffic {
 		l.counts, l.span = runner.Traffic(s.snap.Room, l.ticks())

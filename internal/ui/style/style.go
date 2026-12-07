@@ -25,6 +25,7 @@ type Style struct {
 	Syntax        Syntax
 	Text          Text
 	Traffic       Traffic
+	Energy        Energy
 }
 
 type (
@@ -54,6 +55,11 @@ type (
 	// Traffic is the Traffic layer's scale, from a tile walked once to the
 	// busiest; it stays off the hues of beams, Tower DPS and status colours.
 	Traffic struct{ Low, Mid, High geom.Color }
+	// Energy is the Energy layer's: arrows from a source (Harvest), from a
+	// container or the ground (Haul) and from other stores (Deliver), into
+	// upgrading (Upgrade), building and repairing (Work); the ledger's Spawn
+	// and Tower; and the fill rings' Full, Empty and Track.
+	Energy struct{ Harvest, Haul, Deliver, Upgrade, Work, Spawn, Tower, Full, Empty, Track geom.Color }
 )
 
 var Default = &Style{
@@ -244,6 +250,18 @@ var Default = &Style{
 		Low:  geom.Hex(0x3b82f6),
 		Mid:  geom.Hex(0xa855f7),
 		High: geom.Hex(0xff3ad8),
+	},
+	Energy: Energy{
+		Harvest: geom.Hex(0xffe14d),
+		Haul:    geom.Hex(0xffb300),
+		Deliver: geom.Hex(0xff7a1a),
+		Upgrade: geom.Hex(0x4ade80),
+		Work:    geom.Hex(0x60a5fa),
+		Spawn:   geom.Hex(0xff7a1a),
+		Tower:   geom.Hex(0xef5350),
+		Full:    geom.Hex(0xffca28),
+		Empty:   geom.Hex(0xef5350),
+		Track:   geom.RGBA(0.55, 0.6, 0.68, 0.55),
 	},
 }
 
