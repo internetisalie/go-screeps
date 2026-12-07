@@ -133,7 +133,7 @@ func (s *worldPaneState) pointerUp(e *core.PointerEvent) {
 				return
 			}
 			if hitRoom != "" && hitRoom != s.snap.Room {
-				s.switchRoom(hitRoom)
+				s.enterRoom(hitRoom)
 			}
 			s.update(func() { s.selectTile(gx, gy, true) })
 			s.signal.Notify()

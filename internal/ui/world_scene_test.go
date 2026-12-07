@@ -99,3 +99,19 @@ func TestSceneFollow(t *testing.T) {
 		t.Errorf("gone: follow %q, %v", sc.cam.FollowID, sc.followCam)
 	}
 }
+
+// Entering the room beside the one in view, as clicking one of its tiles
+// does, leaves everything on screen where it was.
+func TestSceneEnterRoomHoldsView(t *testing.T) {
+	sc, _, _ := testScene(t)
+	sz := geom.Size{W: 800, H: 600}
+	sc.cam.SetYaw(0.7)
+	sc.cam.PanX, sc.cam.PanY = 120, -40
+	// W2N1 is west of W1N1: its tile (25, 25) is (-25, 25) from W1N1's origin.
+	before := sc.cam.TileToScreen(-25, 25, sz)
+	sc.enterRoom("W2N1")
+	after := sc.cam.TileToScreen(25, 25, sz)
+	if sc.snap.Room != "W2N1" || abs32(after.X-before.X) > 1e-2 || abs32(after.Y-before.Y) > 1e-2 {
+		t.Errorf("room %q; the tile moved on screen %v -> %v", sc.snap.Room, before, after)
+	}
+}

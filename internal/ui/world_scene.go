@@ -129,6 +129,17 @@ func (s *worldScene) switchRoom(name string) {
 	}
 }
 
+// enterRoom makes name, a room on screen beside the one in view, the room in
+// view, and pans by the rooms between them so nothing on screen moves.
+func (s *worldScene) enterRoom(name string) {
+	fx, fy, ok1 := engine.ParseRoomCoords(s.snap.Room)
+	tx, ty, ok2 := engine.ParseRoomCoords(name)
+	if ok1 && ok2 {
+		s.cam.ShiftByRooms(tx-fx, ty-fy)
+	}
+	s.switchRoom(name)
+}
+
 func (s *worldScene) recenterOnPan() {
 	if s.session.localRunner == nil || s.snap.Room == "" {
 		return
