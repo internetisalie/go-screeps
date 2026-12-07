@@ -12,7 +12,6 @@ import (
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/collection"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 
 	"go-screeps/internal/lua"
@@ -70,11 +69,7 @@ func snapshotButton(th *theme.Theme, action interact.Action, icon *paint.Path, p
 type snapshotRow struct{ name, tick, size, date string }
 
 func (d *snapshotDialogState) header(th *theme.Theme) core.Widget {
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
-		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: iconPainter{path: icons.Glyph("memory"), color: styleOf(th).Status.Info}}},
-		basic.Expanded{Child: basic.Text{Content: "Simulation Snapshots", Style: th.Text.Title}},
-		widgets.IconButton("Close Simulation Snapshots", "Close (Esc)", icons.Glyph("close"), false, d.dialog.close),
-	}}
+	return widgets.DialogHeader(th, icons.Glyph("memory"), "Simulation Snapshots", d.dialog.close)
 }
 
 func (d *snapshotDialogState) deleteButton(del func()) core.Widget {

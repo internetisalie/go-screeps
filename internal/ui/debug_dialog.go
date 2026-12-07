@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -92,11 +90,7 @@ func (d *debugDialogState) Build(ctx core.BuildContext) core.Widget {
 		title += " — " + d.dialog.bot
 	}
 	body := []core.Widget{
-		basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
-			basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: iconPainter{path: icons.Glyph("debug"), color: styleOf(th).Status.Info}}},
-			basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Title}},
-			widgets.IconButton("Close debugger dialog", "Close (Esc)", icons.Glyph("close"), false, d.dialog.close),
-		}},
+		widgets.DialogHeader(th, icons.Glyph("debug"), title, d.dialog.close),
 		field.Input{Label: "IDE address", Value: d.addr, Placeholder: lua.DefaultDebugAddr, OnChange: func(v string) { d.SetState(func() { d.addr = v }) }, OnSubmit: func(string) { d.connect() }},
 	}
 	if d.dialog.bot == "" {
@@ -109,7 +103,7 @@ func (d *debugDialogState) Build(ctx core.BuildContext) core.Widget {
 	if d.problem != "" {
 		body = append(body, basic.Text{Content: d.problem, Style: th.Text.Body.WithColor(styleOf(th).Status.Danger)})
 	}
-	body = append(body, basic.Row{Spacing: 12, Children: d.actions(st)})
+	body = append(body, d.actions(st))
 	return overlay.Dialog{Width: 520, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: body}}
 }
 
@@ -132,7 +126,7 @@ func (d *debugDialogState) note() string {
 		" reloads with debug info; Memory is kept. Other bots aren't debugged."
 }
 
-func (d *debugDialogState) actions(st lua.DebugStatus) []core.Widget {
+func (d *debugDialogState) actions(st lua.DebugStatus) core.Widget {
 	var connect, disconnect func()
 	if !d.busy {
 		connect, disconnect = d.connect, d.disconnect
@@ -141,11 +135,11 @@ func (d *debugDialogState) actions(st lua.DebugStatus) []core.Widget {
 	if st.Active {
 		label, dismiss = "Reconnect", "Close"
 	}
-	out := []core.Widget{basic.Expanded{Child: control.Button{Label: dismiss, OnPress: d.dialog.close}}}
+	others := []control.Button{{Label: dismiss, OnPress: d.dialog.close}}
 	if st.Active {
-		out = append(out, basic.Expanded{Child: control.Button{Label: "Disconnect", OnPress: disconnect}})
+		others = append(others, control.Button{Label: "Disconnect", OnPress: disconnect})
 	}
-	return append(out, basic.Expanded{Flex: 2, Child: control.Button{Label: label, Icon: icons.Glyph("debug"), Style: control.ButtonPrimary, OnPress: connect}})
+	return widgets.DialogButtons(control.Button{Label: label, Icon: icons.Glyph("debug"), OnPress: connect}, others...)
 }
 
 // connect starts the session, replacing any; it waits for the tick in
@@ -189,18 +183,11 @@ func debugSessionBanner(th *theme.Theme, st lua.DebugStatus) core.Widget {
 	ink, title := sty.Status.Warning, "Waiting for the IDE at "+st.Addr+"…"
 	switch {
 	case st.Stop != nil:
-		ink, title = sty.Status.Warning, fmt.Sprintf("%s stopped at %s:%d", st.Stop.Bot, st.Stop.File, st.Stop.Line)
+		title = fmt.Sprintf("%s stopped at %s:%d", st.Stop.Bot, st.Stop.File, st.Stop.Line)
 	case st.Connected:
 		ink, title = sty.Status.Success, "Connected to the IDE at "+st.Addr
 	}
-	return basic.Container{
-		Color: ink.WithAlpha(.08), Radius: th.Radius.Control, Padding: geom.Symmetric(14, 10),
-		Border: paint.Stroke{Width: 1, Color: ink.WithAlpha(.6)},
-		Child: basic.Column{Size: layout.MainMin, Spacing: 2, Children: []core.Widget{
-			basic.Text{Content: title, Style: th.Text.Body.WithColor(ink).WithMaxLines(1)},
-			widgets.Muted(th, "Debugging "+strings.Join(st.Bots, ", ")),
-		}},
-	}
+	return widgets.StatusBox(th, ink, title, "Debugging "+strings.Join(st.Bots, ", "))
 }
 
 // debugStopBanner sits under the top bar while a bot is stopped in the
@@ -213,12 +200,7 @@ func debugStopBanner(th *theme.Theme, st lua.DebugStatus, disconnect func()) cor
 	ink := sty.Status.Warning
 	msg := fmt.Sprintf("%s stopped at %s:%d. Step or continue in your IDE; the simulation, console and script reloads wait until it runs on.",
 		st.Stop.Bot, st.Stop.File, st.Stop.Line)
-	return basic.Container{
-		Color: ink.WithAlpha(.1), Border: paint.Stroke{Width: 1, Color: ink.WithAlpha(.6)}, Padding: geom.Symmetric(12, 6),
-		Child: basic.Row{Cross: layout.CrossCenter, Spacing: 10, Children: []core.Widget{
-			basic.Icon{Path: icons.Glyph("debug"), Size: 16, Color: ink},
-			basic.Expanded{Child: basic.Text{Content: msg, Style: th.Text.Body.WithColor(sty.Text.Primary).WithMaxLines(2)}},
-			control.Button{Label: "Disconnect", Style: control.ButtonQuiet, Size: control.ButtonSmall, OnPress: disconnect},
-		}},
-	}
+	return widgets.Banner(ink.WithAlpha(.1), ink.WithAlpha(.6), icons.Glyph("debug"), ink,
+		[]core.Widget{basic.Text{Content: msg, Style: th.Text.Body.WithColor(sty.Text.Primary).WithMaxLines(2)}},
+		control.Button{Label: "Disconnect", Style: control.ButtonQuiet, Size: control.ButtonSmall, OnPress: disconnect})
 }

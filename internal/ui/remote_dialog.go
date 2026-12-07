@@ -10,7 +10,6 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -119,7 +118,7 @@ func (d *remoteDialogState) Build(ctx core.BuildContext) core.Widget {
 	if client != nil {
 		body = append(body, connectionBanner(th, d.dialog.viewer.remoteConfig.serverURL, client.Health()))
 	}
-	body = append(body, basic.Row{Spacing: 12, Children: d.actions()})
+	body = append(body, d.actions())
 	return overlay.Dialog{Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: body}}
 }
 
@@ -129,14 +128,11 @@ func (d *remoteDialogState) header(th *theme.Theme, client *screeps.Client) core
 	if client != nil {
 		dot, label = healthLook(sty.Status.Success, sty.Status.Warning, sty.Status.Danger, client.Health())
 	}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
-		basic.SizedBox{Width: 20, Height: 20, Child: control.CustomPaint{Painter: iconPainter{path: icons.Glyph("server"), color: sty.Status.Info}}},
-		basic.Expanded{Child: basic.Text{Content: "Remote Server", Style: th.Text.Title}},
+	return widgets.DialogHeader(th, icons.Glyph("server"), "Remote Server", d.dialog.close,
 		basic.Container{Width: 8, Height: 8, Radius: 4, Color: dot},
 		basic.Text{Content: label, Style: th.Text.Body.WithColor(dot)},
 		basic.SizedBox{Width: 4},
-		widgets.IconButton("Close Remote Server", "Close (Esc)", icons.Glyph("close"), false, d.dialog.close),
-	}}
+	)
 }
 
 // healthLook is the colour and the word for h.
@@ -231,35 +227,27 @@ func connectionBanner(th *theme.Theme, server string, h screeps.Health) core.Wid
 	default:
 		title = "Connecting to " + host + "…"
 	}
-	lines := []core.Widget{basic.Text{Content: title, Style: th.Text.Body.WithColor(ink).WithMaxLines(1)}}
-	if detail != "" {
-		lines = append(lines, widgets.Muted(th, detail))
-	}
-	return basic.Container{
-		Color: ink.WithAlpha(.08), Radius: th.Radius.Control, Padding: geom.Symmetric(14, 10),
-		Border: paint.Stroke{Width: 1, Color: ink.WithAlpha(.6)},
-		Child:  basic.Column{Size: layout.MainMin, Spacing: 2, Children: lines},
-	}
+	return widgets.StatusBox(th, ink, title, detail)
 }
 
-func (d *remoteDialogState) actions() []core.Widget {
+func (d *remoteDialogState) actions() core.Widget {
 	var connect func()
 	if d.target() != (remoteLaunch{}) {
 		connect = d.connect
 	}
 	if d.dialog.viewer.session.remote == nil {
-		return []core.Widget{
-			basic.Expanded{Child: control.Button{Label: "Cancel", OnPress: d.dialog.close}},
-			basic.Expanded{Flex: 2, Child: control.Button{Label: "Connect", Icon: icons.Glyph("server"), Style: control.ButtonPrimary, OnPress: connect}},
-		}
+		return widgets.DialogButtons(
+			control.Button{Label: "Connect", Icon: icons.Glyph("server"), OnPress: connect},
+			control.Button{Label: "Cancel", OnPress: d.dialog.close},
+		)
 	}
-	return []core.Widget{
-		basic.Expanded{Child: control.Button{Label: "Reconnect", Icon: icons.Glyph("reset"), OnPress: connect}},
-		basic.Expanded{Flex: 2, Child: control.Button{Label: "Switch to Local Sim", Icon: icons.Glyph("world"), Style: control.ButtonPrimary, OnPress: func() {
+	return widgets.DialogButtons(
+		control.Button{Label: "Switch to Local Sim", Icon: icons.Glyph("world"), OnPress: func() {
 			d.dialog.close()
 			d.dialog.viewer.switchToLocal()
-		}}},
-	}
+		}},
+		control.Button{Label: "Reconnect", Icon: icons.Glyph("reset"), OnPress: connect},
+	)
 }
 
 // target is the server the fields name, or nothing when the URL or the email is missing.

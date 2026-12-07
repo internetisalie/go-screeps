@@ -11,7 +11,6 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -115,14 +114,7 @@ func (s *failureBannersState) banner(ctx core.BuildContext, f lua.TurnFailure) c
 		})
 	}))
 
-	return basic.Container{
-		Color: sty.Danger.Surface, Border: paint.Stroke{Width: 1, Color: sty.Danger.Border}, Padding: geom.Symmetric(12, 6),
-		Child: basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{
-			basic.Padding{Insets: geom.Insets{Top: 2}, Child: basic.Icon{Path: icons.Glyph("pulse"), Size: 16, Color: sty.Status.Danger}},
-			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: lines}},
-			basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: actions},
-		}},
-	}
+	return widgets.Banner(sty.Danger.Surface, sty.Danger.Border, icons.Glyph("pulse"), sty.Status.Danger, lines, actions...)
 }
 
 // warningBanner shows one launch problem, such as a save that could not be
@@ -130,29 +122,23 @@ func (s *failureBannersState) banner(ctx core.BuildContext, f lua.TurnFailure) c
 func (s *failureBannersState) warningBanner(ctx core.BuildContext, msg string) core.Widget {
 	th := basic.ThemeOf(ctx)
 	sty := styleOf(th)
-	return basic.Container{
-		Color: sty.Danger.Surface, Border: paint.Stroke{Width: 1, Color: sty.Danger.Border}, Padding: geom.Symmetric(12, 6),
-		Child: basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{
-			basic.Padding{Insets: geom.Insets{Top: 2}, Child: basic.Icon{Path: icons.Glyph("pulse"), Size: 16, Color: sty.Status.Warning}},
-			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: append([]core.Widget{
-				basic.Text{Content: "Launch problem", Style: th.Text.Control.WithColor(sty.Status.Warning)},
-				basic.Text{Content: msg, Style: th.Text.Code.WithColor(sty.Danger.Text).WithMaxLines(3)},
-			}, explainLines(th, "", lua.ExplainError(msg))...)}},
-			basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
-				control.Button{Label: "Copy", Style: control.ButtonQuiet, Size: control.ButtonSmall, OnPress: func() {
-					ctx.Host().SetClipboardText(msg)
-				}},
-				widgets.IconButton("Dismiss", "Dismiss this warning", icons.Glyph("close"), false, func() {
-					s.SetState(func() {
-						if s.dismissedWarnings == nil {
-							s.dismissedWarnings = map[string]bool{}
-						}
-						s.dismissedWarnings[msg] = true
-					})
-				}),
-			}},
+	lines := append([]core.Widget{
+		basic.Text{Content: "Launch problem", Style: th.Text.Control.WithColor(sty.Status.Warning)},
+		basic.Text{Content: msg, Style: th.Text.Code.WithColor(sty.Danger.Text).WithMaxLines(3)},
+	}, explainLines(th, "", lua.ExplainError(msg))...)
+	return widgets.Banner(sty.Danger.Surface, sty.Danger.Border, icons.Glyph("pulse"), sty.Status.Warning, lines,
+		control.Button{Label: "Copy", Style: control.ButtonQuiet, Size: control.ButtonSmall, OnPress: func() {
+			ctx.Host().SetClipboardText(msg)
 		}},
-	}
+		widgets.IconButton("Dismiss", "Dismiss this warning", icons.Glyph("close"), false, func() {
+			s.SetState(func() {
+				if s.dismissedWarnings == nil {
+					s.dismissedWarnings = map[string]bool{}
+				}
+				s.dismissedWarnings[msg] = true
+			})
+		}),
+	)
 }
 
 // explainLines shows the line of bot code an error came from and what the

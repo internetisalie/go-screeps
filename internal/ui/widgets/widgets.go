@@ -1,5 +1,5 @@
 // Package widgets is the viewer's shared look: panels, boxes, cards, rows,
-// tags, icon buttons and muted text. Each takes its colours and metrics from
+// tags, icon buttons, muted text, and the parts of dialogs and banners. Each takes its colours and metrics from
 // package style, so a page that builds from these matches the others. The
 // widgets hold no viewer state; callers wire taps and selection.
 package widgets
