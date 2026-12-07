@@ -15,8 +15,22 @@ type flowKey struct {
 // flowTick is one tick's energy flows, and each room's storage energy after
 // it.
 type flowTick struct {
+	tick   int64
 	flows  []engine.EnergyFlow
 	stored map[string]int
+}
+
+// flowSum is a flow's energy over a window, and the last tick it moved any.
+type flowSum struct {
+	amount int
+	last   int64
+}
+
+// WindowFlow is a flow summed over a window: Amount is its energy, and Last
+// the last tick of the window it moved any.
+type WindowFlow struct {
+	engine.EnergyFlow
+	Last int64
 }
 
 // flowLog holds the energy flows of the last TrafficWindow ticks, in every
@@ -38,18 +52,26 @@ type flowWatch struct {
 	valid  bool
 	room   string
 	window int
-	sums   map[flowKey]int
+	sums   map[flowKey]flowSum
 }
 
-// add adds the room's flows among flows to the sums, or takes them away.
-func (w *flowWatch) add(flows []engine.EnergyFlow, sign int) {
-	for _, f := range flows {
+// add adds the room's flows of tick to the sums, or takes away those of the
+// window's oldest tick: a flow's last tick then stays, as it is newer.
+func (w *flowWatch) add(t *flowTick, sign int) {
+	for _, f := range t.flows {
 		if f.Room != w.room {
 			continue
 		}
 		k := flowKey{f.Room, f.Kind, f.From, f.To}
-		if w.sums[k] += sign * f.Amount; w.sums[k] == 0 {
+		s := w.sums[k]
+		s.amount += sign * f.Amount
+		if sign > 0 {
+			s.last = t.tick
+		}
+		if s.amount == 0 {
 			delete(w.sums, k)
+		} else {
+			w.sums[k] = s
 		}
 	}
 }
@@ -59,8 +81,10 @@ func (w *flowWatch) add(flows []engine.EnergyFlow, sign int) {
 type RoomEnergy struct {
 	// Span is how many ticks were counted: fewer than asked just after a
 	// start or a load.
-	Span                     int
-	Flows                    []engine.EnergyFlow
+	Span  int
+	Flows []WindowFlow
+	// End is the window's last tick.
+	End                      int64
 	StorageStart, StorageEnd int
 	HasStorage               bool
 }
@@ -96,15 +120,16 @@ func (l *flowLog) record(tick int64, flows []engine.EnergyFlow, stored map[strin
 	}
 	// A full window loses its oldest tick before the new one goes in; for the
 	// longest window that is the slot about to be overwritten.
-	if w := &l.watch; w.valid {
-		if l.count >= w.window {
-			w.add(l.slot(w.window).flows, -1)
-		}
-		w.add(flows, 1)
+	if w := &l.watch; w.valid && l.count >= w.window {
+		w.add(l.slot(w.window), -1)
 	}
 	slot := &l.ticks[l.next]
+	slot.tick = tick
 	slot.flows = append(slot.flows[:0], flows...)
 	slot.stored = stored
+	if w := &l.watch; w.valid {
+		w.add(slot, 1)
+	}
 	l.next = (l.next + 1) % TrafficWindow
 	l.count = min(l.count+1, TrafficWindow)
 	l.last = tick
@@ -126,12 +151,12 @@ func (l *flowLog) window(room string, ticks int) RoomEnergy {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	ticks = min(max(ticks, 0), TrafficWindow)
-	out := RoomEnergy{Span: min(ticks, l.count)}
+	out := RoomEnergy{Span: min(ticks, l.count), End: l.last}
 	if w := &l.watch; !w.valid || w.room != room || w.window != ticks {
 		*w = flowWatch{valid: true, room: room, window: ticks, sums: l.addedUp(room, out.Span)}
 	}
-	for k, n := range l.watch.sums {
-		out.Flows = append(out.Flows, engine.EnergyFlow{Room: k.room, Kind: k.kind, From: k.from, To: k.to, Amount: n})
+	for k, s := range l.watch.sums {
+		out.Flows = append(out.Flows, WindowFlow{engine.EnergyFlow{Room: k.room, Kind: k.kind, From: k.from, To: k.to, Amount: s.amount}, s.last})
 	}
 	// The storage at the window's first and last tick that had one: one
 	// slot each unless the storage was built or lost inside the window.
@@ -151,10 +176,10 @@ func (l *flowLog) window(room string, ticks int) RoomEnergy {
 }
 
 // addedUp is room's flows over the span newest ticks, added up tick by tick.
-func (l *flowLog) addedUp(room string, span int) map[flowKey]int {
-	w := flowWatch{room: room, sums: map[flowKey]int{}}
+func (l *flowLog) addedUp(room string, span int) map[flowKey]flowSum {
+	w := flowWatch{room: room, sums: map[flowKey]flowSum{}}
 	for ago := span; ago >= 1; ago-- {
-		w.add(l.slot(ago).flows, 1)
+		w.add(l.slot(ago), 1)
 	}
 	return w.sums
 }

@@ -172,6 +172,7 @@ var Default = &Style{
 			"source":           geom.Hex(0xfbbf24),
 			"mineral":          geom.Hex(0xc084fc),
 			"tombstone":        geom.Hex(0x94a3b8),
+			"ruin":             geom.Hex(0x94a3b8),
 			"resource":         geom.Hex(0xfde047),
 		},
 	},

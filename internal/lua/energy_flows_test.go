@@ -64,9 +64,9 @@ func TestFlowLogKeptSums(t *testing.T) {
 			if step > 2000 {
 				room = rooms[1] // reading another room
 			}
-			got := map[flowKey]int{}
+			got := map[flowKey]flowSum{}
 			for _, f := range l.window(room, window).Flows {
-				got[flowKey{f.Room, f.Kind, f.From, f.To}] = f.Amount
+				got[flowKey{f.Room, f.Kind, f.From, f.To}] = flowSum{f.Amount, f.Last}
 			}
 			if want := l.addedUp(room, min(window, l.count)); !maps.Equal(got, want) {
 				t.Fatalf("window %d, tick %d, %s: kept %v, added up %v", window, tick, room, got, want)

@@ -58,51 +58,30 @@ type arrowGroup struct {
 	targets []arrowTarget
 }
 
-type arrowTarget struct{ x, y, amount int }
+type arrowTarget struct {
+	x, y, amount int
+	last         int64
+}
 
-// energyArrows turns a window's flows into the Energy layer's arrows: one
-// for each kind, starting tile and type of target, per cluster of those
-// targets, ending at the cluster's centre weighted by the energy each took.
-func energyArrows(flows []engine.EnergyFlow, span int, pal style.Energy) []iso.EnergyArrow {
+// markedStarts are the starts an arrow marks with their icon, as they may be
+// gone by the time it is drawn.
+var markedStarts = map[string]bool{engine.TypeResource: true, engine.TypeTombstone: true, engine.TypeRuin: true}
+
+// energyArrows turns a window of span ticks ending at end into the Energy
+// layer's arrows: one for each kind, starting tile and type of target, per
+// cluster of those targets, ending at the cluster's centre weighted by the
+// energy each took. An arrow fades by how long ago in the window its energy
+// last moved; one from a pile, tombstone or ruin carries marker's icon for it.
+func energyArrows(flows []lua.WindowFlow, span int, end int64, pal style.Energy, marker func(fromType string) (iconSpec, bool)) []iso.EnergyArrow {
 	if span <= 0 {
 		return nil
 	}
-	type key struct {
-		kind   string
-		from   engine.FlowEnd
-		toType string
-	}
-	groups := map[key]*arrowGroup{}
-	for _, f := range flows {
-		if !arrowKinds[f.Kind] || f.From.Type == engine.TypeCreep || f.To.Type == engine.TypeCreep || (f.From.X == f.To.X && f.From.Y == f.To.Y) {
-			continue
-		}
-		k := key{f.Kind, f.From, f.To.Type}
-		g := groups[k]
-		if g == nil {
-			g = &arrowGroup{kind: f.Kind, from: f.From, toType: f.To.Type}
-			groups[k] = g
-		}
-		g.targets = append(g.targets, arrowTarget{f.To.X, f.To.Y, f.Amount})
-	}
 	var arrows []iso.EnergyArrow
-	for _, g := range groups {
+	for _, g := range groupFlows(flows) {
 		for _, c := range clusterTargets(g.targets) {
-			var sum, sx, sy float64
-			for _, t := range c {
-				sum += float64(t.amount)
-				sx += float64(t.x * t.amount)
-				sy += float64(t.y * t.amount)
+			if a, ok := clusterArrow(g, c, span, end, pal, marker); ok {
+				arrows = append(arrows, a)
 			}
-			rate := float32(sum / float64(span))
-			if rate < minArrowRate || sum == 0 {
-				continue
-			}
-			arrows = append(arrows, iso.EnergyArrow{
-				FromX: float32(g.from.X), FromY: float32(g.from.Y),
-				ToX: float32(sx / sum), ToY: float32(sy / sum),
-				Rate: rate, Color: arrowColor(g.kind, g.from.Type, pal),
-			})
 		}
 	}
 	slices.SortFunc(arrows, func(a, b iso.EnergyArrow) int {
@@ -112,6 +91,71 @@ func energyArrows(flows []engine.EnergyFlow, span int, pal style.Energy) []iso.E
 		arrows = arrows[:maxArrows]
 	}
 	return arrows
+}
+
+// groupFlows groups the flows the layer draws by kind, starting tile and type
+// of target, leaving out creep ends and energy that stayed on its tile.
+func groupFlows(flows []lua.WindowFlow) map[arrowKey]*arrowGroup {
+	groups := map[arrowKey]*arrowGroup{}
+	for _, f := range flows {
+		if !arrowKinds[f.Kind] || f.From.Type == engine.TypeCreep || f.To.Type == engine.TypeCreep || (f.From.X == f.To.X && f.From.Y == f.To.Y) {
+			continue
+		}
+		k := arrowKey{f.Kind, f.From, f.To.Type}
+		g := groups[k]
+		if g == nil {
+			g = &arrowGroup{kind: f.Kind, from: f.From, toType: f.To.Type}
+			groups[k] = g
+		}
+		g.targets = append(g.targets, arrowTarget{f.To.X, f.To.Y, f.Amount, f.Last})
+	}
+	return groups
+}
+
+type arrowKey struct {
+	kind   string
+	from   engine.FlowEnd
+	toType string
+}
+
+// clusterArrow is g's arrow into the cluster c, and whether it carries
+// enough energy to draw.
+func clusterArrow(g *arrowGroup, c []arrowTarget, span int, end int64, pal style.Energy, marker func(fromType string) (iconSpec, bool)) (iso.EnergyArrow, bool) {
+	var sum, sx, sy float64
+	var last int64
+	for _, t := range c {
+		sum += float64(t.amount)
+		sx += float64(t.x * t.amount)
+		sy += float64(t.y * t.amount)
+		last = max(last, t.last)
+	}
+	rate := float32(sum / float64(span))
+	if rate < minArrowRate || sum == 0 {
+		return iso.EnergyArrow{}, false
+	}
+	a := iso.EnergyArrow{
+		FromX: float32(g.from.X), FromY: float32(g.from.Y),
+		ToX: float32(sx / sum), ToY: float32(sy / sum),
+		Rate: rate, Color: arrowColor(g.kind, g.from.Type, pal),
+		Fade: arrowFade(end-last, span),
+	}
+	if markedStarts[g.from.Type] && marker != nil {
+		if spec, ok := marker(g.from.Type); ok {
+			a.Marker, a.MarkerColor = spec.path, spec.color
+		}
+	}
+	return a, true
+}
+
+// arrowFade is an arrow's Fade when its energy last moved age ticks before
+// the end of a window of span: 1 for the last tick, down to iso.ArrowFadeFloor
+// for the first.
+func arrowFade(age int64, span int) float32 {
+	if span <= 1 {
+		return 1
+	}
+	f := geom.Clamp32(float32(age)/float32(span-1), 0, 1)
+	return 1 - (1-iso.ArrowFadeFloor)*f
 }
 
 // clusterTargets splits targets into clusters, a target joining any cluster
@@ -201,7 +245,7 @@ type energyLedger struct {
 }
 
 // ledgerSums are a window's energy by flow kind.
-func ledgerSums(flows []engine.EnergyFlow) map[string]int {
+func ledgerSums(flows []lua.WindowFlow) map[string]int {
 	sums := map[string]int{}
 	for _, f := range flows {
 		sums[f.Kind] += f.Amount
@@ -330,11 +374,20 @@ func (s *worldPaneState) energyLayer(th *theme.Theme) core.Widget {
 	if !l.energy || s.session.localRunner == nil {
 		return nil
 	}
-	pal := styleOf(th).Energy
+	sty := styleOf(th)
+	pal := sty.Energy
+	marker := func(fromType string) (iconSpec, bool) {
+		spec, ok := entityIcon(th, fromType)
+		if ok {
+			spec.path = spec.path.Scaled(iso.PingIconSize / 24.0)
+		}
+		return spec, ok
+	}
 	s.painter.Energy = &iso.Energy{
 		Fills:  energyFills(s.snap.Objects),
-		Arrows: energyArrows(l.energyData.Flows, l.energyData.Span, pal),
+		Arrows: energyArrows(l.energyData.Flows, l.energyData.Span, l.energyData.End, pal, marker),
 		Full:   pal.Full, Empty: pal.Empty, Track: pal.Track,
+		Surface: sty.Surface.Panel, Border: sty.Surface.Border,
 	}
 	return energyLedger{room: s.snap.Room, data: l.energyData, window: l.energyWindow(), objs: s.snap.Objects, setTick: func(n int) {
 		s.update(func() { l.energyTicks = n; s.refreshLayers(time.Now()) })

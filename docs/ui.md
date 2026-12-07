@@ -132,7 +132,9 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   into building and repairing. Energy a creep carries counts from where it took it (`engine`'s
   `EnergyFlows`: a source, store or pile), so a hauler's trips draw container → storage. Arrows of one
   kind from one tile into one type of target merge per cluster of targets within 3 tiles, ending at the
-  cluster's weighted centre; at most 40 are drawn, none under 0.05 a tick. The runner records every
+  cluster's weighted centre; at most 40 are drawn, none under 0.05 a tick. An arrow fades by how long
+  ago its energy last moved, down to 20% for energy that last moved at the window's start, and one from
+  a pile, tombstone or ruin starts at a chip with that thing's icon, as it may since have gone. The runner records every
   room's flows every tick (`LocalRunner.EnergyFlows`, the last 1,000 ticks). The ledger (top right)
   picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and upgrade, spawn, build,
   repair and towers out, the storage's energy and trend, extensions full, and energy on the ground.
