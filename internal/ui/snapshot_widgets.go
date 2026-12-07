@@ -32,7 +32,12 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 	load := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: quickload}
 	quick := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, icons.Glyph("save"), true)}, basic.Expanded{Child: snapshotButton(th, load, icons.Glyph("load"), false)}}}
 	saveAs := interact.Action{Label: "Save As…", OnInvoke: d.beginSaveAs}
-	files := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, saveAs, icons.Glyph("save"), false)}, basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, icons.Glyph("load"), false)}}}
+	newWorld := interact.Action{Label: "New world…", OnInvoke: d.beginNewWorld}
+	files := basic.Row{Spacing: 8, Children: []core.Widget{
+		basic.Expanded{Child: snapshotButton(th, saveAs, icons.Glyph("save"), false)},
+		basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, icons.Glyph("load"), false)},
+		basic.Expanded{Child: snapshotButton(th, newWorld, icons.Glyph("reset"), false)},
+	}}
 	return interact.Actions{Actions: []interact.Action{save, load}, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{quick, files}}}
 }
 

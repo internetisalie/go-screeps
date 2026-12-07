@@ -43,7 +43,6 @@ type worldPane struct {
 	core.StatefulBase
 	model *worldModel
 	scene *worldScene
-	reset func() // starts the local simulation afresh
 	// openConsole shows a bot's Memory at path on the Console page.
 	openConsole func(bot string, path lua.MemoryPath)
 	// bookmarks are the bookmarked rooms, sorted, shared with Colonies; saved stores them

@@ -67,7 +67,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 
 | Region | Contents | What stays put |
 |---|---|---|
-| Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; Reset simulation; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
+| Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
 | Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS. | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); Tower DPS legend (top right, while that layer is on); four room-edge pills that follow the camera's yaw; hover card (bottom left); selection card, 312 px (bottom right). | — |
@@ -315,6 +315,10 @@ the format is in [engine.md](engine.md#persistence).
 - **Save As…** captures the world at that moment (`CaptureSnapshot`), shows it in the preview, and asks
   for a name inline (default "New snapshot"). An existing name asks to overwrite in place.
 - **Load…** opens the system file dialog for any save file, or a path field where there is none.
+- **New world…** asks first: "Start a new world? The current world and its autosave are deleted. Save a
+  snapshot first to keep it." Cancel holds the keyboard; the red **New world** button discards the world
+  and its autosave and starts afresh (a new seed for a generated world). It lives here rather than among
+  the playback controls, where a stray click could reach it.
 - The table lists name, tick, size and date. The preview shows rooms, creeps, GCL and tick, or why the
   file cannot be read. **Load Selected**, and **Delete** with an in-place confirmation.
 - **Restore contract** (`viewerState.restoreSnapshot`): the save is prepared on a new, stopped runner

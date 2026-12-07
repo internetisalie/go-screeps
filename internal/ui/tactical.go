@@ -183,12 +183,6 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 			}, th))
 		}
 		children = append(children, sbRadioGroup(th, speedItems...))
-
-		// Reset icon button
-		children = append(children, widgets.IconButton("Reset simulation", "", icons.Glyph("reset"), false, func() {
-			s.update(s.Widget().reset)
-			s.signal.Notify()
-		}))
 	}
 
 	yawDeg := ((int(math.Round(float64(s.cam.YawRadians())*180/math.Pi)) % 360) + 360) % 360

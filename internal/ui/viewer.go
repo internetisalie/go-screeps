@@ -261,7 +261,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	case s.page.devPage() && s.session.localRunner != nil:
 		body = workbenchPane{model: &s.workbench, runner: s.session.localRunner, page: s.page, speed: s.speedIdx}
 	default:
-		body = worldPane{model: &s.world, scene: &s.worldScene, reset: func() { s.startLocalSim(true) }, openConsole: s.openMemory, bookmarks: &s.colonies.bookmarks, saved: s.syncViewerState}
+		body = worldPane{model: &s.world, scene: &s.worldScene, openConsole: s.openMemory, bookmarks: &s.colonies.bookmarks, saved: s.syncViewerState}
 	}
 	var failures []lua.TurnFailure
 	if s.session.localRunner != nil {

@@ -22,7 +22,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 - **UC-1.1 Pause / Play** **`[Must]`** `[Done]` — Pause and Play in the World control strip, or `Space` on the World page, without losing camera or selection.
 - **UC-1.2 Single-Step Tick** **`[Must]`** `[Done]` — Step (or `.`) advances a paused simulation by one tick; the button is disabled while playing.
 - **UC-1.3 Tick Speed Control** **`[Must]`** `[Done]` — Speed presets `1x`, `2x`, `5x`, `10x`, `25x`, `Max`; the top bar shows the measured ticks per second, the Profiler's Engine Timing the measured against the requested rate.
-- **UC-1.4 Reset Simulation** **`[Must]`** `[Done]` — Reset starts a fresh world (a new seed for a generated world).
+- **UC-1.4 Reset Simulation** **`[Must]`** `[Done]` — New world… in the Snapshots dialog starts a fresh world (a new seed for a generated world), after a confirmation.
 - **UC-1.5 Seed Picker & Match Presets** **`[Could]`** `[Planned]` — UI seed input and match presets (*Hivemind vs Raider*, *Sandbox Solo*, *4-Way FFA*); the CLI `-seed` already gives reproducible runs.
 - **UC-1.6 Save / Load State Snapshots** **`[Should]`** `[Done]` — Autosave to `-state`, a **Simulation Snapshots** dialog (Save As, Load…, Load Selected, Delete, with a preview) and **Quicksave / Quickload** on F5 / F9. See [ui.md](ui.md#snapshots).
 - **UC-1.7 Remote Server Connection** **`[Should]`** `[Done]` — A Remote Server dialog from the toolbar: server URL (with recent servers), email, password, initial room, connection health (latency, protocol, player, or why it fails), Reconnect, and switching between local and remote without a restart. The `-server`, `-user` and `-pass` flags still launch remote. See [ui.md](ui.md#remote-server).

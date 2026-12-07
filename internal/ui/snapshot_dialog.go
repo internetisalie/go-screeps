@@ -19,6 +19,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/icons"
 )
 
 func (s *viewerState) snapshotShortcuts(child core.Widget) core.Widget {
@@ -90,6 +91,13 @@ func (s *viewerState) restoreSnapshot(sf *lua.SaveFile) (string, error) {
 	return fmt.Sprintf("Loaded tick %d", sf.World.GameTime), nil
 }
 
+// newWorld discards the local simulation and its autosave and starts a fresh
+// world (a new seed for a generated one).
+func (s *viewerState) newWorld() {
+	s.SetState(func() { s.startLocalSim(true) })
+	s.signal.Notify()
+}
+
 func (s *viewerState) openSnapshots() {
 	store, err := lua.DefaultSnapshotStore()
 	if err != nil {
@@ -148,6 +156,9 @@ func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 	if d.browsing {
 		body = append(body, field.Input{Label: "Snapshot file path", Placeholder: "/path/to/world_state.json", Controller: &d.filePath, OnSubmit: d.loadPath})
 	}
+	if d.confirm == "new world" {
+		body = append(body, basic.Text{Content: newWorldWarning, Style: th.Text.Body.WithColor(styleOf(th).Status.Danger)})
+	}
 	body = append(body, basic.Row{Spacing: 8, Children: d.actions()}, basic.Text{Content: d.message, Style: th.Text.Caption.WithMaxLines(1)})
 	return overlay.Dialog{Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: body}}
 }
@@ -170,10 +181,31 @@ func (d *snapshotDialogState) actions() []core.Widget {
 		}
 		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, basic.SizedBox{Width: 160, Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: label, OnInvoke: d.saveAs}, nil, true)}}
 	}
+	if d.confirm == "new world" {
+		return []core.Widget{
+			basic.Expanded{Child: basic.SizedBox{}},
+			focusFirst{Child: control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = "" }) }}},
+			control.Button{Label: "New world", Icon: icons.Glyph("reset"), Style: control.ButtonDanger, OnPress: d.newWorld},
+		}
+	}
 	if d.confirm == "delete" {
 		return []core.Widget{basic.Expanded{Child: basic.SizedBox{}}, control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = "" }) }}, d.deleteButton(del)}
 	}
 	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.deleteButton(del)}
+}
+
+// newWorldWarning is what the New world confirmation says will be lost.
+const newWorldWarning = "Start a new world? The current world and its autosave are deleted. Save a snapshot first to keep it."
+
+// beginNewWorld asks before discarding the world. Cancel takes the focus, so a
+// stray Enter or Space keeps it.
+func (d *snapshotDialogState) beginNewWorld() {
+	d.SetState(func() { d.draft = nil; d.browsing = false; d.confirm = "new world"; d.message = "" })
+}
+
+func (d *snapshotDialogState) newWorld() {
+	d.dialog.close()
+	d.dialog.viewer.newWorld()
 }
 
 func (d *snapshotDialogState) deleteSelected() {
