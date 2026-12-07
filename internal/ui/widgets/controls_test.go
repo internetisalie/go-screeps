@@ -83,8 +83,10 @@ type card struct{ core.StatelessBase }
 
 func (card) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
-	return basic.Align{Alignment: layout.AlignTopLeft, Child: basic.SizedBox{Width: 200, Height: 80,
-		Child: PressableCard(th, "Bot", false, geom.All(8), func() {}, basic.SizedBox{})}}
+	return basic.Align{Alignment: layout.AlignTopLeft, Child: basic.SizedBox{
+		Width: 200, Height: 80,
+		Child: PressableCard(th, "Bot", false, geom.All(8), func() {}, basic.SizedBox{}),
+	}}
 }
 
 // A pressable card lightens under the pointer, as the pills do.
