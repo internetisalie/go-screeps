@@ -84,3 +84,20 @@ func TestOpenEventPingsAgain(t *testing.T) {
 		t.Errorf("an event with no tile pinged")
 	}
 }
+
+// At 1280 px wide, a local simulation's Layers bar keeps every pill on one
+// row.
+func TestLayersStripOneRow(t *testing.T) {
+	sc, _, _ := testScene(t)
+	var m worldModel
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	first, ok := tt.Find("Visuals")
+	if !ok {
+		t.Fatal("no Visuals pill")
+	}
+	for _, label := range []string{"Tower DPS", "Traffic", "Event Pings", "Energy"} {
+		if n, ok := tt.Find(label); !ok || n.Rect.Y != first.Rect.Y {
+			t.Errorf("%s pill not on the first row: %+v", label, n)
+		}
+	}
+}

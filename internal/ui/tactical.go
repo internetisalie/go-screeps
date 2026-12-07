@@ -223,7 +223,6 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
-		widgets.Muted(th, "Layers:"),
 		widgets.Pill(
 
 			th, icons.Glyph("visuals"), "Visuals", s.painter.ShowVisuals, func() {
@@ -302,10 +301,11 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 		Color:   sty.Surface.Background,
 		Padding: geom.Symmetric(10, 5),
 		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		// Wraps to a second line in a narrow window rather than cutting pills off.
+		// Wraps to a second line in a window narrower than 1280 px rather than
+		// cutting pills off (TestLayersStripOneRow).
 		Child: basic.Wrap{
 			Cross:      layout.CrossCenter,
-			Spacing:    6,
+			Spacing:    4,
 			RunSpacing: 4,
 			Children:   children,
 		},

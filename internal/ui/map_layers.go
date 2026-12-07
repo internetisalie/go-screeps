@@ -36,9 +36,18 @@ type mapLayers struct {
 	energy       bool
 	energyTicks  int
 	energyData   lua.RoomEnergy // the room in view's energy over the window
+	energyRead   energyRead     // what energyData was read for
 	fresh        []freshEvent   // events with a tile in the room in view, still fading
 	lastEvent    uint64         // the newest event seen, so only later ones ping
 	primed       bool           // lastEvent is set: events from before the view opened do not ping
+}
+
+// energyRead is what the Energy layer's sums were read for: a room, a window
+// and the tick they end at.
+type energyRead struct {
+	room   string
+	window int
+	tick   int64
 }
 
 type freshEvent struct {
@@ -60,11 +69,16 @@ func (s *worldScene) refreshLayers(now time.Time) {
 	l := &s.layers
 	runner := s.session.localRunner
 	if runner == nil {
-		l.fresh, l.span, l.max, l.energyData = nil, 0, 0, lua.RoomEnergy{}
+		l.fresh, l.span, l.max, l.energyData, l.energyRead = nil, 0, 0, lua.RoomEnergy{}, energyRead{}
 		return
 	}
 	if l.energy {
-		l.energyData = runner.EnergyFlows(s.snap.Room, l.energyWindow())
+		// Only a new tick, room or window changes the sums.
+		if read := (energyRead{s.snap.Room, l.energyWindow(), runner.LastFlowTick()}); read != l.energyRead {
+			l.energyData, l.energyRead = runner.EnergyFlows(s.snap.Room, l.energyWindow()), read
+		}
+	} else {
+		l.energyRead = energyRead{}
 	}
 	if l.traffic {
 		l.counts, l.span = runner.Traffic(s.snap.Room, l.ticks())
