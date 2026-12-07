@@ -133,26 +133,18 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	children = append(children, basic.Expanded{Child: basic.SizedBox{}})
 	children = append(children, s.mainToolbar(th))
 	if s.world.zenMode {
-		children = append(children, sbPill("Exit Zen", true, func() {
-			s.SetState(func() { s.world.zenMode = false })
-		}, th))
+		children = append(children, widgets.Pill(
+
+			th, nil, "Exit Zen", true, func() {
+				s.SetState(func() { s.world.zenMode = false })
+			}))
 	}
 
-	return basic.Container{
-		Color:   sty.Surface.Bar,
-		Padding: geom.Symmetric(10, 6),
-		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child: basic.Row{
-			Cross:    layout.CrossCenter,
-			Spacing:  theme.Space8,
-			Children: children,
-		},
-	}
+	return widgets.Bar(th, children...)
 }
 
 // Row 2 (right of left sidebar): Pause, Step, segmented 1x..Max speed pills, Reset, Yaw, Zoom, Reset Cam, Zen (H).
 func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
-	sty := styleOf(th)
 	var children []core.Widget
 
 	if s.session.localRunner != nil {
@@ -202,33 +194,30 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 	yawDeg := ((int(math.Round(float64(s.cam.YawRadians())*180/math.Pi)) % 360) + 360) % 360
 	children = append(children,
 		basic.Expanded{Child: basic.SizedBox{}},
-		sbPill(fmt.Sprintf("Yaw %d°", yawDeg), false, func() {
-			s.update(func() { s.cam.OrbitYaw(math.Pi / 2) })
-			s.signal.Notify()
-		}, th),
-		sbPill(fmt.Sprintf("Zoom %.1fx", s.cam.Zoom), false, nil, th),
-		sbPill("Reset Cam", false, func() {
-			s.update(func() {
-				yaw := s.cam.YawRadians()
-				s.cam = iso.NewCamera()
-				s.cam.SetYaw(yaw)
-				s.cam.FitToSize(s.painter.LastSize)
-			})
-			s.signal.Notify()
-		}, th),
+		widgets.Pill(
+
+			th, nil, fmt.Sprintf("Yaw %d°", yawDeg), false, func() {
+				s.update(func() { s.cam.OrbitYaw(math.Pi / 2) })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(th, nil, fmt.Sprintf("Zoom %.1fx", s.cam.Zoom), false, nil),
+		widgets.Pill(
+
+			th, nil, "Reset Cam", false, func() {
+				s.update(func() {
+					yaw := s.cam.YawRadians()
+					s.cam = iso.NewCamera()
+					s.cam.SetYaw(yaw)
+					s.cam.FitToSize(s.painter.LastSize)
+				})
+				s.signal.Notify()
+			}),
+
 		widgets.IconButton("Zen mode", "Zen mode: hide the panels (H)", icons.Glyph("fullscreen"), s.zenMode, s.toggleZen),
 	)
 
-	return basic.Container{
-		Color:   sty.Surface.Bar,
-		Padding: geom.Symmetric(10, 5),
-		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child: basic.Row{
-			Cross:    layout.CrossCenter,
-			Spacing:  theme.Space8,
-			Children: children,
-		},
-	}
+	return widgets.Bar(th, children...)
 }
 
 // Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS).
@@ -236,38 +225,61 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
 		widgets.Muted(th, "Layers:"),
-		sbIconPill(icons.Glyph("visuals"), "Visuals", s.painter.ShowVisuals, func() {
-			s.update(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals })
-			s.signal.Notify()
-		}, th),
-		sbIconPill(icons.Glyph("blueprint"), "Blueprints", !s.painter.HideBlueprints, func() {
-			s.update(func() { s.painter.HideBlueprints = !s.painter.HideBlueprints; s.refreshBlueprints(true) })
-			s.signal.Notify()
-		}, th),
-		sbIconPill(icons.Glyph("speech"), "Speech", !s.painter.HideSpeech, func() {
-			s.update(func() { s.painter.HideSpeech = !s.painter.HideSpeech })
-			s.signal.Notify()
-		}, th),
-		sbIconPill(icons.Glyph("borders"), "Borders", !s.painter.HideBorders, func() {
-			s.update(func() { s.painter.HideBorders = !s.painter.HideBorders })
-			s.signal.Notify()
-		}, th),
-		sbIconPill(icons.Glyph("beams"), "Beams", !s.painter.HideBeams, func() {
-			s.update(func() { s.painter.HideBeams = !s.painter.HideBeams })
-			s.signal.Notify()
-		}, th),
-		sbIconPill(icons.Glyph("hpbars"), "HP Bars", !s.painter.HideHPBars, func() {
-			s.update(func() { s.painter.HideHPBars = !s.painter.HideHPBars })
-			s.signal.Notify()
-		}, th),
-		sbIconPill(icons.Glyph("grid"), "Grid", s.painter.ShowGrid, func() {
-			s.update(func() { s.painter.ShowGrid = !s.painter.ShowGrid })
-			s.signal.Notify()
-		}, th),
-		sbIconPill(icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
-			s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
-			s.signal.Notify()
-		}, th),
+		widgets.Pill(
+
+			th, icons.Glyph("visuals"), "Visuals", s.painter.ShowVisuals, func() {
+				s.update(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(
+
+			th, icons.Glyph("blueprint"), "Blueprints", !s.painter.HideBlueprints, func() {
+				s.update(func() { s.painter.HideBlueprints = !s.painter.HideBlueprints; s.refreshBlueprints(true) })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(
+
+			th, icons.Glyph("speech"), "Speech", !s.painter.HideSpeech, func() {
+				s.update(func() { s.painter.HideSpeech = !s.painter.HideSpeech })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(
+
+			th, icons.Glyph("borders"), "Borders", !s.painter.HideBorders, func() {
+				s.update(func() { s.painter.HideBorders = !s.painter.HideBorders })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(
+
+			th, icons.Glyph("beams"), "Beams", !s.painter.HideBeams, func() {
+				s.update(func() { s.painter.HideBeams = !s.painter.HideBeams })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(
+
+			th, icons.Glyph("hpbars"), "HP Bars", !s.painter.HideHPBars, func() {
+				s.update(func() { s.painter.HideHPBars = !s.painter.HideHPBars })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(
+
+			th, icons.Glyph("grid"), "Grid", s.painter.ShowGrid, func() {
+				s.update(func() { s.painter.ShowGrid = !s.painter.ShowGrid })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(
+
+			th, icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
+				s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
+				s.signal.Notify()
+			}),
 	}
 
 	return basic.Container{
@@ -443,21 +455,11 @@ func (s *worldPaneState) loadingNotice(th *theme.Theme) core.Widget {
 
 // Bottom Hotkey Hint Strip matching SB-1.jpg.
 func (s *worldPaneState) buildHintBar(th *theme.Theme) core.Widget {
-	sty := styleOf(th)
-	return basic.Container{
-		Color:   sty.Surface.Bar,
-		Padding: geom.Symmetric(10, 4),
-		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child: basic.Row{
-			Cross:   layout.CrossCenter,
-			Spacing: theme.Space12,
-			Children: []core.Widget{
-				widgets.Muted(th, "Drag: Pan   •   Wheel: Zoom   •   Right-Drag: Orbit   •   Click: Inspect   •   Zen: H"),
-				basic.Expanded{Child: basic.SizedBox{}},
-				widgets.Muted(th, strings.TrimSpace(s.snap.Status)),
-			},
-		},
-	}
+	return widgets.Bar(th,
+		widgets.Muted(th, "Drag: Pan   •   Wheel: Zoom   •   Right-Drag: Orbit   •   Click: Inspect   •   Zen: H"),
+		basic.Expanded{Child: basic.SizedBox{}},
+		widgets.Muted(th, strings.TrimSpace(s.snap.Status)),
+	)
 }
 
 func viewportCorner(at layout.Alignment, child core.Widget) core.Widget {

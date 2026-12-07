@@ -97,10 +97,10 @@ func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget)
 		title = "Tower destroyed"
 		image = basic.Image{Source: colonyImages()["event-tower-destroyed"], Width: 96, Height: 96, Label: title}
 	}
-	header := basic.Row{Spacing: 6, Cross: layout.CrossCenter, Children: []core.Widget{eventKindIcon(th, ev.Kind, 18), basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Body.WithWeight(600)}}, sbPill(fmt.Sprintf("t%d", ev.Tick), false, nil, th)}}
+	header := basic.Row{Spacing: 6, Cross: layout.CrossCenter, Children: []core.Widget{eventKindIcon(th, ev.Kind, 18), basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Body.WithWeight(600)}}, widgets.Pill(th, nil, fmt.Sprintf("t%d", ev.Tick), false, nil)}}
 	var fields []core.Widget
 	for _, f := range []struct{ label, value string }{{"Room", ev.Room}, {"Type", ev.Kind}, {"Actor", ev.Actor}} {
-		fields = append(fields, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 3, Children: []core.Widget{widgets.Muted(th, f.label), sbPill(dashboardValue(strings.TrimSpace(f.value)), false, nil, th)}})
+		fields = append(fields, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 3, Children: []core.Widget{widgets.Muted(th, f.label), widgets.Pill(th, nil, dashboardValue(strings.TrimSpace(f.value)), false, nil)}})
 	}
 	detail := widgets.Column(header, basic.Wrap{Spacing: 7, RunSpacing: 3, Children: fields}, widgets.Divider(th), basic.Text{Content: ev.Message, Style: th.Text.Body}, actions)
 	return widgets.Box(th, sty.Surface.Card, sty.Surface.Border, basic.Row{Cross: layout.CrossStart, Spacing: 9, Children: []core.Widget{basic.SizedBox{Width: 96, Height: 96, Child: image}, basic.Expanded{Child: detail}}})

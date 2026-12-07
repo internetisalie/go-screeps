@@ -91,7 +91,7 @@ func (s *coloniesPaneState) roomDirectory(th *theme.Theme, rooms []dashboardRoom
 	search := basic.Row{Spacing: 3, Children: []core.Widget{basic.Expanded{Child: field.Input{
 		Controller: &s.directoryInput, Label: "Jump to Room", HideLabel: true, Placeholder: "Room name",
 		Value: s.directoryText, OnChange: func(v string) { s.SetState(func() { s.directoryText = v }) }, OnSubmit: jump,
-	}}, sbPill("Go", false, func() { jump(s.directoryText) }, th)}}
+	}}, widgets.Pill(th, nil, "Go", false, func() { jump(s.directoryText) })}}
 	return widgets.Panel(th, icons.Glyph("world"), "Jump to Room", nil, search, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}})
 }
 
@@ -101,7 +101,7 @@ func (s *coloniesPaneState) directoryRow(th *theme.Theme, name, status string, a
 	if pinned {
 		label = "Unpin " + name
 	}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 5, Children: []core.Widget{widgets.IconButton(label, "", gicons.Star(), pinned, func() { s.toggleBookmark(name) }), basic.Expanded{Child: sbPill(name, active, func() { focus(name) }, th)}, basic.Text{Content: status, Style: th.Text.Caption}}}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 5, Children: []core.Widget{widgets.IconButton(label, "", gicons.Star(), pinned, func() { s.toggleBookmark(name) }), basic.Expanded{Child: widgets.Pill(th, nil, name, active, func() { focus(name) })}, basic.Text{Content: status, Style: th.Text.Caption}}}
 }
 
 func (s *coloniesPaneState) toggleBookmark(name string) {

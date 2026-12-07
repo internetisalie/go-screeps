@@ -6,11 +6,8 @@ import (
 	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 )
 
 // entityTabs only signals selection; indexes refer to the supplied tile stack.
@@ -23,7 +20,6 @@ type entityTabs struct {
 }
 
 func (t entityTabs) Build(core.BuildContext) core.Widget {
-	sty := styleOf(t.th)
 	tileObjs, th := t.objects, t.th
 	var tabs []core.Widget
 	for idx, obj := range tileObjs {
@@ -32,32 +28,7 @@ func (t entityTabs) Build(core.BuildContext) core.Widget {
 		if obj.Name != "" {
 			lbl = obj.Name
 		}
-		p := sty.Pill(i == t.selected, sty.Text.Primary)
-		tabChildren := make([]core.Widget, 0, 2)
-		if ico := entityIconWidget(th, obj, 13); ico != nil {
-			tabChildren = append(tabChildren, ico)
-		}
-		tabChildren = append(tabChildren, basic.Text{
-			Content: lbl,
-			Style:   th.Text.Caption.WithColor(p.Ink),
-		})
-		tabs = append(tabs, interact.GestureDetector{
-			OnTap: func() {
-				t.selectIndex(i)
-			},
-			Child: basic.Container{
-				Color:   p.Surface,
-				Padding: sty.Metrics.IconPadding,
-				Radius:  sty.Metrics.PillRadius,
-				Border:  paint.Stroke{Width: 1, Color: p.Border},
-				Child: basic.Row{
-					Size:     layout.MainMin,
-					Cross:    layout.CrossCenter,
-					Spacing:  5,
-					Children: tabChildren,
-				},
-			},
-		})
+		tabs = append(tabs, widgets.PillWith(th, entityIconWidget(th, obj, 13), lbl, i == t.selected, func() { t.selectIndex(i) }))
 	}
 	return basic.Wrap{
 		Spacing:    4,

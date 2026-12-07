@@ -5,6 +5,7 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
@@ -30,7 +31,7 @@ func (n roomNavigation) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	var pills []core.Widget
 	for _, edge := range roomEdges(n.room, n.cam, n.size) {
-		pill := sbPill(edge.label, false, func() { n.selectRoom(edge.room) }, th)
+		pill := widgets.Pill(th, nil, edge.label, false, func() { n.selectRoom(edge.room) })
 		pills = append(pills, basic.Align{Alignment: edge.at, Child: basic.Container{Padding: geom.All(theme.Space4), Child: pill}})
 	}
 	return basic.Stack{Children: pills}
