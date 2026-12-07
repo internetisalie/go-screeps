@@ -113,7 +113,7 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 				card = widgets.Column(card, s.reloadRow(th, b.Username, last))
 			}
 		}
-		cards = append(cards, card)
+		cards = append(cards, core.Keyed(b.Username, card)) // its easing stays with the bot when bots come and go
 	}
 	if len(cards) == 0 {
 		cards = append(cards, widgets.Empty(th, "No bots are loaded."))
@@ -375,9 +375,9 @@ func (s *workbenchPaneState) workbenchSpanPicker(th *theme.Theme, span int) core
 		if i == 0 {
 			label += " ticks"
 		}
-		items = append(items, sbRadioTextItem(label, n == span, func() { s.SetState(func() { s.span = n }) }, th))
+		items = append(items, widgets.TextSegment(th, label, n == span, func() { s.SetState(func() { s.span = n }) }, geom.Insets{}))
 	}
-	return sbRadioGroup(th, items...)
+	return widgets.SegmentGroup(th, items...)
 }
 
 // statBlock is a large figure with its label above and a note below.

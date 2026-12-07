@@ -107,7 +107,7 @@ func (s *coloniesPaneState) coloniesOverview(th *theme.Theme) core.Widget {
 			}
 			seen[r.owner] = true
 		}
-		cards = append(cards, s.dashboardCard(th, r, kind, r.name == active, i))
+		cards = append(cards, core.Keyed(r.name, s.dashboardCard(th, r, kind, r.name == active, i)))
 	}
 	if len(cards) == 0 {
 		cards = append(cards, widgets.Empty(th, "No owned colonies."))

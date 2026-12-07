@@ -617,7 +617,7 @@ func (s *consolePaneState) workbenchMemory(th *theme.Theme, bot string) core.Wid
 		m.viewHeight = c.MaxH
 		return collection.List{
 			ItemCount: len(rows), ItemExtent: memoryRowHeight, Controller: &m.list,
-			ItemBuilder: func(i int) core.Widget { return s.memoryRow(th, rows[i]) },
+			ItemBuilder: func(i int) core.Widget { return core.Keyed(rows[i].id, s.memoryRow(th, rows[i])) },
 		}
 	}}
 	tree := interact.Focus{Enabled: true, OnKey: func(e *core.KeyEvent) bool {

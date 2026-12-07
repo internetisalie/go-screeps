@@ -105,6 +105,14 @@ viewer extends it in `viewerTheme()` with its own roles in package `style`:
 - Interactive states come from `Style.Pill` and `Style.Segment`, which give
   the fill, text and border for selected and idle. Toolbar and inspector
   controls share the same selected style.
+- Pills and segments (`widgets.Pill`, `SegmentGroup`, `TextSegment`,
+  `IconSegment`) are `interact.Pressable`s: they take focus, answer Space and
+  Enter, and tint on hover and press with `widgets.PressFill`. Ease a control's
+  state change with `widgets.Eased`, which uses one duration and curve
+  (`StateDuration`, `StateCurve`). Change colour only: gowaku eases colour
+  even under reduced motion, but jumps moves and resizes.
+- Key list rows by what they show (`core.Keyed(id, row)`), so a row that
+  moves or is replaced does not inherit its neighbour's easing.
 - Use the control and gauge metrics for repeated dimensions. Panel widths and
   map geometry belong to their layouts. Body-part chips use the body palette
   and chip metrics.

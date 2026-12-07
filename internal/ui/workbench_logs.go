@@ -168,7 +168,7 @@ func (p *logsPaneState) Build(ctx core.BuildContext) core.Widget {
 
 	filters := make([]core.Widget, len(logFilters))
 	for i, f := range logFilters {
-		filters[i] = sbRadioTextItem(f.label, m.level == f.filter, func() { p.SetState(func() { m.level = f.filter }) }, th)
+		filters[i] = widgets.TextSegment(th, f.label, m.level == f.filter, func() { p.SetState(func() { m.level = f.filter }) }, geom.Insets{})
 	}
 	var last uint64
 	if len(entries) > 0 {
@@ -183,7 +183,7 @@ func (p *logsPaneState) Build(ctx core.BuildContext) core.Widget {
 		})
 	})
 	bar := []core.Widget{
-		sbRadioGroup(th, filters...),
+		widgets.SegmentGroup(th, filters...),
 		basic.Expanded{Child: field.Input{Controller: &m.query, Label: "Search logs", HideLabel: true, Placeholder: "Search logs…", Value: m.search, OnChange: func(v string) { p.SetState(func() { m.search = v }) }}},
 		clear,
 	}

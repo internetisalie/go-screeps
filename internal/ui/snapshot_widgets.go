@@ -66,8 +66,8 @@ func snapshotButton(th *theme.Theme, action interact.Action, icon *paint.Path, p
 			const endWidth = 30
 			title = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.SizedBox{Width: endWidth}, basic.Expanded{Child: title}, basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: cap}}}}
 		}
-		body := basic.Container{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.Surface, Border: paint.Stroke{Width: 1, Color: look.Border}, Child: title}
-		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body}
+		body := widgets.Eased{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.Surface, Border: paint.Stroke{Width: 1, Color: look.Border}, Child: title}
+		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body.Widget()}
 	}}
 }
 
@@ -96,7 +96,7 @@ func (d *snapshotDialogState) dangerButton(label string, armed bool, press func(
 		} else if s.Hovered || s.Pressed {
 			fill = theme.Over(fill, ink, .12)
 		}
-		return interact.FocusRing{Visible: s.FocusVisible, Radius: th.Radius.Control, Child: basic.Container{Height: 30, Radius: th.Radius.Control, Color: fill, Child: basic.Center{Child: basic.Text{Content: label, Style: th.Text.Control.WithColor(ink)}}}}
+		return interact.FocusRing{Visible: s.FocusVisible, Radius: th.Radius.Control, Child: widgets.Eased{Height: 30, Radius: th.Radius.Control, Color: fill, Child: basic.Center{Child: basic.Text{Content: label, Style: th.Text.Control.WithColor(ink)}}}.Widget()}
 	}}}
 }
 

@@ -13,7 +13,6 @@ import (
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/ui/style"
@@ -53,18 +52,18 @@ func Box(th *theme.Theme, fill, border geom.Color, child core.Widget) basic.Cont
 }
 
 // Card is a card that can be selected, such as a bot or colony in a list.
-// The caller wraps it in whatever takes the tap.
-func Card(th *theme.Theme, selected bool, padding geom.Insets, child core.Widget) basic.Container {
+// The caller wraps it in whatever takes the tap. Selecting it eases.
+func Card(th *theme.Theme, selected bool, padding geom.Insets, child core.Widget) core.Widget {
 	sty := style.Of(th)
 	p := sty.Card(selected)
-	return basic.Container{Color: p.Surface, Radius: sty.Metrics.CardRadius, Padding: padding, Border: paint.Stroke{Width: 1, Color: p.Border}, Child: child}
+	return Eased{Color: p.Surface, Radius: sty.Metrics.CardRadius, Padding: padding, Border: paint.Stroke{Width: 1, Color: p.Border}, Child: child}.Widget()
 }
 
 // Row is a line of a tree or list: bare until the pointer is over it, then
-// lit, and painted as a selected card when selected.
-func Row(th *theme.Theme, selected, hovered bool, padding geom.Insets, child core.Widget) basic.Container {
+// lit, and painted as a selected card when selected. Both ease.
+func Row(th *theme.Theme, selected, hovered bool, padding geom.Insets, child core.Widget) core.Widget {
 	sty := style.Of(th)
-	row := basic.Container{Radius: sty.Metrics.RowRadius, Padding: padding, Child: child}
+	row := Eased{Radius: sty.Metrics.RowRadius, Padding: padding, Child: child}
 	switch {
 	case selected:
 		p := sty.Card(true)
@@ -72,7 +71,7 @@ func Row(th *theme.Theme, selected, hovered bool, padding geom.Insets, child cor
 	case hovered:
 		row.Color = sty.Surface.Hover
 	}
-	return row
+	return row.Widget()
 }
 
 // IconButton is a small button that shows only its icon, with tip (or label
@@ -153,39 +152,4 @@ func Bar(th *theme.Theme, children ...core.Widget) core.Widget {
 		Color: sty.Surface.Bar, Padding: geom.Symmetric(10, 5), Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
 		Child: basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: children},
 	}
-}
-
-// Pill is a toggle or a tappable label: its label after an optional icon, lit
-// while active. With no onTap it only shows.
-func Pill(th *theme.Theme, icon *paint.Path, label string, active bool, onTap func()) core.Widget {
-	return pill(th, label, active, onTap, func(ink geom.Color) core.Widget {
-		if icon == nil {
-			return nil
-		}
-		return basic.Icon{Path: icon, Size: 14, Color: ink}
-	})
-}
-
-// PillWith is a Pill led by a widget of the caller's, such as an entity's
-// icon, in place of a glyph.
-func PillWith(th *theme.Theme, leading core.Widget, label string, active bool, onTap func()) core.Widget {
-	return pill(th, label, active, onTap, func(geom.Color) core.Widget { return leading })
-}
-
-func pill(th *theme.Theme, label string, active bool, onTap func(), leading func(ink geom.Color) core.Widget) core.Widget {
-	sty := style.Of(th)
-	p := sty.Pill(active, sty.Text.Primary)
-	var row []core.Widget
-	if w := leading(p.Ink); w != nil {
-		row = append(row, w)
-	}
-	row = append(row, basic.Text{Content: label, Style: th.Text.Caption.WithColor(p.Ink)})
-	var w core.Widget = basic.Container{
-		Color: p.Surface, Padding: sty.Metrics.PillPadding, Radius: sty.Metrics.PillRadius, Border: paint.Stroke{Width: 1, Color: p.Border},
-		Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 5, Children: row},
-	}
-	if onTap != nil {
-		w = interact.GestureDetector{OnTap: onTap, Child: w}
-	}
-	return w
 }

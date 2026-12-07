@@ -74,7 +74,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 }
 
 // toolGroups lays out toolbar buttons in groups split by a thin rule. It is
-// not a segmented control: the recessed track of sbRadioGroup is for
+// not a segmented control: the recessed track of widgets.SegmentGroup is for
 // choosing one of several settings, and these are buttons.
 func toolGroups(th *theme.Theme, groups ...[]core.Widget) core.Widget {
 	rule := widgets.VDivider(th, 18)

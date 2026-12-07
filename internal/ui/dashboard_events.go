@@ -24,7 +24,7 @@ var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"
 func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 	var filters, rows []core.Widget
 	for _, item := range eventKinds {
-		filters = append(filters, sbRadioTextItem(item.label, s.eventFilter == item.kind, func() { s.SetState(func() { s.eventFilter = item.kind }) }, th))
+		filters = append(filters, widgets.TextSegment(th, item.label, s.eventFilter == item.kind, func() { s.SetState(func() { s.eventFilter = item.kind }) }, geom.Insets{}))
 	}
 	var preview engine.WorldEvent
 	for _, ev := range s.Widget().runner.World().RecentEvents(0) {
@@ -34,7 +34,7 @@ func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 		if ev.ID == s.previewID {
 			preview = ev
 		}
-		rows = append(rows, s.dashboardEventRow(th, ev))
+		rows = append(rows, core.Keyed(ev.ID, s.dashboardEventRow(th, ev))) // its easing stays with the event
 	}
 	if len(rows) == 0 {
 		rows = append(rows, widgets.Empty(th, "No matching events."))
@@ -44,7 +44,7 @@ func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 	if s.selectedColony != "" {
 		title += " · " + s.selectedColony
 	}
-	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Row{Children: []core.Widget{sbRadioGroup(th, filters...)}}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
+	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Row{Children: []core.Widget{widgets.SegmentGroup(th, filters...)}}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
 }
 
 func (s *coloniesPaneState) selectDashboardEvent(ev engine.WorldEvent) {

@@ -159,14 +159,16 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 			stepTip, step = "Step +1 tick (pause first)", nil
 		}
 		// Unified playback icon radio group: Pause | Play | Step
-		children = append(children, sbRadioGroup(th,
-			sbRadioIconItem(th, icons.Glyph("pause"), "Pause (Space)", paused, func() {
+		children = append(children, widgets.SegmentGroup(th,
+			widgets.IconSegment(th, icons.Glyph("pause"), "Pause (Space)", paused, func() {
 				s.update(func() { s.session.localRunner.SetPaused(true) })
-			}),
-			sbRadioIconItem(th, icons.Glyph("play"), "Play (Space)", !paused, func() {
+			}, geom.Insets{}),
+
+			widgets.IconSegment(th, icons.Glyph("play"), "Play (Space)", !paused, func() {
 				s.update(func() { s.session.localRunner.SetPaused(false) })
-			}),
-			sbRadioIconItem(th, icons.Glyph("step"), stepTip, false, step),
+			}, geom.Insets{}),
+
+			widgets.IconSegment(th, icons.Glyph("step"), stepTip, false, step, geom.Insets{}),
 		))
 
 		// Unified segmented speed radio group: 1x | 2x | 5x | 10x | 25x | Max
@@ -174,15 +176,17 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 		for idx, spd := range localSpeeds {
 			i := idx
 			sp := spd
-			speedItems = append(speedItems, sbRadioTextItem(sp.label, s.speedIdx == i, func() {
-				s.update(func() {
-					s.speedIdx = i
-					s.session.localRunner.SetTickPeriod(sp.period)
-					s.motion.tickPeriod = sp.period
-				})
-			}, th))
+			speedItems = append(speedItems, widgets.TextSegment(
+
+				th, sp.label, s.speedIdx == i, func() {
+					s.update(func() {
+						s.speedIdx = i
+						s.session.localRunner.SetTickPeriod(sp.period)
+						s.motion.tickPeriod = sp.period
+					})
+				}, geom.Insets{}))
 		}
-		children = append(children, sbRadioGroup(th, speedItems...))
+		children = append(children, widgets.SegmentGroup(th, speedItems...))
 	}
 
 	yawDeg := ((int(math.Round(float64(s.cam.YawRadians())*180/math.Pi)) % 360) + 360) % 360
@@ -556,12 +560,12 @@ func (s *worldPaneState) eventFilterBar(th *theme.Theme) core.Widget {
 		pick := func() { s.SetState(func() { s.eventFilter = k.kind }) }
 		active := s.eventFilter == k.kind
 		if spec, ok := eventIcon(th, k.kind); ok {
-			items = append(items, radioIconItem(th, spec.path, "Show "+k.label+" events", active, pick, compactSegmentPadding))
+			items = append(items, widgets.IconSegment(th, spec.path, "Show "+k.label+" events", active, pick, widgets.CompactSegment))
 		} else {
-			items = append(items, radioTextItem(k.label, active, pick, th, compactSegmentPadding))
+			items = append(items, widgets.TextSegment(th, k.label, active, pick, widgets.CompactSegment))
 		}
 	}
-	return sbRadioGroup(th, items...)
+	return widgets.SegmentGroup(th, items...)
 }
 
 // openEvent shows an event in World: its room, and its tile, centred and selected, when it

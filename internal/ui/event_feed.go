@@ -34,7 +34,8 @@ func (f eventFeed) Build(core.BuildContext) core.Widget {
 		ItemCount:    len(f.events),
 		MeasureItems: true,
 		ItemBuilder: func(i int) core.Widget {
-			return basic.Padding{Insets: geom.Insets{Bottom: 3}, Child: eventRow{event: f.events[i], onSelect: f.onSelect, th: f.th}}
+			// Keyed by event, so a row's hover and easing stay with its event as new ones arrive above it.
+			return core.Keyed(f.events[i].ID, basic.Padding{Insets: geom.Insets{Bottom: 3}, Child: eventRow{event: f.events[i], onSelect: f.onSelect, th: f.th}})
 		},
 	}
 }
