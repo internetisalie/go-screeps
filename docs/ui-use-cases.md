@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-07):** 33 Done, 1 Partial, 6 not built (all Could or Won't); every status was
+**Status (2026-12-07):** 34 Done, 1 Partial, 5 not built (all Could or Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -13,7 +13,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
 | **Should** | 13 | 0 | 0 | **13** |
-| **Could** | 4 | 1 | 2 | **7** |
+| **Could** | 5 | 1 | 1 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
 ---
@@ -22,8 +22,8 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 - **UC-1.1 Pause / Play** **`[Must]`** `[Done]` — Pause and Play in the World control strip, or `Space` on the World page, without losing camera or selection.
 - **UC-1.2 Single-Step Tick** **`[Must]`** `[Done]` — Step (or `.`) advances a paused simulation by one tick; the button is disabled while playing.
 - **UC-1.3 Tick Speed Control** **`[Must]`** `[Done]` — Speed presets `1x`, `2x`, `5x`, `10x`, `25x`, `Max`; the top bar shows the measured ticks per second, the Profiler's Engine Timing the measured against the requested rate.
-- **UC-1.4 Reset Simulation** **`[Must]`** `[Done]` — New world… in the Snapshots dialog starts a fresh world (a new seed for a generated world), after a confirmation.
-- **UC-1.5 Seed Picker & Match Presets** **`[Could]`** `[Planned]` — UI seed input and match presets (*Hivemind vs Raider*, *Sandbox Solo*, *4-Way FFA*); the CLI `-seed` already gives reproducible runs.
+- **UC-1.4 Reset Simulation** **`[Must]`** `[Done]` — New world… in the Snapshots dialog starts a fresh world from the New World dialog, which warns what is lost.
+- **UC-1.5 Seed Picker & Match Presets** **`[Could]`** `[Done]` — The New World dialog (New world… in the Snapshots dialog) offers *Hivemind vs Raider*, *Sandbox Solo*, *4-Way FFA* and *As launched*, a seed field with Random, and a map of the world it will start. See [ui.md](ui.md#snapshots).
 - **UC-1.6 Save / Load State Snapshots** **`[Should]`** `[Done]` — Autosave to `-state`, a **Simulation Snapshots** dialog (Save As, Load…, Load Selected, Delete, with a preview) and **Quicksave / Quickload** on F5 / F9. See [ui.md](ui.md#snapshots).
 - **UC-1.7 Remote Server Connection** **`[Should]`** `[Done]` — A Remote Server dialog from the toolbar: server URL (with recent servers), email, password, initial room, connection health (latency, protocol, player, or why it fails), Reconnect, and switching between local and remote without a restart. The `-server`, `-user` and `-pass` flags still launch remote. See [ui.md](ui.md#remote-server).
 

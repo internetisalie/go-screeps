@@ -55,6 +55,9 @@ type viewerState struct {
 	// remoteConfig is the server the Remote Server dialog offers, last connected to or from the flags.
 	remoteConfig remoteLaunch
 	servers      recentServers // the servers the Remote Server dialog offers
+	// launched is the local simulation as the flags set it up, which the New World dialog's
+	// "As launched" starts again; localConfig follows the world in play.
+	launched localLaunch
 }
 
 func (v viewerApp) CreateState() core.State {
@@ -79,7 +82,7 @@ func (v viewerApp) CreateState() core.State {
 		servers:      defaultRecentServers(),
 	}
 	local := v.local
-	s.localConfig = &local
+	s.localConfig, s.launched = &local, v.local
 	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.motion.creepPos, ShowVisuals: true}
 	s.update, s.persist = s.SetState, s.syncViewerState
 
@@ -150,11 +153,6 @@ func (s *viewerState) animationFrames() func() bool {
 
 func (s *viewerState) startLocalSim(ignoreSaved bool) {
 	v := s.localConfig
-	if _, procedural := v.source.(generatedWorld); ignoreSaved && procedural {
-		// Fresh procedural reset: advance seed so each Reset creates a new varied world.
-		v.seed = time.Now().UnixNano()
-	}
-
 	runner, vs := s.session.openLocal(*v, s.launchRoom, ignoreSaved)
 	s.activateLocal(runner, vs)
 }

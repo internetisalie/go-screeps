@@ -246,7 +246,8 @@ effects such as invulnerability and the collapse timer (`effects.go`), hold comm
 (`commodities.go`), and leave ruins (`ruins.go`).
 
 Raids and strongholds are switched per world (`World.Invaders`, `World.Strongholds`) and saved with it.
-The viewer turns raids on for new worlds and strongholds on unless `-strongholds=false`; `sim-bench`
+The viewer turns raids on for new worlds and strongholds on unless `-strongholds=false` (its Sandbox Solo
+preset turns both off); `sim-bench`
 has both off unless `-invaders` / `-strongholds` are given.
 
 To run invaders or keepers from a Lua script, see [npc-scripts.md](npc-scripts.md).

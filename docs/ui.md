@@ -375,12 +375,27 @@ the format is in [engine.md](engine.md#persistence).
 - **Save As…** captures the world at that moment (`CaptureSnapshot`), shows it in the preview, and asks
   for a name inline (default "New snapshot"). An existing name asks to overwrite in place.
 - **Load…** opens the system file dialog for any save file, or a path field where there is none.
-- **New world…** asks first: "Start a new world? The current world and its autosave are deleted. Save a
-  snapshot first to keep it." Cancel holds the keyboard; the red **New world** button discards the world
-  and its autosave and starts afresh (a new seed for a generated world). It lives here rather than among
-  the playback controls, where a stray click could reach it.
+- **New world…** turns the dialog into the **New World** dialog (`new_world_dialog.go`, 780 wide). On the
+  left, a choice of world and a **Seed** field (a random seed when it opens, **Random** for another):
+  - **Hivemind vs Raider**: `Hivemind` (the starter scripts) in the launch room and `Raider` in the room
+    the launch's automatic rival would take; invaders on, strongholds as the launch allows.
+  - **Sandbox Solo**: `Hivemind` alone; invaders and strongholds off.
+  - **4-Way FFA**: `Hivemind`, `Raider`, `Hivemind 2` and `Raider 2` in the four rooms diagonal to the
+    launch room, or the next room out in that corner where one has no controller; invaders on,
+    strongholds as the launch allows.
+  - **As launched**: the bots and world source of the flags, as New world always started them; an
+    imported world (`-db`, `-migrate`) takes no seed and shows no map.
+
+  A preset builds its world (`buildMatch`: the 5×5 rooms around the launch room from the seed, its bots
+  claiming their rooms) whenever the choice or seed changes, about 12 ms. The right side maps that world
+  like the minimap, each bot's name in its room, over a line of rooms, bots, invaders and strongholds.
+  **Start world** runs that very world (`viewerSession.openMatch`), so the same seed and choice always
+  start the same world. Above Cancel (which holds the keyboard) the dialog warns that the current world
+  and its autosave are deleted. New world lives here rather than among the playback controls, where a
+  stray click could reach it.
 - The table lists name, tick, size and date. The preview shows rooms, creeps, GCL and tick, or why the
-  file cannot be read. **Load Selected**, and **Delete**, which asks first ("Delete *name*? This can't be undone.") the way New world does.
+  file cannot be read. **Load Selected**, and **Delete**, which asks first ("Delete *name*? This can't be
+  undone."), with Cancel holding the keyboard.
 - **Restore contract** (`viewerState.restoreSnapshot`): the save is prepared on a new, stopped runner
   with the currently configured bots (`LocalRunner.PrepareRestore`). If that fails the running session is
   untouched. Otherwise the old tick loop is stopped, the new runner takes over with the session's own

@@ -161,11 +161,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	}
 	ensureNeighborhood(world, roomName, v.seed, 2)
 
-	runner := lua.NewLocalRunner(world, roomName)
-	runner.SetEmbeddedScripts(embeddedScripts)
-	runner.SetTickTimingWindow(v.timingWindow)
-	useNPCScript(runner, engine.KeeperUserID, v.npcKeeper, s.warn)
-	useNPCScript(runner, engine.InvaderUserID, v.npcInvader, s.warn)
+	runner := s.newRunner(v, world, roomName)
 	_, migrated := v.source.(migratedDatabase)
 	attachExisting := migrated || loadedSave != nil
 	switch roster := v.bots.(type) {
@@ -207,6 +203,40 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		return runner, loadedSave.Viewer
 	}
 	return runner, nil
+}
+
+// newRunner is a runner for world as the launch v sets it up: the built-in
+// scripts, the timing window and the NPC scripts.
+func (s *viewerSession) newRunner(v localLaunch, world *engine.World, room string) *lua.LocalRunner {
+	runner := lua.NewLocalRunner(world, room)
+	runner.SetEmbeddedScripts(embeddedScripts)
+	runner.SetTickTimingWindow(v.timingWindow)
+	useNPCScript(runner, engine.KeeperUserID, v.npcKeeper, s.warn)
+	useNPCScript(runner, engine.InvaderUserID, v.npcInvader, s.warn)
+	return runner
+}
+
+// openMatch drops the local simulation and its autosave and runs m's world,
+// its bots on their scripts.
+func (s *viewerSession) openMatch(v localLaunch, m builtMatch) *lua.LocalRunner {
+	s.stopRemote()
+	s.stopLocal(true)
+	s.warnings = nil
+	statePath := strings.TrimSpace(v.statePath)
+	if statePath != "" {
+		_ = os.Remove(statePath)
+	}
+	runner := s.newRunner(v, m.world, m.home)
+	for _, b := range m.bots {
+		if err := runner.AttachEmbeddedBot(b.name, b.room, embeddedScripts[b.script], b.script); err != nil {
+			s.warn("failed to start bot %q in %s: %v", b.name, b.room, err)
+		}
+	}
+	if statePath != "" {
+		runner.SetStatePath(statePath, 100)
+	}
+	s.localRunner, s.provider = runner, runner
+	return runner
 }
 
 // embeddedScripts are the built-in script sets, by the name saves and the viewer use.

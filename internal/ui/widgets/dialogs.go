@@ -5,9 +5,11 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/semantics"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
+	"github.com/bankai-tensei/gowaku/widgets/interact"
 
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/style"
@@ -64,4 +66,16 @@ func Banner(fill, border geom.Color, icon *paint.Path, iconInk geom.Color, lines
 			basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: actions},
 		}},
 	}
+}
+
+// WideDialog is the card of a dialog wider than overlay.Dialog allows (560):
+// the same card, for ShowDialog, labelled title for assistive tech.
+func WideDialog(th *theme.Theme, title string, width float32, content core.Widget) core.Widget {
+	return interact.Semantics{Role: semantics.RoleDialog, Label: title, Child: basic.Container{
+		Width: width, Color: th.Color.Raised, Radius: th.Radius.Dialog,
+		Border:  paint.Stroke{Width: 1, Color: th.Color.Hair},
+		Padding: geom.All(theme.Space24),
+		Shadows: th.Color.Shadows(theme.LiftFloat),
+		Child:   content,
+	}}
 }

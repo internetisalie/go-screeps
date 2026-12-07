@@ -90,10 +90,28 @@ func (s *viewerState) restoreSnapshot(sf *lua.SaveFile) (string, error) {
 	return fmt.Sprintf("Loaded tick %d", sf.World.GameTime), nil
 }
 
-// newWorld discards the local simulation and its autosave and starts a fresh
-// world (a new seed for a generated one).
-func (s *viewerState) newWorld() {
-	s.SetState(func() { s.startLocalSim(true) })
+// startLaunched discards the local simulation and its autosave and starts the
+// world the flags set up again, a generated one from seed.
+func (s *viewerState) startLaunched(seed int64) {
+	s.SetState(func() {
+		cfg := s.launched
+		cfg.seed = seed
+		s.localConfig = &cfg
+		s.startLocalSim(true)
+	})
+	s.signal.Notify()
+}
+
+// startMatch discards the local simulation and its autosave and runs the
+// world a preset built.
+func (s *viewerState) startMatch(m builtMatch) {
+	s.SetState(func() {
+		cfg := s.launched
+		cfg.source, cfg.bots, cfg.seed = generatedWorld{}, embeddedBots{}, m.seed
+		s.localConfig = &cfg
+		s.launchRoom, s.initRoom = m.home, m.home
+		s.activateLocal(s.session.openMatch(cfg, m), nil)
+	})
 	s.signal.Notify()
 }
 
@@ -127,6 +145,7 @@ type snapshotDialogState struct {
 	draft            *lua.SnapshotDraft
 	draftName        string
 	confirm, message string
+	newWorld         bool // the dialog shows the New World dialog
 }
 
 func (d *snapshotDialogState) InitState() { d.refresh() }
@@ -147,6 +166,9 @@ func (d *snapshotDialogState) refresh() {
 }
 
 func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
+	if d.newWorld {
+		return newWorldDialog{viewer: d.dialog.viewer, close: d.dialog.close}
+	}
 	th := basic.ThemeOf(ctx)
 	body := []core.Widget{d.header(th), d.quickActions(th), d.snapshotList(), basic.SizedBox{Height: 74, Child: d.previewCard(th)}}
 	if d.draft != nil {
@@ -192,28 +214,17 @@ func (d *snapshotDialogState) actions() []core.Widget {
 }
 
 // confirmation is the step awaiting confirmation, if any: what it loses, its
-// button's label and what the button does. Delete and New world ask the same way.
+// button's label and what the button does.
 func (d *snapshotDialogState) confirmation() (warning, verb string, act func()) {
-	switch d.confirm {
-	case "delete":
+	if d.confirm == "delete" {
 		return fmt.Sprintf("Delete %s? This can't be undone.", d.selected.Name), "Delete", d.deleteSelected
-	case "new world":
-		return newWorldWarning, "New world", d.newWorld
 	}
 	return "", "", nil
 }
 
-// newWorldWarning is what the New world confirmation says will be lost.
-const newWorldWarning = "Start a new world? The current world and its autosave are deleted. Save a snapshot first to keep it."
-
-// beginNewWorld asks before discarding the world.
+// beginNewWorld turns this dialog into the New World dialog.
 func (d *snapshotDialogState) beginNewWorld() {
-	d.SetState(func() { d.draft = nil; d.browsing = false; d.confirm = "new world"; d.message = "" })
-}
-
-func (d *snapshotDialogState) newWorld() {
-	d.dialog.close()
-	d.dialog.viewer.newWorld()
+	d.SetState(func() { d.newWorld = true })
 }
 
 func (d *snapshotDialogState) deleteSelected() {
