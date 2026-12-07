@@ -6,7 +6,7 @@ import (
 	"slices"
 	"unsafe"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // Sandboxed next and pairs visit keys in a fixed order, so a replay of the same

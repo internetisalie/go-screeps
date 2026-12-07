@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"unicode/utf16"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // RawMemory.get and set (driver runtime.js). The reference keeps Memory as a JSON string,

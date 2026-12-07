@@ -4,7 +4,7 @@ import (
 	"errors"
 	"math"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // CPU accounting follows Screeps. One CPU is one millisecond of metered work:

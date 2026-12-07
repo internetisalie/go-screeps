@@ -5,7 +5,7 @@ import (
 
 	"go-screeps/internal/engine"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // The fake-runtime path helpers of an NPCScript's npc table.

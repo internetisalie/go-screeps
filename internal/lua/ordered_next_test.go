@@ -3,7 +3,7 @@ package lua
 import (
 	"testing"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // orderedPrelude defines helpers for the ordered next/pairs tests.

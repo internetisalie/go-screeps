@@ -3,7 +3,7 @@ package lua
 import (
 	"encoding/json"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // roomGetEventLog is Room.getEventLog(raw) (rooms.js): the room's events from the last tick,

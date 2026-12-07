@@ -11,8 +11,8 @@ import (
 
 	"go-screeps/internal/engine"
 
-	"github.com/arnodel/golua/lib/base"
-	rt "github.com/arnodel/golua/runtime"
+	"github.com/internetisalie/golua/lib/base"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // NPCScript is an engine.NPCController whose AI is a Lua script: main.lua returns a function

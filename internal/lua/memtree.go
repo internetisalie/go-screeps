@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // The Memory tree reads a bot's Memory one table at a time, so a large

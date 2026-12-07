@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 
 	"go-screeps/internal/engine"
 )
@@ -166,6 +166,21 @@ func (vm *BotVM) logSystem(level LogLevel, room, msg string) {
 func (vm *BotVM) captureTrace(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	vm.trace = luaTrace(c.Next())
 	return c.PushingNext1(t.Runtime, c.Arg(0)), nil
+}
+
+// abortTrace is a golua debugger that keeps the Lua stack of the first run
+// loop a Go panic unwinds (rt.HookFlagAbort): the frame a CPU limit kill or a
+// panicking binding stopped. Later events of the same unwinding are the outer
+// loops, so only the first is kept until trace is cleared.
+type abortTrace struct {
+	trace []string
+}
+
+func (a *abortTrace) OnEvent(_ *rt.Thread, c rt.Cont, ev rt.DebugEvent, _ int32) error {
+	if ev == rt.DebugEventAbort && a.trace == nil {
+		a.trace = luaTrace(c)
+	}
+	return nil
 }
 
 // luaTrace lists the frames from c outward as "file:line: in function 'name'".

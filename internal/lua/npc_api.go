@@ -6,7 +6,7 @@ import (
 
 	"go-screeps/internal/engine"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // The npc table an NPCScript's tick function gets: the room through engine.NPCView.

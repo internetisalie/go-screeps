@@ -9,7 +9,7 @@ import (
 
 	"go-screeps/internal/engine"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 func TestPlanningCallbackInTick(t *testing.T) {

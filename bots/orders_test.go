@@ -3,7 +3,7 @@ package bots
 import (
 	"testing"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 func TestBuilderOrderSurvivesRefillAndSkipsBlockedTarget(t *testing.T) {

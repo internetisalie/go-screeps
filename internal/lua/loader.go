@@ -13,7 +13,7 @@ import (
 
 	"go-screeps/bots/shared"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // LoadFS configures the VM to load scripts from an fs.FS (e.g. embed.FS) under subdir

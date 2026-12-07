@@ -11,7 +11,7 @@ import (
 	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // --- Pre-interned rt.Value string keys & table helpers ---

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 var ErrPlanningBudget = errors.New("planning slice exhausted")

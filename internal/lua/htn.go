@@ -6,7 +6,7 @@ import (
 
 	"go-screeps/internal/htn"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 type PlanningStats struct{ Calls, Units, Methods, BudgetStops uint64 }

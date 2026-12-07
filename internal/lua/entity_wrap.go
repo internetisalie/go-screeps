@@ -3,7 +3,7 @@ package lua
 import (
 	"strings"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 
 	"go-screeps/internal/engine"
 )

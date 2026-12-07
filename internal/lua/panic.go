@@ -6,7 +6,7 @@ import (
 	"log"
 	"runtime/debug"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // ErrGoPanic marks a turn that a Go panic in the host API ended: a bug in

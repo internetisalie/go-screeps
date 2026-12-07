@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 // A Go panic in a binding fails the bot's turn like a Lua error, discards its

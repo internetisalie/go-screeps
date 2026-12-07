@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/arnodel/golua/lib/base"
-	rt "github.com/arnodel/golua/runtime"
+	"github.com/internetisalie/golua/lib/base"
+	rt "github.com/internetisalie/golua/runtime"
 
 	"go-screeps/internal/engine"
 )

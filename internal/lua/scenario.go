@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	rt "github.com/arnodel/golua/runtime"
+	rt "github.com/internetisalie/golua/runtime"
 
-	"github.com/arnodel/golua/lib/base"
-	"github.com/arnodel/golua/lib/mathlib"
-	"github.com/arnodel/golua/lib/packagelib"
-	"github.com/arnodel/golua/lib/stringlib"
-	"github.com/arnodel/golua/lib/tablelib"
-	"github.com/arnodel/golua/lib/utf8lib"
+	"github.com/internetisalie/golua/lib/base"
+	"github.com/internetisalie/golua/lib/mathlib"
+	"github.com/internetisalie/golua/lib/packagelib"
+	"github.com/internetisalie/golua/lib/stringlib"
+	"github.com/internetisalie/golua/lib/tablelib"
+	"github.com/internetisalie/golua/lib/utf8lib"
 
 	"go-screeps/internal/engine"
 )

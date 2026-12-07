@@ -47,5 +47,5 @@ linters:
         golua-libs:
           files: ["$all", "!$test"]
           deny:
-            - pkg: github.com/arnodel/golua/lib$
+            - pkg: github.com/internetisalie/golua/lib$
               desc: it links golib (Go interop), iolib, oslib and debuglib into the binary; load the safe libraries with loadLibs (internal/lua/sandbox.go)

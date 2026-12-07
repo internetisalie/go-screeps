@@ -3,9 +3,9 @@ module go-screeps
 go 1.27.3
 
 require (
-	github.com/arnodel/golua v0.4.1
 	github.com/bankai-tensei/gowaku v0.3.0
 	github.com/gorilla/websocket v1.5.3
+	github.com/internetisalie/golua v0.5.0-internetisalie.5
 	golang.org/x/image v0.47.0
 )
 

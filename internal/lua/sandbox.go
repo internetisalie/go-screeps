@@ -13,14 +13,14 @@ import (
 
 	"go-screeps/internal/engine"
 
-	"github.com/arnodel/golua/lib/base"
-	"github.com/arnodel/golua/lib/mathlib"
-	"github.com/arnodel/golua/lib/packagelib"
-	"github.com/arnodel/golua/lib/stringlib"
-	"github.com/arnodel/golua/lib/tablelib"
-	"github.com/arnodel/golua/lib/utf8lib"
-	rt "github.com/arnodel/golua/runtime"
-	"github.com/arnodel/golua/safeio"
+	"github.com/internetisalie/golua/lib/base"
+	"github.com/internetisalie/golua/lib/mathlib"
+	"github.com/internetisalie/golua/lib/packagelib"
+	"github.com/internetisalie/golua/lib/stringlib"
+	"github.com/internetisalie/golua/lib/tablelib"
+	"github.com/internetisalie/golua/lib/utf8lib"
+	rt "github.com/internetisalie/golua/runtime"
+	"github.com/internetisalie/golua/safeio"
 )
 
 const (
@@ -134,6 +134,9 @@ type BotVM struct {
 	// trace is the Lua stack of the last uncaught error (see captureTrace).
 	trace   []string
 	traceFn *rt.GoFunction
+	// aborts records where a turn stopped when a Go panic unwound it: a CPU
+	// limit kill or a panic in a binding, which skip the message handler.
+	aborts abortTrace
 	// ordered replaces next and pairs with a reproducible key order.
 	ordered *orderedIter
 }
@@ -215,6 +218,7 @@ func NewBotVM(username, userID string) *BotVM {
 	}
 
 	vm.traceFn = vm.newGoFunc("traceback", vm.captureTrace, 1, false)
+	r.AddDebugger(&vm.aborts, rt.HookFlagAbort)
 	vm.ordered = installOrderedNext(r, botComplianceFlags)
 
 	// Install sandboxed print() and require(). No Screeps platform globals are placed in _G.
@@ -407,7 +411,7 @@ func (vm *BotVM) callLoop(th *rt.Thread) error {
 // turnError names a failed turn for the log and TurnFailure. A turn that
 // ended part way, killed at the CPU limit or by a Go panic, loses its Memory
 // changes; a killed one also counts as interrupted and as using its whole limit.
-func (vm *BotVM) turnError(err error, ctx rt.RuntimeContext, th *rt.Thread, turn *CPUTurn, snapshotted bool) (logMsg, kind string, outErr error) {
+func (vm *BotVM) turnError(err error, ctx rt.RuntimeContext, turn *CPUTurn, snapshotted bool) (logMsg, kind string, outErr error) {
 	logMsg, kind = luaErrorText(err), luaErrorText(err)
 	var termErr rt.ContextTerminationError
 	killed := (ctx != nil && ctx.Status() == rt.StatusKilled) || errors.As(err, &termErr)
@@ -426,9 +430,9 @@ func (vm *BotVM) turnError(err error, ctx rt.RuntimeContext, th *rt.Thread, turn
 		return logMsg, kind, err
 	}
 	if vm.trace == nil {
-		// The unwinding skipped the message handler; the thread still
-		// points at the frame that was running.
-		vm.trace = luaTrace(th.CurrentCont())
+		// The unwinding skipped the message handler; the abort hook saw
+		// the frame that was running.
+		vm.trace = vm.aborts.trace
 	}
 	if snapshotted {
 		tblSet(vm.screepsMod, "Memory", vm.mem.restore())
@@ -450,6 +454,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	world.RUnlock()
 	vm.limit = vm.CPU.normalized().limitAt(gcl)
 	vm.trace = nil
+	vm.aborts.trace = nil
 	vm.ordered.reset()
 
 	// Check for disk hot-reload before refreshing Game and calling loop().
@@ -496,7 +501,7 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	}
 	logMsg, kind := "", ""
 	if err != nil {
-		logMsg, kind, err = vm.turnError(err, ctx, th, &turn, snapshotted)
+		logMsg, kind, err = vm.turnError(err, ctx, &turn, snapshotted)
 	}
 	vm.settleBucket(turn.Used)
 	turn.Bucket = vm.Bucket
