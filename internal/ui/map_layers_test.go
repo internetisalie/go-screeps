@@ -1,0 +1,64 @@
+package ui
+
+import (
+	"testing"
+
+	"go-screeps/internal/engine"
+
+	"github.com/bankai-tensei/gowaku/gowakutest"
+)
+
+// Only events after the last one seen ping, and only those with a tile in the
+// room in view; nothing pings until the layer has seen the events once, and a
+// reset world primes it again.
+func TestNewEventsPing(t *testing.T) {
+	ev := func(id uint64, room string, tile bool) engine.WorldEvent {
+		return engine.WorldEvent{ID: id, Room: room, HasTile: tile}
+	}
+	old := []engine.WorldEvent{ev(2, "W1N1", true), ev(1, "W1N1", true)}
+	picked, last, primed := newEvents(old, 0, false, "W1N1")
+	if len(picked) != 0 || last != 2 || !primed {
+		t.Fatalf("first read: %v, last %d, primed %v", picked, last, primed)
+	}
+	later := append([]engine.WorldEvent{ev(5, "W2N1", true), ev(4, "W1N1", false), ev(3, "W1N1", true)}, old...)
+	picked, last, _ = newEvents(later, last, true, "W1N1")
+	if len(picked) != 1 || picked[0].ID != 3 || last != 5 {
+		t.Errorf("later read: %v, last %d", picked, last)
+	}
+	picked, last, primed = newEvents([]engine.WorldEvent{ev(1, "W1N1", true)}, last, true, "W1N1")
+	if len(picked) != 0 || last != 1 || !primed {
+		t.Errorf("after a reset: %v, last %d, primed %v", picked, last, primed)
+	}
+}
+
+// The Traffic pill shows the layer and its legend, whose window segments set
+// the window and save it; Event Pings toggles and saves too.
+func TestTrafficLayer(t *testing.T) {
+	sc, _, saves := testScene(t)
+	var m worldModel
+	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
+	if _, ok := tt.Find("1,000 ticks"); ok {
+		t.Fatal("legend shown with the layer off")
+	}
+	*saves = 0
+	tt.Tap("Traffic")
+	if !sc.layers.traffic || *saves == 0 || sc.painter.Traffic.Counts == nil {
+		t.Fatalf("Traffic: on %v, %d saves, painter %+v", sc.layers.traffic, *saves, sc.painter.Traffic)
+	}
+	if sc.layers.ticks() != defaultTrafficTicks {
+		t.Errorf("window %d", sc.layers.ticks())
+	}
+	tt.Tap("100")
+	if sc.layers.trafficTicks != 100 {
+		t.Errorf("tapping 100 left the window at %d\n%s", sc.layers.ticks(), tt.Dump())
+	}
+	tt.Tap("Traffic")
+	if _, ok := tt.Find("1,000 ticks"); ok || sc.painter.Traffic.Counts != nil {
+		t.Error("legend or tint left with the layer off")
+	}
+	tt.Tap("Event Pings")
+	if !sc.layers.pings {
+		t.Error("Event Pings did not turn on")
+	}
+}

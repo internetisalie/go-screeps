@@ -61,6 +61,8 @@ type LocalRunner struct {
 	// energy holds the primary bot's ledger after each of the last energyWindow+1 ticks,
 	// oldest first, under stateMu.
 	energy []energySample
+	// traffic is where creeps stood over the last TrafficWindow ticks (Traffic).
+	traffic trafficLog
 
 	stateMu     sync.RWMutex
 	activeRoom  string
@@ -297,6 +299,7 @@ func (r *LocalRunner) step(background bool) bool {
 	r.world.Step()
 	r.logWorldEventsLocked()
 	r.recordEnergyLocked()
+	r.recordTrafficLocked()
 	worldDone := time.Now()
 	r.refreshSummariesLocked()
 	summariesDone := time.Now()

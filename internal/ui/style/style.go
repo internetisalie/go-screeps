@@ -24,6 +24,7 @@ type Style struct {
 	Surface       Surface
 	Syntax        Syntax
 	Text          Text
+	Traffic       Traffic
 }
 
 type (
@@ -50,6 +51,9 @@ type (
 	// #9198a1.
 	Syntax struct{ PropertyKey, String, Number, Boolean, Null, Punctuation, Comment geom.Color }
 	Text   struct{ Primary, Secondary, Watermark geom.Color }
+	// Traffic is the Traffic layer's scale, from a tile walked once to the
+	// busiest; it stays off the hues of beams, Tower DPS and status colours.
+	Traffic struct{ Low, Mid, High geom.Color }
 )
 
 var Default = &Style{
@@ -235,6 +239,11 @@ var Default = &Style{
 		Primary:   geom.Hex(0xe6edf3),
 		Secondary: geom.Hex(0x8b9bb4),
 		Watermark: geom.Hex(0x475a75),
+	},
+	Traffic: Traffic{
+		Low:  geom.Hex(0x3b82f6),
+		Mid:  geom.Hex(0xa855f7),
+		High: geom.Hex(0xff3ad8),
 	},
 }
 

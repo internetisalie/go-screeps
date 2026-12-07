@@ -37,6 +37,8 @@ type worldScene struct {
 	simHeld bool
 	// modelsShown is set once the viewer has rebuilt with the models ready, without the notice.
 	modelsShown bool
+	// layers are the Traffic and Event Pings layers.
+	layers mapLayers
 
 	update  func(func()) // applies a change and redraws the viewer
 	persist func()       // saves the view with the world
@@ -62,6 +64,7 @@ func (s *worldScene) applySnapshot(newSnap screeps.RoomSnapshot) {
 		s.refreshBlueprints(false)
 	}
 	now := time.Now()
+	s.refreshLayers(now)
 	s.motion.observe(newSnap, s.painter.Neighbors, now)
 	s.motion.advance(now)
 	if s.cam.FollowID != "" {

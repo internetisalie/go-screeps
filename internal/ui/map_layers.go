@@ -1,0 +1,186 @@
+package ui
+
+import (
+	"fmt"
+	"time"
+
+	"go-screeps/internal/engine"
+	"go-screeps/internal/iso"
+	"go-screeps/internal/ui/widgets"
+
+	"github.com/bankai-tensei/gowaku/core"
+	"github.com/bankai-tensei/gowaku/geom"
+	"github.com/bankai-tensei/gowaku/layout"
+	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/theme"
+	"github.com/bankai-tensei/gowaku/widgets/basic"
+	"github.com/bankai-tensei/gowaku/widgets/control"
+)
+
+// trafficWindows are the tick windows the Traffic legend offers; the middle
+// one is the default.
+var trafficWindows = []int{100, 300, 1000}
+
+const defaultTrafficTicks = 300
+
+// mapLayers are the Traffic and Event Pings layers, which only a local
+// simulation can show: the runner counts traffic and keeps the events.
+type mapLayers struct {
+	traffic      bool
+	trafficTicks int
+	counts       [roomTiles]uint16
+	span, max    int // the ticks counted, and the most any tile got
+	pings        bool
+	fresh        []freshEvent // events with a tile in the room in view, still fading
+	lastEvent    uint64       // the newest event seen, so only later ones ping
+	primed       bool         // lastEvent is set: events from before the view opened do not ping
+}
+
+type freshEvent struct {
+	ev   engine.WorldEvent
+	born time.Time
+}
+
+// ticks is the traffic window in use.
+func (l *mapLayers) ticks() int {
+	if l.trafficTicks <= 0 {
+		return defaultTrafficTicks
+	}
+	return l.trafficTicks
+}
+
+// refreshLayers reads the traffic and the new events after a snapshot.
+func (s *worldScene) refreshLayers(now time.Time) {
+	l := &s.layers
+	runner := s.session.localRunner
+	if runner == nil {
+		l.fresh, l.span, l.max = nil, 0, 0
+		return
+	}
+	if l.traffic {
+		l.counts, l.span = runner.Traffic(s.snap.Room, l.ticks())
+		l.max = 0
+		for _, n := range l.counts {
+			l.max = max(l.max, int(n))
+		}
+	}
+	kept := l.fresh[:0]
+	for _, f := range l.fresh {
+		if now.Sub(f.born) < iso.PingLife && f.ev.Room == s.snap.Room {
+			kept = append(kept, f)
+		}
+	}
+	l.fresh = kept
+	var pinged []engine.WorldEvent
+	pinged, l.lastEvent, l.primed = newEvents(runner.World().RecentEvents(0), l.lastEvent, l.primed, s.snap.Room)
+	if l.pings {
+		for _, ev := range pinged {
+			l.fresh = append(l.fresh, freshEvent{ev: ev, born: now})
+		}
+	}
+}
+
+// newEvents picks from events, newest first, those after last with a tile in
+// room, and returns the newest ID seen. Before the layer is primed it picks
+// none, so events from before the view opened do not ping. A newest ID below
+// last means the world was reset; the picking primes again from there.
+func newEvents(events []engine.WorldEvent, last uint64, primed bool, room string) (picked []engine.WorldEvent, newest uint64, nowPrimed bool) {
+	if len(events) > 0 && events[0].ID < last {
+		last, primed = 0, false
+	}
+	newest = last
+	for _, ev := range events {
+		if ev.ID <= last {
+			break
+		}
+		newest = max(newest, ev.ID)
+		if primed && ev.HasTile && ev.Room == room {
+			picked = append(picked, ev)
+		}
+	}
+	return picked, newest, true
+}
+
+// paintLayers hands the painter this build's traffic and pings, the pings
+// kept to the event feed's filter, and returns the Traffic legend, or nil.
+func (s *worldPaneState) paintLayers(th *theme.Theme) core.Widget {
+	l := &s.layers
+	sty := styleOf(th)
+	s.painter.Traffic = iso.Traffic{}
+	if l.traffic && s.session.localRunner != nil {
+		s.painter.Traffic = iso.Traffic{Counts: &l.counts, Max: l.max, Colors: [3]geom.Color{sty.Traffic.Low, sty.Traffic.Mid, sty.Traffic.High}}
+	}
+	s.painter.Pings = s.painter.Pings[:0]
+	for _, f := range l.fresh {
+		if s.eventFilter != "" && f.ev.Kind != s.eventFilter {
+			continue
+		}
+		spec, ok := eventIcon(th, f.ev.Kind)
+		if !ok {
+			continue
+		}
+		s.painter.Pings = append(s.painter.Pings, iso.Ping{
+			X: f.ev.X, Y: f.ev.Y, Color: spec.color, Icon: spec.path.Scaled(iso.PingIconSize / 24.0),
+			Surface: sty.Surface.Panel, Border: sty.Surface.Border, Born: f.born,
+		})
+	}
+	if !l.traffic || s.session.localRunner == nil {
+		return nil
+	}
+	return trafficLegend{layers: l, setTicks: func(n int) {
+		s.update(func() { l.trafficTicks = n; s.refreshLayers(time.Now()) })
+		s.persist()
+	}}
+}
+
+// trafficLegend keys the Traffic layer: the tick window, chosen here, and the
+// scale from no visits to the most any tile had.
+type trafficLegend struct {
+	core.StatelessBase
+	layers   *mapLayers
+	setTicks func(int)
+}
+
+func (t trafficLegend) Build(ctx core.BuildContext) core.Widget {
+	th := basic.ThemeOf(ctx)
+	sty := styleOf(th)
+	l := t.layers
+	var windows []core.Widget
+	for _, n := range trafficWindows {
+		label := fmt.Sprint(n)
+		if n == trafficWindows[len(trafficWindows)-1] {
+			label = groupDigits(float64(n)) + " ticks"
+		}
+		windows = append(windows, widgets.TextSegment(th, label, l.ticks() == n, func() { t.setTicks(n) }, widgets.CompactSegment))
+	}
+	scale := basic.SizedBox{Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: trafficScale{sty.Traffic.Low, sty.Traffic.Mid, sty.Traffic.High}}}
+	top := fmt.Sprintf("%d visits", l.max)
+	if l.max == 1 {
+		top = "1 visit"
+	}
+	ends := basic.Row{Children: []core.Widget{widgets.Muted(th, "0"), basic.Expanded{Child: basic.SizedBox{}}, widgets.Muted(th, top)}}
+	rows := []core.Widget{
+		basic.Text{Content: "Traffic", Style: th.Text.Caption.WithWeight(600).WithColor(sty.Text.Primary)},
+		widgets.SegmentGroup(th, windows...),
+		scale,
+		ends,
+	}
+	if l.span < l.ticks() {
+		rows = append(rows, widgets.Muted(th, fmt.Sprintf("%s ticks recorded so far", groupDigits(float64(l.span)))))
+	}
+	return basic.SizedBox{Width: 220, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
+		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space6, Children: rows,
+	})}
+}
+
+// trafficScale paints the Traffic layer's colour scale.
+type trafficScale struct{ low, mid, high geom.Color }
+
+func (p trafficScale) Paint(cv *paint.Canvas, sz geom.Size) {
+	r := geom.Rect{W: sz.W, H: sz.H}
+	cv.DrawRRect(geom.RRectAll(r, sz.H/2), paint.Paint{Gradient: &paint.Gradient{
+		Kind: paint.GradientLinear, Start: geom.Offset{}, End: geom.Offset{X: sz.W},
+		StopCount: 3,
+		Stops:     [paint.MaxGradientStops]paint.GradientStop{{Offset: 0, Color: p.low}, {Offset: 0.5, Color: p.mid}, {Offset: 1, Color: p.high}},
+	}})
+}

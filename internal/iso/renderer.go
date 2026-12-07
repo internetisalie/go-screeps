@@ -602,7 +602,10 @@ type Painter struct {
 	ShowGrid     bool
 	ShowTowerDPS bool
 	// Marks are the selection's path, range outlines and ruler.
-	Marks          Marks
+	Marks Marks
+	// Traffic tints the room in view by where creeps stood; Pings flash fresh events' tiles.
+	Traffic        Traffic
+	Pings          []Ping
 	LastSize       geom.Size
 	groundLayer    paint.Layer
 	groundKey      groundCacheKey
@@ -820,6 +823,7 @@ func (f *renderFrame) draw() {
 	f.clipBounds()
 	f.prepareAnimation()
 	f.drawGround()
+	f.drawTraffic()
 	f.drawGrid()
 	f.drawTowerZones()
 	f.drawHover()
@@ -835,6 +839,7 @@ func (f *renderFrame) draw() {
 	f.drawVisuals()
 	f.drawSpeech()
 	f.drawRuler()
+	f.drawPings()
 	f.cv.Restore()
 }
 

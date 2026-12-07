@@ -218,7 +218,8 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 	return widgets.Bar(th, children...)
 }
 
-// Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS).
+// Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS, and
+// locally Traffic and Event Pings).
 func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
@@ -278,6 +279,19 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 				s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
 				s.signal.Notify()
 			}),
+	}
+	// Traffic and Event Pings read the local runner.
+	if s.session.localRunner != nil {
+		children = append(children,
+			widgets.Pill(th, icons.Glyph("traffic"), "Traffic", s.layers.traffic, func() {
+				s.update(func() { s.layers.traffic = !s.layers.traffic; s.refreshLayers(time.Now()) })
+				s.persist()
+			}),
+			widgets.Pill(th, icons.Glyph("pulse"), "Event Pings", s.layers.pings, func() {
+				s.update(func() { s.layers.pings = !s.layers.pings; s.layers.fresh = nil })
+				s.persist()
+			}),
+		)
 	}
 
 	return basic.Container{
@@ -379,7 +393,7 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	}
 }
 
-// Viewport with top-right Tower DPS legend, bottom-left Hover card, and bottom-right floating Selection card.
+// Viewport with top-right Tower DPS and Traffic legends, bottom-left Hover card, and bottom-right floating Selection card.
 func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	layers := []core.Widget{s.worldSurface()}
@@ -396,9 +410,18 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 		layers = append(layers, tags)
 	}
 
-	// Top-right floating Tower DPS gradient legend card (when Tower DPS layer is on)
+	// Top-right legends for the layers that have one: Tower DPS, then Traffic.
+	var legends []core.Widget
 	if s.painter.ShowTowerDPS {
-		layers = append(layers, viewportCorner(layout.AlignTopRight, towerLegend{}))
+		legends = append(legends, towerLegend{})
+	}
+	if traffic := s.paintLayers(th); traffic != nil {
+		legends = append(legends, traffic)
+	}
+	if len(legends) > 0 {
+		layers = append(layers, viewportCorner(layout.AlignTopRight, basic.Column{
+			Size: layout.MainMin, Cross: layout.CrossEnd, Spacing: theme.Space8, Children: legends,
+		}))
 	}
 
 	// Bottom-left Hover Quick-Inspect Card (UC-3.1)

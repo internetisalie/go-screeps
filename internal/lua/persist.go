@@ -33,6 +33,11 @@ type ViewerState struct {
 	SpeedIdx    int      `json:"speedIdx"`
 	Paused      bool     `json:"paused"`
 	ShowVisuals bool     `json:"showVisuals"`
+	// ShowTraffic and ShowPings are the Traffic and Event Pings layers; TrafficTicks is
+	// the window Traffic counts over (0 is the default).
+	ShowTraffic  bool `json:"showTraffic,omitempty"`
+	TrafficTicks int  `json:"trafficTicks,omitempty"`
+	ShowPings    bool `json:"showPings,omitempty"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,

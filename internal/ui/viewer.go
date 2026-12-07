@@ -102,19 +102,24 @@ func (v viewerApp) CreateState() core.State {
 			}
 		})
 		s.signal.Notify()
+		if len(s.layers.fresh) > 0 && s.frames != nil {
+			s.frames.Wake() // the pings fade frame by frame
+		}
 	}
 	s.session.onUpdate = scheduler.request
 
 	v.launch.start(s, v.room)
 
-	// 60 FPS frames while creeps ease between tiles, the camera follows one, or
-	// the models load; none while the view is still (see frameClock).
+	// 60 FPS frames while creeps ease between tiles, the camera follows one,
+	// event pings fade or the models load; none while the view is still (see
+	// frameClock).
 	s.frames = newFrameClock()
 	s.frames.Wake()
 	go s.frames.run(ctx, 16*time.Millisecond, gowaku.Post, func() bool {
-		moving := s.motion.advance(time.Now())
+		now := time.Now()
+		moving := s.motion.advance(now)
 		loading := s.modelsLoading()
-		active := s.centerOnFollowedUnit() || moving || loading
+		active := s.centerOnFollowedUnit() || moving || loading || iso.PingsLive(s.painter.Pings, now)
 		if active {
 			s.signal.Notify()
 		}
@@ -155,6 +160,7 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 		}
 		runner.SetPaused(vs.Paused)
 		s.painter.ShowVisuals = vs.ShowVisuals
+		s.layers.traffic, s.layers.trafficTicks, s.layers.pings = vs.ShowTraffic, vs.TrafficTicks, vs.ShowPings
 		if vs.Zoom > 0 {
 			s.cam.PanX = vs.PanX
 			s.cam.PanY = vs.PanY
@@ -222,15 +228,18 @@ func (s *viewerState) syncViewerState() {
 		room = s.initRoom
 	}
 	s.session.localRunner.SetViewerState(lua.ViewerState{
-		Bookmarks:   s.colonies.bookmarks,
-		Room:        room,
-		PanX:        s.cam.PanX,
-		PanY:        s.cam.PanY,
-		Zoom:        s.cam.Zoom,
-		Yaw:         s.cam.YawRadians(),
-		SpeedIdx:    s.speedIdx,
-		Paused:      s.session.localRunner.Paused(),
-		ShowVisuals: s.painter.ShowVisuals,
+		Bookmarks:    s.colonies.bookmarks,
+		Room:         room,
+		PanX:         s.cam.PanX,
+		PanY:         s.cam.PanY,
+		Zoom:         s.cam.Zoom,
+		Yaw:          s.cam.YawRadians(),
+		SpeedIdx:     s.speedIdx,
+		Paused:       s.session.localRunner.Paused(),
+		ShowVisuals:  s.painter.ShowVisuals,
+		ShowTraffic:  s.layers.traffic,
+		TrafficTicks: s.layers.trafficTicks,
+		ShowPings:    s.layers.pings,
 	})
 }
 
