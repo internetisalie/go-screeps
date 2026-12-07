@@ -824,9 +824,9 @@ func (f *renderFrame) draw() {
 	f.drawTowerZones()
 	f.drawHover()
 	f.drawSelection()
-	f.drawGroundMarks()
 	f.collectRoads()
 	f.drawRoads()
+	f.drawGroundMarks() // above roads, which would hide a path along them; below objects
 	f.collectStructures()
 	f.collectCreeps()
 	f.drawItems()

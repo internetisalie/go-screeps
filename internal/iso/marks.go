@@ -46,8 +46,8 @@ func dashTo(p *paint.Path, x1, y1, x2, y2, dash, gap float32) {
 	}
 }
 
-// drawGroundMarks draws the path and range outlines on the ground, under the
-// objects.
+// drawGroundMarks draws the path and range outlines over the ground and
+// roads, under the objects.
 func (f *renderFrame) drawGroundMarks() {
 	m := f.p.Marks
 	sel := f.cam.SelectedX >= 0 && f.cam.SelectedX < GridSize && f.cam.SelectedY >= 0 && f.cam.SelectedY < GridSize
