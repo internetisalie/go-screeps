@@ -87,7 +87,6 @@ type BotVM struct {
 	modTimes      map[string]time.Time
 	reloaded      *ReloadStatus // the last reload, guarded by statsMu
 	loadedModules map[string]bool
-	units         map[string]compiled // bot files compiled before loading, by path
 	requireCount  int
 
 	// Per-tick state used by API bindings.

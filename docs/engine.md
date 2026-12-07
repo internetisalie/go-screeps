@@ -136,10 +136,8 @@ in a golua context with hard limits on CPU, memory (64 MiB) and wall time; file 
 
 **Loading.** `main.lua` returns the loop function or a table with `loop` (`extractLoopFn`). Embedded bots
 load from the binary (`LoadFS`); `-bot Name=Dir@Room` bots load from a directory (`LoadDir`) and reload
-when any `.lua` file changes, checked at the start of each turn, keeping `Memory`. Every `.lua` file
-of the bot is compiled first (`precompile`), so `require` only loads compiled code and compile time
-never counts against a limit; a file that does not compile fails when it is required. Running
-`main.lua` and the modules it requires then has a 2 s limit outside CPU accounting.
+when any `.lua` file changes, checked at the start of each turn, keeping `Memory`. Loading runs under
+a 2 s limit outside CPU accounting.
 
 **Game and Memory.** No game globals are placed in `_G`. The loop is called as `loop(Game, Memory)`;
 both are also fields of `require('screeps')`. `Game` is rebuilt every turn (`refreshGame`): rooms the
