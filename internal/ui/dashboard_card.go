@@ -92,13 +92,13 @@ func (c roomCardLayout) expanded(strategy lua.BotSummary) core.Widget {
 	if desired > 0 {
 		count = fmt.Sprintf("%d / %d", r.creeps, desired)
 	}
-	left := widgets.Column(c.energy(), c.text(fmt.Sprintf("⬡  Spawn    %d / %d HP", r.spawnHP, r.spawnMax)), basic.Container{Height: 1, Color: sty.Surface.Border}, basic.Row{Cross: layout.CrossStart, Spacing: 7, Children: []core.Widget{basic.Column{Cross: layout.CrossStart, Children: []core.Widget{c.text("Creeps"), c.text(count)}}, basic.Expanded{Child: dashboardRoles(th, strategy)}}})
+	left := widgets.Column(c.energy(), c.text(fmt.Sprintf("⬡  Spawn    %d / %d HP", r.spawnHP, r.spawnMax)), widgets.Divider(th), basic.Row{Cross: layout.CrossStart, Spacing: 7, Children: []core.Widget{basic.Column{Cross: layout.CrossStart, Children: []core.Widget{c.text("Creeps"), c.text(count)}}, basic.Expanded{Child: dashboardRoles(th, strategy)}}})
 	status := widgets.Column(c.status("▸  Next Spawn", dashboardValue(next), sty.Text.Primary), c.status("▤  Saving", dashboardValue(saving), sty.Text.Primary), c.status("△  Threat", threat, ink), c.status("◎  Targets", dashboardValue(target), sty.Text.Primary))
-	return widgets.Column(basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(r.level, th)}}, basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{basic.Expanded{Flex: 5, Child: left}, basic.Container{Width: 1, Height: 120, Color: sty.Surface.Border}, basic.Expanded{Flex: 2, Child: status}}})
+	return widgets.Column(basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(r.level, th)}}, basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{basic.Expanded{Flex: 5, Child: left}, widgets.VDivider(th, 120), basic.Expanded{Flex: 2, Child: status}}})
 }
 
 func (c roomCardLayout) status(label, value string, ink geom.Color) core.Widget {
-	return basic.Column{Cross: layout.CrossStart, Children: []core.Widget{basic.Text{Content: label, Style: c.th.Text.Caption.WithSize(10).WithColor(styleOf(c.th).Text.Secondary)}, basic.Text{Content: value, Style: c.th.Text.Caption.WithSize(11).WithColor(ink)}}}
+	return basic.Column{Cross: layout.CrossStart, Children: []core.Widget{basic.Text{Content: label, Style: widgets.MutedStyle(c.th).WithSize(10)}, basic.Text{Content: value, Style: c.th.Text.Caption.WithSize(11).WithColor(ink)}}}
 }
 
 func (s *coloniesPaneState) dashboardCard(th *theme.Theme, r dashboardRoom, kind string, expanded bool, index int) core.Widget {

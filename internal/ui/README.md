@@ -71,7 +71,7 @@ pages need a local runner; a remote session always shows World.
 | Snapshots | `snapshot_dialog.go`, `snapshot_widgets.go` (the dialog; `snapshotShortcuts` binds F5, F9 and the page keys) |
 | Blueprints | `blueprints.go` (a bot's planned structures, drawn on the map) |
 | Diagnostics | `profiler.go` (the `-pprof` server); `refresh_scheduler.go` |
-| Look | `style/` (colour and metric roles); `widgets/` (shared panels, cards, rows, tags); `viewer_style.go` (the theme); `icons/`, `art/` |
+| Look | `style/` (colour and metric roles); `widgets/` (shared panels, cards, rows, tags, dialog parts, banners); `viewer_style.go` (the theme); `icons/`, `art/` |
 
 ## Testing
 
@@ -111,7 +111,10 @@ viewer extends it in `viewerTheme()` with its own roles in package `style`:
 - Resolve styles while building and pass them into custom painters. Treat
   palettes as read-only. To try a variant, copy `*style.Default`, change the
   roles, and register the copy with `theme.WithExtension`.
-- Build from `widgets/` where it has what you need, so pages match.
+- Start new UI from `widgets/`, so pages match. When a pattern `widgets/`
+  lacks is about to get its second copy (a dialog part, a banner, a card
+  layout), move it into `widgets/` and use it from both places instead of
+  copying it.
 - Each vector icon is one `.svg` under `icons/` ([README](icons/README.md)).
   The files hold geometry only; event and entity icon colours are the
   `Icon.Event` and `Icon.Entity` roles.

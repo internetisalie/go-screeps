@@ -184,7 +184,7 @@ func (d *remoteDialogState) passwordField(th *theme.Theme) core.Widget {
 		tip = "Hide password"
 	}
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4, Children: []core.Widget{
-		basic.Text{Content: "Password", Style: th.Text.Caption.WithColor(th.Color.Ink2)},
+		widgets.Muted(th, "Password"),
 		basic.Stack{Children: []core.Widget{
 			field.Input{
 				Label: "Password", HideLabel: true, Value: d.password, Obscure: !d.reveal,

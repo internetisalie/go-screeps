@@ -48,7 +48,7 @@ func (s *worldPaneState) buildHoverCard(th *theme.Theme) core.Widget {
 	}
 	titleRow = append(titleRow,
 		basic.Text{Content: title, Style: th.Text.Body.WithColor(th.Color.Ink)},
-		basic.Text{Content: fmt.Sprintf("(%d, %d)", s.cam.HoverX, s.cam.HoverY), Style: th.Text.Caption.WithColor(th.Color.Ink2)},
+		widgets.Muted(th, fmt.Sprintf("(%d, %d)", s.cam.HoverX, s.cam.HoverY)),
 	)
 	rows := []core.Widget{
 		basic.Row{
@@ -59,7 +59,7 @@ func (s *worldPaneState) buildHoverCard(th *theme.Theme) core.Widget {
 		},
 		basic.Text{
 			Content: fmt.Sprintf("%s • %s", top.Type, owner),
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+			Style:   widgets.MutedStyle(th),
 		},
 	}
 	if top.HitsMax > 0 {
@@ -77,7 +77,7 @@ func (s *worldPaneState) buildHoverCard(th *theme.Theme) core.Widget {
 	if len(objs) > 1 {
 		rows = append(rows, basic.Text{
 			Content: fmt.Sprintf("+%d more on tile • Click to inspect", len(objs)-1),
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+			Style:   widgets.MutedStyle(th),
 		})
 	}
 	return widgets.Box(th, sty.Surface.Hover, sty.Surface.HoverBorder, basic.Column{
@@ -169,7 +169,7 @@ func (s *worldPaneState) creepControls(obj screeps.RoomObject) core.Widget {
 	var buttons []core.Widget
 	if open := s.Widget().openConsole; open != nil && s.session.localRunner != nil {
 		bot, path := s.snap.Users[obj.User], creepMemoryPath(obj)
-		buttons = append(buttons, cardIconButton{icon: icons.Glyph("console"), tip: "Open " + path.Lua() + " in the Console", press: func() { open(bot, path) }})
+		buttons = append(buttons, widgets.IconButton("Open "+path.Lua()+" in the Console", "", icons.Glyph("console"), false, func() { open(bot, path) }))
 	}
 	buttons = append(buttons, s.followButton(obj.ID))
 	return basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: theme.Space4, Children: buttons}
@@ -206,7 +206,7 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 						Style:   th.Text.Body.WithColor(sty.Text.Primary),
 					},
 				},
-				sbPill("✕", false, func() {
+				widgets.IconButton("Close location", "Close", icons.Glyph("close"), false, func() {
 					s.update(func() {
 						s.cam.SelectedX = -1
 						s.cam.SelectedY = -1
@@ -214,7 +214,7 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 						s.followCam = false
 					})
 					s.signal.Notify()
-				}, th),
+				}),
 			},
 		},
 		widgets.Muted(th, cost.terrainLine(terrainName)),
@@ -227,10 +227,10 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		}
 		if len(tileObjs) > 1 {
 			rows = append(rows,
-				basic.Container{Color: sty.Surface.Border, Height: 1},
+				widgets.Divider(th),
 				basic.Text{
 					Content: "Entities on tile (Tab to cycle):",
-					Style:   th.Text.Caption.WithSize(10.5).WithColor(sty.Text.Secondary),
+					Style:   widgets.MutedStyle(th).WithSize(10.5),
 				},
 			)
 			rows = append(rows, s.stackTabs(tileObjs, th))

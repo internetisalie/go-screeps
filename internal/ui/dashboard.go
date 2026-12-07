@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
@@ -122,7 +121,7 @@ func (s *coloniesPaneState) coloniesOverview(th *theme.Theme) core.Widget {
 	}
 	cardsPanel := widgets.Panel(th, icons.Glyph("colonies"), "Colony Dashboard", nil, basic.Expanded{Child: basic.Scroll{Controller: &s.cardScroll, Child: widgets.Column(cards...)}})
 	center := widgets.Column(basic.Expanded{Child: cardsPanel}, widgets.Panel(th, icons.Glyph("sector"), "5×5 Sector Minimap   ·   "+centerName, nil, s.dashboardSector(th, centerName, rooms)))
-	return basic.Container{Color: styleOf(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms, strategies)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)}}}}
+	return widgets.Page(th, basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms, strategies)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)})
 }
 
 func dashboardRoles(th *theme.Theme, s lua.BotSummary) core.Widget {

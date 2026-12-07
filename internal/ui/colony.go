@@ -161,7 +161,7 @@ func (c colonyCard) stats(status string, statusCol geom.Color, progress float32)
 	for _, count := range bs.RoleCounts {
 		total += count
 	}
-	caption := th.Text.Caption.WithColor(sty.Text.Secondary)
+	caption := widgets.MutedStyle(th)
 	stat := func(icon *paint.Path, label string) core.Widget {
 		return basic.Icon{Path: icon, Size: 12, Color: sty.Text.Secondary, Label: label}
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/text"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -104,7 +105,38 @@ func RoomTag(th *theme.Theme, room string) core.Widget {
 
 // Muted is secondary text: captions, counts, hints.
 func Muted(th *theme.Theme, s string) basic.Text {
-	return basic.Text{Content: s, Style: th.Text.Caption.WithColor(style.Of(th).Text.Secondary)}
+	return basic.Text{Content: s, Style: MutedStyle(th)}
+}
+
+// MutedStyle is Muted's style, for text that sets more than its content: a
+// line limit, a smaller size.
+func MutedStyle(th *theme.Theme) text.Style {
+	return th.Text.Caption.WithColor(style.Of(th).Text.Secondary)
+}
+
+// Note is Muted a size smaller: a footnote under a chart or a card's figures.
+func Note(th *theme.Theme, s string) basic.Text {
+	return basic.Text{Content: s, Style: NoteStyle(th)}
+}
+
+// NoteStyle is Note's style.
+func NoteStyle(th *theme.Theme) text.Style { return MutedStyle(th).WithSize(11) }
+
+// Divider is a 1px rule across a column, between groups.
+func Divider(th *theme.Theme) core.Widget {
+	return basic.Container{Height: 1, Color: style.Of(th).Surface.Border}
+}
+
+// VDivider is a 1px upright rule height tall, between groups in a row.
+func VDivider(th *theme.Theme, height float32) core.Widget {
+	return basic.Container{Width: 1, Height: height, Color: style.Of(th).Surface.Border}
+}
+
+// Page is a page's frame: the background, a 6px margin, and children side
+// by side at full height with a 6px gap. Wrap a child in basic.Expanded to
+// share the width.
+func Page(th *theme.Theme, children ...core.Widget) core.Widget {
+	return basic.Container{Color: style.Of(th).Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: children}}
 }
 
 // Empty says a list or pane has nothing to show, and what to do about it.

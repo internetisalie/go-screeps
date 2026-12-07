@@ -225,7 +225,7 @@ func (s *botDialogState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	sty := styleOf(th)
 	d := s.Widget()
-	caption := th.Text.Caption.WithColor(sty.Text.Secondary)
+	caption := widgets.MutedStyle(th)
 	var body []core.Widget
 	title, verb := "Add Bot", "Add"
 	if d.bot != "" {
@@ -349,7 +349,7 @@ func (s *botDialogState) scriptList(th *theme.Theme) core.Widget {
 				Child: widgets.Row(th, selected, false, geom.Symmetric(8, 0), basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
 					basic.Icon{Path: icon, Size: 16, Color: sty.Text.Secondary},
 					basic.Text{Content: label, Style: th.Text.Body.WithMaxLines(1)},
-					basic.Expanded{Child: basic.Text{Content: note, Style: th.Text.Caption.WithColor(sty.Text.Secondary).WithMaxLines(1)}},
+					basic.Expanded{Child: basic.Text{Content: note, Style: widgets.MutedStyle(th).WithMaxLines(1)}},
 				}}),
 			}
 		}},

@@ -7,9 +7,7 @@ import (
 	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 )
@@ -30,44 +28,35 @@ func (c entityCard) Build(core.BuildContext) core.Widget {
 	if ctrl := d.controller; ctrl != nil {
 		staticRows = append(staticRows, basic.Text{
 			Content: fmt.Sprintf("Level: RCL %d", ctrl.level),
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+			Style:   widgets.MutedStyle(th),
 		})
 	}
 	if site := d.site; site != nil && site.structureType != "" {
 		staticRows = append(staticRows, basic.Text{
 			Content: "Building: " + site.structureType,
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+			Style:   widgets.MutedStyle(th),
 		})
 	}
 	if mt := d.mineralType; mt != nil {
 		staticRows = append(staticRows, basic.Text{
 			Content: "Type: " + *mt,
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+			Style:   widgets.MutedStyle(th),
 		})
 	}
 
 	dynRows := c.telemetryRows()
 	children := append([]core.Widget{}, staticRows...)
 	if len(dynRows) > 0 {
-		children = append(children, basic.Container{
-			Color: th.Color.Hair,
-			Child: basic.SizedBox{Height: 1},
-		})
+		children = append(children, widgets.Divider(th))
 		children = append(children, dynRows...)
 	}
 
-	return basic.Container{
-		Color:   th.Color.Canvas,
-		Padding: geom.All(theme.Space8),
-		Radius:  th.Radius.Control,
-		Border:  paint.Stroke{Width: 1, Color: th.Color.Hair},
-		Child: basic.Column{
-			Size:     layout.MainMin,
-			Cross:    layout.CrossStretch,
-			Spacing:  theme.Space4,
-			Children: children,
-		},
-	}
+	return widgets.Box(th, th.Color.Canvas, th.Color.Hair, basic.Column{
+		Size:     layout.MainMin,
+		Cross:    layout.CrossStretch,
+		Spacing:  theme.Space4,
+		Children: children,
+	})
 }
 
 // Section boundaries get an extra 4 logical pixels beyond the normal row gap.

@@ -3,15 +3,14 @@ package ui
 import (
 	"go-screeps/internal/screeps"
 	"go-screeps/internal/ui/icons"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
-	"github.com/bankai-tensei/gowaku/widgets/overlay"
 )
 
 // entityTabs only signals selection; indexes refer to the supplied tile stack.
@@ -79,44 +78,5 @@ func (b followButton) Build(core.BuildContext) core.Widget {
 	if b.following {
 		tip = "Following creep (click to unfollow)"
 	}
-	return cardIconButton{icon: icons.Glyph("eye"), tip: tip, active: b.following, press: b.toggle}
-}
-
-// cardIconButton is a square icon button in an entity card's header, lit
-// while active.
-type cardIconButton struct {
-	core.StatelessBase
-	icon   *paint.Path
-	tip    string
-	active bool
-	press  func()
-}
-
-func (b cardIconButton) Build(ctx core.BuildContext) core.Widget {
-	sty := styleOf(basic.ThemeOf(ctx))
-	p := sty.Pill(b.active, sty.Text.Secondary)
-	return overlay.Tooltip{
-		Message: b.tip,
-		Child: interact.Pressable{
-			Label:   b.tip,
-			OnPress: b.press,
-			Child: basic.SizedBox{
-				Width:  26,
-				Height: 26,
-				Child: basic.Container{
-					Color:  p.Surface,
-					Radius: sty.Metrics.PillRadius,
-					Border: paint.Stroke{Width: 1, Color: p.Border},
-					Child: basic.Align{
-						Alignment: layout.AlignCenter,
-						Child: basic.SizedBox{
-							Width:  16,
-							Height: 16,
-							Child:  control.CustomPaint{Painter: iconPainter{path: b.icon, color: p.Ink}},
-						},
-					},
-				},
-			},
-		},
-	}
+	return widgets.IconButton(tip, "", icons.Glyph("eye"), b.following, b.toggle)
 }

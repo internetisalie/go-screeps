@@ -50,10 +50,10 @@ func (h entityHeader) build() core.Widget {
 	if trailing != nil {
 		title = append(title, trailing)
 	}
-	caption := th.Text.Caption.WithSize(10.5)
+	caption := widgets.MutedStyle(th).WithSize(10.5)
 	metadata := []core.Widget{
 		basic.SizedBox{Width: iconSize},
-		basic.Expanded{Child: basic.Text{Content: obj.Type, Style: caption.WithColor(th.Color.Ink2)}},
+		basic.Expanded{Child: basic.Text{Content: obj.Type, Style: caption}},
 	}
 	if obj.User != "" {
 		owner := obj.User
@@ -62,7 +62,7 @@ func (h entityHeader) build() core.Widget {
 		}
 		metadata = append(metadata, basic.Text{
 			Content: owner,
-			Style:   caption.WithColor(sty.Text.Secondary),
+			Style:   caption,
 		})
 	}
 	return basic.Column{
@@ -96,13 +96,13 @@ func (c controllerSection) rows() []core.Widget {
 	} else if ctrl.safeModeAvailable != nil {
 		rows = append(rows, basic.Text{
 			Content: fmt.Sprintf("Safe Mode Available: %d", *ctrl.safeModeAvailable),
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+			Style:   widgets.MutedStyle(th),
 		})
 	}
 	if rem := ctrl.safeModeCooldown; rem > 0 {
 		rows = append(rows, basic.Text{
 			Content: fmt.Sprintf("Safe Mode Cooldown: %d ticks", rem),
-			Style:   th.Text.Caption.WithColor(th.Color.Ink2),
+			Style:   widgets.MutedStyle(th),
 		})
 	}
 	if rem := ctrl.reserved; rem > 0 {
@@ -145,7 +145,7 @@ func (s storeSection) rows() []core.Widget {
 	if cap > 0 {
 		value = fmt.Sprintf("%d / %d", used, cap)
 	}
-	return []core.Widget{s.mode.gauge("Store", value, used, cap, sty.Gauge.Store, th), overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: th.Text.Caption.WithColor(sty.Text.Secondary).WithMaxLines(1)}}}
+	return []core.Widget{s.mode.gauge("Store", value, used, cap, sty.Gauge.Store, th), overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: widgets.MutedStyle(th).WithMaxLines(1)}}}
 }
 
 type creepActivitySection struct {

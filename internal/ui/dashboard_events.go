@@ -102,6 +102,6 @@ func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget)
 	for _, f := range []struct{ label, value string }{{"Room", ev.Room}, {"Type", ev.Kind}, {"Actor", ev.Actor}} {
 		fields = append(fields, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 3, Children: []core.Widget{widgets.Muted(th, f.label), sbPill(dashboardValue(strings.TrimSpace(f.value)), false, nil, th)}})
 	}
-	detail := widgets.Column(header, basic.Wrap{Spacing: 7, RunSpacing: 3, Children: fields}, basic.Container{Color: sty.Surface.Border, Height: 1}, basic.Text{Content: ev.Message, Style: th.Text.Body}, actions)
+	detail := widgets.Column(header, basic.Wrap{Spacing: 7, RunSpacing: 3, Children: fields}, widgets.Divider(th), basic.Text{Content: ev.Message, Style: th.Text.Body}, actions)
 	return widgets.Box(th, sty.Surface.Card, sty.Surface.Border, basic.Row{Cross: layout.CrossStart, Spacing: 9, Children: []core.Widget{basic.SizedBox{Width: 96, Height: 96, Child: image}, basic.Expanded{Child: detail}}})
 }

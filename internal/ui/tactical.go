@@ -193,27 +193,10 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 		children = append(children, sbRadioGroup(th, speedItems...))
 
 		// Reset icon button
-		children = append(children, overlay.Tooltip{
-			Message: "Reset simulation",
-			Child: interact.GestureDetector{
-				OnTap: func() {
-					s.update(s.Widget().reset)
-					s.signal.Notify()
-				},
-				Child: basic.Container{
-					Color:   sty.Control.Idle,
-					Padding: geom.Symmetric(8, 5),
-					Radius:  5,
-					Border:  paint.Stroke{Width: 1, Color: sty.Control.IdleBorder},
-					Child: basic.Icon{
-						Path:  icons.Glyph("reset"),
-						Size:  14,
-						Color: sty.Text.Primary,
-						Label: "Reset simulation",
-					},
-				},
-			},
-		})
+		children = append(children, widgets.IconButton("Reset simulation", "", icons.Glyph("reset"), false, func() {
+			s.update(s.Widget().reset)
+			s.signal.Notify()
+		}))
 	}
 
 	yawDeg := ((int(math.Round(float64(s.cam.YawRadians())*180/math.Pi)) % 360) + 360) % 360
@@ -331,7 +314,7 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 		sections = append(sections, widgets.Box(th, sty.Surface.Card, sty.Surface.Border, widgets.Muted(th, fmt.Sprintf("Remote Room %s (%d objs)", s.snap.Room, len(s.snap.Objects)))))
 	}
 
-	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
+	sections = append(sections, widgets.Divider(th))
 
 	// 2. Events — collapsible
 	headingStyle := th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary)
@@ -340,11 +323,11 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	if showFeed {
 		filter = s.eventFilterBar(th) // on the header's line, to leave the feed the height
 	}
-	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
+	sections = append(sections, disclosureHeader{
 		title: "Events", style: headingStyle, expanded: !s.collapseEvents,
 		toggle:   func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
 		trailing: filter,
-	}})
+	})
 	var feed core.Widget = basic.SizedBox{}
 	if showFeed {
 		var events []engine.WorldEvent
@@ -359,14 +342,14 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	// not draw over the minimap.
 	sections = append(sections, basic.Expanded{Child: basic.ClipRect{Child: feed}})
 
-	sections = append(sections, basic.Container{Color: sty.Surface.Border, Height: 1})
+	sections = append(sections, widgets.Divider(th))
 
 	// 3. Minimap — collapsible graphical 5x5 sector radar centered on s.snap.Room
-	sections = append(sections, basic.Container{Padding: geom.All(2), Child: disclosureHeader{
+	sections = append(sections, disclosureHeader{
 		title: "Minimap", style: headingStyle, expanded: !s.collapseMinimap,
 		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
 		trailing: s.roomJump(),
-	}})
+	})
 	if !s.collapseMinimap {
 		sections = append(sections, s.sidebarMinimap())
 	}

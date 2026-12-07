@@ -6,11 +6,11 @@ import (
 	"strings"
 
 	"go-screeps/internal/lua"
+	"go-screeps/internal/ui/widgets"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -45,17 +45,11 @@ func (c botBrainCard) Build(core.BuildContext) core.Widget {
 		line(fmt.Sprintf("Threat: Lvl %d (%d hostiles)", bs.ThreatLevel, bs.Hostiles), sty.Status.Danger)
 	}
 	line(raidSummary(bs), sty.Status.Warning)
-	return basic.Container{
-		Color:   th.Color.Canvas,
-		Padding: geom.All(theme.Space8),
-		Radius:  th.Radius.Control,
-		Border:  paint.Stroke{Width: 1, Color: th.Color.Hair},
-		Child: basic.Column{
-			Cross:    layout.CrossStretch,
-			Spacing:  2,
-			Children: rows,
-		},
-	}
+	return widgets.Box(th, th.Color.Canvas, th.Color.Hair, basic.Column{
+		Cross:    layout.CrossStretch,
+		Spacing:  2,
+		Children: rows,
+	})
 }
 
 func (c botBrainCard) header() core.Widget {

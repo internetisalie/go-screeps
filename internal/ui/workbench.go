@@ -82,7 +82,6 @@ func (s *workbenchPaneState) Build(ctx core.BuildContext) core.Widget {
 }
 
 func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Widget {
-	sty := styleOf(th)
 	span := s.span
 	if !slices.Contains(workbenchSpans, span) {
 		span = defaultWorkbenchSp
@@ -127,7 +126,7 @@ func (s *workbenchPaneState) workbench(th *theme.Theme, page viewerPage) core.Wi
 	left := basic.SizedBox{Width: 240, Child: widgets.Panel(th, icons.Glyph("bots"), "Bots", add, cards...)}
 
 	main := s.workbenchMain(th, page, m, selected, span)
-	return basic.Container{Color: sty.Surface.Background, Padding: geom.All(6), Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{left, basic.Expanded{Child: main}}}}
+	return widgets.Page(th, left, basic.Expanded{Child: main})
 }
 
 // workbenchMain is the page beside the rail for the selected bot.
@@ -235,7 +234,7 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 	sty := styleOf(th)
 	st := lua.SummarizeTurns(b.Turns)
 	ink, status := botProblem(sty, st, b.NPC)
-	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
+	caption := widgets.NoteStyle(th)
 	if s.removing == b.Username {
 		ink, status = sty.Text.Secondary, "removing…"
 	}
@@ -289,7 +288,7 @@ func (s *workbenchPaneState) workbenchBotCard(th *theme.Theme, b lua.BotMetrics,
 // reloadRow is a directory bot's last script reload, with a button that reloads it now.
 func (s *workbenchPaneState) reloadRow(th *theme.Theme, bot string, last *lua.ReloadStatus) core.Widget {
 	sty := styleOf(th)
-	caption := th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)
+	caption := widgets.NoteStyle(th)
 	status, tip := "Reloads when a file changes", "No reload since the bot loaded"
 	switch {
 	case s.reloading == bot:
@@ -383,11 +382,10 @@ func (s *workbenchPaneState) workbenchSpanPicker(th *theme.Theme, span int) core
 
 // statBlock is a large figure with its label above and a note below.
 func statBlock(th *theme.Theme, label, value, note string, ink geom.Color) core.Widget {
-	sty := styleOf(th)
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: 2, Children: []core.Widget{
 		widgets.Muted(th, label),
 		basic.Text{Content: value, Style: th.Text.Title.WithSize(26).WithWeight(700).WithColor(ink)},
-		basic.Text{Content: note, Style: th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)},
+		widgets.Note(th, note),
 	}}
 }
 
@@ -405,10 +403,9 @@ func statRows(th *theme.Theme, rows ...[2]string) core.Widget {
 }
 
 func chartTitle(th *theme.Theme, title, note string) core.Widget {
-	sty := styleOf(th)
 	return basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
 		basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Caption.WithWeight(600)}},
-		basic.Text{Content: note, Style: th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)},
+		widgets.Note(th, note),
 	}}
 }
 
@@ -523,7 +520,7 @@ func (s *workbenchPaneState) workbenchEngine(th *theme.Theme, ticks []lua.TickSa
 		basic.Expanded{Child: control.CustomPaint{Painter: sparkline{values: wall, top: 3 * mean, style: sty, line: sty.Chart.Bots}}},
 	)
 	body := basic.Row{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{stats, basic.Expanded{Child: right}}}
-	note := basic.Text{Content: fmt.Sprintf("all bots · last %s ticks", groupDigits(float64(span))), Style: th.Text.Caption.WithSize(11).WithColor(sty.Text.Secondary)}
+	note := widgets.Note(th, fmt.Sprintf("all bots · last %s ticks", groupDigits(float64(span))))
 	return widgets.Panel(th, icons.Glyph("pulse"), "Engine Timing", note, basic.Expanded{Child: body})
 }
 

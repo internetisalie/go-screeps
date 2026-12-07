@@ -77,7 +77,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 // not a segmented control: the recessed track of sbRadioGroup is for
 // choosing one of several settings, and these are buttons.
 func toolGroups(th *theme.Theme, groups ...[]core.Widget) core.Widget {
-	rule := basic.Container{Width: 1, Height: 18, Color: styleOf(th).Surface.Border}
+	rule := widgets.VDivider(th, 18)
 	var row []core.Widget
 	for i, g := range groups {
 		if i > 0 {
