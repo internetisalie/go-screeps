@@ -96,7 +96,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   path". Shift+click on the same tile again takes it away, and it goes with the selection.
 - **Tile menu** (`map_menu.go`): a right click without a drag selects the tile, without following,
   and opens Copy ID (the top entity's), Copy RoomPosition (`new RoomPosition(x, y, 'room')`), and for
-  a creep Follow and Open in Memory.
+  a creep Follow, Open in Memory and the Sandbox submenu.
 - **Traffic** (`map_layers.go`, drawn by `iso/traffic.go`): tints each tile of the room in view by how
   many ticks creeps stood on it, blue through violet to magenta on a square-root scale, so roads read
   apart even beside a parked miner. The runner counts every room every tick (`LocalRunner.Traffic`,
@@ -124,7 +124,12 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   tick's action and target tile, or Idle). Role and task come from `Memory.creeps[name]`, read off the
   UI thread once a tick (`creep_assignment.go`): `role`, a `job` (`Hive.act`) or `builderOrder`, and
   `targetRoom`, the target named by type and tile when it is in the room. Its header has a Console
-  button that opens `Memory.creeps[name]` in the Console's Memory tree, and Follow.
+  button that opens `Memory.creeps[name]` in the Console's Memory tree, a Sandbox button, and Follow.
+- **Sandbox menu** (`sandbox_menu.go`, local simulation only): Fill energy, Empty energy, Set HP
+  (75, 50, 25 or 10%), Heal to full, and Kill (leaves a tombstone). Each edit lands at once between
+  ticks, paused or running (`LocalRunner.Sandbox`, `engine/sandbox.go`): lower HP is taken off the
+  front parts first and cargo past the CARRY capacity left drops, as damage does, and a kill is
+  recorded in the event feed.
 - **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
 - **Events**: world events, newest first, with icon and room tag, filtered by kind (All, or

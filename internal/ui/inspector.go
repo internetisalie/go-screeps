@@ -163,13 +163,16 @@ func (s *worldPaneState) followButton(id string) core.Widget {
 	}}
 }
 
-// creepControls are a creep's card buttons: its Memory in the Console, when
-// the simulation is local, and Follow.
+// creepControls are a creep's card buttons: its Memory in the Console and
+// the Sandbox menu, when the simulation is local, and Follow.
 func (s *worldPaneState) creepControls(obj screeps.RoomObject) core.Widget {
 	var buttons []core.Widget
 	if open := s.Widget().openConsole; open != nil && s.session.localRunner != nil {
 		bot, path := s.snap.Users[obj.User], creepMemoryPath(obj)
 		buttons = append(buttons, widgets.IconButton("Open "+path.Lua()+" in the Console", "", icons.Glyph("console"), false, func() { open(bot, path) }))
+	}
+	if s.session.localRunner != nil && obj.Type == "creep" {
+		buttons = append(buttons, s.sandboxButton(obj))
 	}
 	buttons = append(buttons, s.followButton(obj.ID))
 	return basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: theme.Space4, Children: buttons}

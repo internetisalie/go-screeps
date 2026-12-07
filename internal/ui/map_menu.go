@@ -47,5 +47,8 @@ func (s *worldPaneState) tileMenu(ctx core.BuildContext, x, y int) []overlay.Men
 		bot, path := s.snap.Users[creep.User], creepMemoryPath(creep)
 		items = append(items, overlay.MenuItem{Action: interact.Action{Label: "Open in Memory", OnInvoke: func() { open(bot, path) }}})
 	}
+	if sandbox := s.sandboxMenu(creep); len(sandbox) > 0 {
+		items = append(items, overlay.MenuItem{Action: interact.Action{Label: "Sandbox"}, Items: sandbox})
+	}
 	return items
 }
