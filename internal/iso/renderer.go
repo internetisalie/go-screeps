@@ -596,9 +596,13 @@ type Painter struct {
 	HideBorders    bool
 	// Speech lays out what creeps say this tick; the page that owns the painter sets its
 	// Shaper and Style in Build. Without a Shaper no speech is drawn.
-	Speech       *text.Labels
-	HideBeams    bool
-	HideHPBars   bool
+	Speech     *text.Labels
+	HideBeams  bool
+	HideHPBars bool
+	// HPLabels lays out the hits figures and damage numbers of structures
+	// repaired or hit; without a Shaper, walls and ramparts show bars and no
+	// numbers are drawn.
+	HPLabels     *text.Labels
 	ShowGrid     bool
 	ShowTowerDPS bool
 	// Marks are the selection's path, range outlines and ruler.
@@ -615,6 +619,7 @@ type Painter struct {
 	startTime      time.Time
 	creepFacing    map[string]float64    // remembered world-space facing angle (radians) per creep/tower ID
 	creepLastPos   map[string][2]float32 // last world-space (gfx, gfy) per creep ID for movement heading
+	hp             hpWatch
 }
 
 // ClearUnitTracking resets cached creep/tower facing and movement history (e.g. on room switch or sim reset).
@@ -837,6 +842,7 @@ func (f *renderFrame) draw() {
 	f.drawBorders()
 	f.drawBeams()
 	f.drawVisuals()
+	f.drawStructureHP()
 	f.drawSpeech()
 	f.drawRuler()
 	f.drawPings()

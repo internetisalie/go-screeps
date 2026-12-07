@@ -25,6 +25,7 @@ type worldModel struct {
 	creepMem         creepMemoryRead // the selected creep's Memory, for its role and task
 	eventFilter      string          // the Event Feed's kind filter; "" keeps all
 	speech           text.Labels     // the layouts of what creeps say, for the painter
+	hpLabels         text.Labels     // structures' hits figures and damage numbers, for the painter
 	ruler            *[2][2]int      // the tiles a Shift+click measures between: the selected one, and the clicked one
 	costCache        moveCostCache   // the room's step costs, for the ruler
 
@@ -75,6 +76,8 @@ func (s *worldPaneState) Build(ctx core.BuildContext) core.Widget {
 	s.speech.Shaper, _ = core.DependOn[*text.Shaper](ctx)
 	s.speech.Style = th.Text.Caption.WithSize(10.5)
 	s.painter.Speech = &s.speech
+	s.hpLabels.Shaper, s.hpLabels.Style = s.speech.Shaper, th.Text.Caption.WithSize(10).WithWeight(700)
+	s.painter.HPLabels = &s.hpLabels
 	return s.shortcuts(s.buildSB1(th))
 }
 
