@@ -134,10 +134,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   kind from one tile into one type of target merge per cluster of targets within 3 tiles, ending at the
   cluster's weighted centre; at most 40 are drawn, none under 0.05 a tick. An arrow fades by how long
   ago its energy last moved, down to 20% for energy that last moved at the window's start, and one from
-  a pile, tombstone or ruin starts at a chip with that thing's icon, as it may since have gone. The runner records every
-  room's flows every tick (`LocalRunner.EnergyFlows`, the last 1,000 ticks). The ledger (top right)
-  picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and upgrade, spawn, build,
-  repair and towers out, the storage's energy and trend, extensions full, and energy on the ground.
+  a pile, tombstone or ruin starts at a chip with that thing's icon, as it may since have gone. The
+  runner records every room's flows every tick (`LocalRunner.EnergyFlows`, the last 1,000 ticks). The
+  ledger (top right) picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and
+  upgrade, spawn, build, repair and towers out, the storage's energy and trend, extensions full, and
+  energy on the ground.
 - Traffic, its window, Event Pings, Energy and its window are saved with the view, like Visuals.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.
