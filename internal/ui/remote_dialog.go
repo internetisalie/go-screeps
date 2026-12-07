@@ -239,12 +239,12 @@ func (d *remoteDialogState) actions() core.Widget {
 		connect = d.connect
 	}
 	if d.dialog.viewer.session.remote == nil {
-		return widgets.DialogButtons(
+		return widgets.DialogButtons(basic.ThemeOf(d.Context()),
 			control.Button{Label: "Connect", Icon: icons.Glyph("server"), OnPress: connect},
 			control.Button{Label: "Cancel", OnPress: d.dialog.close},
 		)
 	}
-	return widgets.DialogButtons(
+	return widgets.DialogButtons(basic.ThemeOf(d.Context()),
 		control.Button{Label: "Switch to Local Sim", Icon: icons.Glyph("world"), OnPress: func() {
 			d.dialog.close()
 			d.dialog.viewer.switchToLocal()

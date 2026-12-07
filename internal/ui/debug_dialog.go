@@ -139,7 +139,7 @@ func (d *debugDialogState) actions(st lua.DebugStatus) core.Widget {
 	if st.Active {
 		others = append(others, control.Button{Label: "Disconnect", OnPress: disconnect})
 	}
-	return widgets.DialogButtons(control.Button{Label: label, Icon: icons.Glyph("debug"), OnPress: connect}, others...)
+	return widgets.DialogButtons(basic.ThemeOf(d.Context()), control.Button{Label: label, Icon: icons.Glyph("debug"), OnPress: connect}, others...)
 }
 
 // connect starts the session, replacing any; it waits for the tick in

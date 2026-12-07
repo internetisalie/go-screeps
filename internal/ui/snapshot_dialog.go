@@ -201,7 +201,7 @@ func (d *snapshotDialogState) actions() []core.Widget {
 		if d.confirm == "overwrite" {
 			label = "Overwrite snapshot"
 		}
-		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, basic.SizedBox{Width: 160, Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: label, OnInvoke: d.saveAs}, nil, true)}}
+		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, basic.SizedBox{Width: 160, Child: widgets.WideButton(basic.ThemeOf(d.Context()), interact.Action{Label: label, OnInvoke: d.saveAs}, nil, true)}}
 	}
 	if _, verb, act := d.confirmation(); act != nil {
 		// Cancel takes the focus, so a stray Enter or Space keeps what is at stake.
@@ -211,7 +211,7 @@ func (d *snapshotDialogState) actions() []core.Widget {
 			d.dangerButton(verb, true, act),
 		}
 	}
-	return []core.Widget{basic.Expanded{Child: snapshotButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.dangerButton("Delete", false, del)}
+	return []core.Widget{basic.Expanded{Child: widgets.WideButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.dangerButton("Delete", false, del)}
 }
 
 // confirmation is the step awaiting confirmation, if any: what it loses, its

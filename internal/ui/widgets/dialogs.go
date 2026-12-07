@@ -28,31 +28,67 @@ func DialogHeader(th *theme.Theme, icon *paint.Path, title string, close func(),
 	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: row}
 }
 
-// DialogButtons is a dialog's button row: the others at even widths, then
-// the primary one twice as wide at the right.
-func DialogButtons(primary control.Button, others ...control.Button) core.Widget {
-	return dialogButtons(false, primary, others)
+// DialogButtons is a dialog's button row of WideButtons: the others at even
+// widths, then the primary one, lit and twice as wide, at the right. Each
+// button gives only its Label, Icon and OnPress.
+func DialogButtons(th *theme.Theme, primary control.Button, others ...control.Button) core.Widget {
+	return dialogButtons(th, false, primary, others)
 }
 
 // GuardedDialogButtons is DialogButtons with the keyboard on the first of
 // the others, such as Cancel, so a stray Enter or Space doesn't press the
 // primary one.
-func GuardedDialogButtons(primary control.Button, others ...control.Button) core.Widget {
-	return dialogButtons(true, primary, others)
+func GuardedDialogButtons(th *theme.Theme, primary control.Button, others ...control.Button) core.Widget {
+	return dialogButtons(th, true, primary, others)
 }
 
-func dialogButtons(guarded bool, primary control.Button, others []control.Button) core.Widget {
+func dialogButtons(th *theme.Theme, guarded bool, primary control.Button, others []control.Button) core.Widget {
+	wide := func(b control.Button, lit bool) core.Widget {
+		return WideButton(th, interact.Action{Label: b.Label, OnInvoke: b.OnPress}, b.Icon, lit)
+	}
 	var row []core.Widget
 	for i, b := range others {
-		var w core.Widget = b
+		w := wide(b, false)
 		if guarded && i == 0 {
-			w = FocusFirst{Child: b}
+			w = FocusFirst{Child: w}
 		}
 		row = append(row, basic.Expanded{Child: w})
 	}
-	primary.Style = control.ButtonPrimary
-	row = append(row, basic.Expanded{Flex: 2, Child: primary})
+	row = append(row, basic.Expanded{Flex: 2, Child: wide(primary, true)})
 	return basic.Row{Spacing: 12, Children: row}
+}
+
+// WideButton is the viewer's button for a row of them, filling the width it
+// is given with its icon and label centred: primary is lit. A shortcut on
+// action shows as a keycap at the right, part of the button's single click
+// and focus target.
+func WideButton(th *theme.Theme, action interact.Action, icon *paint.Path, primary bool) core.Widget {
+	sty := style.Of(th)
+	key := action.Shortcut.String()
+	return interact.Pressable{Label: action.Label, Value: key, OnPress: action.OnInvoke, Build: func(s interact.PressState) core.Widget {
+		look := sty.Pill(primary, sty.Text.Primary)
+		switch {
+		case !s.Enabled:
+			look = style.Paint{Surface: sty.Control.Track, Border: sty.Surface.Border, Ink: th.Color.Ink3}
+		case s.Pressed:
+			look.Surface = theme.Over(look.Surface, look.Ink, .18)
+		case s.Hovered:
+			look.Surface = theme.Over(look.Surface, look.Ink, .08)
+		}
+		var label core.Widget = basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.Ink)}
+		if icon != nil {
+			label = basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.Icon{Path: icon, Color: look.Ink, Size: 16}, label}}
+		}
+		var title core.Widget = basic.Center{Child: label}
+		if key != "" {
+			cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.Border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.Ink)}}
+			// Balance the keycap so the icon and label stay centered as a pair.
+			const endWidth = 30
+			title = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.SizedBox{Width: endWidth}, basic.Expanded{Child: title}, basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: cap}}}}
+		}
+		body := Eased{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.Surface, Border: paint.Stroke{Width: 1, Color: look.Border}, Child: title}
+		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body.Widget()}
+	}}
 }
 
 // StatusBox says how something a dialog drives stands, such as a connection:

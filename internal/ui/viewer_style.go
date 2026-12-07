@@ -8,10 +8,7 @@ import (
 
 // The viewer's colours and metrics live in package style; these names keep
 // the widgets in this package short.
-type (
-	viewerStyle  = style.Style
-	controlPaint = style.Paint
-)
+type viewerStyle = style.Style
 
 var defaultViewerStyle = style.Default
 

@@ -130,7 +130,7 @@ func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 		basic.Icon{Path: icons.Glyph("reset"), Size: 16, Color: sty.Status.Warning},
 		basic.Expanded{Child: basic.Text{Content: newWorldWarning, Style: th.Text.Body.WithColor(sty.Status.Warning)}},
 	}}
-	buttons := widgets.GuardedDialogButtons(
+	buttons := widgets.GuardedDialogButtons(th,
 		control.Button{Label: "Start world", Icon: icons.Glyph("world"), OnPress: start},
 		control.Button{Label: "Cancel", OnPress: d.dialog.close},
 	)

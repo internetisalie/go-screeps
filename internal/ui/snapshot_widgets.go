@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
@@ -30,45 +29,15 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 	}
 	save := interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { d.save(lua.QuickSlot, "Quicksave") }}
 	load := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: quickload}
-	quick := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: snapshotButton(th, save, icons.Glyph("save"), true)}, basic.Expanded{Child: snapshotButton(th, load, icons.Glyph("load"), false)}}}
+	quick := basic.Row{Spacing: 8, Children: []core.Widget{basic.Expanded{Child: widgets.WideButton(th, save, icons.Glyph("save"), true)}, basic.Expanded{Child: widgets.WideButton(th, load, icons.Glyph("load"), false)}}}
 	saveAs := interact.Action{Label: "Save As…", OnInvoke: d.beginSaveAs}
 	newWorld := interact.Action{Label: "New world…", OnInvoke: d.beginNewWorld}
 	files := basic.Row{Spacing: 8, Children: []core.Widget{
-		basic.Expanded{Child: snapshotButton(th, saveAs, icons.Glyph("save"), false)},
-		basic.Expanded{Child: snapshotButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, icons.Glyph("load"), false)},
-		basic.Expanded{Child: snapshotButton(th, newWorld, icons.Glyph("reset"), false)},
+		basic.Expanded{Child: widgets.WideButton(th, saveAs, icons.Glyph("save"), false)},
+		basic.Expanded{Child: widgets.WideButton(th, interact.Action{Label: "Load…", OnInvoke: d.browseSnapshot}, icons.Glyph("load"), false)},
+		basic.Expanded{Child: widgets.WideButton(th, newWorld, icons.Glyph("reset"), false)},
 	}}
 	return interact.Actions{Actions: []interact.Action{save, load}, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{quick, files}}}
-}
-
-// The keycap is part of the button's single click and focus target.
-func snapshotButton(th *theme.Theme, action interact.Action, icon *paint.Path, primary bool) core.Widget {
-	sty := styleOf(th)
-	key := action.Shortcut.String()
-	return interact.Pressable{Label: action.Label, Value: key, OnPress: action.OnInvoke, Build: func(s interact.PressState) core.Widget {
-		look := sty.Pill(primary, sty.Text.Primary)
-		switch {
-		case !s.Enabled:
-			look = controlPaint{Surface: sty.Control.Track, Border: sty.Surface.Border, Ink: th.Color.Ink3}
-		case s.Pressed:
-			look.Surface = theme.Over(look.Surface, look.Ink, .18)
-		case s.Hovered:
-			look.Surface = theme.Over(look.Surface, look.Ink, .08)
-		}
-		var label core.Widget = basic.Text{Content: action.Label, Style: th.Text.Control.WithColor(look.Ink)}
-		if icon != nil {
-			label = basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{basic.Icon{Path: icon, Color: look.Ink, Size: 16}, label}}
-		}
-		var title core.Widget = basic.Center{Child: label}
-		if key != "" {
-			cap := basic.Container{Color: sty.Control.Track, Radius: 3, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: look.Border}, Child: basic.Text{Content: key, Style: th.Text.Caption.WithColor(look.Ink)}}
-			// Balance the keycap so the icon and label stay centered as a pair.
-			const endWidth = 30
-			title = basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.SizedBox{Width: endWidth}, basic.Expanded{Child: title}, basic.SizedBox{Width: endWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: cap}}}}
-		}
-		body := widgets.Eased{Height: 30, Radius: sty.Metrics.PillRadius, Padding: geom.Symmetric(10, 0), Color: look.Surface, Border: paint.Stroke{Width: 1, Color: look.Border}, Child: title}
-		return interact.FocusRing{Visible: s.FocusVisible, Radius: body.Radius, Child: body.Widget()}
-	}}
 }
 
 type snapshotRow struct{ name, tick, size, date string }
