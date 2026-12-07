@@ -77,21 +77,18 @@ func (d *snapshotDialogState) header(th *theme.Theme) core.Widget {
 	return widgets.DialogHeader(th, icons.Glyph("memory"), "Simulation Snapshots", d.dialog.close)
 }
 
-func (d *snapshotDialogState) deleteButton(del func()) core.Widget {
+// dangerButton is the dialog's red button: tinted while pressing it only asks
+// for confirmation, filled once pressing it acts.
+func (d *snapshotDialogState) dangerButton(label string, armed bool, press func()) core.Widget {
 	th := basic.ThemeOf(d.Context())
 	sty := styleOf(th)
 	border := sty.Danger.Border
-	if del == nil {
+	if press == nil {
 		border = sty.Surface.Border
 	}
-	label := "Delete"
-	if d.confirm == "delete" {
-		label = "Confirm delete"
-	}
-	// Reserve the confirmation label's width so arming Delete never moves Load Selected.
-	return basic.Container{Width: 126, Radius: th.Radius.Control, Border: paint.Stroke{Color: border, Width: 1}, Child: interact.Pressable{Label: label, OnPress: del, Build: func(s interact.PressState) core.Widget {
+	return basic.Container{Width: 126, Radius: th.Radius.Control, Border: paint.Stroke{Color: border, Width: 1}, Child: interact.Pressable{Label: label, OnPress: press, Build: func(s interact.PressState) core.Widget {
 		ink, fill := sty.Danger.Text, sty.Danger.Surface
-		if d.confirm == "delete" {
+		if armed {
 			ink, fill = sty.Surface.Background, sty.Status.Danger
 		}
 		if !s.Enabled {

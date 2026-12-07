@@ -320,7 +320,7 @@ the format is in [engine.md](engine.md#persistence).
   and its autosave and starts afresh (a new seed for a generated world). It lives here rather than among
   the playback controls, where a stray click could reach it.
 - The table lists name, tick, size and date. The preview shows rooms, creeps, GCL and tick, or why the
-  file cannot be read. **Load Selected**, and **Delete** with an in-place confirmation.
+  file cannot be read. **Load Selected**, and **Delete**, which asks first ("Delete *name*? This can't be undone.") the way New world does.
 - **Restore contract** (`viewerState.restoreSnapshot`): the save is prepared on a new, stopped runner
   with the currently configured bots (`LocalRunner.PrepareRestore`). If that fails the running session is
   untouched. Otherwise the old tick loop is stopped, the new runner takes over with the session's own
