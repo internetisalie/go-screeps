@@ -118,8 +118,17 @@ func (v viewerApp) CreateState() core.State {
 	s.frames = newFrameClock()
 	s.wake = s.frames.Wake
 	s.frames.Wake()
+	go s.frames.run(ctx, 16*time.Millisecond, gowaku.Post, s.animationFrames())
+
+	return s
+}
+
+// animationFrames is the frame clock's step: it repaints the map every frame
+// while something moves, every other frame while the World page shows, and
+// reports whether to keep going.
+func (s *viewerState) animationFrames() func() bool {
 	var odd bool
-	go s.frames.run(ctx, 16*time.Millisecond, gowaku.Post, func() bool {
+	return func() bool {
 		now := time.Now()
 		moving := s.motion.advance(now)
 		loading := s.modelsLoading()
@@ -130,9 +139,7 @@ func (v viewerApp) CreateState() core.State {
 			s.signal.Notify()
 		}
 		return active || ambient
-	})
-
-	return s
+	}
 }
 
 func (s *viewerState) startLocalSim(ignoreSaved bool) {
