@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-07):** 30 Done, 1 Partial, 9 not built (all Could or Won't); every status was
+**Status (2026-12-07):** 31 Done, 1 Partial, 8 not built (all Could or Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -13,7 +13,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
 | **Should** | 13 | 0 | 0 | **13** |
-| **Could** | 1 | 1 | 5 | **7** |
+| **Could** | 2 | 1 | 4 | **7** |
 | **Won't** | 0 | 0 | 4 | **4** |
 
 ---
@@ -74,7 +74,7 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 ---
 
 ## 7. Local Sandbox / God-Mode Tools
-- **UC-7.1 Spawn Test Raid / Stress Test** **`[Could]`** `[Planned]` — Drop a configurable hostile squad on a room edge to test tower focus-fire, rampart defense, and Safe Mode.
+- **UC-7.1 Spawn Test Raid / Stress Test** **`[Could]`** `[Done]` — In a local simulation, the tile menu's Send test raid sends invaders in from the room's open edge nearest the tile, claimed neighbour or not: a lone melee invader, a small squad (melee, ranged, healer), or a big boosted squad of five. They enter at once, paused or running, and the event feed records the raid.
 - **UC-7.2 Entity & Resource Spawner** **`[Could]`** `[Planned]` — Click-to-place construction sites, full-energy containers, or boost a controller's RCL/GCL to test late-game layouts immediately.
 - **UC-7.3 Kill / Damage / Refill Selected Entity** **`[Could]`** `[Done]` — In a local simulation, a creep's Sandbox menu (the flask in its selection card, or Sandbox in the tile menu) fills or empties its energy, sets its HP to 75, 50, 25 or 10% or heals it, and kills it, leaving a tombstone to inspect. Each takes effect at once, paused or running.
 

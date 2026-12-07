@@ -463,6 +463,23 @@ func nextInvaderGoal(rnd *invaderRandom) int {
 // raidExits are the room's open edges, in the order genInvaders finds them, less those
 // toward a neighbour someone owns or reserves; and each edge's open tiles.
 func (w *World) raidExits(room *Room) ([]int, map[int][][2]int) {
+	order, squares := edgeSquares(room)
+	wx, wy, ok := ParseRoomCoords(room.Name)
+	if !ok {
+		return nil, nil
+	}
+	exits := order[:0]
+	for _, exit := range order {
+		if !w.neighbourClaimed(FormatRoomCoords(wx+DirDX[exit], wy+DirDY[exit])) {
+			exits = append(exits, exit)
+		}
+	}
+	return exits, squares
+}
+
+// edgeSquares are the room's open edges, in the order genInvaders finds them,
+// and each edge's open tiles.
+func edgeSquares(room *Room) ([]int, map[int][][2]int) {
 	squares := map[int][][2]int{}
 	var order []int
 	add := func(exit, x, y int) {
@@ -480,17 +497,7 @@ func (w *World) raidExits(room *Room) ([]int, map[int][][2]int) {
 		add(Left, 0, i)
 		add(Right, RoomSize-1, i)
 	}
-	wx, wy, ok := ParseRoomCoords(room.Name)
-	if !ok {
-		return nil, nil
-	}
-	exits := order[:0]
-	for _, exit := range order {
-		if !w.neighbourClaimed(FormatRoomCoords(wx+DirDX[exit], wy+DirDY[exit])) {
-			exits = append(exits, exit)
-		}
-	}
-	return exits, squares
+	return order, squares
 }
 
 func (w *World) neighbourClaimed(name string) bool {
@@ -586,7 +593,7 @@ func closestSquare(from [2]int, squares [][2]int) int {
 	return best
 }
 
-func (w *World) createInvader(room *Room, kind string, at [2]int, boosted, center bool, rnd *invaderRandom) {
+func (w *World) createInvader(room *Room, kind string, at [2]int, boosted, center bool, rnd *invaderRandom) *Entity {
 	parts := invaderBodies[kind]
 	body := make([]BodyPart, len(parts))
 	for i, p := range parts {
@@ -599,10 +606,12 @@ func (w *World) createInvader(room *Room, kind string, at [2]int, boosted, cente
 		}
 	}
 	id := w.nextEntityID("creep")
-	room.Entities[id] = &Entity{
+	e := &Entity{
 		ID: id, Type: TypeCreep, Room: room.Name, X: at[0], Y: at[1], User: InvaderUserID,
 		Name: "invader_" + room.Name + "_" + strconv.Itoa(int(rnd.next()*1000)),
 		Hits: len(body) * bodyPartHits, HitsMax: len(body) * bodyPartHits,
 		Body: body, Store: map[string]int{}, AgeTime: w.GameTime + invaderLifeTime,
 	}
+	room.Entities[id] = e
+	return e
 }

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -69,4 +70,53 @@ func TestSandboxKill(t *testing.T) {
 	if err := w.SandboxKill(c.ID); !errors.Is(err, ErrNoSuchCreep) {
 		t.Errorf("killing it again: %v", err)
 	}
+}
+
+// A test raid enters on the open edge nearest the tile, the first invader on
+// the edge tile nearest it and the rest beside one another, boosted when
+// asked, and the event feed records it at the first invader.
+func TestSandboxRaid(t *testing.T) {
+	w, room, _, _ := setupTestRoom(t)
+	if edge := w.RaidEdge(room.Name, 3, 20); edge != Left {
+		t.Fatalf("edge near (3, 20): %d, want Left", edge)
+	}
+	kinds := []string{InvaderBigMelee, InvaderBigRanged, InvaderBigHealer}
+	n, err := w.SandboxRaid(room.Name, 3, 20, kinds, true)
+	if err != nil || n != 3 {
+		t.Fatalf("sent %d, %v", n, err)
+	}
+	invaders := roomInvaders(room)
+	if len(invaders) != 3 {
+		t.Fatalf("%d invaders in the room", len(invaders))
+	}
+	for _, e := range invaders {
+		if e.X != 0 || e.Y < 14 || e.Y > 26 {
+			t.Errorf("%s at (%d, %d), want on the west edge near y 20", e.Name, e.X, e.Y)
+		}
+		if !slices.ContainsFunc(e.Body, func(p BodyPart) bool { return p.Boost != "" }) {
+			t.Errorf("%s not boosted", e.Name)
+		}
+	}
+	ev := w.RecentEvents(1)
+	if len(ev) != 1 || ev[0].Kind != "raid" || !ev[0].HasTile || ev[0].X != 0 {
+		t.Errorf("event %+v", ev)
+	}
+}
+
+// A raid naming an invader kind there is none of sends nothing.
+func TestSandboxRaidUnknownKind(t *testing.T) {
+	w, room, _, _ := setupTestRoom(t)
+	if _, err := w.SandboxRaid(room.Name, 3, 20, []string{InvaderSmallMelee, "dragon"}, false); err == nil || len(roomInvaders(room)) != 0 {
+		t.Errorf("sent %d, %v", len(roomInvaders(room)), err)
+	}
+}
+
+func roomInvaders(room *Room) []*Entity {
+	var invaders []*Entity
+	for _, e := range room.Entities {
+		if e.User == InvaderUserID && e.Type == TypeCreep {
+			invaders = append(invaders, e)
+		}
+	}
+	return invaders
 }

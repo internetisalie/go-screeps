@@ -59,3 +59,26 @@ func TestSandboxMenu(t *testing.T) {
 		t.Errorf("after Kill: creep %v, tombstone %v", creep, tomb)
 	}
 }
+
+// Send test raid names the edge nearest the tile, and each squad sends its
+// invaders in there at once, paused.
+func TestRaidMenu(t *testing.T) {
+	sc, _, _ := testScene(t)
+	runner := sc.session.localRunner
+	runner.SetPaused(true)
+	s := &worldPaneState{worldScene: sc}
+	items := s.raidMenu(25, 46)
+	if len(items) != 1+len(testRaids) || items[0].Action.Label != "From the south edge" || items[0].Action.Enabled() {
+		t.Fatalf("menu %+v", items)
+	}
+	items[2].Action.OnInvoke()
+	invaders := 0
+	for _, o := range runner.Snapshot().Objects {
+		if o.Type == "creep" && o.Y == 49 && sc.snap.Users[o.User] == "Invader" {
+			invaders++
+		}
+	}
+	if invaders != 3 {
+		t.Errorf("%d invaders on the south edge, want 3", invaders)
+	}
+}

@@ -95,8 +95,14 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   range and the cost of the cheapest path there (the per-tile costs above, creeps ignored), or "no
   path". Shift+click on the same tile again takes it away, and it goes with the selection.
 - **Tile menu** (`map_menu.go`): a right click without a drag selects the tile, without following,
-  and opens Copy ID (the top entity's), Copy RoomPosition (`new RoomPosition(x, y, 'room')`), and for
-  a creep Follow, Open in Memory and the Sandbox submenu.
+  and opens Copy ID (the top entity's), Copy RoomPosition (`new RoomPosition(x, y, 'room')`), in a
+  local simulation Send test raid, and for a creep Follow, Open in Memory and the Sandbox submenu.
+- **Send test raid** (`sandbox_menu.go` `raidMenu`, `engine/sandbox.go` `SandboxRaid`): names the
+  room's open edge nearest the tile and offers a lone melee invader, a small squad (melee, ranged,
+  healer) or a big boosted squad of five. The squad enters on that edge's open tiles, the first
+  nearest the tile and each next beside the last, at once between ticks, whether or not the
+  neighbour that way is claimed; the invader AI runs it from the next tick, and the event feed
+  records the raid at the first invader.
 - **Traffic** (`map_layers.go`, drawn by `iso/traffic.go`): tints each tile of the room in view by how
   many ticks creeps stood on it, blue through violet to magenta on a square-root scale, so roads read
   apart even beside a parked miner. The runner counts every room every tick (`LocalRunner.Traffic`,

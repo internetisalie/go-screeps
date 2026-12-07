@@ -31,3 +31,17 @@ func (r *LocalRunner) Sandbox(id string, edit SandboxEdit) error {
 	}
 	return err
 }
+
+// SandboxRaid sends invaders of kinds into room from its open edge nearest
+// (x, y) now, between ticks, and tells the viewer; see engine.SandboxRaid.
+func (r *LocalRunner) SandboxRaid(room string, x, y int, kinds []string, boosted bool) (int, error) {
+	if err := r.lockStep(); err != nil {
+		return 0, err
+	}
+	n, err := r.world.SandboxRaid(room, x, y, kinds, boosted)
+	r.stepMu.Unlock()
+	if err == nil {
+		r.notifyDebug()
+	}
+	return n, err
+}
