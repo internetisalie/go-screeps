@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"sync"
 	"time"
 
@@ -90,9 +89,8 @@ func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
 		cleanup()
 		return nil, fmt.Errorf("compile main.lua: %w", err)
 	}
-	ms := uint64(loadTimeLimit / time.Millisecond)
 	var res rt.Value
-	_, err = r.MainThread().CallContext(s.contextDef(ms*cpuUnitsPerMs, ms), func() (perr error) {
+	_, err = r.MainThread().CallContext(s.contextDef(cpuUnits(loadCPU)), func() (perr error) {
 		defer recoverGoPanic("npc", &perr, nil)
 		var callErr error
 		res, callErr = callRoot(r.MainThread(), rt.FunctionValue(clos))
@@ -123,9 +121,9 @@ func extractTickFn(res rt.Value) rt.Callable {
 	return nil
 }
 
-func (s *NPCScript) contextDef(cpu, wallMs uint64) rt.RuntimeContextDef {
+func (s *NPCScript) contextDef(cpu uint64) rt.RuntimeContextDef {
 	return rt.RuntimeContextDef{
-		HardLimits:     rt.RuntimeResources{Cpu: max(cpu, 1), Memory: defaultMaxMemory, Millis: max(wallMs, 1)},
+		HardLimits:     rt.RuntimeResources{Cpu: max(cpu, 1), Memory: defaultMaxMemory},
 		RequiredFlags:  botComplianceFlags,
 		FSAccess:       noFSAccess,
 		MessageHandler: s.traceFn,
@@ -154,11 +152,10 @@ func (s *NPCScript) Tick(v *engine.NPCView) {
 	tblSet(s.api, "room", rt.StringValue(v.Room()))
 	tblSet(s.api, "time", rt.IntValue(v.GameTime()))
 
-	wallMs := uint64(math.Ceil(2*s.CPU)) + 10
 	th := s.r.MainThread()
 	s.trace = nil
 	start := time.Now()
-	ctx, err := th.CallContext(s.contextDef(cpuUnits(s.CPU), wallMs), func() (perr error) {
+	ctx, err := th.CallContext(s.contextDef(cpuUnits(s.CPU)), func() (perr error) {
 		defer recoverGoPanic(s.Name(), &perr, nil)
 		_, callErr := callRoot(th, s.tickFn, rt.TableValue(s.api))
 		return callErr

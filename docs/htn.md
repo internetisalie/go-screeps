@@ -78,7 +78,7 @@ The bot decides how much CPU a search may spend; the engine only meters it and s
 - **Metering.** The search runs in a nested golua context with that CPU limit. Native work is charged before
   it is done: 16 units per node, `8 + len(method) + len(rest)` per method tried, a size-proportional charge per
   primitive, 16 per fact read, and `8 + 4n` to export the plan. Everything spent is charged to the turn.
-- **Stopping.** Running out of the allowance (or reaching the turn's wall-clock backstop) cancels the search
+- **Stopping.** Running out of the allowance cancels the search
   with `ErrPlanningBudget`; `htn.plan` returns `nil` and the turn continues normally. Other terminations, such as
   the inherited memory limit, fail closed: they terminate the turn (`TestPlanningPreservesErrors`).
 - **Telemetry.** Each VM counts calls, CPU units, methods tried and budget stops (`PlanningStats`, reported

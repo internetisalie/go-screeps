@@ -619,7 +619,7 @@ func checkMigratedRoomObjects(t *testing.T, snap screeps.RoomSnapshot, ownerID s
 func TestSandboxHardeningAdversarial(t *testing.T) {
 	vm := NewBotVM("Adversary", "u_adv")
 	defer vm.Close()
-	vm.loadLimit = 25 * time.Millisecond
+	vm.loadCPU = 25
 
 	// C3: collectgarbage and unsafe package fields must be nil.
 	if err := vm.DoString(`

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"go-screeps/internal/engine"
 
@@ -69,11 +68,11 @@ func TestPlanningPreservesErrors(t *testing.T) {
 	vm := NewBotVM("Alice", "a")
 	defer vm.Close()
 	var cancel context.CancelFunc
-	vm.tickContext, cancel = context.WithTimeout(context.Background(), time.Second)
+	vm.tickContext, cancel = context.WithCancel(context.Background())
 	defer cancel()
 	th := vm.R.MainThread()
 	budget := planningBudget{maxCPU: 500}
-	outer, err := th.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: 1000, Memory: 10000, Millis: 1000}}, func() error {
+	outer, err := th.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: 1000, Memory: 10000}}, func() error {
 		s := vm.newPlanningScope(th, budget)
 		defer s.close()
 		failure := errors.New("callback failed")
@@ -93,10 +92,10 @@ func TestPlanningAccounting(t *testing.T) {
 	vm := NewBotVM("A", "a")
 	defer vm.Close()
 	var cancel context.CancelFunc
-	vm.tickContext, cancel = context.WithTimeout(context.Background(), time.Second)
+	vm.tickContext, cancel = context.WithCancel(context.Background())
 	defer cancel()
 	th := vm.R.MainThread()
-	_, err := th.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: 1000, Millis: 1000}}, func() error {
+	_, err := th.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: 1000}}, func() error {
 		budget := planningBudget{maxCPU: 1000, reserveCPU: 400}
 		for _, want := range []uint64{600, 300} {
 			s := vm.newPlanningScope(th, budget)

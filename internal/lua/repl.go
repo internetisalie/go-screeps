@@ -1,12 +1,12 @@
 package lua
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/internetisalie/golua/lib/base"
 	rt "github.com/internetisalie/golua/runtime"
@@ -15,11 +15,11 @@ import (
 )
 
 const (
-	// consoleTimeLimit bounds one console evaluation. The console is a
-	// developer tool outside tick accounting: what it spends is not charged
-	// to the bot's bucket. The cap only keeps a runaway expression (an
-	// endless loop, a walk over a huge table) from freezing the viewer.
-	consoleTimeLimit = time.Second
+	// consoleCPU bounds one console evaluation. The console is a developer
+	// tool outside tick accounting: what it spends is not charged to the
+	// bot's bucket. The cap only keeps a runaway expression (an endless
+	// loop, a walk over a huge table) from freezing the viewer.
+	consoleCPU       = 1000
 	maxConsoleOutput = 16 * 1024
 	// Tables render this deep, with this many entries per table.
 	consoleTableDepth   = 2
@@ -32,8 +32,8 @@ const (
 var (
 	// ErrNoSuchBot reports a console command for a bot the runner does not have.
 	ErrNoSuchBot = errors.New("no such bot")
-	// ErrConsoleCap reports a console command stopped at consoleTimeLimit.
-	ErrConsoleCap = errors.New("console command stopped at its time cap")
+	// ErrConsoleCap reports a console command stopped at consoleCPU.
+	ErrConsoleCap = errors.New("console command stopped at its CPU cap")
 )
 
 // EvalConsole runs src in username's VM, like the Screeps console.
@@ -89,12 +89,8 @@ func (vm *BotVM) evalConsole(world *engine.World, src string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	limit := consoleTimeLimit
-	if vm.loadLimit > 0 {
-		limit = vm.loadLimit
-	}
-	ms := uint64(limit / time.Millisecond)
-	def := vm.contextDef(ms*cpuUnitsPerMs, ms)
+	limit := cmp.Or(vm.loadCPU, consoleCPU)
+	def := vm.contextDef(cpuUnits(limit))
 
 	var out consoleOutput
 	vm.console = &out
@@ -105,7 +101,7 @@ func (vm *BotVM) evalConsole(world *engine.World, src string) (string, error) {
 	ctx, err := th.CallContext(def, func() (perr error) {
 		defer recoverGoPanic(vm.Username, &perr, vm.releaseWorld)
 		var cancel context.CancelFunc
-		vm.tickContext, cancel = context.WithTimeout(context.Background(), limit)
+		vm.tickContext, cancel = context.WithCancel(context.Background())
 		defer func() { cancel(); vm.tickContext = nil }()
 		vm.mem.take(tblGet(vm.screepsMod, "Memory"))
 		snapshotted = true
@@ -130,7 +126,7 @@ func (vm *BotVM) evalConsole(world *engine.World, src string) (string, error) {
 			if snapshotted {
 				tblSet(vm.screepsMod, "Memory", vm.mem.restore())
 			}
-			return out.String(), fmt.Errorf("%w (%v); Memory changes discarded", ErrConsoleCap, limit)
+			return out.String(), fmt.Errorf("%w (%g CPU); Memory changes discarded", ErrConsoleCap, limit)
 		}
 		if errors.Is(err, ErrGoPanic) && snapshotted {
 			tblSet(vm.screepsMod, "Memory", vm.mem.restore())

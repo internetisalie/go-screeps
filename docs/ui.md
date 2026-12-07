@@ -217,7 +217,7 @@ time appears only in Engine Timing, where it decides throughput.
   most once a second, `BotVM.MemorySize`). Three area charts, one value per tick: CPU against a limit
   line, with red marks on interrupted turns; Bucket from 0 to its maximum; and **Allocated per turn**,
   noted with its mean, its peak and the 64 MiB a turn may allocate (`lua.TurnMemoryLimit`). For an NPC
-  script, CPU scaled to its peak, since its limit is a backstop far above what it uses, and allocation;
+  script, CPU scaled to its peak, since its limit is far above what it uses, and allocation;
   it has no bucket and no Memory. The figures scroll when the panel is shorter than they are.
 - **Engine Timing** (all bots, same window): measured t/s against the requested rate (or "paused"), wall
   time per tick, and a stacked bar of where a tick goes: bots (the slowest bot), world step, summaries,

@@ -158,7 +158,7 @@ func TestOrderedNextChargesCPU(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx, err := th.CallContext(vm.contextDef(1<<40, 60_000), func() error {
+		ctx, err := th.CallContext(vm.contextDef(1<<40), func() error {
 			_, callErr := callRoot(th, rt.FunctionValue(clos))
 			return callErr
 		})

@@ -312,11 +312,6 @@ func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err := h.runner.AttachEmbeddedBot(user, room, b.FS, b.Subdir); err != nil {
 		return nil, err
 	}
-	// The CPU limit still holds; the wall clock, a backstop for stalled Go calls, would fail
-	// tests on a busy machine, as when go test runs packages side by side.
-	if vm := h.botVM(user); vm != nil {
-		vm.turnWall = scenarioTurnWall
-	}
 	if c.NArgs() > 3 {
 		if err := h.setLevel(c, room); err != nil {
 			return nil, err
@@ -324,9 +319,6 @@ func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	return c.Next(), nil
 }
-
-// scenarioTurnWall is the wall-clock backstop for a scenario bot's turn.
-const scenarioTurnWall = 2 * time.Second
 
 // setLevel applies sim.bot's opts.level to the controller of room.
 func (h *scenarioHost) setLevel(c *rt.GoCont, room string) error {

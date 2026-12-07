@@ -67,7 +67,7 @@ end
 func TestConsoleCapDiscardsMemoryAndSparesBucket(t *testing.T) {
 	runner, vm := consoleRunner(t, `return function() end`)
 	runner.StepTick()
-	vm.loadLimit = 50 * time.Millisecond
+	vm.loadCPU = 50
 	bucket, seq := vm.Bucket, vm.Turn().Seq
 
 	start := time.Now()

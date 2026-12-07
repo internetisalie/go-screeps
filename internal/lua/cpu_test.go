@@ -4,7 +4,6 @@ import (
 	"errors"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"go-screeps/internal/engine"
 )
@@ -94,7 +93,6 @@ end
 `)
 	vm.CPU = CPUConfig{Limit: 10, TickLimitMax: 30, BucketMax: 50}
 	vm.Bucket = 45
-	vm.turnWall = 10 * time.Second // metered CPU decides here, not host speed (-race)
 
 	if err := vm.RunTick(w); err != nil {
 		t.Fatal(err)

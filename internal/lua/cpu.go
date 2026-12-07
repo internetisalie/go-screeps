@@ -26,8 +26,8 @@ import (
 //     server catches its timeout and still saves Memory (driver/runtime.js).
 //   - After each turn, bucket = clamp(bucket + limit - used, 0, BucketMax).
 //
-// A wall-clock backstop (a multiple of tickLimit) still guards against a Go
-// call that stalls without charging CPU.
+// Nothing is limited by wall-clock time, which depends on the machine: host
+// functions charge CPU for the work they do, and wall time is only reported.
 
 // CPUConfig sets a bot's Screeps-style CPU allowance, in CPU (metered ms).
 type CPUConfig struct {
@@ -99,7 +99,7 @@ type CPUTurn struct {
 	Used        float64 // CPU charged to the turn, including Game preparation
 	TickLimit   float64 // hard budget the turn ran under
 	Bucket      float64 // bucket after the turn
-	Interrupted bool    // the turn reached tickLimit (or the wall backstop)
+	Interrupted bool    // the turn reached tickLimit
 	// Alloc is the bytes the turn allocated, as golua counts them against TurnMemoryLimit: it
 	// never counts down for what the garbage collector frees.
 	Alloc uint64

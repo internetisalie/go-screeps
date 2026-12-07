@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	rt "github.com/internetisalie/golua/runtime"
 )
@@ -21,66 +20,49 @@ type planningBudget struct {
 // context.Cause(ctx) after run and before close. Only ordinary callback errors
 // are returned; a parent hard-limit violation terminates the calling tick.
 type planningScope struct {
-	ctx       context.Context
-	cancel    context.CancelCauseFunc
-	stopTimer context.CancelFunc
-	cpu       uint64
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	cpu    uint64
 }
 
 func (vm *BotVM) newPlanningScope(t *rt.Thread, b planningBudget) *planningScope {
-	tickEnd, ok := vm.tickContext.Deadline()
-	if !ok {
-		panic("planning requires a bounded tick")
+	if vm.tickContext == nil {
+		panic("planning requires an active tick")
 	}
-	now := time.Now()
 	remaining := t.UnusedCPU()
-	// Keep the child limits strictly inside the parent limits. In particular,
+	// Keep the child limit strictly inside the parent limit. In particular,
 	// zero is golua's spelling for unlimited, not an empty slice.
 	b.reserveCPU = max(b.reserveCPU, 1)
 	var cpu uint64
 	if remaining > b.reserveCPU {
 		cpu = min(b.maxCPU, remaining-b.reserveCPU)
 	}
-	// Wall time only backstops the slice, as it does the turn.
-	wall := tickEnd.Sub(now)
-	deadline, stop := context.WithDeadlineCause(vm.tickContext, now.Add(max(wall, 0)), ErrPlanningBudget)
-	ctx, cancel := context.WithCancelCause(deadline)
-	s := &planningScope{ctx: ctx, cancel: cancel, stopTimer: stop, cpu: cpu}
-	if cpu == 0 || wall < time.Millisecond {
+	ctx, cancel := context.WithCancelCause(vm.tickContext)
+	s := &planningScope{ctx: ctx, cancel: cancel, cpu: cpu}
+	if cpu == 0 {
 		cancel(ErrPlanningBudget)
 	}
 	return s
 }
 
-func (s *planningScope) close() { s.cancel(nil); s.stopTimer() }
+func (s *planningScope) close() { s.cancel(nil) }
 
 func (s *planningScope) run(t *rt.Thread, fn func(context.Context) error) error {
-	end, _ := s.ctx.Deadline()
-	ms := time.Until(end).Milliseconds()
-	if ms <= 0 {
-		s.cancel(ErrPlanningBudget)
-	}
 	if s.ctx.Err() != nil {
 		return nil
 	}
 	// PushContext inherits the active sandbox permissions and memory ceiling;
 	// PopContext charges the child to the parent, even on child termination.
-	child, err := t.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: s.cpu, Millis: uint64(ms)}}, func() error { return fn(s.ctx) })
+	child, err := t.CallContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Cpu: s.cpu}}, func() error { return fn(s.ctx) })
 	var term rt.ContextTerminationError
 	if child.Status() == rt.StatusKilled && errors.As(err, &term) {
-		// golua v0.4.1 exposes a typed termination but only its message
-		// identifies the resource. Fail closed for inherited memory/other kills.
-		limits := child.HardLimits()
-		switch term.Error() {
-		case fmt.Sprintf("CPU limit of %d exceeded", limits.Cpu), fmt.Sprintf("time limit of %d exceeded", limits.Millis):
+		// golua exposes a typed termination but only its message identifies
+		// the resource. Fail closed for inherited memory/other kills.
+		if term.Error() == fmt.Sprintf("CPU limit of %d exceeded", child.HardLimits().Cpu) {
 			s.cancel(ErrPlanningBudget)
 			return nil
-		default:
-			t.TerminateContext("%s", term.Error())
 		}
-	}
-	if !time.Now().Before(end) {
-		s.cancel(ErrPlanningBudget)
+		t.TerminateContext("%s", term.Error())
 	}
 	return err
 }

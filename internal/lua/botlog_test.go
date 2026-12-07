@@ -157,7 +157,6 @@ end
 `})
 	vm.CPU = CPUConfig{Limit: 5, TickLimitMax: 5, BucketMax: 0}
 	vm.Bucket = 0
-	vm.turnWall = 10 * time.Second
 	want := []string{"main.lua:7: in function 'deeper'", "main.lua:10: in function 'plan'", "main.lua:14: in function <anonymous>"}
 	for turn := 1; turn <= 3; turn++ {
 		runner.StepTick()
@@ -237,7 +236,6 @@ end
 `})
 	vm.CPU = CPUConfig{Limit: 5, TickLimitMax: 5, BucketMax: 0}
 	vm.Bucket = 0
-	vm.turnWall = 10 * time.Second
 	// A failed console command must not leave its stack for the next turn.
 	if _, err := runner.EvalConsole("Con", `error("console slip")`); err == nil {
 		t.Fatal("console error not reported")

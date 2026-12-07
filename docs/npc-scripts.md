@@ -39,8 +39,8 @@ intent is applied, with the `npc` table below (`World.runNPCsLocked`). Creeps th
 and creeps belonging to a stronghold, do not count: the stronghold AI drives those.
 
 It runs in the bots' sandbox (no `io`, `os` or `debug`; `require` loads sibling `.lua` files) under its
-own limit: 50 CPU of the bots' metered CPU per call, with a wall-clock backstop. `main.lua` itself loads
-under a 2 s limit. A call that raises or runs out of CPU keeps the intents it queued before it stopped.
+own limit: 50 CPU of the bots' metered CPU per call. `main.lua` itself loads under the bots' 2,000 CPU
+load limit. Neither is limited by wall-clock time. A call that raises or runs out of CPU keeps the intents it queued before it stopped.
 Its error goes to the script's log with its Lua stack, becomes its `LastError`, and goes to the terminal
 when it differs from the one before; the next call runs as usual. The log keeps the last 500 entries.
 

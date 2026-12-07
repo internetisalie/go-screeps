@@ -110,6 +110,7 @@ func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	}
 	st := ReloadStatus{Tick: vm.gameTime, Forced: true, Script: s.Label()}
 	st.Files = len(vm.modTimes)
+	st.CPU, st.Wall = vm.lastLoad.CPU, vm.lastLoad.Wall
 	vm.noteReload(st)
 	vm.logSystem(LogInfo, "", "Script replaced with "+s.Label())
 	return nil

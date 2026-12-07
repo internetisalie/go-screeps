@@ -66,6 +66,10 @@ type ReloadStatus struct {
 	Forced bool   // asked for with Reload rather than seen as a file change
 	// Script is the script a ReplaceBotScript put in, by its Label; empty for a reload.
 	Script string
+	// CPU and Wall are what running main.lua took, its requires included; zero when it failed.
+	// Wall is a metric only: nothing is stopped by wall-clock time.
+	CPU  float64
+	Wall time.Duration
 }
 
 // CheckReload checks if any .lua file in dirPath has been modified, added, or removed.
@@ -97,9 +101,11 @@ func (vm *BotVM) reload(force bool) (bool, error) {
 		vm.noteReload(st)
 		return true, err
 	}
+	st.CPU, st.Wall = vm.lastLoad.CPU, vm.lastLoad.Wall
 	vm.noteReload(st)
 
-	vm.logSystem(LogInfo, "", fmt.Sprintf("Reloaded scripts (%d files) from %s", len(current), vm.dirPath))
+	vm.logSystem(LogInfo, "", fmt.Sprintf("Reloaded scripts (%d files) from %s in %.1f CPU, %s wall",
+		len(current), vm.dirPath, st.CPU, st.Wall.Round(time.Millisecond)))
 	return true, nil
 }
 
@@ -123,6 +129,7 @@ func (vm *BotVM) Reloads() (bool, *ReloadStatus) {
 
 func (vm *BotVM) loadMain() error {
 	vm.requireCount = 0
+	vm.lastLoad = ReloadStatus{}
 	data, err := vm.readBotFile("main.lua")
 	if err != nil {
 		return fmt.Errorf("load main.lua: %w", err)
@@ -134,6 +141,7 @@ func (vm *BotVM) loadMain() error {
 	}
 
 	var retVal rt.Value
+	start := time.Now()
 	ctx, err := vm.R.MainThread().CallContext(vm.contextDef(vm.loadContextLimits()), func() (perr error) {
 		defer recoverGoPanic(vm.Username, &perr, vm.releaseWorld)
 		var callErr error
@@ -146,6 +154,10 @@ func (vm *BotVM) loadMain() error {
 			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 		}
 		return fmt.Errorf("execute main.lua: %w", err)
+	}
+	vm.lastLoad.Wall = time.Since(start)
+	if ctx != nil {
+		vm.lastLoad.CPU = unitsCPU(ctx.UsedResources().Cpu)
 	}
 	vm.loopFn = extractLoopFn(retVal)
 	return nil

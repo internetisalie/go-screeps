@@ -1,12 +1,12 @@
 package lua
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
-	"math"
 	"strings"
 	"sync"
 	"time"
@@ -26,8 +26,8 @@ import (
 const (
 	defaultMaxLogs      = 500
 	defaultMaxMemory    = TurnMemoryLimit
-	cpuUnitsPerMs       = 70_000          // golua units per CPU: ~14 ns per Lua instruction, measured
-	loadTimeLimit       = 2 * time.Second // module loading and console commands, outside tick accounting
+	cpuUnitsPerMs       = 70_000 // golua units per CPU: ~14 ns per Lua instruction, measured
+	loadCPU             = 2000   // CPU for loading a bot's modules, outside tick accounting
 	maxLogLineLen       = 4096
 	maxVisualsPerTick   = 500
 	maxVisualPolyPoints = 256
@@ -64,9 +64,8 @@ type BotVM struct {
 	// tells a repeat of it from a new failure (see logError).
 	failure        TurnFailure
 	failureKind    string
-	worldReads     int           // world read locks the running binding holds; see rlockWorld
-	loadLimit      time.Duration // overrides loadTimeLimit in tests
-	turnWall       time.Duration // overrides a turn's wall backstop in tests
+	worldReads     int     // world read locks the running binding holds; see rlockWorld
+	loadCPU        float64 // overrides loadCPU and consoleCPU in tests
 	turnLimit      float64
 	limit          float64 // Game.cpu.limit for this turn, from the GCL at its start
 	turnSeq        uint64
@@ -86,6 +85,7 @@ type BotVM struct {
 	dirPath       string
 	modTimes      map[string]time.Time
 	reloaded      *ReloadStatus // the last reload, guarded by statsMu
+	lastLoad      ReloadStatus  // CPU and Wall of the last successful main.lua run
 	loadedModules map[string]bool
 	requireCount  int
 
@@ -240,13 +240,14 @@ var noFSAccess = func() *safeio.FSAccess {
 	return a
 }()
 
-// contextDef builds sandbox limits: cpu in golua units, wall in ms as a backstop.
-func (vm *BotVM) contextDef(cpu uint64, wallMs uint64) rt.RuntimeContextDef {
+// contextDef builds sandbox limits, cpu in golua units. There is no wall-clock
+// limit: how long a call takes depends on the machine, so it is a metric
+// (TurnSample.Wall), never a reason to stop a bot.
+func (vm *BotVM) contextDef(cpu uint64) rt.RuntimeContextDef {
 	return rt.RuntimeContextDef{
 		HardLimits: rt.RuntimeResources{
 			Cpu:    max(cpu, 1),
 			Memory: defaultMaxMemory,
-			Millis: max(wallMs, 1),
 		},
 		RequiredFlags:  botComplianceFlags,
 		FSAccess:       noFSAccess,
@@ -255,13 +256,8 @@ func (vm *BotVM) contextDef(cpu uint64, wallMs uint64) rt.RuntimeContextDef {
 }
 
 // loadContextLimits bounds module loading and console commands.
-func (vm *BotVM) loadContextLimits() (uint64, uint64) {
-	limit := vm.loadLimit
-	if limit <= 0 {
-		limit = loadTimeLimit
-	}
-	ms := uint64(limit / time.Millisecond)
-	return ms * cpuUnitsPerMs, ms
+func (vm *BotVM) loadContextLimits() uint64 {
+	return cpuUnits(cmp.Or(vm.loadCPU, loadCPU))
 }
 
 // Stats returns the last tick's CPU duration and error string in a thread-safe manner.
@@ -471,18 +467,13 @@ func (vm *BotVM) RunTick(world *engine.World) error {
 	vm.tickStart = time.Now()
 	limit := vm.tickLimit()
 	vm.turnLimit = limit
-	// The wall clock is only a backstop for Go calls that stall without charging CPU.
-	wallMs := uint64(math.Ceil(2*limit)) + 10
-	if vm.turnWall > 0 {
-		wallMs = uint64(vm.turnWall / time.Millisecond)
-	}
-	def := vm.contextDef(cpuUnits(limit), wallMs)
+	def := vm.contextDef(cpuUnits(limit))
 	snapshotted := false
 	th := vm.R.MainThread()
 	ctx, err := th.CallContext(def, func() (perr error) {
 		defer recoverGoPanic(vm.Username, &perr, vm.releaseWorld)
 		var cancel context.CancelFunc
-		vm.tickContext, cancel = context.WithTimeout(context.Background(), time.Duration(def.HardLimits.Millis)*time.Millisecond)
+		vm.tickContext, cancel = context.WithCancel(context.Background())
 		defer func() { cancel(); vm.tickContext = nil }()
 		th.RequireCPU(chargeTurn)
 		vm.mem.take(tblGet(vm.screepsMod, "Memory"))

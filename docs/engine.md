@@ -117,7 +117,7 @@ makes it so:
   and a draw counter (`internal/engine/minerals.go` `mineralRandom`), not a process RNG;
 - CPU is metered, not timed, so the same turn is interrupted at the same point every run.
 
-Exceptions: a turn killed by the wall-clock backstop; Lua table keys that are tables, functions or
+Exceptions: Lua table keys that are tables, functions or
 userdata; and a directory bot whose files change during the run. Whole-run reproducibility has no test
 yet (see [Open](#open)).
 
@@ -132,12 +132,14 @@ loaded modules and `Memory` table between ticks.
 `loaded`. `require` is the VM's own: `require('screeps')` returns the API module, `require('htn')` the
 planner, and any other name loads a sibling `.lua` file of the bot (`hive.lua` falls back to the
 embedded shared library). A turn may load at most 64 modules, each charged 5,000 units. Every call runs
-in a golua context with hard limits on CPU, memory (64 MiB) and wall time; file system access is denied.
+in a golua context with hard limits on CPU and memory (64 MiB); file system access is denied. Nothing is
+limited by wall-clock time, which depends on the machine: host functions charge CPU for their work, and wall
+time is only reported (the Profiler's wall time per turn, a reload's load time).
 
 **Loading.** `main.lua` returns the loop function or a table with `loop` (`extractLoopFn`). Embedded bots
 load from the binary (`LoadFS`); `-bot Name=Dir@Room` bots load from a directory (`LoadDir`) and reload
-when any `.lua` file changes, checked at the start of each turn, keeping `Memory`. Loading runs under
-a 2 s limit outside CPU accounting.
+when any `.lua` file changes, checked at the start of each turn, keeping `Memory`. Loading has a limit of
+2,000 CPU (`loadCPU`) outside tick accounting; compiling a required module is charged by its size.
 
 **Game and Memory.** No game globals are placed in `_G`. The loop is called as `loop(Game, Memory)`;
 both are also fields of `require('screeps')`. `Game` is rebuilt every turn (`refreshGame`): rooms the
@@ -164,7 +166,7 @@ not record; sorted is the nearest reproducible choice.
 in a bot's VM, like the Screeps console. It runs between ticks under the step lock, refreshes `Game`
 first, and exposes `Game` and `Memory` as globals in a console environment that persists between
 commands and falls through to the bot's globals. Intents it queues apply next tick and Memory changes
-persist. It has a 1 s cap and is not charged to the bucket; a capped command loses its Memory changes.
+persist. It has a 1,000 CPU cap (`consoleCPU`) and is not charged to the bucket; a capped command loses its Memory changes.
 The viewer's Console page (F6) uses it.
 
 ## CPU model
@@ -209,8 +211,7 @@ The whole turn counts against `tickLimit`, Game preparation and the Memory snaps
 changes are discarded in place from the snapshot taken at turn start (`memSnapshot`; subtables keep their
 identity, so references a bot holds stay valid). The turn is charged the full `tickLimit`, counted in
 `BotVM.Interrupts`, and logged. The private server keeps Memory written before a timeout; the rollback is
-a deliberate divergence. A wall-clock backstop of 2 × `tickLimit` + 10 ms remains for Go calls that
-stall without charging CPU. Buckets are saved per bot with the world.
+a deliberate divergence. Buckets are saved per bot with the world.
 
 **Scheduling is the bot's job.** The engine only meters and interrupts. The stock bots admit deferrable
 work while `Game.cpu.getUsed()` is under `Game.cpu.limit` and shed it as the bucket drains; see

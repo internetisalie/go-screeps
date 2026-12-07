@@ -292,7 +292,8 @@ func (s *workbenchPaneState) reloadRow(th *theme.Theme, bot string, last *lua.Re
 			how = "asked for"
 		}
 		status = fmt.Sprintf("Reloaded at tick %s", groupDigits(float64(last.Tick)))
-		tip = fmt.Sprintf("%d files; %s. Memory was kept.", last.Files, how)
+		tip = fmt.Sprintf("%d files; %s. Loading took %.1f CPU, %s wall. Memory was kept.",
+			last.Files, how, last.CPU, formatMs(last.Wall))
 	}
 	button := widgets.IconButton("Reload scripts", "Reload "+bot+"'s scripts from disk now, keeping Memory", icons.Glyph("reset"), false, func() { s.reload(bot) })
 	return basic.Padding{Insets: geom.Insets{Left: 8, Right: 4}, Child: basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
@@ -423,7 +424,7 @@ func (s *workbenchPaneState) workbenchProfiler(th *theme.Theme, b lua.BotMetrics
 	cpuTop, ref, note := float32(max(st.Peak, st.Limit)*1.15), float32(st.Limit), fmt.Sprintf("limit %s · peak %.2f", trimFloat(st.Limit), st.Peak)
 	title := "CPU & Bucket Profiler (" + b.Username + ")"
 	if b.NPC {
-		// Its limit is a backstop far above what it uses: scale to the peak.
+		// Its limit is far above what it uses: scale to the peak.
 		cpuTop, ref, note = float32(max(st.Peak, 0.01)*1.15), 0, fmt.Sprintf("peak %.2f", st.Peak)
 		title = "CPU Profiler (" + b.Username + ", NPC script)"
 		figures[0] = statBlock(th, "CPU (per tick)", fmt.Sprintf("%.2f", st.Mean), npcRooms(b.Turns), sty.Chart.CPU)
