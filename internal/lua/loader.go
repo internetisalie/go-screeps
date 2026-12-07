@@ -8,11 +8,13 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"go-screeps/bots/shared"
 
+	"github.com/internetisalie/golua/code"
 	rt "github.com/internetisalie/golua/runtime"
 )
 
@@ -123,13 +125,12 @@ func (vm *BotVM) Reloads() (bool, *ReloadStatus) {
 
 func (vm *BotVM) loadMain() error {
 	vm.requireCount = 0
-	data, err := vm.readBotFile("main.lua")
+	vm.precompile()
+	clos, _, err := vm.loadChunk("main.lua")
 	if err != nil {
-		return fmt.Errorf("load main.lua: %w", err)
-	}
-
-	clos, err := vm.R.CompileAndLoadLuaChunk("main.lua", data, rt.TableValue(vm.R.GlobalEnv()))
-	if err != nil {
+		if errors.As(err, new(readError)) {
+			return fmt.Errorf("load main.lua: %w", err)
+		}
 		return fmt.Errorf("compile main.lua: %w", err)
 	}
 
@@ -218,16 +219,11 @@ func (vm *BotVM) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	vm.requireCount++
 	t.RequireCPU(5000)
 
-	data, err := vm.readBotFile(relPath)
+	clos, size, err := vm.loadChunk(relPath)
 	if err != nil {
 		return nil, fmt.Errorf("require(%q): %s", modName, err.Error())
 	}
-	t.RequireSize(uintptr(len(data)))
-
-	clos, err := vm.R.CompileAndLoadLuaChunk(relPath, data, rt.TableValue(vm.R.GlobalEnv()))
-	if err != nil {
-		return nil, fmt.Errorf("require(%q): %s", modName, err.Error())
-	}
+	t.RequireSize(uintptr(size))
 
 	res, err := rt.Call1(t, rt.FunctionValue(clos))
 	if err != nil {
@@ -242,6 +238,80 @@ func (vm *BotVM) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	vm.loadedModules[modName] = true
 	return c.PushingNext1(t.Runtime, res), nil
+}
+
+// compiled is one bot file compiled ahead of loading, or why it did not compile.
+type compiled struct {
+	unit *code.Unit
+	size int // source bytes
+	err  error
+}
+
+// readError is a bot file that could not be read, as opposed to one that did
+// not compile.
+type readError struct{ error }
+
+func (e readError) Unwrap() error { return e.error }
+
+// precompile compiles every .lua file of the bot before main.lua runs, so the
+// load limit (loadTimeLimit) measures the bot's own code and not the compiler;
+// require then only loads the compiled unit. A file that does not compile
+// keeps its error until something requires it.
+func (vm *BotVM) precompile() {
+	vm.units = make(map[string]compiled)
+	var files []string
+	switch {
+	case vm.dirPath != "":
+		for f := range vm.modTimes {
+			files = append(files, f)
+		}
+	case vm.fsys != nil:
+		root := vm.subdir
+		if root == "" {
+			root = "."
+		}
+		_ = fs.WalkDir(vm.fsys, root, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(strings.ToLower(d.Name()), ".lua") {
+				if vm.subdir != "" {
+					p = strings.TrimPrefix(p, vm.subdir+"/")
+				}
+				files = append(files, p)
+			}
+			return nil
+		})
+	}
+	if !slices.Contains(files, "hive.lua") {
+		files = append(files, "hive.lua") // readBotFile falls back to the shared kernel
+	}
+	for _, f := range files {
+		if c, ok := vm.compile(f); ok {
+			vm.units[f] = c
+		}
+	}
+}
+
+// compile reads and compiles one bot file; ok is false when it cannot be read.
+func (vm *BotVM) compile(relPath string) (c compiled, ok bool) {
+	data, err := vm.readBotFile(relPath)
+	if err != nil {
+		return compiled{err: readError{err}}, false
+	}
+	unit, sz, err := vm.R.CompileLuaChunk(relPath, data)
+	vm.R.ReleaseMem(sz)
+	return compiled{unit: unit, size: len(data), err: err}, true
+}
+
+// loadChunk returns the closure that runs relPath and its source size,
+// compiled by precompile, or now when precompile did not see the file.
+func (vm *BotVM) loadChunk(relPath string) (*rt.Closure, int, error) {
+	c, ok := vm.units[relPath]
+	if !ok {
+		c, _ = vm.compile(relPath)
+	}
+	if c.err != nil {
+		return nil, 0, c.err
+	}
+	return vm.R.LoadLuaUnit(c.unit, rt.TableValue(vm.R.GlobalEnv())), c.size, nil
 }
 
 func loadedModuleTable(vm *BotVM) *rt.Table {
