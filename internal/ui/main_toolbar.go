@@ -94,4 +94,9 @@ func commandButton(label, tip string, icon *paint.Path, style control.ButtonStyl
 	return overlay.Tooltip{Message: tip, Child: control.Button{Label: label, Icon: icon, Style: style, Size: control.ButtonSmall, OnPress: press}}
 }
 
-func (s *viewerState) showPage(page viewerPage) { s.SetState(func() { s.page = page }) }
+func (s *viewerState) showPage(page viewerPage) {
+	s.SetState(func() { s.page = page })
+	if s.wake != nil {
+		s.wake() // the World page animates
+	}
+}

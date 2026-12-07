@@ -7,10 +7,10 @@ import (
 )
 
 // frameClock runs the World page's animation frames (creep easing, the
-// followed creep, the model-loading notice) only while there is something to
-// animate. Wake starts it; a frame that reports nothing moved stops it,
-// unless a Wake came after that frame was posted. Asleep, it posts nothing,
-// so a paused, still viewer costs no CPU.
+// followed creep, the model-loading notice, pings, the map's own animations)
+// only while there is something to animate. Wake starts it; a frame that
+// reports nothing moved stops it, unless a Wake came after that frame was
+// posted. Asleep, it posts nothing, so the other pages cost no CPU for it.
 type frameClock struct {
 	mu    sync.Mutex
 	awake bool

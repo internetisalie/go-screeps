@@ -32,9 +32,12 @@ bookmarks, and starts the ticks.
 **Updates.** The local runner, or the server client, runs off the UI thread
 and calls `session.onUpdate` after each tick. A `refreshScheduler` coalesces
 those calls onto the UI thread, where `applySnapshot` takes the new snapshot. At Max speed snapshots are
-capped at 30 a second. A separate 16 ms ticker eases creeps between tiles
-(`creep_motion.go`) and keeps a followed creep centred; it repaints the map
-through `worldScene.signal` without rebuilding any widgets.
+capped at 30 a second. A separate 16 ms ticker (`frame_clock.go`) eases
+creeps between tiles (`creep_motion.go`), keeps a followed creep centred and
+fades event pings at 60 frames a second; otherwise it still repaints the
+World page 30 times a second, so the map's own animations run on the clock,
+not on ticks, paused or not. It repaints through `worldScene.signal` without
+rebuilding any widgets, and stops on the other pages.
 
 **The scene.** `worldScene` is the world as shown: the snapshot, the camera,
 the painter, creep motion, playback speed, follow mode and blueprints. Every

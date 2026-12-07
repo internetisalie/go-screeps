@@ -111,20 +111,25 @@ func (v viewerApp) CreateState() core.State {
 	v.launch.start(s, v.room)
 
 	// 60 FPS frames while creeps ease between tiles, the camera follows one,
-	// event pings fade or the models load; none while the view is still (see
-	// frameClock).
+	// event pings fade or the models load. Otherwise the World page still
+	// draws 30 a second, so the map's own animations (sources, spawns, the
+	// shaders' time) run on the clock rather than on ticks, paused or not.
+	// Other pages draw none (see frameClock).
 	s.frames = newFrameClock()
 	s.wake = s.frames.Wake
 	s.frames.Wake()
+	var odd bool
 	go s.frames.run(ctx, 16*time.Millisecond, gowaku.Post, func() bool {
 		now := time.Now()
 		moving := s.motion.advance(now)
 		loading := s.modelsLoading()
 		active := s.centerOnFollowedUnit() || moving || loading || iso.PingsLive(s.painter.Pings, now)
-		if active {
+		ambient := s.page == worldPage && iso.ModelsReady()
+		odd = !odd
+		if active || (ambient && odd) {
 			s.signal.Notify()
 		}
-		return active
+		return active || ambient
 	})
 
 	return s

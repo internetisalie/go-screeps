@@ -36,6 +36,9 @@ func (s *viewerState) connectRemote(cfg remoteLaunch, room string) {
 	s.world.selectedStackIdx = 0
 	s.motion.reset()
 	s.painter.ClearUnitTracking()
+	if s.wake != nil {
+		s.wake() // the World page animates
+	}
 }
 
 // switchToLocal closes the server connection and opens the local simulation, from its save.
