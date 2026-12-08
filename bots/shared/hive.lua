@@ -19,6 +19,27 @@ local BLOCK_TICKS = 50
 local variants = setmetatable({}, {__mode='k'})
 local NO_OPTS = {}
 
+-- The moveTo options for opts: planned round creeps (avoid) or through them, and within the
+-- creep's room (local_). Built once per opts table and kept with it.
+local function variant(opts,avoid,local_)
+    if opts.ignoreCreeps~=nil and not local_ then return opts end
+    local set=variants[opts]
+    if not set then set={};variants[opts]=set end
+    local key=(avoid and 'avoid' or 'free')..(local_ and '1' or '')
+    local v=set[key]
+    if not v then
+        v={}
+        for k,x in pairs(opts) do v[k]=x end
+        if opts.ignoreCreeps==nil then
+            v.ignoreCreeps=not avoid
+            if avoid then v.reusePath=0 end
+        end
+        if local_ then v.maxRooms=1 end
+        set[key]=v
+    end
+    return v
+end
+
 ---Like creep:moveTo, as moveTo(creep, target, opts) or moveTo(creep, x, y, opts), planning
 ---through other creeps unless the creep is stuck or opts.ignoreCreeps says otherwise.
 function H.moveTo(creep,a,b,c)
@@ -43,26 +64,17 @@ function H.moveTo(creep,a,b,c)
     -- round a jam, would leave a creep whose role works one room where its role cannot see.
     local tp=type(a)=='number' and pos or (a.pos or a)
     local local_=opts.maxRooms==nil and tp.roomName==pos.roomName
-    local v=opts
-    if opts.ignoreCreeps==nil or local_ then
-        local set=variants[opts]
-        if not set then set={};variants[opts]=set end
-        local avoid=(opts.ignoreCreeps==nil and (s.avoid or 0)>now) and 'avoid' or 'free'
-        local key=avoid..(local_ and '1' or '')
-        v=set[key]
-        if not v then
-            v={}
-            for k,x in pairs(opts) do v[k]=x end
-            if opts.ignoreCreeps==nil then
-                v.ignoreCreeps=avoid=='free'
-                if avoid=='avoid' then v.reusePath=0 end
-            end
-            if local_ then v.maxRooms=1 end
-            set[key]=v
-        end
+    local avoid=opts.ignoreCreeps==nil and (s.avoid or 0)>now
+    local v=variant(opts,avoid,local_)
+    local rc
+    if type(a)=='number' then rc=creep:moveTo(a,b,v) else rc=creep:moveTo(a,v) end
+    -- Round creeps there may be no way at all, as in a corridor one tile wide with a creep
+    -- coming the other way. Move through them: two creeps moving into each other's tiles swap.
+    if avoid and rc==sc.ERR.NO_PATH then
+        v=variant(opts,false,local_)
+        if type(a)=='number' then rc=creep:moveTo(a,b,v) else rc=creep:moveTo(a,v) end
     end
-    if type(a)=='number' then return creep:moveTo(a,b,v) end
-    return creep:moveTo(a,v)
+    return rc
 end
 
 -- A resolved order never owns the role's state machine. A changed room, role,

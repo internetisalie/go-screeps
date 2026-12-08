@@ -394,3 +394,65 @@ function test_starter_home_role_outside_its_room_goes_home()
     local rooms = track(name, 60)
     assert(rooms[#rooms] == "W9N5", "still in " .. tostring(rooms[#rooms]) .. " after 60 ticks")
 end
+
+-- W9N8 (seed 3, about 410,000 ticks in) reaches its east exit through a corridor one tile wide.
+-- Remote creeps bound out met loaded haulers bound home in it. Each, stuck, planned round the
+-- other as a wall, found no path in a corridor one tile wide, and backed off from the exit
+-- standing still; with neither moving into the other's tile the engine never swapped them.
+-- 66,000 idle creep-ticks in 40,000.
+local function corridorHome()
+    local rows = {}
+    for y = 0, 49 do
+        if y >= 20 and y <= 29 then
+            rows[#rows + 1] = string.rep("#", 46) .. "." .. "###"
+        elseif y <= 30 or y >= 41 then
+            rows[#rows + 1] = string.rep(".", 49) .. "#"
+        else
+            rows[#rows + 1] = string.rep(".", 50)
+        end
+    end
+    return rows
+end
+
+local function corridorRemote()
+    local rows = {}
+    for y = 0, 49 do
+        if y >= 31 and y <= 40 then
+            rows[#rows + 1] = string.rep(".", 50)
+        else
+            rows[#rows + 1] = "#" .. string.rep(".", 49)
+        end
+    end
+    return rows
+end
+
+function test_starter_remote_creeps_pass_head_on_in_a_corridor()
+    sim.room("W9N5", { rows = corridorHome(), sources = { { 10, 10 }, { 30, 10 } }, controller = { 20, 5 } })
+    sim.room("W8N5", { rows = corridorRemote(), controller = false, sources = { { 25, 35 } } })
+    sim.bot("Starter", "starter", "W9N5")
+    sim.structure { user = "Starter", room = "W9N5", type = "storage", x = 25, y = 12 }
+    for i, y in ipairs { 23, 22, 21 } do
+        sim.creep {
+            user = "Starter", room = "W9N5", x = 46, y = y, name = "remoteHauler_out" .. i,
+            body = { "carry", "move" }, memory = { role = "remoteHauler", room = "W9N5", targetRoom = "W8N5", working = false },
+        }
+    end
+    sim.creep {
+        user = "Starter", room = "W9N5", x = 46, y = 25, name = "remoteHauler_home", energy = 50,
+        body = { "carry", "move" }, memory = { role = "remoteHauler", room = "W9N5", targetRoom = "W8N5", working = true },
+    }
+    sim.memory("Starter", {
+        roomIntel = { W8N5 = { sources = 1, hostiles = 0, structures = 0, lastSeen = 0 } },
+        rooms = { W9N5 = { remoteRoom = "W8N5", remoteEstablished = true } },
+    })
+    for _ = 1, 80 do
+        sim.tick()
+        local out, home = sim.get("remoteHauler_out3"), sim.get("remoteHauler_home")
+        if (out.room == "W8N5" or out.y > 29) and home.room == "W9N5" and home.y < 20 then
+            return
+        end
+    end
+    local out, home = sim.get("remoteHauler_out3"), sim.get("remoteHauler_home")
+    error("still in the corridor after 80 ticks: out at " .. out.room .. " " .. out.x .. "," .. out.y
+        .. ", home at " .. home.room .. " " .. home.x .. "," .. home.y)
+end

@@ -153,7 +153,8 @@ other creeps: the engine lets two creeps that move into each other's tiles swap,
 in a one-tile corridor pass. Planning round creeps, as `moveTo` does by default, each sees the other as a
 wall and finds only a partial path into a side pocket, so no one orders the move the swap needs. A creep
 that has not moved for two ticks it tried to move in is behind one that is not moving; it plans round
-creeps, with no path reuse, for the next five ticks (`memory.stuck`). A target in the creep's own room is
+creeps, with no path reuse, for the next five ticks (`memory.stuck`); where no path round them exists, as
+in a one-tile corridor with a creep coming the other way, it plans through them again. A target in the creep's own room is
 reached within that room (`maxRooms` 1). Harvesters, miners, haulers, upgraders, builders and mineral
 harvesters that end up outside their room walk home first: their roles work only there.
 
@@ -447,7 +448,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), a raider colony filling its own wave (`raids.lua`), and exit gate placement and plan connectivity in three late-game rooms
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), and exit gate placement and plan connectivity in three late-game rooms
   (`planner.lua`). No scenario reproduces a head-on jam in a corridor (`Hive.moveTo`); it is checked only on
   replays of grown lines.
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
