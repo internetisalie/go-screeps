@@ -899,8 +899,9 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         for _, s in ipairs(myStructs) do
             if s.structureType == screeps.STRUCTURE.LINK and s.pos and ctrl.pos:getRangeTo(s) <= 3 then
                 if CreepAgent.getUsedEnergy(s.store) > 0 then
-                    Hive.act(creep, "withdraw", s)
-                    return true
+                    if Hive.act(creep, "withdraw", s) then
+                        return true
+                    end
                 end
             end
         end
@@ -908,45 +909,52 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         local ctrlContainers = CreepAgent.findContainersNear(room, ctrl.pos, 3, 1)
         local c = CreepAgent.findClosest(creep.pos, ctrlContainers)
         if c then
-            Hive.act(creep, "withdraw", c)
-            return true
+            if Hive.act(creep, "withdraw", c) then
+                return true
+            end
         end
     end
 
     local storage = CreepAgent.findRoomStorage(room)
     if storage and CreepAgent.getUsedEnergy(storage.store) >= 100 then
-        Hive.act(creep, "withdraw", storage)
-        return true
+        if Hive.act(creep, "withdraw", storage) then
+            return true
+        end
     end
 
     local dropped = self:findDroppedEnergy()
     if dropped then
-        Hive.act(creep, "pickup", dropped)
-        return true
+        if Hive.act(creep, "pickup", dropped) then
+            return true
+        end
     end
 
     local container = self:findAnyEnergyContainer()
     if container then
-        Hive.act(creep, "withdraw", container)
-        return true
+        if Hive.act(creep, "withdraw", container) then
+            return true
+        end
     end
 
     local scraps = self:findDroppedEnergy(true)
     if scraps then
-        Hive.act(creep, "pickup", scraps)
-        return true
+        if Hive.act(creep, "pickup", scraps) then
+            return true
+        end
     end
 
     local spare = self:findSpareSpawnEnergy()
     if spare then
-        Hive.act(creep, "withdraw", spare)
-        return true
+        if Hive.act(creep, "withdraw", spare) then
+            return true
+        end
     end
 
     local source = self:findNearestSource()
     if source then
-        Hive.act(creep, "harvest", source)
-        return true
+        if Hive.act(creep, "harvest", source) then
+            return true
+        end
     end
 
     return false

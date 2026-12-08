@@ -64,13 +64,16 @@ local function assign(agent, now, priority)
     return best.target
 end
 
-local function blocked(agent, o, now)
+-- backoff waits 2^failures ticks before the next try. A creep that did not move tries again at
+-- once: Hive.moveTo routes round creeps only after consecutive ticks stuck, so waiting between
+-- tries kept a builder on the path through a creep that never moves.
+local function blocked(agent, o, now, backoff)
     o.failures = (o.failures or 0)+1
     if o.failures >= 3 then
         local skip = agent.memory.builderCooldown or {}
         skip[o.target] = now+50
         agent.memory.builderCooldown, agent.memory.builderOrder = skip, nil
-    else
+    elseif backoff then
         o.retry = now+2^o.failures
     end
 end
@@ -96,19 +99,24 @@ return function(agent, priority)
     if o.x then
         local stationary=o.x==creep.pos.x and o.y==creep.pos.y
         o.x=nil
-        if stationary then blocked(agent,o,now);return end
-        local d=creep.pos:getRangeTo(target)
-        if not o.closest or d<o.closest then
-            o.closest,o.detour,o.failures,o.retry=d,0,nil,nil
+        if stationary then
+            -- Try again this tick: Hive.moveTo needs consecutive ticks stuck to route round creeps.
+            blocked(agent,o,now)
+            if mem.builderOrder~=o then return end
         else
-            -- Actual movement can still be an incomplete route oscillating
-            -- around a wall. Allow detours, but not for the creep's lifetime.
-            o.detour=(o.detour or 0)+1
-            if o.detour>=15 then o.detour=0;blocked(agent,o,now);return end
+            local d=creep.pos:getRangeTo(target)
+            if not o.closest or d<o.closest then
+                o.closest,o.detour,o.failures,o.retry=d,0,nil,nil
+            else
+                -- Actual movement can still be an incomplete route oscillating
+                -- around a wall. Allow detours, but not for the creep's lifetime.
+                o.detour=(o.detour or 0)+1
+                if o.detour>=15 then o.detour=0;blocked(agent,o,now,true);return end
+            end
         end
     end
     if (creep.fatigue or 0)>0 or (o.retry or 0)>now then return end
     rc=require('hive').moveTo(creep,target,((o.failures or 0)>0 or (o.detour or 0)>0) and wideMove or workMove)
     if rc==sc.OK then o.x,o.y=creep.pos.x,creep.pos.y
-    elseif rc~=sc.ERR.TIRED then blocked(agent,o,now) end
+    elseif rc~=sc.ERR.TIRED then blocked(agent,o,now,true) end
 end

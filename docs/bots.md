@@ -143,7 +143,9 @@ When the action is out of range, the order moves the creep (`moveTo`, range 1 or
 After three ticks on the same tile the creep searches again with `maxOps` 4000 and keeps doing so for that
 target (`memory.wideTo`, which outlives the job): a target behind a long detour is beyond a 500-op search,
 whose partial path ends at the tile nearest by range, often a dead end. Three more ticks stuck mark the
-target blocked for that creep for 12 ticks (`memory.blockedJob`). A failed `moveTo` backs off
+target blocked for that creep for 50 ticks (`memory.blockedJob`), long enough to reach another
+target before the policy can choose the blocked one again. Policies that list energy sources in order
+(`acquireWorkerEnergy`) take the next one when a target is blocked. A failed `moveTo` backs off
 `2^failures` ticks. Fatigue does not count as a failure.
 
 **Moving round other creeps** (`Hive.moveTo`, used for every starter move). A path is planned through
@@ -169,8 +171,9 @@ survives refills: when the builder runs dry it refills and returns to the same s
   within range 3 is preferred to a journey; the tier comes first, so a road beside the builder never outranks
   an extension. Candidates are computed once per room per tick.
 - **Progress** is measured, not assumed: the order records the creep's position before moving and checks it
-  next tick. No movement, or 15 moves without getting closer than its best range so far, counts as a failure; failures
-  back off `2^failures` ticks. Moves search with `maxOps` 500, and with 4000 once the order has failed or
+  next tick. No movement, or 15 moves without getting closer than its best range so far, counts as a failure.
+  A creep that did not move tries again the same tick, so `Hive.moveTo` sees it stuck on consecutive ticks
+  and routes round the creep in its way; the detour limit and failed `moveTo` calls back off `2^failures` ticks. Moves search with `maxOps` 500, and with 4000 once the order has failed or
   is detouring, so a site reached the long way round through swamp is still found.
 - **Blocked targets:** three failures put the target on the creep's cooldown list (`builderCooldown`) for 50
   ticks. While any target is on cooldown and the best remaining one is out of range, assignment runs one
@@ -361,7 +364,7 @@ see:
 | `sim.bot(user, code, room, opts)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8). |
 | `sim.creep{user, room, x, y, body, name, memory, ttl, energy}` | Place a creep, carrying `energy` if given; an unknown user is created as a passive owner. |
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
-| `sim.structure{user, room, x, y, type}` | Place a finished structure, skipping the construction rules; returns its id. |
+| `sim.structure{user, room, x, y, type, energy?}` | Place a finished structure, skipping the construction rules, optionally holding `energy`; returns its id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
@@ -444,7 +447,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), a raider colony filling its own wave (`raids.lua`), and exit gate placement and plan connectivity in three late-game rooms
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), a raider colony filling its own wave (`raids.lua`), and exit gate placement and plan connectivity in three late-game rooms
   (`planner.lua`). No scenario reproduces a head-on jam in a corridor (`Hive.moveTo`); it is checked only on
   replays of grown lines.
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks

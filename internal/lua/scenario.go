@@ -422,7 +422,7 @@ func (h *scenarioHost) site(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }
 
-// structure places a finished structure, {user=, room=, x=, y=, type=}, and returns its id.
+// structure places a finished structure, {user=, room=, x=, y=, type=, energy=}, and returns its id.
 func (h *scenarioHost) structure(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	spec, err := c.TableArg(0)
 	if err != nil {
@@ -439,6 +439,15 @@ func (h *scenarioHost) structure(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	id, err := h.world.AddFixtureStructure(user, room, kind, x, y)
 	if err != nil {
 		return nil, err
+	}
+	if energy, ok := fieldInt(spec, "energy"); ok {
+		h.world.Lock()
+		e := h.world.Rooms[room].Entities[id]
+		if e.Store == nil {
+			e.Store = map[string]int{}
+		}
+		e.Store[engine.ResourceEnergy] = energy
+		h.world.Unlock()
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }

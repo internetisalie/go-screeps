@@ -15,6 +15,7 @@ local wideMoves = {[1]={range=1,reusePath=8,maxOps=4000},[3]={range=3,reusePath=
 -- creeps, from scratch, for AVOID_TICKS ticks.
 local STUCK_TICKS = 2
 local AVOID_TICKS = 5
+local BLOCK_TICKS = 50
 local variants = setmetatable({}, {__mode='k'})
 local NO_OPTS = {}
 
@@ -85,7 +86,9 @@ local function execute(creep, o, target)
     local m=creep.memory
     local wide=m.wideTo==o.id
     if (o.failures or 0)>=3 then
-        if wide then m.blockedJob={id=o.id,untilTick=now+12};return false end
+        -- Long enough to reach another target: a shorter block lapsed on the way, the policy
+        -- chose the blocked target again, and the creep walked back and forth between them.
+        if wide then m.blockedJob={id=o.id,untilTick=now+BLOCK_TICKS};return false end
         m.wideTo,o.failures,wide=o.id,nil,true
     end
     o.x,o.y=pos.x,pos.y

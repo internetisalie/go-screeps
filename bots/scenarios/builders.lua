@@ -96,3 +96,37 @@ function test_starter_builder_puts_extension_before_nearby_road()
     assert(order, "builder_a has no order")
     assert(order.target ~= road, "builder_a chose the road beside it over the extension")
 end
+
+-- A miner on the source container at 39,40 in W10N7 (seed 5, about 413,000 ticks in) stood on
+-- the shortest way from the builders to the rampart sites on the bottom wall. A creep is routed
+-- round creeps after two consecutive ticks stuck, but a builder waited 2^failures ticks between
+-- tries, never tried twice running, and put every site on cooldown in turn: 38,000 idle
+-- creep-ticks in 100,000.
+function test_starter_builder_goes_round_a_creep_in_its_way()
+    local rows = {}
+    for y = 0, 49 do
+        if y == 10 then
+            rows[#rows + 1] = string.rep("#", 11) .. "." .. "##" .. "." .. string.rep("#", 35)
+        else
+            rows[#rows + 1] = string.rep(".", 50)
+        end
+    end
+    sim.room("W9N7", { rows = rows, controller = { 11, 2 } })
+    sim.bot("Starter", "starter", "W9N7")
+    sim.site { user = "Starter", room = "W9N7", type = "road", x = 11, y = 16 }
+    -- Another player's creep in the gap at 11,10, on the shortest way; the gap at 14,10 is open.
+    sim.creep { user = "Other", room = "W9N7", x = 11, y = 10, name = "blocker", body = { "move" } }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 11, y = 8, name = "builder_a", energy = 50,
+        body = { "work", "carry", "move" }, memory = { role = "builder", room = "W9N7", working = true },
+    }
+    for _ = 1, 60 do
+        sim.tick()
+        local c = sim.get("builder_a")
+        if c.y >= 13 then
+            return
+        end
+    end
+    local c = sim.get("builder_a")
+    error("builder_a never got round the blocker; at " .. c.x .. "," .. c.y)
+end
