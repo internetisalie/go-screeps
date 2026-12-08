@@ -114,6 +114,28 @@ func (w *World) AddFixtureStructure(user, roomName, st string, x, y int) (string
 	return e.ID, nil
 }
 
+// MoveFixtureSpawn moves user's spawn in roomName to (x, y), for a scenario that needs a
+// room's real spawn tile rather than the one SpawnBot picks.
+func (w *World) MoveFixtureSpawn(user, roomName string, x, y int) error {
+	userID := w.EnsureUser(user)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	room := w.Rooms[roomName]
+	if room == nil {
+		return fmt.Errorf("no room %s", roomName)
+	}
+	if !InBounds(x, y) || room.Terrain[y*RoomSize+x] == TerrainMaskWall {
+		return fmt.Errorf("room %s: spawn at %d,%d is off the map or on a wall", roomName, x, y)
+	}
+	for _, e := range room.Entities {
+		if e.Type == StructureSpawn && e.User == userID {
+			e.X, e.Y = x, y
+			return nil
+		}
+	}
+	return fmt.Errorf("room %s: %s has no spawn", roomName, user)
+}
+
 // fixtureTerrain fills room.Terrain from FixtureRoom.Rows and walls the corners.
 func fixtureTerrain(room *Room, rows []string) error {
 	for y, row := range rows {

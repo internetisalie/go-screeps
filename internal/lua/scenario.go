@@ -28,7 +28,7 @@ import (
 //
 //	sim.room(name, {rows = {...}, controller = {x, y} | false, sources = {{x, y}, ...},
 //	         minerals = {{x, y, amount=, type=}, ...}})
-//	sim.bot(user, code, room, opts?) attach bot code (a ScenarioBots key) owning room; opts.level sets the RCL
+//	sim.bot(user, code, room, opts?) attach bot code (a ScenarioBots key) owning room; opts.level sets the RCL, opts.spawn = {x, y} moves its spawn
 //	sim.creep{user=, room=, x=, y=, body={...}, name=, memory={...}} -> name
 //	sim.structure{user=, room=, x=, y=, type=} -> id of a finished structure
 //	sim.tick([n])                    run n ticks (default 1): bots, then the engine
@@ -316,6 +316,9 @@ func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if err := h.setLevel(c, room); err != nil {
 			return nil, err
 		}
+		if err := h.setSpawn(c, user, room); err != nil {
+			return nil, err
+		}
 	}
 	return c.Next(), nil
 }
@@ -341,6 +344,23 @@ func (h *scenarioHost) setLevel(c *rt.GoCont, room string) error {
 	}
 	ctrl.Level, ctrl.Progress, ctrl.ProgressTotal = level, 0, engine.ControllerLevels[level]
 	return nil
+}
+
+// setSpawn applies sim.bot's opts.spawn, {x, y}, moving the bot's spawn there.
+func (h *scenarioHost) setSpawn(c *rt.GoCont, user, room string) error {
+	opts, err := c.TableArg(3)
+	if err != nil {
+		return err
+	}
+	v := tblGet(opts, "spawn")
+	if v.IsNil() {
+		return nil
+	}
+	at, err := fieldXY(v)
+	if err != nil {
+		return fmt.Errorf("spawn: %w", err)
+	}
+	return h.world.MoveFixtureSpawn(user, room, at[0], at[1])
 }
 
 func (h *scenarioHost) botVM(user string) *BotVM {

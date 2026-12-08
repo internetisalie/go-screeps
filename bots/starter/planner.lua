@@ -114,6 +114,24 @@ function RoomPlanner.chebyshev(x1, y1, x2, y2)
     return math.max(math.abs(x1 - x2), math.abs(y1 - y2))
 end
 
+---Upgraders work from up to 3 tiles from the controller, and the haulers bringing them energy
+---come and go through the same ground: an extension or tower there narrows it to a lane they
+---stand in. In a dead-end pocket round the controller the haulers filling the pocket's
+---extensions then cannot get by (seed 4, W9N6).
+RoomPlanner.UPGRADE_RANGE = 3
+
+---Whether (x, y) is within upgrade range of the room's controller, where nothing is built
+---but the controller's own container and link.
+---@param room? Room
+---@param x integer
+---@param y integer
+---@return boolean
+function RoomPlanner.inUpgradeRange(room, x, y)
+    local ctrl = room and room.controller
+    return ctrl ~= nil and ctrl.pos ~= nil
+        and RoomPlanner.chebyshev(x, y, ctrl.pos.x, ctrl.pos.y) <= RoomPlanner.UPGRADE_RANGE
+end
+
 ---@param room? Room
 ---@return table<string, any>|nil
 function RoomPlanner.getRoomMemory(room)
@@ -313,7 +331,8 @@ function RoomPlanner:placeCheckerboardNear(origin, structureType, needed, minRad
                         local y = origin.y + dy
                         if RoomPlanner.inBuildBounds(x, y) then
                             local key = RoomPlanner.tileKey(x, y)
-                            if not state.solid[key] and terrain:get(x, y) ~= 1 then
+                            if not state.solid[key] and terrain:get(x, y) ~= 1
+                                and not RoomPlanner.inUpgradeRange(self.room, x, y) then
                                 if self.room:createConstructionSite(x, y, structureType) == screeps.OK then
                                     state.solid[key] = structureType
                                     state.counts[structureType] = (state.counts[structureType] or 0) + 1
@@ -897,7 +916,7 @@ function RoomPlanner:ensurePlan()
                                 if not reserved[key] and terrain:get(x, y) ~= 1 then
                                     local blocked = false
                                     if avoidAnchors then
-                                        if ctrlPos and RoomPlanner.chebyshev(x, y, ctrlPos.x, ctrlPos.y) <= 1 then
+                                        if ctrlPos and RoomPlanner.chebyshev(x, y, ctrlPos.x, ctrlPos.y) <= RoomPlanner.UPGRADE_RANGE then
                                             blocked = true
                                         end
                                         if not blocked then
@@ -968,7 +987,8 @@ function RoomPlanner:ensurePlan()
     --    falling back to checkerboard extensions for any remaining slots up to 60.
     local bayRoadTiles = {} ---@type table<integer, boolean>
     local function isAnchorNear(x, y)
-        if ctrlPos and RoomPlanner.chebyshev(x, y, ctrlPos.x, ctrlPos.y) <= 1 then
+        -- A bay is its centre and the ring round it.
+        if ctrlPos and RoomPlanner.chebyshev(x, y, ctrlPos.x, ctrlPos.y) <= RoomPlanner.UPGRADE_RANGE + 1 then
             return true
         end
         for _, src in ipairs(sources) do
@@ -1323,7 +1343,8 @@ function RoomPlanner:plan(rcl)
                     break
                 end
                 local key = RoomPlanner.tileKey(pt.x, pt.y)
-                if not state.solid[key] and terrain:get(pt.x, pt.y) ~= 1 then
+                -- Plans made before upgrade range was kept clear still hold tiles in it.
+                if not state.solid[key] and terrain:get(pt.x, pt.y) ~= 1 and not RoomPlanner.inUpgradeRange(room, pt.x, pt.y) then
                     if room:createConstructionSite(pt.x, pt.y, screeps.STRUCTURE.EXTENSION) == screeps.OK then
                         state.solid[key] = screeps.STRUCTURE.EXTENSION
                         state.counts[screeps.STRUCTURE.EXTENSION] = (state.counts[screeps.STRUCTURE.EXTENSION] or 0) + 1
@@ -1349,7 +1370,7 @@ function RoomPlanner:plan(rcl)
                     break
                 end
                 local key = RoomPlanner.tileKey(pt.x, pt.y)
-                if not state.solid[key] and terrain:get(pt.x, pt.y) ~= 1 then
+                if not state.solid[key] and terrain:get(pt.x, pt.y) ~= 1 and not RoomPlanner.inUpgradeRange(room, pt.x, pt.y) then
                     if room:createConstructionSite(pt.x, pt.y, screeps.STRUCTURE.TOWER) == screeps.OK then
                         state.solid[key] = screeps.STRUCTURE.TOWER
                         state.counts[screeps.STRUCTURE.TOWER] = (state.counts[screeps.STRUCTURE.TOWER] or 0) + 1
