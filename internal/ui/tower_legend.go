@@ -32,5 +32,5 @@ func (towerLegend) Build(ctx core.BuildContext) core.Widget {
 	}
 	title := basic.Text{Content: "Tower damage per tick", Style: th.Text.Caption.WithColor(danger.Text)}
 	row := basic.Row{Size: layout.MainMin, Spacing: theme.Space2, Children: scale}
-	return widgets.Box(th, danger.Surface, danger.Border, basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: theme.Space4, Children: []core.Widget{title, row}})
+	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, danger.Surface, danger.Border, basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: theme.Space4, Children: []core.Widget{title, row}})}
 }

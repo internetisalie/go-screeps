@@ -397,6 +397,10 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	}
 }
 
+// viewportCardWidth is the width of every card over the world view: the layer legends at the
+// top right and the Location card at the bottom right, so their edges line up.
+const viewportCardWidth = 312
+
 // Viewport with top-right Tower DPS and Traffic legends, bottom-left Hover card, and bottom-right floating Selection card.
 func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	sty := styleOf(th)

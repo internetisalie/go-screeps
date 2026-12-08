@@ -191,7 +191,7 @@ func (t trafficLegend) Build(ctx core.BuildContext) core.Widget {
 	if l.span < l.ticks() {
 		rows = append(rows, widgets.Muted(th, fmt.Sprintf("%s ticks recorded so far", groupDigits(float64(l.span)))))
 	}
-	return basic.SizedBox{Width: 220, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
+	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
 		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space6, Children: rows,
 	})}
 }

@@ -361,7 +361,7 @@ func (e energyLedger) Build(ctx core.BuildContext) core.Widget {
 	if e.data.Span < e.window {
 		rows = append(rows, widgets.Muted(th, fmt.Sprintf("%s ticks recorded so far", groupDigits(float64(e.data.Span)))))
 	}
-	return basic.SizedBox{Width: 240, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
+	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
 		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4, Children: rows,
 	})}
 }

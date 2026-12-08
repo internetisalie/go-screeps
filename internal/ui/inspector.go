@@ -255,7 +255,7 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 	}
 
 	return basic.SizedBox{
-		Width: 312,
+		Width: viewportCardWidth,
 		Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Focus, basic.Column{
 			Size:     layout.MainMin,
 			Cross:    layout.CrossStretch,
