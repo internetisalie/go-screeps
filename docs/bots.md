@@ -246,6 +246,10 @@ the energy available now; others size the body to capacity and wait.
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
 extension if spawn energy is full and nothing is waiting to spawn, and only then harvest a source themselves.
 
+**Dropped energy** (`CreepAgent:findDroppedEnergy`): the nearest pile of at least 25 by range, smaller piles
+only when there is no larger one. A creep keeps the pile it chose until it is full, so a pile behind it that
+refills does not turn it back on a long road.
+
 **Defenders** never step onto an exit tile, and hold where they are for 15 ticks after the last hostile
 leaves the room, so one that hops back across the exit comes back into reach.
 
@@ -366,6 +370,7 @@ see:
 | `sim.creep{user, room, x, y, body, name, memory, ttl, energy}` | Place a creep, carrying `energy` if given; an unknown user is created as a passive owner. |
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
 | `sim.structure{user, room, x, y, type, energy?}` | Place a finished structure, skipping the construction rules, optionally holding `energy`; returns its id. |
+| `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
@@ -448,7 +453,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

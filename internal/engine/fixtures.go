@@ -114,6 +114,27 @@ func (w *World) AddFixtureStructure(user, roomName, st string, x, y int) (string
 	return e.ID, nil
 }
 
+// AddFixtureResource drops amount of energy on (x, y) in roomName, merged with a pile already
+// there, and returns the pile's id.
+func (w *World) AddFixtureResource(roomName string, x, y, amount int) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	room := w.Rooms[roomName]
+	if room == nil {
+		return "", fmt.Errorf("no room %s", roomName)
+	}
+	if !InBounds(x, y) || room.Terrain[y*RoomSize+x] == TerrainMaskWall || amount <= 0 {
+		return "", fmt.Errorf("room %s: %d energy at %d,%d is off the map, on a wall or none", roomName, amount, x, y)
+	}
+	dropResource(w, room, x, y, ResourceEnergy, amount)
+	for _, e := range room.Entities {
+		if e.Type == TypeResource && e.X == x && e.Y == y {
+			return e.ID, nil
+		}
+	}
+	return "", fmt.Errorf("room %s: no pile at %d,%d (a container took it)", roomName, x, y)
+}
+
 // MoveFixtureSpawn moves user's spawn in roomName to (x, y), for a scenario that needs a
 // room's real spawn tile rather than the one SpawnBot picks.
 func (w *World) MoveFixtureSpawn(user, roomName string, x, y int) error {

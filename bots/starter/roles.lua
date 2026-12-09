@@ -721,6 +721,7 @@ function CreepAgent:updateWorkingState()
         self.memory.fromStorage = false
     elseif (not self.memory.working) and free == 0 then
         self.memory.working = true
+        self.memory.pileId = nil
     end
 end
 
@@ -749,6 +750,10 @@ end
 ---Closest dropped energy pile of at least 25. Smaller piles are returned only with
 ---allowSmall, and only when no larger pile exists: a trickle spilling off a full container
 ---refills every tick, and creeps that chase it starve beside the container.
+---The pile chosen on this trip is kept while it lasts, until the creep is full: closeness is
+---by range, and a creep on a long road to a far pile, reviewing its job every 15 ticks, turned
+---back each time a pile nearer as the crow flies refilled past 25, and lost it to another
+---creep by the time it got there (seed 2, W8N7: 400 ticks to and fro on one road).
 ---@param allowSmall boolean|nil
 ---@return Resource|nil
 function CreepAgent:findDroppedEnergy(allowSmall)
@@ -773,7 +778,17 @@ function CreepAgent:findDroppedEnergy(allowSmall)
     if #list == 0 and allowSmall then
         list = piles.small
     end
-    return CreepAgent.findClosest(self.creep.pos, list)
+    local keep = self.memory.pileId
+    if keep then
+        for _, res in ipairs(list) do
+            if res.id == keep then
+                return res
+            end
+        end
+    end
+    local pile = CreepAgent.findClosest(self.creep.pos, list)
+    self.memory.pileId = pile and pile.id or nil
+    return pile
 end
 
 ---@return Tombstone|nil

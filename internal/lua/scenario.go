@@ -31,6 +31,7 @@ import (
 //	sim.bot(user, code, room, opts?) attach bot code (a ScenarioBots key) owning room; opts.level sets the RCL, opts.spawn = {x, y} moves its spawn
 //	sim.creep{user=, room=, x=, y=, body={...}, name=, memory={...}} -> name
 //	sim.structure{user=, room=, x=, y=, type=} -> id of a finished structure
+//	sim.resource{room=, x=, y=, amount=} -> id of a dropped energy pile
 //	sim.tick([n])                    run n ticks (default 1): bots, then the engine
 //	sim.get(name) -> {room, x, y, fatigue, hits, user} | nil
 //	sim.memory(user[, patch]) -> copy of the bot's Memory, after merging patch's top-level keys
@@ -188,6 +189,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("creep", 1, h.creep)
 	def("site", 1, h.site)
 	def("structure", 1, h.structure)
+	def("resource", 1, h.resource)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
 	def("memory", 2, h.memory)
@@ -468,6 +470,26 @@ func (h *scenarioHost) structure(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		}
 		e.Store[engine.ResourceEnergy] = energy
 		h.world.Unlock()
+	}
+	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
+}
+
+// resource drops energy, {room=, x=, y=, amount=}, and returns the pile's id.
+func (h *scenarioHost) resource(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	spec, err := c.TableArg(0)
+	if err != nil {
+		return nil, err
+	}
+	room, _ := tblGet(spec, "room").TryString()
+	x, okx := fieldInt(spec, "x")
+	y, oky := fieldInt(spec, "y")
+	amount, oka := fieldInt(spec, "amount")
+	if room == "" || !okx || !oky || !oka {
+		return nil, errors.New("want {room=, x=, y=, amount=}")
+	}
+	id, err := h.world.AddFixtureResource(room, x, y, amount)
+	if err != nil {
+		return nil, err
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }
