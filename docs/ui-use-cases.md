@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-07):** 34 Done, 1 Partial, 5 not built (all Could or Won't); every status was
+**Status (2026-12-07):** 34 Done, 1 Partial, 5 not built (all Won't); every status was
 re-checked against `internal/ui` on this date, and each Partial item says what is missing.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -13,8 +13,8 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 | :--- | :---: | :---: | :---: | :---: |
 | **Must** | 16 | 0 | 0 | **16** |
 | **Should** | 13 | 0 | 0 | **13** |
-| **Could** | 5 | 1 | 1 | **7** |
-| **Won't** | 0 | 0 | 4 | **4** |
+| **Could** | 5 | 1 | 0 | **6** |
+| **Won't** | 0 | 0 | 5 | **5** |
 
 ---
 
@@ -82,12 +82,12 @@ re-checked against `internal/ui` on this date, and each Partial item says what i
 
 ## 8. UX, Ergonomics & Desktop Polish
 - **UC-8.2 Collapsible Panels & Zen Mode** **`[Should]`** `[Done]` — Collapsible World sidebar sections, and `H` (or the Zen button) for map-only mode.
-- **UC-8.3 In-App Screenshot Capture** **`[Could]`** `[Planned]` — A one-click in-app screenshot button saving to disk. Nothing is built (`make snapshot` is a goreleaser snapshot build, not a screen capture); captures are taken outside the app.
 
 ---
 
 ## 9. Out of Scope for Now (`[Won't]`)
 - **UC-8.1 Keyboard Shortcuts & Cheat Sheet (`?`)** **`[Won't]`** `[Planned]` — Dropped. The keys that exist stay (`Space`, `.`, `Tab`, `H` on the World page; `F1`–`F4` and `F6` for pages; `F5` / `F9`); no further hotkeys or `?` overlay.
+- **UC-8.3 In-App Screenshot Capture** **`[Won't]`** `[Planned]` — Dropped. Captures are taken outside the app (`make snapshot` is a goreleaser snapshot build, not a screen capture).
 - **UC-9.1 In-App Lua Code Editor / IDE** **`[Won't]`** `[Planned]` — Keep code editing in external editors (with `bots/types/` LuaLS/Lunar support + hot-reload).
 - **UC-9.2 MMO Market, Shards & Power Creep UI** **`[Won't]`** `[Planned]` — Not applicable to the local simulation engine.
 - **UC-9.3 Timeline Scrubbing / Full Match Video Replay** **`[Won't]`** `[Planned]` — Defer full tick-history recording/scrubbing in favor of state snapshots (`UC-1.6`).
