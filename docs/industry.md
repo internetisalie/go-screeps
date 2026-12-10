@@ -54,7 +54,7 @@ waiting for production chains.
   surplus minerals and buys base minerals it lacks.
 - **Viewer.** UC-10.1 (preset), UC-10.2 (credits and stockpiles), UC-10.3 (terminal and multi-resource
   stores), UC-10.4 (market page), UC-10.6 (trade events), UC-10.9 (sandbox tools), UC-10.10 (empire
-  inventory); UC-10.5's minimap shipments.
+  inventory and finances); UC-10.5's minimap shipments.
 - **Parity fixes it brings** (from [engine-parity.md](engine-parity.md)):
   - The market's constants (parity K8).
 
