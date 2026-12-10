@@ -26,6 +26,15 @@ type Transaction struct {
 	From         string `json:"from"`
 	To           string `json:"to"`
 	Description  string `json:"description,omitempty"`
+	// Order is the market order a deal filled, nil for a send.
+	Order *TransactionOrder `json:"order,omitempty"`
+}
+
+// TransactionOrder is the order a deal's transaction names; Price is in millicredits.
+type TransactionOrder struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Price int64  `json:"price"`
 }
 
 // TerminalSendRequest is StructureTerminal.send.
@@ -135,12 +144,33 @@ func stageTerminalSends(w *World, sends []TerminalSendRequest) {
 // tick: each terminal with a staged send, in room then ID order, sends to the terminal of the
 // target room if one exists and is owned, up to the room it has, paying the energy cost, and
 // cools down. A send lands the same tick wherever the two rooms fall in that order.
-func processTerminalSends(w *World, roomNames []string) {
-	byRoom := map[string]*Entity{}
-	var senders []*Entity
+func processTerminalSends(w *World, byRoom map[string]*Entity, senders []*Entity) {
+	botTime := w.GameTime - 1 // the tick the bots sent in
+	for _, t := range senders {
+		r := *t.send
+		t.send = nil
+		if t.CooldownTime > botTime {
+			continue
+		}
+		to := byRoom[r.TargetRoom]
+		if to == nil || to.User == "" {
+			continue
+		}
+		tr := Transaction{Description: strings.ReplaceAll(r.Description, "<", "&lt;")}
+		if w.executeTerminalTransfer(t, to, r.ResourceType, r.Amount, t, tr) > 0 {
+			t.CooldownTime = botTime + TerminalCooldown
+		}
+	}
+}
+
+// terminalsByRoom indexes the terminals of roomNames by room (global-intents/market.js
+// terminalsByRoom; the lowest ID where a room has more than one), and lists those with a
+// staged send, in room then ID order.
+func terminalsByRoom(w *World, roomNames []string) (byRoom map[string]*Entity, senders []*Entity) {
+	byRoom = map[string]*Entity{}
 	for _, name := range roomNames {
 		room := w.Rooms[name]
-		ids := make([]string, 0, 1)
+		var ids []string
 		for id, e := range room.Entities {
 			if e.Type == StructureTerminal {
 				ids = append(ids, id)
@@ -157,51 +187,42 @@ func processTerminalSends(w *World, roomNames []string) {
 			}
 		}
 	}
-	botTime := w.GameTime - 1 // the tick the bots sent in
-	for _, t := range senders {
-		r := *t.send
-		t.send = nil
-		if t.CooldownTime > botTime {
-			continue
-		}
-		to := byRoom[r.TargetRoom]
-		if to == nil || to.User == "" {
-			continue
-		}
-		if w.executeTerminalTransfer(t, to, r, botTime) {
-			t.CooldownTime = botTime + TerminalCooldown
-		}
-	}
+	return byRoom, senders
 }
 
-// executeTransfer from global-intents/market.js for a send: the sender pays the cost.
-func (w *World) executeTerminalTransfer(from, to *Entity, r TerminalSendRequest, botTime int64) bool {
-	res, amount := r.ResourceType, r.Amount
-	if from.Store[res] < amount {
-		return false
+// executeTerminalTransfer is executeTransfer from global-intents/market.js: up to amount of
+// res from one terminal to another, fee paying the energy cost. A side with no owner (an NPC
+// terminal) neither runs short nor fills up, and an NPC buyer gains nothing. It records tr,
+// filled in, and returns the amount moved, 0 when nothing moved.
+func (w *World) executeTerminalTransfer(from, to *Entity, res string, amount int, fee *Entity, tr Transaction) int {
+	if from.User != "" && from.Store[res] < amount {
+		return 0
 	}
-	used := to.UsedCapacity("")
-	amount = min(amount, max(0, to.StoreCapacity-used))
+	if to.User != "" {
+		amount = min(amount, max(0, to.StoreCapacity-to.UsedCapacity("")))
+	}
 	if amount <= 0 {
-		return false
+		return 0
 	}
 	dist, _ := RoomLinearDistance(from.Room, to.Room)
 	cost := TerminalEnergyCost(amount, dist)
-	if res == ResourceEnergy && from.Store[ResourceEnergy] < amount+cost || res != ResourceEnergy && from.Store[ResourceEnergy] < cost {
-		return false
+	if fee == from && (res == ResourceEnergy && from.Store[ResourceEnergy] < amount+cost || res != ResourceEnergy && from.Store[ResourceEnergy] < cost) ||
+		fee == to && to.Store[ResourceEnergy] < cost {
+		return 0
 	}
-	to.AddStore(res, amount)
+	if to.User != "" {
+		to.AddStore(res, amount)
+	}
 	from.SubStore(res, amount)
-	from.SubStore(ResourceEnergy, cost)
-	w.Transactions = append(w.Transactions, Transaction{
-		ID: w.nextEntityID("transaction"), Time: botTime, Sender: from.User, Recipient: to.User,
-		ResourceType: res, Amount: amount, From: from.Room, To: to.Room,
-		Description: strings.ReplaceAll(r.Description, "<", "&lt;"),
-	})
+	fee.SubStore(ResourceEnergy, cost)
+	tr.ID, tr.Time = w.nextEntityID("transaction"), w.GameTime-1
+	tr.Sender, tr.Recipient = from.User, to.User
+	tr.ResourceType, tr.Amount, tr.From, tr.To = res, amount, from.Room, to.Room
+	w.Transactions = append(w.Transactions, tr)
 	if n := len(w.Transactions) - TransactionHistoryMax; n > 0 {
 		w.Transactions = append(w.Transactions[:0], w.Transactions[n:]...)
 	}
-	return true
+	return amount
 }
 
 // UserTransactions returns user's last limit transactions, newest first: those it sent when

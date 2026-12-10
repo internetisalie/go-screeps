@@ -87,8 +87,11 @@ func (w *World) Step() {
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
 	processRoomPassives(w, roomNames)
 
-	// The global phase (processor/global.js), after every room: terminal sends.
-	processTerminalSends(w, roomNames)
+	// The global phase (processor/global.js, global-intents/market.js), after every room:
+	// terminal sends, then the market's intents, deals and order upkeep.
+	byRoom, senders := terminalsByRoom(w, roomNames)
+	processTerminalSends(w, byRoom, senders)
+	processMarket(w, byRoom, pending.market)
 
 	// 6. Invader raids (cronjobs.js genInvaders) enter for the next tick, and strongholds
 	//    appear (genStrongholds) and expand (expandStrongholds).

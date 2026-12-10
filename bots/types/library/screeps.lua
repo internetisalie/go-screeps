@@ -58,6 +58,101 @@ function GameMap.getRoomLinearDistance(roomName1, roomName2, continuous) end
 ---@field progress integer
 ---@field progressTotal integer
 
+---@class MarketOrder
+---@field id string
+---@field created integer tick the order was created
+---@field active boolean
+---@field type "sell"|"buy"
+---@field resourceType ResourceType
+---@field roomName string
+---@field amount integer what can be dealt now
+---@field remainingAmount integer
+---@field totalAmount integer
+---@field price number credits per unit
+
+---@class MarketTransaction
+---@field transactionId string
+---@field time integer
+---@field sender {username: string}?
+---@field recipient {username: string}?
+---@field resourceType ResourceType
+---@field amount integer
+---@field from string
+---@field to string
+---@field description string?
+---@field order {id: string, type: "sell"|"buy", price: number}?
+
+---@class MarketHistoryEntry
+---@field resourceType ResourceType
+---@field date string market day, "YYYY-MM-DD" (a market day is 1,500 ticks)
+---@field transactions integer
+---@field volume integer
+---@field avgPrice number
+---@field stddevPrice number
+
+---Game.market. Call its methods with a dot: Game.market.deal(id, amount, roomName).
+---@class GameMarket
+---@field credits number
+---@field orders table<string, MarketOrder> your orders, active or not, by ID
+---@field incomingTransactions MarketTransaction[] the last 100, newest first
+---@field outgoingTransactions MarketTransaction[] the last 100, newest first
+local GameMarket = {}
+
+---Energy a terminal pays to send amount between two rooms.
+---@param amount integer
+---@param roomName1 string
+---@param roomName2 string
+---@return integer
+function GameMarket.calcTransactionCost(amount, roomName1, roomName2) end
+
+---Active orders, filtered by a table of fields to match or a function. CPU grows with the
+---number of orders read; a resourceType in a filter table narrows what is read.
+---@param filter? table|fun(order: MarketOrder): boolean
+---@return MarketOrder[]
+function GameMarket.getAllOrders(filter) end
+
+---Player sales by market day over the last 14 days.
+---@param resourceType? ResourceType
+---@return MarketHistoryEntry[]
+function GameMarket.getHistory(resourceType) end
+
+---@param id string
+---@return MarketOrder?
+function GameMarket.getOrderById(id) end
+
+---Place an order from a room with your terminal, paying MARKET_FEE of price × totalAmount.
+---Takes the arguments or one table with type, resourceType, price, totalAmount, roomName.
+---@param type "sell"|"buy"|table
+---@param resourceType? ResourceType
+---@param price? number
+---@param totalAmount? integer
+---@param roomName? string
+---@return ScreepsReturnCode
+function GameMarket.createOrder(type, resourceType, price, totalAmount, roomName) end
+
+---@param orderId string
+---@return ScreepsReturnCode
+function GameMarket.cancelOrder(orderId) end
+
+---Trade with an order through your terminal in roomName, which pays the energy and cools down.
+---@param orderId string
+---@param amount integer
+---@param roomName string
+---@return ScreepsReturnCode
+function GameMarket.deal(orderId, amount, roomName) end
+
+---A rise pays MARKET_FEE on the difference × remainingAmount.
+---@param orderId string
+---@param newPrice number
+---@return ScreepsReturnCode
+function GameMarket.changeOrderPrice(orderId, newPrice) end
+
+---Pays MARKET_FEE on price × addAmount.
+---@param orderId string
+---@param addAmount integer
+---@return ScreepsReturnCode
+function GameMarket.extendOrder(orderId, addAmount) end
+
 ---@class Game
 ---@field time integer Current simulation tick
 ---@field rooms table<string, Room> Visible rooms keyed by room name
@@ -69,6 +164,7 @@ function GameMap.getRoomLinearDistance(roomName1, roomName2, continuous) end
 ---@field cpu GameCPU
 ---@field gcl GameGCL
 ---@field map GameMap
+---@field market GameMarket
 local Game = {}
 
 ---Look up any visible room object by its entity ID.
@@ -313,6 +409,13 @@ function RawMemory.setActiveSegments(ids) end
 ---@field TERMINAL_SEND_COST number
 ---@field TERMINAL_MIN_SEND integer
 ---@field TERMINAL_COOLDOWN integer
+---@field MARKET_FEE number
+---@field MARKET_MAX_ORDERS integer
+---@field MARKET_ORDER_LIFE_TIME integer in ticks (30 market days of 1,500 ticks), not milliseconds
+
+---@class ScreepsOrder
+---@field SELL "sell"
+---@field BUY "buy"
 
 ---@class screeps
 ---@field OK ScreepsReturnCode
@@ -332,6 +435,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field EVENT_ATTACK_TYPE ScreepsEventAttackType
 ---@field EVENT_HEAL_TYPE ScreepsEventHealType
 ---@field CONST ScreepsConst
+---@field ORDER ScreepsOrder
 ---@field CONTROLLER_STRUCTURES table<StructureType, table<integer, integer>> how many of each structure a room may have at RCL 0–8
 ---@field CONSTRUCTION_COST table<StructureType, integer> energy to build each structure
 ---@field BOOSTS table<BodyPartType, table<string, table<string, number>>>

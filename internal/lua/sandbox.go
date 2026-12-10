@@ -120,6 +120,7 @@ type BotVM struct {
 	towerMT    *rt.Table
 	linkMT     *rt.Table
 	terminalMT *rt.Table
+	marketMT   *rt.Table
 	structMT   *rt.Table // every other structure: isActive, destroy
 	rampartMT  *rt.Table // ramparts: isActive, destroy, setPublic
 	siteMT     *rt.Table // construction sites: remove

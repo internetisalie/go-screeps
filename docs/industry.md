@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–5 are done; task 6 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–6 are done; task 7 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Four decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -73,12 +73,11 @@ waiting for production chains.
    in a global phase after every room's tick, with its energy cost, cooldown and a transaction;
    the world keeps the last 1,000 transactions in `WorldState`. `World.UserTransactions` serves
    task 6's `incomingTransactions` and `outgoingTransactions`.
-6. **`Game.market`.** `MARKET_*` constants; per-user credits; orders (`createOrder`, `cancelOrder`, `changeOrderPrice`,
-   `extendOrder`, `deal`) with the 5% fee and terminal cooldown; queries (`getAllOrders` with
-   filters, `getOrderById`, `getHistory`, `calcTransactionCost`, `incomingTransactions`,
-   `outgoingTransactions`); CPU charges in `internal/lua/cpu.go`, `getAllOrders` priced by orders
-   returned. Tests: deal settles credits, resources and energy cost in the global phase; fee; an
-   order with too little stock cannot deal; history rolls by day of ticks. Depends on 5.
+6. **`Game.market`.** Done: credits, orders, deals and queries as `game/market.js` and
+   `global-intents/market.js` (`internal/engine/market.go`, `internal/lua/market_api.go`), run in
+   the global phase after terminal sends; `MARKET_*` and `ORDER` in Lua, with stubs. A market day
+   is 1,500 ticks, so orders expire after 45,000 ticks and `getHistory` rolls daily within a run.
+   `World.AddCredits` seeds credits for presets.
 7. **NPC market maker.** Buy orders for minerals and commodities, and sell orders for the base
    minerals, at prices that drift deterministically by resource and tick (hashed, as `mineralRandom`
    in `internal/engine/minerals.go`). Tests: same seed, same orders; orders refill after deals.

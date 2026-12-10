@@ -180,6 +180,9 @@ const (
 	// engine work it causes after the turn; here only the turn's own work is
 	// metered, so the processing step is not charged (see engine-parity.md).
 	chargeIntent = 20
+	// chargeMarketOrder is getAllOrders building one order's table, so the call costs in
+	// proportion to the orders it reads.
+	chargeMarketOrder = 60
 )
 
 // memSnapshot records Memory's contents table by table so a terminated turn

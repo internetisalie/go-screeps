@@ -20,8 +20,14 @@ type WorldState struct {
 	Rooms      []RoomState       `json:"rooms"`
 	// Flags are each user's flags, sorted by name.
 	Flags map[string][]Flag `json:"flags,omitempty"`
-	// Transactions are the terminal sends that landed, oldest first.
+	// Transactions are the terminal sends and deals that landed, oldest first.
 	Transactions []Transaction `json:"transactions,omitempty"`
+	// Credits are each user's credits, in millicredits.
+	Credits map[string]int64 `json:"credits,omitempty"`
+	// Orders are the market's orders, by ID.
+	Orders []Order `json:"orders,omitempty"`
+	// MarketDays are the player sales the market history averages.
+	MarketDays []MarketDay `json:"marketDays,omitempty"`
 	// Segments are each user's RawMemory segments.
 	Segments map[string]SegmentState `json:"segments,omitempty"`
 	// Invaders turns on invader raids.
@@ -340,6 +346,9 @@ func (w *World) ExportState() WorldState {
 		Rooms:        rooms,
 		Flags:        w.flagsState(),
 		Transactions: slices.Clone(w.Transactions),
+		Credits:      creditsState(w.credits),
+		Orders:       w.ordersState(),
+		MarketDays:   slices.Clone(w.marketDays),
 		Segments:     w.segmentsState(),
 		Invaders:     w.Invaders,
 		Strongholds:  w.Strongholds,
@@ -438,6 +447,12 @@ func (w *World) ImportState(st WorldState) error {
 	w.Rooms = newRooms
 	w.flags = flagsFromState(st.Flags)
 	w.Transactions = slices.Clone(st.Transactions)
+	w.credits = maps.Clone(st.Credits)
+	w.orders = make(map[string]*Order, len(st.Orders))
+	for _, o := range st.Orders {
+		w.orders[o.ID] = &o
+	}
+	w.marketDays = slices.Clone(st.MarketDays)
 	w.Invaders = st.Invaders
 	w.Strongholds = st.Strongholds
 	w.KeeperRooms = st.KeeperRooms
@@ -492,4 +507,25 @@ func restoreRooms(st WorldState, maxID uint64, newRooms map[string]*Room) (uint6
 		newRooms[roomName] = room
 	}
 	return maxID, nil
+}
+
+// ordersState is the market's orders by ID, for WorldState.
+func (w *World) ordersState() []Order {
+	if len(w.orders) == 0 {
+		return nil
+	}
+	out := make([]Order, 0, len(w.orders))
+	for _, o := range w.orders {
+		out = append(out, *o)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+// creditsState is credits for WorldState: nil when empty, as a load leaves it.
+func creditsState(c map[string]int64) map[string]int64 {
+	if len(c) == 0 {
+		return nil
+	}
+	return maps.Clone(c)
 }

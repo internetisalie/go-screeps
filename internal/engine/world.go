@@ -194,8 +194,13 @@ type World struct {
 	eventSeq  uint64
 	// flags are each user's flags by name (flags.go).
 	flags map[string]map[string]Flag
-	// Transactions are the terminal sends that landed, oldest first (terminal.go).
+	// Transactions are the terminal sends and deals that landed, oldest first (terminal.go).
 	Transactions []Transaction
+	// credits are each user's credits in millicredits; orders the market's orders by ID;
+	// marketDays the player sales getHistory averages (market.go).
+	credits    map[string]int64
+	orders     map[string]*Order
+	marketDays []MarketDay
 	// segments are each user's RawMemory segments (segments.go), guarded by segMu.
 	segMu    sync.Mutex
 	segments map[string]*SegmentState

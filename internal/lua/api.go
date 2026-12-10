@@ -387,6 +387,11 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"TERMINAL_COOLDOWN":        engine.TerminalCooldown,
 	})
 	tblSet(constTbl, "TERMINAL_SEND_COST", rt.FloatValue(engine.TerminalSendCost))
+	// MARKET_*: the fee is a fraction; MARKET_ORDER_LIFE_TIME is in ticks here, not ms.
+	tblSet(constTbl, "MARKET_FEE", rt.FloatValue(engine.MarketFee))
+	tblSet(constTbl, "MARKET_MAX_ORDERS", rt.IntValue(engine.MarketMaxOrders))
+	tblSet(constTbl, "MARKET_ORDER_LIFE_TIME", rt.IntValue(engine.MarketOrderLifeTime))
+	tblSet(mod, "ORDER", rt.TableValue(makeStrTable(map[string]string{"SELL": engine.OrderSell, "BUY": engine.OrderBuy})))
 	tblSet(mod, "CONST", rt.TableValue(constTbl))
 
 	// CONTROLLER_STRUCTURES[type][rcl] is how many of a structure a room may
@@ -583,6 +588,7 @@ func (vm *BotVM) initMetatables() {
 	})
 
 	vm.initFlagMT()
+	vm.initMarketMT()
 
 	vm.structMT = makeMT(map[string]methodSpec{
 		"isActive": {vm.structureIsActive, 1},
@@ -705,6 +711,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	tblSet(gclTbl, "progress", rt.IntValue(int64(gclProgress)))
 	tblSet(gclTbl, "progressTotal", rt.IntValue(int64(gclTotal)))
 	tblSet(game, "gcl", rt.TableValue(gclTbl))
+	tblSet(game, "market", vm.newMarket())
 
 	mapTbl := rt.NewTable()
 	tblSet(mapTbl, "describeExits", rt.FunctionValue(vm.newGoFunc("Game.map.describeExits", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

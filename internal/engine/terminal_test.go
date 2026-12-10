@@ -265,13 +265,15 @@ func TestTerminalSendCooldownAtGlobalPhase(t *testing.T) {
 	w.GameTime++ // as Step has it: the bots sent at GameTime-1
 	a.send = &TerminalSendRequest{ActorID: a.ID, ResourceType: ResourceHydrogen, Amount: 100, TargetRoom: "W3N1"}
 	a.CooldownTime = w.GameTime
-	processTerminalSends(w, []string{"W1N1", "W3N1"})
+	byRoom, senders := terminalsByRoom(w, []string{"W1N1", "W3N1"})
+	processTerminalSends(w, byRoom, senders)
 	if b.Store[ResourceHydrogen] != 0 || a.send != nil {
 		t.Errorf("cooling down: B got %d H, send left staged %v", b.Store[ResourceHydrogen], a.send != nil)
 	}
 	a.send = &TerminalSendRequest{ActorID: a.ID, ResourceType: ResourceHydrogen, Amount: 100, TargetRoom: "W3N1"}
 	a.CooldownTime = w.GameTime - 1
-	processTerminalSends(w, []string{"W1N1", "W3N1"})
+	byRoom, senders = terminalsByRoom(w, []string{"W1N1", "W3N1"})
+	processTerminalSends(w, byRoom, senders)
 	if b.Store[ResourceHydrogen] != 100 {
 		t.Errorf("cooled down: B got %d H, want 100", b.Store[ResourceHydrogen])
 	}
