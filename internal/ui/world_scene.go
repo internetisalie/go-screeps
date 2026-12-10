@@ -39,6 +39,7 @@ type worldScene struct {
 	modelsShown bool
 	// layers are the Traffic and Event Pings layers.
 	layers mapLayers
+	reach  reachLayer // the Reach layer, which needs no local runner
 
 	update  func(func()) // applies a change and redraws the viewer
 	persist func()       // saves the view with the world

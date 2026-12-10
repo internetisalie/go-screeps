@@ -42,7 +42,7 @@ func TestPathCostLayer(t *testing.T) {
 		t.Errorf("tally %+v", got)
 	}
 	pc := defaultViewerStyle.PathCost
-	var l iso.PathCosts
+	var l iso.TileTints
 	pathCostLayer(&ps, false, defaultViewerStyle, &l)
 	if l.Tint[tile(6, 5)].A == 0 || l.Tint[tile(5, 6)].A == 0 || l.Tint[tile(7, 7)].A != 0 || l.Tint[tile(9, 9)].A != 0 {
 		t.Errorf("changes only: road %v, blocked %v, swamp %v, plain %v", l.Tint[tile(6, 5)], l.Tint[tile(5, 6)], l.Tint[tile(7, 7)], l.Tint[tile(9, 9)])

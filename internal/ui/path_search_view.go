@@ -80,9 +80,9 @@ func tallySearch(ps *lua.PathSearch) searchTally {
 // entering it cost against a plain tile. Tiles off their terrain are outlined
 // in their colour, above the objects on them, and those the costCallback
 // changed in its colour.
-func pathCostLayer(ps *lua.PathSearch, full bool, sty *style.Style, out *iso.PathCosts) {
+func pathCostLayer(ps *lua.PathSearch, full bool, sty *style.Style, out *iso.TileTints) {
 	pc := sty.PathCost
-	*out = iso.PathCosts{Dim: pc.Dim}
+	*out = iso.TileTints{Dim: pc.Dim}
 	tint := func(c geom.Color, a float32) geom.Color { return c.WithAlpha(a) }
 	for i, c := range ps.Costs {
 		tr := ps.Terrain[i]

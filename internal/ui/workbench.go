@@ -220,11 +220,12 @@ func botProblem(sty *viewerStyle, st lua.TurnStats, npc bool) (geom.Color, strin
 	return geom.Color{}, ""
 }
 
+// plural is n and unit, with an s unless n is 1; n has thousands separators.
 func plural(n int, unit string) string {
 	if n == 1 {
 		return "1 " + unit
 	}
-	return fmt.Sprintf("%d %ss", n, unit)
+	return groupThousands(n) + " " + unit + "s"
 }
 
 // workbenchBotCard is a bot's card in the rail: its colour (iso.UserColor, or iso.NPCColor for an

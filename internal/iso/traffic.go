@@ -172,53 +172,61 @@ func (f *renderFrame) drawPingChip(p Ping, fade float32) {
 	f.cv.Restore()
 }
 
-// PathCosts shades the room in view by a path search's per-tile costs: the
-// ground dimmed by Dim and each tile filled with its Tint, under the room's
-// objects; then each tile outlined in its Outline above them, so a tile under
-// a structure still shows. Transparent colours draw nothing.
-type PathCosts struct {
+// TileTints shades the room in view tile by tile, for any layer that colours
+// tiles by what it knows of them: the ground dimmed by Dim and each tile
+// filled with its Tint, under the room's objects; then each tile outlined in
+// its Outline above them, so a tile under a structure still shows.
+// Transparent colours draw nothing.
+type TileTints struct {
 	Dim           geom.Color
 	Tint, Outline [GridSize * GridSize]geom.Color
 }
 
-// drawPathCosts draws the PathCosts layer on the ground of the room in view.
-func (f *renderFrame) drawPathCosts() {
-	pc := f.p.PathCosts
-	if pc == nil {
-		return
-	}
-	if pc.Dim.A > 0 {
-		f.path.Reset()
-		for i, c := range [4][2]float32{{-0.5, -0.5}, {GridSize - 0.5, -0.5}, {GridSize - 0.5, GridSize - 0.5}, {-0.5, GridSize - 0.5}} {
-			px, py := f.tilePoint(c[0], c[1])
-			if i == 0 {
-				f.path.MoveTo(px, py)
-			} else {
-				f.path.LineTo(px, py)
-			}
+// tintLayers are the painter's TileTints layers that are set, bottom first.
+func (f *renderFrame) tintLayers() []*TileTints {
+	var out []*TileTints
+	for _, t := range []*TileTints{f.p.Reach, f.p.PathCosts} {
+		if t != nil {
+			out = append(out, t)
 		}
-		f.path.Close()
-		f.cv.DrawPath(&f.path, paint.Paint{Color: pc.Dim})
 	}
-	for i, tint := range pc.Tint {
-		if tint.A > 0 {
-			f.tileDiamond(i%GridSize, i/GridSize, 0.04)
-			f.cv.DrawPath(&f.path, paint.Paint{Color: tint})
+	return out
+}
+
+// drawTileTints dims the ground and fills the tiles of each TileTints layer.
+func (f *renderFrame) drawTileTints() {
+	for _, tt := range f.tintLayers() {
+		if tt.Dim.A > 0 {
+			f.path.Reset()
+			for i, c := range [4][2]float32{{-0.5, -0.5}, {GridSize - 0.5, -0.5}, {GridSize - 0.5, GridSize - 0.5}, {-0.5, GridSize - 0.5}} {
+				px, py := f.tilePoint(c[0], c[1])
+				if i == 0 {
+					f.path.MoveTo(px, py)
+				} else {
+					f.path.LineTo(px, py)
+				}
+			}
+			f.path.Close()
+			f.cv.DrawPath(&f.path, paint.Paint{Color: tt.Dim})
+		}
+		for i, tint := range tt.Tint {
+			if tint.A > 0 {
+				f.tileDiamond(i%GridSize, i/GridSize, 0.04)
+				f.cv.DrawPath(&f.path, paint.Paint{Color: tint})
+			}
 		}
 	}
 }
 
-// drawPathCostOutlines outlines the PathCosts layer's tiles above the room's
+// drawTileOutlines outlines each TileTints layer's tiles above the room's
 // objects.
-func (f *renderFrame) drawPathCostOutlines() {
-	pc := f.p.PathCosts
-	if pc == nil {
-		return
-	}
-	for i, line := range pc.Outline {
-		if line.A > 0 {
-			f.tileDiamond(i%GridSize, i/GridSize, 0.06)
-			f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 1.5, Color: line}})
+func (f *renderFrame) drawTileOutlines() {
+	for _, tt := range f.tintLayers() {
+		for i, line := range tt.Outline {
+			if line.A > 0 {
+				f.tileDiamond(i%GridSize, i/GridSize, 0.06)
+				f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 1.5, Color: line}})
+			}
 		}
 	}
 }

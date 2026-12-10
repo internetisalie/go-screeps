@@ -31,7 +31,7 @@ type worldModel struct {
 	costCache        moveCostCache   // the room's step costs, for the ruler
 	searchView       bool            // the selected creep's last path search is open in place of its card
 	searchFull       bool            // the path search view tints every tile, not only those off terrain
-	searchLayer      iso.PathCosts   // the path search view's tints, for the painter
+	searchLayer      iso.TileTints   // the path search view's tints, for the painter
 	searchLayerKey   string          // the search and choice searchLayer was worked out for
 
 	dragging  bool

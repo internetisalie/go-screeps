@@ -27,6 +27,7 @@ type Style struct {
 	Traffic       Traffic
 	Energy        Energy
 	PathCost      PathCost
+	Reach         Reach
 }
 
 type (
@@ -61,6 +62,13 @@ type (
 	// for the rest in the full matrix, Callback outlining what a costCallback
 	// changed, and Dim over the room's ground.
 	PathCost struct{ Cheaper, Dearer, Blocked, Plain, Callback, Dim geom.Color }
+	// Reach is the Reach layer's: each walkable basin tinted in turn from
+	// Basins, the largest first; Exit for a run of exit tiles a basin reaches
+	// and Blocked for one structures close off.
+	Reach struct {
+		Basins        []geom.Color
+		Exit, Blocked geom.Color
+	}
 	// Energy is the Energy layer's: arrows from a source (Harvest), from a
 	// container or the ground (Haul) and from other stores (Deliver), into
 	// upgrading (Upgrade), building and repairing (Work); the ledger's Spawn
@@ -70,7 +78,7 @@ type (
 
 var Default = &Style{
 	Metrics: Metrics{
-		PillRadius: 5, SegmentRadius: 4, PillPadding: geom.Symmetric(9, 4), IconPadding: geom.Symmetric(8, 4), GaugeHeight: 7, GaugeLabelWidth: 44,
+		PillRadius: 5, SegmentRadius: 4, PillPadding: geom.Symmetric(7, 4), IconPadding: geom.Symmetric(8, 4), GaugeHeight: 7, GaugeLabelWidth: 44,
 		CardRadius: 6, RowRadius: 4, TagRadius: 4, PanelPadding: geom.All(9), BoxPadding: geom.All(8), TagPadding: geom.Symmetric(6, 2),
 	},
 	BadgeFallback: BadgeFallback{
@@ -265,6 +273,11 @@ var Default = &Style{
 		Plain:    geom.Hex(0x94a3b8),
 		Callback: geom.Hex(0xf8fafc),
 		Dim:      geom.Hex(0x05070b).WithAlpha(.55),
+	},
+	Reach: Reach{
+		Basins:  []geom.Color{geom.Hex(0x3b82f6), geom.Hex(0xa855f7), geom.Hex(0xf59e0b), geom.Hex(0xec4899), geom.Hex(0x14b8a6), geom.Hex(0xef4444)},
+		Exit:    geom.Hex(0x4ade80),
+		Blocked: geom.Hex(0x94a3b8),
 	},
 	Energy: Energy{
 		Harvest: geom.Hex(0xffe14d),

@@ -9,9 +9,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
-	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
-	"github.com/bankai-tensei/gowaku/widgets/basic"
 )
 
 // creepRanges are the ranges outlined around a selected creep: 1 for harvest,
@@ -31,13 +29,6 @@ func (s *worldPaneState) selectedCreep() (screeps.RoomObject, bool) {
 	return o, o.Type == "creep" || o.Type == "powerCreep"
 }
 
-// mapTag is a label pinned to a point on the map. It lets the pointer through,
-// so the map under it still hovers and pans.
-type mapTag struct {
-	at   geom.Offset // where the label's left edge sits, at its middle
-	text string
-}
-
 // markSelection sets the painter's marks for the selection: the selected
 // creep's path ahead and its ranges, and the ruler a Shift+click pinned. It
 // returns the labels for them, a layer above the map, or nil.
@@ -48,39 +39,26 @@ func (s *worldPaneState) markSelection(th *theme.Theme) core.Widget {
 		return nil
 	}
 	sel := [2]int{s.cam.SelectedX, s.cam.SelectedY}
-	var tags []mapTag
-	at := func(t [2]int) geom.Offset { return s.cam.TileToScreen(float32(t[0]), float32(t[1]), sz) }
+	var labels []mapLabel
+	at := func(t [2]int) geom.Offset { return s.tilePoint(float32(t[0]), float32(t[1])) }
 
 	if creep, ok := s.selectedCreep(); ok {
 		s.painter.Marks.Rings = creepRanges
 		for _, r := range creepRanges {
-			tags = append(tags, mapTag{at: s.ringLeft(sel, r, sz).Add(geom.Offset{X: -20, Y: -12}), text: fmt.Sprint(r)})
+			labels = append(labels, mapLabel{at: s.ringLeft(sel, r, sz), place: labelBeside, nudge: geom.Offset{X: -20, Y: -12}, text: fmt.Sprint(r)})
 		}
 		if path, label := s.creepPath(creep); len(path) > 0 {
 			s.painter.Marks.Path = path
-			tags = append(tags, mapTag{at: at(path[len(path)-1]).Add(geom.Offset{X: 8, Y: -24}), text: label})
+			labels = append(labels, mapLabel{at: at(path[len(path)-1]), place: labelBeside, nudge: geom.Offset{X: 8, Y: -24}, text: label})
 		}
 	}
 	// The ruler stays while the selection it measures from does.
 	if r := s.ruler; r != nil && r[0] == sel && r[1] != sel {
 		end := r[1]
 		s.painter.Marks.Ruler = &end
-		tags = append(tags, mapTag{at: at(end).Add(geom.Offset{X: 12, Y: -14}), text: s.rulerLabel(sel, end)})
+		labels = append(labels, mapLabel{at: at(end), place: labelBeside, nudge: geom.Offset{X: 12, Y: -14}, text: s.rulerLabel(sel, end)})
 	}
-	if len(tags) == 0 {
-		return nil
-	}
-	sty := styleOf(th)
-	children := make([]core.Widget, 0, len(tags))
-	for _, t := range tags {
-		children = append(children, basic.Positioned{Left: t.at.X, Top: t.at.Y - 10, Child: basic.Container{
-			Color: theme.Over(sty.Surface.Panel, sty.Surface.Background, .1), Radius: 4,
-			Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-			Padding: geom.Symmetric(5, 2),
-			Child:   basic.Text{Content: t.text, Style: th.Text.Caption.WithColor(sty.Text.Primary)},
-		}})
-	}
-	return basic.PositionedFill{Child: basic.IgnorePointer{Child: basic.Stack{Children: children}}}
+	return mapLabelLayer(th, sz, labels)
 }
 
 // ringLeft is the leftmost point on screen of the outline r tiles around t,

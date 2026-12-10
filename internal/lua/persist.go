@@ -42,6 +42,8 @@ type ViewerState struct {
 	// and arrows sum over (0 is the default).
 	ShowEnergy  bool `json:"showEnergy,omitempty"`
 	EnergyTicks int  `json:"energyTicks,omitempty"`
+	// ShowReach is the Reach layer.
+	ShowReach bool `json:"showReach,omitempty"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,

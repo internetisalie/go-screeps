@@ -218,7 +218,7 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 	return widgets.Bar(th, children...)
 }
 
-// Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS, and
+// Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS, Reach, and
 // locally Traffic, Event Pings and Energy).
 func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
@@ -278,6 +278,11 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 				s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
 				s.signal.Notify()
 			}),
+
+		widgets.Pill(th, icons.Glyph("reach"), "Reach", s.reach.on, func() {
+			s.update(func() { s.reach.on = !s.reach.on })
+			s.persist()
+		}),
 	}
 	// Traffic, Event Pings and Energy read the local runner.
 	if s.session.localRunner != nil {
@@ -413,16 +418,26 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 	watermark := basic.Text{Content: s.snap.Room, Style: th.Text.Title.WithColor(sty.Text.Watermark)}
 	layers = append(layers, viewportCorner(layout.AlignTopLeft, watermark))
 
-	// The selection's path, ranges and ruler, labelled.
+	// The Reach layer's exits and basins, then the selection's path, ranges
+	// and ruler, labelled.
+	reach := s.roomReach(sty)
+	if reach != nil {
+		if l := mapLabelLayer(th, s.painter.LastSize, s.reachLabels(sty, reach)); l != nil {
+			layers = append(layers, l)
+		}
+	}
 	if tags := s.markSelection(th); tags != nil {
 		layers = append(layers, tags)
 	}
 
-	// Top-right legends for the layers that have one: Tower DPS, Traffic,
-	// then the Energy ledger.
+	// Top-right legends for the layers that have one: Tower DPS, Reach,
+	// Traffic, then the Energy ledger.
 	var legends []core.Widget
 	if s.painter.ShowTowerDPS {
 		legends = append(legends, towerLegend{})
+	}
+	if reach != nil {
+		legends = append(legends, reachLegend(th, reach))
 	}
 	if traffic := s.paintLayers(th); traffic != nil {
 		legends = append(legends, traffic)
