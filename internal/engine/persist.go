@@ -113,6 +113,7 @@ type EntityState struct {
 	// Decay / Cooldown
 	NextDecayTime int64 `json:"nextDecayTime,omitempty"`
 	Cooldown      int   `json:"cooldown,omitempty"`
+	CooldownTime  int64 `json:"cooldownTime,omitempty"`
 
 	// Per-tick action log
 	ActionLog map[string]ActionTarget `json:"actionLog,omitempty"`
@@ -218,6 +219,7 @@ func entityToState(e *Entity) EntityState {
 		IsPublic:              e.IsPublic,
 		HitsTarget:            e.HitsTarget,
 		NextDecayTime:         e.NextDecayTime,
+		CooldownTime:          e.CooldownTime,
 		Cooldown:              e.Cooldown,
 		ActionLog:             cloneActionLog(e.ActionLog),
 		NPC:                   cloneNPCMemory(e.NPC),
@@ -280,6 +282,7 @@ func stateToEntity(es EntityState) *Entity {
 		IsPublic:              es.IsPublic,
 		HitsTarget:            es.HitsTarget,
 		NextDecayTime:         es.NextDecayTime,
+		CooldownTime:          es.CooldownTime,
 		Cooldown:              es.Cooldown,
 		ActionLog:             cloneActionLog(es.ActionLog),
 		NPC:                   cloneNPCMemory(es.NPC),

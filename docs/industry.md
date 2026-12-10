@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–3 are done; task 4 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–4 are done; task 5 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Four decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -56,8 +56,7 @@ waiting for production chains.
   stores), UC-10.4 (market page), UC-10.6 (trade events), UC-10.9 (sandbox tools), UC-10.10 (empire
   inventory); UC-10.5's minimap shipments.
 - **Parity fixes it brings** (from [engine-parity.md](engine-parity.md)):
-  - The terminal's and the market's constants (parity K7, K8).
-  - `db.json` import of terminals (parity §7.7).
+  - The market's constants (parity K8).
 
 **Tasks, in order.** Each lists what it depends on, how it is tested, and the decision it waits for.
 
@@ -67,11 +66,9 @@ waiting for production chains.
 2. **Room distance and constants.** Done: `Game.map.getRoomLinearDistance`,
    `screeps.CONTROLLER_STRUCTURES`, `screeps.CONSTRUCTION_COST`, with LuaLS stubs.
 3. **Storage tick.** Done: `tickStorage` (`internal/engine/processor.go`), as `storages/tick.js`.
-4. **Terminal structure.** `StructureTerminal` in `internal/engine/structures.go`,
-   `STRUCTURE_TERMINAL` and `TERMINAL_*` constants,
-   `ControllerStructures` (1 at RCL 6–8), `ConstructionCost`, hits, 300,000 store, cooldown,
-   `db.json` import, `room.terminal`, Lua binding and stub. Tests: build at RCL 6 and not before;
-   store limits; import round trip. Depends on 2.
+4. **Terminal structure.** Done: `StructureTerminal` with its RCL counts, cost, hits, 300,000
+   store and capacity tick; `cooldownTime` saved and imported from `db.json`; `room.terminal`,
+   `cooldown`, `STRUCTURE.TERMINAL` and `TERMINAL_*` in Lua, with stubs. It has no methods yet.
 5. **Global phase and `Terminal.send`.** A phase after every room's tick in `World.Step`
    (`internal/engine/processor.go`); `send(resourceType, amount, destination, description)` with the
    energy cost `ceil(amount * (1 - exp(-dist / 30)))`, cooldown and incoming/outgoing transactions;

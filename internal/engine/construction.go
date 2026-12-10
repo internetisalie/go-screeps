@@ -23,6 +23,7 @@ var ControllerStructures = map[string]map[int]int{
 	StructureTower:     {0: 0, 1: 0, 2: 0, 3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 6},
 	StructureContainer: {0: 5, 1: 5, 2: 5, 3: 5, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5},
 	StructureExtractor: {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 1, 7: 1, 8: 1},
+	StructureTerminal:  {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 1, 7: 1, 8: 1},
 }
 
 // ConstructionCost maps structure type to energy required to construct it.
@@ -37,6 +38,7 @@ var ConstructionCost = map[string]int{
 	StructureTower:     5000,
 	StructureContainer: 5000,
 	StructureExtractor: 5000,
+	StructureTerminal:  100000,
 }
 
 // StructureHits maps structure type to initial hits when constructed.
@@ -51,6 +53,7 @@ var StructureHits = map[string]int{
 	StructureTower:     3000,
 	StructureContainer: 250000,
 	StructureExtractor: 500,
+	StructureTerminal:  TerminalHits,
 }
 
 // RampartHitsMax is RAMPART_HITS_MAX by controller level; levels below 2 have none (0).
@@ -87,6 +90,7 @@ var StructureHitsMax = map[string]int{
 	StructureTower:     3000,
 	StructureContainer: 250000,
 	StructureExtractor: 500,
+	StructureTerminal:  TerminalHits,
 }
 
 func completeConstructionSite(w *World, room *Room, site *Entity) {
@@ -96,7 +100,7 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 	delete(room.Entities, site.ID)
 
 	st := site.StructureType
-	if st == StructureSpawn || st == StructureTower || st == StructureStorage || st == StructureLink {
+	if st == StructureSpawn || st == StructureTower || st == StructureStorage || st == StructureLink || st == StructureTerminal {
 		w.recordEventLocked(room.Name, "build", fmt.Sprintf("%s built %s", w.userNameLocked(site.User), st), site)
 	}
 	e := newBuiltStructure(w, room, site.User, st, site.X, site.Y)
@@ -159,6 +163,9 @@ func initializeBuiltStructure(w *World, room *Room, e *Entity) {
 	case StructureStorage:
 		e.Store = make(map[string]int)
 		e.StoreCapacity = StorageCapacity
+	case StructureTerminal:
+		e.Store = make(map[string]int)
+		e.StoreCapacity = TerminalCapacity
 	case StructureContainer:
 		e.Store = make(map[string]int)
 		e.StoreCapacity = ContainerCapacity

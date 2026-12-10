@@ -101,11 +101,12 @@ func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
 	}
 	energyAvail := room.EnergyAvailable(vm.UserID)
 	energyCap := room.EnergyCapacityAvailable(vm.UserID)
-	var ctrlID, storageID string
+	var ctrlID, storageID, terminalID string
 	if ctrl := room.FindController(); ctrl != nil {
 		ctrlID = ctrl.ID
 	}
 	storageID = firstOfType(room, engine.StructureStorage)
+	terminalID = firstOfType(room, engine.StructureTerminal)
 	vm.runlockWorld()
 
 	// Rooms are rebuilt each tick: bots cache per-tick scans on room tables.
@@ -139,6 +140,7 @@ func (vm *BotVM) wrapRoomByName(roomName string) *rt.Table {
 	tblSet(t, "controller", vm.wrapOptional(ctrlID))
 	// structures.js sets room.storage for any storage the player can see, owned or not.
 	tblSet(t, "storage", vm.wrapOptional(storageID))
+	tblSet(t, "terminal", vm.wrapOptional(terminalID))
 	return t
 }
 
@@ -237,7 +239,7 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.siteMT)
 	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall,
 		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
-		engine.StructureInvaderCore:
+		engine.StructureInvaderCore, engine.StructureTerminal:
 		w.tbl.SetMetatable(vm.structMT)
 	}
 	return w
@@ -307,6 +309,9 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		vm.fillSpawn(w, e, gameTime)
 	case engine.StructureLink, engine.StructureExtractor:
 		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
+	case engine.StructureTerminal:
+		// structures.js: cooldownTime - Game.time while it is ahead, else 0.
+		tblSet(t, "cooldown", rt.IntValue(max(e.CooldownTime-gameTime, 0)))
 	case engine.StructureController:
 		vm.fillController(w, e, gameTime)
 	case engine.TypeSource:

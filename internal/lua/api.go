@@ -304,6 +304,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"CONTAINER":    engine.StructureContainer,
 		"CONTROLLER":   engine.StructureController,
 		"EXTRACTOR":    engine.StructureExtractor,
+		"TERMINAL":     engine.StructureTerminal,
 		"KEEPER_LAIR":  engine.StructureKeeperLair,
 		"INVADER_CORE": engine.StructureInvaderCore,
 	})))
@@ -358,7 +359,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	})))
 
 	// CONST.* game tuning constants
-	tblSet(mod, "CONST", rt.TableValue(makeIntTable(map[string]int{
+	constTbl := makeIntTable(map[string]int{
 		"MAX_CREEP_SIZE":           engine.MaxCreepSize,
 		"CREEP_LIFE_TIME":          engine.CreepLifeTime,
 		"CREEP_CLAIM_LIFE_TIME":    engine.CreepClaimLifeTime,
@@ -380,7 +381,13 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"TOWER_CAPACITY":           engine.TowerCapacity,
 		"RUIN_DECAY":               engine.RuinDecay,
 		"INVADER_CORE_HITS":        engine.InvaderCoreHits,
-	})))
+		"TERMINAL_CAPACITY":        engine.TerminalCapacity,
+		"TERMINAL_HITS":            engine.TerminalHits,
+		"TERMINAL_MIN_SEND":        engine.TerminalMinSend,
+		"TERMINAL_COOLDOWN":        engine.TerminalCooldown,
+	})
+	tblSet(constTbl, "TERMINAL_SEND_COST", rt.FloatValue(engine.TerminalSendCost))
+	tblSet(mod, "CONST", rt.TableValue(constTbl))
 
 	// CONTROLLER_STRUCTURES[type][rcl] is how many of a structure a room may
 	// have at each controller level, 0 to 8; CONSTRUCTION_COST[type] is what
@@ -877,7 +884,7 @@ func entityHasStore(e *engine.Entity, typ string) bool {
 	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
 		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
 		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
-		typ == engine.StructureStorage || typ == engine.TypeTombstone || typ == engine.TypeRuin
+		typ == engine.StructureStorage || typ == engine.StructureTerminal || typ == engine.TypeTombstone || typ == engine.TypeRuin
 	return hasStore
 }
 

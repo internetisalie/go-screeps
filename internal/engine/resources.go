@@ -13,7 +13,14 @@ const (
 )
 
 const (
-	StorageCapacity   = 1000000
+	StorageCapacity = 1000000
+	// TERMINAL_*: a terminal holds 300,000 of anything; a send costs energy,
+	// moves at least TerminalMinSend, and leaves the terminal cooling down.
+	TerminalCapacity  = 300000
+	TerminalHits      = 3000
+	TerminalSendCost  = 0.1
+	TerminalMinSend   = 100
+	TerminalCooldown  = 10
 	ContainerCapacity = 2000
 	EnergyDecay       = 1000
 )

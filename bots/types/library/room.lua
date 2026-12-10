@@ -221,6 +221,7 @@ function Store:getCapacity(resource) end
 ---@field energyCapacityAvailable integer
 ---@field controller? StructureController
 ---@field storage? StructureStorage
+---@field terminal? StructureTerminal
 ---@field visual RoomVisual
 ---@field memory table<string, any>
 local Room = {}

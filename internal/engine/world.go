@@ -107,6 +107,8 @@ type Entity struct {
 	// Decay / Cooldown
 	NextDecayTime int64
 	Cooldown      int
+	// CooldownTime is the tick a terminal's cooldown ends (cooldownTime).
+	CooldownTime int64
 
 	// Off marks a spawn or extension beyond its controller's allowance
 	// (_calc_spawns.js), recomputed at the start of each tick: it holds energy
@@ -725,6 +727,9 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 	if e.NextDecayTime > 0 {
 		raw["nextDecayTime"] = float64(e.NextDecayTime)
 	}
+	if e.CooldownTime > 0 {
+		raw["cooldownTime"] = float64(e.CooldownTime)
+	}
 
 	snapshotEntityFields(e, raw, &obj)
 
@@ -787,6 +792,7 @@ type dbObject struct {
 	DecayTime     int64           `json:"decayTime"`
 	NextDecayTime int64           `json:"nextDecayTime"`
 	Cooldown      int             `json:"cooldown"`
+	CooldownTime  int64           `json:"cooldownTime"`
 
 	Effects        []Effect  `json:"effects"`
 	DestroyTime    int64     `json:"destroyTime"`
@@ -1150,6 +1156,30 @@ func importRoomSpawn(doc *dbObject, r *Room, id string) {
 	r.Entities[id] = e
 }
 
+// defaultStoreCapacity is the capacity a db.json structure that records none
+// has: per energy for energy structures, a single limit for bulk stores.
+func defaultStoreCapacity(doc *dbObject) (storeCap int, capRes map[string]int) {
+	switch doc.Type {
+	case StructureExtension:
+		capVal := doc.EnergyCapacity
+		if capVal <= 0 {
+			capVal = 50
+		}
+		capRes = map[string]int{ResourceEnergy: capVal}
+	case StructureTower:
+		capRes = map[string]int{ResourceEnergy: TowerCapacity}
+	case StructureLink:
+		capRes = map[string]int{ResourceEnergy: LinkCapacity}
+	case StructureContainer:
+		storeCap = ContainerCapacity
+	case StructureStorage:
+		storeCap = StorageCapacity
+	case StructureTerminal:
+		storeCap = TerminalCapacity
+	}
+	return storeCap, capRes
+}
+
 func importRoomStructure(doc *dbObject, r *Room, id string) {
 	hits := doc.Hits
 	hitsMax := doc.HitsMax
@@ -1166,22 +1196,7 @@ func importRoomStructure(doc *dbObject, r *Room, id string) {
 	capRes := copyIntMap(doc.StoreCapacityResource)
 	storeCap := doc.StoreCapacity
 	if capRes == nil && storeCap <= 0 {
-		switch doc.Type {
-		case StructureExtension:
-			capVal := doc.EnergyCapacity
-			if capVal <= 0 {
-				capVal = 50
-			}
-			capRes = map[string]int{ResourceEnergy: capVal}
-		case StructureTower:
-			capRes = map[string]int{ResourceEnergy: TowerCapacity}
-		case StructureLink:
-			capRes = map[string]int{ResourceEnergy: LinkCapacity}
-		case StructureContainer:
-			storeCap = ContainerCapacity
-		case StructureStorage:
-			storeCap = StorageCapacity
-		}
+		storeCap, capRes = defaultStoreCapacity(doc)
 	}
 	nextDecay := doc.NextDecayTime
 	if nextDecay == 0 && doc.DecayTime > 0 {
@@ -1201,6 +1216,7 @@ func importRoomStructure(doc *dbObject, r *Room, id string) {
 		StoreCapacityResource: capRes,
 		NextDecayTime:         nextDecay,
 		Cooldown:              doc.Cooldown,
+		CooldownTime:          doc.CooldownTime,
 	}
 	e.syncEnergyField()
 	r.Entities[id] = e
@@ -1331,7 +1347,7 @@ func (doc *dbObject) install(r *Room, id string) {
 		importRoomMineral(doc, r, id)
 	case StructureSpawn:
 		importRoomSpawn(doc, r, id)
-	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor:
+	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal:
 		importRoomStructure(doc, r, id)
 	case StructureKeeperLair:
 		r.Entities[id] = &Entity{ID: id, Type: StructureKeeperLair, Room: r.Name, X: doc.X, Y: doc.Y, NextSpawnTime: doc.NextSpawnTime}

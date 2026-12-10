@@ -133,7 +133,7 @@ func TestStorageTickCapacity(t *testing.T) {
 		{"room unowned", "", 0, 0},
 	} {
 		ctrl.User, ctrl.Level = step.user, step.level
-		tickStorage(st, ctrl)
+		tickBulkStore(st, ctrl)
 		if st.StoreCapacity != step.want {
 			t.Errorf("%s: capacity %d, want %d", step.name, st.StoreCapacity, step.want)
 		}
@@ -142,7 +142,7 @@ func TestStorageTickCapacity(t *testing.T) {
 		}
 	}
 	st.StoreCapacity = 123
-	tickStorage(st, nil)
+	tickBulkStore(st, nil)
 	if st.StoreCapacity != 123 {
 		t.Errorf("no controller: capacity %d, want it left at 123", st.StoreCapacity)
 	}

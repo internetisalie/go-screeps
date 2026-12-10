@@ -8,7 +8,7 @@
 ---@alias FindConstant integer
 ---@alias BodyPartType "move"|"work"|"carry"|"attack"|"ranged_attack"|"tough"|"heal"|"claim"
 ---@alias ResourceType "energy"|"H"|"O"|"U"|"L"|"K"|"Z"|"X"|string
----@alias StructureType "spawn"|"extension"|"road"|"constructedWall"|"rampart"|"link"|"storage"|"tower"|"container"|"controller"|"extractor"|string
+---@alias StructureType "spawn"|"extension"|"road"|"constructedWall"|"rampart"|"link"|"storage"|"tower"|"container"|"controller"|"extractor"|"terminal"|string
 ---@alias LookType "creep"|"energy"|"resource"|"source"|"mineral"|"structure"|"flag"|"constructionSite"|"terrain"|"tombstone"
 
 ---@class Owner
@@ -221,6 +221,7 @@ function Game.getObjectById(id) end
 ---@field CONTAINER StructureType
 ---@field CONTROLLER StructureType
 ---@field EXTRACTOR StructureType
+---@field TERMINAL StructureType
 
 ---@class ScreepsColor
 ---@field RED integer
@@ -307,6 +308,11 @@ function RawMemory.setActiveSegments(ids) end
 ---@field CONTAINER_CAPACITY integer
 ---@field LINK_CAPACITY integer
 ---@field TOWER_CAPACITY integer
+---@field TERMINAL_CAPACITY integer
+---@field TERMINAL_HITS integer
+---@field TERMINAL_SEND_COST number
+---@field TERMINAL_MIN_SEND integer
+---@field TERMINAL_COOLDOWN integer
 
 ---@class screeps
 ---@field OK ScreepsReturnCode

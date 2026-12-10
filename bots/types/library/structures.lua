@@ -95,6 +95,11 @@ function StructureLink:transferEnergy(target, amount) end
 ---@class StructureStorage : Structure
 ---@field store Store
 
+---Holds 300,000 of any resources from RCL 6.
+---@class StructureTerminal : Structure
+---@field store Store
+---@field cooldown integer ticks until it can send again
+
 ---@class StructureContainer : Structure
 ---@field store Store
 

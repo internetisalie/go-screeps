@@ -429,8 +429,8 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 		tickRoad(e, w, room)
 	case StructureContainer:
 		tickContainer(e, w, room, roomOwned)
-	case StructureStorage:
-		tickStorage(e, ctrl)
+	case StructureStorage, StructureTerminal:
+		tickBulkStore(e, ctrl)
 	case StructureRampart:
 		tickRampart(e, w, ctrl)
 	case StructureInvaderCore:
@@ -442,17 +442,20 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 	}
 }
 
-// tickStorage sets a storage's capacity as storages/tick.js does: full while
-// its owner controls the room at a level that allows a storage, else 0, so a
-// storage in a room lost or downgraded below RCL 4 keeps what it holds but
-// takes nothing more. A room without a controller leaves it alone.
-func tickStorage(e *Entity, ctrl *Entity) {
+// bulkStoreCapacity is a storage's and a terminal's capacity while it is usable.
+var bulkStoreCapacity = map[string]int{StructureStorage: StorageCapacity, StructureTerminal: TerminalCapacity}
+
+// tickBulkStore sets a storage's or terminal's capacity as storages/tick.js and
+// terminal/tick.js do: full while its owner controls the room at a level that
+// allows one, else 0, so one in a room lost or downgraded keeps what it holds
+// but takes nothing more. A room without a controller leaves it alone.
+func tickBulkStore(e *Entity, ctrl *Entity) {
 	if ctrl == nil {
 		return
 	}
 	capacity := 0
-	if ctrl.Level > 0 && ctrl.User == e.User && ControllerStructures[StructureStorage][ctrl.Level] > 0 {
-		capacity = StorageCapacity
+	if ctrl.Level > 0 && ctrl.User == e.User && ControllerStructures[e.Type][ctrl.Level] > 0 {
+		capacity = bulkStoreCapacity[e.Type]
 	}
 	e.StoreCapacity = capacity
 }
@@ -478,7 +481,7 @@ func removeDestroyedStructure(w *World, room *Room, e *Entity, id string) {
 			delete(room.Entities, e.SpawningInfo.CreepID)
 			e.SpawningInfo = nil
 		}
-		if e.Type == StructureSpawn || e.Type == StructureTower || e.Type == StructureStorage || e.Type == StructureExtension {
+		if e.Type == StructureSpawn || e.Type == StructureTower || e.Type == StructureStorage || e.Type == StructureExtension || e.Type == StructureTerminal {
 			label := e.Type
 			if e.Name != "" {
 				label = e.Name

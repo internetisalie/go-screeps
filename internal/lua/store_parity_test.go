@@ -153,3 +153,49 @@ end
 		t.Fatalf("RunTick: %v", err)
 	}
 }
+
+// room.terminal, its store and cooldown, and the terminal's constants, from Lua.
+func TestTerminalBinding(t *testing.T) {
+	w, c := storeWorld(t)
+	room := w.GetRoom("W1N1")
+	room.FindController().Level = 6
+	room.Entities["term"] = &engine.Entity{
+		ID: "term", Type: engine.StructureTerminal, Room: "W1N1", X: 30, Y: 30, User: c["A"].User,
+		Hits: engine.TerminalHits, HitsMax: engine.TerminalHits, StoreCapacity: engine.TerminalCapacity,
+		Store: map[string]int{engine.ResourceEnergy: 1000, engine.ResourceOxygen: 300}, CooldownTime: w.GameTime + 4,
+	}
+	vm := NewBotVM("Porter", c["A"].User)
+	t.Cleanup(vm.Close)
+	src := `
+local screeps <const> = require("screeps")
+local S, K = screeps.STRUCTURE, screeps.CONST
+local function is(got, want, msg) if got ~= want then error(msg .. ": got " .. tostring(got) .. ", want " .. tostring(want), 2) end end
+return function(Game)
+    local term = Game.rooms.W1N1.terminal
+    is(term and term.id, "term", "room.terminal")
+    is(term.structureType, S.TERMINAL, "structureType")
+    is(S.TERMINAL, "terminal", "STRUCTURE.TERMINAL")
+    is(term.my, true, "my")
+    is(term.cooldown, 4, "cooldown counts down to cooldownTime")
+    is(term.store.O, 300, "store holds oxygen")
+    is(term.store.H, 0, "store reads 0 for hydrogen")
+    is(term.store:getFreeCapacity(), 300000 - 1300, "free capacity")
+    is(term.hitsMax, 3000, "hitsMax")
+    is(term:isActive(), true, "a structure's methods")
+    is(K.TERMINAL_CAPACITY, 300000, "TERMINAL_CAPACITY")
+    is(K.TERMINAL_HITS, 3000, "TERMINAL_HITS")
+    is(K.TERMINAL_SEND_COST, 0.1, "TERMINAL_SEND_COST")
+    is(K.TERMINAL_MIN_SEND, 100, "TERMINAL_MIN_SEND")
+    is(K.TERMINAL_COOLDOWN, 10, "TERMINAL_COOLDOWN")
+    is(screeps.CONTROLLER_STRUCTURES[S.TERMINAL][6], 1, "a terminal at RCL 6")
+    is(screeps.CONTROLLER_STRUCTURES[S.TERMINAL][5], 0, "no terminal at RCL 5")
+    is(screeps.CONSTRUCTION_COST[S.TERMINAL], 100000, "terminal cost")
+end
+`
+	if err := vm.LoadFS(fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}, "bot"); err != nil {
+		t.Fatalf("LoadFS: %v", err)
+	}
+	if err := vm.RunTick(w); err != nil {
+		t.Fatalf("RunTick: %v", err)
+	}
+}
