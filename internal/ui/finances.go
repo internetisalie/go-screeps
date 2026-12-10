@@ -205,7 +205,7 @@ func (s *coloniesPaneState) financesPanel(th *theme.Theme, runner *lua.LocalRunn
 		dealRows(th, w, deals),
 	}
 	list := basic.Scroll{Controller: &s.financeScroll, Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 10, Children: content}}
-	return widgets.Panel(th, icons.Glyph("coins"), "Finances · "+bot.Username, nil, basic.Expanded{Child: list})
+	return widgets.Panel(th, icons.Glyph("wallet"), "Finances · "+bot.Username, nil, basic.Expanded{Child: list})
 }
 
 // creditChart is the player's credits over the samples the runner keeps, with the highest

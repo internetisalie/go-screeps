@@ -644,7 +644,7 @@ func (s *worldPaneState) minimapTrailing() core.Widget {
 		return jump
 	}
 	toggle := widgets.IconButton("Shipments", "Shipments: terminal sends and deals of the last 300 ticks",
-		icons.Glyph("coins"), s.layers.shipments, func() {
+		icons.Glyph("shipments"), s.layers.shipments, func() {
 			s.update(func() { s.layers.shipments = !s.layers.shipments })
 			s.persist()
 		})

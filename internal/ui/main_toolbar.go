@@ -33,7 +33,7 @@ var pageInfo = map[viewerPage]struct {
 }{
 	worldPage:    {"World", "F1", icons.Glyph("world")},
 	coloniesPage: {"Colonies", "F2", icons.Glyph("colonies")},
-	financesPage: {"Finances", "", icons.Glyph("coins")},
+	financesPage: {"Finances", "", icons.Glyph("wallet")},
 	marketPage:   {"Market", "", icons.Glyph("market")},
 	profilerPage: {"Profiler", "F3", icons.Glyph("profiler")},
 	logsPage:     {"Logs", "F4", icons.Glyph("logs")},
@@ -85,7 +85,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		[]core.Widget{nav(profilerPage), nav(logsPage), nav(consolePage)},
 		[]core.Widget{
 			widgets.IconButton("Remote Server", "Remote Server", icons.Glyph("server"), s.session.remote != nil, s.openRemoteDialog),
-			widgets.IconButton("Snapshots", "Snapshots (F5 quicksave · F9 quickload)", icons.Glyph("memory"), false, snapshots),
+			widgets.IconButton("Snapshots", "Snapshots (F5 quicksave · F9 quickload)", icons.Glyph("camera"), false, snapshots),
 			widgets.IconButton("Debugger", "Connect a Lua debugger to all bots", icons.Glyph("debug"), debugging, debug),
 		},
 	)

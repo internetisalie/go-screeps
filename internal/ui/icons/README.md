@@ -9,7 +9,7 @@ loads, so a widget never strokes an icon itself.
 |-------------|-----------------------|-------------------------------------------------------------|----------|
 | `events/`   | `icons.Event(kind)`   | `WorldEvent.Kind`                                           | stroke files, width 2.1 |
 | `entities/` | `icons.Entity(key)`   | room object type or creep role, case sensitive (`constructedWall`) | stroke files, width 2.1 |
-| `glyphs/`   | `icons.Glyph(name)`   | fixed names used in `internal/ui`                           | mostly fill files; `beams`, `blueprint`, `borders`, `fullscreen`, `grid`, `hpbars`, `reach`, `route`, `speech`, `towerdps`, `visuals` are stroked at 2.1 and `coins`, `jump` and `market` at 2 |
+| `glyphs/`   | `icons.Glyph(name)`   | fixed names used in `internal/ui`                           | mostly fill files; `beams`, `blueprint`, `borders`, `fullscreen`, `grid`, `hpbars`, `reach`, `route`, `speech`, `towerdps`, `visuals` are stroked at 2.1 and `camera`, `jump`, `market`, `shipments` and `wallet` at 2 |
 
 `spawn` is in both `events/` and `entities/` with different geometry; the sets are
 separate lookups.

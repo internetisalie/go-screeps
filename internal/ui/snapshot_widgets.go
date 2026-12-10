@@ -43,7 +43,7 @@ func (d *snapshotDialogState) quickActions(th *theme.Theme) core.Widget {
 type snapshotRow struct{ name, tick, size, date string }
 
 func (d *snapshotDialogState) header(th *theme.Theme) core.Widget {
-	return widgets.DialogHeader(th, icons.Glyph("memory"), "Simulation Snapshots", d.dialog.close)
+	return widgets.DialogHeader(th, icons.Glyph("camera"), "Simulation Snapshots", d.dialog.close)
 }
 
 // dangerButton is the dialog's red button: tinted while pressing it only asks
