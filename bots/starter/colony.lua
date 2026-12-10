@@ -699,13 +699,31 @@ function Colony:computeTargetRoster(energyCap)
     return targets, scoutTarget
 end
 
+-- Every role a roster names, for rosterStale.
+local ROSTER_ROLES <const> = {}
+for role in pairs(emptyCounts()) do
+    if role ~= "total" then ROSTER_ROLES[#ROSTER_ROLES + 1] = role end
+end
+
+---Whether roster, kept in Memory between refreshes, lacks a role: one saved before the role
+---was added, as by a world restored from an older save, until the next refresh.
+---@param roster table|nil
+---@return boolean
+local function rosterStale(roster)
+    if not roster then return true end
+    for _, role in ipairs(ROSTER_ROLES) do
+        if roster[role] == nil then return true end
+    end
+    return false
+end
+
 ---Manage creep spawning for this colony with bootstrap, defense, economy, remote, and assault priorities.
 function Colony:manageSpawning()
     local room = self.room
     local rmem = self.memory
     local energyAvail = room.energyAvailable or 0
     local energyCap = math.max(energyAvail, room.energyCapacityAvailable or energyAvail)
-    local urgent = not rmem.desiredRoles or rmem.rosterLevel ~= self.rcl
+    local urgent = rosterStale(rmem.desiredRoles) or rmem.rosterLevel ~= self.rcl
         or rmem.rosterCapacity ~= energyCap or rmem.rosterThreat ~= self.defense.threatLevel
     runProcess(rmem, room.name, "roster", 10, urgent, screeps.Game, function()
         self:updateRemoteRoom()

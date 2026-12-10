@@ -156,3 +156,20 @@ function test_starter_small_miners_share_a_source()
     end
     error("fewer than two miners beside the source by tick " .. sim.time())
 end
+
+-- A world restored from a save made before a role existed keeps a roster in Memory
+-- without it until the next refresh, and spawning compared the missing role's count
+-- with nil every tick until then. The stale roster is refreshed on the next tick.
+function test_starter_refreshes_a_roster_saved_without_a_role()
+    sim.room("W9N7", { controller = { 25, 25 } })
+    sim.bot("Starter", "starter", "W9N7", { level = 4 })
+    sim.tick()
+    local rooms = sim.memory("Starter", {}).rooms
+    local room = rooms.W9N7
+    assert(room.desiredRoles and room.desiredRoles.hub, "no roster after the first tick")
+    room.desiredRoles.hub = nil
+    sim.memory("Starter", { rooms = rooms })
+    sim.tick()
+    local roster = sim.memory("Starter", {}).rooms.W9N7.desiredRoles
+    assert(roster.hub ~= nil, "the roster saved without hub was kept")
+end
