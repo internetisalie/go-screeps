@@ -144,6 +144,9 @@ threats.
 
 ## Renderer and viewer UI (`internal/iso`, `internal/ui`)
 
+The viewer's part is tracked as use cases UC-10.1 to UC-10.10 in
+[ui-use-cases.md](ui-use-cases.md), each with its priority and the phase it waits for.
+
 - **3D shaders.** Author and compile (`make shaders`) distinct SDF models in
   `internal/iso/shaders/objects.hlsl` and `internal/iso/shaders/objects.go` for `lab`, `factory`
   (currently reusing `storage` kind `7`), and `deposit` (plus `observer` if added). Add action

@@ -3,17 +3,17 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-10):** 35 Done, 5 not built (all Won't); every status was re-checked against
-`internal/ui` on this date.
+**Status (2026-12-10):** 35 Done, 10 Planned (all Industry & Trade, section 10), 5 not built (all
+Won't); every status was re-checked against `internal/ui` on this date.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
 - **Status**: `[Done]` implemented in the viewer (`internal/ui`) · `[Partial]` partially implemented · `[Planned]` not yet built
 
 | Priority | Done | Partial | Planned | Total |
 | :--- | :---: | :---: | :---: | :---: |
-| **Must** | 16 | 0 | 0 | **16** |
-| **Should** | 13 | 0 | 0 | **13** |
-| **Could** | 6 | 0 | 0 | **6** |
+| **Must** | 16 | 0 | 3 | **19** |
+| **Should** | 13 | 0 | 5 | **18** |
+| **Could** | 6 | 0 | 2 | **8** |
 | **Won't** | 0 | 0 | 5 | **5** |
 
 ---
@@ -85,7 +85,25 @@ the design of each page is in [ui.md](ui.md).
 
 ---
 
-## 9. Out of Scope for Now (`[Won't]`)
+## 10. Industry & Trade
+
+The viewer's side of moving the simulation toward industry: the engine, Lua API and bot work, and the
+phases named here, are in [industry.md](industry.md). Each item waits for the phase it names.
+
+- **UC-10.1 Industry Match Preset** **`[Must]`** `[Planned]` — Phase 1. A New World preset that starts mid-game colonies, guarantees a spread of minerals across the area and has invaders off.
+- **UC-10.2 Credits & Stockpiles** **`[Must]`** `[Planned]` — Phase 1. Each player's credits and their rate in the top bar; key resource stockpiles on the Colonies cards, in place of Threat and Raid target in an industrial match.
+- **UC-10.3 Industry Object Inspection** **`[Must]`** `[Planned]` — Phases 1–3. The selection card shows every resource in any store, the terminal's store and cooldown, and in turn labs (mineral, cooldown, reaction), factories (level, cooldown, product) and deposits (type, cooldown, decay).
+- **UC-10.4 Market Page** **`[Should]`** `[Planned]` — Phase 1. The order book, price history per resource, recent transactions, and a leaderboard of credits.
+- **UC-10.5 Resource Flows** **`[Should]`** `[Planned]` — Phases 1–2. The Energy layer widened to every resource, and terminal shipments between rooms on the minimap and the Colonies sector map.
+- **UC-10.6 Industrial Events** **`[Should]`** `[Planned]` — Phase 1. Trade, produce and extract event kinds in the World and Colonies feeds, each with its filter.
+- **UC-10.7 Production Pipelines** **`[Should]`** `[Planned]` — Phases 2–3. The lab reactions and factory recipes running, their cooldowns and inputs, and the boosts applied to creeps.
+- **UC-10.8 Industry Models** **`[Should]`** `[Planned]` — Phases 2–3. 3D models for lab, factory and deposit, and action visuals for reactions, production and terminal transfers.
+- **UC-10.9 Industrial Sandbox Tools** **`[Could]`** `[Planned]` — Phase 1. Seed a stockpile, place a terminal or labs, spawn a deposit, and inject NPC orders or a price shock, alongside Send test raid.
+- **UC-10.10 Empire Inventory** **`[Could]`** `[Planned]` — Phase 1. Resource totals across a player's rooms, with their trend.
+
+---
+
+## Out of Scope for Now (`[Won't]`)
 - **UC-8.1 Keyboard Shortcuts & Cheat Sheet (`?`)** **`[Won't]`** `[Planned]` — Dropped. The keys that exist stay (`Space`, `.`, `Tab`, `H` on the World page; `F1`–`F4` and `F6` for pages; `F5` / `F9`); no further hotkeys or `?` overlay.
 - **UC-8.3 In-App Screenshot Capture** **`[Won't]`** `[Planned]` — Dropped. Captures are taken outside the app (`make snapshot` is a goreleaser snapshot build, not a screen capture).
 - **UC-9.1 In-App Lua Code Editor / IDE** **`[Won't]`** `[Planned]` — Keep code editing in external editors (with `bots/types/` LuaLS/Lunar support + hot-reload).
