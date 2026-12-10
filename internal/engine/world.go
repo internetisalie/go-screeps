@@ -194,6 +194,9 @@ type World struct {
 	pending   map[string]*pendingRequests // by userID
 	events    []WorldEvent
 	eventSeq  uint64
+	// restores counts the saves restored into the world (ImportState), for viewers
+	// that must tell a restored feed's events from new ones.
+	restores uint64
 	// flags are each user's flags by name (flags.go).
 	flags map[string]map[string]Flag
 	// Transactions are the terminal sends and deals that landed, oldest first (terminal.go).
@@ -214,14 +217,17 @@ type World struct {
 
 // WorldEvent records a high-signal colony or combat milestone in the simulation.
 type WorldEvent struct {
-	ID                              uint64
-	Actor, SubjectType, SubjectName string
-	X, Y                            int
-	HasTile                         bool
-	Tick                            int64
-	Room                            string
-	Kind                            string // "combat", "raid", "build", "rcl", "danger", "spawn", "trade", "extract"
-	Message                         string
+	ID          uint64 `json:"id"`
+	Actor       string `json:"actor,omitempty"`
+	SubjectType string `json:"subjectType,omitempty"`
+	SubjectName string `json:"subjectName,omitempty"`
+	X           int    `json:"x,omitempty"`
+	Y           int    `json:"y,omitempty"`
+	HasTile     bool   `json:"hasTile,omitempty"`
+	Tick        int64  `json:"tick"`
+	Room        string `json:"room,omitempty"`
+	Kind        string `json:"kind"` // "combat", "raid", "build", "rcl", "danger", "spawn", "trade", "extract"
+	Message     string `json:"message"`
 }
 
 const maxWorldEvents = 60

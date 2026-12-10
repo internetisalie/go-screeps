@@ -101,3 +101,26 @@ func TestLayersStripOneRow(t *testing.T) {
 		}
 	}
 }
+
+// A restored save brings its event feed back; none of its events pings, though
+// they are numbered past the newest the layer saw.
+func TestRestoredEventsDoNotPing(t *testing.T) {
+	sc, _, _ := testScene(t)
+	sc.session.localRunner.SetPaused(true)
+	sc.layers.pings = true
+	now := time.Now()
+	sc.refreshLayers(now)
+	w := sc.session.localRunner.World()
+	st := w.ExportState()
+	st.Events = append(st.Events, engine.WorldEvent{ID: 1000, Tick: st.GameTime, Room: sc.snap.Room, X: 10, Y: 12, HasTile: true, Kind: "spawn"})
+	if err := w.ImportState(st); err != nil {
+		t.Fatal(err)
+	}
+	sc.refreshLayers(now.Add(time.Second))
+	if len(sc.layers.fresh) != 0 {
+		t.Errorf("restored events pinged: %+v", sc.layers.fresh)
+	}
+	if len(w.RecentEvents(0)) == 0 {
+		t.Error("the restored feed is empty")
+	}
+}

@@ -159,7 +159,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   two rings spreading out from that tile, fills and outlines it in the event's colour, and floats a chip
   with its icon above it. The chip grows with the zoom, and an event off screen keeps its chip on the
   viewport's nearest edge. A ping lasts 5 seconds of wall time at any speed, paused or not, fading over
-  the last 2. Pings follow the Event Feed's kind filter; events from before the view opened do not ping.
+  the last 2. Pings follow the Event Feed's kind filter; events from before the view opened, and those a loaded save brings back, do not ping.
   Pressing an event in the feed pings it again from the start, whether or not the layer is on.
 - **Energy** (`energy_layer.go`, drawn by `iso/energy.go`): dims the map and rings each extension,
   spawn, tower, container and link on its tile, the ring filled round from one corner by how full the
@@ -205,7 +205,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   recorded in the event feed.
 - **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
-- **Events**: world events, newest first, with icon and room tag, filtered by kind (All, or
+- **Events**: world events (the last 60, saved with the world), newest first, with icon and room tag, filtered by kind (All, or
   one kind's icon) on a row under the header. A deal is a trade event in the dealer's room ("Alpha sold
   2,000 O to NPC @ 2.48 cr"), and taking the last of a mineral an extract event on it. Clicking one opens its room and, when it has a tile, centres on that tile,
   selects it and pings it.

@@ -250,12 +250,14 @@ func TestConstructionSiteExtractorAndRampartRules(t *testing.T) {
 	}
 }
 
-func TestImportStateClearsEventsAndAdvancesNextID(t *testing.T) {
+// A restore replaces the world's event feed with the save's, here a save without one.
+func TestImportStateReplacesEventsAndAdvancesNextID(t *testing.T) {
 	w := NewWorld()
 	w.GenerateRoom("W7N7", 15)
 	w.recordEventLocked("W7N7", "test", "old event", nil)
 
 	st := w.ExportState()
+	st.Events = nil
 	st.NextID = 1 // Deliberately lower than existing entity IDs.
 	st.Rooms[0].Entities = append(st.Rooms[0].Entities, EntityState{
 		ID: "creep_999", Type: TypeCreep, Room: "WRONG", X: 25, Y: 25, Hits: 100, HitsMax: 100,
@@ -265,7 +267,7 @@ func TestImportStateClearsEventsAndAdvancesNextID(t *testing.T) {
 		t.Fatalf("ImportState: %v", err)
 	}
 	if evs := w.RecentEvents(10); len(evs) != 0 {
-		t.Fatalf("expected events cleared on ImportState, got %d", len(evs))
+		t.Fatalf("expected the save's empty feed on ImportState, got %d events", len(evs))
 	}
 	if w.Rooms["W7N7"].Entities["creep_999"].Room != "W7N7" {
 		t.Fatalf("expected entity room normalized to W7N7, got %q", w.Rooms["W7N7"].Entities["creep_999"].Room)

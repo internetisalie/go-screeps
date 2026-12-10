@@ -28,6 +28,8 @@ type WorldState struct {
 	Orders []Order `json:"orders,omitempty"`
 	// MarketDays are the player sales the market history averages.
 	MarketDays []MarketDay `json:"marketDays,omitempty"`
+	// Events are the event feed's last maxWorldEvents events, oldest first.
+	Events []WorldEvent `json:"events,omitempty"`
 	// Segments are each user's RawMemory segments.
 	Segments map[string]SegmentState `json:"segments,omitempty"`
 	// Invaders turns on invader raids.
@@ -351,6 +353,7 @@ func (w *World) ExportState() WorldState {
 		Credits:      creditsState(w.credits),
 		Orders:       w.ordersState(),
 		MarketDays:   slices.Clone(w.marketDays),
+		Events:       slices.Clone(w.events),
 		Segments:     w.segmentsState(),
 		Invaders:     w.Invaders,
 		Strongholds:  w.Strongholds,
@@ -464,7 +467,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.segments = segmentsFromState(st.Segments)
 	w.segMu.Unlock()
 	w.pending = nil
-	w.events = nil
+	w.restoreEvents(st.Events)
 
 	return nil
 }
@@ -532,4 +535,25 @@ func creditsState(c map[string]int64) map[string]int64 {
 		return nil
 	}
 	return maps.Clone(c)
+}
+
+// restoreEvents takes a save's events, the newest maxWorldEvents of them, and numbers the next
+// event after the newest; a save without events starts the feed empty and numbering afresh.
+func (w *World) restoreEvents(events []WorldEvent) {
+	if len(events) > maxWorldEvents {
+		events = events[len(events)-maxWorldEvents:]
+	}
+	w.restores++
+	w.events = slices.Clone(events)
+	w.eventSeq = 0
+	for _, ev := range w.events {
+		w.eventSeq = max(w.eventSeq, ev.ID)
+	}
+}
+
+// Restores is how many saves have been restored into the world.
+func (w *World) Restores() uint64 {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.restores
 }

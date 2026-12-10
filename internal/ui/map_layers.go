@@ -41,6 +41,7 @@ type mapLayers struct {
 	fresh        []freshEvent   // events with a tile in the room in view, still fading
 	lastEvent    uint64         // the newest event seen, so only later ones ping
 	primed       bool           // lastEvent is set: events from before the view opened do not ping
+	restores     uint64         // the world's restores when lastEvent was set
 }
 
 // energyRead is what the Energy layer's sums were read for: a room, a window
@@ -95,8 +96,13 @@ func (s *worldScene) refreshLayers(now time.Time) {
 		}
 	}
 	l.fresh = kept
+	world := runner.World()
+	if r := world.Restores(); r != l.restores {
+		// A restored save brings its own events back: none of them is new.
+		l.restores, l.lastEvent, l.primed = r, 0, false
+	}
 	var pinged []engine.WorldEvent
-	pinged, l.lastEvent, l.primed = newEvents(runner.World().RecentEvents(0), l.lastEvent, l.primed, s.snap.Room)
+	pinged, l.lastEvent, l.primed = newEvents(world.RecentEvents(0), l.lastEvent, l.primed, s.snap.Room)
 	if l.pings {
 		for _, ev := range pinged {
 			l.fresh = append(l.fresh, freshEvent{ev: ev, born: now})
