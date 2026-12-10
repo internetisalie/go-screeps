@@ -276,7 +276,7 @@ credits and their rate per tick; picking a card shows that player (the first bot
 rest splits 55 / 45: Finances, with the player's credits, their change per tick, a
 chart of them over the runner's samples (every 10 ticks, the last 2,000 ticks), a table per resource of
 what it sold and bought, the average price it got and the market's latest daily average, the energy
-its deals cost (the dealer pays), and its last 30 deals, each against that day's average; and Empire
+its deals cost (the dealer pays), and a table of its last 30 deals (tick, sold or bought, resource, amount, price, energy), each price against the resource's average the market day before, the going price when it dealt (its own day's average takes in the deal itself, often that day's only trade), green when it did better and red when worse; and Empire
 Inventory, each resource it holds in its structures and creeps, the change over the last 1,000 ticks
 and a trend line. Deals are read from the world's transaction log (the last 1,000 transactions), so
 older ones drop out; samples start when the world is loaded.

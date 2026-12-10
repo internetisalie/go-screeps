@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 
@@ -272,11 +273,15 @@ func tradeTable(th *theme.Theme, w *engine.World, sums map[string]tradeSums) cor
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 5, Children: rows}
 }
 
-// dealRows lists the player's latest deals, each price against that day's market average.
+var playerDealColumns = []int{3, 3, 3, 3, 3, 4, 3}
+
+// dealRows is a table of the player's latest deals, each price against the resource's average
+// the market day before: the going price when it dealt. The deal's own day is no measure, as
+// its average takes in the deal itself, and against the NPCs it is often that day's only trade.
 func dealRows(th *theme.Theme, w *engine.World, deals []playerDeal) core.Widget {
 	sty := styleOf(th)
 	dayAvg := map[string]map[int64]float64{}
-	var rows []core.Widget
+	rows := []core.Widget{tableHeader(th, playerDealColumns, "Tick", "Deal", "Resource", "Amount", "Price", "vs day before", "Energy")}
 	for _, d := range deals[:min(len(deals), financeDealsShown)] {
 		days, ok := dayAvg[d.ResourceType]
 		if !ok {
@@ -291,28 +296,52 @@ func dealRows(th *theme.Theme, w *engine.World, deals []playerDeal) core.Widget 
 			verb, ink = "sold", sty.Market.Sell
 		}
 		price := float64(d.Order.Price) / 1000
-		vs := ""
-		if avg := days[d.Time/engine.MarketDayTicks]; avg > 0 {
-			vs = fmt.Sprintf("(%+.1f%% vs day)", 100*(price-avg)/avg)
+		vs := widgets.Note(th, "—")
+		if avg := days[d.Time/engine.MarketDayTicks-1]; avg > 0 {
+			vs = basic.Text{Content: signedPercent(100 * (price - avg) / avg), Style: th.Text.Caption.WithColor(dealInk(sty, d.sold, price, avg))}
 		}
-		energy := widgets.Note(th, "")
+		energy := widgets.Note(th, "—")
 		if d.energy > 0 {
-			energy = widgets.Note(th, "energy "+groupDigits(float64(d.energy)))
+			energy = basic.Text{Content: groupDigits(float64(d.energy)), Style: th.Text.Caption}
 		}
-		rows = append(rows, core.Keyed(d.ID, basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
-			basic.SizedBox{Width: 52, Child: widgets.Note(th, "t"+strconv.FormatInt(d.Time, 10))},
-			basic.SizedBox{Width: 46, Child: basic.Text{Content: verb, Style: th.Text.Caption.WithColor(ink)}},
+		rows = append(rows, core.Keyed(d.ID, tableRow(playerDealColumns,
+			widgets.Note(th, "t"+strconv.FormatInt(d.Time, 10)),
+			basic.Text{Content: verb, Style: th.Text.Caption.WithColor(ink)},
+			basic.Row{Size: layout.MainMin, Children: []core.Widget{resourceChip(th, d.ResourceType)}},
 			basic.Text{Content: groupDigits(float64(d.Amount)), Style: th.Text.Caption},
-			resourceChip(th, d.ResourceType),
-			basic.Text{Content: "@ " + formatPrice(price), Style: th.Text.Caption},
-			basic.Expanded{Child: widgets.Note(th, vs)},
+			basic.Text{Content: formatPrice(price), Style: th.Text.Caption},
+			vs,
 			energy,
-		}}))
+		)))
 	}
-	if len(rows) == 0 {
-		return widgets.Empty(th, "No deals yet.")
+	if len(deals) == 0 {
+		rows = append(rows, widgets.Empty(th, "No deals yet."))
 	}
-	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 6, Children: rows}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 5, Children: rows}
+}
+
+// signedPercent is a change in percent to one decimal, with no sign on one that rounds to zero.
+func signedPercent(p float64) string {
+	if math.Abs(p) < 0.05 {
+		return "0.0%"
+	}
+	return fmt.Sprintf("%+.1f%%", p)
+}
+
+// dealInk is green for a deal that did better than the going price (sold above it, bought below
+// it), red for worse, and plain within 0.05%.
+func dealInk(sty *viewerStyle, sold bool, price, avg float64) geom.Color {
+	diff := price - avg
+	if !sold {
+		diff = -diff
+	}
+	switch {
+	case math.Abs(diff/avg) < 0.0005:
+		return sty.Text.Secondary
+	case diff > 0:
+		return sty.Status.Success
+	}
+	return sty.Status.Danger
 }
 
 // inventoryChangeTicks is how far back the inventory's change looks.

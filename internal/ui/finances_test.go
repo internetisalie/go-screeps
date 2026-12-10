@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/gowakutest"
 
 	"go-screeps/internal/engine"
@@ -44,7 +45,7 @@ func TestFinancesPage(t *testing.T) {
 	var m coloniesModel
 	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, finances: true}, gowakutest.Options{Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
-	for _, want := range []string{"Players", "Beta", "Finances · Alpha", "Empire Inventory · Alpha", "sold", "500", "Energy spent on deals"} {
+	for _, want := range []string{"Players", "Beta", "Finances · Alpha", "vs day before", "Empire Inventory · Alpha", "sold", "500", "Energy spent on deals"} {
 		if !strings.Contains(dump, want) {
 			t.Errorf("no %q:\n%s", want, dump)
 		}
@@ -91,5 +92,32 @@ func TestSectorShipments(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("shipments %+v", got)
+	}
+}
+
+// A deal's change against the day before rounds to an unsigned 0.0% when it is under 0.05%, and
+// is green when it did better: a sale above the going price, a purchase below it.
+func TestDealComparison(t *testing.T) {
+	for p, want := range map[float64]string{0.04: "0.0%", -0.04: "0.0%", 2: "+2.0%", -37.25: "-37.2%"} {
+		if got := signedPercent(p); got != want {
+			t.Errorf("signedPercent(%v) = %q, want %q", p, got, want)
+		}
+	}
+	sty := defaultViewerStyle
+	cases := []struct {
+		sold       bool
+		price, avg float64
+		want       geom.Color
+	}{
+		{true, 1.1, 1, sty.Status.Success},
+		{true, 0.9, 1, sty.Status.Danger},
+		{false, 0.9, 1, sty.Status.Success},
+		{false, 1.1, 1, sty.Status.Danger},
+		{true, 1.0001, 1, sty.Text.Secondary},
+	}
+	for _, c := range cases {
+		if got := dealInk(sty, c.sold, c.price, c.avg); got != c.want {
+			t.Errorf("dealInk(sold %v, %v vs %v) = %v, want %v", c.sold, c.price, c.avg, got, c.want)
+		}
 	}
 }
