@@ -97,6 +97,8 @@ func TestWorldPane(t *testing.T) {
 		t.Errorf("minimap header at y=%v, want it in the lower half of the sidebar", pinned)
 	}
 
+	checkShipmentsToggle(t, tt, sc, pinned)
+
 	// Collapsing a section is the page's alone.
 	before := *updates
 	tt.Tap("▾ Events")
@@ -132,4 +134,18 @@ func checkWorldZenKeys(t *testing.T, tt *gowakutest.Tester, m *worldModel) {
 		t.Errorf("Zen mode button: zen %v", m.zenMode)
 	}
 	tt.Key(input.KeyH, 0)
+}
+
+// checkShipmentsToggle checks that the Shipments toggle sits in the Minimap header, the minimap
+// being where shipments draw, and toggles the layer.
+func checkShipmentsToggle(t *testing.T, tt *gowakutest.Tester, sc *worldScene, header float32) {
+	t.Helper()
+	if n, ok := tt.Find("Shipments"); !ok || n.Rect.Y < header-4 || n.Rect.Y > header+30 {
+		t.Errorf("Shipments toggle not in the Minimap header (header at y=%v): %+v %v", header, n.Rect, ok)
+	}
+	shipments := sc.layers.shipments
+	tt.Tap("Shipments")
+	if sc.layers.shipments == shipments {
+		t.Error("the Minimap header's Shipments button did not toggle the layer")
+	}
 }

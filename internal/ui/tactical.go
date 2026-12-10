@@ -229,6 +229,7 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 // Row 3: Layers Bar, the layers that answer a question: Tower DPS, Reach, and
 // locally Traffic, Event Pings and Energy. The display settings (Visuals,
 // Grid and the like) are in the View menu on the World button (viewMenu).
+// Shipments draw on the minimap, so their toggle is in its header (minimapTrailing).
 func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
@@ -254,10 +255,6 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 			}),
 			widgets.Pill(th, icons.Glyph("bolt"), "Energy", s.layers.energy, func() {
 				s.update(func() { s.layers.energy = !s.layers.energy; s.refreshLayers(time.Now()) })
-				s.persist()
-			}),
-			widgets.Pill(th, icons.Glyph("coins"), "Shipments", s.layers.shipments, func() {
-				s.update(func() { s.layers.shipments = !s.layers.shipments })
 				s.persist()
 			}),
 		)
@@ -341,7 +338,7 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	sections = append(sections, disclosureHeader{
 		title: "Minimap", style: headingStyle, expanded: !s.collapseMinimap,
 		toggle:   func() { s.SetState(func() { s.collapseMinimap = !s.collapseMinimap }) },
-		trailing: s.roomJump(),
+		trailing: s.minimapTrailing(),
 	})
 	if !s.collapseMinimap {
 		sections = append(sections, s.sidebarMinimap())
@@ -647,4 +644,19 @@ func energyRates(emp lua.EmpireStats, th *theme.Theme) core.Widget {
 		widgets.Muted(th, fmt.Sprintf("•  Energy +%.1f  −%.1f", emp.EnergyIn, emp.EnergyOut)),
 		basic.Text{Content: fmt.Sprintf("net %+.1f/t", net), Style: th.Text.Caption.WithColor(netCol)},
 	}}}
+}
+
+// minimapTrailing is the Minimap header's right side: locally the Shipments toggle, as the
+// minimap is where shipments draw, then the room jump.
+func (s *worldPaneState) minimapTrailing() core.Widget {
+	jump := s.roomJump()
+	if s.session.localRunner == nil {
+		return jump
+	}
+	toggle := widgets.IconButton("Shipments", "Shipments: terminal sends and deals of the last 300 ticks",
+		icons.Glyph("coins"), s.layers.shipments, func() {
+			s.update(func() { s.layers.shipments = !s.layers.shipments })
+			s.persist()
+		})
+	return basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{toggle, jump}}
 }

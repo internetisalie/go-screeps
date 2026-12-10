@@ -178,7 +178,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   ledger (top right) picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and
   upgrade, spawn, build, repair and towers out, the storage's energy and trend, extensions full, and
   energy on the ground.
-- **Shipments** (`shipments.go`): draws on the minimap the terminal transfers, sends and deals, of the
+- **Shipments** (`shipments.go`; its toggle is in the Minimap header, not this bar, as only the
+  minimap draws it): draws on the minimap the terminal transfers, sends and deals, of the
   last 300 ticks with an end in its 5×5 rooms: an arc per route and resource in the resource's colour,
   from a dot to a ring, tagged with the resource and amount at its middle
   (`World.TransactionsSince`).
