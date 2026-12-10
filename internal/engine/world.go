@@ -200,7 +200,9 @@ type World struct {
 	Transactions []Transaction
 	// credits are each user's credits in millicredits; orders the market's orders by ID;
 	// marketDays the player sales getHistory averages (market.go).
-	credits    map[string]int64
+	credits map[string]int64
+	// priceShock scales a resource's NPC prices, from the sandbox; not saved with the world.
+	priceShock map[string]float64
 	orders     map[string]*Order
 	marketDays []MarketDay
 	// segments are each user's RawMemory segments (segments.go), guarded by segMu.

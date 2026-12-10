@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"go-screeps/internal/engine"
@@ -137,11 +139,15 @@ func (s *worldPaneState) placeMenu(x, y int) []overlay.MenuItem {
 			{Action: interact.Action{Label: "Construction site"}, Items: sites},
 			built("Built container (full of energy)", engine.StructureContainer),
 			built("Built storage (full of energy)", engine.StructureStorage),
+			built(fmt.Sprintf("Built terminal (%s energy)", groupDigits(engine.SandboxTerminalEnergy)), engine.StructureTerminal),
 		}
 	}
 	var items []overlay.MenuItem
 	if owner := s.roomOwner(); owner != "" {
 		items = forOwner(owner)
+		items = append(items, overlay.MenuItem{Separator: true},
+			overlay.MenuItem{Action: interact.Action{Label: "Stockpile"}, Items: s.stockpileMenu(owner)},
+			overlay.MenuItem{Action: interact.Action{Label: "Market"}, Items: s.marketMenu()})
 	} else {
 		for _, bot := range runner.Bots() {
 			items = append(items, overlay.MenuItem{Action: interact.Action{Label: "For " + bot.Username}, Items: forOwner(bot.UserID)})
@@ -150,6 +156,87 @@ func (s *worldPaneState) placeMenu(x, y int) []overlay.MenuItem {
 	return append(items, overlay.MenuItem{Separator: true}, do("Energy pile (1,000)", func(w *engine.World) error {
 		return w.SandboxEnergyPile(room, x, y, 1000)
 	}))
+}
+
+// sandboxStock is what Stockpile's items put in the room's storage, or its terminal.
+const (
+	sandboxEnergyStock  = 100000
+	sandboxMineralStock = 20000
+	sandboxBaseStock    = 5000
+	sandboxCredits      = 10000
+	sandboxOrderAmount  = 10000
+)
+
+// roomMineral is the mineral of the room in view, oxygen if it has none.
+func (s *worldPaneState) roomMineral() string {
+	for _, o := range s.snap.Objects {
+		if o.Type == "mineral" {
+			if m, ok := o.Raw["mineralType"].(string); ok && m != "" {
+				return m
+			}
+		}
+	}
+	return engine.ResourceOxygen
+}
+
+// stockpileMenu seeds the room's storage, or its terminal, and owner's credits; greyed
+// where the room has neither store.
+func (s *worldPaneState) stockpileMenu(owner string) []overlay.MenuItem {
+	runner, room, mineral := s.session.localRunner, s.snap.Room, s.roomMineral()
+	stores := false
+	for _, o := range s.snap.Objects {
+		stores = stores || o.User == owner && (o.Type == "storage" || o.Type == "terminal")
+	}
+	stock := func(label string, add map[string]int) overlay.MenuItem {
+		if !stores {
+			return overlay.MenuItem{Action: interact.Action{Label: label}}
+		}
+		return overlay.MenuItem{Action: interact.Action{Label: label, OnInvoke: func() {
+			_ = runner.SandboxDo(func(w *engine.World) error {
+				for _, res := range resourceOrder(slices.Collect(maps.Keys(add))) {
+					if _, err := w.SandboxStock(room, res, add[res]); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+		}}}
+	}
+	base := map[string]int{}
+	for _, m := range engine.BaseMinerals {
+		base[m] = sandboxBaseStock
+	}
+	return []overlay.MenuItem{
+		stock("Energy "+shortAmount(sandboxEnergyStock), map[string]int{engine.ResourceEnergy: sandboxEnergyStock}),
+		stock(fmt.Sprintf("Room mineral: %s %s", shortAmount(sandboxMineralStock), mineral), map[string]int{mineral: sandboxMineralStock}),
+		stock("Every base mineral, "+shortAmount(sandboxBaseStock)+" each", base),
+		{Action: interact.Action{Label: fmt.Sprintf("Credits +%s for %s", groupDigits(sandboxCredits), s.snap.Users[owner]), OnInvoke: func() {
+			_ = runner.SandboxDo(func(w *engine.World) error { w.AddCredits(owner, sandboxCredits*1000); return nil })
+		}}},
+	}
+}
+
+// marketMenu places NPC orders for the room's mineral, or shocks its NPC prices.
+func (s *worldPaneState) marketMenu() []overlay.MenuItem {
+	runner, mineral := s.session.localRunner, s.roomMineral()
+	do := func(label string, edit func(*engine.World) error) overlay.MenuItem {
+		return overlay.MenuItem{Action: interact.Action{Label: label, OnInvoke: func() { _ = runner.SandboxDo(edit) }}}
+	}
+	order := func(typ string) func(*engine.World) error {
+		return func(w *engine.World) error { return w.SandboxNPCOrder(typ, mineral, sandboxOrderAmount) }
+	}
+	shock := func(f float64) func(*engine.World) error {
+		return func(w *engine.World) error { return w.SandboxPriceShock(mineral, f) }
+	}
+	amount := shortAmount(sandboxOrderAmount)
+	return []overlay.MenuItem{
+		do(fmt.Sprintf("NPC buy order: %s %s", amount, mineral), order(engine.OrderBuy)),
+		do(fmt.Sprintf("NPC sell order: %s %s", amount, mineral), order(engine.OrderSell)),
+		{Separator: true},
+		do("Price shock: "+mineral+" ×2", shock(2)),
+		do("Price shock: "+mineral+" ×0.5", shock(0.5)),
+		do("Clear "+mineral+"'s price shock", shock(1)),
+	}
 }
 
 // roomOwner is the ID of the player who owns the room in view's controller,

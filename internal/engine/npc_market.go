@@ -133,7 +133,7 @@ func (m *marketTick) npcUpkeep() {
 				o.TotalAmount = npcAmount(res)
 				o.RemainingAmount = o.TotalAmount
 			}
-			o.Price = npcPrice(res, typ, m.botTime)
+			o.Price = m.w.shockedPrice(res, npcPrice(res, typ, m.botTime))
 			o.RoomName = room
 			o.Amount = o.RemainingAmount
 			o.Active = o.Amount > 0

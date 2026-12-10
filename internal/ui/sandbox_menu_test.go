@@ -93,7 +93,7 @@ func TestPlaceMenu(t *testing.T) {
 	s := &worldPaneState{worldScene: sc}
 	x, y := openTile(t, sc)
 	items := s.placeMenu(x, y)
-	if len(items) != 5 || items[0].Action.Label != "Construction site" {
+	if len(items) != 9 || items[0].Action.Label != "Construction site" {
 		t.Fatalf("menu %+v", items)
 	}
 	enabled := map[string]bool{}
@@ -104,7 +104,7 @@ func TestPlaceMenu(t *testing.T) {
 		t.Errorf("at RCL 1: %v", enabled)
 	}
 	items[1].Action.OnInvoke() // the full container
-	items[4].Action.OnInvoke() // the energy pile
+	items[8].Action.OnInvoke() // the energy pile
 	on := tileTypes(runner.Snapshot(), x, y)
 	if on["container"] != engine.ContainerCapacity || on["resource"] == 0 {
 		t.Errorf("on the tile: %v", on)
@@ -114,6 +114,28 @@ func TestPlaceMenu(t *testing.T) {
 	}
 	if s.placeMenu(0, 0) != nil {
 		t.Error("Place offered on a wall")
+	}
+}
+
+// Place's Stockpile is greyed until the room has a store, but for Credits; its Market
+// places an NPC order.
+func TestPlaceMenuIndustry(t *testing.T) {
+	sc, _, _ := testScene(t)
+	runner := sc.session.localRunner
+	runner.SetPaused(true)
+	s := &worldPaneState{worldScene: sc}
+	x, y := openTile(t, sc)
+	items := s.placeMenu(x, y)
+	if items[5].Action.Label != "Stockpile" || items[6].Action.Label != "Market" {
+		t.Fatalf("menu %+v", items)
+	}
+	if items[5].Items[0].Action.Enabled() || !items[5].Items[3].Action.Enabled() {
+		t.Error("Stockpile offered without a store, or Credits not offered")
+	}
+	orders := len(runner.World().MarketOrders(""))
+	items[6].Items[0].Action.OnInvoke() // an NPC buy order
+	if len(runner.World().MarketOrders("")) != orders+1 {
+		t.Error("Market placed no NPC order")
 	}
 }
 
