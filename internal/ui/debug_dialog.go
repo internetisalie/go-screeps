@@ -94,7 +94,7 @@ func (d *debugDialogState) Build(ctx core.BuildContext) core.Widget {
 		field.Input{Label: "IDE address", Value: d.addr, Placeholder: lua.DefaultDebugAddr, OnChange: func(v string) { d.SetState(func() { d.addr = v }) }, OnSubmit: func(string) { d.connect() }},
 	}
 	if d.dialog.bot == "" {
-		body = append(body, basic.Text{Content: "Attaches all bots: " + d.botNames() + ".", Style: th.Text.Body})
+		body = append(body, basic.Text{Content: attachesAll(len(d.dialog.runner.Bots())), Style: th.Text.Body})
 	}
 	body = append(body, widgets.Muted(th, d.note()))
 	if st.Active {
@@ -107,15 +107,16 @@ func (d *debugDialogState) Build(ctx core.BuildContext) core.Widget {
 	return overlay.Dialog{Width: 520, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: body}}
 }
 
-func (d *debugDialogState) botNames() string {
-	var names []string
-	for _, vm := range d.dialog.runner.Bots() {
-		names = append(names, vm.Username)
+// attachesAll says how many bots a debugger for all of them attaches: a count, not their names,
+// which the Bots rail already lists and which would not fit once there are many.
+func attachesAll(n int) string {
+	switch n {
+	case 0:
+		return "No bots are loaded."
+	case 1:
+		return "Attaches the one bot."
 	}
-	if len(names) == 0 {
-		return "none"
-	}
-	return strings.Join(names, ", ")
+	return fmt.Sprintf("Attaches all %d bots.", n)
 }
 
 func (d *debugDialogState) note() string {

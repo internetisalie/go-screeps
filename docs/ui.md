@@ -485,7 +485,8 @@ alone. The button is lit while a session is set up.
 
 - **Fields:** IDE address, `127.0.0.1:8172` by default (`lua.DefaultDebugAddr`), then the last address
   connected to. go-screeps is the client: it dials the IDE, every second until the IDE listens and
-  again after the IDE disconnects. The note reads "Start your IDE's MobDebug listener first."
+  again after the IDE disconnects. The note reads "Start your IDE's MobDebug listener first." The
+  all-bots dialog says how many bots it attaches ("Attaches all 2 bots."), not their names.
 - **Connecting** (`LocalRunner.ConnectDebugger`) reloads the debugged bots compiled with debug info,
   keeping Memory, and attaches them to one debugger hub in all-stop mode: when one bot stops, the others
   stop at their next line, and the IDE shows each as a thread. A new session stops at the first line run.
