@@ -113,7 +113,7 @@ func (s *worldPaneState) shortcuts(child core.Widget) core.Widget {
 func (s *worldPaneState) toggleZen() { s.update(func() { s.zenMode = !s.zenMode }) }
 
 // stepTick advances a paused local simulation by one tick.
-func (s *worldPaneState) stepTick() {
+func (s *worldScene) stepTick() {
 	runner := s.session.localRunner
 	if runner == nil || !runner.Paused() {
 		return

@@ -53,7 +53,7 @@ func TestWorldLoadingNotice(t *testing.T) {
 	if notice() {
 		t.Errorf("notice still shown with the models ready:\n%s", tt.Dump())
 	}
-	if _, ok := tt.Find("Reset Cam"); !ok {
+	if _, ok := tt.Find("Reset"); !ok {
 		t.Errorf("no world controls with the models ready:\n%s", tt.Dump())
 	}
 	if n := len(tt.FindAll("W1N1")); n != 2 {

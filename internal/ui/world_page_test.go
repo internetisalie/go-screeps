@@ -45,7 +45,7 @@ func TestWorldPane(t *testing.T) {
 	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
 	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
-	if !shows(tt, "Reset Cam") {
+	if !shows(tt, "Reset") {
 		t.Fatalf("page:\n%s", tt.Dump())
 	}
 
@@ -111,7 +111,7 @@ func TestWorldPane(t *testing.T) {
 
 	m.zenMode = true
 	again := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
-	if shows(again, "Reset Cam") {
+	if shows(again, "Reset") {
 		t.Errorf("zen mode lost on a rebuild")
 	}
 }
@@ -122,11 +122,11 @@ func checkWorldZenKeys(t *testing.T, tt *gowakutest.Tester, m *worldModel) {
 	t.Helper()
 	shows := func(label string) bool { _, ok := tt.Find(label); return ok }
 	tt.Key(input.KeyH, 0)
-	if !m.zenMode || shows("Reset Cam") {
+	if !m.zenMode || shows("Reset") {
 		t.Errorf("H: zen %v", m.zenMode)
 	}
 	tt.Key(input.KeyH, 0)
-	if m.zenMode || !shows("Reset Cam") {
+	if m.zenMode || !shows("Reset") {
 		t.Errorf("H again: zen %v", m.zenMode)
 	}
 	tt.Tap("Zen mode")

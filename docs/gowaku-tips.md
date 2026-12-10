@@ -54,8 +54,7 @@ The source is the final word: doc comments are thorough, and the `_test.go` file
   AnchorRight: true}` child, and right padding on the field so text does not run under it (the password
   eye).
 - **Columns that may not fit**: wrap them in `basic.Scroll`. The Profiler's stats column overflowed at
-  700–800 px wide until it did. Toolbars of pills: `basic.Wrap`, so they take a second line (the
-  World page's Layers strip).
+  700–800 px wide until it did. Toolbars of pills: `basic.Wrap`, so they take a second line.
 - **Every page must fit every window size.** `TestViewerPagesFitEverySize` (`layout_fit_test.go`)
   opens each page of a local simulation at `viewerMinSize` (1024×700, the window's `MinSize`),
   1280×800 and 1600×1000, with the Go fonts so layout is the same on every machine, and fails on any

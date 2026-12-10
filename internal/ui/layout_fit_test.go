@@ -52,6 +52,10 @@ func TestViewerPagesFitEverySize(t *testing.T) {
 						t.Errorf("%s page: %v (%q, %.0f px)", p.name, w, w.Text, w.Amount)
 					}
 				}
+				// Playback runs the game on every page, so the top bar has it on every page.
+				if _, ok := tt.Find("Pause (Space)"); !ok {
+					t.Errorf("%s page: no Pause in the top bar", p.name)
+				}
 			}
 		})
 	}

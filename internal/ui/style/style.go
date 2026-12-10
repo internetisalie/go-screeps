@@ -43,7 +43,7 @@ type (
 	Icon     struct{ Event, Entity map[string]geom.Color }
 	Map      struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Wall geom.Color }
 	Owner    struct{ Border, Surface, Text geom.Color }
-	Playback struct{ Paused, PausedBorder, Running, RunningBorder geom.Color }
+	Playback struct{ Running, RunningBorder geom.Color }
 	Status   struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
 	Surface  struct{ Background, Bar, Border, Card, Focus, Hover, HoverBorder, Panel, Properties, RoomBadge, Selected geom.Color }
 	// Syntax colors data shown as code, such as the Memory tree. It keeps
@@ -237,8 +237,6 @@ var Default = &Style{
 		Text:    geom.Hex(0xe2e8f0),
 	},
 	Playback: Playback{
-		Paused:        geom.Hex(0x2b2212),
-		PausedBorder:  geom.Hex(0x7c5c1f),
 		Running:       geom.Hex(0x112b20),
 		RunningBorder: geom.Hex(0x226646),
 	},

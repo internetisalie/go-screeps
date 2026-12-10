@@ -30,7 +30,7 @@ Won't); every status was re-checked against `internal/ui` on this date.
 ---
 
 ## 2. Camera, Navigation & World Map
-- **UC-2.1 Pan, Zoom, Orbit & Reset Camera** **`[Must]`** `[Done]` — Drag to pan, wheel to zoom about the pointer, right-drag to orbit, Yaw button for 90° turns, Reset Cam.
+- **UC-2.1 Pan, Zoom, Orbit & Reset Camera** **`[Must]`** `[Done]` — Drag to pan, wheel to zoom about the pointer, right-drag to orbit, Yaw button for 90° turns, Reset.
 - **UC-2.2 Seamless Multi-Room Navigation** **`[Must]`** `[Done]` — Panning across a room edge makes the neighbour current; the minimap switches rooms; the surrounding rooms are drawn.
 - **UC-2.3 Room Jump & Bookmarks** **`[Must]`** `[Done]` — In the World page's minimap header, a star that bookmarks the room in view and a room field that suggests bookmarks and lists them from its caret; the minimap stars bookmarked rooms. The Colonies page shares the bookmarks (saved with the world) and has a directory of bookmarked, owned and nearby rooms.
 - **UC-2.4 Sector Minimap / World Overview** **`[Should]`** `[Done]` — Collapsible 5×5 minimap in the World sidebar with terrain, ownership tint, structure and creep blips, and click-to-switch-room. A room with a combat or danger event in the last 100 ticks is outlined and flagged red; a room with a raid event, or that a bot's raid is under way against, in the raid colour. The Colonies page has a 5×5 sector map that marks rooms with hostiles.

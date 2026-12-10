@@ -32,15 +32,18 @@ and the failure banner (below).
 | Debugger (dialog) | — | — | — | `debug_dialog.go` |
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
-**Top bar.** Left to right: the room in view, the tick, a rate badge, then for a local simulation GCL
+**Top bar.** Left to right: the tick; in a local simulation Pause / Play / Step and the speed
+(`1x 2x 5x 10x 25x Max`, a pill that opens a menu of them), as they run the game on every page; a rate
+badge; then for a local simulation GCL
 level with a progress bar (control points in its tooltip), colony, room and creep counts, and the first bot's energy:
 harvested and spent per tick over the last 100 ticks, then the net in green or red
 (`LocalRunner.EmpireStats`, from `World.EnergyLedger`; spending counts spawning, renewing, building,
 repairing, upgrading and tower actions), then its credits and their change per tick over the last
-1,000 ticks (`LocalRunner.CreditRate`, from the runner's finance samples, `lua/finance.go`). The counts
-are the part that gives way, cut short, when the window is too narrow. The badge shows the
-*measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in its tooltip, or
-`PAUSED`; a remote session shows the requested rate. The tick and badge have minimum widths, and the GCL gauge a fixed one,
+1,000 ticks (`LocalRunner.CreditRate`, from the runner's finance samples, `lua/finance.go`). The counts,
+then the energy figures, are the parts that give way, cut short, when the window is too narrow. The
+badge shows the *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in
+its tooltip; a paused game has none, as the Pause button says so. A remote session shows the
+requested rate. Step is disabled while playing; Space and `.` work on the World page. The tick and badge have minimum widths, and the GCL gauge a fixed one,
 so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
 pill.
 
@@ -76,8 +79,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 
 | Region | Contents | What stays put |
 |---|---|---|
-| Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
-| Layers strip | Tower DPS and Reach; in a local simulation also Traffic, Event Pings and Energy. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
+| Control strip | The layers: Tower DPS and Reach; in a local simulation also Traffic, Event Pings and Energy (Shipments is in the Minimap header). At the right Yaw (click turns 90°), Zoom readout, Reset (the camera), Zen. The room in view is the viewport's watermark and the Minimap header's field. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); Tower DPS, Reach and Traffic legends and the Energy ledger (top right, stacked, while their layers are on); hover card (bottom left); selection card (bottom right). The legends, ledger and selection card are all 312 px wide (`viewportCardWidth`), so their edges line up. | — |
 | Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |
@@ -94,7 +96,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   (`viewerState.releaseSim`).
 - **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 4×) about the pointer, right-drag
   orbits. Panning across a room edge makes the neighbouring room current and generates its neighbourhood
-  (`worldScene.recenterOnPan`). Reset Cam keeps the yaw and refits.
+  (`worldScene.recenterOnPan`). Reset keeps the yaw and refits.
 - **Map marks** (`map_marks.go`, drawn by `iso/marks.go`): a selected creep gets outlines at range 1
   (solid) and 3 (dashed), labelled at their left corners, and the path its `moveTo` will take: dots on
   the tiles ahead, a hollow marker on the last, labelled with the creep's task and the steps left. The
@@ -496,7 +498,7 @@ alone. The button is lit while a session is set up.
   Disconnecting (`LocalRunner.DisconnectDebugger`) resumes any stopped bot; the bots compile without
   debug info from their next reload.
 
-**While a bot is stopped** the tick waits for it. The rate badge reads `PAUSED IN DEBUGGER`, Step is off,
+**While a bot is stopped** the tick waits for it. The rate badge is gone, Step is off,
 and a banner under the top bar says where the bot stopped, with a Disconnect button. The stopped bot's
 card says "stopped" with *file:line*, the other bots' "waiting". The viewer keeps drawing: its reads
 take a separate lock (`LocalRunner.listMu`), and actions that need the tick (console, reload, script

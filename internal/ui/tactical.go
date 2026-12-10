@@ -34,7 +34,7 @@ func (s *worldPaneState) buildSB1(th *theme.Theme) core.Widget {
 
 	var mainColChildren []core.Widget
 	if !s.zenMode {
-		mainColChildren = append(mainColChildren, s.buildControlStrip(th), s.buildLayersStrip(th))
+		mainColChildren = append(mainColChildren, s.buildControlStrip(th))
 	}
 	mainColChildren = append(mainColChildren, basic.Expanded{Child: viewport})
 	if !s.zenMode {
@@ -57,9 +57,10 @@ func (s *worldPaneState) buildSB1(th *theme.Theme) core.Widget {
 	}
 }
 
-// Row 1: Empire Telemetry Bar (Room pill, Tick, live t/s, GCL progress bar, Colonies/Rooms/Creeps, page toolbar).
-// Minimum widths of the empire bar's changing labels: "Tick 9999999", and
-// "999 t/s" or "PAUSED" in its badge.
+// Row 1: Empire Telemetry Bar (Tick, playback and speed, live t/s, GCL progress bar,
+// Colonies/Rooms/Creeps, page toolbar). The room is the World page's (buildControlStrip).
+// Minimum widths of the empire bar's changing labels: "Tick 9999999", and "999 t/s" in its
+// badge.
 const (
 	tickLabelWidth = 76
 	rateBadgeWidth = 62
@@ -70,53 +71,16 @@ const (
 
 func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	// A local simulation shows the rate it achieves; a remote one, the
-	// server's tick period.
-	tps := 0.0
-	if s.motion.tickPeriod > 0 {
-		tps = 1.0 / s.motion.tickPeriod.Seconds()
-	}
-	tpsTip := "Requested tick rate"
-	if runner := s.session.localRunner; runner != nil {
-		tps = runner.MeasuredTPS(time.Now())
-		tpsTip = "Measured tick rate · requested " + localSpeeds[s.speedIdx].label
-	}
-	tpsText := fmt.Sprintf("%.0f t/s", tps)
-	tpsBg := sty.Playback.Running
-	tpsBd := sty.Playback.RunningBorder
-	tpsFg := sty.Status.Success
-	if s.session.localRunner != nil && s.session.localRunner.Paused() {
-		tpsText = "PAUSED"
-		tpsBg = sty.Playback.Paused
-		tpsBd = sty.Playback.PausedBorder
-		tpsFg = sty.Status.Warning
-	}
-	if s.session.localRunner != nil && s.session.localRunner.DebugStatus().Stop != nil {
-		tpsText, tpsTip = "PAUSED IN DEBUGGER", "A bot is stopped in the debugger; the tick waits for it"
-		tpsBg = sty.Playback.Paused
-		tpsBd = sty.Playback.PausedBorder
-		tpsFg = sty.Status.Warning
-	}
-
 	children := []core.Widget{
-		widgets.RoomTag(th, s.snap.Room),
 		// The tick and rate change every tick; minimum widths give them room
 		// to grow so the rest of the bar holds still.
 		basic.ConstrainedBox{MinWidth: tickLabelWidth, Child: basic.Text{
 			Content: fmt.Sprintf("Tick %d", s.snap.GameTime),
 			Style:   th.Text.Caption.WithColor(sty.Text.Primary),
 		}},
-		overlay.Tooltip{Message: tpsTip, Child: basic.ConstrainedBox{MinWidth: rateBadgeWidth, Child: basic.Container{
-			Color:   tpsBg,
-			Padding: geom.Symmetric(7, 2),
-			Radius:  5,
-			Border:  paint.Stroke{Width: 1, Color: tpsBd},
-			Child: basic.Center{Child: basic.Text{
-				Content: tpsText,
-				Style:   th.Text.Caption.WithColor(tpsFg),
-			}},
-		}}},
 	}
+	children = append(children, s.playbackControls(th)...)
+	children = append(children, basic.SizedBox{Width: rateBadgeWidth, Child: s.rateBadge(th)})
 
 	if s.session.localRunner != nil {
 		emp := s.session.localRunner.EmpireStats()
@@ -131,7 +95,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 			}},
 		)
 		if rates := energyRates(emp, th); rates != nil {
-			children = append(children, rates)
+			children = append(children, basic.Flexible{Child: rates})
 		}
 		children = append(children, creditsBadge(emp, th))
 	}
@@ -151,10 +115,91 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	return widgets.Bar(th, children...)
 }
 
-// Row 2 (right of left sidebar): Pause, Step, segmented 1x..Max speed pills, Reset, Yaw, Zoom, Reset Cam, Zen (H).
+// Row 2 (right of left sidebar): the layer toggles, then Yaw, Zoom, Reset (the camera) and Zen (H). The
+// room is the view's watermark and the Minimap header's picker.
 func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
-	var children []core.Widget
+	children := s.layerPills(th)
 
+	yawDeg := ((int(math.Round(float64(s.cam.YawRadians())*180/math.Pi)) % 360) + 360) % 360
+	children = append(children,
+		basic.Expanded{Child: basic.SizedBox{}},
+		widgets.Pill(
+
+			th, nil, fmt.Sprintf("Yaw %d°", yawDeg), false, func() {
+				s.update(func() { s.cam.OrbitYaw(math.Pi / 2) })
+				s.signal.Notify()
+			}),
+
+		widgets.Pill(th, nil, fmt.Sprintf("Zoom %.1fx", s.cam.Zoom), false, nil),
+		overlay.Tooltip{Message: "Reset the camera: fit the room, keep the yaw", Child: widgets.Pill(
+
+			th, nil, "Reset", false, func() {
+				s.update(func() {
+					yaw := s.cam.YawRadians()
+					s.cam = iso.NewCamera()
+					s.cam.SetYaw(yaw)
+					s.cam.FitToSize(s.painter.LastSize)
+				})
+				s.signal.Notify()
+			})},
+
+		widgets.IconButton("Zen mode", "Zen mode: hide the panels (H)", icons.Glyph("fullscreen"), s.zenMode, s.toggleZen),
+	)
+
+	return widgets.Bar(th, children...)
+}
+
+// speedMenu is the requested speed, 1x..Max, as a pill that opens a menu of them.
+func (s *worldScene) speedMenu(th *theme.Theme) core.Widget {
+	return basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
+		items := make([]overlay.MenuItem, 0, len(localSpeeds))
+		for i, sp := range localSpeeds {
+			items = append(items, overlay.MenuItem{Action: interact.Action{Label: sp.label, Checked: s.speedIdx == i, OnInvoke: func() {
+				s.update(func() {
+					s.speedIdx = i
+					s.session.localRunner.SetTickPeriod(sp.period)
+					s.motion.tickPeriod = sp.period
+				})
+			}}})
+		}
+		open := func() { overlay.ShowMenuBelow(ctx, ctx.RenderObject(), items, false) }
+		return overlay.Tooltip{Message: "Game speed", Child: widgets.Pill(th, nil, localSpeeds[s.speedIdx].label+" ▾", false, open)}
+	}}
+}
+
+// rateBadge is the ticks per second the game runs at: measured locally, the server's tick
+// period remotely. A paused local game has none; its Pause button says so, and the debugger's
+// banner says when a bot holds the tick.
+func (s *viewerState) rateBadge(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
+	tps := 0.0
+	if s.motion.tickPeriod > 0 {
+		tps = 1.0 / s.motion.tickPeriod.Seconds()
+	}
+	tip := "Requested tick rate"
+	if runner := s.session.localRunner; runner != nil {
+		if runner.Paused() || runner.DebugStatus().Stop != nil {
+			return basic.SizedBox{}
+		}
+		tps = runner.MeasuredTPS(time.Now())
+		tip = "Measured tick rate · requested " + localSpeeds[s.speedIdx].label
+	}
+	return overlay.Tooltip{Message: tip, Child: basic.Container{
+		Color:   sty.Playback.Running,
+		Padding: geom.Symmetric(7, 2),
+		Radius:  5,
+		Border:  paint.Stroke{Width: 1, Color: sty.Playback.RunningBorder},
+		Child: basic.Center{Child: basic.Text{
+			Content: fmt.Sprintf("%.0f t/s", tps),
+			Style:   th.Text.Caption.WithColor(sty.Status.Success),
+		}},
+	}}
+}
+
+// playbackControls are the top bar's Pause, Play and Step, and the 1x..Max speeds: they run
+// the game on every page. Space and . work on the World page.
+func (s *worldScene) playbackControls(th *theme.Theme) []core.Widget {
+	var children []core.Widget
 	if s.session.localRunner != nil {
 		paused := s.session.localRunner.Paused()
 		// Step advances a paused simulation; while it plays there is
@@ -179,59 +224,16 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 			widgets.IconSegment(th, icons.Glyph("step"), stepTip, false, step, geom.Insets{}),
 		))
 
-		// Unified segmented speed radio group: 1x | 2x | 5x | 10x | 25x | Max
-		var speedItems []core.Widget
-		for idx, spd := range localSpeeds {
-			i := idx
-			sp := spd
-			speedItems = append(speedItems, widgets.TextSegment(
-
-				th, sp.label, s.speedIdx == i, func() {
-					s.update(func() {
-						s.speedIdx = i
-						s.session.localRunner.SetTickPeriod(sp.period)
-						s.motion.tickPeriod = sp.period
-					})
-				}, geom.Insets{}))
-		}
-		children = append(children, widgets.SegmentGroup(th, speedItems...))
+		children = append(children, s.speedMenu(th))
 	}
-
-	yawDeg := ((int(math.Round(float64(s.cam.YawRadians())*180/math.Pi)) % 360) + 360) % 360
-	children = append(children,
-		basic.Expanded{Child: basic.SizedBox{}},
-		widgets.Pill(
-
-			th, nil, fmt.Sprintf("Yaw %d°", yawDeg), false, func() {
-				s.update(func() { s.cam.OrbitYaw(math.Pi / 2) })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(th, nil, fmt.Sprintf("Zoom %.1fx", s.cam.Zoom), false, nil),
-		widgets.Pill(
-
-			th, nil, "Reset Cam", false, func() {
-				s.update(func() {
-					yaw := s.cam.YawRadians()
-					s.cam = iso.NewCamera()
-					s.cam.SetYaw(yaw)
-					s.cam.FitToSize(s.painter.LastSize)
-				})
-				s.signal.Notify()
-			}),
-
-		widgets.IconButton("Zen mode", "Zen mode: hide the panels (H)", icons.Glyph("fullscreen"), s.zenMode, s.toggleZen),
-	)
-
-	return widgets.Bar(th, children...)
+	return children
 }
 
-// Row 3: Layers Bar, the layers that answer a question: Tower DPS, Reach, and
-// locally Traffic, Event Pings and Energy. The display settings (Visuals,
-// Grid and the like) are in the View menu on the World button (viewMenu).
-// Shipments draw on the minimap, so their toggle is in its header (minimapTrailing).
-func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
-	sty := styleOf(th)
+// layerPills are the layers that answer a question: Tower DPS, Reach, and locally Traffic,
+// Event Pings and Energy. The display settings (Visuals, Grid and the like) are in the View
+// menu on the World button (viewMenu). Shipments draw on the minimap, so their toggle is in
+// its header (minimapTrailing).
+func (s *worldPaneState) layerPills(th *theme.Theme) []core.Widget {
 	children := []core.Widget{
 		widgets.Pill(th, icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
 			s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
@@ -259,20 +261,7 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 			}),
 		)
 	}
-
-	return basic.Container{
-		Color:   sty.Surface.Background,
-		Padding: geom.Symmetric(10, 5),
-		Border:  paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		// Wraps to a second line in a window narrower than 1280 px rather than
-		// cutting pills off (TestLayersStripOneRow).
-		Child: basic.Wrap{
-			Cross:      layout.CrossCenter,
-			Spacing:    4,
-			RunSpacing: 4,
-			Children:   children,
-		},
-	}
+	return children
 }
 
 // buildLeftSidebar is the World page's 288px sidebar: the bot cards at their
@@ -640,8 +629,9 @@ func energyRates(emp lua.EmpireStats, th *theme.Theme) core.Widget {
 		netCol = sty.Status.Danger
 	}
 	tip := fmt.Sprintf("Energy per tick over the last %d ticks: harvested from sources, and spent on spawning, renewing, building, repairing, upgrading and towers", emp.EnergyTicks)
+	// The in and out figures give way, after the counts, when the window is narrow.
 	return overlay.Tooltip{Message: tip, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
-		widgets.Muted(th, fmt.Sprintf("•  Energy +%.1f  −%.1f", emp.EnergyIn, emp.EnergyOut)),
+		basic.Flexible{Child: basic.Text{Content: fmt.Sprintf("•  Energy +%.1f  −%.1f", emp.EnergyIn, emp.EnergyOut), Style: widgets.MutedStyle(th).WithMaxLines(1)}},
 		basic.Text{Content: fmt.Sprintf("net %+.1f/t", net), Style: th.Text.Caption.WithColor(netCol)},
 	}}}
 }
