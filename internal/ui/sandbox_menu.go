@@ -94,7 +94,7 @@ func (s *worldPaneState) sandboxMenu(obj screeps.RoomObject) []overlay.MenuItem 
 var placeSites = []string{
 	engine.StructureRoad, engine.StructureExtension, engine.StructureContainer, engine.StructureTower,
 	engine.StructureRampart, engine.StructureWall, engine.StructureSpawn, engine.StructureStorage, engine.StructureLink,
-	engine.StructureTerminal,
+	engine.StructureTerminal, engine.StructureLab,
 }
 
 // placeMenu is Place's submenu for a tile of the room in view: construction
@@ -140,6 +140,7 @@ func (s *worldPaneState) placeMenu(x, y int) []overlay.MenuItem {
 			built("Built container (full of energy)", engine.StructureContainer),
 			built("Built storage (full of energy)", engine.StructureStorage),
 			built(fmt.Sprintf("Built terminal (%s energy)", groupDigits(engine.SandboxTerminalEnergy)), engine.StructureTerminal),
+			built("Built lab (full of energy)", engine.StructureLab),
 		}
 	}
 	var items []overlay.MenuItem

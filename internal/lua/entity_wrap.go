@@ -239,7 +239,7 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.siteMT)
 	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall,
 		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
-		engine.StructureInvaderCore:
+		engine.StructureInvaderCore, engine.StructureLab:
 		w.tbl.SetMetatable(vm.structMT)
 	case engine.StructureTerminal:
 		w.tbl.SetMetatable(vm.terminalMT)
@@ -311,9 +311,8 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		vm.fillSpawn(w, e, gameTime)
 	case engine.StructureLink, engine.StructureExtractor:
 		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
-	case engine.StructureTerminal:
-		// structures.js: cooldownTime - Game.time while it is ahead, else 0.
-		tblSet(t, "cooldown", rt.IntValue(max(e.CooldownTime-gameTime, 0)))
+	case engine.StructureTerminal, engine.StructureLab:
+		fillCooldownTime(t, e, gameTime)
 	case engine.StructureController:
 		vm.fillController(w, e, gameTime)
 	case engine.TypeSource:
@@ -586,4 +585,20 @@ func (vm *BotVM) bindActivateSafeMode(t *rt.Table, ctrlID string) {
 		code := vm.world.QueueActivateSafeMode(vm.UserID, engine.ActivateSafeModeRequest{ActorID: ctrlID})
 		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
 	}, 1, false)))
+}
+
+// fillCooldownTime writes a terminal's or lab's fields as structures.js has them: cooldown is
+// cooldownTime - Game.time while it is ahead, else 0; a lab adds the mineral it holds (nil for
+// none) and how much, and its energy.
+func fillCooldownTime(t *rt.Table, e *engine.Entity, gameTime int64) {
+	tblSet(t, "cooldown", rt.IntValue(max(e.CooldownTime-gameTime, 0)))
+	if e.Type != engine.StructureLab {
+		return
+	}
+	mineral := e.LabMineral()
+	setOpt(t, "mineralType", mineral != "", rt.StringValue(mineral))
+	tblSet(t, "mineralAmount", rt.IntValue(int64(e.UsedCapacity("")-e.Store[engine.ResourceEnergy])))
+	tblSet(t, "mineralCapacity", rt.IntValue(engine.LabMineralCapacity))
+	tblSet(t, "energy", rt.IntValue(int64(e.Store[engine.ResourceEnergy])))
+	tblSet(t, "energyCapacity", rt.IntValue(engine.LabEnergyCapacity))
 }

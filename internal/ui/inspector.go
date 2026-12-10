@@ -108,7 +108,7 @@ func entityInspectPriority(typ string) int {
 		return 2
 	case "tower":
 		return 3
-	case "storage", "terminal", "link", "extractor", "extension", "container":
+	case "storage", "terminal", "lab", "link", "extractor", "extension", "container":
 		return 4
 	case "source", "mineral":
 		return 5

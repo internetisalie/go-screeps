@@ -375,6 +375,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"CONTROLLER":   engine.StructureController,
 		"EXTRACTOR":    engine.StructureExtractor,
 		"TERMINAL":     engine.StructureTerminal,
+		"LAB":          engine.StructureLab,
 		"KEEPER_LAIR":  engine.StructureKeeperLair,
 		"INVADER_CORE": engine.StructureInvaderCore,
 	})))
@@ -888,7 +889,7 @@ func entityHasStore(e *engine.Entity, typ string) bool {
 	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
 		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
 		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
-		typ == engine.StructureStorage || typ == engine.StructureTerminal || typ == engine.TypeTombstone || typ == engine.TypeRuin
+		typ == engine.StructureStorage || typ == engine.StructureTerminal || typ == engine.StructureLab || typ == engine.TypeTombstone || typ == engine.TypeRuin
 	return hasStore
 }
 

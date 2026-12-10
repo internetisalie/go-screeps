@@ -135,7 +135,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   pile. Sites and structures go to the room's owner, or in a room nobody owns to the bot picked
   from a submenu per bot. Each lands at once between ticks, paused or running.
 - **Industrial sandbox** (UC-10.9; `sandbox_menu.go`, `engine/sandbox_market.go`): in an owned room,
-  Place also offers a built terminal with 20,000 energy; Stockpile, which puts 100k energy, 20k of the
+  Place also offers a built terminal with 20,000 energy and a built lab full of energy; Stockpile, which puts 100k energy, 20k of the
   room's mineral or 5k of every base mineral in the owner's storage (its terminal when it has none),
   greyed until it has one, and gives the owner 10,000 credits; and Market, which places a 10k NPC buy
   or sell order for the room's mineral (never refilled or repriced) or scales that mineral's NPC prices

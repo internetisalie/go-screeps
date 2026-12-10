@@ -1195,6 +1195,8 @@ func defaultStoreCapacity(doc *dbObject) (storeCap int, capRes map[string]int) {
 		storeCap = StorageCapacity
 	case StructureTerminal:
 		storeCap = TerminalCapacity
+	case StructureLab:
+		storeCap, capRes = LabEnergyCapacity+LabMineralCapacity, map[string]int{ResourceEnergy: LabEnergyCapacity}
 	}
 	return storeCap, capRes
 }
@@ -1238,6 +1240,9 @@ func importRoomStructure(doc *dbObject, r *Room, id string) {
 		CooldownTime:          doc.CooldownTime,
 	}
 	e.syncEnergyField()
+	if e.Type == StructureLab {
+		e.syncLabStore()
+	}
 	r.Entities[id] = e
 }
 
@@ -1366,7 +1371,7 @@ func (doc *dbObject) install(r *Room, id string) {
 		importRoomMineral(doc, r, id)
 	case StructureSpawn:
 		importRoomSpawn(doc, r, id)
-	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal:
+	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab:
 		importRoomStructure(doc, r, id)
 	case StructureKeeperLair:
 		r.Entities[id] = &Entity{ID: id, Type: StructureKeeperLair, Room: r.Name, X: doc.X, Y: doc.Y, NextSpawnTime: doc.NextSpawnTime}

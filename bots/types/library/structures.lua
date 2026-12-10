@@ -95,6 +95,16 @@ function StructureLink:transferEnergy(target, amount) end
 ---@class StructureStorage : Structure
 ---@field store Store
 
+---Holds 2,000 energy and 3,000 of one mineral; 3, 6 and 10 a room at RCL 6, 7 and 8.
+---@class StructureLab : Structure
+---@field store Store
+---@field cooldown integer ticks until it can react again
+---@field mineralType? ResourceType the mineral it holds, nil for none
+---@field mineralAmount integer
+---@field mineralCapacity integer
+---@field energy integer
+---@field energyCapacity integer
+
 ---Holds 300,000 of any resources from RCL 6.
 ---@class StructureTerminal : Structure
 ---@field store Store

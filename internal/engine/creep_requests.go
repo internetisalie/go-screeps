@@ -386,7 +386,7 @@ func hostileRampartAt(room *Room, x, y int, user string) bool {
 var obstacleTypes = map[string]bool{
 	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
 	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
-	StructureInvaderCore: true, StructureTerminal: true,
+	StructureInvaderCore: true, StructureTerminal: true, StructureLab: true,
 }
 
 // buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type

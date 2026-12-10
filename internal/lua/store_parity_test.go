@@ -164,6 +164,15 @@ func TestTerminalBinding(t *testing.T) {
 		Hits: engine.TerminalHits, HitsMax: engine.TerminalHits, StoreCapacity: engine.TerminalCapacity,
 		Store: map[string]int{engine.ResourceEnergy: 1000, engine.ResourceOxygen: 300}, CooldownTime: w.GameTime + 4,
 	}
+	lab := &engine.Entity{
+		ID: "lab", Type: engine.StructureLab, Room: "W1N1", X: 34, Y: 30, User: c["A"].User,
+		Hits: engine.LabHits, HitsMax: engine.LabHits, Store: map[string]int{}, CooldownTime: w.GameTime + 3,
+		StoreCapacity:         engine.LabEnergyCapacity + engine.LabMineralCapacity,
+		StoreCapacityResource: map[string]int{engine.ResourceEnergy: engine.LabEnergyCapacity},
+	}
+	lab.AddStore(engine.ResourceEnergy, 500)
+	lab.AddStore(engine.ResourceHydrogen, 1000)
+	room.Entities["lab"] = lab
 	room.Entities["spawn"] = &engine.Entity{
 		ID: "spawn", Type: engine.StructureSpawn, Room: "W1N1", X: 32, Y: 30, User: c["A"].User, Name: "Spawn1",
 		Hits: 5000, HitsMax: 5000, Store: map[string]int{engine.ResourceEnergy: 100},
@@ -190,6 +199,19 @@ return function(Game)
     is(spawn.store:getCapacity(), nil, "a spawn has no capacity but per resource")
     is(spawn.store:getFreeCapacity("H"), nil, "a spawn holds no hydrogen")
     is(spawn.store:getFreeCapacity("energy"), 200, "a spawn's room for energy")
+    local lab = Game.getObjectById("lab")
+    is(lab.structureType, S.LAB, "STRUCTURE.LAB")
+    is(lab.mineralType, "H", "lab mineralType")
+    is(lab.mineralAmount, 1000, "lab mineralAmount")
+    is(lab.mineralCapacity, 3000, "lab mineralCapacity")
+    is(lab.energy, 500, "lab energy")
+    is(lab.energyCapacity, 2000, "lab energyCapacity")
+    is(lab.cooldown, 3, "lab cooldown")
+    is(lab.store:getCapacity(), nil, "a lab's store has no total")
+    is(lab.store:getFreeCapacity("H"), 2000, "lab room for its mineral")
+    is(lab.store:getFreeCapacity("O"), nil, "a lab holding H takes no O")
+    is(screeps.CONTROLLER_STRUCTURES[S.LAB][8], 10, "ten labs at RCL 8")
+    is(screeps.CONSTRUCTION_COST[S.LAB], 50000, "lab cost")
     is(term.hitsMax, 3000, "hitsMax")
     is(term:isActive(), true, "a structure's methods")
     local RES, ERR = screeps.RESOURCE, screeps.ERR

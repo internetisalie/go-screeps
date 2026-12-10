@@ -247,7 +247,7 @@ type NPCPathOpts struct {
 var npcObstacles = map[string]struct{ destructible bool }{
 	TypeCreep: {}, TypeSource: {}, TypeMineral: {}, StructureController: {}, StructureInvaderCore: {},
 	StructureSpawn: {true}, StructureWall: {true}, StructureExtension: {true}, StructureLink: {true},
-	StructureStorage: {true}, StructureTower: {true}, StructureTerminal: {true},
+	StructureStorage: {true}, StructureTower: {true}, StructureTerminal: {true}, StructureLab: {true},
 }
 
 // npcCostMatrix is fake-runtime defaultCostMatrix for a creep of user: obstacles, another

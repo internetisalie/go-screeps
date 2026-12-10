@@ -8,7 +8,7 @@
 ---@alias FindConstant integer
 ---@alias BodyPartType "move"|"work"|"carry"|"attack"|"ranged_attack"|"tough"|"heal"|"claim"
 ---@alias ResourceType "energy"|"H"|"O"|"U"|"L"|"K"|"Z"|"X"|string
----@alias StructureType "spawn"|"extension"|"road"|"constructedWall"|"rampart"|"link"|"storage"|"tower"|"container"|"controller"|"extractor"|"terminal"|string
+---@alias StructureType "spawn"|"extension"|"road"|"constructedWall"|"rampart"|"link"|"storage"|"tower"|"container"|"controller"|"extractor"|"terminal"|"lab"|string
 ---@alias LookType "creep"|"energy"|"resource"|"source"|"mineral"|"structure"|"flag"|"constructionSite"|"terrain"|"tombstone"
 
 ---@class Owner
@@ -352,6 +352,7 @@ function Game.getObjectById(id) end
 ---@field CONTROLLER StructureType
 ---@field EXTRACTOR StructureType
 ---@field TERMINAL StructureType
+---@field LAB StructureType
 
 ---@class ScreepsColor
 ---@field RED integer

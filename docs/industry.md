@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 3 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 4 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -151,10 +151,13 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    against a dump of `common/constants.js` (`internal/engine/testdata/lab_constants.json`). NPCs
    buy every compound, priced at its reagents' worth times 1.2, so reacting one's own minerals
    pays and reacting bought ones does not.
-3. **Lab structure.** `StructureLab`: 3/6/10 at RCL 6/7/8, cost and hits as the reference, a store
-   of 2,000 energy and 3,000 of one mineral, `mineralType`, `cooldown` and its tick; saved, imported
-   from `db.json`, placeable in the sandbox; `room` lookups, `STRUCTURE.LAB`, the Lua binding and
-   stubs. Depends on tasks 1 and 2.
+3. **Lab structure.** Done: `StructureLab` (`STRUCTURE.LAB`), 3/6/10 at RCL 6/7/8, 50,000 to
+   build, 500 hits, an obstacle. Its store holds 2,000 energy and 3,000 of one mineral, and once
+   it holds a mineral takes no other until emptied (`syncLabStore`, as the reference's transfer
+   and withdraw). Lua has `mineralType`, `mineralAmount`, `mineralCapacity`, `energy`,
+   `energyCapacity` and `cooldown`; labs are saved, imported from `db.json`, placeable as sites
+   or built in the sandbox, and show on the minimap. They have no 3D model until task 11
+   (`internal/engine/lab_test.go`, `internal/lua/store_parity_test.go`).
 4. **Lab intents.** `runReaction`, `reverseReaction`, `boostCreep` and `unboostCreep` with the
    reference's check order, codes, range-2 and range-1 geometry, amounts and cooldowns
    (`processor/intents/labs/*.js`, `game/structures.js`), run in the reference's place in the

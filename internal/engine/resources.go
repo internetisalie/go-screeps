@@ -110,6 +110,9 @@ func (e *Entity) AddStore(resource string, amount int) int {
 	}
 	e.Store[resource] += add
 	e.syncEnergyField()
+	if e.Type == StructureLab {
+		e.syncLabStore()
+	}
 	return add
 }
 
@@ -126,6 +129,9 @@ func (e *Entity) SubStore(resource string, amount int) int {
 	e.Store[resource] -= sub
 	if e.Store[resource] == 0 && resource != ResourceEnergy {
 		delete(e.Store, resource)
+	}
+	if e.Type == StructureLab {
+		e.syncLabStore()
 	}
 	e.syncEnergyField()
 	return sub
@@ -169,4 +175,27 @@ func dropResource(w *World, room *Room, x, y int, resType string, amount int) {
 		ResourceType: resType,
 		Amount:       amount,
 	}
+}
+
+// syncLabStore gives a lab's store the capacities creeps/transfer.js and withdraw.js leave: room
+// for LabEnergyCapacity energy and, while it holds none, LabMineralCapacity of any one mineral;
+// while it holds one, LabMineralCapacity of that mineral and nothing else.
+func (e *Entity) syncLabStore() {
+	e.StoreCapacityResource = map[string]int{ResourceEnergy: LabEnergyCapacity}
+	if m := e.LabMineral(); m != "" {
+		e.StoreCapacityResource[m] = LabMineralCapacity
+		e.StoreCapacity = 0
+		return
+	}
+	e.StoreCapacity = LabEnergyCapacity + LabMineralCapacity
+}
+
+// LabMineral is the mineral a lab holds (mineralType), or "" for none.
+func (e *Entity) LabMineral() string {
+	for res, n := range e.Store {
+		if res != ResourceEnergy && n > 0 {
+			return res
+		}
+	}
+	return ""
 }
