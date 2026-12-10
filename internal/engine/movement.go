@@ -399,29 +399,30 @@ func decayMovementFatigue(creepIDs []string, room *Room) {
 	}
 }
 
-// creepHeavyParts returns the number of fatigue-generating body parts on a creep.
-// PartMove parts generate 0 fatigue; empty PartCarry parts generate 0 fatigue.
+// creepHeavyParts is a creep's weight as movement.js counts it: every part but MOVE and CARRY,
+// dead or alive, plus calcResourcesWeight's loaded CARRY parts, filled from the back of the body,
+// each living one holding CarryCapacity times its boost's capacity; dead ones hold nothing.
 func creepHeavyParts(c *Entity) int {
-	nonCarryHeavy := 0
-	carryParts := 0
+	weight := 0
 	for _, bp := range c.Body {
-		switch bp.Type {
-		case PartMove:
-			// Generates no fatigue.
-		case PartCarry:
-			carryParts++
-		default:
-			nonCarryHeavy++
+		if bp.Type != PartMove && bp.Type != PartCarry {
+			weight++
 		}
 	}
-	loadedCarry := 0
-	if carryParts > 0 {
-		used := c.UsedCapacity("")
-		if used > 0 {
-			loadedCarry = min((used+CarryCapacity-1)/CarryCapacity, carryParts)
+	load := c.UsedCapacity("")
+	for i := len(c.Body) - 1; i >= 0 && load > 0; i-- {
+		bp := c.Body[i]
+		if bp.Type != PartCarry || bp.Hits <= 0 {
+			continue
 		}
+		boost := 1.0
+		if m := Boosts[PartCarry][bp.Boost]["capacity"]; m > 0 {
+			boost = m
+		}
+		load -= min(load, int(CarryCapacity*boost))
+		weight++
 	}
-	return nonCarryHeavy + loadedCarry
+	return weight
 }
 
 // terrainFatigueMultiplier returns the Screeps fatigue multiplier per heavy part on (x, y):

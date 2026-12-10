@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 5 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 6 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -127,10 +127,8 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
   reactions, and boosts its haulers and upgraders.
 - **Viewer.** UC-10.3 (labs), UC-10.5 (flows of every resource), UC-10.7 (lab pipelines), UC-10.8
   (lab model, reaction visuals).
-- **Parity fixes it brings.** Boosted CARRY fatigue: `creepHeavyParts`
-  (`internal/engine/movement.go`) counts 50 per loaded CARRY part and counts dead parts; with boosts
-  a part holds more. Store capacity methods give nil rather than 0 for a resource a store cannot
-  hold, which the lab's split store relies on (parity §3). Link timing and edge cases, for the hub
+- **Parity fixes it brings.** Boosted CARRY fatigue (task 5) and store capacity methods giving nil
+  for a resource a store cannot hold (task 1). Link timing and edge cases, for the hub
   hauler that uses links (parity §7.1). `db.json` import of labs.
 - **Done when** `starter` runs a reaction chain and boosts creeps on the industry preset, and the
   boosted hauler's fatigue matches the reference.
@@ -162,9 +160,10 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    `boostCreep` and `unboostCreep`, with the reference's check order and codes, range 2 for
    reagent labs and 1 for creeps, amounts and cooldowns, run with the other structures' intents
    after the creeps' (`internal/engine/lab_intents_test.go`, `internal/lua/store_parity_test.go`).
-5. **Boosted movement parity.** `creepHeavyParts` counts loaded CARRY parts with the capacity a
-   boost gives them and leaves dead parts out, as the reference; tested with a `KH`-boosted hauler
-   whose fatigue matches. Depends on task 4.
+5. **Boosted movement parity.** Done: `creepHeavyParts` (`internal/engine/movement.go`) weighs a
+   load as `calcResourcesWeight` does, on living CARRY parts from the back of the body, each
+   holding what its boost gives; dead parts other than CARRY still weigh
+   (`internal/engine/boosts_test.go`).
 6. **Link parity.** The partial rows of parity §7.1 (check order, codes, a link that lost energy
    earlier in the tick, the stage in the tick), for the hub hauler that uses links.
 7. **`starter` lab stamp.** The planner places labs as the RCL allows, building toward a 10-lab

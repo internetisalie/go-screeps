@@ -119,3 +119,40 @@ func TestCoreCreateCreepWithBoosts(t *testing.T) {
 		t.Errorf("boosts = %+v, want [XUH2O, '', XZHO2]", cr.Body)
 	}
 }
+
+// A KH-boosted hauler's load weighs on as few CARRY parts as hold it, filled from the back, as
+// movement.js calcResourcesWeight: 200 energy in two KH parts (100 each) is 2 parts, not 4.
+func TestBoostedHaulerFatigue(t *testing.T) {
+	w := NewWorld()
+	if _, err := w.AddFixtureRoom("W5N5", FixtureRoom{}); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := w.PlaceCreep("Alice", "W5N5", "hauler", 20, 20, []string{PartCarry, PartCarry, PartCarry, PartCarry, PartMove})
+	c.Body[2].Boost, c.Body[3].Boost = "KH", "KH"
+	c.recalcBody()
+	c.AddStore(ResourceEnergy, 200)
+	if got := creepHeavyParts(c); got != 2 {
+		t.Fatalf("weight %d, want 2", got)
+	}
+	w.QueueMove(c.User, MoveRequest{ActorID: c.ID, Direction: Right})
+	w.Step()
+	if c.X != 21 || c.Fatigue != 2 {
+		t.Errorf("at (%d, %d) fatigue %d, want (21, 20) and 2 (2 parts × 2 on plain, less 2 for its MOVE)", c.X, c.Y, c.Fatigue)
+	}
+}
+
+// Dead parts other than CARRY still weigh; a dead CARRY part holds nothing, so the load moves
+// to the living ones.
+func TestDeadPartsWeight(t *testing.T) {
+	w := NewWorld()
+	if _, err := w.AddFixtureRoom("W5N5", FixtureRoom{}); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := w.PlaceCreep("Alice", "W5N5", "hurt", 20, 20, []string{PartWork, PartCarry, PartCarry, PartMove})
+	c.Hits = 200 // the WORK and the first CARRY are dead
+	c.recalcBody()
+	c.Store[ResourceEnergy] = 100
+	if got := creepHeavyParts(c); got != 2 {
+		t.Errorf("weight %d, want 2: the dead WORK and the one living CARRY", got)
+	}
+}
