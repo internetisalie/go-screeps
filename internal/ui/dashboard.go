@@ -237,7 +237,7 @@ type coloniesModel struct {
 
 // coloniesPane is the Colonies page: the room directory, the colony cards
 // with the sector minimap, and the event feed; with finances set, the Finances page, which
-// shares its room directory. It is a widget of its own, so
+// shares its model. It is a widget of its own, so
 // picking a colony, an event or a filter redraws only the page. What leaves
 // the page goes through the viewer: open shows a room in World, openTile
 // centres the camera on a tile there, and saved stores the bookmarks.
@@ -271,7 +271,5 @@ func (s *coloniesPaneState) Build(ctx core.BuildContext) core.Widget {
 		return s.coloniesOverview(th)
 	}
 	bots := runner.Bots()
-	bot := s.financeUser(bots)
-	body := s.financesOverview(th, bot, ownedRoomCards(runner.World()), runner.BotSummaries())
-	return basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.financesBar(th, bot, bots), basic.Expanded{Child: body}}}
+	return s.financesOverview(th, s.financeUser(bots), bots, ownedRoomCards(runner.World()))
 }

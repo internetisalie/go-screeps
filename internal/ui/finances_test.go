@@ -33,7 +33,8 @@ func TestPlayerDeals(t *testing.T) {
 	}
 }
 
-// The Finances page shows the picked player's credits, deals and stock.
+// The Finances page lists the players in its rail and shows the picked one's credits, deals and
+// stock.
 func TestFinancesPage(t *testing.T) {
 	runner := marketRunner(t)
 	defer runner.Close()
@@ -43,12 +44,11 @@ func TestFinancesPage(t *testing.T) {
 	var m coloniesModel
 	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, finances: true}, gowakutest.Options{Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
-	for _, want := range []string{"Finances · Alpha", "Empire Inventory · Alpha", "sold", "500", "Energy spent on deals"} {
+	for _, want := range []string{"Players", "Beta", "Finances · Alpha", "Empire Inventory · Alpha", "sold", "500", "Energy spent on deals"} {
 		if !strings.Contains(dump, want) {
 			t.Errorf("no %q:\n%s", want, dump)
 		}
 	}
-	tt.Tap("Player Alpha")
 	tt.Tap("Beta")
 	if dump = tt.Dump(); !strings.Contains(dump, "Finances · Beta") || strings.Contains(dump, "sold") {
 		t.Errorf("after picking Beta:\n%s", dump)

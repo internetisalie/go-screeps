@@ -267,9 +267,10 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
 
 ## Finances
 
-UC-10.10, on the toolbar beside Colonies; local simulations only, no key. One player at a time,
-picked at the strip's right (the first bot by default). Three columns
-at 16 / 46 / 38: the room directory; Finances, with the player's credits, their change per tick, a
+UC-10.10, on the toolbar beside Colonies; local simulations only, no key. One player at a time.
+A 240 px Players rail on the left has a card per bot in runner order: its map colour, name, rooms,
+credits and their rate per tick; picking a card shows that player (the first bot by default). The
+rest splits 55 / 45: Finances, with the player's credits, their change per tick, a
 chart of them over the runner's samples (every 10 ticks, the last 2,000 ticks), a table per resource of
 what it sold and bought, the average price it got and the market's latest daily average, the energy
 its deals cost (the dealer pays), and its last 30 deals, each against that day's average; and Empire

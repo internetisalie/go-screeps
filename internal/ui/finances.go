@@ -7,16 +7,14 @@ import (
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
-	gicons "github.com/bankai-tensei/gowaku/icons"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
-	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/iso"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
@@ -121,42 +119,60 @@ func (s *coloniesPaneState) financeUser(bots []*lua.BotVM) *lua.BotVM {
 	return bots[0]
 }
 
-// financesBar is the strip over the Finances page: the player picker.
-func (s *coloniesPaneState) financesBar(th *theme.Theme, bot *lua.BotVM, bots []*lua.BotVM) core.Widget {
-	children := []core.Widget{basic.Expanded{Child: basic.SizedBox{}}}
-	if bot != nil {
-		children = append(children, basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
-			menu := func() []overlay.MenuItem {
-				items := make([]overlay.MenuItem, len(bots))
-				for i, b := range bots {
-					items[i] = overlay.MenuItem{Action: interact.Action{
-						Label: b.Username, Checkable: true, Checked: b == bot,
-						OnInvoke: func() { s.SetState(func() { s.financePlayer = b.UserID }) },
-					}}
-				}
-				return items
+// financeRail is the Finances page's left column: a card per bot in runner order, with its
+// colour, credits, their rate and its rooms; picking one shows its finances.
+func (s *coloniesPaneState) financeRail(th *theme.Theme, picked *lua.BotVM, bots []*lua.BotVM, rooms []dashboardRoom) core.Widget {
+	sty := styleOf(th)
+	runner := s.Widget().runner
+	caption := widgets.NoteStyle(th)
+	cards := make([]core.Widget, 0, len(bots))
+	for _, b := range bots {
+		owned := 0
+		for _, r := range rooms {
+			if r.owner == b.Username {
+				owned++
 			}
-			return widgets.Pill(th, gicons.ChevronDown(), "Player "+bot.Username, false, func() {
-				overlay.ShowMenuBelow(ctx, ctx.RenderObject(), menu(), false)
-			})
-		}})
+		}
+		rate, ticks := runner.CreditRate(b.UserID)
+		rateText := basic.Text{Content: "No rate yet", Style: caption}
+		if ticks > 0 {
+			ink := sty.Status.Success
+			if rate < 0 {
+				ink = sty.Status.Danger
+			}
+			rateText = basic.Text{Content: fmt.Sprintf("%+.2f per tick", rate/100000), Style: caption.WithColor(ink)}
+		}
+		body := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 3, Children: []core.Widget{
+			basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+				basic.Text{Content: "●", Style: th.Text.Caption.WithColor(iso.UserColor(b.UserID))},
+				basic.Expanded{Child: basic.Text{Content: b.Username, Style: th.Text.Caption.WithWeight(600).WithMaxLines(1)}},
+				basic.Text{Content: plural(owned, "room"), Style: caption},
+			}},
+			basic.Text{Content: formatCredits(runner.World().Credits(b.UserID)) + " cr", Style: th.Text.Body.WithWeight(600)},
+			rateText,
+		}}
+		id := b.UserID
+		cards = append(cards, core.Keyed(b.Username, widgets.PressableCard(th, b.Username, b == picked, geom.All(8),
+			func() { s.SetState(func() { s.financePlayer = id }) }, body)))
 	}
-	return widgets.Bar(th, children...)
+	if len(cards) == 0 {
+		cards = append(cards, widgets.Empty(th, "No bots are loaded."))
+	}
+	return basic.SizedBox{Width: 240, Child: widgets.Panel(th, icons.Glyph("bots"), "Players", nil, cards...)}
 }
 
 // financesOverview is the Finances page (UC-10.10): the room directory, the player's credits
 // and trades, and its stock with how it changed.
-func (s *coloniesPaneState) financesOverview(th *theme.Theme, bot *lua.BotVM, rooms []dashboardRoom, strategies []lua.BotSummary) core.Widget {
-	directory := s.roomDirectory(th, rooms, strategies)
+func (s *coloniesPaneState) financesOverview(th *theme.Theme, bot *lua.BotVM, bots []*lua.BotVM, rooms []dashboardRoom) core.Widget {
+	rail := s.financeRail(th, bot, bots, rooms)
 	if bot == nil {
-		return widgets.Page(th, basic.Expanded{Flex: 16, Child: directory}, basic.Expanded{Flex: 84, Child: widgets.Empty(th, "No bots.")})
+		return widgets.Page(th, rail, basic.Expanded{Child: widgets.Empty(th, "No bots.")})
 	}
 	runner := s.Widget().runner
 	history := runner.FinanceHistory(bot.UserID)
-	return widgets.Page(th,
-		basic.Expanded{Flex: 16, Child: directory},
-		basic.Expanded{Flex: 46, Child: s.financesPanel(th, runner, bot, history)},
-		basic.Expanded{Flex: 38, Child: inventoryPanel(th, bot.Username, history, &s.inventoryScroll)},
+	return widgets.Page(th, rail,
+		basic.Expanded{Flex: 55, Child: s.financesPanel(th, runner, bot, history)},
+		basic.Expanded{Flex: 45, Child: inventoryPanel(th, bot.Username, history, &s.inventoryScroll)},
 	)
 }
 
