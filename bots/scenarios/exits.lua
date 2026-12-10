@@ -429,7 +429,7 @@ end
 function test_starter_remote_creeps_pass_head_on_in_a_corridor()
     sim.room("W9N5", { rows = corridorHome(), sources = { { 10, 10 }, { 30, 10 } }, controller = { 20, 5 } })
     sim.room("W8N5", { rows = corridorRemote(), controller = false, sources = { { 25, 35 } } })
-    sim.bot("Starter", "starter", "W9N5")
+    sim.bot("Starter", "starter", "W9N5", { level = 4 }) -- a storage below RCL 4 holds nothing more
     sim.structure { user = "Starter", room = "W9N5", type = "storage", x = 25, y = 12 }
     for i, y in ipairs { 23, 22, 21 } do
         sim.creep {

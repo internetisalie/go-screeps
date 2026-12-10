@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Planned; nothing built. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–3 are done; task 4 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Four decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -56,30 +56,19 @@ waiting for production chains.
   stores), UC-10.4 (market page), UC-10.6 (trade events), UC-10.9 (sandbox tools), UC-10.10 (empire
   inventory); UC-10.5's minimap shipments.
 - **Parity fixes it brings** (from [engine-parity.md](engine-parity.md)):
-  - `store[res]` gives 0 for any known resource, not nil (`internal/lua/entity_wrap.go` `fillStore`
-    sets only present keys, and the store metatable has only the capacity methods).
-  - `transfer`, `withdraw` and `drop` return codes: an explicit amount above the store or the free
-    space is ERR_NOT_ENOUGH_RESOURCES / ERR_FULL rather than OK clamped; a missing or unknown
-    `resourceType` is ERR_INVALID_ARGS; a negative amount is ERR_INVALID_ARGS; withdraw by a full
-    creep is ERR_FULL first (`internal/engine/creep_requests.go`, `internal/lua/api.go`).
-  - `Game.map.getRoomLinearDistance` (parity D15).
-  - A storage tick that sets its capacity by the room's RCL and ownership (parity §7.4).
-  - `CONTROLLER_STRUCTURES`, `CONSTRUCTION_COST` and the terminal's constants (parity K7, K8).
+  - The terminal's and the market's constants (parity K7, K8).
   - `db.json` import of terminals (parity §7.7).
 
 **Tasks, in order.** Each lists what it depends on, how it is tested, and the decision it waits for.
 
-1. **Store and transfer parity.** `store[res]` gives 0 for every `RESOURCES_ALL` name; the
-   `transfer`/`withdraw`/`drop` codes above. Tests: Lua scenario tests (`internal/lua/scenario.go`)
-   for each code and for `store.H` on a container without H; the stock bots' behaviour tests
-   (`cmd/sim-bench`) still pass. Depends on nothing.
-2. **Room distance and constants.** `Game.map.getRoomLinearDistance`, `CONTROLLER_STRUCTURES`,
-   `CONSTRUCTION_COST`, `STRUCTURE_TERMINAL`, `TERMINAL_*`, `MARKET_*`; LuaLS stubs in
-   `bots/types/library/`. Tests: values against `@screeps/common` constants; distance across the
-   W/E and N/S seams. Depends on nothing.
-3. **Storage tick.** Capacity 0 below RCL 4 or without an owned controller, as
-   `storages/tick.js`. Test: engine test downgrading a room with a full storage. Depends on nothing.
+1. **Store and transfer parity.** Done: `store[res]` is 0 for every known resource;
+   `transfer`/`withdraw`/`drop` return the codes of `game/creeps.js`, and energy transferred to a
+   controller is `upgradeController` (`internal/lua/store_parity_test.go`).
+2. **Room distance and constants.** Done: `Game.map.getRoomLinearDistance`,
+   `screeps.CONTROLLER_STRUCTURES`, `screeps.CONSTRUCTION_COST`, with LuaLS stubs.
+3. **Storage tick.** Done: `tickStorage` (`internal/engine/processor.go`), as `storages/tick.js`.
 4. **Terminal structure.** `StructureTerminal` in `internal/engine/structures.go`,
+   `STRUCTURE_TERMINAL` and `TERMINAL_*` constants,
    `ControllerStructures` (1 at RCL 6–8), `ConstructionCost`, hits, 300,000 store, cooldown,
    `db.json` import, `room.terminal`, Lua binding and stub. Tests: build at RCL 6 and not before;
    store limits; import round trip. Depends on 2.
@@ -89,7 +78,7 @@ waiting for production chains.
    state in `WorldState` (`internal/engine/persist.go`). Tests: cost and cooldown against the
    reference formula; a send arrives the same tick in both orders of the two rooms; save and load
    keep transactions. Depends on 2 and 4.
-6. **`Game.market`.** Per-user credits; orders (`createOrder`, `cancelOrder`, `changeOrderPrice`,
+6. **`Game.market`.** `MARKET_*` constants; per-user credits; orders (`createOrder`, `cancelOrder`, `changeOrderPrice`,
    `extendOrder`, `deal`) with the 5% fee and terminal cooldown; queries (`getAllOrders` with
    filters, `getOrderById`, `getHistory`, `calcTransactionCost`, `incomingTransactions`,
    `outgoingTransactions`); CPU charges in `internal/lua/cpu.go`, `getAllOrders` priced by orders

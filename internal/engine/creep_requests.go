@@ -143,7 +143,8 @@ func (r DropRequest) validate(v actorContext) int {
 	if res == "" {
 		res = ResourceEnergy
 	}
-	if v.actor.UsedCapacity(res) <= 0 {
+	// game/creeps.js drop: an explicit amount above what the creep holds is refused.
+	if held := v.actor.UsedCapacity(res); held <= 0 || r.Amount > held {
 		return ErrNotEnoughResources
 	}
 	return OK
@@ -156,7 +157,10 @@ func (r DropRequest) apply(a creepContext) {
 		res = ResourceEnergy
 	}
 	amt := r.Amount
-	if amt <= 0 {
+	if amt < 0 {
+		return // game/creeps.js queues it, and drop.js moves nothing
+	}
+	if amt == 0 {
 		amt = actor.UsedCapacity(res)
 	}
 	dropped := actor.SubStore(res, amt)
@@ -184,7 +188,7 @@ func (r TransferRequest) validate(v actorContext) int {
 		res = ResourceEnergy
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || target.ID == v.actor.ID {
+	if target == nil || target.ID == v.actor.ID || (target.Type == TypeCreep && target.Spawning) {
 		return ErrInvalidTarget
 	}
 	if target.Capacity(res) <= 0 {
@@ -193,10 +197,18 @@ func (r TransferRequest) validate(v actorContext) int {
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
 		return ErrNotInRange
 	}
-	if v.actor.UsedCapacity(res) <= 0 {
+	held, free := v.actor.UsedCapacity(res), target.FreeCapacity(res)
+	if held <= 0 {
 		return ErrNotEnoughResources
 	}
-	if target.FreeCapacity(res) <= 0 {
+	if free <= 0 {
+		return ErrFull
+	}
+	// game/creeps.js transfer: an explicit amount must be held, and must fit.
+	if r.Amount > held {
+		return ErrNotEnoughResources
+	}
+	if r.Amount > free {
 		return ErrFull
 	}
 	return OK
@@ -260,32 +272,42 @@ func (r WithdrawRequest) validate(v actorContext) int {
 	if target == nil || target.ID == v.actor.ID || (!target.IsStructure() && target.Type != TypeTombstone && target.Type != TypeRuin) {
 		return ErrInvalidTarget
 	}
-	// game/creeps.js: another player's structure can be emptied unless a rampart that is not
-	// yours covers it, and nothing can be withdrawn under another player's safe mode. A ruin
-	// has no my, so no rampart stops it here.
+	if code := withdrawOwnerCode(v, target); code != OK {
+		return code
+	}
+	// game/creeps.js: a target with no room for the resource and none of it, a tombstone
+	// aside, is no target; a road, wall or controller has no store at all.
+	if target.Type != TypeTombstone && target.Capacity(res) <= 0 && target.Store[res] <= 0 {
+		return ErrInvalidTarget
+	}
+	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
+		return ErrNotInRange
+	}
+	return withdrawAmountCode(v.actor, target, res, r.Amount)
+}
+
+// withdrawOwnerCode is game/creeps.js withdraw's owner checks: another player's structure
+// can be emptied unless a rampart that is not yours covers it, and nothing can be withdrawn
+// under another player's safe mode. A ruin has no my, so no rampart stops it here.
+func withdrawOwnerCode(v actorContext, target *Entity) int {
 	if target.Type != TypeRuin && target.User != "" && target.User != v.userID && hostileRampartAt(v.room, target.X, target.Y, v.userID) {
 		return ErrNotOwner
 	}
 	if ctrl := v.room.FindController(); ctrl != nil && ctrl.User != v.userID && ctrl.SafeMode > v.w.GameTime {
 		return ErrNotOwner
 	}
-	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
-		return ErrNotInRange
-	}
-	return withdrawAmountCode(v.actor, target, res)
+	return OK
 }
 
-// withdrawAmountCode is the end of game/creeps.js withdraw: what the target holds and the
-// creep has room for.
-func withdrawAmountCode(actor, target *Entity, res string) int {
-	if target.Type == TypeRuin && target.Store[res] <= 0 {
-		return ErrInvalidTarget // a ruin has no capacity for what it does not hold
-	}
-	if target.UsedCapacity(res) <= 0 {
-		return ErrNotEnoughResources
-	}
-	if actor.FreeCapacity(res) <= 0 {
+// withdrawAmountCode is the end of game/creeps.js withdraw: room in the creep first, then
+// what the target holds; an explicit amount must fit and be held.
+func withdrawAmountCode(actor, target *Entity, res string, amount int) int {
+	free, held := actor.FreeCapacity(""), target.UsedCapacity(res)
+	if free <= 0 || amount > free {
 		return ErrFull
+	}
+	if held <= 0 || amount > held {
+		return ErrNotEnoughResources
 	}
 	return OK
 }

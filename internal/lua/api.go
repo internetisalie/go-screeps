@@ -153,15 +153,12 @@ func checkUserData(c *rt.GoCont, n int) (*rt.UserData, error) {
 	return nil, fmt.Errorf("bad argument #%d (userdata expected, got %s)", n+1, v.TypeName())
 }
 
-func optString(c *rt.GoCont, n int, def string) string {
-	v := argAt(c, n)
-	if v.IsNil() {
-		return def
-	}
-	if s, ok := v.TryString(); ok {
+// optString is argument n as a string, or "" when it is missing or not one.
+func optString(c *rt.GoCont, n int) string {
+	if s, ok := argAt(c, n).TryString(); ok {
 		return s
 	}
-	return def
+	return ""
 }
 
 func optInt(c *rt.GoCont, n int) int {
@@ -292,56 +289,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	tblSet(mod, "COST", rt.TableValue(makeIntTable(engine.BodyPartCost)))
 
 	// RESOURCE.* resource constants
-	tblSet(mod, "RESOURCE", rt.TableValue(makeStrTable(map[string]string{
-		"ENERGY":        engine.ResourceEnergy,
-		"HYDROGEN":      engine.ResourceHydrogen,
-		"OXYGEN":        engine.ResourceOxygen,
-		"UTRIUM":        engine.ResourceUtrium,
-		"LEMERGIUM":     engine.ResourceLemergium,
-		"KEANIUM":       engine.ResourceKeanium,
-		"ZYNTHIUM":      engine.ResourceZynthium,
-		"CATALYST":      engine.ResourceCatalyst,
-		"SILICON":       engine.ResourceSilicon,
-		"METAL":         engine.ResourceMetal,
-		"BIOMASS":       engine.ResourceBiomass,
-		"MIST":          engine.ResourceMist,
-		"UTRIUM_BAR":    engine.ResourceUtriumBar,
-		"LEMERGIUM_BAR": engine.ResourceLemergiumBar,
-		"ZYNTHIUM_BAR":  engine.ResourceZynthiumBar,
-		"KEANIUM_BAR":   engine.ResourceKeaniumBar,
-		"GHODIUM_MELT":  engine.ResourceGhodiumMelt,
-		"OXIDANT":       engine.ResourceOxidant,
-		"REDUCTANT":     engine.ResourceReductant,
-		"PURIFIER":      engine.ResourcePurifier,
-		"BATTERY":       engine.ResourceBattery,
-		"COMPOSITE":     engine.ResourceComposite,
-		"CRYSTAL":       engine.ResourceCrystal,
-		"LIQUID":        engine.ResourceLiquid,
-		"WIRE":          engine.ResourceWire,
-		"SWITCH":        engine.ResourceSwitch,
-		"TRANSISTOR":    engine.ResourceTransistor,
-		"MICROCHIP":     engine.ResourceMicrochip,
-		"CIRCUIT":       engine.ResourceCircuit,
-		"DEVICE":        engine.ResourceDevice,
-		"CELL":          engine.ResourceCell,
-		"PHLEGM":        engine.ResourcePhlegm,
-		"TISSUE":        engine.ResourceTissue,
-		"MUSCLE":        engine.ResourceMuscle,
-		"ORGANOID":      engine.ResourceOrganoid,
-		"ORGANISM":      engine.ResourceOrganism,
-		"ALLOY":         engine.ResourceAlloy,
-		"TUBE":          engine.ResourceTube,
-		"FIXTURES":      engine.ResourceFixtures,
-		"FRAME":         engine.ResourceFrame,
-		"HYDRAULICS":    engine.ResourceHydraulics,
-		"MACHINE":       engine.ResourceMachine,
-		"CONDENSATE":    engine.ResourceCondensate,
-		"CONCENTRATE":   engine.ResourceConcentrate,
-		"EXTRACT":       engine.ResourceExtract,
-		"SPIRIT":        engine.ResourceSpirit,
-		"EMANATION":     engine.ResourceEmanation,
-		"ESSENCE":       engine.ResourceEssence,
-	})))
+	tblSet(mod, "RESOURCE", rt.TableValue(makeStrTable(resourceConstants)))
 
 	// STRUCTURE.* structure type constants
 	tblSet(mod, "STRUCTURE", rt.TableValue(makeStrTable(map[string]string{
@@ -434,6 +382,20 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"INVADER_CORE_HITS":        engine.InvaderCoreHits,
 	})))
 
+	// CONTROLLER_STRUCTURES[type][rcl] is how many of a structure a room may
+	// have at each controller level, 0 to 8; CONSTRUCTION_COST[type] is what
+	// building one costs. As constants.js, for the types the engine has.
+	controllerStructures := rt.NewTable()
+	for st, byLevel := range engine.ControllerStructures {
+		levels := rt.NewTable()
+		for rcl, n := range byLevel {
+			levels.Set(rt.IntValue(int64(rcl)), rt.IntValue(int64(n)))
+		}
+		tblSet(controllerStructures, st, rt.TableValue(levels))
+	}
+	tblSet(mod, "CONTROLLER_STRUCTURES", rt.TableValue(controllerStructures))
+	tblSet(mod, "CONSTRUCTION_COST", rt.TableValue(makeIntTable(engine.ConstructionCost)))
+
 	// RoomPosition(x, y, roomName) constructor
 	roomStatics := rt.NewTable()
 	tblSet(roomStatics, "serializePath", rt.FunctionValue(vm.newGoFunc("Room.serializePath", vm.roomSerializePath, 1, false)))
@@ -495,6 +457,59 @@ type methodSpec struct {
 	nArgs int
 }
 
+// resourceConstants are the resources the engine knows, by constant name:
+// screeps.RESOURCE, and what a store gives 0 for when it holds none.
+var resourceConstants = map[string]string{
+	"ENERGY":        engine.ResourceEnergy,
+	"HYDROGEN":      engine.ResourceHydrogen,
+	"OXYGEN":        engine.ResourceOxygen,
+	"UTRIUM":        engine.ResourceUtrium,
+	"LEMERGIUM":     engine.ResourceLemergium,
+	"KEANIUM":       engine.ResourceKeanium,
+	"ZYNTHIUM":      engine.ResourceZynthium,
+	"CATALYST":      engine.ResourceCatalyst,
+	"SILICON":       engine.ResourceSilicon,
+	"METAL":         engine.ResourceMetal,
+	"BIOMASS":       engine.ResourceBiomass,
+	"MIST":          engine.ResourceMist,
+	"UTRIUM_BAR":    engine.ResourceUtriumBar,
+	"LEMERGIUM_BAR": engine.ResourceLemergiumBar,
+	"ZYNTHIUM_BAR":  engine.ResourceZynthiumBar,
+	"KEANIUM_BAR":   engine.ResourceKeaniumBar,
+	"GHODIUM_MELT":  engine.ResourceGhodiumMelt,
+	"OXIDANT":       engine.ResourceOxidant,
+	"REDUCTANT":     engine.ResourceReductant,
+	"PURIFIER":      engine.ResourcePurifier,
+	"BATTERY":       engine.ResourceBattery,
+	"COMPOSITE":     engine.ResourceComposite,
+	"CRYSTAL":       engine.ResourceCrystal,
+	"LIQUID":        engine.ResourceLiquid,
+	"WIRE":          engine.ResourceWire,
+	"SWITCH":        engine.ResourceSwitch,
+	"TRANSISTOR":    engine.ResourceTransistor,
+	"MICROCHIP":     engine.ResourceMicrochip,
+	"CIRCUIT":       engine.ResourceCircuit,
+	"DEVICE":        engine.ResourceDevice,
+	"CELL":          engine.ResourceCell,
+	"PHLEGM":        engine.ResourcePhlegm,
+	"TISSUE":        engine.ResourceTissue,
+	"MUSCLE":        engine.ResourceMuscle,
+	"ORGANOID":      engine.ResourceOrganoid,
+	"ORGANISM":      engine.ResourceOrganism,
+	"ALLOY":         engine.ResourceAlloy,
+	"TUBE":          engine.ResourceTube,
+	"FIXTURES":      engine.ResourceFixtures,
+	"FRAME":         engine.ResourceFrame,
+	"HYDRAULICS":    engine.ResourceHydraulics,
+	"MACHINE":       engine.ResourceMachine,
+	"CONDENSATE":    engine.ResourceCondensate,
+	"CONCENTRATE":   engine.ResourceConcentrate,
+	"EXTRACT":       engine.ResourceExtract,
+	"SPIRIT":        engine.ResourceSpirit,
+	"EMANATION":     engine.ResourceEmanation,
+	"ESSENCE":       engine.ResourceEssence,
+}
+
 func (vm *BotVM) initMetatables() {
 	makeMT := func(methods map[string]methodSpec) *rt.Table {
 		mt := rt.NewTable()
@@ -536,6 +551,12 @@ func (vm *BotVM) initMetatables() {
 		"getFreeCapacity": {vm.storeGetFreeCapacity, 2},
 		"getCapacity":     {vm.storeGetCapacity, 2},
 	})
+	// A store gives 0 for a known resource it holds none of, as Screeps'
+	// Store proxy does (game/store.js); pairs still sees only what it holds.
+	storeIdx := vm.storeMT.Get(rt.StringValue("__index")).AsTable()
+	for _, res := range resourceConstants {
+		tblSet(storeIdx, res, rt.IntValue(0))
+	}
 
 	vm.roomMT = makeMT(map[string]methodSpec{
 		"find":                   {vm.roomFind, 3},
@@ -696,7 +717,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	tblSet(game, "constructionSites", rt.TableValue(sitesTbl))
 
 	tblSet(game, "getObjectById", rt.FunctionValue(vm.newGoFunc("Game.getObjectById", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-		id := optString(c, 0, "")
+		id := optString(c, 0)
 		if id == "" {
 			return c.PushingNext1(t.Runtime, rt.NilValue), nil
 		}
@@ -727,7 +748,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 
 	mapTbl := rt.NewTable()
 	tblSet(mapTbl, "describeExits", rt.FunctionValue(vm.newGoFunc("Game.map.describeExits", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-		rName := strings.ToUpper(strings.TrimSpace(optString(c, 0, "")))
+		rName := strings.ToUpper(strings.TrimSpace(optString(c, 0)))
 		if rName == "" || vm.world == nil {
 			return c.PushingNext1(t.Runtime, rt.NilValue), nil
 		}
@@ -743,6 +764,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 		return c.PushingNext1(t.Runtime, rt.TableValue(exits)), nil
 	}, 1, false)))
 	tblSet(mapTbl, "findRoute", rt.FunctionValue(vm.newGoFunc("Game.map.findRoute", vm.mapFindRoute, 3, false)))
+	tblSet(mapTbl, "getRoomLinearDistance", rt.FunctionValue(vm.newGoFunc("Game.map.getRoomLinearDistance", mapRoomLinearDistance, 3, false)))
 	tblSet(game, "map", rt.TableValue(mapTbl))
 
 	tblSet(vm.screepsMod, "Game", rt.TableValue(game))
@@ -1096,7 +1118,7 @@ func (vm *BotVM) storeGetUsedCapacity(t *rt.Thread, c *rt.GoCont) (rt.Cont, erro
 	if err != nil {
 		return nil, err
 	}
-	res := optString(c, 1, "")
+	res := optString(c, 1)
 	if ref.id == "" || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(0)), nil
 	}
@@ -1114,7 +1136,7 @@ func (vm *BotVM) storeGetFreeCapacity(t *rt.Thread, c *rt.GoCont) (rt.Cont, erro
 	if err != nil {
 		return nil, err
 	}
-	res := optString(c, 1, "")
+	res := optString(c, 1)
 	if ref.id == "" || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(0)), nil
 	}
@@ -1132,7 +1154,7 @@ func (vm *BotVM) storeGetCapacity(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	res := optString(c, 1, "")
+	res := optString(c, 1)
 	if ref.id == "" || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(0)), nil
 	}
@@ -1542,7 +1564,7 @@ func (vm *BotVM) roomFindExitTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if !ok {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
-	target := strings.ToUpper(strings.TrimSpace(optString(c, 1, "")))
+	target := strings.ToUpper(strings.TrimSpace(optString(c, 1)))
 	if target == "" || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
@@ -2056,6 +2078,41 @@ func targetAction[R ~struct{ ActorID, TargetID string }](vm *BotVM, queue func(*
 	}
 }
 
+// mapRoomLinearDistance is Game.map.getRoomLinearDistance (utils.js
+// calcRoomsDistance): the most of the column and row steps between two rooms,
+// exits ignored. The world does not wrap, so continuous changes nothing. A
+// name that is not a room's gives nil.
+func mapRoomLinearDistance(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	x1, y1, ok1 := engine.ParseRoomCoords(optString(c, 0))
+	x2, y2, ok2 := engine.ParseRoomCoords(optString(c, 1))
+	if !ok1 || !ok2 {
+		return c.PushingNext1(t.Runtime, rt.NilValue), nil
+	}
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(max(abs(x1-x2), abs(y1-y2))))), nil
+}
+
+// resourceArgs reads a resource type at argument n and an amount after it, as
+// transfer, withdraw and drop take them. game/creeps.js refuses a type that is
+// missing or unknown, and a negative amount, with ERR_INVALID_ARGS; drop alone
+// accepts a negative amount (and drops nothing). A nil amount is 0, all.
+func resourceArgs(c *rt.GoCont, n int) (res string, amount, code int) {
+	res = optString(c, n)
+	amount = optInt(c, n+1)
+	if !knownResource[res] || amount < 0 {
+		return res, amount, engine.ErrInvalidArgs
+	}
+	return res, amount, engine.OK
+}
+
+// knownResource is every resource the engine knows, by its value.
+var knownResource = func() map[string]bool {
+	m := make(map[string]bool, len(resourceConstants))
+	for _, r := range resourceConstants {
+		m[r] = true
+	}
+	return m
+}()
+
 func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
 	if !ok || vm.world == nil {
@@ -2065,10 +2122,19 @@ func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if !ok {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	resType := optString(c, 2, engine.ResourceEnergy)
-	amount := optInt(c, 3)
+	resType, amount, code := resourceArgs(c, 2)
+	if code != engine.OK {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+	}
 	vm.charge(chargeIntent)
-	code := vm.world.QueueCreepAction(vm.UserID, engine.TransferRequest{
+	// game/creeps.js: energy transferred to a controller is upgradeController.
+	if resType == engine.ResourceEnergy {
+		if tgt := vm.world.GetEntity(targetID); tgt != nil && tgt.Type == engine.StructureController {
+			code = vm.world.QueueCreepAction(vm.UserID, engine.UpgradeControllerRequest{ActorID: actorID, TargetID: targetID})
+			return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+		}
+	}
+	code = vm.world.QueueCreepAction(vm.UserID, engine.TransferRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -2086,10 +2152,12 @@ func (vm *BotVM) creepWithdraw(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if !ok {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	resType := optString(c, 2, engine.ResourceEnergy)
-	amount := optInt(c, 3)
+	resType, amount, code := resourceArgs(c, 2)
+	if code != engine.OK {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+	}
 	vm.charge(chargeIntent)
-	code := vm.world.QueueCreepAction(vm.UserID, engine.WithdrawRequest{
+	code = vm.world.QueueCreepAction(vm.UserID, engine.WithdrawRequest{
 		ActorID:      actorID,
 		TargetID:     targetID,
 		ResourceType: resType,
@@ -2103,8 +2171,10 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	resType := optString(c, 1, engine.ResourceEnergy)
-	amount := optInt(c, 2)
+	resType, amount, _ := resourceArgs(c, 1)
+	if !knownResource[resType] { // a negative amount is let through: drop.js drops nothing
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+	}
 	vm.charge(chargeIntent)
 	code := vm.world.QueueCreepAction(vm.UserID, engine.DropRequest{
 		ActorID:      actorID,
@@ -2129,7 +2199,7 @@ func (vm *BotVM) creepSay(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if !ok || vm.world == nil {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
-	msg := optString(c, 1, "")
+	msg := optString(c, 1)
 	vm.charge(chargeIntent)
 	code := vm.world.QueueCreepAction(vm.UserID, engine.SayRequest{
 		ActorID: actorID,

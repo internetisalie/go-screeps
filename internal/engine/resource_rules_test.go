@@ -101,3 +101,55 @@ func TestDecayedContainerSpillsStore(t *testing.T) {
 		t.Fatalf("spilled %d, want 1000", got)
 	}
 }
+
+// storages/tick.js: a storage takes resources only while its owner controls the room at
+// RCL 4 or more; below that, or in a room another player holds, its capacity is 0 and it
+// keeps what it holds. A room without a controller leaves it alone.
+func TestStorageTickCapacity(t *testing.T) {
+	w := NewWorld()
+	ctrlAt := [2]int{40, 40}
+	room, err := w.AddFixtureRoom("W1N1", FixtureRoom{Controller: &ctrlAt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctrl := room.FindController()
+	owner := w.ensureUserLocked("Owner")
+	ctrl.User, ctrl.Level = owner, 4
+	st := &Entity{
+		ID: "st", Type: StructureStorage, Room: "W1N1", X: 25, Y: 25, User: owner, Hits: 10000, HitsMax: 10000,
+		Store: map[string]int{ResourceEnergy: 900000}, StoreCapacity: StorageCapacity,
+	}
+	room.Entities["st"] = st
+	for _, step := range []struct {
+		name  string
+		user  string
+		level int
+		want  int
+	}{
+		{"owner at RCL 4", owner, 4, StorageCapacity},
+		{"downgraded to RCL 3", owner, 3, 0},
+		{"back at RCL 8", owner, 8, StorageCapacity},
+		{"room lost to another player", "someone", 8, 0},
+		{"room unowned", "", 0, 0},
+	} {
+		ctrl.User, ctrl.Level = step.user, step.level
+		tickStorage(st, ctrl)
+		if st.StoreCapacity != step.want {
+			t.Errorf("%s: capacity %d, want %d", step.name, st.StoreCapacity, step.want)
+		}
+		if st.Store[ResourceEnergy] != 900000 {
+			t.Errorf("%s: holds %d, want 900000 kept", step.name, st.Store[ResourceEnergy])
+		}
+	}
+	st.StoreCapacity = 123
+	tickStorage(st, nil)
+	if st.StoreCapacity != 123 {
+		t.Errorf("no controller: capacity %d, want it left at 123", st.StoreCapacity)
+	}
+	// Through Step: a downgraded room's full storage refuses a creep's transfer.
+	ctrl.User, ctrl.Level, st.StoreCapacity = owner, 3, StorageCapacity
+	w.Step()
+	if st.StoreCapacity != 0 {
+		t.Errorf("after Step at RCL 3: capacity %d, want 0", st.StoreCapacity)
+	}
+}

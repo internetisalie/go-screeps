@@ -45,6 +45,14 @@ function GameMap.describeExits(roomName) end
 ---@return RouteStep[]|ScreepsReturnCode
 function GameMap.findRoute(fromRoom, toRoom, opts) end
 
+---The most of the column and row steps between two rooms, exits ignored; nil for a name
+---that is not a room's. The world does not wrap, so continuous changes nothing.
+---@param roomName1 string
+---@param roomName2 string
+---@param continuous? boolean
+---@return integer?
+function GameMap.getRoomLinearDistance(roomName1, roomName2, continuous) end
+
 ---@class GameGCL
 ---@field level integer
 ---@field progress integer
@@ -318,6 +326,8 @@ function RawMemory.setActiveSegments(ids) end
 ---@field EVENT_ATTACK_TYPE ScreepsEventAttackType
 ---@field EVENT_HEAL_TYPE ScreepsEventHealType
 ---@field CONST ScreepsConst
+---@field CONTROLLER_STRUCTURES table<StructureType, table<integer, integer>> how many of each structure a room may have at RCL 0–8
+---@field CONSTRUCTION_COST table<StructureType, integer> energy to build each structure
 ---@field BOOSTS table<BodyPartType, table<string, table<string, number>>>
 ---@field Game Game
 ---@field Memory Memory

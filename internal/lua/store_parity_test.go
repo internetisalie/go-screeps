@@ -1,0 +1,155 @@
+package lua
+
+import (
+	"testing"
+	"testing/fstest"
+
+	"go-screeps/internal/engine"
+)
+
+// storeWorld is W1N1, owned by Porter at RCL 2, with creeps around 10,10:
+//
+//	A  (carry, move) 10,10 holding 50 energy
+//	E  (carry, move) 11,10 empty
+//	F  (carry, move) 9,10  full of energy
+//	U  (carry, move) 10,11 still spawning
+//
+// and next to them a container "cont" (30 energy) at 11,11, a nearly full container "tight"
+// (1990 energy) at 9,11, a road at 9,9 and the controller at 10,9.
+func storeWorld(t *testing.T) (*engine.World, map[string]*engine.Entity) {
+	t.Helper()
+	w := engine.NewWorld()
+	ctrlAt := [2]int{10, 9}
+	room, err := w.AddFixtureRoom("W1N1", engine.FixtureRoom{Controller: &ctrlAt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := map[string]*engine.Entity{}
+	for _, p := range []struct {
+		name string
+		x, y int
+	}{{"A", 10, 10}, {"E", 11, 10}, {"F", 9, 10}, {"U", 10, 11}} {
+		e, err := w.PlaceCreep("Porter", "W1N1", p.name, p.x, p.y, []string{engine.PartCarry, engine.PartMove})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c[p.name] = e
+	}
+	c["A"].Store[engine.ResourceEnergy] = 50
+	c["F"].Store[engine.ResourceEnergy] = 50
+	c["U"].Spawning = true
+	ctrl := room.FindController()
+	ctrl.User, ctrl.Level = c["A"].User, 2
+	c["ctrl"] = ctrl
+	add := func(id, typ string, x, y, energy int) {
+		e := &engine.Entity{ID: id, Type: typ, Room: "W1N1", X: x, Y: y, Hits: 1000, HitsMax: 1000}
+		if typ == engine.StructureContainer {
+			e.Store, e.StoreCapacity = map[string]int{engine.ResourceEnergy: energy}, engine.ContainerCapacity
+		}
+		room.Entities[id] = e
+		c[id] = e
+	}
+	add("cont", engine.StructureContainer, 11, 11, 30)
+	add("tight", engine.StructureContainer, 9, 11, engine.ContainerCapacity-10)
+	add("road", engine.StructureRoad, 9, 9, 0)
+	return w, c
+}
+
+// Transfer, withdraw and drop answer as game/creeps.js does, and a store gives 0 for a
+// resource it holds none of: run from Lua in one turn, then checked after the tick.
+func TestStoreTransferParity(t *testing.T) {
+	w, c := storeWorld(t)
+	vm := NewBotVM("Porter", c["A"].User)
+	t.Cleanup(vm.Close)
+	src := `
+local screeps <const> = require("screeps")
+local OK, ERR, RES = screeps.OK, screeps.ERR, screeps.RESOURCE
+local function is(got, want, msg) if got ~= want then error(msg .. ": got " .. tostring(got) .. ", want " .. tostring(want), 2) end end
+return function(Game)
+    local A, E, F, U = Game.creeps.A, Game.creeps.E, Game.creeps.F, Game.creeps.U
+    local cont, tight, road = Game.getObjectById("cont"), Game.getObjectById("tight"), Game.getObjectById("road")
+    local ctrl = Game.rooms.W1N1.controller
+
+    -- store
+    is(cont.store.H, 0, "a known resource the store lacks")
+    is(cont.store[RES.ENERGY], 30, "energy held")
+    is(cont.store.nonsense, nil, "an unknown key")
+    is(cont.store:getUsedCapacity(), 30, "methods still resolve")
+    local keys = 0
+    for k in pairs(cont.store) do keys = keys + 1; is(k, RES.ENERGY, "pairs lists only what is held") end
+    is(keys, 1, "pairs count")
+
+    -- transfer
+    is(A:transfer(cont), ERR.INVALID_ARGS, "transfer without a resource type")
+    is(A:transfer(cont, "nonsense"), ERR.INVALID_ARGS, "transfer of an unknown resource")
+    is(A:transfer(cont, RES.ENERGY, -1), ERR.INVALID_ARGS, "transfer of a negative amount")
+    is(A:transfer(U, RES.ENERGY), ERR.INVALID_TARGET, "transfer to a spawning creep")
+    is(A:transfer(cont, RES.ENERGY, 60), ERR.NOT_ENOUGH_RESOURCES, "transfer of more than held")
+    is(A:transfer(tight, RES.ENERGY, 20), ERR.FULL, "transfer of more than fits")
+    is(E:transfer(cont, RES.ENERGY), ERR.NOT_ENOUGH_RESOURCES, "transfer from an empty creep")
+    is(F:transfer(ctrl, RES.ENERGY), ERR.NO_BODYPART, "transfer of energy to the controller is upgradeController")
+
+    -- withdraw
+    is(E:withdraw(cont), ERR.INVALID_ARGS, "withdraw without a resource type")
+    is(E:withdraw(cont, RES.ENERGY, -1), ERR.INVALID_ARGS, "withdraw of a negative amount")
+    is(E:withdraw(road, RES.ENERGY), ERR.INVALID_TARGET, "withdraw from a storeless structure")
+    is(F:withdraw(tight, RES.ENERGY), ERR.FULL, "withdraw into a full creep")
+    is(E:withdraw(cont, RES.ENERGY, 60), ERR.FULL, "withdraw of more than the creep has room for")
+    is(E:withdraw(cont, RES.ENERGY, 40), ERR.NOT_ENOUGH_RESOURCES, "withdraw of more than held")
+    is(E:withdraw(cont, RES.ENERGY, 20), OK, "withdraw of an amount that fits")
+
+    -- drop
+    is(A:drop(), ERR.INVALID_ARGS, "drop without a resource type")
+    is(A:drop(RES.ENERGY, 60), ERR.NOT_ENOUGH_RESOURCES, "drop of more than held")
+    is(A:drop(RES.ENERGY, -5), OK, "drop of a negative amount is accepted")
+end
+`
+	if err := vm.LoadFS(fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}, "bot"); err != nil {
+		t.Fatalf("LoadFS: %v", err)
+	}
+	if err := vm.RunTick(w); err != nil {
+		t.Fatalf("RunTick: %v", err)
+	}
+	w.Step()
+	if got := c["A"].Store[engine.ResourceEnergy]; got != 50 {
+		t.Errorf("A holds %d after dropping a negative amount, want 50", got)
+	}
+	if got := c["E"].Store[engine.ResourceEnergy]; got != 20 {
+		t.Errorf("E holds %d after withdrawing 20, want 20", got)
+	}
+}
+
+// Game.map.getRoomLinearDistance and the structure tables, against @screeps/common.
+func TestMapDistanceAndConstants(t *testing.T) {
+	w, c := storeWorld(t)
+	vm := NewBotVM("Porter", c["A"].User)
+	t.Cleanup(vm.Close)
+	src := `
+local screeps <const> = require("screeps")
+local function is(got, want, msg) if got ~= want then error(msg .. ": got " .. tostring(got) .. ", want " .. tostring(want), 2) end end
+return function(Game)
+    local d = Game.map.getRoomLinearDistance
+    is(d("W1N1", "W1N1"), 0, "same room")
+    is(d("W0N0", "E0N0"), 1, "across the W/E seam")
+    is(d("W0N0", "W0S0"), 1, "across the N/S seam")
+    is(d("W2N3", "E1S1"), 5, "the larger of the steps")
+    is(d("w1n1", "E2N1"), 4, "lower case")
+    is(d("W1N1", "E3S2", true), 5, "continuous changes nothing")
+    is(d("W1N1", "nowhere"), nil, "not a room")
+
+    local S = screeps.STRUCTURE
+    is(screeps.CONTROLLER_STRUCTURES[S.STORAGE][4], 1, "a storage at RCL 4")
+    is(screeps.CONTROLLER_STRUCTURES[S.STORAGE][3], 0, "no storage at RCL 3")
+    is(screeps.CONTROLLER_STRUCTURES[S.EXTENSION][8], 60, "extensions at RCL 8")
+    is(screeps.CONTROLLER_STRUCTURES[S.SPAWN][7], 2, "spawns at RCL 7")
+    is(screeps.CONSTRUCTION_COST[S.STORAGE], 30000, "storage cost")
+    is(screeps.CONSTRUCTION_COST[S.EXTENSION], 3000, "extension cost")
+end
+`
+	if err := vm.LoadFS(fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}, "bot"); err != nil {
+		t.Fatalf("LoadFS: %v", err)
+	}
+	if err := vm.RunTick(w); err != nil {
+		t.Fatalf("RunTick: %v", err)
+	}
+}

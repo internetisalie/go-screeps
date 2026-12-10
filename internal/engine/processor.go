@@ -429,6 +429,8 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 		tickRoad(e, w, room)
 	case StructureContainer:
 		tickContainer(e, w, room, roomOwned)
+	case StructureStorage:
+		tickStorage(e, ctrl)
 	case StructureRampart:
 		tickRampart(e, w, ctrl)
 	case StructureInvaderCore:
@@ -438,6 +440,21 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 	case TypeCreep:
 		tickCreep(e, w, id, room)
 	}
+}
+
+// tickStorage sets a storage's capacity as storages/tick.js does: full while
+// its owner controls the room at a level that allows a storage, else 0, so a
+// storage in a room lost or downgraded below RCL 4 keeps what it holds but
+// takes nothing more. A room without a controller leaves it alone.
+func tickStorage(e *Entity, ctrl *Entity) {
+	if ctrl == nil {
+		return
+	}
+	capacity := 0
+	if ctrl.Level > 0 && ctrl.User == e.User && ControllerStructures[StructureStorage][ctrl.Level] > 0 {
+		capacity = StorageCapacity
+	}
+	e.StoreCapacity = capacity
 }
 
 // tickLeftover ticks what is left lying about: dropped resources, tombstones and ruins.
