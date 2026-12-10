@@ -164,8 +164,10 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    load as `calcResourcesWeight` does, on living CARRY parts from the back of the body, each
    holding what its boost gives; dead parts other than CARRY still weigh
    (`internal/engine/boosts_test.go`).
-6. **Link parity.** The partial rows of parity §7.1 (check order, codes, a link that lost energy
-   earlier in the tick, the stage in the tick), for the hub hauler that uses links.
+6. **Link parity.** Done: `transferEnergy` checks and codes in the reference order, the amount
+   fixed at the call (a link that lost energy before its turn sends nothing), the last call of a
+   tick kept, and links run among the creep intents in the order the bot called them
+   (`internal/engine/links_test.go`).
 7. **`starter` lab stamp.** The planner places labs as the RCL allows, building toward a 10-lab
    stamp with 2 input labs within range 2 of the other 8, beside the storage and terminal; the
    industry preset builds the RCL 6 labs. Depends on task 3; tested on the planner scenarios.

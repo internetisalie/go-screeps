@@ -11,7 +11,6 @@ type pendingRequests struct {
 	creeps    []CreepAction
 	towers    []TowerAction
 	cores     []CoreAction
-	links     []LinkTransferRequest
 	labs      []LabAction
 	sends     []TerminalSendRequest
 	market    []authorized[MarketIntent]
@@ -113,7 +112,6 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.creeps = append(out.creeps, p.creeps...)
 		out.towers = append(out.towers, p.towers...)
 		out.cores = append(out.cores, p.cores...)
-		out.links = append(out.links, p.links...)
 		out.labs = append(out.labs, p.labs...)
 		out.sends = append(out.sends, p.sends...)
 		out.market = append(out.market, p.market...)
@@ -167,6 +165,9 @@ const (
 	kindReserveController
 	kindAttackController
 	kindPull
+	// kindLinkTransfer is a link's transferEnergy, which the reference runs in the same
+	// per-object loop as creep intents.
+	kindLinkTransfer
 	numActionKinds
 )
 

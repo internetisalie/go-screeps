@@ -63,7 +63,7 @@ func (w *World) Step() {
 	// handlers run after, and creeps/tick.js moves each creep before applying its damage.
 	// So a creep that harvests, transfers or attacks and also moves acts from where it stood.
 
-	// 1. Intents: new spawns, creep actions, towers and links. Combat damage and healing are
+	// 1. Intents: new spawns, creep and link actions, towers. Combat damage and healing are
 	//    buffered so duels are order-independent.
 	w.pulls.reset()
 	processSpawnIntents(w, pending.spawns)
@@ -72,7 +72,7 @@ func (w *World) Step() {
 	processTowers(w, pending.towers, deltas)
 	processLabs(w, pending.labs)
 	processCoreActions(w, pending.cores)
-	processLinks(w, roomNames, pending.links)
+	tickLinks(w, roomNames)
 	stageTerminalSends(w, pending.sends)
 
 	// 2. Movement & fatigue.
@@ -118,31 +118,15 @@ func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeReques
 	}
 }
 
-// processCreepActions follows creeps/intents.js. Creeps are taken in the order their first
-// intent arrived; each creep's actions run in actionKind order, and an action whose priority
-// list (actionPriorities) names another intent the creep has this tick is dropped.
+// processCreepActions follows processor.js's object loop with creeps/intents.js and
+// links/intents.js. Creeps and links are taken in the order their first intent arrived; a
+// link runs its transferEnergy, and each creep its actions in actionKind order, an action
+// whose priority list (actionPriorities) names another intent the creep has this tick being
+// dropped. A later intent of the same kind replaces an earlier one.
 func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) {
-	type creepIntents struct {
-		actorID string
-		byKind  [numActionKinds]CreepAction
-	}
-	index := make(map[string]int, len(intents))
-	var creeps []creepIntents
-	for _, in := range intents {
-		k := in.key()
-		i, ok := index[k.actorID]
-		if !ok {
-			i = len(creeps)
-			index[k.actorID] = i
-			creeps = append(creeps, creepIntents{actorID: k.actorID})
-		}
-		creeps[i].byKind[k.kind] = in
-	}
-
-	for i := range creeps {
-		c := &creeps[i]
-		actor := w.getEntityLocked(c.actorID)
-		if actor == nil || actor.Type != TypeCreep || actor.Spawning || actor.Hits <= 0 {
+	for _, o := range groupObjectIntents(intents) {
+		actor := w.getEntityLocked(o.actorID)
+		if actor == nil {
 			continue
 		}
 		room := w.Rooms[actor.Room]
@@ -150,20 +134,57 @@ func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) 
 			continue
 		}
 		ctx := creepContext{w, room, actor, deltas}
-	kinds:
-		for kind, in := range c.byKind {
-			if in == nil {
-				continue
+		switch {
+		case actor.Type == StructureLink:
+			if in := o.byKind[kindLinkTransfer]; in != nil {
+				in.apply(ctx)
 			}
-			for _, blocker := range actionPriorities[kind] {
-				if c.byKind[blocker] != nil {
-					continue kinds
-				}
+		case actor.Type == TypeCreep && !actor.Spawning && actor.Hits > 0:
+			o.applyCreep(ctx)
+		}
+	}
+}
+
+// objectIntents is one object's intents this tick, at most one of each kind.
+type objectIntents struct {
+	actorID string
+	byKind  [numActionKinds]CreepAction
+}
+
+// groupObjectIntents groups intents by object, in the order each object's first intent
+// arrived; a later intent of a kind replaces the earlier one.
+func groupObjectIntents(intents []CreepAction) []objectIntents {
+	index := make(map[string]int, len(intents))
+	var objects []objectIntents
+	for _, in := range intents {
+		k := in.key()
+		i, ok := index[k.actorID]
+		if !ok {
+			i = len(objects)
+			index[k.actorID] = i
+			objects = append(objects, objectIntents{actorID: k.actorID})
+		}
+		objects[i].byKind[k.kind] = in
+	}
+	return objects
+}
+
+// applyCreep runs a creep's actions in actionKind order, dropping one whose priority list
+// names another intent the creep has, and stopping if the creep is gone (suicide).
+func (o *objectIntents) applyCreep(ctx creepContext) {
+kinds:
+	for kind, in := range o.byKind {
+		if in == nil {
+			continue
+		}
+		for _, blocker := range actionPriorities[kind] {
+			if o.byKind[blocker] != nil {
+				continue kinds
 			}
-			in.apply(ctx)
-			if room.Entities[actor.ID] == nil {
-				break // suicide
-			}
+		}
+		in.apply(ctx)
+		if ctx.room.Entities[ctx.actor.ID] == nil {
+			return
 		}
 	}
 }

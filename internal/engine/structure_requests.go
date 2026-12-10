@@ -33,37 +33,64 @@ func (r SpawnCreepRequest) validate(v actorContext) int {
 
 type LinkTransferRequest struct {
 	ActorID, TargetID string
-	Amount            int
+	// Amount 0 sends as much as the target has room for (game/structures.js transferEnergy).
+	Amount int
 }
 
+// QueueLinkTransfer follows StructureLink.transferEnergy. The call fixes the amount, so the
+// transfer is dropped if the link has less energy by the time it runs; a later call on the
+// same link this tick replaces the earlier one, and both return OK.
 func (w *World) QueueLinkTransfer(user string, r LinkTransferRequest) int {
-	return w.queueActor(user, r.ActorID, false, r.validate, func(p *pendingRequests) { p.links = append(p.links, r) })
+	return w.queueActor(user, r.ActorID, false, func(v actorContext) int {
+		code, amount := r.validate(v)
+		r.Amount = amount
+		return code
+	}, func(p *pendingRequests) { p.creeps = append(p.creeps, linkTransfer(r)) })
 }
 
-func (r LinkTransferRequest) validate(v actorContext) int {
+// validate follows game/structures.js transferEnergy's check order and returns the amount
+// the intent carries: ERR_INVALID_ARGS, the target checks, ERR_TIRED, ERR_RCL_NOT_ENOUGH,
+// ERR_NOT_ENOUGH_ENERGY, ERR_FULL for an amount past the target's free space, then
+// ERR_NOT_IN_RANGE for a link in another room. A full target with no amount given is OK and
+// sends nothing, as in the reference.
+func (r LinkTransferRequest) validate(v actorContext) (int, int) {
+	if r.Amount < 0 {
+		return ErrInvalidArgs, 0
+	}
 	if v.actor.Type != StructureLink {
-		return ErrInvalidTarget
+		return ErrInvalidTarget, 0
 	}
-	if v.actor.Cooldown > 0 {
-		return ErrTired
-	}
-	if !structureActive(v.room, v.actor) {
-		return ErrRCLNotEnough
-	}
-	if v.actor.UsedCapacity(ResourceEnergy) <= 0 {
-		return ErrNotEnoughResources
-	}
-	target := v.room.Entities[r.TargetID]
+	target := v.w.getEntityLocked(r.TargetID)
 	if target == nil || target.Type != StructureLink || target.ID == v.actor.ID {
-		return ErrInvalidTarget
+		return ErrInvalidTarget, 0
 	}
 	if target.User != v.userID {
-		return ErrNotOwner
+		return ErrNotOwner, 0
 	}
-	if target.FreeCapacity(ResourceEnergy) <= 0 {
-		return ErrFull
+	if v.actor.Cooldown > 0 {
+		return ErrTired, 0
 	}
-	return OK
+	if !structureActive(v.room, v.actor) {
+		return ErrRCLNotEnough, 0
+	}
+	energy := v.actor.UsedCapacity(ResourceEnergy)
+	if energy <= 0 {
+		return ErrNotEnoughResources, 0
+	}
+	amount := r.Amount
+	if amount == 0 {
+		amount = min(energy, target.FreeCapacity(ResourceEnergy))
+	}
+	if energy < amount {
+		return ErrNotEnoughResources, 0
+	}
+	if amount > target.FreeCapacity(ResourceEnergy) {
+		return ErrFull, 0
+	}
+	if target.Room != v.actor.Room {
+		return ErrNotInRange, 0
+	}
+	return OK, amount
 }
 
 type ActivateSafeModeRequest struct{ ActorID string }

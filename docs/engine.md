@@ -45,7 +45,7 @@ phases, in order:
 | 2 | Drain every user's intent queue into one (see [ordering](#intents)). | `takePendingLocked` |
 | 3 | Mark spawns and extensions beyond the controller's allowance as off, against the level at tick start. | `updateOffFlags` |
 | 4 | Safe-mode activations, construction sites, flag changes. | `activateQueuedSafeModes`, `createConstructionSiteLocked`, `applyFlagRequests` |
-| 5 | Intents, all against start-of-tick positions: spawn intents, creep actions, towers, invader-core actions, links. Creep damage and healing are buffered; structure damage and tower repair apply at once, so a structure destroyed mid-tick is gone for later intents. | `processSpawnIntents`, `processCreepActions`, `processTowers`, `processCoreActions`, `processLinks`, `combatDeltas` |
+| 5 | Intents, all against start-of-tick positions: spawn intents, creep and link actions (in the order each object got its first intent), towers, invader-core actions. Creep damage and healing are buffered; structure damage and tower repair apply at once, so a structure destroyed mid-tick is gone for later intents. | `processSpawnIntents`, `processCreepActions`, `processTowers`, `processCoreActions`, `tickLinks`, `combatDeltas` |
 | 6 | Movement, room by room in name order, then fatigue; then every creep on an exit tile crosses to the next room. | `resolveMovement` |
 | 7 | Buffered creep damage and healing land. | `combatDeltas.apply` |
 | 8 | Spawning creeps (from spawns and cores) finish onto the post-move tiles. | `completeSpawns`, `completeCoreSpawns` |
