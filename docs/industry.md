@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 2 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 3 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -78,8 +78,8 @@ waiting for production chains.
    the global phase after terminal sends; `MARKET_*` and `ORDER` in Lua, with stubs. A market day
    is 1,500 ticks, so orders expire after 45,000 ticks and `getHistory` rolls daily within a run.
    `World.AddCredits` seeds credits for presets.
-7. **NPC market maker.** Done (`internal/engine/npc_market.go`): NPCs buy every mineral and
-   commodity and sell the base minerals from the highway crossroads nearest the world's rooms.
+7. **NPC market maker.** Done (`internal/engine/npc_market.go`): NPCs buy every mineral,
+   compound and commodity and sell the base minerals from the highway crossroads nearest the world's rooms.
    Prices drift by resource and tick within ±25% of a base price (hashed per market day,
    interpolated between days), NPCs buy at 0.8 and sell at 1.25 of it, and orders refill every
    100 ticks. Prices do not yet respond to what players supply.
@@ -143,12 +143,14 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    total, as the reference's `capacityForResource` (`Entity.CapacityFor`), so a lab's store of
    2,000 energy and 3,000 of any one mineral needs no more engine work
    (`internal/lua/store_methods_test.go`).
-2. **Compounds and tables.** `RESOURCE` names for ghodium, hydroxide and every tier 1–3 and
-   catalysed compound; `REACTIONS` and `REACTION_TIME` in the engine and in Lua; `LAB` constants
-   (`screeps.LAB.MINERAL_CAPACITY`, `ENERGY_CAPACITY`, `BOOST_MINERAL`, `BOOST_ENERGY`,
-   `REACTION_AMOUNT`, `UNBOOST_MINERAL`, `UNBOOST_ENERGY`) in the table-per-subject form; the NPC
-   market buys compounds. Depends on nothing; tested by checking the tables against
-   `common/constants.js`.
+2. **Compounds and tables.** Done (`internal/engine/reactions.go`): `screeps.RESOURCE` names
+   ghodium, hydroxide and every tier 1–3 and catalysed compound; `screeps.REACTIONS[a][b]` is what
+   two reagents make and `screeps.REACTION_TIME[product]` the lab's cooldown; `screeps.LAB` holds
+   the `LAB_*` constants (`MINERAL_CAPACITY`, `ENERGY_CAPACITY`, `BOOST_MINERAL`, `BOOST_ENERGY`,
+   `REACTION_AMOUNT`, `UNBOOST_MINERAL`, `UNBOOST_ENERGY`, `HITS`, `COOLDOWN`). All are checked
+   against a dump of `common/constants.js` (`internal/engine/testdata/lab_constants.json`). NPCs
+   buy every compound, priced at its reagents' worth times 1.2, so reacting one's own minerals
+   pays and reacting bought ones does not.
 3. **Lab structure.** `StructureLab`: 3/6/10 at RCL 6/7/8, cost and hits as the reference, a store
    of 2,000 energy and 3,000 of one mineral, `mineralType`, `cooldown` and its tick; saved, imported
    from `db.json`, placeable in the sandbox; `room` lookups, `STRUCTURE.LAB`, the Lua binding and

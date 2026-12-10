@@ -28,8 +28,9 @@ const (
 )
 
 // npcBasePrice is each resource's base price in credits. A bar costs about five of its mineral
-// and its energy; each commodity level is worth about five of the one below.
-var npcBasePrice = map[string]float64{
+// and its energy; each commodity level is worth about five of the one below. Ghodium and the lab
+// compounds are priced from their reagents (withCompoundPrices).
+var npcBasePrice = withCompoundPrices(map[string]float64{
 	ResourceHydrogen: 1, ResourceOxygen: 1,
 	ResourceUtrium: 1.5, ResourceLemergium: 1.5, ResourceKeanium: 1.5, ResourceZynthium: 1.5,
 	ResourceCatalyst: 3,
@@ -47,6 +48,33 @@ var npcBasePrice = map[string]float64{
 	ResourceMicrochip: 10000, ResourceMuscle: 10000, ResourceFrame: 10000, ResourceSpirit: 10000,
 	ResourceCircuit: 40000, ResourceOrganoid: 40000, ResourceHydraulics: 40000, ResourceEmanation: 40000,
 	ResourceDevice: 150000, ResourceOrganism: 150000, ResourceMachine: 150000, ResourceEssence: 150000,
+})
+
+// compoundMarkup is what a reaction adds to its reagents' worth: one unit of each makes one of
+// the product, so a colony that reacts its own minerals sells for a fifth more than raw, while
+// reacting minerals bought from the NPCs (at 1.25) to sell them back (at 0.8) still loses.
+const compoundMarkup = 1.2
+
+// withCompoundPrices adds to prices every product of REACTIONS, priced at its two reagents'
+// prices times compoundMarkup, reagents first.
+func withCompoundPrices(prices map[string]float64) map[string]float64 {
+	var price func(res string) float64
+	price = func(res string) float64 {
+		if p, ok := prices[res]; ok {
+			return p
+		}
+		a, b, ok := ReactionReagents(res)
+		if !ok {
+			return 0
+		}
+		p := (price(a) + price(b)) * compoundMarkup
+		prices[res] = p
+		return p
+	}
+	for product := range ReactionTime {
+		price(product)
+	}
+	return prices
 }
 
 // npcSells is what NPCs sell as well as buy: the base minerals.

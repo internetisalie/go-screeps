@@ -240,6 +240,17 @@ func tuningTables() map[string]map[string]rt.Value {
 			"COOLDOWN":  i(engine.TerminalCooldown),
 			"SEND_COST": rt.FloatValue(engine.TerminalSendCost),
 		},
+		"LAB": {
+			"HITS":             i(engine.LabHits),
+			"MINERAL_CAPACITY": i(engine.LabMineralCapacity),
+			"ENERGY_CAPACITY":  i(engine.LabEnergyCapacity),
+			"BOOST_ENERGY":     i(engine.LabBoostEnergy),
+			"BOOST_MINERAL":    i(engine.LabBoostMineral),
+			"COOLDOWN":         i(engine.LabCooldown),
+			"REACTION_AMOUNT":  i(engine.LabReactionAmount),
+			"UNBOOST_ENERGY":   i(engine.LabUnboostEnergy),
+			"UNBOOST_MINERAL":  i(engine.LabUnboostMineral),
+		},
 		// The fee is a fraction; ORDER_LIFE_TIME is in ticks here, not milliseconds.
 		"MARKET": {
 			"FEE":             rt.FloatValue(engine.MarketFee),
@@ -401,6 +412,13 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	})))
 
 	tblSet(mod, "BOOSTS", rt.TableValue(makeBoostsTable()))
+	// REACTIONS[a][b] is what reagents a and b make; REACTION_TIME[product] the lab's cooldown.
+	reactions := rt.NewTable()
+	for a, row := range engine.Reactions {
+		tblSet(reactions, a, rt.TableValue(makeStrTable(row)))
+	}
+	tblSet(mod, "REACTIONS", rt.TableValue(reactions))
+	tblSet(mod, "REACTION_TIME", rt.TableValue(makeIntTable(engine.ReactionTime)))
 
 	// LOOK.* lookForAt type constants
 	tblSet(mod, "LOOK", rt.TableValue(makeStrTable(map[string]string{

@@ -264,6 +264,40 @@ function Game.getObjectById(id) end
 ---@field KEANIUM ResourceType
 ---@field ZYNTHIUM ResourceType
 ---@field CATALYST ResourceType
+---@field GHODIUM ResourceType
+---@field HYDROXIDE ResourceType
+---@field ZYNTHIUM_KEANITE ResourceType
+---@field UTRIUM_LEMERGITE ResourceType
+---@field UTRIUM_HYDRIDE ResourceType
+---@field UTRIUM_OXIDE ResourceType
+---@field KEANIUM_HYDRIDE ResourceType
+---@field KEANIUM_OXIDE ResourceType
+---@field LEMERGIUM_HYDRIDE ResourceType
+---@field LEMERGIUM_OXIDE ResourceType
+---@field ZYNTHIUM_HYDRIDE ResourceType
+---@field ZYNTHIUM_OXIDE ResourceType
+---@field GHODIUM_HYDRIDE ResourceType
+---@field GHODIUM_OXIDE ResourceType
+---@field UTRIUM_ACID ResourceType
+---@field UTRIUM_ALKALIDE ResourceType
+---@field KEANIUM_ACID ResourceType
+---@field KEANIUM_ALKALIDE ResourceType
+---@field LEMERGIUM_ACID ResourceType
+---@field LEMERGIUM_ALKALIDE ResourceType
+---@field ZYNTHIUM_ACID ResourceType
+---@field ZYNTHIUM_ALKALIDE ResourceType
+---@field GHODIUM_ACID ResourceType
+---@field GHODIUM_ALKALIDE ResourceType
+---@field CATALYZED_UTRIUM_ACID ResourceType
+---@field CATALYZED_UTRIUM_ALKALIDE ResourceType
+---@field CATALYZED_KEANIUM_ACID ResourceType
+---@field CATALYZED_KEANIUM_ALKALIDE ResourceType
+---@field CATALYZED_LEMERGIUM_ACID ResourceType
+---@field CATALYZED_LEMERGIUM_ALKALIDE ResourceType
+---@field CATALYZED_ZYNTHIUM_ACID ResourceType
+---@field CATALYZED_ZYNTHIUM_ALKALIDE ResourceType
+---@field CATALYZED_GHODIUM_ACID ResourceType
+---@field CATALYZED_GHODIUM_ALKALIDE ResourceType
 ---@field SILICON ResourceType
 ---@field METAL ResourceType
 ---@field BIOMASS ResourceType
@@ -414,6 +448,17 @@ function RawMemory.setActiveSegments(ids) end
 ---@field MIN_SEND integer
 ---@field COOLDOWN integer
 
+---@class ScreepsLabConst
+---@field HITS integer
+---@field MINERAL_CAPACITY integer
+---@field ENERGY_CAPACITY integer
+---@field BOOST_ENERGY integer per body part
+---@field BOOST_MINERAL integer per body part
+---@field COOLDOWN integer unused, as in the reference
+---@field REACTION_AMOUNT integer
+---@field UNBOOST_ENERGY integer
+---@field UNBOOST_MINERAL integer
+
 ---@class ScreepsMarketConst
 ---@field FEE number
 ---@field MAX_ORDERS integer
@@ -452,6 +497,9 @@ function RawMemory.setActiveSegments(ids) end
 ---@field INVADER_CORE { HITS: integer }
 ---@field TERMINAL ScreepsTerminalConst
 ---@field MARKET ScreepsMarketConst
+---@field LAB ScreepsLabConst
+---@field REACTIONS table<ResourceType, table<ResourceType, ResourceType>> what two reagents make, either way round
+---@field REACTION_TIME table<ResourceType, integer> the lab cooldown a reaction making the compound leaves
 ---@field ORDER ScreepsOrder
 ---@field CONTROLLER_STRUCTURES table<StructureType, table<integer, integer>> how many of each structure a room may have at RCL 0–8
 ---@field CONSTRUCTION_COST table<StructureType, integer> energy to build each structure
