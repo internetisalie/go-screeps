@@ -256,6 +256,10 @@ func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 				s.update(func() { s.layers.energy = !s.layers.energy; s.refreshLayers(time.Now()) })
 				s.persist()
 			}),
+			widgets.Pill(th, icons.Glyph("coins"), "Shipments", s.layers.shipments, func() {
+				s.update(func() { s.layers.shipments = !s.layers.shipments })
+				s.persist()
+			}),
 		)
 	}
 
@@ -309,15 +313,14 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	// 2. Events — collapsible
 	headingStyle := th.Text.Body.WithWeight(600).WithColor(sty.Text.Primary)
 	showFeed := !s.collapseEvents && s.session.localRunner != nil
-	var filter core.Widget
-	if showFeed {
-		filter = s.eventFilterBar(th) // on the header's line, to leave the feed the height
-	}
 	sections = append(sections, disclosureHeader{
 		title: "Events", style: headingStyle, expanded: !s.collapseEvents,
-		toggle:   func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
-		trailing: filter,
+		toggle: func() { s.SetState(func() { s.collapseEvents = !s.collapseEvents }) },
 	})
+	if showFeed {
+		// Under the header: with a filter per kind it no longer fits beside the title.
+		sections = append(sections, basic.Row{Children: []core.Widget{s.eventFilterBar(th)}})
+	}
 	var feed core.Widget = basic.SizedBox{}
 	if showFeed {
 		var events []engine.WorldEvent
@@ -565,10 +568,15 @@ func (s *worldPaneState) bookmarkMenu(jump func(string)) []overlay.MenuItem {
 
 // eventFilterBar picks the kind of event the feed shows: All, or one kind by its icon.
 func (s *worldPaneState) eventFilterBar(th *theme.Theme) core.Widget {
+	return eventFilterBar(th, s.eventFilter, func(kind string) { s.SetState(func() { s.eventFilter = kind }) })
+}
+
+// eventFilterBar is an event feed's filter, current the kind it keeps; pick picks another.
+func eventFilterBar(th *theme.Theme, current string, pick func(kind string)) core.Widget {
 	var items []core.Widget
 	for _, k := range eventKinds {
-		pick := func() { s.SetState(func() { s.eventFilter = k.kind }) }
-		active := s.eventFilter == k.kind
+		pick := func() { pick(k.kind) }
+		active := current == k.kind
 		if spec, ok := eventIcon(th, k.kind); ok {
 			items = append(items, widgets.IconSegment(th, spec.path, "Show "+k.label+" events", active, pick, widgets.CompactSegment))
 		} else {

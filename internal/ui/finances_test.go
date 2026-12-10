@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,5 +75,26 @@ func TestColonyCardStockpiles(t *testing.T) {
 	}
 	if strings.Count(dump, "Threat") != 0 || !strings.Contains(dump, "△  Low") {
 		t.Errorf("threat shown on the industrial card, or missing on the other:\n%s", dump)
+	}
+}
+
+// Shipments sum by route and resource, keep routes with an end in the 5×5 sector, and drop
+// the rest.
+func TestSectorShipments(t *testing.T) {
+	txs := []engine.Transaction{
+		{From: "W9N7", To: "W10N10", ResourceType: "O", Amount: 100},
+		{From: "W9N7", To: "W10N10", ResourceType: "O", Amount: 50},
+		{From: "W9N7", To: "W10N10", ResourceType: "H", Amount: 10},
+		{From: "W8N6", To: "W9N7", ResourceType: "energy", Amount: 5},
+		{From: "W20N20", To: "W21N20", ResourceType: "O", Amount: 7},
+	}
+	got := sectorShipments(txs, "W9N7")
+	want := []shipment{
+		{from: [2]int{0, 0}, to: [2]int{-1, -3}, resource: "O", amount: 150},
+		{from: [2]int{0, 0}, to: [2]int{-1, -3}, resource: "H", amount: 10},
+		{from: [2]int{1, 1}, to: [2]int{0, 0}, resource: "energy", amount: 5},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("shipments %+v", got)
 	}
 }

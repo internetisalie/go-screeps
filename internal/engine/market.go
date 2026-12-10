@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"time"
 )
 
@@ -460,6 +462,29 @@ func (m *marketTick) deal(in MarketIntent) {
 	o.Amount = max(0, o.Amount-moved)
 	o.RemainingAmount -= moved
 	dealerT.CooldownTime = m.botTime + TerminalCooldown
+	w.recordEventLocked(dealerT.Room, "trade", w.dealMessageLocked(o, dealerT.User, moved), dealerT)
+}
+
+// dealMessageLocked is a deal's event from the dealer's side: "Alpha sold 2,000 O to NPC @ 2.48 cr".
+func (w *World) dealMessageLocked(o *Order, dealer string, amount int) string {
+	verb, dir := "bought", "from"
+	if o.Type == OrderBuy {
+		verb, dir = "sold", "to"
+	}
+	other := "NPC"
+	if o.User != "" {
+		other = w.userNameLocked(o.User)
+	}
+	return fmt.Sprintf("%s %s %s %s %s %s @ %s cr", w.userNameLocked(dealer), verb, groupThousands(amount), o.ResourceType, dir, other, strconv.FormatFloat(float64(o.Price)/1000, 'f', -1, 64))
+}
+
+// groupThousands is n with commas between thousands: 12,000.
+func groupThousands(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 // recordSale adds a player's sale to its market day, and drops days getHistory no longer shows.

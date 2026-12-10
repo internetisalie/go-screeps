@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+)
 
 // ColonyOutput counts both sides of a deal: units of resources other than energy sold and
 // bought, and the credits every deal moved.
@@ -35,7 +38,7 @@ func TestColonyOutputMarket(t *testing.T) {
 
 // ColonyOutput counts the mineral every harvest takes.
 func TestColonyOutputMineralsExtracted(t *testing.T) {
-	w, room, user, mineral, creeps := mineralRoom(t, 6)
+	w, room, user, mineral, creeps := mineralRoom(t)
 	w.TrackOutput()
 	room.Entities["ext1"] = &Entity{ID: "ext1", Type: StructureExtractor, Room: room.Name, X: mineral.X, Y: mineral.Y, User: user, Hits: 500, HitsMax: 500}
 	for _, c := range creeps {
@@ -76,5 +79,17 @@ func TestUserStock(t *testing.T) {
 	got := w.UserStock(user)
 	if got[ResourceOxygen] != 7 || got[ResourceEnergy] != before+StorageCapacity || len(w.UserStock("nobody")) != 0 {
 		t.Errorf("stock %v", got)
+	}
+}
+
+// TransactionsSince keeps the transactions at or after the tick, oldest first.
+func TestTransactionsSince(t *testing.T) {
+	w := NewWorld()
+	for i := range 5 {
+		w.Transactions = append(w.Transactions, Transaction{ID: strconv.Itoa(i), Time: int64(10 * i)})
+	}
+	got := w.TransactionsSince(20)
+	if len(got) != 3 || got[0].ID != "2" || got[2].ID != "4" || len(w.TransactionsSince(100)) != 0 {
+		t.Errorf("since 20: %+v", got)
 	}
 }

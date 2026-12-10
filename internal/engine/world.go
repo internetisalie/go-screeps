@@ -218,7 +218,7 @@ type WorldEvent struct {
 	HasTile                         bool
 	Tick                            int64
 	Room                            string
-	Kind                            string // "combat", "raid", "build", "rcl", "danger"
+	Kind                            string // "combat", "raid", "build", "rcl", "danger", "spawn", "trade", "extract"
 	Message                         string
 }
 

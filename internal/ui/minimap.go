@@ -25,6 +25,8 @@ type minimapPainter struct {
 	// bookmarks are the bookmarked rooms, each starred in its top-left corner;
 	// the room in view gets an outline star when it is not one of them.
 	bookmarks []string
+	// shipments are the terminal transfers the Shipments layer shows.
+	shipments []shipment
 }
 
 // roomAlert is how urgently the minimap marks a room: a raid aimed at it or creeps entering
@@ -139,6 +141,7 @@ func (p *minimapPainter) Paint(c *paint.Canvas, sz geom.Size) {
 	c.DrawRect(geom.Rect{X: cx + cellW/2 - 1, Y: cy + cellH, W: 2, H: 4}, tickCol)
 	c.DrawRect(geom.Rect{X: cx - 4, Y: cy + cellH/2 - 1, W: 4, H: 2}, tickCol)
 	c.DrawRect(geom.Rect{X: cx + cellW, Y: cy + cellH/2 - 1, W: 4, H: 2}, tickCol)
+	p.drawShipments(c, sz)
 }
 
 func drawRadarTerrain(subN int, step int, rm *engine.Room, sty *viewerStyle, c *paint.Canvas, ox float32, subW float32, oy float32, subH float32) {
@@ -259,6 +262,9 @@ func (s *worldPaneState) sidebarMinimap() core.Widget {
 			}
 		}
 		m.sector.alerts = roomAlerts(runner.World().RecentEvents(0), s.snap.GameTime, raids)
+		if s.layers.shipments {
+			m.sector.shipments = sectorShipments(runner.World().TransactionsSince(s.snap.GameTime-shipmentWindow), s.snap.Room)
+		}
 	}
 	return m
 }
@@ -314,10 +320,10 @@ func (m sectorMinimap) Build(ctx core.BuildContext) core.Widget {
 							}
 						}
 					},
-					Child: control.CustomPaint{
+					Child: basic.Stack{Children: append([]core.Widget{basic.SizedBox{Width: mmW, Height: mmH, Child: control.CustomPaint{
 						Painter: &m.sector,
 						Repaint: m.repaint,
-					},
+					}}}, shipmentLabels(basic.ThemeOf(ctx), m.sector.shipments, geom.Size{W: mmW, H: mmH})...)},
 				},
 			},
 		},

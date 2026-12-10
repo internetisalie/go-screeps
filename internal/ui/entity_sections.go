@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/bankai-tensei/gowaku/paint"
+
 	"go-screeps/internal/screeps"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
@@ -145,7 +147,35 @@ func (s storeSection) rows() []core.Widget {
 	if cap > 0 {
 		value = fmt.Sprintf("%d / %d", used, cap)
 	}
-	return []core.Widget{s.mode.gauge("Store", value, used, cap, sty.Gauge.Store, th), overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: widgets.MutedStyle(th).WithMaxLines(1)}}}
+	gauge := s.mode.gauge("Store", value, used, cap, sty.Gauge.Store, th)
+	if len(st.items) > 1 {
+		return []core.Widget{gauge, s.grid()}
+	}
+	return []core.Widget{gauge, overlay.Tooltip{Message: detail, Child: basic.Text{Content: detail, Style: widgets.MutedStyle(th).WithMaxLines(1)}}}
+}
+
+// grid is every resource in the store, two to a row, its symbol in the resource's colour.
+func (s storeSection) grid() core.Widget {
+	sty, th := styleOf(s.th), s.th
+	cell := func(it storeItem) core.Widget {
+		ink := sty.ResourceColor(it.resource)
+		return basic.Container{Radius: 4, Padding: geom.Symmetric(6, 2), Border: paint.Stroke{Width: 1, Color: theme.Over(sty.Surface.Card, ink, .45)}, Child: basic.Row{
+			Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+				basic.Expanded{Child: basic.Text{Content: it.resource, Style: th.Text.Caption.WithWeight(600).WithColor(ink).WithMaxLines(1)}},
+				basic.Text{Content: groupDigits(float64(it.amount)), Style: th.Text.Caption},
+			},
+		}}
+	}
+	items := s.store.items
+	rows := make([]core.Widget, 0, (len(items)+1)/2)
+	for i := 0; i < len(items); i += 2 {
+		right := core.Widget(basic.SizedBox{})
+		if i+1 < len(items) {
+			right = cell(items[i+1])
+		}
+		rows = append(rows, basic.Row{Spacing: 4, Children: []core.Widget{basic.Expanded{Child: cell(items[i])}, basic.Expanded{Child: right}}})
+	}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: rows}
 }
 
 type creepActivitySection struct {

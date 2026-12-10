@@ -171,6 +171,8 @@ var Default = &Style{
 			"danger":  geom.Hex(0xf87171),
 			"plan":    geom.Hex(0xa855f7),
 			"economy": geom.Hex(0x94a3b8),
+			"trade":   geom.Hex(0xfacc15),
+			"extract": geom.Hex(0x2dd4bf),
 		},
 		Entity: map[string]geom.Color{
 			"spawn":            geom.Hex(0x4ade80),

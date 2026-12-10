@@ -181,6 +181,7 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 		s.layers.traffic, s.layers.trafficTicks, s.layers.pings = vs.ShowTraffic, vs.TrafficTicks, vs.ShowPings
 		s.layers.energy, s.layers.energyTicks = vs.ShowEnergy, vs.EnergyTicks
 		s.reach.on = vs.ShowReach
+		s.layers.shipments = vs.ShowShipments
 		if vs.Zoom > 0 {
 			s.cam.PanX = vs.PanX
 			s.cam.PanY = vs.PanY
@@ -248,21 +249,22 @@ func (s *viewerState) syncViewerState() {
 		room = s.initRoom
 	}
 	s.session.localRunner.SetViewerState(lua.ViewerState{
-		Bookmarks:    s.colonies.bookmarks,
-		Room:         room,
-		PanX:         s.cam.PanX,
-		PanY:         s.cam.PanY,
-		Zoom:         s.cam.Zoom,
-		Yaw:          s.cam.YawRadians(),
-		SpeedIdx:     s.speedIdx,
-		Paused:       s.session.localRunner.Paused(),
-		ShowVisuals:  s.painter.ShowVisuals,
-		ShowTraffic:  s.layers.traffic,
-		TrafficTicks: s.layers.trafficTicks,
-		ShowPings:    s.layers.pings,
-		ShowEnergy:   s.layers.energy,
-		EnergyTicks:  s.layers.energyTicks,
-		ShowReach:    s.reach.on,
+		Bookmarks:     s.colonies.bookmarks,
+		Room:          room,
+		PanX:          s.cam.PanX,
+		PanY:          s.cam.PanY,
+		Zoom:          s.cam.Zoom,
+		Yaw:           s.cam.YawRadians(),
+		SpeedIdx:      s.speedIdx,
+		Paused:        s.session.localRunner.Paused(),
+		ShowVisuals:   s.painter.ShowVisuals,
+		ShowTraffic:   s.layers.traffic,
+		TrafficTicks:  s.layers.trafficTicks,
+		ShowPings:     s.layers.pings,
+		ShowEnergy:    s.layers.energy,
+		EnergyTicks:   s.layers.energyTicks,
+		ShowReach:     s.reach.on,
+		ShowShipments: s.layers.shipments,
 	})
 }
 

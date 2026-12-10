@@ -1,5 +1,7 @@
 package engine
 
+import "fmt"
+
 const (
 	HarvestPower        = 2
 	HarvestMineralPower = 1
@@ -49,6 +51,9 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		target.MineralAmount -= amt
 		if o := w.output[actor.User]; o != nil {
 			o.MineralsExtracted += int64(amt)
+		}
+		if target.MineralAmount == 0 {
+			w.recordEventLocked(room.Name, "extract", fmt.Sprintf("%s extracted the last of %s's %s", w.userNameLocked(actor.User), room.Name, target.MineralType), target)
 		}
 		stored := actor.AddStore(target.MineralType, amt)
 		if overflow := amt - stored; overflow > 0 {

@@ -50,7 +50,7 @@ func TestColoniesPane(t *testing.T) {
 		t.Errorf("opened %q", opened)
 	}
 
-	tt.Tap("Combat")
+	tt.Tap("Show Combat events")
 	if m.eventFilter != "combat" {
 		t.Errorf("event filter %q", m.eventFilter)
 	}

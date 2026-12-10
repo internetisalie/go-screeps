@@ -239,3 +239,15 @@ func (w *World) UserTransactions(user string, outgoing bool, limit int) []Transa
 	}
 	return out
 }
+
+// TransactionsSince returns the transactions, sends and deals, made at or after tick, oldest
+// first. The slice is a copy.
+func (w *World) TransactionsSince(tick int64) []Transaction {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	i := len(w.Transactions)
+	for i > 0 && w.Transactions[i-1].Time >= tick {
+		i--
+	}
+	return append([]Transaction(nil), w.Transactions[i:]...)
+}

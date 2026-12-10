@@ -5,11 +5,11 @@ import (
 	"testing"
 )
 
-// mineralRoom is W1N1 at RCL level with two WORK creeps next to its mineral.
-func mineralRoom(t *testing.T, level int) (*World, *Room, string, *Entity, [2]*Entity) {
+// mineralRoom is W1N1 at RCL 6 with two WORK creeps next to its mineral.
+func mineralRoom(t *testing.T) (*World, *Room, string, *Entity, [2]*Entity) {
 	t.Helper()
 	w, room, user, _ := setupTestRoom(t)
-	claimTestController(room, user, level)
+	claimTestController(room, user, 6)
 	var mineral *Entity
 	for _, e := range room.Entities {
 		if e.Type == TypeMineral {
@@ -34,7 +34,7 @@ func harvestCode(w *World, user string, c, mineral *Entity) int {
 // game/creeps.js's extractor checks, and harvest.js's cooldown: both creeps harvest on one
 // tick, then the extractor rests EXTRACTOR_COOLDOWN ticks.
 func TestMineralHarvestNeedsExtractor(t *testing.T) {
-	w, room, user, mineral, creeps := mineralRoom(t, 6)
+	w, room, user, mineral, creeps := mineralRoom(t)
 	a, b := creeps[0], creeps[1]
 	if code := harvestCode(w, user, a, mineral); code != ErrNotFound {
 		t.Fatalf("no extractor: %d, want ERR_NOT_FOUND", code)
@@ -79,7 +79,7 @@ func TestMineralHarvestNeedsExtractor(t *testing.T) {
 // minerals/tick.js: an empty mineral refills after MINERAL_REGEN_TIME to its density's
 // amount; a low or ultra density always changes, and the state survives a snapshot.
 func TestMineralRegeneration(t *testing.T) {
-	w, _, _, mineral, _ := mineralRoom(t, 6)
+	w, _, _, mineral, _ := mineralRoom(t)
 	mineral.MineralAmount = 0
 	mineral.Density = DensityLow
 	w.Step()
@@ -129,5 +129,33 @@ func TestPickDensity(t *testing.T) {
 		if got := pickDensity(c.r); got != c.want {
 			t.Errorf("pickDensity(%v) = %d, want %d", c.r, got, c.want)
 		}
+	}
+}
+
+// Taking the last of a mineral records an extract event on it; harvesting short of that does not.
+func TestMineralExtractEvent(t *testing.T) {
+	w, room, user, mineral, creeps := mineralRoom(t)
+	room.Entities["ext1"] = &Entity{ID: "ext1", Type: StructureExtractor, Room: room.Name, X: mineral.X, Y: mineral.Y, User: user, Hits: 500, HitsMax: 500}
+	mineral.MineralAmount = 3
+	extracts := func() []WorldEvent {
+		var out []WorldEvent
+		for _, ev := range w.RecentEvents(0) {
+			if ev.Kind == "extract" {
+				out = append(out, ev)
+			}
+		}
+		return out
+	}
+	harvestCode(w, user, creeps[0], mineral)
+	w.Step()
+	if len(extracts()) != 0 {
+		t.Fatal("an extract event with mineral left")
+	}
+	w.Rooms[room.Name].Entities["ext1"].Cooldown = 0
+	harvestCode(w, user, creeps[1], mineral)
+	w.Step()
+	ev := extracts()
+	if mineral.MineralAmount != 0 || len(ev) != 1 || ev[0].SubjectName != mineral.Name || ev[0].Room != room.Name {
+		t.Fatalf("amount %d, events %+v", mineral.MineralAmount, ev)
 	}
 }

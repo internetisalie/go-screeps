@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"go-screeps/internal/lua"
@@ -81,5 +82,24 @@ func TestConsoleShowMemory(t *testing.T) {
 	}
 	if got, ok := m.selectedMemory(); !ok || got.Lua() != "Memory.creeps.x" {
 		t.Errorf("selected %v %q", ok, got.Lua())
+	}
+}
+
+// A terminal's card lists every resource it holds and its cooldown from cooldownTime.
+func TestSelectionCardTerminal(t *testing.T) {
+	sc, _, _ := testScene(t)
+	sc.snap.Objects = append(sc.snap.Objects, screeps.RoomObject{
+		ID: "t1", Type: "terminal", X: 5, Y: 5, Hits: 3000, HitsMax: 3000,
+		Store: map[string]any{"energy": 15404.0, "O": 1000.0, "H": 250.0},
+		Raw:   map[string]any{"cooldownTime": float64(sc.snap.GameTime + 4)},
+	})
+	sc.cam.SelectedX, sc.cam.SelectedY = 5, 5
+	var m worldModel
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	dump := tt.Dump()
+	for _, want := range []string{"15,404", "1,000", "250", "Cooldown", "4 ticks"} {
+		if !strings.Contains(dump, want) {
+			t.Errorf("no %q:\n%s", want, dump)
+		}
 	}
 }

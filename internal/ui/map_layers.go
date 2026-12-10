@@ -33,6 +33,7 @@ type mapLayers struct {
 	counts       [roomTiles]uint16
 	span, max    int // the ticks counted, and the most any tile got
 	pings        bool
+	shipments    bool // terminal transfers on the minimap
 	energy       bool
 	energyTicks  int
 	energyData   lua.RoomEnergy // the room in view's energy over the window

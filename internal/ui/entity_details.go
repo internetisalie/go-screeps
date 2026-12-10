@@ -2,8 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
+
+	"go-screeps/internal/engine"
 
 	"go-screeps/internal/screeps"
 )
@@ -53,6 +56,12 @@ type bodyPartDetail struct {
 type storeDetails struct {
 	used, capacity, energy int
 	contents               string
+	items                  []storeItem // each resource held, energy first, then by name
+}
+
+type storeItem struct {
+	resource string
+	amount   int
 }
 
 func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
@@ -97,6 +106,13 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 	if full, ok := cooldownFull[obj.Type]; ok {
 		n, _ := intField(obj.Raw, "cooldown") // the snapshot leaves out a cooldown of 0
 		d.cooldown = &cooldownDetails{remaining: n, full: max(full, n)}
+	}
+	if obj.Type == "terminal" { // a terminal keeps the tick its cooldown ends
+		n := 0
+		if left := remaining("cooldownTime"); left != nil {
+			n = *left
+		}
+		d.cooldown = &cooldownDetails{remaining: n, full: max(engine.TerminalCooldown, n)}
 	}
 	return d
 }
@@ -189,11 +205,22 @@ func describeStore(obj screeps.RoomObject, carry int) *storeDetails {
 			st.used += n
 			if n > 0 {
 				resources = append(resources, fmt.Sprintf("%s: %d", k, n))
+				st.items = append(st.items, storeItem{k, n})
 			}
 		}
 		if len(resources) > 0 {
 			sort.Strings(resources)
 			st.contents = strings.Join(resources, ", ")
+			slices.SortFunc(st.items, func(a, b storeItem) int {
+				ea, eb := a.resource == engine.ResourceEnergy, b.resource == engine.ResourceEnergy
+				if ea != eb {
+					if ea {
+						return -1
+					}
+					return 1
+				}
+				return strings.Compare(a.resource, b.resource)
+			})
 		}
 		return st
 	}

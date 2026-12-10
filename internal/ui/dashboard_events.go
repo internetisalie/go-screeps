@@ -19,13 +19,11 @@ import (
 )
 
 // eventKinds are the event filters, "All" first: a label and the WorldEvent.Kind it keeps.
-var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}}
+var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}, {"Trade", "trade"}, {"Extract", "extract"}}
 
 func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
-	var filters, rows []core.Widget
-	for _, item := range eventKinds {
-		filters = append(filters, widgets.TextSegment(th, item.label, s.eventFilter == item.kind, func() { s.SetState(func() { s.eventFilter = item.kind }) }, geom.Insets{}))
-	}
+	var rows []core.Widget
+	filters := eventFilterBar(th, s.eventFilter, func(kind string) { s.SetState(func() { s.eventFilter = kind }) })
 	var preview engine.WorldEvent
 	for _, ev := range s.Widget().runner.World().RecentEvents(0) {
 		if s.selectedColony == "" || ev.Room != s.selectedColony || (s.eventFilter != "" && s.eventFilter != ev.Kind) {
@@ -44,7 +42,7 @@ func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 	if s.selectedColony != "" {
 		title += " · " + s.selectedColony
 	}
-	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Row{Children: []core.Widget{widgets.SegmentGroup(th, filters...)}}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
+	return widgets.Panel(th, icons.Glyph("pulse"), title, nil, basic.Row{Children: []core.Widget{filters}}, basic.Expanded{Child: basic.Scroll{Child: widgets.Column(rows...)}}, s.eventPreview(th, preview))
 }
 
 func (s *coloniesPaneState) selectDashboardEvent(ev engine.WorldEvent) {
@@ -85,7 +83,7 @@ func eventKindIcon(th *theme.Theme, kind string, size float32) core.Widget {
 
 func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget) core.Widget {
 	sty := styleOf(th)
-	title := map[string]string{"spawn": "Creep spawned", "combat": "Combat", "raid": "Room incursion", "rcl": "Controller update", "danger": "Danger", "build": "Structure built"}[ev.Kind]
+	title := map[string]string{"spawn": "Creep spawned", "combat": "Combat", "raid": "Room incursion", "rcl": "Controller update", "danger": "Danger", "build": "Structure built", "trade": "Market deal", "extract": "Mineral extracted"}[ev.Kind]
 	if title == "" {
 		title = "World event"
 	}

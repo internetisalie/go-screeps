@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -348,6 +349,15 @@ func TestMarketCandlesAndDeals(t *testing.T) {
 	}
 	if len(w.MarketCandles(ResourceOxygen)) != 0 {
 		t.Error("candles for a resource nobody sold")
+	}
+	var trades []string
+	for _, ev := range w.RecentEvents(0) {
+		if ev.Kind == "trade" {
+			trades = append(trades, ev.Message)
+		}
+	}
+	if len(trades) != 3 || !strings.HasSuffix(trades[0], " bought 100 H from "+w.Users[a.User]+" @ 1.2 cr") {
+		t.Errorf("trade events %q", trades)
 	}
 	deals := w.MarketDeals(2)
 	if len(deals) != 2 || deals[0].Order.Price != 1200 || deals[1].Order.Price != 1800 {

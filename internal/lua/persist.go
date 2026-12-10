@@ -44,6 +44,8 @@ type ViewerState struct {
 	EnergyTicks int  `json:"energyTicks,omitempty"`
 	// ShowReach is the Reach layer.
 	ShowReach bool `json:"showReach,omitempty"`
+	// ShowShipments is the Shipments layer: terminal transfers on the minimap.
+	ShowShipments bool `json:"showShipments,omitempty"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,
