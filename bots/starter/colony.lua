@@ -753,6 +753,7 @@ function Colony:manageSpawning()
     local counts = self.counts
     local roleToSpawn = nil
     local budget = energyCap
+    local aidRoom = nil ---@type string|nil
 
     if (counts.harvester + counts.miner) == 0 then
         roleToSpawn = "harvester"
@@ -769,6 +770,10 @@ function Colony:manageSpawning()
                 budget = math.min(energyCap, 320)
             end
         end
+    elseif self.defense.threatLevel == 0 and self:aidRoom() then
+        -- A neighbouring colony of ours has hostiles it cannot kill: send it a defender.
+        roleToSpawn = "defender"
+        aidRoom = self:aidRoom()
     elseif counts.miner < targets.miner then
         roleToSpawn = "miner"
     elseif counts.harvester < targets.harvester then
@@ -863,7 +868,10 @@ function Colony:manageSpawning()
         room = room.name,
         working = false,
     }
-    if roleToSpawn == "scout" and scoutTarget then
+    if aidRoom then
+        -- Its home is the room it defends, so it goes there and counts as that room's.
+        creepMem.room, creepMem.aidFrom = aidRoom, room.name
+    elseif roleToSpawn == "scout" and scoutTarget then
         creepMem.targetRoom = scoutTarget
     elseif (roleToSpawn == "remoteHarvester" or roleToSpawn == "remoteHauler" or roleToSpawn == "remoteBuilder" or roleToSpawn == "reserver") and rmem.remoteRoom then
         creepMem.targetRoom = rmem.remoteRoom
@@ -959,6 +967,39 @@ function Colony:runLinks()
 end
 
 
+
+local AID_RECENT <const> = 20 -- ticks since a neighbour last saw its hostiles for it to still need aid
+local AID_MAX <const> = 3     -- defenders a colony sends one neighbour at a time
+
+---An adjacent colony of ours whose hostiles out-heal every defender it can build, when this
+---colony's defenders (of its larger energy capacity) would out-damage them and it has sent
+---too few yet; nil when none needs help.
+---@return string|nil
+function Colony:aidRoom()
+    local now = screeps.Game.time or 0
+    local mine = self.room.energyCapacityAvailable or 300
+    local dmg = DefenseManager.bodyDamage(DefenseManager.buildDefenderBody(mine))
+    if dmg <= 0 then
+        return nil
+    end
+    for _, rName in ipairs(Colony.getAdjacentRoomNames(self.room.name)) do
+        local r = screeps.Game.rooms and screeps.Game.rooms[rName]
+        local threat = screeps.Memory.rooms and screeps.Memory.rooms[rName] and screeps.Memory.rooms[rName].threat
+        if r and r.controller and r.controller.my and threat and threat.outmatched
+            and now - (threat.lastSeen or 0) <= AID_RECENT and mine > (r.energyCapacityAvailable or 300) then
+            local sent = 0
+            for _, c in pairs(screeps.Game.creeps) do
+                if c.memory and c.memory.aidFrom and c.memory.room == rName then
+                    sent = sent + 1
+                end
+            end
+            if sent < AID_MAX and sent * dmg <= (threat.heal or 0) then
+                return rName
+            end
+        end
+    end
+    return nil
+end
 
 ---Run one full tick for this owned colony.
 function Colony:run()

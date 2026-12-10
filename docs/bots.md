@@ -240,7 +240,7 @@ at RCL 6+, a hub creep once the storage and terminal stand, and a counter-raid s
 by another player.
 
 **Spawn order** (`Colony:manageSpawning`): a harvester when there is none, a hauler when miners have none, a
-defender under threat, then miners, harvesters, haulers, upgraders, builders, hub, defenders, scout, remote
+defender under threat, a defender for a neighbouring colony that needs aid (see Defense), then miners, harvesters, haulers, upgraders, builders, hub, defenders, scout, remote
 roles, reserver, claimer, pioneers, mineral harvester, healers, dismantlers, assault. Emergency spawns use
 the energy available now; others size the body to capacity and wait.
 
@@ -273,7 +273,17 @@ out of the spawn's ring of extensions. These creeps park:
 
 **Defense** (`bots/starter/defense.lua`): threat level 0–3 from a part-weighted strength score; towers focus
 one hostile (lowest hits, nearest to the anchor), then heal, then repair; safe mode, when available, as soon as
-the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive.
+the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive. The threat in
+`Memory.rooms[room].threat` records the hostiles' healing a tick (12 per live HEAL part) and whether the
+room is **outmatched**: that healing is at least the damage of its towers at their weakest (150 each) and
+of as many defenders as it wants, of the body its energy capacity builds (`DefenseManager:fieldableDamage`).
+A young colony with no extensions builds 1-ATTACK defenders, so two healers out-heal anything it can make.
+
+**Aid** (`Colony:aidRoom`): a colony under no threat, with more energy capacity than an adjacent colony of
+the same bot that is outmatched and saw its hostiles in the last 20 ticks, spawns defenders for it, ahead
+of its own economy, until their damage passes the hostiles' healing or it has sent 3. An aid defender's
+`memory.room` is the room it defends (`memory.aidFrom` the one that sent it), so it goes there and counts
+as that room's.
 
 **Room crossings** (`CreepAgent:moveAcrossExit`): a creep keeps the exit tile it picked while it crosses a
 room, and its path there avoids every other exit tile, which would carry it out of the room. It takes the
@@ -290,7 +300,9 @@ harvests at home.
 or a hostile structure other than the controller; a room left with only its controller is no target, since
 a wave would wait there for the controller to downgrade. Assault creeps rally near the exit toward the
 target and launch together when 3 (4 at capacity 800+) are staged with a healer, or after 220 ticks with at
-least two. When the target is called off they go home, step off the exit and walk to within 4 of the spawn,
+least two; either way only with an assault or dismantler creep among them, as healers alone heal each other
+in the target room for ever. A healer out on a wave whose assault and dismantler creeps are all gone goes
+home and rejoins the rally. When the target is called off they go home, step off the exit and walk to within 4 of the spawn,
 leaving the tiles by the exit free for the creeps behind them. After 100 ticks with no target they are
 recycled at a spawn.
 
@@ -376,6 +388,7 @@ see:
 |---|---|
 | `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources, and minerals as `{x, y, amount=, type=}` (hydrogen by default; amount 0 is depleted). Non-wall edge tiles are exits. |
 | `sim.bot(user, code, room, opts)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8); `opts.spawn = {x, y}` moves the spawn to a room's real spawn tile. |
+| `sim.claim(user, room, opts)` | Give `user`'s bot (attached with `sim.bot`) a further room: claim its controller and place a spawn; `opts` as `sim.bot`'s. |
 | `sim.creep{user, room, x, y, body, name, memory, ttl, energy}` | Place a creep, carrying `energy` if given; an unknown user is created as a passive owner. |
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
 | `sim.structure{user, room, x, y, type, energy?}` | Place a finished structure, skipping the construction rules, optionally holding `energy`; returns its id. |

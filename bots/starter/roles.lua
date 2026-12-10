@@ -506,14 +506,15 @@ function CreepAgent.scoutVia(homeRoomName, targetRoom)
     return nil
 end
 
----Inspect staging assault wave in homeRoom and return (stagedList, hasHealer).
+---Inspect staging assault wave in homeRoom and return (stagedList, hasHealer, hasAttacker).
 ---@param room Room
 ---@return Creep[] staged
 ---@return boolean hasHealer
+---@return boolean hasAttacker an assault or dismantler creep
 function CreepAgent.inspectAssaultWave(room)
     ---@type Creep[]
     local staged = {}
-    local hasHealer = false
+    local hasHealer, hasAttacker = false, false
     local myCreeps = scanRoom(room, screeps.FIND.MY_CREEPS) ---@type Creep[]
     for _, c in ipairs(myCreeps) do
         if not c.spawning and c.memory then
@@ -522,11 +523,27 @@ function CreepAgent.inspectAssaultWave(room)
                 table.insert(staged, c)
                 if r == "healer" then
                     hasHealer = true
+                else
+                    hasAttacker = true
                 end
             end
         end
     end
-    return staged, hasHealer
+    return staged, hasHealer, hasAttacker
+end
+
+---Whether homeRoom has an assault or dismantler creep out on an assault: healers without
+---one have nothing to keep alive in the enemy room.
+---@param homeRoom string
+---@return boolean
+function CreepAgent.waveHasAttacker(homeRoom)
+    for _, c in pairs(screeps.Game.creeps or {}) do
+        local m = c.memory
+        if m and m.room == homeRoom and m.state == "assault" and (m.role == "assault" or m.role == "dismantler") then
+            return true
+        end
+    end
+    return false
 end
 
 ---@return boolean
@@ -1864,7 +1881,7 @@ function CreepAgent:handleAssaultTransit()
             elseif exitDir == 7 then
                 rx, ry = 4, 25
             end
-            local staged, hasHealer = CreepAgent.inspectAssaultWave(room)
+            local staged, hasHealer, hasAttacker = CreepAgent.inspectAssaultWave(room)
             local energyCap = room.energyCapacityAvailable or 300
             local waveSize = (energyCap >= 800) and 4 or 3
             if rmem then
@@ -1875,7 +1892,9 @@ function CreepAgent:handleAssaultTransit()
             local waited = (screeps.Game.time or 0) - ((rmem and rmem.assaultGatherStart) or (screeps.Game.time or 0))
 
 
-            if (#staged >= waveSize and hasHealer) or (waited >= 220 and #staged >= 2) then
+            -- A wave needs something to hit with: healers alone heal each other in the enemy
+            -- room for ever, and tie its defenders up with them.
+            if hasAttacker and ((#staged >= waveSize and hasHealer) or (waited >= 220 and #staged >= 2)) then
                 for _, m in ipairs(staged) do
                     m.memory.state = "assault"
                 end
@@ -2187,6 +2206,18 @@ function CreepAgent:healer()
     local creep = self.creep
     if creep.hits and creep.hitsMax and creep.hits < creep.hitsMax then
         creep:heal(creep)
+    end
+    -- The wave's attackers are gone: go home and wait for the next wave.
+    local homeRoom = self.memory.room
+    if self.memory.state == "assault" and homeRoom and not CreepAgent.waveHasAttacker(homeRoom) then
+        self.memory.state, self.memory.retreating = nil, true
+    end
+    if self.memory.retreating then
+        if self.room.name ~= homeRoom then
+            self:moveAcrossExit(homeRoom, nil)
+            return
+        end
+        self.memory.retreating = nil
     end
     if not self:handleAssaultTransit() then
         return

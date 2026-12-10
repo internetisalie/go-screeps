@@ -19,6 +19,11 @@ local DefenseManager = {}
 DefenseManager.__index = DefenseManager
 
 ---@type table<BodyPartType, integer>
+local HEAL_POWER <const> = 12
+local ATTACK_POWER <const> = 30
+local RANGED_ATTACK_POWER <const> = 10
+local TOWER_MIN_DAMAGE <const> = 150 -- TOWER_POWER_ATTACK at TOWER_FALLOFF_RANGE and beyond
+
 local PART_STRENGTH <const> = {
     attack = 30,
     ranged_attack = 10,
@@ -209,6 +214,10 @@ function DefenseManager:assessThreat()
     self.threatLevel = level
     self.enemyStrength = enemyStrength
     self.hostiles = hostiles
+    local heal = DefenseManager.hostileHeal(hostiles)
+    -- Hostiles that heal more a tick than this room's defenders and towers can ever hit for
+    -- cannot be killed from here: a neighbouring colony sends help (Colony:aidRoom).
+    local outmatched = heal > 0 and heal >= self:fieldableDamage()
 
     local rmem = room.name and DefenseManager.ensureRoomMemory(room.name)
     if rmem then
@@ -217,11 +226,56 @@ function DefenseManager:assessThreat()
             level = level,
             count = count,
             strength = enemyStrength,
+            heal = heal,
+            outmatched = outmatched or nil,
+            want = self:desiredDefenders(),
             lastSeen = (count > 0 and (screeps.Game.time or 0)) or prevLastSeen,
         }
     end
 
     return level, hostiles
+end
+
+---The hits a tick hostiles can heal between them, each healer at its own range of 1.
+---@param hostiles Creep[]
+---@return integer
+function DefenseManager.hostileHeal(hostiles)
+    local heal = 0
+    for _, c in ipairs(hostiles) do
+        for _, part in ipairs(c.body or {}) do
+            local ptype = (type(part) == "table" and part.type) or part
+            local alive = type(part) ~= "table" or part.hits == nil or part.hits > 0
+            if alive and ptype == screeps.PART.HEAL then
+                heal = heal + HEAL_POWER
+            end
+        end
+    end
+    return heal
+end
+
+---The damage a tick of an attacker body: its ATTACK and RANGED_ATTACK parts.
+---@param body BodyPartType[]|nil
+---@return integer
+function DefenseManager.bodyDamage(body)
+    local dmg = 0
+    for _, p in ipairs(body or {}) do
+        if p == screeps.PART.ATTACK then
+            dmg = dmg + ATTACK_POWER
+        elseif p == screeps.PART.RANGED_ATTACK then
+            dmg = dmg + RANGED_ATTACK_POWER
+        end
+    end
+    return dmg
+end
+
+---The most damage a tick this room can field: its towers at their weakest, and as many
+---defenders as it wants of the body its energy capacity builds.
+---@return integer
+function DefenseManager:fieldableDamage()
+    local room = self.room
+    local towers = #structuresOf(room, screeps.STRUCTURE.TOWER)
+    local body = DefenseManager.buildDefenderBody(room.energyCapacityAvailable or 300)
+    return towers * TOWER_MIN_DAMAGE + self:desiredDefenders() * DefenseManager.bodyDamage(body)
 end
 
 ---Determine desired number of defender creeps for the room based on assessed threat (up to 4).

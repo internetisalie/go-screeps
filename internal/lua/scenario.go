@@ -29,6 +29,7 @@ import (
 //	sim.room(name, {rows = {...}, controller = {x, y} | false, sources = {{x, y}, ...},
 //	         minerals = {{x, y, amount=, type=}, ...}})
 //	sim.bot(user, code, room, opts?) attach bot code (a ScenarioBots key) owning room; opts.level sets the RCL, opts.spawn = {x, y} moves its spawn
+//	sim.claim(user, room, opts?)     a further room for user's bot, with a spawn; opts as sim.bot's
 //	sim.creep{user=, room=, x=, y=, body={...}, name=, memory={...}} -> name
 //	sim.structure{user=, room=, x=, y=, type=} -> id of a finished structure
 //	sim.resource{room=, x=, y=, amount=} -> id of a dropped energy pile
@@ -186,6 +187,7 @@ func (h *scenarioHost) module() *rt.Table {
 	}
 	def("room", 2, h.room)
 	def("bot", 4, h.bot)
+	def("claim", 3, h.claim)
 	def("creep", 1, h.creep)
 	def("site", 1, h.site)
 	def("structure", 1, h.structure)
@@ -325,9 +327,37 @@ func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.Next(), nil
 }
 
+// claim gives user's bot a further room: its controller and a spawn, as SpawnBot lays them out,
+// and opts as sim.bot's.
+func (h *scenarioHost) claim(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	if err := c.CheckNArgs(2); err != nil {
+		return nil, err
+	}
+	user, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	room, err := c.StringArg(1)
+	if err != nil {
+		return nil, err
+	}
+	if h.botVM(user) == nil {
+		return nil, fmt.Errorf("%s has no bot", user)
+	}
+	if _, err := h.world.SpawnBot(user, room); err != nil {
+		return nil, err
+	}
+	if c.NArgs() > 2 {
+		if err := h.setLevel(c, room); err != nil {
+			return nil, err
+		}
+	}
+	return c.Next(), nil
+}
+
 // setLevel applies sim.bot's opts.level to the controller of room.
 func (h *scenarioHost) setLevel(c *rt.GoCont, room string) error {
-	opts, err := c.TableArg(3)
+	opts, err := c.TableArg(c.NArgs() - 1)
 	if err != nil {
 		return err
 	}
