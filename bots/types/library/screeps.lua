@@ -384,34 +384,40 @@ function RawMemory.setActiveSegments(ids) end
 ---@field TERRAIN LookType
 ---@field TOMBSTONES LookType
 
----@class ScreepsConst
----@field MAX_CREEP_SIZE integer
----@field CREEP_LIFE_TIME integer
----@field CREEP_CLAIM_LIFE_TIME integer
----@field CREEP_SPAWN_TIME integer
----@field CARRY_CAPACITY integer
----@field HARVEST_POWER integer
----@field REPAIR_POWER integer
----@field BUILD_POWER integer
----@field ATTACK_POWER integer
----@field UPGRADE_CONTROLLER_POWER integer
----@field RANGED_ATTACK_POWER integer
----@field HEAL_POWER integer
----@field RANGED_HEAL_POWER integer
----@field SOURCE_ENERGY_CAPACITY integer
----@field SPAWN_ENERGY_CAPACITY integer
----@field STORAGE_CAPACITY integer
----@field CONTAINER_CAPACITY integer
----@field LINK_CAPACITY integer
----@field TOWER_CAPACITY integer
----@field TERMINAL_CAPACITY integer
----@field TERMINAL_HITS integer
----@field TERMINAL_SEND_COST number
----@field TERMINAL_MIN_SEND integer
----@field TERMINAL_COOLDOWN integer
----@field MARKET_FEE number
----@field MARKET_MAX_ORDERS integer
----@field MARKET_ORDER_LIFE_TIME integer in ticks (30 market days of 1,500 ticks), not milliseconds
+---@class ScreepsCreepConst
+---@field MAX_SIZE integer MAX_CREEP_SIZE
+---@field LIFE_TIME integer
+---@field CLAIM_LIFE_TIME integer
+---@field SPAWN_TIME integer ticks per body part
+---@field CARRY_CAPACITY integer what one CARRY part holds
+
+---@class ScreepsPowerConst
+---@field HARVEST integer
+---@field REPAIR integer
+---@field BUILD integer
+---@field ATTACK integer
+---@field UPGRADE_CONTROLLER integer
+---@field RANGED_ATTACK integer
+---@field HEAL integer
+---@field RANGED_HEAL integer
+
+---@class ScreepsEnergyCapacityConst
+---@field ENERGY_CAPACITY integer
+
+---@class ScreepsCapacityConst
+---@field CAPACITY integer
+
+---@class ScreepsTerminalConst
+---@field CAPACITY integer
+---@field HITS integer
+---@field SEND_COST number
+---@field MIN_SEND integer
+---@field COOLDOWN integer
+
+---@class ScreepsMarketConst
+---@field FEE number
+---@field MAX_ORDERS integer
+---@field ORDER_LIFE_TIME integer in ticks (30 market days of 1,500 ticks), not milliseconds
 
 ---@class ScreepsOrder
 ---@field SELL "sell"
@@ -434,7 +440,18 @@ function RawMemory.setActiveSegments(ids) end
 ---@field RawMemory RawMemory
 ---@field EVENT_ATTACK_TYPE ScreepsEventAttackType
 ---@field EVENT_HEAL_TYPE ScreepsEventHealType
----@field CONST ScreepsConst
+---@field CREEP ScreepsCreepConst
+---@field POWER ScreepsPowerConst per part
+---@field SOURCE ScreepsEnergyCapacityConst
+---@field SPAWN ScreepsEnergyCapacityConst
+---@field STORAGE ScreepsCapacityConst
+---@field CONTAINER ScreepsCapacityConst
+---@field LINK ScreepsCapacityConst
+---@field TOWER ScreepsCapacityConst
+---@field RUIN { DECAY: integer }
+---@field INVADER_CORE { HITS: integer }
+---@field TERMINAL ScreepsTerminalConst
+---@field MARKET ScreepsMarketConst
 ---@field ORDER ScreepsOrder
 ---@field CONTROLLER_STRUCTURES table<StructureType, table<integer, integer>> how many of each structure a room may have at RCL 0–8
 ---@field CONSTRUCTION_COST table<StructureType, integer> energy to build each structure

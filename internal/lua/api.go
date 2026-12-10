@@ -201,6 +201,65 @@ func makeStrTable(entries map[string]string) *rt.Table {
 	return t
 }
 
+// tuningTables are the game's tuning constants, a table each for what they tune, named
+// after the JS constant's prefix: CREEP_LIFE_TIME is CREEP.LIFE_TIME, MARKET_FEE is
+// MARKET.FEE, and the action powers (HARVEST_POWER) are POWER.HARVEST. MAX_CREEP_SIZE
+// is CREEP.MAX_SIZE and CARRY_CAPACITY, what one CARRY part holds, CREEP.CARRY_CAPACITY.
+func tuningTables() map[string]map[string]rt.Value {
+	i := func(n int) rt.Value { return rt.IntValue(int64(n)) }
+	return map[string]map[string]rt.Value{
+		"CREEP": {
+			"MAX_SIZE":        i(engine.MaxCreepSize),
+			"LIFE_TIME":       i(engine.CreepLifeTime),
+			"CLAIM_LIFE_TIME": i(engine.CreepClaimLifeTime),
+			"SPAWN_TIME":      i(engine.CreepSpawnTime),
+			"CARRY_CAPACITY":  i(engine.CarryCapacity),
+		},
+		"POWER": {
+			"HARVEST":            i(engine.HarvestPower),
+			"REPAIR":             i(engine.RepairPower),
+			"BUILD":              i(engine.BuildPower),
+			"ATTACK":             i(engine.AttackPower),
+			"UPGRADE_CONTROLLER": i(engine.UpgradeControllerPower),
+			"RANGED_ATTACK":      i(engine.RangedAttackPower),
+			"HEAL":               i(engine.HealPower),
+			"RANGED_HEAL":        i(engine.RangedHealPower),
+		},
+		"SOURCE":       {"ENERGY_CAPACITY": i(engine.SourceEnergyCapacity)},
+		"SPAWN":        {"ENERGY_CAPACITY": i(engine.SpawnEnergyCapacity)},
+		"STORAGE":      {"CAPACITY": i(engine.StorageCapacity)},
+		"CONTAINER":    {"CAPACITY": i(engine.ContainerCapacity)},
+		"LINK":         {"CAPACITY": i(engine.LinkCapacity)},
+		"TOWER":        {"CAPACITY": i(engine.TowerCapacity)},
+		"RUIN":         {"DECAY": i(engine.RuinDecay)},
+		"INVADER_CORE": {"HITS": i(engine.InvaderCoreHits)},
+		"TERMINAL": {
+			"CAPACITY":  i(engine.TerminalCapacity),
+			"HITS":      i(engine.TerminalHits),
+			"MIN_SEND":  i(engine.TerminalMinSend),
+			"COOLDOWN":  i(engine.TerminalCooldown),
+			"SEND_COST": rt.FloatValue(engine.TerminalSendCost),
+		},
+		// The fee is a fraction; ORDER_LIFE_TIME is in ticks here, not milliseconds.
+		"MARKET": {
+			"FEE":             rt.FloatValue(engine.MarketFee),
+			"MAX_ORDERS":      i(engine.MarketMaxOrders),
+			"ORDER_LIFE_TIME": i(engine.MarketOrderLifeTime),
+		},
+	}
+}
+
+// setTuningTables puts each of tuningTables in mod.
+func setTuningTables(mod *rt.Table) {
+	for name, entries := range tuningTables() {
+		t := rt.NewTableWithCapacity(0, len(entries))
+		for k, v := range entries {
+			tblSet(t, k, v)
+		}
+		tblSet(mod, name, rt.TableValue(t))
+	}
+}
+
 func (vm *BotVM) buildScreepsModule() *rt.Table {
 	mod := rt.NewTable()
 
@@ -358,41 +417,8 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"RUINS":              "ruin",
 	})))
 
-	// CONST.* game tuning constants
-	constTbl := makeIntTable(map[string]int{
-		"MAX_CREEP_SIZE":           engine.MaxCreepSize,
-		"CREEP_LIFE_TIME":          engine.CreepLifeTime,
-		"CREEP_CLAIM_LIFE_TIME":    engine.CreepClaimLifeTime,
-		"CREEP_SPAWN_TIME":         engine.CreepSpawnTime,
-		"CARRY_CAPACITY":           engine.CarryCapacity,
-		"HARVEST_POWER":            engine.HarvestPower,
-		"REPAIR_POWER":             engine.RepairPower,
-		"BUILD_POWER":              engine.BuildPower,
-		"ATTACK_POWER":             engine.AttackPower,
-		"UPGRADE_CONTROLLER_POWER": engine.UpgradeControllerPower,
-		"RANGED_ATTACK_POWER":      engine.RangedAttackPower,
-		"HEAL_POWER":               engine.HealPower,
-		"RANGED_HEAL_POWER":        engine.RangedHealPower,
-		"SOURCE_ENERGY_CAPACITY":   engine.SourceEnergyCapacity,
-		"SPAWN_ENERGY_CAPACITY":    engine.SpawnEnergyCapacity,
-		"STORAGE_CAPACITY":         engine.StorageCapacity,
-		"CONTAINER_CAPACITY":       engine.ContainerCapacity,
-		"LINK_CAPACITY":            engine.LinkCapacity,
-		"TOWER_CAPACITY":           engine.TowerCapacity,
-		"RUIN_DECAY":               engine.RuinDecay,
-		"INVADER_CORE_HITS":        engine.InvaderCoreHits,
-		"TERMINAL_CAPACITY":        engine.TerminalCapacity,
-		"TERMINAL_HITS":            engine.TerminalHits,
-		"TERMINAL_MIN_SEND":        engine.TerminalMinSend,
-		"TERMINAL_COOLDOWN":        engine.TerminalCooldown,
-	})
-	tblSet(constTbl, "TERMINAL_SEND_COST", rt.FloatValue(engine.TerminalSendCost))
-	// MARKET_*: the fee is a fraction; MARKET_ORDER_LIFE_TIME is in ticks here, not ms.
-	tblSet(constTbl, "MARKET_FEE", rt.FloatValue(engine.MarketFee))
-	tblSet(constTbl, "MARKET_MAX_ORDERS", rt.IntValue(engine.MarketMaxOrders))
-	tblSet(constTbl, "MARKET_ORDER_LIFE_TIME", rt.IntValue(engine.MarketOrderLifeTime))
+	setTuningTables(mod)
 	tblSet(mod, "ORDER", rt.TableValue(makeStrTable(map[string]string{"SELL": engine.OrderSell, "BUY": engine.OrderBuy})))
-	tblSet(mod, "CONST", rt.TableValue(constTbl))
 
 	// CONTROLLER_STRUCTURES[type][rcl] is how many of a structure a room may
 	// have at each controller level, 0 to 8; CONSTRUCTION_COST[type] is what

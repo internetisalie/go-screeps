@@ -39,7 +39,6 @@ local DIR <const> = screeps.DIR
 local TERRAIN <const> = screeps.TERRAIN
 local COST <const> = screeps.COST
 local LOOK <const> = screeps.LOOK
-local CONST <const> = screeps.CONST
 local PathFinder <const> = screeps.PathFinder
 local RoomPosition <const> = screeps.RoomPosition
 
@@ -55,7 +54,10 @@ local function loop(Game, Memory)
     assert(DIR.TOP == 1 and DIR.TOP_LEFT == 8, "directions")
     assert(TERRAIN.WALL == 1 and TERRAIN.SWAMP == 2, "terrain")
     assert(COST[PART.WORK] == 100, "COST")
-    assert(CONST.MAX_CREEP_SIZE == 50, "CONST.MAX_CREEP_SIZE")
+    assert(screeps.CREEP.MAX_SIZE == 50 and screeps.CREEP.LIFE_TIME == 1500, "CREEP")
+    assert(screeps.POWER.HARVEST == 2 and screeps.POWER.UPGRADE_CONTROLLER == 1, "POWER")
+    assert(screeps.SOURCE.ENERGY_CAPACITY == 3000 and screeps.LINK.CAPACITY == 800, "capacities")
+    assert(screeps.CONST == nil, "the tuning constants are split by subject")
 
     local rp = RoomPosition(10, 20, "W1N1")
     assert(rp.x == 10 and rp.y == 20 and rp.roomName == "W1N1", "RoomPosition")

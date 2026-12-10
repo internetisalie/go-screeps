@@ -43,7 +43,7 @@ func runTurn(t *testing.T, w *engine.World, player, src string) {
 	t.Cleanup(vm.Close)
 	code := `
 local screeps <const> = require("screeps")
-local OK, ERR, RES, ORDER, K = screeps.OK, screeps.ERR, screeps.RESOURCE, screeps.ORDER, screeps.CONST
+local OK, ERR, RES, ORDER, K = screeps.OK, screeps.ERR, screeps.RESOURCE, screeps.ORDER, screeps.MARKET
 local function is(got, want, msg) if got ~= want then error(msg .. ": got " .. tostring(got) .. ", want " .. tostring(want), 2) end end
 local function mine(o) return o.roomName == "W1N1" end
 return function(Game)
@@ -64,8 +64,8 @@ func TestGameMarket(t *testing.T) {
 	w := marketLuaWorld(t)
 	runTurn(t, w, "Alice", `
     is(Game.market.credits, 1000, "credits")
-    is(K.MARKET_FEE, 0.05, "MARKET_FEE")
-    is(K.MARKET_MAX_ORDERS, 300, "MARKET_MAX_ORDERS")
+    is(K.FEE, 0.05, "MARKET.FEE")
+    is(K.MAX_ORDERS, 300, "MARKET.MAX_ORDERS")
     is(ORDER.SELL, "sell", "ORDER.SELL")
     is(Game.market.calcTransactionCost(1000, "W1N1", "W3N1"), 65, "calcTransactionCost")
     is(Game.market.createOrder(ORDER.SELL, RES.HYDROGEN, 1.5, 1000), ERR.NOT_OWNER, "an order with no room")

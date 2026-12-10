@@ -168,7 +168,7 @@ func TestTerminalBinding(t *testing.T) {
 	t.Cleanup(vm.Close)
 	src := `
 local screeps <const> = require("screeps")
-local S, K = screeps.STRUCTURE, screeps.CONST
+local S, K = screeps.STRUCTURE, screeps.TERMINAL
 local function is(got, want, msg) if got ~= want then error(msg .. ": got " .. tostring(got) .. ", want " .. tostring(want), 2) end end
 return function(Game)
     local term = Game.rooms.W1N1.terminal
@@ -187,11 +187,11 @@ return function(Game)
     is(term:send(RES.OXYGEN, 100, "W2N1", 5), ERR.INVALID_ARGS, "send with a description that is no string")
     is(term:send(RES.OXYGEN, 100, "w2n1"), ERR.INVALID_ARGS, "send to a lower-case room")
     is(term:send(RES.OXYGEN, 100, "W2N1", "ore"), ERR.TIRED, "send while cooling down")
-    is(K.TERMINAL_CAPACITY, 300000, "TERMINAL_CAPACITY")
-    is(K.TERMINAL_HITS, 3000, "TERMINAL_HITS")
-    is(K.TERMINAL_SEND_COST, 0.1, "TERMINAL_SEND_COST")
-    is(K.TERMINAL_MIN_SEND, 100, "TERMINAL_MIN_SEND")
-    is(K.TERMINAL_COOLDOWN, 10, "TERMINAL_COOLDOWN")
+    is(K.CAPACITY, 300000, "TERMINAL.CAPACITY")
+    is(K.HITS, 3000, "TERMINAL.HITS")
+    is(K.SEND_COST, 0.1, "TERMINAL.SEND_COST")
+    is(K.MIN_SEND, 100, "TERMINAL.MIN_SEND")
+    is(K.COOLDOWN, 10, "TERMINAL.COOLDOWN")
     is(screeps.CONTROLLER_STRUCTURES[S.TERMINAL][6], 1, "a terminal at RCL 6")
     is(screeps.CONTROLLER_STRUCTURES[S.TERMINAL][5], 0, "no terminal at RCL 5")
     is(screeps.CONSTRUCTION_COST[S.TERMINAL], 100000, "terminal cost")

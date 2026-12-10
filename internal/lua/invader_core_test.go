@@ -63,7 +63,7 @@ return function(Game)
     local cores = room:find(screeps.FIND.HOSTILE_STRUCTURES, { filter = function(s) return s.structureType == screeps.STRUCTURE.INVADER_CORE end })
     check(#cores == 1, "cores " .. #cores)
     local c = cores[1]
-    check(c.level == 2 and c.ticksToDeploy == 40 and c.hits == screeps.CONST.INVADER_CORE_HITS, "core fields")
+    check(c.level == 2 and c.ticksToDeploy == 40 and c.hits == screeps.INVADER_CORE.HITS, "core fields")
     check(#c.effects == 1, "effects " .. #c.effects)
     check(c.effects[1].effect == screeps.EFFECT.INVULNERABILITY and c.effects[1].ticksRemaining == 40, "effect")
     check(Game.creeps.S.effects == nil, "a creep with no effects has none")
