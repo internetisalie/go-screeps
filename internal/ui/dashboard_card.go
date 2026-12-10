@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/bankai-tensei/gowaku/core"
@@ -13,6 +15,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
+	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/widgets"
 )
@@ -63,7 +66,89 @@ func (c roomCardLayout) compact() core.Widget {
 	threat, ink := c.threat(0)
 	header := basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(c.room.level, th)}}
 	metrics := basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Child: c.energy()}, c.text(fmt.Sprintf("Creeps  %d", c.room.creeps))}}
-	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 3, Child: widgets.Column(header, metrics)}, basic.Expanded{Child: widgets.Column(basic.Text{Content: "△  " + threat, Style: th.Text.Caption.WithColor(ink)}, c.text("◎  "+dashboardValue(c.target)))}, c.text("⌄")}}
+	side := widgets.Column(basic.Text{Content: "△  " + threat, Style: th.Text.Caption.WithColor(ink)}, c.text("◎  "+dashboardValue(c.target)))
+	if c.room.industrial() {
+		side = c.stockSummary()
+	}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 3, Child: widgets.Column(header, metrics)}, basic.Expanded{Child: side}, c.text("⌄")}}
+}
+
+// stockOrder is the room's stock, energy first, then the rest by amount.
+func (c roomCardLayout) stockOrder() []string {
+	names := slices.Collect(maps.Keys(c.room.stock))
+	slices.SortFunc(names, func(a, b string) int {
+		if (a == engine.ResourceEnergy) != (b == engine.ResourceEnergy) {
+			if a == engine.ResourceEnergy {
+				return -1
+			}
+			return 1
+		}
+		if d := c.room.stock[b] - c.room.stock[a]; d != 0 {
+			return d
+		}
+		return strings.Compare(a, b)
+	})
+	return names
+}
+
+// stockChip is an amount of a resource, its symbol in the resource's colour.
+func stockChip(th *theme.Theme, res string, n int) core.Widget {
+	sty := styleOf(th)
+	ink := sty.ResourceColor(res)
+	symbol := res
+	if res == engine.ResourceEnergy {
+		symbol = "ϟ"
+	}
+	return basic.Container{Radius: 4, Padding: geom.Symmetric(5, 1), Border: paint.Stroke{Width: 1, Color: theme.Over(sty.Surface.Card, ink, .5)}, Child: basic.Row{
+		Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
+			basic.Text{Content: symbol, Style: th.Text.Caption.WithSize(11).WithWeight(700).WithColor(ink)},
+			basic.Text{Content: shortAmount(n), Style: th.Text.Caption.WithSize(11)},
+		},
+	}}
+}
+
+// shortAmount is n in thousands above 9,999: 171k.
+func shortAmount(n int) string {
+	if n < 10000 {
+		return groupDigits(float64(n))
+	}
+	return groupDigits(float64(n/1000)) + "k"
+}
+
+// stockSummary is a collapsed card's two largest stockpiles and how many more there are.
+func (c roomCardLayout) stockSummary() core.Widget {
+	names := c.stockOrder()
+	var chips []core.Widget
+	for _, res := range names[:min(2, len(names))] {
+		chips = append(chips, stockChip(c.th, res, c.room.stock[res]))
+	}
+	if more := len(names) - 2; more > 0 {
+		chips = append(chips, c.text(fmt.Sprintf("+%d", more)))
+	}
+	if len(chips) == 0 {
+		return c.text("No stock")
+	}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 4, Children: chips}
+}
+
+// stockpiles is an expanded card's stock, two to a row, and its terminal.
+func (c roomCardLayout) stockpiles() core.Widget {
+	sty := styleOf(c.th)
+	rows := []core.Widget{basic.Text{Content: "▤  Stockpiles", Style: widgets.MutedStyle(c.th).WithSize(10)}}
+	names := c.stockOrder()
+	for i := 0; i < len(names); i += 2 {
+		pair := []core.Widget{basic.Expanded{Child: stockChip(c.th, names[i], c.room.stock[names[i]])}}
+		if i+1 < len(names) {
+			pair = append(pair, basic.Expanded{Child: stockChip(c.th, names[i+1], c.room.stock[names[i+1]])})
+		} else {
+			pair = append(pair, basic.Expanded{Child: basic.SizedBox{}})
+		}
+		rows = append(rows, basic.Row{Spacing: 4, Children: pair})
+	}
+	if c.room.terminal {
+		rows = append(rows, c.status(fmt.Sprintf("▤  Terminal · cooldown %d", c.room.terminalCD), shortAmount(c.room.terminalEnergy)+" energy", sty.Text.Primary))
+	}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 3, Children: rows}
 }
 
 func (c roomCardLayout) expanded(strategy lua.BotSummary) core.Widget {
@@ -94,6 +179,9 @@ func (c roomCardLayout) expanded(strategy lua.BotSummary) core.Widget {
 	}
 	left := widgets.Column(c.energy(), c.text(fmt.Sprintf("⬡  Spawn    %d / %d HP", r.spawnHP, r.spawnMax)), widgets.Divider(th), basic.Row{Cross: layout.CrossStart, Spacing: 7, Children: []core.Widget{basic.Column{Cross: layout.CrossStart, Children: []core.Widget{c.text("Creeps"), c.text(count)}}, basic.Expanded{Child: dashboardRoles(th, strategy)}}})
 	status := widgets.Column(c.status("▸  Next Spawn", dashboardValue(next), sty.Text.Primary), c.status("▤  Saving", dashboardValue(saving), sty.Text.Primary), c.status("△  Threat", threat, ink), c.status("◎  Targets", dashboardValue(target), sty.Text.Primary))
+	if r.industrial() {
+		status = widgets.Column(c.status("▸  Next Spawn", dashboardValue(next), sty.Text.Primary), c.status("▤  Saving", dashboardValue(saving), sty.Text.Primary), c.stockpiles())
+	}
 	return widgets.Column(basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{basic.Expanded{Child: c.identity()}, rclBadge(r.level, th)}}, basic.Row{Cross: layout.CrossStart, Spacing: 10, Children: []core.Widget{basic.Expanded{Flex: 5, Child: left}, widgets.VDivider(th, 120), basic.Expanded{Flex: 2, Child: status}}})
 }
 

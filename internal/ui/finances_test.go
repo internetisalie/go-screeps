@@ -58,3 +58,21 @@ func TestFinancesTab(t *testing.T) {
 		t.Error("the Colonies tab did not come back")
 	}
 }
+
+// A colony with a terminal shows its stockpiles and terminal on its card in place of the
+// threat and target; one without keeps them.
+func TestColonyCardStockpiles(t *testing.T) {
+	runner := marketRunner(t)
+	defer runner.Close()
+	var m coloniesModel
+	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner}, gowakutest.Options{Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
+	dump := tt.Dump()
+	for _, want := range []string{"Stockpiles", "4,500", "Terminal · cooldown"} {
+		if !strings.Contains(dump, want) {
+			t.Errorf("no %q:\n%s", want, dump)
+		}
+	}
+	if strings.Count(dump, "Threat") != 0 || !strings.Contains(dump, "△  Low") {
+		t.Errorf("threat shown on the industrial card, or missing on the other:\n%s", dump)
+	}
+}

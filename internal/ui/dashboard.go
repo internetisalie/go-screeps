@@ -46,6 +46,48 @@ type dashboardRoom struct {
 	level, creeps, energy, capacity int
 	spawnHP, spawnMax, hostiles     int
 	names                           []string
+	// stock is what the room's storage, terminal and containers hold; terminal is whether it
+	// has the owner's terminal, with that terminal's energy and cooldown left.
+	stock                      map[string]int
+	terminal                   bool
+	terminalEnergy, terminalCD int
+}
+
+// stockpile reports whether e is where a room keeps its stock: the owner's storage or
+// terminal, or a container.
+func stockpile(e *engine.Entity, owner string) bool {
+	switch e.Type {
+	case engine.StructureStorage, engine.StructureTerminal:
+		return e.User == owner
+	case engine.StructureContainer:
+		return true
+	}
+	return false
+}
+
+func (c *dashboardRoom) addStock(store map[string]int) {
+	for res, n := range store {
+		if n > 0 {
+			if c.stock == nil {
+				c.stock = map[string]int{}
+			}
+			c.stock[res] += n
+		}
+	}
+}
+
+// industrial reports whether the room's card shows its stockpiles in place of the threat
+// and target: it has a terminal, or holds anything but energy.
+func (c dashboardRoom) industrial() bool {
+	if c.terminal {
+		return true
+	}
+	for res := range c.stock {
+		if res != engine.ResourceEnergy {
+			return true
+		}
+	}
+	return false
 }
 
 func ownedRoomCards(w *engine.World) []dashboardRoom {
@@ -68,6 +110,13 @@ func ownedRoomCards(w *engine.World) []dashboardRoom {
 			case e.Type == engine.StructureSpawn && e.User == ctrl.User:
 				c.spawnHP += e.Hits
 				c.spawnMax += e.HitsMax
+			}
+			if stockpile(e, ctrl.User) {
+				c.addStock(e.Store)
+			}
+			if e.Type == engine.StructureTerminal && e.User == ctrl.User {
+				c.terminal, c.terminalEnergy = true, e.Store[engine.ResourceEnergy]
+				c.terminalCD = int(max(0, e.CooldownTime-w.GameTime))
 			}
 		}
 		rooms = append(rooms, c)
