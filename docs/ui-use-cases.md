@@ -3,7 +3,7 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-10):** 35 Done, 10 Planned (all Industry & Trade, section 10), 5 not built (all
+**Status (2026-12-10):** 39 Done, 4 Partial and 2 Planned (Industry & Trade, waiting for Phases 2–3), 5 not built (all
 Won't); every status was re-checked against `internal/ui` on this date.
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
@@ -90,16 +90,16 @@ Won't); every status was re-checked against `internal/ui` on this date.
 The viewer's side of moving the simulation toward industry: the engine, Lua API and bot work, and the
 phases named here, are in [industry.md](industry.md). Each item waits for the phase it names.
 
-- **UC-10.1 Industry Match Preset** **`[Must]`** `[Planned]` — Phase 1. A New World preset that starts mid-game colonies, guarantees a spread of minerals across the area and has invaders off.
-- **UC-10.2 Credits & Stockpiles** **`[Must]`** `[Planned]` — Phase 1. Each player's credits and their rate in the top bar; key resource stockpiles on the Colonies cards, in place of Threat and Raid target in an industrial match.
-- **UC-10.3 Industry Object Inspection** **`[Must]`** `[Planned]` — Phases 1–3. The selection card shows every resource in any store, the terminal's store and cooldown, and in turn labs (mineral, cooldown, reaction), factories (level, cooldown, product) and deposits (type, cooldown, decay).
-- **UC-10.4 Market Page** **`[Should]`** `[Planned]` — Phase 1. The market as a whole: each resource's price, the order book, a candle per market day (open, high, low, close and average) with its volume, and every recent deal. A player's own finances are in UC-10.10.
-- **UC-10.5 Resource Flows** **`[Should]`** `[Planned]` — Phases 1–2. The Energy layer widened to every resource, and terminal shipments between rooms on the minimap and the Colonies sector map.
-- **UC-10.6 Industrial Events** **`[Should]`** `[Planned]` — Phase 1. Trade, produce and extract event kinds in the World and Colonies feeds, each with its filter.
+- **UC-10.1 Industry Match Preset** **`[Must]`** `[Done]` — Phase 1. A New World preset that starts mid-game colonies, guarantees a spread of minerals across the area and has invaders off.
+- **UC-10.2 Credits & Stockpiles** **`[Must]`** `[Done]` — Phase 1. Each player's credits and their rate in the top bar; key resource stockpiles on the Colonies cards, in place of Threat and Raid target in an industrial match. See [ui.md](ui.md#pages-and-the-top-bar).
+- **UC-10.3 Industry Object Inspection** **`[Must]`** `[Partial]` — Phases 1–3. The selection card shows every resource in any store, the terminal's store and cooldown, and in turn labs (mineral, cooldown, reaction), factories (level, cooldown, product) and deposits (type, cooldown, decay). Built: every resource in a store, and the terminal's cooldown; labs, factories and deposits wait for their phases.
+- **UC-10.4 Market Page** **`[Should]`** `[Done]` — Phase 1. The market as a whole: each resource's price, the order book, a candle per market day (open, high, low, close and average) with its volume, and every recent deal. A player's own finances are in UC-10.10. See [ui.md](ui.md#market).
+- **UC-10.5 Resource Flows** **`[Should]`** `[Partial]` — Phases 1–2. The Energy layer widened to every resource, and terminal shipments between rooms on the minimap and the Colonies sector map. Built: shipments on the minimap (the Shipments layer); the Colonies sector map and the Energy layer for every resource are not.
+- **UC-10.6 Industrial Events** **`[Should]`** `[Partial]` — Phase 1. Trade, produce and extract event kinds in the World and Colonies feeds, each with its filter. Built: trade and extract; produce waits for factories (Phase 3).
 - **UC-10.7 Production Pipelines** **`[Should]`** `[Planned]` — Phases 2–3. The lab reactions and factory recipes running, their cooldowns and inputs, and the boosts applied to creeps.
 - **UC-10.8 Industry Models** **`[Should]`** `[Planned]` — Phases 2–3. 3D models for lab, factory and deposit, and action visuals for reactions, production and terminal transfers.
-- **UC-10.9 Industrial Sandbox Tools** **`[Could]`** `[Planned]` — Phase 1. Seed a stockpile, place a terminal or labs, spawn a deposit, and inject NPC orders or a price shock, alongside Send test raid.
-- **UC-10.10 Empire Inventory & Finances** **`[Could]`** `[Planned]` — Phase 1. On the Colonies page, per player: resource totals across their rooms with their trend, and their finances — credits and rate, what they sold and bought, each deal against the day's price, and the energy deals cost. Finances move to their own Colonies tab if they do not fit.
+- **UC-10.9 Industrial Sandbox Tools** **`[Could]`** `[Partial]` — Phase 1. Seed a stockpile, place a terminal or labs, spawn a deposit, and inject NPC orders or a price shock, alongside Send test raid. Built: a terminal, stockpiles and credits, NPC orders and price shocks; labs and deposits wait for their phases.
+- **UC-10.10 Empire Inventory & Finances** **`[Could]`** `[Done]` — Phase 1. On the Colonies page, per player: resource totals across their rooms with their trend, and their finances — credits and rate, what they sold and bought, each deal against the day's price, and the energy deals cost. Finances move to their own Colonies tab if they do not fit. See [ui.md](ui.md#finances-tab).
 
 ---
 

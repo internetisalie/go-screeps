@@ -16,6 +16,7 @@ Run (app.go)                    flags → launchMode → gowaku.App
     └── the current page's pane, built from its model:
         ├── worldPane       ← worldModel       world_page.go
         ├── coloniesPane    ← coloniesModel    dashboard.go
+        ├── marketPane      ← marketModel      market.go
         └── workbenchPane   ← workbenchModel   workbench.go
             ├── logsPane    ← logsModel        workbench_logs.go
             └── consolePane ← consoleModel     workbench_console.go
@@ -60,15 +61,16 @@ save.
   viewer shows goes through the model's `update` hook or the scene's, and
   rebuilds from the root.
 
-`viewerState.Build` picks the pane from `page`. Colonies and the workbench
-pages need a local runner; a remote session always shows World.
+`viewerState.Build` picks the pane from `page`. Colonies, Market and the
+workbench pages need a local runner; a remote session always shows World.
 
 ## Where things are
 
 | Area | Files |
 | --- | --- |
-| World page | `world_page.go` (the pane, its model, the H, Space, `.` and Tab keys); `tactical.go` (the playback and layer bars, the sidebar, the viewport and hint bar); `colony.go` (the sidebar's bot cards); `world_surface.go` (pointer: pan, orbit, zoom, select, measure); `map_marks.go` (a selected creep's path and ranges, the ruler); `map_menu.go` (the right-click tile menu); `sandbox_menu.go` (the creep and controller Sandbox menus, Send test raid, Place); `map_layers.go` (the Traffic and Event Pings layers, the Traffic legend); `energy_layer.go` (the Energy layer's rings and arrows, and its ledger); `inspector.go`, `entity_*.go` (the hover and selection cards); `minimap.go`; `event_feed.go`; `room_edges.go` (where each neighbouring room's border is on screen, for overlays); `tower_legend.go` |
-| Colonies page | `dashboard.go` (the pane and its model); `dashboard_card.go`, `dashboard_directory.go`, `dashboard_events.go`, `dashboard_sector.go` |
+| World page | `world_page.go` (the pane, its model, the H, Space, `.` and Tab keys); `tactical.go` (the playback and layer bars, the sidebar, the viewport and hint bar); `colony.go` (the sidebar's bot cards); `world_surface.go` (pointer: pan, orbit, zoom, select, measure); `map_marks.go` (a selected creep's path and ranges, the ruler); `map_menu.go` (the right-click tile menu); `sandbox_menu.go` (the creep and controller Sandbox menus, Send test raid, Place with its Stockpile and Market submenus); `map_layers.go` (the Traffic and Event Pings layers, the Traffic legend); `energy_layer.go` (the Energy layer's rings and arrows, and its ledger); `inspector.go`, `entity_*.go` (the hover and selection cards); `minimap.go`; `shipments.go` (the Shipments layer on the minimap); `event_feed.go`; `room_edges.go` (where each neighbouring room's border is on screen, for overlays); `tower_legend.go` |
+| Colonies page | `dashboard.go` (the pane, its model and its tabs); `dashboard_card.go`, `dashboard_directory.go`, `dashboard_events.go`, `dashboard_sector.go`; `finances.go` (the Finances tab) |
+| Market page | `market.go` (the pane, its model, the order book and the candle chart) |
 | Profiler, Logs, Console | `workbench.go` (the shared Bots rail, with the NPC scripts, and the Profiler page); `workbench_logs.go`; `workbench_console.go`, `workbench_memory.go` (the REPL and the `Memory` tree) |
 | Top bar and pages | `main_toolbar.go` (the pages and their toolbar); `tactical.go` (`buildEmpireBar`); `failure_banner.go` (the banner under the top bar for a bot whose turns fail) |
 | Snapshots | `snapshot_dialog.go`, `snapshot_widgets.go` (the dialog; `snapshotShortcuts` binds F5, F9 and the page keys) |
@@ -87,8 +89,9 @@ generated world:
 - `world_page_test.go` — `worldHost` mounts a `worldPane` over that scene the
   way the viewer does, so `scene.update` rebuilds it. The test drives keys and
   taps and reads the model.
-- `dashboard_pane_test.go`, `workbench_test.go`, `workbench_*_test.go` — the
-  other panes, on small local worlds.
+- `dashboard_pane_test.go`, `market_test.go`, `finances_test.go`,
+  `workbench_test.go`, `workbench_*_test.go` — the other panes, on small local
+  worlds; `marketRunner` adds a terminal and a sale to the Colonies test world.
 - `selection_card_test.go`, `failure_banner_test.go` — the World selection
   card and the failure banner.
 - `style_boundary_test.go` — `TestViewerColorBoundary`, below.

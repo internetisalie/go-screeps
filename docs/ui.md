@@ -7,7 +7,7 @@ build next. How the code is organised (models, panes, the scene, styling, tests)
 [ui-use-cases.md](ui-use-cases.md). How the viewer uses gowaku, and its traps, is in
 [gowaku-tips.md](gowaku-tips.md).
 
-**Status (2026-12-04):** Five pages (World, Colonies, Profiler, Logs, Console), the Snapshots dialog and
+**Status (2026-12-10):** Six pages (World, Colonies, Market, Profiler, Logs, Console), the Snapshots dialog and
 the failure banner are built for local simulations; a remote session shows World only. The Remote
 Server dialog switches between the two. Not built from the storyboards: the scripts tree of SB-4. The
 SB-6 shortcuts overlay was dropped.
@@ -21,7 +21,8 @@ and the failure banner (below).
 | Page | Key | Storyboard | Capture (2026-12-03) | Code |
 |---|---|---|---|---|
 | World | F1 | [SB-1](mockups/SB-1.jpg), [SB-2](mockups/SB-2.jpg) | [ui-world](captures/ui-world.png) | `world_page.go`, `tactical.go`, `inspector.go` |
-| Colonies | F2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go` |
+| Colonies | F2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go`, `finances.go` |
+| Market | — | UC-10.4 mockup (local only) | — | `market.go` |
 | Profiler | F3 | [SB-4](mockups/SB-4.jpg) | [ui-profiler](captures/ui-profiler.png), [NPC script](captures/ui-profiler-npc.png) | `workbench.go` |
 | Logs | F4 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
 | Console | F6 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
@@ -34,14 +35,16 @@ and the failure banner (below).
 level with a progress bar (control points in its tooltip), colony, room and creep counts, and the first bot's energy:
 harvested and spent per tick over the last 100 ticks, then the net in green or red
 (`LocalRunner.EmpireStats`, from `World.EnergyLedger`; spending counts spawning, renewing, building,
-repairing, upgrading and tower actions). The badge shows the
+repairing, upgrading and tower actions), then its credits and their change per tick over the last
+1,000 ticks (`LocalRunner.CreditRate`, from the runner's finance samples, `lua/finance.go`). The counts
+are the part that gives way, cut short, when the window is too narrow. The badge shows the
 *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in its tooltip, or
 `PAUSED`; a remote session shows the requested rate. The tick and badge have minimum widths, and the GCL gauge a fixed one,
 so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
 pill.
 
 **Page toolbar** (`main_toolbar.go` `mainToolbar`). Three groups of icon-only buttons split by thin
-rules: map pages (World, Colonies), bot development pages (Profiler, Logs, Console), and Remote Server,
+rules: map pages (World, Colonies, Market), bot development pages (Profiler, Logs, Console), and Remote Server,
 Snapshots and Debugger. Each
 button's name and key are in its tooltip, and the current page is lit. Rule for the whole viewer: a
 button that shows a page or a dialog is icon-only; a command button (Run, Clear, Save, Delete) keeps its
@@ -54,11 +57,11 @@ Beams, HP Bars and Grid. Taking one flips it and, from another page, shows World
 and left, so they live here and the layers strip keeps the layers that answer a question.
 
 **Keys.** F1–F4 and F6 switch pages, F5 quicksaves and F9 quickloads (`snapshot_dialog.go`
-`snapshotShortcuts`); they are bound only in a local simulation. The World page adds H (zen), Space
+`snapshotShortcuts`); they are bound only in a local simulation. Market has no key. The World page adds H (zen), Space
 (play/pause), `.` (step while paused) and Tab (next entity on the selected tile). No other keys are
 planned (UC-8.1).
 
-**Remote sessions.** Without a local runner the Colonies, Profiler, Logs, Console, Snapshots and Debugger buttons
+**Remote sessions.** Without a local runner the Colonies, Market, Profiler, Logs, Console, Snapshots and Debugger buttons
 are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
 cards. The Remote Server button, before Snapshots in the same toolbar group, is lit.
 
@@ -131,6 +134,12 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   greyed on a tile that already holds a structure other than a road or rampart; and a 1,000-energy
   pile. Sites and structures go to the room's owner, or in a room nobody owns to the bot picked
   from a submenu per bot. Each lands at once between ticks, paused or running.
+- **Industrial sandbox** (UC-10.9; `sandbox_menu.go`, `engine/sandbox_market.go`): in an owned room,
+  Place also offers a built terminal with 20,000 energy; Stockpile, which puts 100k energy, 20k of the
+  room's mineral or 5k of every base mineral in the owner's storage (its terminal when it has none),
+  greyed until it has one, and gives the owner 10,000 credits; and Market, which places a 10k NPC buy
+  or sell order for the room's mineral (never refilled or repriced) or scales that mineral's NPC prices
+  ×2 or ×0.5 until cleared. A price shock is not saved with the world.
 - **Controller Sandbox menu** (`controllerSandboxButton`): an owned controller's card has a flask
   button whose menu sets the RCL from 1 to 8, starting the level afresh with a full downgrade timer
   and recording it in the event feed, and raises the owner's GCL to the start of the next level.
@@ -168,7 +177,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   ledger (top right) picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and
   upgrade, spawn, build, repair and towers out, the storage's energy and trend, extensions full, and
   energy on the ground.
-- Reach, Traffic, its window, Event Pings, Energy and its window are saved with the view, like Visuals.
+- **Shipments** (`shipments.go`): draws on the minimap the terminal transfers, sends and deals, of the
+  last 300 ticks with an end in its 5×5 rooms: an arc per route and resource in the resource's colour,
+  from a dot to a ring, tagged with the resource and amount at its middle
+  (`World.TransactionsSince`).
+- Reach, Traffic, its window, Event Pings, Energy and its window, and Shipments are saved with the view, like Visuals.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.
 - **Selection card** (`inspector.go` `buildFloatingSelectionCard`): location; terrain with the fatigue
@@ -178,7 +191,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   one; then the entity card (`entity_card.go`): HP, controller progress, downgrade, safe mode and its
   cooldown, reservation and upgrade block; construction-site structure and progress; link and
   extractor cooldown; source energy and regeneration; mineral type and amount; spawning creep and
-  progress (spawns and invader cores); store; decay. A creep adds fatigue, its body as lettered part
+  progress (spawns and invader cores); store, with every resource on a grid when it holds more than
+  one; a terminal's cooldown; decay. A creep adds fatigue, its body as lettered part
   tiles with TTL, `Role:` and `Task:` lines, and an `Action:` line from the engine's action log (last
   tick's action and target tile, or Idle). Role and task come from `Memory.creeps[name]`, read off the
   UI thread once a tick (`creep_assignment.go`): `role`, a `job` (`Hive.act`) or `builderOrder`, and
@@ -192,7 +206,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Follow** keeps the camera on the creep as it eases between tiles and switches rooms when it leaves
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
 - **Events**: world events, newest first, with icon and room tag, filtered by kind (All, or
-  one kind's icon). Clicking one opens its room and, when it has a tile, centres on that tile,
+  one kind's icon) on a row under the header. A deal is a trade event in the dealer's room ("Alpha sold
+  2,000 O to NPC @ 2.48 cr"), and taking the last of a mineral an extract event on it. Clicking one opens its room and, when it has a tile, centres on that tile,
   selects it and pings it.
 - **Minimap** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
   terrain, ownership tint, structure and creep blips. A room with a combat or danger event in the last
@@ -214,7 +229,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 
 A dashboard of every owned room. Storyboard [SB-3](mockups/SB-3.jpg). Capture:
 [ui-colonies](captures/ui-colonies.png), with a bookmarked room and a combat event previewed. Local
-simulations only.
+simulations only. A strip over the page picks its tab: Colonies (below) or Finances.
 
 ### Layout contract
 
@@ -223,9 +238,9 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
 | Region | Contents | What stays put |
 |---|---|---|
 | Left: room directory | Jump to Room field and Go; Bookmarked Rooms; the selected colony owner's rooms with RCL; Scouted / Nearby rooms (within two rooms of the selected colony, or in a bot's scouting reports). A star on any row toggles a bookmark. | The field stays at the top; the lists scroll. |
-| Centre: colony cards | One card per owned room, sorted by name. Compact: name, owner, tag (`Owned`, `Threat` when hostiles are in the room, `Expansion` for an owner's later colonies), RCL, energy meter, creep count, threat, target. Expanded: 80 px art (click opens the room in World), energy, spawn HP, creeps against desired, the roles grid (actual / desired), Next Spawn, Saving, Threat, Targets. | Cards keep their natural height; the list takes the space above the sector map and scrolls. |
+| Centre: colony cards | One card per owned room, sorted by name. Compact: name, owner, tag (`Owned`, `Threat` when hostiles are in the room, `Expansion` for an owner's later colonies), RCL, energy meter, creep count, threat, target. Expanded: 80 px art (click opens the room in World), energy, spawn HP, creeps against desired, the roles grid (actual / desired), Next Spawn, Saving, Threat, Targets. A room with a terminal, or stock other than energy, shows its stockpiles (storage, terminal and containers) in place of threat and target: the two largest and a count of the rest when compact, all of them two to a row and the terminal's energy and cooldown when expanded. | Cards keep their natural height; the list takes the space above the sector map and scrolls. |
 | Centre: sector map | Fixed 5×5 grid centred on the selected colony (or the focused room), one labelled tile per room marked Owned, Remote, Hostiles / raid, Neutral, with ★ for bookmarks, and a legend. | Its 212 px height is reserved before the cards are laid out, so adding colonies or expanding a card never moves it. |
-| Right: colony events | Filters `All Combat Raid RCL Build Danger Spawn` above the selected colony's events, newest first: tick, room tag, icon, message, jump icon. Event Detail below. | Filters and Event Detail stay visible while the list scrolls. |
+| Right: colony events | The World feed's filters (All, then an icon per kind, trade and extract included) above the selected colony's events, newest first: tick, room tag, icon, message, jump icon. Event Detail below. | Filters and Event Detail stay visible while the list scrolls. |
 
 ### Behaviour
 
@@ -248,6 +263,29 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
 - **Art.** Thumbnails in [`internal/ui/art/`](../internal/ui/art/): 160 × 160 colony emblems
   (hivemind, raider, expansion) and a 192 × 192 destroyed tower, sized for 2× displays. The 1254 × 1254
   masters are kept locally in `docs/art/sb-3/`, which is git-ignored.
+
+### Finances tab
+
+UC-10.10, one player at a time, picked at the strip's right (the first bot by default). Three columns
+at 16 / 46 / 38: the room directory; Finances, with the player's credits, their change per tick, a
+chart of them over the runner's samples (every 10 ticks, the last 2,000 ticks), a table per resource of
+what it sold and bought, the average price it got and the market's latest daily average, the energy
+its deals cost (the dealer pays), and its last 30 deals, each against that day's average; and Empire
+Inventory, each resource it holds in its structures and creeps, the change over the last 1,000 ticks
+and a trend line. Deals are read from the world's transaction log (the last 1,000 transactions), so
+older ones drop out; samples start when the world is loaded.
+
+## Market
+
+UC-10.4, the market as a whole; a player's own finances are on the Colonies page. Local simulations
+only, no key. Three columns at 19 / 48 / 33.
+
+| Region | Contents |
+|---|---|
+| Left: resources | Energy, the base minerals, then any other resource players have sold. Each: its chip, the latest daily average and its change from the day before, today's volume, and a trend line of the averages. Picking one shows it in the middle (O at first). |
+| Centre: order book | BUY (best price first) and SELL (lowest first) side by side: price, amount left, room and owner, NPC orders tagged NPC; each side's order count and total amount. |
+| Centre: price history | A candle per market day of the last 14 the world has had: a wick from low to high and a body from open to close, green when it closed up and red down, a dot at the day's average, and the day's volume as a bar below, with price and volume axes and day labels. Only player sales make candles (`World.MarketCandles`, from `getHistory`'s days). |
+| Right: market deals | The last 60 deals of every resource, newest first: tick, resource, amount, price, seller → buyer (NPC for the market maker) and rooms (`World.MarketDeals`). |
 
 ## Bot development pages: Profiler, Logs, Console
 
@@ -490,7 +528,9 @@ The SB-5 storyboard's left panel, as a dialog from the toolbar's server button (
 
 - Selection card: a creep's role and task are read only from the bundled bots' Memory conventions;
   another bot's creep shows none. Speech bubbles of creeps on one tile overlap.
-- Top bar: energy is the first bot's alone.
+- Top bar: energy and credits are the first bot's alone.
+- Shipments are not drawn on the Colonies sector map, and the terminal card has no last send line
+  (both in the UC-10.5 and UC-10.3 mockups).
 - The SB-4 scripts tree in the table above.
 - Colonies: not checked at the smallest supported window size (an expanded card taller than its
   viewport must stay reachable by scrolling), and Max-speed behaviour not compared with World on the same

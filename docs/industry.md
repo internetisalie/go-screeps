@@ -7,7 +7,8 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–11 are done; task 12 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–12 are done, but not its "Done when": `starter` stops
+trading (see Open). The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -101,8 +102,11 @@ waiting for production chains.
     extracted, minerals sold and bought, and the credits the colony's deals moved. `sim-bench`
     shows each bot's credits in its periodic report, and `-outcomes` adds a market line with
     credits, extracted, sold, bought and volume.
-12. **Viewer.** UC-10.1, 10.2, 10.3 (terminal), 10.4, 10.6, 10.9, 10.10 and the minimap shipments of
-    10.5, each from mockups first. Depends on the engine task each shows.
+12. **Viewer.** Done: the top bar's credits and the colony cards' stockpiles (UC-10.2), every
+    resource in a store and the terminal's cooldown on the selection card (UC-10.3), the Market page
+    (UC-10.4; `World.MarketCandles` keeps each market day's open, high, low and close), the Shipments
+    layer on the minimap (UC-10.5), trade and extract events (UC-10.6), the industrial sandbox tools
+    (UC-10.9) and the Colonies page's Finances tab (UC-10.10). See [ui.md](ui.md).
 
 **Done when:** on the industry preset, `starter` builds a terminal, sells minerals and buys what it
 lacks over a 20,000-tick `sim-bench` run with credits rising; the market page shows its orders and
@@ -159,6 +163,9 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
 - **Factory tiers (blocks Phase 3).** Whether factory levels 1–5 wait for Power Creeps or follow a
   local rule (for example tiers by RCL), documented with the deliberate scalings in
   [engine-parity.md](engine-parity.md). Recommended: decide when Phase 3 starts.
+- **`starter` stops trading (blocks Phase 1's Done when).** On the industry preset its
+  mineralHarvester never spawned in a 1,500-tick run (`ColonyOutput.MineralsExtracted` 0), and its
+  deals stop after about tick 900, so credits flatten instead of rising.
 - **Default launch.** Whether `./go-screeps -local` starts an industrial preset or keeps
   `Hivemind vs Raider` beside the industrial presets in the New World dialog. Recommended: keep it
   until `starter` runs an industrial economy.
