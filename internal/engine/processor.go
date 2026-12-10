@@ -72,6 +72,7 @@ func (w *World) Step() {
 	processTowers(w, pending.towers, deltas)
 	processCoreActions(w, pending.cores)
 	processLinks(w, roomNames, pending.links)
+	stageTerminalSends(w, pending.sends)
 
 	// 2. Movement & fatigue.
 	resolveMovement(w, pending.moves)
@@ -85,6 +86,9 @@ func (w *World) Step() {
 
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
 	processRoomPassives(w, roomNames)
+
+	// The global phase (processor/global.js), after every room: terminal sends.
+	processTerminalSends(w, roomNames)
 
 	// 6. Invader raids (cronjobs.js genInvaders) enter for the next tick, and strongholds
 	//    appear (genStrongholds) and expand (expandStrongholds).

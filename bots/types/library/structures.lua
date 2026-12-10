@@ -99,6 +99,17 @@ function StructureLink:transferEnergy(target, amount) end
 ---@class StructureTerminal : Structure
 ---@field store Store
 ---@field cooldown integer ticks until it can send again
+local StructureTerminal = {}
+
+---Sends resources to the terminal in another room; it lands at the end of the tick. Costs
+---ceil(amount * (1 - exp(-distance / 30))) energy, distance in rooms, and cools down for
+---TERMINAL_COOLDOWN ticks. A receiving terminal takes only what it has room for.
+---@param resourceType ResourceType
+---@param amount integer
+---@param destination string room name, e.g. "W1N1"
+---@param description? string at most 100 characters
+---@return ScreepsReturnCode
+function StructureTerminal:send(resourceType, amount, destination, description) end
 
 ---@class StructureContainer : Structure
 ---@field store Store

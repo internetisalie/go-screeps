@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–4 are done; task 5 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–5 are done; task 6 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Four decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -68,13 +68,11 @@ waiting for production chains.
 3. **Storage tick.** Done: `tickStorage` (`internal/engine/processor.go`), as `storages/tick.js`.
 4. **Terminal structure.** Done: `StructureTerminal` with its RCL counts, cost, hits, 300,000
    store and capacity tick; `cooldownTime` saved and imported from `db.json`; `room.terminal`,
-   `cooldown`, `STRUCTURE.TERMINAL` and `TERMINAL_*` in Lua, with stubs. It has no methods yet.
-5. **Global phase and `Terminal.send`.** A phase after every room's tick in `World.Step`
-   (`internal/engine/processor.go`); `send(resourceType, amount, destination, description)` with the
-   energy cost `ceil(amount * (1 - exp(-dist / 30)))`, cooldown and incoming/outgoing transactions;
-   state in `WorldState` (`internal/engine/persist.go`). Tests: cost and cooldown against the
-   reference formula; a send arrives the same tick in both orders of the two rooms; save and load
-   keep transactions. Depends on 2 and 4.
+   `cooldown`, `STRUCTURE.TERMINAL` and `TERMINAL_*` in Lua, with stubs.
+5. **Global phase and `Terminal.send`.** Done: `terminal:send` (`internal/engine/terminal.go`) lands
+   in a global phase after every room's tick, with its energy cost, cooldown and a transaction;
+   the world keeps the last 1,000 transactions in `WorldState`. `World.UserTransactions` serves
+   task 6's `incomingTransactions` and `outgoingTransactions`.
 6. **`Game.market`.** `MARKET_*` constants; per-user credits; orders (`createOrder`, `cancelOrder`, `changeOrderPrice`,
    `extendOrder`, `deal`) with the 5% fee and terminal cooldown; queries (`getAllOrders` with
    filters, `getOrderById`, `getHistory`, `calcTransactionCost`, `incomingTransactions`,

@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,6 +20,8 @@ type WorldState struct {
 	Rooms      []RoomState       `json:"rooms"`
 	// Flags are each user's flags, sorted by name.
 	Flags map[string][]Flag `json:"flags,omitempty"`
+	// Transactions are the terminal sends that landed, oldest first.
+	Transactions []Transaction `json:"transactions,omitempty"`
 	// Segments are each user's RawMemory segments.
 	Segments map[string]SegmentState `json:"segments,omitempty"`
 	// Invaders turns on invader raids.
@@ -328,18 +331,19 @@ func (w *World) ExportState() WorldState {
 	}
 
 	return WorldState{
-		GameTime:    w.GameTime,
-		Users:       cloneStringMap(w.Users),
-		UserByName:  cloneStringMap(w.UserByName),
-		UserGCL:     cloneIntMap(w.UserGCL),
-		NextID:      w.nextID,
-		Status:      w.Status,
-		Rooms:       rooms,
-		Flags:       w.flagsState(),
-		Segments:    w.segmentsState(),
-		Invaders:    w.Invaders,
-		Strongholds: w.Strongholds,
-		KeeperRooms: w.KeeperRooms,
+		GameTime:     w.GameTime,
+		Users:        cloneStringMap(w.Users),
+		UserByName:   cloneStringMap(w.UserByName),
+		UserGCL:      cloneIntMap(w.UserGCL),
+		NextID:       w.nextID,
+		Status:       w.Status,
+		Rooms:        rooms,
+		Flags:        w.flagsState(),
+		Transactions: slices.Clone(w.Transactions),
+		Segments:     w.segmentsState(),
+		Invaders:     w.Invaders,
+		Strongholds:  w.Strongholds,
+		KeeperRooms:  w.KeeperRooms,
 	}
 }
 
@@ -433,6 +437,7 @@ func (w *World) ImportState(st WorldState) error {
 	}
 	w.Rooms = newRooms
 	w.flags = flagsFromState(st.Flags)
+	w.Transactions = slices.Clone(st.Transactions)
 	w.Invaders = st.Invaders
 	w.Strongholds = st.Strongholds
 	w.KeeperRooms = st.KeeperRooms

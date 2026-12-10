@@ -289,7 +289,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	tblSet(mod, "COST", rt.TableValue(makeIntTable(engine.BodyPartCost)))
 
 	// RESOURCE.* resource constants
-	tblSet(mod, "RESOURCE", rt.TableValue(makeStrTable(resourceConstants)))
+	tblSet(mod, "RESOURCE", rt.TableValue(makeStrTable(engine.ResourceConstants)))
 
 	// STRUCTURE.* structure type constants
 	tblSet(mod, "STRUCTURE", rt.TableValue(makeStrTable(map[string]string{
@@ -464,59 +464,6 @@ type methodSpec struct {
 	nArgs int
 }
 
-// resourceConstants are the resources the engine knows, by constant name:
-// screeps.RESOURCE, and what a store gives 0 for when it holds none.
-var resourceConstants = map[string]string{
-	"ENERGY":        engine.ResourceEnergy,
-	"HYDROGEN":      engine.ResourceHydrogen,
-	"OXYGEN":        engine.ResourceOxygen,
-	"UTRIUM":        engine.ResourceUtrium,
-	"LEMERGIUM":     engine.ResourceLemergium,
-	"KEANIUM":       engine.ResourceKeanium,
-	"ZYNTHIUM":      engine.ResourceZynthium,
-	"CATALYST":      engine.ResourceCatalyst,
-	"SILICON":       engine.ResourceSilicon,
-	"METAL":         engine.ResourceMetal,
-	"BIOMASS":       engine.ResourceBiomass,
-	"MIST":          engine.ResourceMist,
-	"UTRIUM_BAR":    engine.ResourceUtriumBar,
-	"LEMERGIUM_BAR": engine.ResourceLemergiumBar,
-	"ZYNTHIUM_BAR":  engine.ResourceZynthiumBar,
-	"KEANIUM_BAR":   engine.ResourceKeaniumBar,
-	"GHODIUM_MELT":  engine.ResourceGhodiumMelt,
-	"OXIDANT":       engine.ResourceOxidant,
-	"REDUCTANT":     engine.ResourceReductant,
-	"PURIFIER":      engine.ResourcePurifier,
-	"BATTERY":       engine.ResourceBattery,
-	"COMPOSITE":     engine.ResourceComposite,
-	"CRYSTAL":       engine.ResourceCrystal,
-	"LIQUID":        engine.ResourceLiquid,
-	"WIRE":          engine.ResourceWire,
-	"SWITCH":        engine.ResourceSwitch,
-	"TRANSISTOR":    engine.ResourceTransistor,
-	"MICROCHIP":     engine.ResourceMicrochip,
-	"CIRCUIT":       engine.ResourceCircuit,
-	"DEVICE":        engine.ResourceDevice,
-	"CELL":          engine.ResourceCell,
-	"PHLEGM":        engine.ResourcePhlegm,
-	"TISSUE":        engine.ResourceTissue,
-	"MUSCLE":        engine.ResourceMuscle,
-	"ORGANOID":      engine.ResourceOrganoid,
-	"ORGANISM":      engine.ResourceOrganism,
-	"ALLOY":         engine.ResourceAlloy,
-	"TUBE":          engine.ResourceTube,
-	"FIXTURES":      engine.ResourceFixtures,
-	"FRAME":         engine.ResourceFrame,
-	"HYDRAULICS":    engine.ResourceHydraulics,
-	"MACHINE":       engine.ResourceMachine,
-	"CONDENSATE":    engine.ResourceCondensate,
-	"CONCENTRATE":   engine.ResourceConcentrate,
-	"EXTRACT":       engine.ResourceExtract,
-	"SPIRIT":        engine.ResourceSpirit,
-	"EMANATION":     engine.ResourceEmanation,
-	"ESSENCE":       engine.ResourceEssence,
-}
-
 func (vm *BotVM) initMetatables() {
 	makeMT := func(methods map[string]methodSpec) *rt.Table {
 		mt := rt.NewTable()
@@ -561,7 +508,7 @@ func (vm *BotVM) initMetatables() {
 	// A store gives 0 for a known resource it holds none of, as Screeps'
 	// Store proxy does (game/store.js); pairs still sees only what it holds.
 	storeIdx := vm.storeMT.Get(rt.StringValue("__index")).AsTable()
-	for _, res := range resourceConstants {
+	for _, res := range engine.ResourceConstants {
 		tblSet(storeIdx, res, rt.IntValue(0))
 	}
 
@@ -627,6 +574,12 @@ func (vm *BotVM) initMetatables() {
 		"transferEnergy": {vm.linkTransferEnergy, 3},
 		"isActive":       {vm.structureIsActive, 1},
 		"destroy":        {vm.structureDestroy, 1},
+	})
+
+	vm.terminalMT = makeMT(map[string]methodSpec{
+		"send":     {vm.terminalSend, 5},
+		"isActive": {vm.structureIsActive, 1},
+		"destroy":  {vm.structureDestroy, 1},
 	})
 
 	vm.initFlagMT()
@@ -2105,20 +2058,11 @@ func mapRoomLinearDistance(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func resourceArgs(c *rt.GoCont, n int) (res string, amount, code int) {
 	res = optString(c, n)
 	amount = optInt(c, n+1)
-	if !knownResource[res] || amount < 0 {
+	if !engine.IsResource(res) || amount < 0 {
 		return res, amount, engine.ErrInvalidArgs
 	}
 	return res, amount, engine.OK
 }
-
-// knownResource is every resource the engine knows, by its value.
-var knownResource = func() map[string]bool {
-	m := make(map[string]bool, len(resourceConstants))
-	for _, r := range resourceConstants {
-		m[r] = true
-	}
-	return m
-}()
 
 func (vm *BotVM) creepTransfer(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	actorID, ok := extractTargetID(argAt(c, 0))
@@ -2179,7 +2123,7 @@ func (vm *BotVM) creepDrop(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
 	}
 	resType, amount, _ := resourceArgs(c, 1)
-	if !knownResource[resType] { // a negative amount is let through: drop.js drops nothing
+	if !engine.IsResource(resType) { // a negative amount is let through: drop.js drops nothing
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
 	}
 	vm.charge(chargeIntent)
@@ -2439,6 +2383,28 @@ func (vm *BotVM) linkTransferEnergy(t *rt.Thread, c *rt.GoCont) (rt.Cont, error)
 		ActorID:  actorID,
 		TargetID: targetID,
 		Amount:   amount,
+	})
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// terminalSend is StructureTerminal.send(resourceType, amount, destination, description).
+// A description that is given but not a string is ERR_INVALID_ARGS.
+func (vm *BotVM) terminalSend(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	actorID, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	desc := argAt(c, 4)
+	if _, isStr := desc.TryString(); !desc.IsNil() && !isStr {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+	}
+	vm.charge(chargeIntent)
+	code := vm.world.QueueTerminalSend(vm.UserID, engine.TerminalSendRequest{
+		ActorID:      actorID,
+		ResourceType: optString(c, 1),
+		Amount:       optInt(c, 2),
+		TargetRoom:   optString(c, 3),
+		Description:  optString(c, 4),
 	})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }

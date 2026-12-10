@@ -239,8 +239,10 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.siteMT)
 	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall,
 		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
-		engine.StructureInvaderCore, engine.StructureTerminal:
+		engine.StructureInvaderCore:
 		w.tbl.SetMetatable(vm.structMT)
+	case engine.StructureTerminal:
+		w.tbl.SetMetatable(vm.terminalMT)
 	}
 	return w
 }

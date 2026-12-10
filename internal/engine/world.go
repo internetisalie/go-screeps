@@ -130,6 +130,8 @@ type Entity struct {
 
 	// Creep: where its energy came from, for the viewer's energy flows; not saved.
 	energyFrom FlowEnd
+	// Terminal: the send terminal/send.js kept this tick for the global phase; not saved.
+	send *TerminalSendRequest
 }
 
 // SetAction logs an action target for the current tick (used by viewer action beams).
@@ -192,6 +194,8 @@ type World struct {
 	eventSeq  uint64
 	// flags are each user's flags by name (flags.go).
 	flags map[string]map[string]Flag
+	// Transactions are the terminal sends that landed, oldest first (terminal.go).
+	Transactions []Transaction
 	// segments are each user's RawMemory segments (segments.go), guarded by segMu.
 	segMu    sync.Mutex
 	segments map[string]*SegmentState

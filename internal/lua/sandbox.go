@@ -110,21 +110,22 @@ type BotVM struct {
 	visualCount  int
 
 	// Reusable metatables.
-	roomMT    *rt.Table
-	roomPosMT *rt.Table
-	terrainMT *rt.Table
-	visualMT  *rt.Table
-	storeMT   *rt.Table
-	creepMT   *rt.Table
-	spawnMT   *rt.Table
-	towerMT   *rt.Table
-	linkMT    *rt.Table
-	structMT  *rt.Table // every other structure: isActive, destroy
-	rampartMT *rt.Table // ramparts: isActive, destroy, setPublic
-	siteMT    *rt.Table // construction sites: remove
-	flagMT    *rt.Table
-	flags     flagState
-	flagsTbl  *rt.Table // this turn's Game.flags
+	roomMT     *rt.Table
+	roomPosMT  *rt.Table
+	terrainMT  *rt.Table
+	visualMT   *rt.Table
+	storeMT    *rt.Table
+	creepMT    *rt.Table
+	spawnMT    *rt.Table
+	towerMT    *rt.Table
+	linkMT     *rt.Table
+	terminalMT *rt.Table
+	structMT   *rt.Table // every other structure: isActive, destroy
+	rampartMT  *rt.Table // ramparts: isActive, destroy, setPublic
+	siteMT     *rt.Table // construction sites: remove
+	flagMT     *rt.Table
+	flags      flagState
+	flagsTbl   *rt.Table // this turn's Game.flags
 
 	eventLogs map[string]*rt.Table // this turn's parsed Room.getEventLog results, by room
 	segs      segmentState

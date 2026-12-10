@@ -8,7 +8,7 @@ Where the go-screeps engine (`internal/engine`) and its Lua player API (`interna
 - **Status**: `implemented` (matches), `partial` (exists but differs), `missing` (absent), `scaled` (differs on purpose: see below), `n/a`.
 - **A `—` in the Go column** means no Go code exists for that feature, so there is no line to cite. Where the nearest place is not named in the row: new object types belong in `internal/engine/structures.go:4-16` (type list), `internal/engine/processor.go:412-440` (`tickRoomEntity` dispatch) and `internal/engine/room_generation.go`; new player-API methods belong in `internal/lua/api.go:498-627` (`initMetatables`), with properties in `internal/lua/entity_wrap.go`.
 - **Impact**: **high** = changes what bots do, or makes a common strategy fail. **medium** = noticeable in some strategies or edge cases. **low** = cosmetic, rare, or a return code with no behavioural effect.
-- **Counts** (456 rows): 301 implemented, 89 partial, 56 missing, 8 scaled, 2 n/a. Some rows appear in two areas when a difference crosses areas (for example move-before-act, rampart hitsMax, isActive); the copies agree.
+- **Counts** (456 rows): 302 implemented, 90 partial, 54 missing, 8 scaled, 2 n/a. Some rows appear in two areas when a difference crosses areas (for example move-before-act, rampart hitsMax, isActive); the copies agree.
 
 ## Deliberate scaling (design choices, not gaps)
 
@@ -36,7 +36,7 @@ Ranked by how much they change what bots do; the rows below have both sides and 
 1. **NPCs (medium).** Stronghold generation is off unless turned on (`World.SetStrongholds`, sim-bench `-strongholds`; the viewer turns it on for new worlds) and, like raids, runs every 300 ticks rather than on the reference's five-minute cron. With strongholds off any room can be raided.
 2. **Player API gaps (low).** `RawMemory.set` takes only a JSON object and `get` reflects this turn's changes, since Memory is a live table; `signController`, `generateSafeMode`, `notifyWhenAttacked` and `StructureController.unclaim` are missing; `moveTo` and a few resource calls return different codes in edge cases.
 3. **Pathing edge cases (low).** `moveTo` returns OK where JS returns ERR_NO_PATH (already in range, or no path while creeps block the way, where Go retries ignoring creeps), `memory._move` does not exist, and a single-room `PathFinder.search` uses heuristic weight 1. Portals are absent.
-4. **Absent subsystems.** Labs, market, factory, power spawn, power creeps, nuker and nukes, observer, portals and deposits (deposit commodities exist only as stronghold loot, `internal/engine/commodities.go`). The terminal exists but cannot send yet. So players cannot boost, and nothing consumes minerals.
+4. **Absent subsystems.** Labs, market, factory, power spawn, power creeps, nuker and nukes, observer, portals and deposits (deposit commodities exist only as stronghold loot, `internal/engine/commodities.go`). Terminals can send between rooms, but nothing consumes minerals and players cannot boost.
 
 ## Say, link and tower intents
 
@@ -139,7 +139,7 @@ Go order (internal/engine/processor.go `Step`): GameTime++ -> reset actionLog/sa
 | A15 passive spawn regen | spawns/tick.js:46-49 with energyAvailable snapshot from processor.js:326 (all users, `off` excluded) | processor.go:169-179 (snapshot), :221-256 (`tickSpawn`, `regenSpawns`) | implemented | matches: one room-wide snapshot over every user, taken before the spawn ticks, leaving out `off` spawns and extensions | — |
 | A16 creep death / tombstone at end of tick | creeps/tick.js:93-136 | processor.go:401-410 (`tickCreep`) | implemented | both after the creep's own intents ran | low |
 | A17 dropped-resource decay | energy/tick.js:13; _create-energy.js:49-50 (new drops ticked same tick) | processor.go:382-388 (`tickResource`) | implemented | ceil(amount/1000), new drops decay the tick they appear, in both | low |
-| A18 global phase | processor/global.js:31-50 (inter-room creep moves after all rooms), power, market | — (room crossing inside movement.go; no market/power) | partial | inter-room timing: movement agent; market/power missing | low |
+| A18 global phase | processor/global.js:31-50 (inter-room creep moves after all rooms), power, market | `internal/engine/processor.go` (`processTerminalSends` after every room's tick); room crossing inside movement.go | partial | terminal sends run in a global phase after every room; inter-room timing: movement agent; market orders and power missing | low |
 
 ### B. Intent conflicts (creeps/intents.js vs Go slots)
 
@@ -590,10 +590,10 @@ Go has 14 structure types: the 12 in `internal/engine/structures.go` (spawn, ext
 | labs/unboost-creep.js + unboostCreep | `processor/intents/labs/unboost-creep.js:6`, `game/structures.js:443` | — | missing | — | low |
 | labs/run-reaction.js + runReaction | `processor/intents/labs/run-reaction.js:6`, `game/structures.js:317` | — | missing | — | low |
 | labs/reverse-reaction.js + reverseReaction | `processor/intents/labs/reverse-reaction.js:6`, `game/structures.js:360` | — | missing | — | low |
-| terminal/send.js + StructureTerminal.send | `processor/intents/terminal/send.js:6`, `game/structures.js:714` | — (`internal/engine/structure_requests.go`) | missing | — | low |
+| terminal/send.js + StructureTerminal.send | `processor/intents/terminal/send.js:6`, `game/structures.js:714`, `global-intents/market.js:14-93` | `internal/engine/terminal.go` (`QueueTerminalSend`, `stageTerminalSends`, `processTerminalSends`), `internal/lua/api.go` (`terminalSend`) | implemented | Matches: the API checks in order, send.js re-checked with the tick's other intents, the transfer in the global phase after every room (clamped to the receiver's free space, cost on what lands, TERMINAL_COOLDOWN, a transaction). Distance does not wrap, as the world does not; PWR_OPERATE_TERMINAL is absent. The world keeps the last 1,000 transactions. | low |
 | global-intents/market.js (orders, deals) | `processor/global-intents/market.js:7-600` | — | missing | No Game.market and no credits. | low |
 | game/market.js (Game.market API) | `game/market.js:31-190` | — (`internal/lua/api.go:651` refreshGame) | missing | — | low |
-| processor/global.js (global intent runner) | `processor/global.js:9-65` | — (`internal/engine/processor.go:11`) | missing | There is no global intent phase. Step() runs per room; the only world-wide work is invader raids and stronghold generation and expansion at the end of the tick (`processor.go:87-91`). | low |
+| processor/global.js (global intent runner) | `processor/global.js:9-65` | `internal/engine/processor.go` (`Step`) | partial | A global phase after every room runs terminal sends (`processTerminalSends`); market orders and power are absent. Invader raids and stronghold generation and expansion run at the end of the tick. | low |
 | factories/produce.js + StructureFactory.produce | `processor/intents/factories/produce.js:6`, `game/structures.js:1434` | — | missing | — | low |
 | power-spawns/intents.js | `processor/intents/power-spawns/intents.js:1` | — | missing | — | low |
 | power-spawns/process-power.js + processPower | `processor/intents/power-spawns/process-power.js:7`, `game/structures.js:613` | — | missing | No power and no GPL. | low |
