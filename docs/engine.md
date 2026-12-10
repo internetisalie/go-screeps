@@ -256,7 +256,9 @@ To run invaders or keepers from a Lua script, see [npc-scripts.md](npc-scripts.m
 
 A new local world is a fixed set of rooms generated at startup; nothing is generated later, and creeps
 cannot leave it. The viewer and `sim-bench` generate the 5 × 5 rooms around the starting room
-(`presets.EnsureNeighborhood` in `internal/presets`, radius 2) plus any rival or `-bot` room outside it.
+(`presets.EnsureNeighborhood` in `internal/presets`, radius 2) plus any rival or `-bot` room outside it. The
+viewer generates more as it is switched to other rooms; [world.md](world.md) plans a whole world made at
+launch instead.
 
 `World.GenerateRoom(name, seed)` (`internal/engine/room_generation.go`) builds a room from a per-room
 seed derived from the world seed and the room name (`presets.RoomSeed`): noise-based terrain in one of several

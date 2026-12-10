@@ -1,0 +1,89 @@
+# A whole world, made at launch
+
+Plan for making a local world a fixed map: every room generated when the world is made, from its
+seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
+something asked for: the launch, a bot's room, or the viewer looking somewhere.
+
+**Status (2026-12-10):** planned; no task started. Three decisions are open (see Open). Task 1
+waits for none of them.
+
+## What happens today
+
+- **The launch makes the 5 × 5 rooms around the starting room** (`presets.EnsureNeighborhood`,
+  radius 2, in `internal/ui/session.go`, `internal/ui/match_presets.go` `buildMatch` and
+  `cmd/sim-bench`), plus any rival or `-bot` room outside them (`attachRival`, `attachDirectories`).
+- **The viewer makes more as it looks.** A pan over a room's edge, and any other room switch (a
+  minimap click, the room field, a bot card, an event), generates the 5 × 5 rooms around the new room
+  (`worldScene.ensureNeighborhood`). The world's extent is the trail of where the camera went, and
+  the save holds that trail.
+- **Terrain depends on the order rooms were made in.** `World.GenerateRoom` copies an exit from a
+  neighbour that already exists and carves a random one otherwise (`roomGenerator.carveExits`), so
+  the same room name and seed give different terrain depending on which rooms came first.
+- **The edge is open.** A room at the edge of what exists has exits carved towards rooms that do not;
+  creeps cannot cross them (`movement.go` skips a missing destination) and `Game.map.describeExits`
+  leaves them out (`internal/lua/route.go` `roomExitsLocked`), but the terrain shows a passage.
+- **No highways.** Every room but a sector centre's nine is an ordinary room with a controller, two
+  sources and a mineral, including those on the 0 and 10 lines. The NPC market's crossroads
+  (`npc_market.go` `npcMarketRooms`) are coordinates, not rooms.
+- **`attachDirectories` seeds a `-bot` room with the world seed** instead of `presets.RoomSeed`.
+- **Cost of rooms.** `World.Step` with no bots takes 0.16 ms a tick for 25 generated rooms and 0.46 ms
+  for 121 (3 to 4 µs a room). Bot turns take milliseconds, so a whole sector does not show in the
+  tick rate.
+
+## Target
+
+- A new local world is a rectangle of rooms, its **bounds**, saved with it. The default is one
+  sector: the 9 × 9 rooms between highways and the highways around them, W10N10 to W0N0 (11 × 11,
+  121 rooms), which holds the default starting rooms (W9N7, rival W9N8).
+- **Every room in the bounds is generated when the world is made**, in a fixed order (row by row from
+  the north-west), so the world is a function of its seed and bounds alone.
+- **The edge is closed**: no exits face outward from a room on the bounds.
+- **Highway rooms** (a coordinate on a multiple of 10) have no controller, sources or mineral. The
+  crossroads where NPC orders sit are real rooms.
+- **Viewing never adds rooms.** Outside the bounds the 3D view and the minimap show the end of the
+  world; pans, jumps and the room field stay inside it.
+- A bot, rival or preset room outside the bounds is an error at launch, not a new room.
+
+## Tasks
+
+1. **Bounds in the engine.** `World.Bounds` (west, east, north, south room coordinates), saved and
+   loaded with the world (`persist.go`), and `World.InBounds(room)`. A world with no bounds (a save
+   made before this, an imported `db.json`) behaves as today. Tests: bounds round-trip through a save;
+   `InBounds` at each edge and corner, both sides of the 0 line.
+2. **Highway rooms.** `GenerateRoom` lays out a room on a highway with terrain and exits but no
+   controller, sources or mineral; `RoomMineral` is not asked for one. Keeper rooms are unchanged.
+   Tests: a highway room's objects; the NPC market's crossroads rooms are highway rooms; the starter
+   bot never claims or mines one (scenario).
+3. **Whole-world generation.** `presets.GenerateWorld(w, seed, bounds)` generates every room in the
+   bounds in a fixed order, and `carveExits` carves no exit on an edge that faces out of the bounds.
+   The launch, `buildMatch` and `sim-bench` call it instead of `EnsureNeighborhood`; a bot, rival or
+   `-bot` room outside the bounds fails the launch with a message naming the bounds;
+   `attachDirectories` uses `presets.RoomSeed`. Tests: the same seed gives identical terrain whatever
+   order the rooms are asked for in; no exit tile on an outer edge; every room in the bounds exists
+   after launch.
+4. **Loading saves.** A save with bounds is used as it is. A save without them gets the smallest
+   whole-sector bounds that hold its rooms, saved from then on; rooms missing inside them are
+   generated, and every saved room is kept, including one outside them. Tests: an old 5 × 5 save
+   loads into one sector with 121 rooms and its own rooms unchanged; a save with a room in a second
+   sector gets bounds covering both.
+5. **Viewer.** Remove `worldScene.ensureNeighborhood`. A pan stops recentring onto a room outside the
+   bounds; the minimap, the room field, bookmarks and the sector map refuse such a room. The 3D view
+   draws nothing past the bounds but a world-edge line, and the minimap draws the outside as void
+   with the edge marked. Tests: a pan past the edge keeps the room in view inside the bounds; a jump
+   outside is refused; a switch adds no rooms (`TestSwitchRoomGeneratesNeighborhood` becomes its
+   opposite).
+6. **Bots and scenarios.** The starter's scouts and expansion pick only rooms `describeExits`
+   reaches, so they stay inside; check with a long `sim-bench` run that no bot errors on the edge,
+   and that `make scenario` passes.
+7. **Benchmarks and docs.** `sim-bench` throughput on the default world before and after;
+   [engine.md](engine.md) world generation and headless runs, [ui.md](ui.md) for the edge.
+
+## Open
+
+- **Default size.** One sector (recommended: room to expand, 0.5 ms a tick), or a size per launch
+  (`-sectors N`, and a choice in the New World dialog). One sector first; the flag can follow.
+- **Highway terrain.** Screeps highways are mostly open plain. Generate them open, or with the
+  ordinary archetypes minus the objects? Open plain reads as a highway on the map; recommended.
+- **Snapshot lines.** Whole-world generation changes every new world's terrain, so `sim-bench -regrow`
+  starts a different line from the same seed. Existing lines keep their saves. Accept, or keep the old
+  generator behind a world version for lines made before?
