@@ -99,7 +99,7 @@ phases named here, are in [industry.md](industry.md). Each item waits for the ph
 - **UC-10.7 Production Pipelines** **`[Should]`** `[Planned]` — Phases 2–3. The lab reactions and factory recipes running, their cooldowns and inputs, and the boosts applied to creeps.
 - **UC-10.8 Industry Models** **`[Should]`** `[Planned]` — Phases 2–3. 3D models for lab, factory and deposit, and action visuals for reactions, production and terminal transfers.
 - **UC-10.9 Industrial Sandbox Tools** **`[Could]`** `[Partial]` — Phase 1. Seed a stockpile, place a terminal or labs, spawn a deposit, and inject NPC orders or a price shock, alongside Send test raid. Built: a terminal, stockpiles and credits, NPC orders and price shocks; labs and deposits wait for their phases.
-- **UC-10.10 Empire Inventory & Finances** **`[Could]`** `[Done]` — Phase 1. On the Colonies page, per player: resource totals across their rooms with their trend, and their finances — credits and rate, what they sold and bought, each deal against the day's price, and the energy deals cost. Finances move to their own Colonies tab if they do not fit. See [ui.md](ui.md#finances-tab).
+- **UC-10.10 Empire Inventory & Finances** **`[Could]`** `[Done]` — Phase 1. A Finances page beside Colonies, per player: resource totals across their rooms with their trend, and their finances — credits and rate, what they sold and bought, each deal against the day's price, and the energy deals cost. See [ui.md](ui.md#finances).
 
 ---
 

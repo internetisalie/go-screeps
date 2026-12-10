@@ -22,13 +22,7 @@ import (
 	"go-screeps/internal/ui/widgets"
 )
 
-// The Colonies page's tabs.
-const (
-	coloniesTab = iota
-	financesTab
-)
-
-// financeDealsShown is how many of a player's deals the Finances tab lists.
+// financeDealsShown is how many of a player's deals the Finances page lists.
 const financeDealsShown = 30
 
 // playerDeal is one market deal from one player's side.
@@ -113,7 +107,7 @@ func resourceOrder(names []string) []string {
 	return append(out, rest...)
 }
 
-// financeUser is the player the Finances tab shows: the one picked, else the first bot.
+// financeUser is the player the Finances page shows: the one picked, else the first bot.
 func (s *coloniesPaneState) financeUser(bots []*lua.BotVM) *lua.BotVM {
 	for _, b := range bots {
 		if b.UserID == s.financePlayer {
@@ -127,16 +121,10 @@ func (s *coloniesPaneState) financeUser(bots []*lua.BotVM) *lua.BotVM {
 	return bots[0]
 }
 
-// coloniesTabs is the strip over the Colonies page: its tabs, and on Finances the player
-// picker.
-func (s *coloniesPaneState) coloniesTabs(th *theme.Theme, bot *lua.BotVM, bots []*lua.BotVM) core.Widget {
-	pick := func(tab int) func() { return func() { s.SetState(func() { s.tab = tab }) } }
-	children := []core.Widget{
-		widgets.Pill(th, icons.Glyph("colonies"), "Colonies", s.tab == coloniesTab, pick(coloniesTab)),
-		widgets.Pill(th, icons.Glyph("coins"), "Finances", s.tab == financesTab, pick(financesTab)),
-		basic.Expanded{Child: basic.SizedBox{}},
-	}
-	if s.tab == financesTab && bot != nil {
+// financesBar is the strip over the Finances page: the player picker.
+func (s *coloniesPaneState) financesBar(th *theme.Theme, bot *lua.BotVM, bots []*lua.BotVM) core.Widget {
+	children := []core.Widget{basic.Expanded{Child: basic.SizedBox{}}}
+	if bot != nil {
 		children = append(children, basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
 			menu := func() []overlay.MenuItem {
 				items := make([]overlay.MenuItem, len(bots))
@@ -156,7 +144,7 @@ func (s *coloniesPaneState) coloniesTabs(th *theme.Theme, bot *lua.BotVM, bots [
 	return widgets.Bar(th, children...)
 }
 
-// financesOverview is the Finances tab (UC-10.10): the room directory, the player's credits
+// financesOverview is the Finances page (UC-10.10): the room directory, the player's credits
 // and trades, and its stock with how it changed.
 func (s *coloniesPaneState) financesOverview(th *theme.Theme, bot *lua.BotVM, rooms []dashboardRoom, strategies []lua.BotSummary) core.Widget {
 	directory := s.roomDirectory(th, rooms, strategies)

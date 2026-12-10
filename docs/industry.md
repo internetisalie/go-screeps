@@ -107,7 +107,7 @@ waiting for production chains.
     resource in a store and the terminal's cooldown on the selection card (UC-10.3), the Market page
     (UC-10.4; `World.MarketCandles` keeps each market day's open, high, low and close), the Shipments
     layer on the minimap (UC-10.5), trade and extract events (UC-10.6), the industrial sandbox tools
-    (UC-10.9) and the Colonies page's Finances tab (UC-10.10). See [ui.md](ui.md).
+    (UC-10.9) and the Finances page (UC-10.10). See [ui.md](ui.md).
 
 **Done when:** on the industry preset, `starter` builds a terminal, sells minerals and buys what it
 lacks over a 20,000-tick `sim-bench` run with credits rising; the market page shows its orders and

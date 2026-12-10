@@ -18,19 +18,22 @@ type viewerPage uint8
 const (
 	worldPage viewerPage = iota
 	coloniesPage
+	financesPage
 	marketPage
 	profilerPage
 	logsPage
 	consolePage
 )
 
-// pageInfo names a page, its icon and its shortcut; Market has none (UC-8.1 adds no keys).
+// pageInfo names a page, its icon and its shortcut; Finances and Market have none (UC-8.1 adds
+// no keys).
 var pageInfo = map[viewerPage]struct {
 	name, key string
 	icon      *paint.Path
 }{
 	worldPage:    {"World", "F1", icons.Glyph("world")},
 	coloniesPage: {"Colonies", "F2", icons.Glyph("colonies")},
+	financesPage: {"Finances", "", icons.Glyph("coins")},
 	marketPage:   {"Market", "", icons.Glyph("market")},
 	profilerPage: {"Profiler", "F3", icons.Glyph("profiler")},
 	logsPage:     {"Logs", "F4", icons.Glyph("logs")},
@@ -78,7 +81,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 			})
 		})
 	return toolGroups(th,
-		[]core.Widget{worldButton, nav(coloniesPage), nav(marketPage)},
+		[]core.Widget{worldButton, nav(coloniesPage), nav(financesPage), nav(marketPage)},
 		[]core.Widget{nav(profilerPage), nav(logsPage), nav(consolePage)},
 		[]core.Widget{
 			widgets.IconButton("Remote Server", "Remote Server", icons.Glyph("server"), s.session.remote != nil, s.openRemoteDialog),

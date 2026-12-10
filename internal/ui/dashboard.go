@@ -230,14 +230,14 @@ type coloniesModel struct {
 	cardScroll      basic.ScrollController
 	eventFilter     string
 	previewID       uint64
-	tab             int    // coloniesTab or financesTab
-	financePlayer   string // the user ID the Finances tab shows
+	financePlayer   string // the user ID the Finances page shows
 	financeScroll   basic.ScrollController
 	inventoryScroll basic.ScrollController
 }
 
 // coloniesPane is the Colonies page: the room directory, the colony cards
-// with the sector minimap, and the event feed. It is a widget of its own, so
+// with the sector minimap, and the event feed; with finances set, the Finances page, which
+// shares its room directory. It is a widget of its own, so
 // picking a colony, an event or a filter redraws only the page. What leaves
 // the page goes through the viewer: open shows a room in World, openTile
 // centres the camera on a tile there, and saved stores the bookmarks.
@@ -246,6 +246,7 @@ type coloniesPane struct {
 	model    *coloniesModel
 	runner   *lua.LocalRunner
 	room     string // the room World shows, the sector's centre when no colony is
+	finances bool   // the Finances page
 	open     func(room string)
 	openTile func(room string, x, y int)
 	saved    func()
@@ -266,11 +267,11 @@ func (s *coloniesPaneState) DidUpdateWidget(core.Widget) { s.coloniesModel = s.W
 func (s *coloniesPaneState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	runner := s.Widget().runner
+	if !s.Widget().finances {
+		return s.coloniesOverview(th)
+	}
 	bots := runner.Bots()
 	bot := s.financeUser(bots)
-	body := s.coloniesOverview(th)
-	if s.tab == financesTab {
-		body = s.financesOverview(th, bot, ownedRoomCards(runner.World()), runner.BotSummaries())
-	}
-	return basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.coloniesTabs(th, bot, bots), basic.Expanded{Child: body}}}
+	body := s.financesOverview(th, bot, ownedRoomCards(runner.World()), runner.BotSummaries())
+	return basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.financesBar(th, bot, bots), basic.Expanded{Child: body}}}
 }

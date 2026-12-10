@@ -21,7 +21,8 @@ and the failure banner (below).
 | Page | Key | Storyboard | Capture (2026-12-03) | Code |
 |---|---|---|---|---|
 | World | F1 | [SB-1](mockups/SB-1.jpg), [SB-2](mockups/SB-2.jpg) | [ui-world](captures/ui-world.png) | `world_page.go`, `tactical.go`, `inspector.go` |
-| Colonies | F2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go`, `finances.go` |
+| Colonies | F2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go` |
+| Finances | — | UC-10.10 (local only) | — | `finances.go` |
 | Market | — | UC-10.4 mockup (local only) | — | `market.go` |
 | Profiler | F3 | [SB-4](mockups/SB-4.jpg) | [ui-profiler](captures/ui-profiler.png), [NPC script](captures/ui-profiler-npc.png) | `workbench.go` |
 | Logs | F4 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
@@ -229,7 +230,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 
 A dashboard of every owned room. Storyboard [SB-3](mockups/SB-3.jpg). Capture:
 [ui-colonies](captures/ui-colonies.png), with a bookmarked room and a combat event previewed. Local
-simulations only. A strip over the page picks its tab: Colonies (below) or Finances.
+simulations only.
 
 ### Layout contract
 
@@ -264,9 +265,10 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
   (hivemind, raider, expansion) and a 192 × 192 destroyed tower, sized for 2× displays. The 1254 × 1254
   masters are kept locally in `docs/art/sb-3/`, which is git-ignored.
 
-### Finances tab
+## Finances
 
-UC-10.10, one player at a time, picked at the strip's right (the first bot by default). Three columns
+UC-10.10, on the toolbar beside Colonies; local simulations only, no key. One player at a time,
+picked at the strip's right (the first bot by default). Three columns
 at 16 / 46 / 38: the room directory; Finances, with the player's credits, their change per tick, a
 chart of them over the runner's samples (every 10 ticks, the last 2,000 ticks), a table per resource of
 what it sold and bought, the average price it got and the market's latest daily average, the energy
@@ -277,7 +279,7 @@ older ones drop out; samples start when the world is loaded.
 
 ## Market
 
-UC-10.4, the market as a whole; a player's own finances are on the Colonies page. Local simulations
+UC-10.4, the market as a whole; a player's own finances are on the Finances page. Local simulations
 only, no key. Three columns at 19 / 48 / 33.
 
 | Region | Contents |

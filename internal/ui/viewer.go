@@ -287,9 +287,9 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	var body core.Widget
 	switch {
-	case s.page == coloniesPage && s.session.localRunner != nil:
+	case (s.page == coloniesPage || s.page == financesPage) && s.session.localRunner != nil:
 		body = coloniesPane{
-			model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room,
+			model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room, finances: s.page == financesPage,
 			open: s.openWorldRoom, openTile: s.openWorldTile, saved: s.syncViewerState,
 		}
 	case s.page == marketPage && s.session.localRunner != nil:

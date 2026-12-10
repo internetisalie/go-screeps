@@ -1,7 +1,7 @@
 package lua
 
 // FinanceSample is one bot's credits and stock after a tick, which the top bar's credit rate
-// and the Colonies page's Finances tab chart.
+// and the Finances page's chart.
 type FinanceSample struct {
 	Tick    int64
 	Credits int64 // millicredits

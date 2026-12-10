@@ -75,7 +75,7 @@ type (
 	// upgrading (Upgrade), building and repairing (Work); the ledger's Spawn
 	// and Tower; and the fill rings' Full, Empty and Track.
 	Energy struct{ Harvest, Haul, Deliver, Upgrade, Work, Spawn, Tower, Full, Empty, Track geom.Color }
-	// Market is the Market page's and the Finances tab's: a candle that closed above its open
+	// Market is the Market page's and the Finances page's: a candle that closed above its open
 	// (Rise) or below (Fall), the day's average (Average), the volume bars (Volume), buy and
 	// sell orders, and each resource's own colour, Other for one not listed.
 	Market struct {
