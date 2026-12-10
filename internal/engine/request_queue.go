@@ -12,6 +12,7 @@ type pendingRequests struct {
 	towers    []TowerAction
 	cores     []CoreAction
 	links     []LinkTransferRequest
+	labs      []LabAction
 	sends     []TerminalSendRequest
 	market    []authorized[MarketIntent]
 	spawns    []authorized[SpawnAction]
@@ -113,6 +114,7 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.towers = append(out.towers, p.towers...)
 		out.cores = append(out.cores, p.cores...)
 		out.links = append(out.links, p.links...)
+		out.labs = append(out.labs, p.labs...)
 		out.sends = append(out.sends, p.sends...)
 		out.market = append(out.market, p.market...)
 		out.spawns = append(out.spawns, p.spawns...)

@@ -70,6 +70,7 @@ func (w *World) Step() {
 	deltas := newCombatDeltas(w)
 	processCreepActions(w, pending.creeps, deltas)
 	processTowers(w, pending.towers, deltas)
+	processLabs(w, pending.labs)
 	processCoreActions(w, pending.cores)
 	processLinks(w, roomNames, pending.links)
 	stageTerminalSends(w, pending.sends)

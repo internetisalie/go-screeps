@@ -99,3 +99,99 @@ func ReactionReagents(product string) (a, b string, ok bool) {
 	}
 	return "", "", false
 }
+
+// reactionList is REACTIONS as reagent, reagent, product, in the reference's key order, which
+// getReactionVariants follows: reverseReaction takes the first variant that fits its labs.
+var reactionList = [][3]string{
+	{"H", "O", "OH"},
+	{"H", "L", "LH"},
+	{"H", "K", "KH"},
+	{"H", "U", "UH"},
+	{"H", "Z", "ZH"},
+	{"H", "G", "GH"},
+	{"O", "H", "OH"},
+	{"O", "L", "LO"},
+	{"O", "K", "KO"},
+	{"O", "U", "UO"},
+	{"O", "Z", "ZO"},
+	{"O", "G", "GO"},
+	{"Z", "K", "ZK"},
+	{"Z", "H", "ZH"},
+	{"Z", "O", "ZO"},
+	{"L", "U", "UL"},
+	{"L", "H", "LH"},
+	{"L", "O", "LO"},
+	{"K", "Z", "ZK"},
+	{"K", "H", "KH"},
+	{"K", "O", "KO"},
+	{"G", "H", "GH"},
+	{"G", "O", "GO"},
+	{"U", "L", "UL"},
+	{"U", "H", "UH"},
+	{"U", "O", "UO"},
+	{"OH", "UH", "UH2O"},
+	{"OH", "UO", "UHO2"},
+	{"OH", "ZH", "ZH2O"},
+	{"OH", "ZO", "ZHO2"},
+	{"OH", "KH", "KH2O"},
+	{"OH", "KO", "KHO2"},
+	{"OH", "LH", "LH2O"},
+	{"OH", "LO", "LHO2"},
+	{"OH", "GH", "GH2O"},
+	{"OH", "GO", "GHO2"},
+	{"X", "UH2O", "XUH2O"},
+	{"X", "UHO2", "XUHO2"},
+	{"X", "LH2O", "XLH2O"},
+	{"X", "LHO2", "XLHO2"},
+	{"X", "KH2O", "XKH2O"},
+	{"X", "KHO2", "XKHO2"},
+	{"X", "ZH2O", "XZH2O"},
+	{"X", "ZHO2", "XZHO2"},
+	{"X", "GH2O", "XGH2O"},
+	{"X", "GHO2", "XGHO2"},
+	{"ZK", "UL", "G"},
+	{"UL", "ZK", "G"},
+	{"LH", "OH", "LH2O"},
+	{"ZH", "OH", "ZH2O"},
+	{"GH", "OH", "GH2O"},
+	{"KH", "OH", "KH2O"},
+	{"UH", "OH", "UH2O"},
+	{"LO", "OH", "LHO2"},
+	{"ZO", "OH", "ZHO2"},
+	{"KO", "OH", "KHO2"},
+	{"UO", "OH", "UHO2"},
+	{"GO", "OH", "GHO2"},
+	{"LH2O", "X", "XLH2O"},
+	{"KH2O", "X", "XKH2O"},
+	{"ZH2O", "X", "XZH2O"},
+	{"UH2O", "X", "XUH2O"},
+	{"GH2O", "X", "XGH2O"},
+	{"LHO2", "X", "XLHO2"},
+	{"UHO2", "X", "XUHO2"},
+	{"KHO2", "X", "XKHO2"},
+	{"ZHO2", "X", "XZHO2"},
+	{"GHO2", "X", "XGHO2"},
+}
+
+// ReactionVariants is utils.getReactionVariants: every reagent pair that makes compound, in the
+// reference's order.
+func ReactionVariants(compound string) [][2]string {
+	var out [][2]string
+	for _, r := range reactionList {
+		if r[2] == compound {
+			out = append(out, [2]string{r[0], r[1]})
+		}
+	}
+	return out
+}
+
+// TotalReactionTime is utils.calcTotalReactionsTime: the reaction time of compound and of
+// every reaction below it, 0 for a resource no reaction makes.
+func TotalReactionTime(compound string) int {
+	t, ok := ReactionTime[compound]
+	if !ok {
+		return 0
+	}
+	a, b, _ := ReactionReagents(compound)
+	return t + TotalReactionTime(a) + TotalReactionTime(b)
+}

@@ -105,6 +105,32 @@ function StructureLink:transferEnergy(target, amount) end
 ---@field energy integer
 ---@field energyCapacity integer
 
+---Makes lab1's and lab2's minerals into their compound here: LAB.REACTION_AMOUNT of each, both
+---within range 2; cools down for REACTION_TIME of the product.
+---@param lab1 StructureLab
+---@param lab2 StructureLab
+---@return integer
+function StructureLab:runReaction(lab1, lab2) end
+
+---Splits LAB.REACTION_AMOUNT of this lab's compound into its reagents, into lab1 and lab2.
+---@param lab1 StructureLab
+---@param lab2 StructureLab
+---@return integer
+function StructureLab:reverseReaction(lab1, lab2) end
+
+---Boosts an adjacent creep's parts with this lab's compound: LAB.BOOST_MINERAL and
+---LAB.BOOST_ENERGY a part, all it can or bodyPartsCount parts.
+---@param creep Creep
+---@param bodyPartsCount? integer
+---@return integer
+function StructureLab:boostCreep(creep, bodyPartsCount) end
+
+---Takes every boost off an adjacent creep of yours, dropping LAB.UNBOOST_MINERAL of each
+---compound a part; the lab cools down for the reactions they took.
+---@param creep Creep
+---@return integer
+function StructureLab:unboostCreep(creep) end
+
 ---Holds 300,000 of any resources from RCL 6.
 ---@class StructureTerminal : Structure
 ---@field store Store

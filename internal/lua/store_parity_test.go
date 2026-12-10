@@ -173,6 +173,19 @@ func TestTerminalBinding(t *testing.T) {
 	lab.AddStore(engine.ResourceEnergy, 500)
 	lab.AddStore(engine.ResourceHydrogen, 1000)
 	room.Entities["lab"] = lab
+	for id, store := range map[string]map[string]int{"labO": {engine.ResourceOxygen: 100}, "labOut": nil} {
+		x := map[string]int{"labO": 35, "labOut": 33}[id]
+		l := &engine.Entity{
+			ID: id, Type: engine.StructureLab, Room: "W1N1", X: x, Y: 31, User: c["A"].User,
+			Hits: engine.LabHits, HitsMax: engine.LabHits, Store: map[string]int{},
+			StoreCapacity:         engine.LabEnergyCapacity + engine.LabMineralCapacity,
+			StoreCapacityResource: map[string]int{engine.ResourceEnergy: engine.LabEnergyCapacity},
+		}
+		for res, n := range store {
+			l.AddStore(res, n)
+		}
+		room.Entities[id] = l
+	}
 	room.Entities["spawn"] = &engine.Entity{
 		ID: "spawn", Type: engine.StructureSpawn, Room: "W1N1", X: 32, Y: 30, User: c["A"].User, Name: "Spawn1",
 		Hits: 5000, HitsMax: 5000, Store: map[string]int{engine.ResourceEnergy: 100},
@@ -212,6 +225,12 @@ return function(Game)
     is(lab.store:getFreeCapacity("O"), nil, "a lab holding H takes no O")
     is(screeps.CONTROLLER_STRUCTURES[S.LAB][8], 10, "ten labs at RCL 8")
     is(screeps.CONSTRUCTION_COST[S.LAB], 50000, "lab cost")
+    local out, labO = Game.getObjectById("labOut"), Game.getObjectById("labO")
+    is(out:runReaction(lab, labO), screeps.OK, "runReaction")
+    is(out:runReaction(lab, nil), screeps.ERR.INVALID_TARGET, "runReaction with no second lab")
+    is(out:reverseReaction(lab, labO), screeps.ERR.NOT_ENOUGH_RESOURCES, "reverseReaction on an empty lab")
+    is(lab:boostCreep(Game.creeps.A), screeps.ERR.NOT_IN_RANGE, "boostCreep from afar")
+    is(lab:unboostCreep(Game.creeps.A), screeps.ERR.TIRED, "unboostCreep while cooling down")
     is(term.hitsMax, 3000, "hitsMax")
     is(term:isActive(), true, "a structure's methods")
     local RES, ERR = screeps.RESOURCE, screeps.ERR

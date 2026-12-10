@@ -632,6 +632,15 @@ func (vm *BotVM) initMetatables() {
 		"destroy":  {vm.structureDestroy, 1},
 	})
 
+	vm.labMT = makeMT(map[string]methodSpec{
+		"runReaction":     {vm.labReaction(engine.LabRunReaction), 3},
+		"reverseReaction": {vm.labReaction(engine.LabReverseReaction), 3},
+		"boostCreep":      {vm.labBoost(engine.LabBoostCreep), 3},
+		"unboostCreep":    {vm.labBoost(engine.LabUnboostCreep), 2},
+		"isActive":        {vm.structureIsActive, 1},
+		"destroy":         {vm.structureDestroy, 1},
+	})
+
 	vm.initFlagMT()
 	vm.initMarketMT()
 
@@ -2995,4 +3004,41 @@ func appendRoomEdge(coords [][2]int, room *engine.Room, edge int) [][2]int {
 		}
 	}
 	return coords
+}
+
+// labCall queues a lab method built from its arguments. A reagent lab or creep that is no
+// object leaves its id empty, so the engine answers it in the reference's check order.
+func (vm *BotVM) labCall(t *rt.Thread, c *rt.GoCont, build func(labID string) engine.LabAction) (rt.Cont, error) {
+	labID, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	vm.charge(chargeIntent)
+	code := vm.world.QueueLabAction(vm.UserID, build(labID))
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// labReaction is StructureLab.runReaction(lab1, lab2) or reverseReaction(lab1, lab2).
+func (vm *BotVM) labReaction(kind string) func(*rt.Thread, *rt.GoCont) (rt.Cont, error) {
+	return func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+		lab1, _ := extractTargetID(argAt(c, 1))
+		lab2, _ := extractTargetID(argAt(c, 2))
+		return vm.labCall(t, c, func(id string) engine.LabAction {
+			return engine.LabAction{Kind: kind, LabID: id, Lab1: lab1, Lab2: lab2}
+		})
+	}
+}
+
+// labBoost is StructureLab.boostCreep(creep, bodyPartsCount) or unboostCreep(creep).
+func (vm *BotVM) labBoost(kind string) func(*rt.Thread, *rt.GoCont) (rt.Cont, error) {
+	return func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+		creep, _ := extractTargetID(argAt(c, 1))
+		parts := 0
+		if kind == engine.LabBoostCreep {
+			parts = optInt(c, 2)
+		}
+		return vm.labCall(t, c, func(id string) engine.LabAction {
+			return engine.LabAction{Kind: kind, LabID: id, CreepID: creep, BodyParts: parts}
+		})
+	}
 }

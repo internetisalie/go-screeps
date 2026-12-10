@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 4 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 5 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -158,11 +158,10 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    `energyCapacity` and `cooldown`; labs are saved, imported from `db.json`, placeable as sites
    or built in the sandbox, and show on the minimap. They have no 3D model until task 11
    (`internal/engine/lab_test.go`, `internal/lua/store_parity_test.go`).
-4. **Lab intents.** `runReaction`, `reverseReaction`, `boostCreep` and `unboostCreep` with the
-   reference's check order, codes, range-2 and range-1 geometry, amounts and cooldowns
-   (`processor/intents/labs/*.js`, `game/structures.js`), run in the reference's place in the
-   tick. Boosted bodies already work (`internal/engine/boosts.go`). Depends on task 3; tested case
-   by case against the reference.
+4. **Lab intents.** Done (`internal/engine/labs.go`): `runReaction`, `reverseReaction`,
+   `boostCreep` and `unboostCreep`, with the reference's check order and codes, range 2 for
+   reagent labs and 1 for creeps, amounts and cooldowns, run with the other structures' intents
+   after the creeps' (`internal/engine/lab_intents_test.go`, `internal/lua/store_parity_test.go`).
 5. **Boosted movement parity.** `creepHeavyParts` counts loaded CARRY parts with the capacity a
    boost gives them and leaves dead parts out, as the reference; tested with a `KH`-boosted hauler
    whose fatigue matches. Depends on task 4.
