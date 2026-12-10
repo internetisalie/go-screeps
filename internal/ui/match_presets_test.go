@@ -150,3 +150,27 @@ func TestOpenMatchRunsBuiltWorld(t *testing.T) {
 		t.Errorf("the old autosave is still there: %v", err)
 	}
 }
+
+// A new world lays out its minerals by the launch seed, and its 5×5 rooms have all seven.
+func TestNeighborhoodMapSeed(t *testing.T) {
+	w := engine.NewWorld()
+	ensureNeighborhood(w, "W5N5", 4242, 2)
+	if w.MapSeed != 4242 {
+		t.Errorf("MapSeed %d, want 4242", w.MapSeed)
+	}
+	found := map[string]bool{}
+	for _, name := range w.RoomNames() {
+		for _, e := range w.GetRoom(name).Entities {
+			if e.Type == engine.TypeMineral {
+				found[e.MineralType] = true
+			}
+		}
+	}
+	if len(found) != len(engine.BaseMinerals) {
+		t.Errorf("%d minerals: %v", len(found), found)
+	}
+	ensureNeighborhood(w, "W8N5", 99, 1)
+	if w.MapSeed != 4242 {
+		t.Error("growing a world changed its map seed")
+	}
+}

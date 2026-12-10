@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–7 are done; task 8 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–8 are done; task 9 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Three decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -83,9 +83,9 @@ waiting for production chains.
    Prices drift by resource and tick within ±25% of a base price (hashed per market day,
    interpolated between days), NPCs buy at 0.8 and sell at 1.25 of it, and orders refill every
    100 ticks. Prices do not yet respond to what players supply.
-8. **Mineral diversity.** `placeResources` (`internal/engine/room_generation.go`) guarantees every
-   base mineral in each generated 5×5 area. Test: every seed in a sample of 200 gives all seven.
-   Depends on nothing.
+8. **Mineral diversity.** Done: `RoomMineral` (`internal/engine/room_generation.go`) picks each
+   room's mineral from its coordinates and the world's `MapSeed`, so every 3×3 block of rooms,
+   keeper rooms included, has all seven base minerals.
 9. **Industry preset.** A New World preset (`internal/ui/match_presets.go`): invaders and
    strongholds off, colonies started mid-game with the structures `starter`'s planner would have
    built and a seeded storage. Tests: the preset's world has the RCL, structures and storage it

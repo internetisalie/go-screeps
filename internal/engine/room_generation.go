@@ -514,7 +514,6 @@ func (g *roomGenerator) placeResources(w *World) {
 		ProgressTotal: 0,
 	}
 
-	minerals := []string{ResourceHydrogen, ResourceOxygen, ResourceUtrium, ResourceLemergium, ResourceKeanium, ResourceZynthium, ResourceCatalyst}
 	g.clearArea(minPos[0], minPos[1], 1)
 	minID := w.nextEntityID("min")
 	room.Entities[minID] = &Entity{
@@ -523,9 +522,32 @@ func (g *roomGenerator) placeResources(w *World) {
 		Room:        name,
 		X:           minPos[0],
 		Y:           minPos[1],
-		MineralType: minerals[rng.Intn(len(minerals))],
+		MineralType: g.roomMineral(w),
 	}
 	density := pickDensity(rng.Float64())
 	room.Entities[minID].Density = density
 	room.Entities[minID].MineralAmount = MineralDensity[density]
+}
+
+// BaseMinerals are the seven minerals a room can have.
+var BaseMinerals = []string{ResourceHydrogen, ResourceOxygen, ResourceUtrium, ResourceLemergium, ResourceKeanium, ResourceZynthium, ResourceCatalyst}
+
+// RoomMineral is the mineral of the room at world coordinates (wx, wy) for mapSeed:
+// BaseMinerals permuted by the seed, indexed by (wx + a·wy) mod 7 with a from 2 to 5 by the
+// seed. For those a, the nine values of any 3×3 block of rooms cover every residue mod 7, so
+// every 3×3 block, and so every 5×5 area, has all seven minerals.
+func RoomMineral(wx, wy int, mapSeed int64) string {
+	rng := rand.New(rand.NewSource(mapSeed))
+	perm := rng.Perm(len(BaseMinerals))
+	a := 2 + rng.Intn(4)
+	n := len(BaseMinerals)
+	return BaseMinerals[perm[((wx+a*wy)%n+n)%n]]
+}
+
+// roomMineral is the mineral for the room being generated. It consumes one draw of the room's
+// generator, so the density drawn after it stays what each room seed gives.
+func (g *roomGenerator) roomMineral(w *World) string {
+	_ = g.rng.Intn(len(BaseMinerals))
+	wx, wy, _ := ParseRoomCoords(g.Name)
+	return RoomMineral(wx, wy, w.MapSeed)
 }

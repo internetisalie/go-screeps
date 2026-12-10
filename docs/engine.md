@@ -262,7 +262,10 @@ cannot leave it. The viewer and `sim-bench` generate the 5 × 5 rooms around the
 seed derived from the world seed and the room name (`roomSeed`): noise-based terrain in one of several
 archetypes, smoothed; exits copied from any neighbour already generated, otherwise random; the centre
 cleared and every exit connected. An ordinary room gets two sources, a controller and a mineral, one in
-each quadrant. With `World.KeeperRooms` (on for new worlds), the eight rooms around a sector centre get
+each quadrant. Its mineral type comes from the room's coordinates and `World.MapSeed` (set from the
+world seed when the world is made, and saved): `RoomMineral` permutes the seven base minerals by the
+seed and indexes them by (x + a·y) mod 7, with a from 2 to 5, so every 3 × 3 block of rooms, and so
+every 5 × 5 area, has all seven. With `World.KeeperRooms` (on for new worlds), the eight rooms around a sector centre get
 three keeper-capacity sources, a mineral, keeper lairs and no controller, and the centre itself the
 same without lairs (`placeKeeperResources`). There are no highway rooms or portals.
 

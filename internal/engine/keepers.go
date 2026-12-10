@@ -246,9 +246,8 @@ func (g *roomGenerator) lairSpot(src [2]int, taken [][2]int) ([2]int, bool) {
 
 // placeMineral puts a random mineral of a random density at p.
 func (g *roomGenerator) placeMineral(w *World, p [2]int) {
-	minerals := []string{ResourceHydrogen, ResourceOxygen, ResourceUtrium, ResourceLemergium, ResourceKeanium, ResourceZynthium, ResourceCatalyst}
 	id := w.nextEntityID("min")
-	mt := minerals[g.rng.Intn(len(minerals))]
+	mt := g.roomMineral(w)
 	density := pickDensity(g.rng.Float64())
 	g.Entities[id] = &Entity{
 		ID: id, Type: TypeMineral, Room: g.Name, X: p[0], Y: p[1],

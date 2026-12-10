@@ -184,6 +184,8 @@ type World struct {
 	// KeeperRooms makes GenerateRoom lay out sector-centre rooms with source keepers
 	// (keepers.go). New worlds have it; saves from before it don't.
 	KeeperRooms bool
+	// MapSeed lays out which mineral each generated room has (RoomMineral).
+	MapSeed int64
 	// Bots queue intents concurrently while holding only the read lock, so
 	// pending (and every room's pendingVisuals) is guarded by pendingMu. Step
 	// and restore drain or reset them under the write lock, which already

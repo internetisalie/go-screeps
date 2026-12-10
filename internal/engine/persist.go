@@ -36,6 +36,8 @@ type WorldState struct {
 	Strongholds bool `json:"strongholds,omitempty"`
 	// KeeperRooms lays out newly generated sector-centre rooms with source keepers.
 	KeeperRooms bool `json:"keeperRooms,omitempty"`
+	// MapSeed lays out the minerals of newly generated rooms.
+	MapSeed int64 `json:"mapSeed,omitempty"`
 }
 
 // RoomState is a JSON-serializable snapshot of a single Room.
@@ -353,6 +355,7 @@ func (w *World) ExportState() WorldState {
 		Invaders:     w.Invaders,
 		Strongholds:  w.Strongholds,
 		KeeperRooms:  w.KeeperRooms,
+		MapSeed:      w.MapSeed,
 	}
 }
 
@@ -456,6 +459,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.Invaders = st.Invaders
 	w.Strongholds = st.Strongholds
 	w.KeeperRooms = st.KeeperRooms
+	w.MapSeed = st.MapSeed
 	w.segMu.Lock()
 	w.segments = segmentsFromState(st.Segments)
 	w.segMu.Unlock()
