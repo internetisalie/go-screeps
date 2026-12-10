@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -123,15 +124,22 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		gclTip := fmt.Sprintf("%d / %d control points to GCL %d", emp.GCLProgress, emp.GCLTotal, emp.GCLLevel+1)
 		children = append(children,
 			overlay.Tooltip{Message: gclTip, Child: basic.SizedBox{Width: gclGaugeWidth, Child: gcl}},
-			widgets.Muted(th, fmt.Sprintf("•  Colonies %d   Rooms %d   Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps)),
+			// The counts give way first when the window is narrow.
+			basic.Flexible{Child: basic.Text{
+				Content: fmt.Sprintf("•  Colonies %d  Rooms %d  Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps),
+				Style:   widgets.MutedStyle(th).WithMaxLines(1),
+			}},
 		)
 		if rates := energyRates(emp, th); rates != nil {
 			children = append(children, rates)
 		}
+		children = append(children, creditsBadge(emp, th))
 	}
 
-	children = append(children, basic.Expanded{Child: basic.SizedBox{}})
-	children = append(children, s.mainToolbar(th))
+	// The status takes all the room the toolbar leaves, so the counts in it are cut only
+	// when the window is too narrow for them.
+	status := basic.Row{Cross: layout.CrossCenter, Spacing: theme.Space8, Children: children}
+	children = []core.Widget{basic.Expanded{Child: status}, s.mainToolbar(th)}
 	if s.world.zenMode {
 		children = append(children, widgets.Pill(
 
@@ -592,6 +600,30 @@ func (s *worldPaneState) openEvent(ev engine.WorldEvent) {
 
 // energyRates is the primary bot's energy income and spend per tick, and the net, with a
 // tooltip saying what they count. Nothing before two ticks have run.
+// creditsBadge is the primary bot's credits and how they changed per tick (UC-10.2).
+func creditsBadge(emp lua.EmpireStats, th *theme.Theme) core.Widget {
+	sty := styleOf(th)
+	tip := "Credits"
+	children := []core.Widget{widgets.Muted(th, "•  Credits "+formatCredits(emp.Credits))}
+	if emp.CreditTicks > 0 {
+		ink := sty.Status.Success
+		if emp.CreditRate < 0 {
+			ink = sty.Status.Danger
+		}
+		tip = fmt.Sprintf("Credits, and their change per tick over the last %d ticks", emp.CreditTicks)
+		children = append(children, basic.Text{Content: fmt.Sprintf("%+.2f/t", emp.CreditRate/100000), Style: th.Text.Caption.WithColor(ink)})
+	}
+	return overlay.Tooltip{Message: tip, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: children}}
+}
+
+// formatCredits is millicredits as credits with digit groups and no more than one decimal.
+func formatCredits(milli int64) string {
+	if milli%1000 == 0 || milli >= 100000 {
+		return groupDigits(float64(milli / 1000))
+	}
+	return strconv.FormatFloat(float64(milli)/1000, 'f', 1, 64)
+}
+
 func energyRates(emp lua.EmpireStats, th *theme.Theme) core.Widget {
 	if emp.EnergyTicks <= 0 {
 		return nil

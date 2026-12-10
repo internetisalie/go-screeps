@@ -27,6 +27,11 @@ type EmpireStats struct {
 	// averaged over the last EnergyTicks ticks (at most energyWindow; 0 before two ticks).
 	EnergyIn, EnergyOut float64
 	EnergyTicks         int
+	// Credits is the primary bot's credits in millicredits, and CreditRate its gain per 100
+	// ticks over the last CreditTicks ticks (at most CreditRateWindow; 0 before two samples).
+	Credits     int64
+	CreditRate  float64
+	CreditTicks int64
 }
 
 // energyWindow is how many ticks the top bar's energy rates average over.
@@ -61,6 +66,8 @@ type LocalRunner struct {
 	// energy holds the primary bot's ledger after each of the last energyWindow+1 ticks,
 	// oldest first, under stateMu.
 	energy []energySample
+	// finance holds each bot's finance samples by user ID, oldest first, under stateMu.
+	finance map[string][]FinanceSample
 	// traffic is where creeps stood over the last TrafficWindow ticks (Traffic).
 	traffic trafficLog
 	flows   flowLog
@@ -300,6 +307,7 @@ func (r *LocalRunner) step(background bool) bool {
 	r.world.Step()
 	r.logWorldEventsLocked()
 	r.recordEnergyLocked()
+	r.recordFinanceLocked()
 	r.recordTrafficLocked()
 	r.recordFlowsLocked()
 	worldDone := time.Now()
@@ -487,14 +495,14 @@ func (r *LocalRunner) EmpireStats() EmpireStats {
 	}
 	r.listMu.RUnlock()
 
+	st := EmpireStats{GCLLevel: 1, GCLTotal: engine.GCLMultiply}
+	if primaryUser != "" {
+		st.Credits = r.world.Credits(primaryUser)
+		st.CreditRate, st.CreditTicks = r.CreditRate(primaryUser)
+	}
 	r.world.RLock()
 	defer r.world.RUnlock()
-
-	st := EmpireStats{
-		Rooms:    len(r.world.Rooms),
-		GCLLevel: 1,
-		GCLTotal: engine.GCLMultiply,
-	}
+	st.Rooms = len(r.world.Rooms)
 	for _, rm := range r.world.Rooms {
 		for _, e := range rm.Entities {
 			if e.Type == engine.TypeCreep {

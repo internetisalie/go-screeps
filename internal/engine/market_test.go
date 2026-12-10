@@ -319,3 +319,38 @@ func playerOrders(w *World, res string) []Order {
 	}
 	return out
 }
+
+// Each market day keeps its first, highest, lowest and last sale price for the viewer's
+// candles, and MarketDeals lists the deals, not plain sends, newest first.
+func TestMarketCandlesAndDeals(t *testing.T) {
+	w, a, b := marketWorld(t)
+	o := listedSell(t, w, a)
+	for _, price := range []int64{1500, 1800, 1200} {
+		b.CooldownTime = 0
+		if code := w.QueueChangeOrderPrice(a.User, o.ID, price); code != OK {
+			t.Fatalf("changeOrderPrice: %d", code)
+		}
+		w.Step()
+		if code := w.QueueDeal(b.User, o.ID, 100, "W3N1"); code != OK {
+			t.Fatalf("deal: %d", code)
+		}
+		w.Step()
+	}
+	b.CooldownTime = 0
+	if code := w.QueueTerminalSend(b.User, TerminalSendRequest{ActorID: b.ID, ResourceType: ResourceEnergy, Amount: 100, TargetRoom: "W1N1"}); code != OK {
+		t.Fatalf("send: %d", code)
+	}
+	w.Step()
+	c := w.MarketCandles(ResourceHydrogen)
+	want := MarketCandle{Day: c[0].Day, Open: 1.5, High: 1.8, Low: 1.2, Close: 1.2, Avg: 1.5, Volume: 300, Transactions: 3}
+	if len(c) != 1 || c[0] != want {
+		t.Errorf("candles: %+v", c)
+	}
+	if len(w.MarketCandles(ResourceOxygen)) != 0 {
+		t.Error("candles for a resource nobody sold")
+	}
+	deals := w.MarketDeals(2)
+	if len(deals) != 2 || deals[0].Order.Price != 1200 || deals[1].Order.Price != 1800 {
+		t.Errorf("deals: %+v", deals)
+	}
+}

@@ -28,6 +28,7 @@ type Style struct {
 	Energy        Energy
 	PathCost      PathCost
 	Reach         Reach
+	Market        Market
 }
 
 type (
@@ -74,7 +75,22 @@ type (
 	// upgrading (Upgrade), building and repairing (Work); the ledger's Spawn
 	// and Tower; and the fill rings' Full, Empty and Track.
 	Energy struct{ Harvest, Haul, Deliver, Upgrade, Work, Spawn, Tower, Full, Empty, Track geom.Color }
+	// Market is the Market page's and the Finances tab's: a candle that closed above its open
+	// (Rise) or below (Fall), the day's average (Average), the volume bars (Volume), buy and
+	// sell orders, and each resource's own colour, Other for one not listed.
+	Market struct {
+		Rise, Fall, Average, Volume, Buy, Sell, Other geom.Color
+		Resource                                      map[string]geom.Color
+	}
 )
+
+// ResourceColor is res's colour on the Market page and wherever a resource is shown as a chip.
+func (s *Style) ResourceColor(res string) geom.Color {
+	if c, ok := s.Market.Resource[res]; ok {
+		return c
+	}
+	return s.Market.Other
+}
 
 var Default = &Style{
 	Metrics: Metrics{
@@ -290,6 +306,15 @@ var Default = &Style{
 		Full:    geom.Hex(0xffca28),
 		Empty:   geom.Hex(0xef5350),
 		Track:   geom.RGBA(0.55, 0.6, 0.68, 0.55),
+	},
+	Market: Market{
+		Rise: geom.Hex(0x34d399), Fall: geom.Hex(0xf87171), Average: geom.Hex(0xf8fafc), Volume: geom.Hex(0x8b7cf6),
+		Buy: geom.Hex(0x4ade80), Sell: geom.Hex(0xf87171), Other: geom.Hex(0x9ca3af),
+		// Screeps' resource hues, H and O apart from each other.
+		Resource: map[string]geom.Color{
+			"energy": geom.Hex(0xffca28), "H": geom.Hex(0xd1d5db), "O": geom.Hex(0x60a5fa), "U": geom.Hex(0x50d7f9),
+			"L": geom.Hex(0x00f4a2), "K": geom.Hex(0x9370ff), "Z": geom.Hex(0xf2d28b), "X": geom.Hex(0xff7b7b),
+		},
 	},
 }
 

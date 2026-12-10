@@ -55,3 +55,26 @@ func checkOutput(t *testing.T, w *World, user string, want ColonyOutput) {
 		t.Errorf("%s: %+v, want %+v", user, got, want)
 	}
 }
+
+// UserStock adds up what a user holds in every structure and creep it owns, and nobody
+// else's: an unowned container does not count.
+func TestUserStock(t *testing.T) {
+	w, room, user, _ := setupTestRoom(t)
+	tiles := openTiles(t, room, 2)
+	before := w.UserStock(user)[ResourceEnergy]
+	if err := w.SandboxStructure(user, room.Name, tiles[0][0], tiles[0][1], StructureStorage); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.SandboxStructure(user, room.Name, tiles[1][0], tiles[1][1], StructureContainer); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range room.Entities {
+		if e.Type == StructureStorage || e.Type == StructureContainer {
+			e.Store[ResourceOxygen] += 7
+		}
+	}
+	got := w.UserStock(user)
+	if got[ResourceOxygen] != 7 || got[ResourceEnergy] != before+StorageCapacity || len(w.UserStock("nobody")) != 0 {
+		t.Errorf("stock %v", got)
+	}
+}

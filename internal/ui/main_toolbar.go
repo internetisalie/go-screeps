@@ -18,18 +18,20 @@ type viewerPage uint8
 const (
 	worldPage viewerPage = iota
 	coloniesPage
+	marketPage
 	profilerPage
 	logsPage
 	consolePage
 )
 
-// pageInfo names a page, its icon and its shortcut.
+// pageInfo names a page, its icon and its shortcut; Market has none (UC-8.1 adds no keys).
 var pageInfo = map[viewerPage]struct {
 	name, key string
 	icon      *paint.Path
 }{
 	worldPage:    {"World", "F1", icons.Glyph("world")},
 	coloniesPage: {"Colonies", "F2", icons.Glyph("colonies")},
+	marketPage:   {"Market", "", icons.Glyph("market")},
 	profilerPage: {"Profiler", "F3", icons.Glyph("profiler")},
 	logsPage:     {"Logs", "F4", icons.Glyph("logs")},
 	consolePage:  {"Console", "F6", icons.Glyph("console")},
@@ -53,7 +55,11 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		if local || p == worldPage {
 			press = func() { s.showPage(p) }
 		}
-		return widgets.IconButton(info.name, info.name+" ("+info.key+")", info.icon, s.page == p, press)
+		tip := info.name
+		if info.key != "" {
+			tip += " (" + info.key + ")"
+		}
+		return widgets.IconButton(info.name, tip, info.icon, s.page == p, press)
 	}
 	var snapshots, debug func()
 	debugging := false
@@ -72,7 +78,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 			})
 		})
 	return toolGroups(th,
-		[]core.Widget{worldButton, nav(coloniesPage)},
+		[]core.Widget{worldButton, nav(coloniesPage), nav(marketPage)},
 		[]core.Widget{nav(profilerPage), nav(logsPage), nav(consolePage)},
 		[]core.Widget{
 			widgets.IconButton("Remote Server", "Remote Server", icons.Glyph("server"), s.session.remote != nil, s.openRemoteDialog),

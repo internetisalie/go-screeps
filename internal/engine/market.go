@@ -56,6 +56,19 @@ type MarketDay struct {
 	Volume       int     `json:"volume"`
 	SumCost      int64   `json:"sumCost"`    // millicredits
 	SumPriceSq   float64 `json:"sumPriceSq"` // Σ amount × price², price in credits
+	// The day's first, highest, lowest and last sale price, in millicredits, for the viewer's
+	// candles; getHistory does not report them.
+	Open  int64 `json:"open,omitempty"`
+	High  int64 `json:"high,omitempty"`
+	Low   int64 `json:"low,omitempty"`
+	Close int64 `json:"close,omitempty"`
+}
+
+// MarketCandle is one resource's player sales on one market day, prices in credits.
+type MarketCandle struct {
+	Day                         int64
+	Open, High, Low, Close, Avg float64
+	Volume, Transactions        int
 }
 
 // MarketStat is one entry of Game.market.getHistory.
@@ -464,6 +477,10 @@ func (m *marketTick) recordSale(res string, amount int, price int64) {
 		w.marketDays = append(w.marketDays, MarketDay{ResourceType: res, Day: day})
 		d = &w.marketDays[len(w.marketDays)-1]
 	}
+	if d.Transactions == 0 {
+		d.Open, d.High, d.Low = price, price, price
+	}
+	d.High, d.Low, d.Close = max(d.High, price), min(d.Low, price), price
 	p := float64(price) / 1000
 	d.Transactions++
 	d.Volume += amount
@@ -570,6 +587,42 @@ func (w *World) MarketHistory(res string) []MarketStat {
 			Transactions: d.Transactions, Volume: d.Volume,
 			AvgPrice: round3(avg), StddevPrice: round3(math.Sqrt(variance)),
 		})
+	}
+	return out
+}
+
+// MarketCandles returns res's market days that getHistory shows, oldest first. A day saved
+// before candles were recorded has its average as open, high, low and close.
+func (w *World) MarketCandles(res string) []MarketCandle {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	today := w.GameTime / MarketDayTicks
+	var out []MarketCandle
+	for _, d := range w.marketDays {
+		if d.ResourceType != res || d.Day <= today-MarketHistoryDays || d.Volume <= 0 {
+			continue
+		}
+		avg := float64(d.SumCost) / 1000 / float64(d.Volume)
+		c := MarketCandle{Day: d.Day, Avg: avg, Open: avg, High: avg, Low: avg, Close: avg, Volume: d.Volume, Transactions: d.Transactions}
+		if d.High > 0 {
+			c.Open, c.High, c.Low, c.Close = float64(d.Open)/1000, float64(d.High)/1000, float64(d.Low)/1000, float64(d.Close)/1000
+		}
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Day < out[j].Day })
+	return out
+}
+
+// MarketDeals returns the last limit transactions that filled a market order, newest first.
+// The slice is a copy.
+func (w *World) MarketDeals(limit int) []Transaction {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	var out []Transaction
+	for i := len(w.Transactions) - 1; i >= 0 && len(out) < limit; i-- {
+		if tr := w.Transactions[i]; tr.Order != nil {
+			out = append(out, tr)
+		}
 	}
 	return out
 }

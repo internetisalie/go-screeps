@@ -85,3 +85,23 @@ func (w *World) noteSpent(user string, n int) {
 		w.ledgerLocked(user).Spent += int64(n)
 	}
 }
+
+// UserStock is every resource user holds in its structures and creeps, across all rooms.
+func (w *World) UserStock(user string) map[string]int {
+	w.RLock()
+	defer w.RUnlock()
+	stock := map[string]int{}
+	for _, room := range w.Rooms {
+		for _, e := range room.Entities {
+			if e.User != user {
+				continue
+			}
+			for res, n := range e.Store {
+				if n > 0 {
+					stock[res] += n
+				}
+			}
+		}
+	}
+	return stock
+}

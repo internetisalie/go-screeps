@@ -50,11 +50,18 @@ func TestSandboxSite(t *testing.T) {
 	}
 }
 
-// A built container or storage comes full of energy; a tile with one already,
-// or a wall, refuses another; an energy pile lands on the ground.
+// A built container or storage comes full of energy, and a terminal with SandboxTerminalEnergy;
+// a tile with one already, or a wall, refuses another; an energy pile lands on the ground; the
+// sandbox builds no other structure.
 func TestSandboxStructure(t *testing.T) {
 	w, room, user, _ := setupTestRoom(t)
-	tiles := openTiles(t, room, 3)
+	tiles := openTiles(t, room, 4)
+	if err := w.SandboxStructure(user, room.Name, tiles[3][0], tiles[3][1], StructureTerminal); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.SandboxStructure(user, room.Name, tiles[2][0], tiles[2][1], StructureTower); err == nil {
+		t.Error("the sandbox built a tower")
+	}
 	if err := w.SandboxStructure(user, room.Name, tiles[0][0], tiles[0][1], StructureContainer); err != nil {
 		t.Fatal(err)
 	}
@@ -63,12 +70,13 @@ func TestSandboxStructure(t *testing.T) {
 	}
 	full := map[string]int{}
 	for _, e := range room.Entities {
-		if e.Type == StructureContainer || e.Type == StructureStorage {
-			full[e.Type] = e.UsedCapacity(ResourceEnergy)
-		}
+		full[e.Type] = e.UsedCapacity(ResourceEnergy)
 	}
-	if full[StructureContainer] != ContainerCapacity || full[StructureStorage] != StorageCapacity {
-		t.Errorf("energy %v", full)
+	want := map[string]int{StructureContainer: ContainerCapacity, StructureStorage: StorageCapacity, StructureTerminal: SandboxTerminalEnergy}
+	for st, n := range want {
+		if full[st] != n {
+			t.Errorf("%s holds %d energy, want %d", st, full[st], n)
+		}
 	}
 	if err := w.SandboxStructure(user, room.Name, tiles[0][0], tiles[0][1], StructureStorage); err == nil {
 		t.Error("a storage went on the container")

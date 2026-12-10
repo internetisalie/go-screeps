@@ -48,6 +48,7 @@ type viewerState struct {
 	page       viewerPage
 	workbench  workbenchModel // the Profiler, Logs and Console pages, kept while another page shows
 	colonies   coloniesModel  // the Colonies page, kept while another page shows
+	market     marketModel    // the Market page, kept while another page shows
 	world      worldModel     // the World page, kept while another page shows
 	frames     *frameClock    // animation frames, run only while something moves
 	initRoom   string
@@ -289,6 +290,8 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 			model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room,
 			open: s.openWorldRoom, openTile: s.openWorldTile, saved: s.syncViewerState,
 		}
+	case s.page == marketPage && s.session.localRunner != nil:
+		body = marketPane{model: &s.market, runner: s.session.localRunner}
 	case s.page.devPage() && s.session.localRunner != nil:
 		body = workbenchPane{model: &s.workbench, runner: s.session.localRunner, page: s.page, speed: s.speedIdx}
 	default:

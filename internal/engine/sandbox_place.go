@@ -22,12 +22,15 @@ func (w *World) SandboxSite(userID, room string, x, y int, st string) int {
 	return code
 }
 
-// SandboxStructure places a finished container or storage, full of energy, at
-// (x, y) in room, for userID, skipping the construction rules. It refuses a
-// wall tile and one that already holds a structure other than a road or a
-// rampart.
+// SandboxTerminalEnergy is the energy a terminal the sandbox places holds: enough for deals
+// and sends, not the 300,000 its store takes.
+const SandboxTerminalEnergy = 20000
+
+// SandboxStructure places a finished container or storage, full of energy, or a terminal with
+// SandboxTerminalEnergy, at (x, y) in room, for userID, skipping the construction rules. It
+// refuses a wall tile and one that already holds a structure other than a road or a rampart.
 func (w *World) SandboxStructure(userID, room string, x, y int, st string) error {
-	if st != StructureContainer && st != StructureStorage {
+	if st != StructureContainer && st != StructureStorage && st != StructureTerminal {
 		return fmt.Errorf("the sandbox places no built %s", st)
 	}
 	w.mu.Lock()
@@ -44,6 +47,9 @@ func (w *World) SandboxStructure(userID, room string, x, y int, st string) error
 		e.Store = map[string]int{}
 	}
 	e.Store[ResourceEnergy] = e.Capacity(ResourceEnergy)
+	if st == StructureTerminal {
+		e.Store[ResourceEnergy] = SandboxTerminalEnergy
+	}
 	r.Entities[e.ID] = e
 	return nil
 }
