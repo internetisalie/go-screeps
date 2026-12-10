@@ -48,6 +48,11 @@ button that shows a page or a dialog is icon-only; a command button (Run, Clear,
 label (`commandButton`). The group rule is not a segmented control; the recessed radio track
 (`sbRadioGroup`) is kept for choosing one of several settings.
 
+World is a split button (`widgets.SplitIconButton`): its caret opens the **View menu** (`view_menu.go`),
+the World map's display settings as checked items: Visuals (`RoomVisual`), Blueprints, Speech, Borders,
+Beams, HP Bars and Grid. Taking one flips it and, from another page, shows World. These are set once
+and left, so they live here and the layers strip keeps the layers that answer a question.
+
 **Keys.** F1–F4 and F6 switch pages, F5 quicksaves and F9 quickloads (`snapshot_dialog.go`
 `snapshotShortcuts`); they are bound only in a local simulation. The World page adds H (zen), Space
 (play/pause), `.` (step while paused) and Tab (next entity on the selected tile). No other keys are
@@ -68,7 +73,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 | Region | Contents | What stays put |
 |---|---|---|
 | Control strip | Pause / Play / Step radio group; speed radio group `1x 2x 5x 10x 25x Max`; at the right Yaw (click turns 90°), Zoom readout, Reset Cam, Zen. | Step is disabled while playing. |
-| Layers strip | Toggles: Visuals (`RoomVisual`), Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS, Reach; in a local simulation also Traffic, Event Pings and Energy. HP Bars covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
+| Layers strip | Tower DPS and Reach; in a local simulation also Traffic, Event Pings and Energy. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); Tower DPS, Reach and Traffic legends and the Energy ledger (top right, stacked, while their layers are on); hover card (bottom left); selection card (bottom right). The legends, ledger and selection card are all 312 px wide (`viewportCardWidth`), so their edges line up. | — |
 | Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |

@@ -50,29 +50,54 @@ func TestWorldEventFeedFilterAndTile(t *testing.T) {
 	}
 }
 
-// Blueprints, Speech and Borders are layers of their own: each pill flips its own flag only.
-func TestWorldLayerToggles(t *testing.T) {
+// The View menu lists the display settings, each checked while it is on, and
+// taking one flips that setting only, then runs after; the layers strip no
+// longer has them.
+func TestViewMenu(t *testing.T) {
 	sc, _, _ := testScene(t)
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1600, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	if _, ok := tt.Find("Visuals"); ok {
+		t.Error("the layers strip still has Visuals")
+	}
 	p := sc.painter
-	visuals := p.ShowVisuals
-	for _, c := range []struct {
+	flags := []struct {
 		label string
-		flag  *bool
-	}{{"Blueprints", &p.HideBlueprints}, {"Speech", &p.HideSpeech}, {"Borders", &p.HideBorders}} {
-		before := *c.flag
-		tt.Tap(c.label)
-		if *c.flag == before {
-			t.Errorf("%s did not toggle", c.label)
+		on    func() bool
+	}{
+		{"Visuals", func() bool { return p.ShowVisuals }},
+		{"Blueprints", func() bool { return !p.HideBlueprints }},
+		{"Speech", func() bool { return !p.HideSpeech }},
+		{"Borders", func() bool { return !p.HideBorders }},
+		{"Beams", func() bool { return !p.HideBeams }},
+		{"HP Bars", func() bool { return !p.HideHPBars }},
+		{"Grid", func() bool { return p.ShowGrid }},
+	}
+	state := func() []bool {
+		var out []bool
+		for _, f := range flags {
+			out = append(out, f.on())
 		}
-		if p.ShowVisuals != visuals {
-			t.Errorf("%s changed Visuals", c.label)
+		return out
+	}
+	afters := 0
+	for i, f := range flags {
+		items := sc.viewMenu(func() { afters++ })
+		if len(items) != len(flags) || items[i].Action.Label != f.label || items[i].Action.Checked != f.on() {
+			t.Fatalf("item %d: %+v", i, items[i].Action)
+		}
+		before := state()
+		items[i].Action.OnInvoke()
+		tt.Settle()
+		after := state()
+		for j := range flags {
+			if (before[j] != after[j]) != (i == j) {
+				t.Errorf("%s changed %s: %v → %v", f.label, flags[j].label, before[j], after[j])
+			}
 		}
 	}
-	tt.Tap("Visuals")
-	if p.ShowVisuals == visuals || !p.HideBlueprints {
-		t.Errorf("Visuals: show %v, blueprints hidden %v", p.ShowVisuals, p.HideBlueprints)
+	if afters != len(flags) {
+		t.Errorf("after ran %d times", afters)
 	}
 }
 

@@ -39,7 +39,7 @@ var pageInfo = map[viewerPage]struct {
 func (p viewerPage) devPage() bool { return p == profilerPage || p == logsPage || p == consolePage }
 
 // mainToolbar is groups of icon-only buttons for what the viewer shows: the
-// map views, the bot development pages, and the Remote Server, Snapshots and
+// map views (World with a caret for its View menu, viewMenu), the bot development pages, and the Remote Server, Snapshots and
 // Debugger dialogs. The server button is lit while the viewer shows a server,
 // and the debugger button while a debugger session is set up; Snapshots and
 // Debugger, which work on the local simulation, are off with a server. Names and
@@ -62,8 +62,17 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		debug = func() { openDebugDialog(s.Context(), s.session.localRunner, "") }
 		debugging = s.session.localRunner.DebugStatus().Active
 	}
+	world := pageInfo[worldPage]
+	worldButton := widgets.SplitIconButton(world.name, world.name+" ("+world.key+")", world.icon, s.page == worldPage,
+		func() { s.showPage(worldPage) }, "View", func() []overlay.MenuItem {
+			return s.viewMenu(func() {
+				if s.page != worldPage {
+					s.showPage(worldPage)
+				}
+			})
+		})
 	return toolGroups(th,
-		[]core.Widget{nav(worldPage), nav(coloniesPage)},
+		[]core.Widget{worldButton, nav(coloniesPage)},
 		[]core.Widget{nav(profilerPage), nav(logsPage), nav(consolePage)},
 		[]core.Widget{
 			widgets.IconButton("Remote Server", "Remote Server", icons.Glyph("server"), s.session.remote != nil, s.openRemoteDialog),

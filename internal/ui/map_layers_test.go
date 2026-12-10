@@ -91,11 +91,11 @@ func TestLayersStripOneRow(t *testing.T) {
 	sc, _, _ := testScene(t)
 	var m worldModel
 	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
-	first, ok := tt.Find("Visuals")
+	first, ok := tt.Find("Tower DPS")
 	if !ok {
-		t.Fatal("no Visuals pill")
+		t.Fatal("no Tower DPS pill")
 	}
-	for _, label := range []string{"Tower DPS", "Reach", "Traffic", "Event Pings", "Energy"} {
+	for _, label := range []string{"Reach", "Traffic", "Event Pings", "Energy"} {
 		if n, ok := tt.Find(label); !ok || n.Rect.Y != first.Rect.Y {
 			t.Errorf("%s pill not on the first row: %+v", label, n)
 		}

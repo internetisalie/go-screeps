@@ -218,67 +218,16 @@ func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
 	return widgets.Bar(th, children...)
 }
 
-// Row 3: Layers Bar (Visuals, Blueprints, Speech, Borders, Beams, HP Bars, Grid, Tower DPS, Reach, and
-// locally Traffic, Event Pings and Energy).
+// Row 3: Layers Bar, the layers that answer a question: Tower DPS, Reach, and
+// locally Traffic, Event Pings and Energy. The display settings (Visuals,
+// Grid and the like) are in the View menu on the World button (viewMenu).
 func (s *worldPaneState) buildLayersStrip(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	children := []core.Widget{
-		widgets.Pill(
-
-			th, icons.Glyph("visuals"), "Visuals", s.painter.ShowVisuals, func() {
-				s.update(func() { s.painter.ShowVisuals = !s.painter.ShowVisuals })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(
-
-			th, icons.Glyph("blueprint"), "Blueprints", !s.painter.HideBlueprints, func() {
-				s.update(func() { s.painter.HideBlueprints = !s.painter.HideBlueprints; s.refreshBlueprints(true) })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(
-
-			th, icons.Glyph("speech"), "Speech", !s.painter.HideSpeech, func() {
-				s.update(func() { s.painter.HideSpeech = !s.painter.HideSpeech })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(
-
-			th, icons.Glyph("borders"), "Borders", !s.painter.HideBorders, func() {
-				s.update(func() { s.painter.HideBorders = !s.painter.HideBorders })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(
-
-			th, icons.Glyph("beams"), "Beams", !s.painter.HideBeams, func() {
-				s.update(func() { s.painter.HideBeams = !s.painter.HideBeams })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(
-
-			th, icons.Glyph("hpbars"), "HP Bars", !s.painter.HideHPBars, func() {
-				s.update(func() { s.painter.HideHPBars = !s.painter.HideHPBars })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(
-
-			th, icons.Glyph("grid"), "Grid", s.painter.ShowGrid, func() {
-				s.update(func() { s.painter.ShowGrid = !s.painter.ShowGrid })
-				s.signal.Notify()
-			}),
-
-		widgets.Pill(
-
-			th, icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
-				s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
-				s.signal.Notify()
-			}),
-
+		widgets.Pill(th, icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
+			s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
+			s.signal.Notify()
+		}),
 		widgets.Pill(th, icons.Glyph("reach"), "Reach", s.reach.on, func() {
 			s.update(func() { s.reach.on = !s.reach.on })
 			s.persist()
