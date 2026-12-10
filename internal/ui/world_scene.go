@@ -122,6 +122,7 @@ func (s *worldScene) switchRoom(name string) {
 	s.cam.FollowID = ""
 	s.motion.reset()
 	s.painter.ClearUnitTracking()
+	s.ensureNeighborhood(name)
 	s.session.provider.SwitchRoom(name)
 	if s.session.localRunner != nil {
 		s.update(func() {
@@ -129,6 +130,16 @@ func (s *worldScene) switchRoom(name string) {
 		})
 		s.signal.Notify()
 	}
+}
+
+// ensureNeighborhood generates, in a local world, the rooms within 2 of room that it lacks, so
+// the view and the minimap around it have terrain: however the view gets there (a pan over an
+// edge, a minimap click, the room field, a bot card or an event).
+func (s *worldScene) ensureNeighborhood(room string) {
+	if s.session.localRunner == nil || s.localConfig == nil {
+		return
+	}
+	presets.EnsureNeighborhood(s.session.localRunner.World(), room, s.localConfig.seed, 2)
 }
 
 // enterRoom makes name, a room on screen beside the one in view, the room in
@@ -154,8 +165,7 @@ func (s *worldScene) recenterOnPan() {
 	if !ok || newRoom == "" || newRoom == s.snap.Room {
 		return
 	}
-	w := s.session.localRunner.World()
-	presets.EnsureNeighborhood(w, newRoom, s.localConfig.seed, 2)
+	s.ensureNeighborhood(newRoom)
 	s.cam.ShiftByRooms(rdx, rdy)
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1

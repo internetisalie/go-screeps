@@ -115,3 +115,19 @@ func TestSceneEnterRoomHoldsView(t *testing.T) {
 		t.Errorf("room %q; the tile moved on screen %v -> %v", sc.snap.Room, before, after)
 	}
 }
+
+// A jump to a room far from any generated one generates the rooms around it, so the view and the
+// minimap have terrain there, not blank tiles.
+func TestSwitchRoomGeneratesNeighborhood(t *testing.T) {
+	sc, _, _ := testScene(t)
+	sc.switchRoom("W8N8")
+	w := sc.session.localRunner.World()
+	for _, rn := range iso.NeighborRoomNames("W8N8", 2) {
+		if w.GetRoom(rn) == nil {
+			t.Errorf("%s was not generated", rn)
+		}
+	}
+	if sc.snap.Room != "W8N8" {
+		t.Errorf("room in view %q", sc.snap.Room)
+	}
+}

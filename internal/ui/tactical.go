@@ -57,7 +57,7 @@ func (s *worldPaneState) buildSB1(th *theme.Theme) core.Widget {
 	}
 }
 
-// Row 1: Empire Telemetry Bar (Tick, playback and speed, live t/s, GCL progress bar,
+// Row 1: Empire Telemetry Bar (playback and speed, Tick, live t/s, GCL progress bar,
 // Colonies/Rooms/Creeps, page toolbar). The room is the World page's (buildControlStrip).
 // Minimum widths of the empire bar's changing labels: "Tick 9999999", and "999 t/s" in its
 // badge.
@@ -71,16 +71,16 @@ const (
 
 func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
-	children := []core.Widget{
-		// The tick and rate change every tick; minimum widths give them room
-		// to grow so the rest of the bar holds still.
+	// The controls lead, the clock they run beside them. The tick and rate change every tick;
+	// minimum widths give them room to grow so the rest of the bar holds still.
+	children := s.playbackControls(th)
+	children = append(children,
 		basic.ConstrainedBox{MinWidth: tickLabelWidth, Child: basic.Text{
 			Content: fmt.Sprintf("Tick %d", s.snap.GameTime),
 			Style:   th.Text.Caption.WithColor(sty.Text.Primary),
 		}},
-	}
-	children = append(children, s.playbackControls(th)...)
-	children = append(children, basic.SizedBox{Width: rateBadgeWidth, Child: s.rateBadge(th)})
+		basic.SizedBox{Width: rateBadgeWidth, Child: s.rateBadge(th)},
+	)
 
 	if s.session.localRunner != nil {
 		emp := s.session.localRunner.EmpireStats()

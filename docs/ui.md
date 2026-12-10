@@ -32,9 +32,9 @@ and the failure banner (below).
 | Debugger (dialog) | — | — | — | `debug_dialog.go` |
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
-**Top bar.** Left to right: the tick; in a local simulation Pause / Play / Step and the speed
-(`1x 2x 5x 10x 25x Max`, a pill that opens a menu of them), as they run the game on every page; a rate
-badge; then for a local simulation GCL
+**Top bar.** Left to right: in a local simulation Pause / Play / Step and the speed
+(`1x 2x 5x 10x 25x Max`, a pill that opens a menu of them), as they run the game on every page; the
+tick they advance and a rate badge; then for a local simulation GCL
 level with a progress bar (control points in its tooltip), colony, room and creep counts, and the first bot's energy:
 harvested and spent per tick over the last 100 ticks, then the net in green or red
 (`LocalRunner.EmpireStats`, from `World.EnergyLedger`; spending counts spawning, renewing, building,
