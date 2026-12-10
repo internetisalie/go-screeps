@@ -260,6 +260,12 @@ func resetSearchScores(gScore, parent *[RoomSize * RoomSize]int) {
 	}
 }
 
+// StepCosts is what a search with opts pays to enter a plain and a swamp tile.
+func StepCosts(opts PathOpts) (plain, swamp uint8) {
+	plain, swamp, _ = defaultPathCosts(opts)
+	return plain, swamp
+}
+
 func defaultPathCosts(opts PathOpts) (uint8, uint8, int) {
 	plainCost := opts.PlainCost
 	if plainCost == 0 {

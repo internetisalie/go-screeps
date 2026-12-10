@@ -172,7 +172,7 @@ func (s *worldPaneState) creepControls(obj screeps.RoomObject) core.Widget {
 		buttons = append(buttons, widgets.IconButton("Open "+path.Lua()+" in the Console", "", icons.Glyph("console"), false, func() { open(bot, path) }))
 	}
 	if s.session.localRunner != nil && obj.Type == "creep" {
-		buttons = append(buttons, s.sandboxButton(obj))
+		buttons = append(buttons, s.pathSearchButton(), s.sandboxButton(obj))
 	}
 	buttons = append(buttons, s.followButton(obj.ID))
 	return basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: theme.Space4, Children: buttons}
@@ -193,6 +193,9 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 	sty := styleOf(th)
 	if s.cam.SelectedX < 0 || s.cam.SelectedY < 0 {
 		return nil
+	}
+	if creep, ok := s.searchedCreep(); ok {
+		return s.pathSearchCard(th, creep)
 	}
 
 	terrainName := s.selectedTerrain()
@@ -215,6 +218,7 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 						s.cam.SelectedY = -1
 						s.cam.FollowID = ""
 						s.followCam = false
+						s.searchView = false
 					})
 					s.signal.Notify()
 				}),

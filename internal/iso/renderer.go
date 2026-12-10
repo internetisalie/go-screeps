@@ -610,6 +610,8 @@ type Painter struct {
 	// Traffic tints the room in view by where creeps stood; Pings flash fresh events' tiles.
 	Traffic Traffic
 	Pings   []Ping
+	// PathCosts is the selected creep's last path search, or nil.
+	PathCosts *PathCosts
 	// Energy is the Energy layer, or nil.
 	Energy         *Energy
 	LastSize       geom.Size
@@ -831,6 +833,7 @@ func (f *renderFrame) draw() {
 	f.prepareAnimation()
 	f.drawGround()
 	f.drawTraffic()
+	f.drawPathCosts()
 	f.drawGrid()
 	f.drawTowerZones()
 	f.drawHover()
@@ -841,6 +844,7 @@ func (f *renderFrame) draw() {
 	f.collectStructures()
 	f.collectCreeps()
 	f.drawItems()
+	f.drawPathCostOutlines()
 	f.drawEnergy()
 	f.drawBorders()
 	f.drawBeams()

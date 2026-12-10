@@ -171,3 +171,54 @@ func (f *renderFrame) drawPingChip(p Ping, fade float32) {
 	f.cv.DrawPath(p.Icon, paint.Paint{Color: ink})
 	f.cv.Restore()
 }
+
+// PathCosts shades the room in view by a path search's per-tile costs: the
+// ground dimmed by Dim and each tile filled with its Tint, under the room's
+// objects; then each tile outlined in its Outline above them, so a tile under
+// a structure still shows. Transparent colours draw nothing.
+type PathCosts struct {
+	Dim           geom.Color
+	Tint, Outline [GridSize * GridSize]geom.Color
+}
+
+// drawPathCosts draws the PathCosts layer on the ground of the room in view.
+func (f *renderFrame) drawPathCosts() {
+	pc := f.p.PathCosts
+	if pc == nil {
+		return
+	}
+	if pc.Dim.A > 0 {
+		f.path.Reset()
+		for i, c := range [4][2]float32{{-0.5, -0.5}, {GridSize - 0.5, -0.5}, {GridSize - 0.5, GridSize - 0.5}, {-0.5, GridSize - 0.5}} {
+			px, py := f.tilePoint(c[0], c[1])
+			if i == 0 {
+				f.path.MoveTo(px, py)
+			} else {
+				f.path.LineTo(px, py)
+			}
+		}
+		f.path.Close()
+		f.cv.DrawPath(&f.path, paint.Paint{Color: pc.Dim})
+	}
+	for i, tint := range pc.Tint {
+		if tint.A > 0 {
+			f.tileDiamond(i%GridSize, i/GridSize, 0.04)
+			f.cv.DrawPath(&f.path, paint.Paint{Color: tint})
+		}
+	}
+}
+
+// drawPathCostOutlines outlines the PathCosts layer's tiles above the room's
+// objects.
+func (f *renderFrame) drawPathCostOutlines() {
+	pc := f.p.PathCosts
+	if pc == nil {
+		return
+	}
+	for i, line := range pc.Outline {
+		if line.A > 0 {
+			f.tileDiamond(i%GridSize, i/GridSize, 0.06)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 1.5, Color: line}})
+		}
+	}
+}

@@ -26,6 +26,9 @@ type creepMemoryRead struct {
 	// route is the creep's moveTo path ahead, when its bot keeps one (routeOK).
 	route   lua.CreepRoute
 	routeOK bool
+	// search is the last path search its bot's moveTo made for it (searchOK).
+	search   lua.PathSearch
+	searchOK bool
 }
 
 // creepAssignmentOf reads the bundled bots' conventions: Memory.creeps[name].role, a job held
@@ -99,10 +102,12 @@ func (s *worldPaneState) creepAssignment(obj screeps.RoomObject) *creepAssignmen
 				_ = json.Unmarshal([]byte(text), &mem) // not a table: no assignment
 			}
 			route, routeOK := runner.CreepRoute(bot, obj.ID, room, obj.X, obj.Y)
+			search, searchOK := runner.CreepSearch(bot, obj.ID)
 			gowaku.Post(func() {
 				set := func() {
 					r.who, r.tick, r.reading, r.mem = who, tick, false, mem
 					r.route, r.routeOK = route, routeOK
+					r.search, r.searchOK = search, searchOK
 				}
 				if s.Mounted() {
 					s.SetState(set)

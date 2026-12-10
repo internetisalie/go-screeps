@@ -338,6 +338,16 @@ func (vm *BotVM) findPathCosts(t *rt.Thread, po findPathOpts) engine.RoomCostsFu
 			cm = engine.ObjectCostMatrix(room, objOpts)
 		}
 		vm.runlockWorld()
+		record := vm.searching
+		if record != nil && name != record.Room {
+			record = nil
+		}
+		if record != nil && po.costCB.Type() == rt.FunctionType {
+			opts := po.path
+			opts.CostMatrix = cm
+			base := engine.TerrainCosts(terrain, opts)
+			record.Base = &base
+		}
 		if po.costCB.Type() == rt.FunctionType {
 			ud := rt.NewUserData(cm, vm.costMatMT)
 			ret, err := rt.Call1(t, po.costCB, rt.StringValue(name), rt.UserDataValue(ud))
@@ -353,6 +363,9 @@ func (vm *BotVM) findPathCosts(t *rt.Thread, po findPathOpts) engine.RoomCostsFu
 		opts := po.path
 		opts.CostMatrix = cm
 		costs := engine.TerrainCosts(terrain, opts)
+		if record != nil {
+			record.keepCosts(terrain, opts, &costs)
+		}
 		return &costs, nil
 	}
 }
@@ -375,6 +388,9 @@ func (vm *BotVM) findPathSteps(t *rt.Thread, room string, fx, fy int, tr string,
 		return nil, err
 	}
 	t.RequireCPU(uint64(res.Ops) * chargePathOp)
+	if s := vm.searching; s != nil {
+		s.Ops, s.Cost, s.Incomplete = res.Ops, res.Cost, res.Incomplete
+	}
 	path := res.Path
 	if po.rng == 0 {
 		path = appendAdjacentTarget(path, room, fx, fy, tr, tx, ty)

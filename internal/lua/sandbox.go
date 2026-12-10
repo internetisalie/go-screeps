@@ -90,17 +90,20 @@ type BotVM struct {
 	requireCount  int
 
 	// Per-tick state used by API bindings.
-	world        *engine.World
-	tickStart    time.Time
-	tickContext  context.Context      // non-nil only while the bot loop is running
-	ents         map[string]*entWrap  // game object wrappers, kept across ticks
-	rooms        map[string]*roomWrap // room wrappers, rebuilt each tick
-	ownerTbls    map[string]*rt.Table
-	wrapSerial   uint64
-	storeMeta    map[*rt.Table]storeRef
-	entityRoom   map[string]string
-	findIDs      map[roomQuery][]string // sorted, unfiltered matches for this tick
-	routes       map[string]moveRoute
+	world       *engine.World
+	tickStart   time.Time
+	tickContext context.Context      // non-nil only while the bot loop is running
+	ents        map[string]*entWrap  // game object wrappers, kept across ticks
+	rooms       map[string]*roomWrap // room wrappers, rebuilt each tick
+	ownerTbls   map[string]*rt.Table
+	wrapSerial  uint64
+	storeMeta   map[*rt.Table]storeRef
+	entityRoom  map[string]string
+	findIDs     map[roomQuery][]string // sorted, unfiltered matches for this tick
+	routes      map[string]moveRoute
+	searches    map[string]*PathSearch // each creep's last moveTo search
+	// searching is the moveTo search findPathCosts and findPathSteps record into, or nil.
+	searching    *PathSearch
 	visibleRooms map[string]bool
 	roomMeta     map[*rt.Table]string
 	visualMeta   map[*rt.Table]string

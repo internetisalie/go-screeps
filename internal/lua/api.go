@@ -667,6 +667,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	vm.rlockWorld()
 	gameTime := world.GameTime
 	vm.expireRoutes(gameTime)
+	vm.expireSearches(gameTime)
 	var visibleRooms []string
 	visibleRooms = collectVisibleRooms(world, vm, visibleRooms)
 
@@ -1802,11 +1803,18 @@ func moveRange(hasRange bool, customRange int, room *engine.Room, tx, ty int, us
 // the world read lock held; it releases it, since the callback runs bot code.
 func (vm *BotVM) callbackMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, reuse int) (int, error) {
 	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
+	po := vm.parseFindPathOpts(optsVal)
+	search := vm.beginSearch(actorID, from, ax, ay, dest, po.rng)
+	search.Callback = callbackSource(po.costCB)
 	vm.runlockWorld()
-	steps, err := vm.findPathSteps(t, from, ax, ay, dest.room, dest.x, dest.y, vm.parseFindPathOpts(optsVal))
+	prev := vm.searching
+	vm.searching = search
+	steps, err := vm.findPathSteps(t, from, ax, ay, dest.room, dest.x, dest.y, po)
+	vm.searching = prev
 	if err != nil {
 		return 0, err
 	}
+	search.Steps = len(steps)
 	vm.storeRoute(actorID, from, dest, reuse, steps)
 	if len(steps) == 0 {
 		return 0, nil
@@ -1861,6 +1869,7 @@ func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room
 		rng = max(1, customRange)
 	}
 	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
+	record := vm.beginSearch(actorID, from, ax, ay, dest, rng)
 	vm.runlockWorld()
 
 	var ops int
@@ -1869,21 +1878,35 @@ func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room
 		if maxOps == 0 && maxRooms != 1 {
 			maxOps = maxPathFinderOps
 		}
+		roomCosts := vm.moveRoomCosts(opts)
 		res, err := engine.SearchPathRooms(from, ax, ay, []engine.RoomGoal{{Room: dest.room, X: dest.x, Y: dest.y, Range: rng}},
-			engine.RoomsPathOpts{MaxOps: maxOps, MaxRooms: maxRooms}, vm.moveRoomCosts(opts))
+			engine.RoomsPathOpts{MaxOps: maxOps, MaxRooms: maxRooms}, func(name string) (*[roomTiles]uint8, error) {
+				costs, err := roomCosts(name)
+				if name == from && costs != nil {
+					vm.rlockWorld()
+					if r := vm.world.Rooms[name]; r != nil {
+						record.keepCosts(r, opts, costs)
+					}
+					vm.runlockWorld()
+				}
+				return costs, err
+			})
 		ops += res.Ops
+		record.Ops, record.Cost, record.Incomplete = ops, res.Cost, res.Incomplete
 		return engine.LeadingRoomSteps(res.Path, from, ax, ay), err
 	}
 	steps, err := search(pathOpts)
 	if err == nil && len(steps) == 0 && !pathOpts.IgnoreCreeps {
 		fallback := pathOpts
 		fallback.IgnoreCreeps = true
+		record.ThroughCreeps = true
 		steps, err = search(fallback)
 	}
 	t.RequireCPU(uint64(ops) * chargePathOp)
 	if err != nil {
 		return 0, err
 	}
+	record.Steps = len(steps)
 	vm.storeRoute(actorID, from, dest, reuse, steps)
 	if len(steps) == 0 {
 		return 0, nil
@@ -1979,12 +2002,16 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 		ops = res.Ops
 		fallback = len(res.Path) == 0 && !pathOpts.IgnoreCreeps
 	}
+	used := pathOpts
 	if fallback {
-		fallbackOpts := pathOpts
-		fallbackOpts.IgnoreCreeps = true
-		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, fallbackOpts)
+		used.IgnoreCreeps = true
+		res = engine.SearchPath(room, actor.X, actor.Y, []engine.Goal{goal}, used)
 		ops += res.Ops
 	}
+	record := vm.beginSearch(actor.ID, room.Name, actor.X, actor.Y, dest, rng)
+	costs := engine.RoomCosts(room, used)
+	record.keepCosts(room, used, &costs)
+	record.Steps, record.Ops, record.Cost, record.Incomplete, record.ThroughCreeps = len(res.Path), ops, res.Cost, res.Incomplete, fallback
 	if vm.MoveTrace != nil {
 		vm.MoveTrace(MoveSample{Name: actor.Name, Room: room.Name, X: actor.X, Y: actor.Y, TargetX: tx, TargetY: ty, Range: rng, Fallback: fallback, Incomplete: res.Incomplete, Steps: len(res.Path)})
 	}

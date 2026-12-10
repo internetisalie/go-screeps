@@ -94,6 +94,15 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   none. Shift+click pins a ruler from the selected tile to another: a dashed line labelled with the
   range and the cost of the cheapest path there (the per-tile costs above, creeps ignored), or "no
   path". Shift+click on the same tile again takes it away, and it goes with the selection.
+- **Path search** (`path_search_view.go`, drawn by `iso/traffic.go`): in a local simulation, the route
+  button in a creep's card shows, in place of the card, the last search its bot's `moveTo` made for it
+  (`LocalRunner.CreepSearch`, kept by the bot VM for a creep's lifetime): the goal and range, the steps,
+  cost and ops found, the `costCallback`'s file and line or none, and ignoreCreeps, ignoreRoads or a
+  search that went through creeps for want of a way round them. The map dims the room's ground and tints
+  the tiles the search priced off their terrain: cheaper (roads), dearer, or blocked (structures,
+  creeps, a callback's 255), outlined above whatever stands on them; tiles the `costCallback` changed
+  are outlined white. Show full matrix tints every open tile by its own cost against a plain tile. A
+  search kept for another room asks to view that room; `PathFinder.search` is not kept.
 - **Tile menu** (`map_menu.go`): a right click without a drag selects the tile, without following,
   and opens Copy ID (the top entity's), Copy RoomPosition (`new RoomPosition(x, y, 'room')`), in a
   local simulation Send test raid and Place, and for a creep Follow, Open in Memory and the Sandbox

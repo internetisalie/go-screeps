@@ -130,6 +130,7 @@ func (s *worldPaneState) paintLayers(th *theme.Theme) core.Widget {
 	l := &s.layers
 	sty := styleOf(th)
 	s.painter.Traffic = iso.Traffic{}
+	s.paintPathCosts(sty)
 	if l.traffic && s.session.localRunner != nil {
 		s.painter.Traffic = iso.Traffic{Counts: &l.counts, Max: l.max, Colors: [3]geom.Color{sty.Traffic.Low, sty.Traffic.Mid, sty.Traffic.High}}
 	}

@@ -26,6 +26,7 @@ type Style struct {
 	Text          Text
 	Traffic       Traffic
 	Energy        Energy
+	PathCost      PathCost
 }
 
 type (
@@ -55,6 +56,11 @@ type (
 	// Traffic is the Traffic layer's scale, from a tile walked once to the
 	// busiest; it stays off the hues of beams, Tower DPS and status colours.
 	Traffic struct{ Low, Mid, High geom.Color }
+	// PathCost is the path search view's: tiles a search found cheaper than
+	// their terrain (Cheaper), dearer (Dearer) or blocked (Blocked), Plain
+	// for the rest in the full matrix, Callback outlining what a costCallback
+	// changed, and Dim over the room's ground.
+	PathCost struct{ Cheaper, Dearer, Blocked, Plain, Callback, Dim geom.Color }
 	// Energy is the Energy layer's: arrows from a source (Harvest), from a
 	// container or the ground (Haul) and from other stores (Deliver), into
 	// upgrading (Upgrade), building and repairing (Work); the ledger's Spawn
@@ -251,6 +257,14 @@ var Default = &Style{
 		Low:  geom.Hex(0x3b82f6),
 		Mid:  geom.Hex(0xa855f7),
 		High: geom.Hex(0xff3ad8),
+	},
+	PathCost: PathCost{
+		Cheaper:  geom.Hex(0x2dd4bf),
+		Dearer:   geom.Hex(0xfbbf24),
+		Blocked:  geom.Hex(0xf43f5e),
+		Plain:    geom.Hex(0x94a3b8),
+		Callback: geom.Hex(0xf8fafc),
+		Dim:      geom.Hex(0x05070b).WithAlpha(.55),
 	},
 	Energy: Energy{
 		Harvest: geom.Hex(0xffe14d),
