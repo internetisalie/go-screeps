@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 is done; Phase 2 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 1 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -134,6 +134,50 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
   hauler that uses links (parity §7.1). `db.json` import of labs.
 - **Done when** `starter` runs a reaction chain and boosts creeps on the industry preset, and the
   boosted hauler's fatigue matches the reference.
+
+**Tasks, in order.** Each lists what it depends on and how it is tested.
+
+1. **Store capacity parity.** `store:getCapacity`, `getFreeCapacity` and `getUsedCapacity` give
+   nil, as `game/store.js`, for a resource a store cannot hold and for no argument on a
+   per-resource store; the engine's stores take a per-resource capacity (`StoreCapacityResource`),
+   which the lab's split store needs. Tested against the `game/store.js` cases in
+   `internal/lua/store_parity_test.go`.
+2. **Compounds and tables.** `RESOURCE` names for ghodium, hydroxide and every tier 1–3 and
+   catalysed compound; `REACTIONS` and `REACTION_TIME` in the engine and in Lua; `LAB` constants
+   (`screeps.LAB.MINERAL_CAPACITY`, `ENERGY_CAPACITY`, `BOOST_MINERAL`, `BOOST_ENERGY`,
+   `REACTION_AMOUNT`, `UNBOOST_MINERAL`, `UNBOOST_ENERGY`) in the table-per-subject form; the NPC
+   market buys compounds. Depends on nothing; tested by checking the tables against
+   `common/constants.js`.
+3. **Lab structure.** `StructureLab`: 3/6/10 at RCL 6/7/8, cost and hits as the reference, a store
+   of 2,000 energy and 3,000 of one mineral, `mineralType`, `cooldown` and its tick; saved, imported
+   from `db.json`, placeable in the sandbox; `room` lookups, `STRUCTURE.LAB`, the Lua binding and
+   stubs. Depends on tasks 1 and 2.
+4. **Lab intents.** `runReaction`, `reverseReaction`, `boostCreep` and `unboostCreep` with the
+   reference's check order, codes, range-2 and range-1 geometry, amounts and cooldowns
+   (`processor/intents/labs/*.js`, `game/structures.js`), run in the reference's place in the
+   tick. Boosted bodies already work (`internal/engine/boosts.go`). Depends on task 3; tested case
+   by case against the reference.
+5. **Boosted movement parity.** `creepHeavyParts` counts loaded CARRY parts with the capacity a
+   boost gives them and leaves dead parts out, as the reference; tested with a `KH`-boosted hauler
+   whose fatigue matches. Depends on task 4.
+6. **Link parity.** The partial rows of parity §7.1 (check order, codes, a link that lost energy
+   earlier in the tick, the stage in the tick), for the hub hauler that uses links.
+7. **`starter` lab stamp.** The planner places labs as the RCL allows, building toward a 10-lab
+   stamp with 2 input labs within range 2 of the other 8, beside the storage and terminal; the
+   industry preset builds the RCL 6 labs. Depends on task 3; tested on the planner scenarios.
+8. **`starter` reaction planner.** Picks the compound to make from what the colony holds, what its
+   boosts need and the market's prices, buys missing base minerals, has the hub (or a lab hauler)
+   load the input labs and empty the outputs, and runs reactions. Depends on tasks 4 and 7;
+   tested by a scenario that makes a tier-1 compound from stock.
+9. **`starter` boosts.** Boosts haulers with `KH` carry and upgraders with `GH`/`GH2O`/`XGH2O`
+   when the compound is in stock and the creep has most of its life ahead. Depends on task 8;
+   `TestStarterBoosts` (`cmd/sim-bench`) checks Phase 2's Done when on the industry preset.
+10. **Benchmarks.** `ColonyOutput` counts compounds reacted and boosted parts; `sim-bench
+    -outcomes` reports them.
+11. **Viewer.** The lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8),
+    lab pipelines (UC-10.7), and the Energy layer for every resource (UC-10.5), with reaction
+    and boost events and sandbox labs; each from mockups first. Depends on the engine task each
+    shows.
 
 ## Phase 3 — Highways, deposits and factories
 
