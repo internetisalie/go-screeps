@@ -314,6 +314,7 @@ func processMarket(w *World, byRoom map[string]*Entity, intents []authorized[Mar
 	for _, o := range m.existing {
 		m.upkeep(o)
 	}
+	m.npcUpkeep()
 }
 
 func (m *marketTick) apply(user string, in MarketIntent) {
@@ -407,6 +408,9 @@ func (m *marketTick) deal(in MarketIntent) {
 	w := m.w
 	o := w.orders[in.OrderID]
 	orderT, dealerT := m.byRoom[o.RoomName], m.byRoom[in.RoomName]
+	if o.User == "" {
+		orderT = &Entity{Type: StructureTerminal, Room: o.RoomName, Store: map[string]int{}} // an NPC terminal
+	}
 	if orderT == nil || dealerT == nil || dealerT.CooldownTime > m.botTime {
 		return
 	}

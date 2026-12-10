@@ -45,6 +45,7 @@ func runTurn(t *testing.T, w *engine.World, player, src string) {
 local screeps <const> = require("screeps")
 local OK, ERR, RES, ORDER, K = screeps.OK, screeps.ERR, screeps.RESOURCE, screeps.ORDER, screeps.CONST
 local function is(got, want, msg) if got ~= want then error(msg .. ": got " .. tostring(got) .. ", want " .. tostring(want), 2) end end
+local function mine(o) return o.roomName == "W1N1" end
 return function(Game)
 ` + src + `
 end
@@ -74,11 +75,11 @@ func TestGameMarket(t *testing.T) {
 	w.Step()
 	w.Step()
 	runTurn(t, w, "Bob", `
-    is(#Game.market.getAllOrders(), 1, "all orders")
-    is(#Game.market.getAllOrders({resourceType = RES.OXYGEN}), 0, "filtered out by a table")
-    is(#Game.market.getAllOrders({type = ORDER.BUY}), 0, "filtered out by type")
-    is(#Game.market.getAllOrders(function(o) return o.price < 1 end), 0, "filtered out by a function")
-    local o = Game.market.getAllOrders({resourceType = RES.HYDROGEN, type = ORDER.SELL})[1]
+    is(#Game.market.getAllOrders(mine), 1, "Alice's orders")
+    is(#Game.market.getAllOrders({roomName = "W1N1", resourceType = RES.OXYGEN}), 0, "filtered out by a table")
+    is(#Game.market.getAllOrders({roomName = "W1N1", type = ORDER.BUY}), 0, "filtered out by type")
+    is(#Game.market.getAllOrders(function(o) return mine(o) and o.price < 1 end), 0, "filtered out by a function")
+    local o = Game.market.getAllOrders({roomName = "W1N1", resourceType = RES.HYDROGEN, type = ORDER.SELL})[1]
     is(o.price, 1.5, "price in credits")
     is(o.amount, 1000, "amount")
     is(o.roomName, "W1N1", "roomName")
@@ -123,9 +124,9 @@ func TestGetAllOrdersCPU(t *testing.T) {
 	w.Step()
 	runTurn(t, w, "Bob", `
     local t0 = Game.cpu.getUsed()
-    is(#Game.market.getAllOrders({resourceType = RES.OXYGEN}), 0, "oxygen")
+    is(#Game.market.getAllOrders({resourceType = RES.OXYGEN, roomName = "W1N1"}), 0, "oxygen")
     local t1 = Game.cpu.getUsed()
-    is(#Game.market.getAllOrders(), 5, "all")
+    is(#Game.market.getAllOrders(mine), 5, "Alice's")
     local t2 = Game.cpu.getUsed()
     if t2 - t1 <= (t1 - t0) * 3 then error("reading 5 orders cost " .. (t2 - t1) .. ", reading none " .. (t1 - t0)) end`)
 }

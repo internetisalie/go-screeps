@@ -7,8 +7,8 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–6 are done; task 7 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
-[ui-use-cases.md](ui-use-cases.md). Four decisions are open (see Open); Phase 1 tasks name the one
+**Status (2026-12-10):** Phase 1 tasks 1–7 are done; task 8 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+[ui-use-cases.md](ui-use-cases.md). Three decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
 ## What already exists
@@ -78,10 +78,11 @@ waiting for production chains.
    the global phase after terminal sends; `MARKET_*` and `ORDER` in Lua, with stubs. A market day
    is 1,500 ticks, so orders expire after 45,000 ticks and `getHistory` rolls daily within a run.
    `World.AddCredits` seeds credits for presets.
-7. **NPC market maker.** Buy orders for minerals and commodities, and sell orders for the base
-   minerals, at prices that drift deterministically by resource and tick (hashed, as `mineralRandom`
-   in `internal/engine/minerals.go`). Tests: same seed, same orders; orders refill after deals.
-   Depends on 6. **Waits for the NPC market decision.**
+7. **NPC market maker.** Done (`internal/engine/npc_market.go`): NPCs buy every mineral and
+   commodity and sell the base minerals from the highway crossroads nearest the world's rooms.
+   Prices drift by resource and tick within ±25% of a base price (hashed per market day,
+   interpolated between days), NPCs buy at 0.8 and sell at 1.25 of it, and orders refill every
+   100 ticks. Prices do not yet respond to what players supply.
 8. **Mineral diversity.** `placeResources` (`internal/engine/room_generation.go`) guarantees every
    base mineral in each generated 5×5 area. Test: every seed in a sample of 200 gives all seven.
    Depends on nothing.
@@ -155,10 +156,6 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
   of ticks from RCL 1. Choose mid-game start presets (pre-built RCL 5–6 colonies), scaled RCL
   upgrade costs (as `GCLMultiply` is scaled 20× in `internal/engine/controllers.go`), or both.
   Recommended: presets, which keep the engine's rules those of Screeps.
-- **NPC market (blocks Phase 1 task 7).** How much liquidity NPCs give: commodity and mineral buyers
-  only, as on the MMO; full bid and ask for energy and minerals; and whether prices respond to
-  players' supply. Recommended: NPC buyers for minerals and commodities plus NPC sellers of the base
-  minerals, at deterministically drifting prices; supply-driven prices later.
 - **Factory tiers (blocks Phase 3).** Whether factory levels 1–5 wait for Power Creeps or follow a
   local rule (for example tiers by RCL), documented with the deliberate scalings in
   [engine-parity.md](engine-parity.md). Recommended: decide when Phase 3 starts.

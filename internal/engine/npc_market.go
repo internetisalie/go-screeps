@@ -1,0 +1,142 @@
+package engine
+
+import (
+	"fmt"
+	"math"
+	"sort"
+)
+
+// The NPC market maker. NPCs buy the base minerals and every commodity, and sell the base
+// minerals, from the highway crossroads nearest the world's rooms, so a colony always has a
+// price to trade at. Prices drift deterministically by resource and tick, and orders refill on a
+// schedule; neither responds to what players supply. The base prices are this simulation's
+// own: the reference engine has no NPC market (the MMO's NPC orders come from its backend).
+const (
+	// NPCBuyMargin and NPCSellMargin scale a resource's base price into what NPCs pay and ask,
+	// so buying from NPCs and selling back always loses.
+	NPCBuyMargin  = 0.8
+	NPCSellMargin = 1.25
+	// NPCPriceDrift is how far a price strays from its base, either way, as a fraction.
+	NPCPriceDrift = 0.25
+	// NPCRefillTicks is how often NPC orders refill to their full amount.
+	NPCRefillTicks = 100
+	// npcAmountBudget is the credits' worth of an NPC order at base price; npcMinAmount and
+	// npcMaxAmount bound its amount.
+	npcAmountBudget = 20000
+	npcMinAmount    = 10
+	npcMaxAmount    = 20000
+)
+
+// npcBasePrice is each resource's base price in credits. A bar costs about five of its mineral
+// and its energy; each commodity level is worth about five of the one below.
+var npcBasePrice = map[string]float64{
+	ResourceHydrogen: 1, ResourceOxygen: 1,
+	ResourceUtrium: 1.5, ResourceLemergium: 1.5, ResourceKeanium: 1.5, ResourceZynthium: 1.5,
+	ResourceCatalyst: 3,
+
+	ResourceSilicon: 5, ResourceMetal: 5, ResourceBiomass: 5, ResourceMist: 5,
+
+	ResourceUtriumBar: 8, ResourceLemergiumBar: 8, ResourceZynthiumBar: 8, ResourceKeaniumBar: 8,
+	ResourceGhodiumMelt: 8, ResourceOxidant: 8, ResourceReductant: 8, ResourcePurifier: 15,
+	ResourceBattery:   8,
+	ResourceComposite: 50, ResourceCrystal: 50, ResourceLiquid: 50,
+
+	ResourceWire: 15, ResourceCell: 15, ResourceAlloy: 15, ResourceCondensate: 15,
+	ResourceSwitch: 400, ResourcePhlegm: 400, ResourceTube: 400, ResourceConcentrate: 400,
+	ResourceTransistor: 2000, ResourceTissue: 2000, ResourceFixtures: 2000, ResourceExtract: 2000,
+	ResourceMicrochip: 10000, ResourceMuscle: 10000, ResourceFrame: 10000, ResourceSpirit: 10000,
+	ResourceCircuit: 40000, ResourceOrganoid: 40000, ResourceHydraulics: 40000, ResourceEmanation: 40000,
+	ResourceDevice: 150000, ResourceOrganism: 150000, ResourceMachine: 150000, ResourceEssence: 150000,
+}
+
+// npcSells is what NPCs sell as well as buy: the base minerals.
+var npcSells = map[string]bool{
+	ResourceHydrogen: true, ResourceOxygen: true, ResourceUtrium: true, ResourceLemergium: true,
+	ResourceKeanium: true, ResourceZynthium: true, ResourceCatalyst: true,
+}
+
+// NPCPriceFactor is the drift on res's base price at tick: a hashed draw in
+// [1-NPCPriceDrift, 1+NPCPriceDrift] each market day, interpolated linearly between days.
+func NPCPriceFactor(res string, tick int64) float64 {
+	day := tick / MarketDayTicks
+	frac := float64(tick%MarketDayTicks) / MarketDayTicks
+	draw := func(d int64) float64 {
+		return 1 - NPCPriceDrift + 2*NPCPriceDrift*mineralRandom("npc-market:"+res, d, 0)
+	}
+	return draw(day) + (draw(day+1)-draw(day))*frac
+}
+
+// npcPrice is what NPCs pay (buy) or ask (sell) for res at tick, in millicredits.
+func npcPrice(res, typ string, tick int64) int64 {
+	margin := NPCBuyMargin
+	if typ == OrderSell {
+		margin = NPCSellMargin
+	}
+	return max(1, ToMillicredits(npcBasePrice[res]*margin*NPCPriceFactor(res, tick)))
+}
+
+// npcAmount is an NPC order's full amount of res.
+func npcAmount(res string) int {
+	return min(npcMaxAmount, max(npcMinAmount, int(math.Round(npcAmountBudget/npcBasePrice[res]))))
+}
+
+// npcMarketRooms are the highway crossroads nearest the world's rooms, sorted: each room's
+// coordinates rounded to the nearest multiple of 10, on its own side of the 0 line.
+func npcMarketRooms(w *World) []string {
+	seen := map[string]bool{}
+	var out []string
+	for name := range w.Rooms {
+		var ew, ns byte
+		var x, y int
+		if _, err := fmt.Sscanf(name, "%c%d%c%d", &ew, &x, &ns, &y); err != nil {
+			continue
+		}
+		c := fmt.Sprintf("%c%d%c%d", ew, (x+5)/10*10, ns, (y+5)/10*10)
+		if !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// npcOrderID is the ID of the NPC's typ order for res.
+func npcOrderID(typ, res string) string { return "npc-" + typ + "-" + res }
+
+// npcUpkeep places any missing NPC order, reprices every one for this tick, places it in its
+// resource's crossroads room, and refills them every NPCRefillTicks.
+func (m *marketTick) npcUpkeep() {
+	rooms := npcMarketRooms(m.w)
+	if len(rooms) == 0 {
+		return
+	}
+	resources := make([]string, 0, len(npcBasePrice))
+	for res := range npcBasePrice {
+		resources = append(resources, res)
+	}
+	sort.Strings(resources)
+	refill := m.botTime%NPCRefillTicks == 0
+	for _, res := range resources {
+		room := rooms[int(mineralRandom("npc-room:"+res, 0, 0)*float64(len(rooms)))]
+		for _, typ := range []string{OrderBuy, OrderSell} {
+			if typ == OrderSell && !npcSells[res] {
+				continue
+			}
+			o := m.w.orders[npcOrderID(typ, res)]
+			full := refill || o == nil
+			if o == nil {
+				o = &Order{ID: npcOrderID(typ, res), Created: m.botTime, Type: typ, ResourceType: res}
+				m.w.orders[o.ID] = o
+			}
+			if full {
+				o.TotalAmount = npcAmount(res)
+				o.RemainingAmount = o.TotalAmount
+			}
+			o.Price = npcPrice(res, typ, m.botTime)
+			o.RoomName = room
+			o.Amount = o.RemainingAmount
+			o.Active = o.Amount > 0
+		}
+	}
+}

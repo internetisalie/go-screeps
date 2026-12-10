@@ -51,7 +51,7 @@ func TestMarketCreateOrder(t *testing.T) {
 	if o.Active || o.RemainingAmount != 1000 || o.Price != 1500 || o.Created != w.GameTime-1 {
 		t.Errorf("new order: %+v", o)
 	}
-	if len(w.MarketOrders("")) != 0 {
+	if len(playerOrders(w, "")) != 0 {
 		t.Error("a new order is listed before its first upkeep")
 	}
 	w.Step()
@@ -307,4 +307,15 @@ func checkCredits(t *testing.T, w *World, u1 string, want1 int64, u2 string, wan
 	if w.Credits(u1) != want1 || w.Credits(u2) != want2 {
 		t.Errorf("credits: %d, %d; want %d, %d", w.Credits(u1), w.Credits(u2), want1, want2)
 	}
+}
+
+// playerOrders is the active orders of res that players placed.
+func playerOrders(w *World, res string) []Order {
+	var out []Order
+	for _, o := range w.MarketOrders(res) {
+		if o.User != "" {
+			out = append(out, o)
+		}
+	}
+	return out
 }
