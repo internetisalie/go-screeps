@@ -13,6 +13,8 @@ local energyPlan <const> = require("energy_plan")
 local sourceSeats <const> = require("source_seats")
 local CpuBudget <const> = require("cpu_budget")
 local Hive <const> = require("hive")
+local Hub <const> = require("hub")
+local Trade <const> = require("trade")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 -- Upgraders the colony adds while its spawn energy sits full with nothing to spawn.
@@ -27,6 +29,7 @@ local PRESPAWN_TTL <const> = {
     harvester = 80,
     remoteHarvester = 140,
     remoteHauler = 120,
+    hub = 30,
 }
 
 ---@class RoleCounts
@@ -44,6 +47,7 @@ local PRESPAWN_TTL <const> = {
 ---@field remoteHauler integer
 ---@field remoteBuilder integer
 ---@field mineralHarvester integer
+---@field hub integer
 ---@field reserver integer
 ---@field claimer integer
 ---@field pioneer integer
@@ -219,6 +223,8 @@ function Colony.minRoleCost(role)
         return 300
     elseif role == "mineralHarvester" then
         return 400
+    elseif role == "hub" then
+        return 150
     elseif role == "reserver" or role == "claimer" then
         return 650
     elseif role == "pioneer" then
@@ -316,6 +322,7 @@ local function emptyCounts()
         remoteHauler = 0,
         remoteBuilder = 0,
         mineralHarvester = 0,
+        hub = 0,
         reserver = 0,
         claimer = 0,
         pioneer = 0,
@@ -596,6 +603,7 @@ function Colony:computeTargetRoster(energyCap)
         remoteHauler = 0,
         remoteBuilder = 0,
         mineralHarvester = 0,
+        hub = 0,
         reserver = 0,
         claimer = 0,
         pioneer = 0,
@@ -676,6 +684,11 @@ function Colony:computeTargetRoster(energyCap)
         end
     end
 
+    -- A hub creep once the storage and terminal both stand.
+    if room.storage and room.terminal and room.terminal.my then
+        targets.hub = 1
+    end
+
     self:updateAttackTarget()
     if rcl >= 3 and energyCap >= 550 and self.defense.threatLevel == 0 and self.memory.attackTarget then
         targets.assault = 2
@@ -748,6 +761,8 @@ function Colony:manageSpawning()
         roleToSpawn = "upgrader"
     elseif counts.builder < targets.builder then
         roleToSpawn = "builder"
+    elseif counts.hub < targets.hub then
+        roleToSpawn = "hub"
     elseif counts.defender < targets.defender then
         roleToSpawn = "defender"
     elseif counts.scout < targets.scout then
@@ -803,6 +818,8 @@ function Colony:manageSpawning()
         body = Colony.buildClaimBody(budget, 2)
     elseif roleToSpawn == "claimer" then
         body = Colony.buildClaimBody(budget, 1)
+    elseif roleToSpawn == "hub" then
+        body = Hub.body(budget)
     elseif roleToSpawn == "mineralHarvester" or roleToSpawn == "pioneer" then
         body = Colony.buildWorkerBody(budget)
     else
@@ -932,7 +949,19 @@ function Colony:run()
     self.defense:runTowers()
     self:runLinks()
     self:manageSpawning()
+    self:trade()
     self:reportDecisions()
+end
+
+---Deal on the market through the room's terminal, every few ticks.
+function Colony:trade()
+    local room = self.room
+    if not (room.terminal and room.terminal.my) then
+        return
+    end
+    runProcess(self.memory, room.name, "trade", 5, false, screeps.Game, function()
+        Trade.run(room)
+    end)
 end
 
 ---Log the colony's standing decisions when they change.

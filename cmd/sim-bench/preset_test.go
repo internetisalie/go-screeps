@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"testing"
 
 	"go-screeps/internal/engine"
@@ -37,4 +38,69 @@ func TestIndustryPresetRuns(t *testing.T) {
 			t.Errorf("%s: controller of %q at RCL %d, %d creeps of %s", c.room, ctrl.User, ctrl.Level, creeps, c.owner)
 		}
 	}
+}
+
+// tradeEnergyFloor is trade.lua's Trade.ENERGY_FLOOR: terminal energy no deal spends.
+const tradeEnergyFloor = 5000
+
+// On the industry preset each starter colony sells its mineral surplus for credits, and once
+// its hub has stocked the terminal, the terminal never runs below the energy deals leave it.
+func TestStarterTrades(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays whole matches")
+	}
+	for _, seed := range []int64{1, 2, 42} {
+		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
+			t.Parallel()
+			playTrades(t, seed, 2000)
+		})
+	}
+}
+
+func playTrades(t *testing.T, seed int64, ticks int) {
+	t.Helper()
+	world := engine.NewWorld()
+	rival := "W9N8"
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, seed)
+	runner := lua.NewLocalRunner(world, "W9N7")
+	defer runner.Close()
+	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
+		t.Fatal(err)
+	}
+	rooms := []string{"W9N7", rival}
+	stocked := map[string]bool{}
+	for i := 1; i <= ticks; i++ {
+		runner.StepTick()
+		for _, vm := range runner.Bots() {
+			if vm.LastError != "" {
+				t.Fatalf("tick %d: %s: %s", i, vm.Username, vm.LastError)
+			}
+		}
+		for _, room := range rooms {
+			energy, ok := terminalEnergy(world, room)
+			switch {
+			case !ok:
+			case energy >= tradeEnergyFloor:
+				stocked[room] = true
+			case stocked[room]:
+				t.Fatalf("tick %d: %s's terminal fell to %d energy", i, room, energy)
+			}
+		}
+	}
+	for _, room := range rooms {
+		owner, _ := world.RoomOwner(room)
+		if !stocked[room] || world.Credits(owner) <= 0 {
+			t.Errorf("%s: terminal stocked %v, %s has %d millicredits", room, stocked[room], owner, world.Credits(owner))
+		}
+	}
+}
+
+// terminalEnergy is the energy in room's terminal, if it has one.
+func terminalEnergy(w *engine.World, room string) (int, bool) {
+	for _, e := range w.GetRoom(room).Entities {
+		if e.Type == engine.StructureTerminal {
+			return e.Store[engine.ResourceEnergy], true
+		}
+	}
+	return 0, false
 }

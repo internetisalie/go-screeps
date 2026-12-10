@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–9 are done; task 10 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–10 are done; task 11 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -89,12 +89,14 @@ waiting for production chains.
 9. **Industry preset.** Done: the New World dialog's Industry preset and `sim-bench -preset
    industry` (`internal/presets`) start two `starter` colonies at RCL 6 and GCL 5, with the
    structures the starter's planner builds at that level and 200,000 energy and 20,000 of the
-   room's mineral in each storage; invaders and strongholds off. Terminals come with task 10.
-10. **`starter` trades.** Plans the terminal in the storage hub; a hub hauler keeps the terminal's
-    energy and minerals at targets; sells mineral surplus to the best buy order within an energy
-    budget, and buys base minerals it lacks. Tests: `cmd/sim-bench` behaviour test on the industry
-    preset in which `starter` earns credits and its terminal never stalls on energy. Depends on 1,
-    6, 7 and 9.
+   room's mineral in each storage, terminal included; invaders and strongholds off.
+10. **`starter` trades.** Done: the planner puts the terminal beside the storage at RCL 6; a `hub`
+    creep (`bots/starter/hub.lua`) keeps 15,000–25,000 energy and up to 60,000 minerals in it; and
+    `bots/starter/trade.lua` sells the room's mineral beyond 3,000 to the best buy order net of
+    transfer energy, and buys each other base mineral up to 1,000, spending only terminal energy
+    above 5,000 and credits above 2,000. `TestStarterTrades` (`cmd/sim-bench`) checks both
+    colonies earn credits on the industry preset and their terminals never fall below 5,000 energy
+    once stocked.
 11. **Benchmarks.** `ColonyOutput` (`internal/engine/outcomes.go`) and `sim-bench` report credits,
     minerals extracted and sold, market volume. Depends on 6.
 12. **Viewer.** UC-10.1, 10.2, 10.3 (terminal), 10.4, 10.6, 10.9, 10.10 and the minimap shipments of

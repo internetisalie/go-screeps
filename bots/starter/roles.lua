@@ -9,6 +9,7 @@ local runBuilderOrder <const> = require("builder_orders")
 local RoomPlanner <const> = require("planner")
 local energyPlan <const> = require("energy_plan")
 local sourceSeats <const> = require("source_seats")
+local Hub <const> = require("hub")
 local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and hauler targets.
 -- A miner with this many ticks to live or fewer is being replaced (PRESPAWN_TTL.miner in colony.lua).
 local MINER_HANDOVER <const> = 80
@@ -2366,12 +2367,13 @@ local ROLE_HANDLERS <const> = {
     assault = CreepAgent.assault,
     dismantler = CreepAgent.dismantler,
     healer = CreepAgent.healer,
+    hub = function(self) Hub.run(self.creep) end,
 }
 
 -- Roles that work only in their own room (memory.room) and do not look beyond it.
 ---@type table<string, boolean>
 local HOME_ROLES <const> = {
-    harvester = true, miner = true, hauler = true, upgrader = true, builder = true, mineralHarvester = true,
+    harvester = true, miner = true, hauler = true, upgrader = true, builder = true, mineralHarvester = true, hub = true,
 }
 
 ---Execute this creep's role behavior for the current tick.

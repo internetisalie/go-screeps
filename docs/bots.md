@@ -218,7 +218,7 @@ activates safe mode, runs towers and links, spawns and logs decisions.
 
 **Roles** (`bots/starter/roles.lua`): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
-`pioneer`, `assault`, `dismantler`, `healer`.
+`pioneer`, `assault`, `dismantler`, `healer`, and `hub` (`bots/starter/hub.lua`).
 
 **Energy staffing** (`bots/starter/energy_plan.lua`): once energy has to be carried (RCL 2+, or energy on the
 floor) and capacity is at least 300, every source gets stationary miners, with or without a container, and
@@ -234,13 +234,20 @@ damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a s
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
 expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester
-at RCL 6+, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
+at RCL 6+, a hub creep once the storage and terminal stand, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
 
 **Spawn order** (`Colony:manageSpawning`): a harvester when there is none, a hauler when miners have none, a
-defender under threat, then miners, harvesters, haulers, upgraders, builders, defenders, scout, remote
+defender under threat, then miners, harvesters, haulers, upgraders, builders, hub, defenders, scout, remote
 roles, reserver, claimer, pioneers, mineral harvester, healers, dismantlers, assault. Emergency spawns use
 the energy available now; others size the body to capacity and wait.
+
+**Trading** (`bots/starter/trade.lua`): the planner places the terminal beside the storage at RCL 6. The
+hub creep carries between them: terminal energy back to 15,000–25,000 (from storage above 20,000), then the
+storage's minerals in, up to 60,000. Every 5 ticks, when the terminal is off cooldown, the colony makes at most
+one deal: the room's mineral beyond 3,000 to the buy order with the best price net of transfer energy, else
+each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal energy
+above 5,000 and credits above 2,000.
 
 **Worker energy** (`CreepAgent:acquireWorkerEnergy`): upgraders try the controller's link and container first;
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or

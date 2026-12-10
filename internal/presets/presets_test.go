@@ -45,7 +45,7 @@ func checkColony(t *testing.T, w *engine.World, c Colony, seed int64) {
 	t.Helper()
 	user := w.UserByName[c.Name]
 	counts, storage, mineral := surveyColony(t, w, c, seed)
-	for _, st := range []string{engine.StructureExtension, engine.StructureTower, engine.StructureStorage, engine.StructureLink} {
+	for _, st := range []string{engine.StructureExtension, engine.StructureTower, engine.StructureStorage, engine.StructureLink, engine.StructureTerminal} {
 		if want := engine.ControllerStructures[st][Industry.RCL]; counts[st] != want {
 			t.Errorf("seed %d %s: %d %s, want %d", seed, c.Room, counts[st], st, want)
 		}

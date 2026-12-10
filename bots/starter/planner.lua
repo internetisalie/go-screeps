@@ -508,6 +508,34 @@ function RoomPlanner:planStorage()
     end
 end
 
+---Place the terminal beside the storage, where the hub creep can reach both: the open tile one
+---step from the storage nearest the spawn, off roads built or planned; else two steps out.
+---@param plan? table
+function RoomPlanner:planTerminal(plan)
+    local state, spawn = self.state, self.spawn
+    if not state or not state.storagePos or not spawn or (state.counts[screeps.STRUCTURE.TERMINAL] or 0) >= 1 then
+        return
+    end
+    local avoid = { solid = {} }
+    for key, v in pairs(state.solid) do
+        avoid.solid[key] = v
+    end
+    for key in pairs(state.hasRoad) do
+        avoid.solid[key] = true
+    end
+    for _, pt in ipairs((plan and plan.roads) or {}) do
+        avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
+    end
+    local x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 1, 1)
+    if not x then
+        x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 2, 2)
+    end
+    if x and self.room:createConstructionSite(x, y, screeps.STRUCTURE.TERMINAL) == screeps.OK then
+        state.solid[RoomPlanner.tileKey(x, y)] = screeps.STRUCTURE.TERMINAL
+        state.counts[screeps.STRUCTURE.TERMINAL] = 1
+    end
+end
+
 ---Plan Links at RCL >= 5 (hub link near storage/spawn, controller link, source links).
 ---@param sources Source[]
 ---@param rcl integer
@@ -1404,6 +1432,11 @@ function RoomPlanner:plan(rcl)
         else
             self:planStorage()
         end
+    end
+
+    -- 4b. Terminal beside the storage at RCL >= 6.
+    if rcl >= 6 then
+        self:planTerminal(plan)
     end
 
     -- 5. Links at RCL >= 5.
