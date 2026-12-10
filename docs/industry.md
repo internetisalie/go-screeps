@@ -7,8 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–12 are done, but not its "Done when": `starter` stops
-trading (see Open). The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 is done; Phase 2 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -95,9 +94,11 @@ waiting for production chains.
     creep (`bots/starter/hub.lua`) keeps 15,000–25,000 energy and up to 60,000 minerals in it; and
     `bots/starter/trade.lua` sells the room's mineral beyond 3,000 to the best buy order net of
     transfer energy, and buys each other base mineral up to 1,000, spending only terminal energy
-    above 5,000 and credits above 2,000. `TestStarterTrades` (`cmd/sim-bench`) checks both
-    colonies earn credits on the industry preset and their terminals never fall below 5,000 energy
-    once stocked.
+    above 5,000 and credits above 2,000. The mineralHarvester spawns ahead of remote and expansion
+    creeps. `TestStarterTrades` (`cmd/sim-bench`) checks both colonies earn credits on the industry
+    preset, mine at least 500 of their mineral in 2,000 ticks, and keep their terminals at 5,000
+    energy or more once stocked. Over 20,000 ticks (`sim-bench -preset industry -outcomes`, seed
+    42) each colony mines 15,000–16,000 and its credits keep rising after the opening purchases.
 11. **Benchmarks.** Done: `ColonyOutput` (`internal/engine/outcomes.go`) counts minerals
     extracted, minerals sold and bought, and the credits the colony's deals moved. `sim-bench`
     shows each bot's credits in its periodic report, and `-outcomes` adds a market line with
@@ -163,9 +164,6 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
 - **Factory tiers (blocks Phase 3).** Whether factory levels 1–5 wait for Power Creeps or follow a
   local rule (for example tiers by RCL), documented with the deliberate scalings in
   [engine-parity.md](engine-parity.md). Recommended: decide when Phase 3 starts.
-- **`starter` stops trading (blocks Phase 1's Done when).** On the industry preset its
-  mineralHarvester never spawned in a 1,500-tick run (`ColonyOutput.MineralsExtracted` 0), and its
-  deals stop after about tick 900, so credits flatten instead of rising.
 - **Default launch.** Whether `./go-screeps -local` starts an industrial preset or keeps
   `Hivemind vs Raider` beside the industrial presets in the New World dialog. Recommended: keep it
   until `starter` runs an industrial economy.

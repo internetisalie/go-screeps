@@ -58,6 +58,10 @@ func TestStarterTrades(t *testing.T) {
 	}
 }
 
+// minExtracted is what each colony's mineralHarvester must have mined by the end of
+// playTrades: it spawns at about tick 900, so this is a few hundred ticks at the mineral.
+const minExtracted = 500
+
 func playTrades(t *testing.T, seed int64, ticks int) {
 	t.Helper()
 	world := engine.NewWorld()
@@ -94,8 +98,8 @@ func playTrades(t *testing.T, seed int64, ticks int) {
 		if !stocked[room] || world.Credits(owner) <= 0 {
 			t.Errorf("%s: terminal stocked %v, %s has %d millicredits", room, stocked[room], owner, world.Credits(owner))
 		}
-		if out := world.ColonyOutput(owner); out.MineralsSold <= 0 || out.MarketVolume <= 0 {
-			t.Errorf("%s: output %+v, want minerals sold and market volume", room, out)
+		if out := world.ColonyOutput(owner); out.MineralsSold <= 0 || out.MarketVolume <= 0 || out.MineralsExtracted < minExtracted {
+			t.Errorf("%s: output %+v, want minerals sold, market volume and %d extracted", room, out, minExtracted)
 		}
 	}
 }

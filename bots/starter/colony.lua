@@ -763,6 +763,9 @@ function Colony:manageSpawning()
         roleToSpawn = "builder"
     elseif counts.hub < targets.hub then
         roleToSpawn = "hub"
+    elseif counts.mineralHarvester < targets.mineralHarvester then
+        -- Ahead of remotes and expansion: one creep, and the only source of what the terminal sells.
+        roleToSpawn = "mineralHarvester"
     elseif counts.defender < targets.defender then
         roleToSpawn = "defender"
     elseif counts.scout < targets.scout then
@@ -779,8 +782,6 @@ function Colony:manageSpawning()
         roleToSpawn = "claimer"
     elseif counts.pioneer < targets.pioneer then
         roleToSpawn = "pioneer"
-    elseif counts.mineralHarvester < targets.mineralHarvester then
-        roleToSpawn = "mineralHarvester"
     elseif counts.healer < targets.healer then
         roleToSpawn = "healer"
     elseif counts.dismantler < targets.dismantler then

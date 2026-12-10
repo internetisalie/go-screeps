@@ -12,9 +12,14 @@ local wideMoves = {[1]={range=1,reusePath=8,maxOps=4000},[3]={range=3,reusePath=
 -- room edge, each saw the other as a wall, neither ordered a move, and the swap the engine makes
 -- for two creeps moving into each other's tiles never happened. A creep that has not moved for
 -- STUCK_TICKS ticks it tried to move in is behind one that is not moving, so it plans round
--- creeps, from scratch, for AVOID_TICKS ticks.
+-- creeps, from scratch, for AVOID_TICKS ticks. A creep stuck again within RESTUCK_TICKS of its
+-- last detour ending walked back into the same jam, as behind a hub parked for good in the one
+-- corridor to its target, with the detour round it cut short: each time it avoids twice as
+-- long, up to AVOID_TICKS * 2^MAX_DOUBLINGS.
 local STUCK_TICKS = 2
 local AVOID_TICKS = 5
+local RESTUCK_TICKS = 20
+local MAX_DOUBLINGS = 4
 local BLOCK_TICKS = 50
 local variants = setmetatable({}, {__mode='k'})
 local NO_OPTS = {}
@@ -55,10 +60,14 @@ function H.moveTo(creep,a,b,c)
     elseif s and (s.avoid or 0)>now then
         s.n=0
     else
-        s={n=0}
+        s={n=0,k=s and s.k,last=s and (s.avoid or s.last)}
     end
     s.t,s.x,s.y,s.r=now,pos.x,pos.y,pos.roomName
-    if s.n>=STUCK_TICKS then s.avoid=now+AVOID_TICKS end
+    if s.n>=STUCK_TICKS then
+        if s.last and now-s.last<=RESTUCK_TICKS then s.k=math.min((s.k or 0)+1,MAX_DOUBLINGS) else s.k=0 end
+        s.avoid=now+AVOID_TICKS*2^s.k
+        s.last=s.avoid
+    end
     m.stuck=s
     -- A target in the creep's room is reached within it: a route through the next room, as
     -- round a jam, would leave a creep whose role works one room where its role cannot see.

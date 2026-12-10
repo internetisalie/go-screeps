@@ -153,7 +153,9 @@ other creeps: the engine lets two creeps that move into each other's tiles swap,
 in a one-tile corridor pass. Planning round creeps, as `moveTo` does by default, each sees the other as a
 wall and finds only a partial path into a side pocket, so no one orders the move the swap needs. A creep
 that has not moved for two ticks it tried to move in is behind one that is not moving; it plans round
-creeps, with no path reuse, for the next five ticks (`memory.stuck`); where no path round them exists, as
+creeps, with no path reuse, for the next five ticks (`memory.stuck`). Stuck again within 20 ticks of
+that detour ending, it walked back into the same jam, as behind the hub parked for good in the one
+corridor to the mineral, and avoids twice as long each time, up to 80 ticks. Where no path round them exists, as
 in a one-tile corridor with a creep coming the other way, it plans through them again. A target in the creep's own room is
 reached within that room (`maxRooms` 1). Harvesters, miners, haulers, upgraders, builders and mineral
 harvesters that end up outside their room walk home first: their roles work only there.

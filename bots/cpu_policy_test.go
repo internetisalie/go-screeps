@@ -148,3 +148,49 @@ H.noticeThreat(mem,'W2N2',false,0,0); assert(#lines==4)
 		t.Fatal(err)
 	}
 }
+
+// A creep that walks back into the same jam each time its detour ends, as behind a
+// hub parked in the one corridor to its target, avoids creeps twice as long each
+// time; one stuck long after its last detour starts again at the shortest.
+func TestHiveMoveToLengthensRepeatedDetours(t *testing.T) {
+	r := newTestLuaRuntime(t)
+	seedMockScreepsModule(t, r)
+	preloadTable(t, r)
+	err := doLuaString(r, "hive-detours", `
+local sc=require('screeps'); local H=require('hive')
+sc.Game={time=0}
+local x=10
+local creep={memory={},fatigue=0,pos={x=x,y=10,roomName='W1N1'}}
+-- Blocked while planning through creeps; a step along the detour while planning round them.
+function creep:moveTo(_,opts)
+  if not opts.ignoreCreeps then x=x+1; self.pos={x=x,y=10,roomName='W1N1'} end
+  return sc.OK
+end
+local goal={pos={x=40,y=10,roomName='W1N1'}}
+local spans={}
+local function run(ticks)
+  for _=1,ticks do
+    sc.Game.time=sc.Game.time+1
+    local before=creep.memory.stuck and creep.memory.stuck.avoid
+    H.moveTo(creep,goal)
+    local s=creep.memory.stuck
+    if s.avoid and s.avoid~=before then spans[#spans+1]=s.avoid-sc.Game.time end
+  end
+end
+run(200)
+local want={5,10,20,40,80,80}
+for i,w in ipairs(want) do
+  assert(spans[i]==w,'detour '..i..': '..tostring(spans[i])..', want '..w..' ('..table.concat(spans,',')..')')
+end
+-- Free of jams for a while, the next one starts at the shortest detour.
+local moveTo=creep.moveTo
+function creep:moveTo(_,opts) x=x+1; self.pos={x=x,y=10,roomName='W1N1'}; return sc.OK end
+run(100)
+creep.moveTo=moveTo; spans={}
+run(10)
+assert(spans[1]==5,'a fresh jam: '..tostring(spans[1]))
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
