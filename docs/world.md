@@ -32,9 +32,11 @@ waits for none of them.
 
 ## Target
 
-- A new local world is a rectangle of rooms, its **bounds**, saved with it. The default is one
-  sector: the 9 × 9 rooms between highways and the highways around them, W10N10 to W0N0 (11 × 11,
-  121 rooms), which holds the default starting rooms (W9N7, rival W9N8).
+- A new local world is a rectangle of rooms, its **bounds**, saved with it. Its size is chosen when
+  the world is made, beside the seed: in the New World dialog, and with `-world-size` for the
+  viewer's and `sim-bench`'s flags. Sizes are whole sectors, each the 9 × 9 rooms between highways
+  with the highways around them; the default is one, W10N10 to W0N0 (11 × 11, 121 rooms), which
+  holds the default starting rooms (W9N7, rival W9N8).
 - **Every room in the bounds is generated when the world is made**, in a fixed order (row by row from
   the north-west), so the world is a function of its seed and bounds alone.
 - **The edge is closed**: no exits face outward from a room on the bounds.
@@ -75,13 +77,19 @@ waits for none of them.
 6. **Bots and scenarios.** The starter's scouts and expansion pick only rooms `describeExits`
    reaches, so they stay inside; check with a long `sim-bench` run that no bot errors on the edge,
    and that `make scenario` passes.
-7. **Benchmarks and docs.** `sim-bench` throughput on the default world before and after;
+7. **World size at creation.** A size choice in the New World dialog beside the seed
+   (`new_world_dialog.go`), in sectors across and down; the preview map (`buildMatch`) shows the whole
+   world at that size, its edge drawn. `-world-size WxH` on the viewer and `sim-bench`. A preset places
+   its bots in the sector holding the launch room. Tests: each size builds the rooms it names; the
+   dialog's preview and the started world have the same rooms.
+8. **Benchmarks and docs.** `sim-bench` throughput on the default world before and after;
    [engine.md](engine.md) world generation and headless runs, [ui.md](ui.md) for the edge.
 
 ## Open
 
-- **Default size.** One sector (recommended: room to expand, 0.5 ms a tick), or a size per launch
-  (`-sectors N`, and a choice in the New World dialog). One sector first; the flag can follow.
+- **Sizes offered.** 1 × 1 sector (121 rooms, 0.5 ms a tick) as the default, with 2 × 2 (441) and
+  3 × 3 (961) beside it? At 3 to 4 µs a room, 3 × 3 costs about 3.5 ms a tick with no bots, which
+  starts to show at Max; the dialog can say so.
 - **Highway terrain.** Screeps highways are mostly open plain. Generate them open, or with the
   ordinary archetypes minus the objects? Open plain reads as a highway on the map; recommended.
 - **Snapshot lines.** Whole-world generation changes every new world's terrain, so `sim-bench -regrow`
