@@ -256,10 +256,10 @@ To run invaders or keepers from a Lua script, see [npc-scripts.md](npc-scripts.m
 
 A new local world is a fixed set of rooms generated at startup; nothing is generated later, and creeps
 cannot leave it. The viewer and `sim-bench` generate the 5 × 5 rooms around the starting room
-(`ensureNeighborhood`, radius 2) plus any rival or `-bot` room outside it.
+(`presets.EnsureNeighborhood` in `internal/presets`, radius 2) plus any rival or `-bot` room outside it.
 
 `World.GenerateRoom(name, seed)` (`internal/engine/room_generation.go`) builds a room from a per-room
-seed derived from the world seed and the room name (`roomSeed`): noise-based terrain in one of several
+seed derived from the world seed and the room name (`presets.RoomSeed`): noise-based terrain in one of several
 archetypes, smoothed; exits copied from any neighbour already generated, otherwise random; the centre
 cleared and every exit connected. An ordinary room gets two sources, a controller and a mineral, one in
 each quadrant. Its mineral type comes from the room's coordinates and `World.MapSeed` (set from the
@@ -268,6 +268,13 @@ seed and indexes them by (x + a·y) mod 7, with a from 2 to 5, so every 3 × 3 b
 every 5 × 5 area, has all seven. With `World.KeeperRooms` (on for new worlds), the eight rooms around a sector centre get
 three keeper-capacity sources, a mineral, keeper lairs and no controller, and the centre itself the
 same without lairs (`placeKeeperResources`). There are no highway rooms or portals.
+
+**Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
+a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it
+places built at once (`World.SandboxCompleteSites`) until it places nothing but walls and ramparts
+for 60 ticks, then fills spawns, extensions and towers and stocks the storage with energy and the
+room's mineral. The structures are those the starter's own planner lays out at that level. The
+Industry preset (RCL 6, GCL 5, 200,000 energy and 20,000 mineral) settles in about 400 ticks.
 
 **Importing `db.json`.** A Screeps private server's LokiJS `db.json` can seed the world instead:
 `World.LoadFromDBJSON` takes rooms, terrain, sources, minerals and controllers (the viewer's `-db`);
@@ -324,6 +331,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | `-invaders`, `-strongholds` | Turn raids and strongholds on (both off by default, even when replaying a save that had them). |
 | `-npc-keeper`, `-npc-invader` | Run keepers or invaders from a Lua script; a script that fails to load stops the run. |
 | `-legacy-raid`, `-known-raid-target` | Raider policy switches for comparisons. |
+| `-preset industry` | Start from the viewer's Industry preset: starter colonies in `-home` and a room diagonal to it (replacing `-rival` and the raider), developed to RCL 6 with stocked storages. |
 
 `make bench` runs 4,000 ticks with a report every 1,000.
 

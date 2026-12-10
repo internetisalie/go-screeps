@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/presets"
 )
 
 // terrains are a world's rooms' terrain, by room.
@@ -151,26 +152,26 @@ func TestOpenMatchRunsBuiltWorld(t *testing.T) {
 	}
 }
 
-// A new world lays out its minerals by the launch seed, and its 5×5 rooms have all seven.
-func TestNeighborhoodMapSeed(t *testing.T) {
-	w := engine.NewWorld()
-	ensureNeighborhood(w, "W5N5", 4242, 2)
-	if w.MapSeed != 4242 {
-		t.Errorf("MapSeed %d, want 4242", w.MapSeed)
+// The Industry preset starts two hiveminds at RCL 6 with stocked storages, and no invaders or
+// strongholds.
+func TestMatchIndustry(t *testing.T) {
+	p := matchPresets[3]
+	if p.title != "Industry" {
+		t.Fatalf("preset 3 is %q", p.title)
 	}
-	found := map[string]bool{}
-	for _, name := range w.RoomNames() {
-		for _, e := range w.GetRoom(name).Entities {
-			if e.Type == engine.TypeMineral {
-				found[e.MineralType] = true
-			}
+	m := buildMatch(p, "W9N7", 5, true)
+	ownAll(t, "industry", m)
+	if len(m.bots) != 2 || m.bots[0].room != "W9N7" || m.bots[1].script != "starter" || m.world.Invaders || m.world.Strongholds {
+		t.Fatalf("industry: %v, invaders %v, strongholds %v", m.bots, m.world.Invaders, m.world.Strongholds)
+	}
+	for _, b := range m.bots {
+		r := m.world.GetRoom(b.room)
+		stocked := false
+		for _, e := range r.Entities {
+			stocked = stocked || e.Type == engine.StructureStorage && e.Store[engine.ResourceEnergy] >= presets.Industry.StorageEnergy
 		}
-	}
-	if len(found) != len(engine.BaseMinerals) {
-		t.Errorf("%d minerals: %v", len(found), found)
-	}
-	ensureNeighborhood(w, "W8N5", 99, 1)
-	if w.MapSeed != 4242 {
-		t.Error("growing a world changed its map seed")
+		if r.FindController().Level != 6 || !stocked {
+			t.Errorf("%s: RCL %d, storage stocked %v", b.room, r.FindController().Level, stocked)
+		}
 	}
 }

@@ -31,8 +31,8 @@ the directories:
 | Entry point | Starter user | Raider user |
 |---|---|---|
 | Viewer (`internal/ui/session.go`) | `LuaBot` for a new world, else the room's owner in the save | `RaiderBot`, unless the room has another owner |
-| Viewer's New World presets (`internal/ui/match_presets.go`) | `Hivemind` (and `Hivemind 2` in 4-Way FFA) | `Raider` (and `Raider 2`) |
-| `cmd/sim-bench` | `Hivemind` (room `-home`, default `W9N7`), unless the room has an owner | `RaiderBot` (room `-rival`, default `W9N8`), unless the room has an owner |
+| Viewer's New World presets (`internal/ui/match_presets.go`) | `Hivemind` (and `Hivemind 2` in 4-Way FFA and Industry) | `Raider` (and `Raider 2`) |
+| `cmd/sim-bench` | `Hivemind` (room `-home`, default `W9N7`), unless the room has an owner | `RaiderBot` (room `-rival`, default `W9N8`), unless the room has an owner; with `-preset industry`, `Hivemind 2` on the starter scripts in the second colony |
 
 So in `sim-bench` output "Hivemind" is the **starter** bot. The starter's own coordinator class in
 `bots/starter/main.lua` is also called `Hivemind`, after [Mirroar/hivemind](https://github.com/Mirroar/hivemind),

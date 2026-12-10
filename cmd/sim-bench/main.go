@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"go-screeps/bots"
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/presets"
 )
 
 func main() {
@@ -42,6 +44,7 @@ func main() {
 	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
+	preset := flag.String("preset", "", "Start from a preset world instead of a fresh one: \"industry\" develops starter colonies in -home and a room diagonal to it (which replaces -rival) to RCL 6 with stocked storages")
 	flag.Parse()
 	var line *snapshotLine
 	if *grow != "" {
@@ -59,6 +62,7 @@ func main() {
 
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
+	rivalScript := applyPreset(world, *preset, saved != nil, *dbPath, *homeRoom, rivalRoom, *seed)
 	world.SetInvaders(*invaders)
 	world.SetStrongholds(*strongholds)
 
@@ -67,7 +71,7 @@ func main() {
 	useNPCScript(runner, engine.KeeperUserID, *npcKeeper)
 	useNPCScript(runner, engine.InvaderUserID, *npcInvader)
 
-	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom, saved != nil)
+	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom, rivalScript, saved != nil)
 	if err != nil {
 		runner.Close()
 		log.Fatal(err)
@@ -81,14 +85,14 @@ func main() {
 	if saved != nil {
 		runner.ApplySavedBots(saved)
 	}
-	seedRaiderPolicy(runner, rivalOwner, legacy, knownTarget, homeRoom)
+	seedRaiderPolicy(runner, rivalOwner, rivalScript, legacy, knownTarget, homeRoom)
 	if *profile != "" {
 		defer startCPUProfile(*profile)()
 	}
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	startWall := time.Now()
-	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, raider) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom)
+	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, %s) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom, rivalScript)
 	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
 
 	printSnapshot := matchReporter(startWall, world, runner, rivalOwner)
@@ -127,7 +131,7 @@ func main() {
 // when the world has them. In a match restored from a save, a bot whose room is no longer
 // owned, or is owned by the other bot, has lost and is left out: attaching it would claim
 // the room back.
-func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string, restored bool) (homeOwner, rivalOwner string, err error) {
+func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival, rivalScript string, restored bool) (homeOwner, rivalOwner string, err error) {
 	_, homeOwner = world.RoomOwner(home)
 	_, rivalOwner = world.RoomOwner(rival)
 	if restored && homeOwner == "" && rivalOwner == "" {
@@ -148,8 +152,8 @@ func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival string
 		if rivalOwner == "" || rivalOwner == homeOwner {
 			rivalOwner = "RaiderBot"
 		}
-		if err := runner.AttachEmbeddedBot(rivalOwner, rival, bots.RaiderFS, "raider"); err != nil {
-			return "", "", fmt.Errorf("attach raider bot: %w", err)
+		if err := runner.AttachEmbeddedBot(rivalOwner, rival, scriptFS(rivalScript), rivalScript); err != nil {
+			return "", "", fmt.Errorf("attach %s bot: %w", rivalScript, err)
 		}
 	}
 	return homeOwner, rivalOwner, nil
@@ -211,9 +215,9 @@ func loadMatch(world *engine.World, state, db, home, rival string, seed int64) *
 			log.Fatal(err)
 		}
 	default:
-		ensureNeighborhood(world, home, seed, 2)
+		presets.EnsureNeighborhood(world, home, seed, 2)
 		if world.GetRoom(rival) == nil {
-			world.GenerateRoom(rival, roomSeed(seed, rival))
+			world.GenerateRoom(rival, presets.RoomSeed(seed, rival))
 		}
 	}
 	return nil
@@ -235,7 +239,10 @@ func startCPUProfile(path string) func() {
 	}
 }
 
-func seedRaiderPolicy(runner *lua.LocalRunner, rivalOwner string, legacy *bool, knownTarget *bool, homeRoom *string) {
+func seedRaiderPolicy(runner *lua.LocalRunner, rivalOwner, rivalScript string, legacy *bool, knownTarget *bool, homeRoom *string) {
+	if rivalScript != "raider" {
+		return
+	}
 	for _, vm := range runner.Bots() {
 		if vm.Username == rivalOwner {
 			if *legacy {
@@ -309,35 +316,6 @@ func printFinalMatchEvents(world *engine.World, runner *lua.LocalRunner) {
 	}
 }
 
-func roomSeed(baseSeed int64, roomName string) int64 {
-	h := baseSeed*1099511628211 ^ 1469598103934665603
-	for i := 0; i < len(roomName); i++ {
-		h ^= int64(roomName[i])
-		h *= 1099511628211
-	}
-	return h
-}
-
-func ensureNeighborhood(w *engine.World, centerRoom string, baseSeed int64, radius int) {
-	if w.GetRoom(centerRoom) == nil {
-		w.GenerateRoom(centerRoom, roomSeed(baseSeed, centerRoom))
-	}
-	for dy := -radius; dy <= radius; dy++ {
-		for dx := -radius; dx <= radius; dx++ {
-			if dx == 0 && dy == 0 {
-				continue
-			}
-			rn, ok := engine.AdjacentRoomName(centerRoom, dx, dy)
-			if !ok {
-				continue
-			}
-			if w.GetRoom(rn) == nil {
-				w.GenerateRoom(rn, roomSeed(baseSeed, rn))
-			}
-		}
-	}
-}
-
 func roomStats(w *engine.World, roomName string) (spawnHP, extCount, twrCount int, ctrlProg string) {
 	w.RLock()
 	defer w.RUnlock()
@@ -388,4 +366,47 @@ func formatRoles(cur, want map[string]int) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// developPreset builds preset's colonies in world around home and returns the second
+// colony's room, for the rival bot.
+func developPreset(world *engine.World, preset, home string, seed int64) string {
+	if preset != "industry" {
+		log.Fatalf("unknown -preset %q (want industry)", preset)
+	}
+	presets.EnsureNeighborhood(world, home, seed, 2)
+	colonies := presets.IndustryColonies(world, home)
+	if len(colonies) < 2 {
+		log.Fatalf("no room for a second colony near %s", home)
+	}
+	for _, c := range colonies {
+		if _, err := world.SpawnBot(c.Name, c.Room); err != nil {
+			log.Fatal(err)
+		}
+	}
+	if err := presets.Develop(world, colonies, presets.Industry); err != nil {
+		log.Fatal(err)
+	}
+	return colonies[1].Room
+}
+
+// scriptFS is the embedded scripts of script, starter or raider.
+func scriptFS(script string) fs.FS {
+	if script == "starter" {
+		return bots.StarterFS
+	}
+	return bots.RaiderFS
+}
+
+// applyPreset develops preset's world, if any, putting the rival bot in its second colony,
+// and returns the rival's script: raider, or starter in a preset.
+func applyPreset(world *engine.World, preset string, restored bool, db, home string, rival *string, seed int64) string {
+	if preset == "" {
+		return "raider"
+	}
+	if restored || db != "" {
+		log.Fatal("-preset starts a new world: drop -state, -db and -grow")
+	}
+	*rival = developPreset(world, preset, home, seed)
+	return "starter"
 }

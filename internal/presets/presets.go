@@ -1,0 +1,116 @@
+// Package presets builds worlds to start from: the generated rooms around a starting room, and
+// colonies developed to a mid-game level by the starter bot's own planner.
+package presets
+
+import (
+	"fmt"
+
+	"go-screeps/bots"
+	"go-screeps/internal/engine"
+	"go-screeps/internal/lua"
+)
+
+// RoomSeed is the generation seed of roomName in a world of baseSeed.
+func RoomSeed(baseSeed int64, roomName string) int64 {
+	h := baseSeed*1099511628211 ^ 1469598103934665603
+	for i := 0; i < len(roomName); i++ {
+		h ^= int64(roomName[i])
+		h *= 1099511628211
+	}
+	return h
+}
+
+// EnsureNeighborhood generates the rooms within radius of centerRoom that w lacks, the centre
+// first, then row by row. A world with no rooms yet takes baseSeed as its map seed.
+func EnsureNeighborhood(w *engine.World, centerRoom string, baseSeed int64, radius int) {
+	if len(w.RoomNames()) == 0 {
+		w.MapSeed = baseSeed // a new world lays out its minerals by its seed
+	}
+	if w.GetRoom(centerRoom) == nil {
+		w.GenerateRoom(centerRoom, RoomSeed(baseSeed, centerRoom))
+	}
+	for dy := -radius; dy <= radius; dy++ {
+		for dx := -radius; dx <= radius; dx++ {
+			rn, ok := engine.AdjacentRoomName(centerRoom, dx, dy)
+			if ok && w.GetRoom(rn) == nil {
+				w.GenerateRoom(rn, RoomSeed(baseSeed, rn))
+			}
+		}
+	}
+}
+
+// Colony is a starter bot's colony to develop: its player's name and room.
+type Colony struct {
+	Name, Room string
+}
+
+// Development is how far Develop takes colonies.
+type Development struct {
+	RCL int // controller level
+	GCL int // the players' GCL, for their CPU limit
+	// StorageEnergy and StorageMineral are what Develop puts in each colony's storage: energy,
+	// and the room's own mineral.
+	StorageEnergy, StorageMineral int
+	// MaxTicks caps the ticks the planner runs; Settle is how many ticks with nothing new to
+	// build but walls and ramparts end development early (the planner's perimeter grows a
+	// few pieces at a time for thousands of ticks).
+	MaxTicks, Settle int
+}
+
+// Industry is the development of the industry preset: RCL 6 colonies with a stocked storage.
+var Industry = Development{RCL: 6, GCL: 5, StorageEnergy: 200000, StorageMineral: 20000, MaxTicks: 1000, Settle: 60}
+
+// Develop raises each colony's controller to d.RCL and its player's GCL to d.GCL, then runs
+// the starter bot with every construction site it places built at once, until it places
+// nothing but walls and ramparts for d.Settle ticks, so the colonies have the structures starter's planner builds at that
+// level. Their spawns, extensions, towers and storages are then stocked. The bots' memories are not kept: a bot attached
+// afterwards plans again from what stands.
+func Develop(w *engine.World, colonies []Colony, d Development) error {
+	if len(colonies) == 0 {
+		return nil
+	}
+	for _, c := range colonies {
+		if err := w.SandboxRCL(c.Room, d.RCL); err != nil {
+			return err
+		}
+		w.SandboxGCL(w.EnsureUser(c.Name), d.GCL)
+	}
+	runner := lua.NewLocalRunner(w, colonies[0].Room)
+	defer runner.Close()
+	for _, c := range colonies {
+		if err := runner.AttachEmbeddedBot(c.Name, c.Room, bots.StarterFS, "starter"); err != nil {
+			return fmt.Errorf("develop %s: %w", c.Room, err)
+		}
+	}
+	quiet := 0
+	for t := 0; t < d.MaxTicks && quiet < d.Settle; t++ {
+		runner.StepTick()
+		quiet++
+		for _, c := range colonies {
+			for _, st := range w.SandboxCompleteSites(c.Room) {
+				if st != engine.StructureWall && st != engine.StructureRampart {
+					quiet = 0
+				}
+			}
+		}
+	}
+	for _, c := range colonies {
+		if err := w.SandboxStockColony(c.Room, d.StorageEnergy, d.StorageMineral); err != nil {
+			return fmt.Errorf("develop %s: %w", c.Room, err)
+		}
+	}
+	return nil
+}
+
+// IndustryColonies are the industry preset's colonies: Hivemind at home, and Hivemind 2 in the
+// room diagonal to home toward the south-east, or the nearest beyond it with a controller.
+func IndustryColonies(w *engine.World, home string) []Colony {
+	out := []Colony{{Name: "Hivemind", Room: home}}
+	for _, step := range [][2]int{{1, 1}, {2, 2}, {2, 1}, {1, 2}} {
+		room, ok := engine.AdjacentRoomName(home, step[0], step[1])
+		if r := w.GetRoom(room); ok && r != nil && r.FindController() != nil {
+			return append(out, Colony{Name: "Hivemind 2", Room: room})
+		}
+	}
+	return out
+}

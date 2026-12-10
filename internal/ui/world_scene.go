@@ -6,6 +6,7 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
+	"go-screeps/internal/presets"
 	"go-screeps/internal/screeps"
 
 	"github.com/bankai-tensei/gowaku/geom"
@@ -154,7 +155,7 @@ func (s *worldScene) recenterOnPan() {
 		return
 	}
 	w := s.session.localRunner.World()
-	ensureNeighborhood(w, newRoom, s.localConfig.seed, 2)
+	presets.EnsureNeighborhood(w, newRoom, s.localConfig.seed, 2)
 	s.cam.ShiftByRooms(rdx, rdy)
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1

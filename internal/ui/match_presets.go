@@ -1,9 +1,12 @@
 package ui
 
 import (
+	"log"
+
 	"github.com/bankai-tensei/gowaku/paint"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/presets"
 	"go-screeps/internal/ui/icons"
 )
 
@@ -21,6 +24,8 @@ type matchPreset struct {
 	invaders     bool
 	strongholds  bool // when the launch allows them (-strongholds)
 	place        func(w *engine.World, home string) []matchBot
+	// develop, if set, takes the starter colonies to a mid-game level before the match starts.
+	develop *presets.Development
 }
 
 // matchPresets are the presets the New World dialog offers, the first chosen
@@ -38,6 +43,19 @@ var matchPresets = []matchPreset{
 		title: "4-Way FFA", blurb: "Two hiveminds and two raiders, one in each corner around the middle room.",
 		icon: icons.Glyph("bots"), invaders: true, strongholds: true, place: placeFFA,
 	},
+	{
+		title: "Industry", blurb: "Two hiveminds at RCL 6 with stocked storages, trading minerals; no invaders or strongholds.",
+		icon: icons.Glyph("colonies"), place: placeIndustry, develop: &presets.Industry,
+	},
+}
+
+// placeIndustry puts the industry colonies' hiveminds in their rooms.
+func placeIndustry(w *engine.World, home string) []matchBot {
+	var bots []matchBot
+	for _, c := range presets.IndustryColonies(w, home) {
+		bots = append(bots, matchBot{name: c.Name, script: "starter", room: c.Room})
+	}
+	return bots
 }
 
 func placeSolo(_ *engine.World, home string) []matchBot {
@@ -93,13 +111,24 @@ type builtMatch struct {
 // whether the launch allows strongholds at all.
 func buildMatch(p matchPreset, home string, seed int64, strongholds bool) builtMatch {
 	w := engine.NewWorld()
-	ensureNeighborhood(w, home, seed, 2)
+	presets.EnsureNeighborhood(w, home, seed, 2)
 	w.SetInvaders(p.invaders)
 	w.SetStrongholds(p.strongholds && strongholds)
 	m := builtMatch{world: w, home: home, seed: seed}
 	for _, b := range p.place(w, home) {
 		if _, err := w.SpawnBot(b.name, b.room); err == nil {
 			m.bots = append(m.bots, b)
+		}
+	}
+	if p.develop != nil {
+		var colonies []presets.Colony
+		for _, b := range m.bots {
+			if b.script == "starter" {
+				colonies = append(colonies, presets.Colony{Name: b.name, Room: b.room})
+			}
+		}
+		if err := presets.Develop(w, colonies, *p.develop); err != nil {
+			log.Printf("%s preset: %v", p.title, err)
 		}
 	}
 	return m

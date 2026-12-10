@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"math"
+	"sort"
 )
 
 // SandboxSiteCode is what placing a construction site of st for userID at
@@ -125,4 +126,78 @@ func (w *World) SandboxGCLUp(userID string) {
 		w.UserGCL = make(map[string]int)
 	}
 	w.UserGCL[userID] = int(math.Ceil(math.Pow(float64(level), GCLPow) * GCLMultiply))
+}
+
+// SandboxCompleteSites builds every construction site in room at once, as if its builders had
+// finished, and returns the types it built, by site ID.
+func (w *World) SandboxCompleteSites(room string) []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.Rooms[room]
+	if r == nil {
+		return nil
+	}
+	var ids []string
+	for id, e := range r.Entities {
+		if e.Type == TypeConstructionSite {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	built := make([]string, len(ids))
+	for i, id := range ids {
+		built[i] = r.Entities[id].StructureType
+		completeConstructionSite(w, r, r.Entities[id])
+	}
+	return built
+}
+
+// SandboxGCL sets userID's GCL to the start of level.
+func (w *World) SandboxGCL(userID string, level int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.UserGCL == nil {
+		w.UserGCL = make(map[string]int)
+	}
+	w.UserGCL[userID] = int(math.Ceil(math.Pow(float64(max(level, 1)-1), GCLPow) * GCLMultiply))
+}
+
+// SandboxStockColony fills room's spawns, extensions and towers with energy, and adds energy
+// and mineral of the room's own mineral to its storage, up to its capacity.
+func (w *World) SandboxStockColony(room string, energy, mineral int) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.Rooms[room]
+	if r == nil {
+		return fmt.Errorf("no room %s", room)
+	}
+	var storage *Entity
+	mineralType := ""
+	ids := make([]string, 0, len(r.Entities))
+	for id := range r.Entities {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		e := r.Entities[id]
+		switch {
+		case e.Type == StructureStorage && storage == nil:
+			storage = e
+		case e.Type == TypeMineral:
+			mineralType = e.MineralType
+		case e.Type == StructureSpawn || e.Type == StructureExtension || e.Type == StructureTower:
+			if e.User != "" {
+				e.AddStore(ResourceEnergy, max(0, e.StoreCapacityResource[ResourceEnergy]-e.Store[ResourceEnergy]))
+			}
+		}
+	}
+	if storage == nil {
+		return fmt.Errorf("%s has no storage", room)
+	}
+	free := func() int { return max(0, storage.StoreCapacity-storage.UsedCapacity("")) }
+	storage.AddStore(ResourceEnergy, min(energy, free()))
+	if mineralType != "" {
+		storage.AddStore(mineralType, min(mineral, free()))
+	}
+	return nil
 }

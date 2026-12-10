@@ -12,8 +12,8 @@ import (
 
 	"go-screeps/bots"
 	"go-screeps/internal/engine"
-	"go-screeps/internal/iso"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/presets"
 	"go-screeps/internal/screeps"
 )
 
@@ -67,29 +67,6 @@ func (s *viewerSession) startTicks(period time.Duration) {
 	ctx, cancel := context.WithCancel(s.appCtx)
 	s.simCancel = cancel
 	s.localRunner.Start(ctx, period, s.onUpdate)
-}
-
-func roomSeed(baseSeed int64, roomName string) int64 {
-	h := baseSeed*1099511628211 ^ 1469598103934665603
-	for i := 0; i < len(roomName); i++ {
-		h ^= int64(roomName[i])
-		h *= 1099511628211
-	}
-	return h
-}
-
-func ensureNeighborhood(w *engine.World, centerRoom string, baseSeed int64, radius int) {
-	if len(w.RoomNames()) == 0 {
-		w.MapSeed = baseSeed // a new world lays out its minerals by its seed
-	}
-	if w.GetRoom(centerRoom) == nil {
-		w.GenerateRoom(centerRoom, roomSeed(baseSeed, centerRoom))
-	}
-	for _, rn := range iso.NeighborRoomNames(centerRoom, radius) {
-		if w.GetRoom(rn) == nil {
-			w.GenerateRoom(rn, roomSeed(baseSeed, rn))
-		}
-	}
 }
 
 func pickAutoRivalRoom(world *engine.World, homeRoom, primaryOwner string) string {
@@ -162,7 +139,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		world.SetInvaders(true)             // new worlds get raids; a save keeps its own setting
 		world.SetStrongholds(v.strongholds) // new worlds get strongholds by default; a save keeps its own setting
 	}
-	ensureNeighborhood(world, roomName, v.seed, 2)
+	presets.EnsureNeighborhood(world, roomName, v.seed, 2)
 
 	runner := s.newRunner(v, world, roomName)
 	_, migrated := v.source.(migratedDatabase)
@@ -299,7 +276,7 @@ func attachRival(rival string, world *engine.World, roomName, primaryOwner strin
 		}
 		if rivalRoom != "" && rivalRoom != roomName {
 			if world.GetRoom(rivalRoom) == nil {
-				world.GenerateRoom(rivalRoom, roomSeed(seed, rivalRoom))
+				world.GenerateRoom(rivalRoom, presets.RoomSeed(seed, rivalRoom))
 			}
 			_, rivalOwner := world.RoomOwner(rivalRoom)
 			if rivalOwner == "" || rivalOwner == primaryOwner {

@@ -411,11 +411,14 @@ the format is in [engine.md](engine.md#persistence).
   - **4-Way FFA**: `Hivemind`, `Raider`, `Hivemind 2` and `Raider 2` in the four rooms diagonal to the
     launch room, or the next room out in that corner where one has no controller; invaders on,
     strongholds as the launch allows.
+  - **Industry**: `Hivemind` in the launch room and `Hivemind 2` in the room diagonal to it toward
+    the south-east (or the next one out with a controller), developed to RCL 6 by the starter's own
+    planner with stocked storages (`presets.Develop`); invaders and strongholds off.
   - **As launched**: the bots and world source of the flags, as New world always started them; an
     imported world (`-db`, `-migrate`) takes no seed and shows no map.
 
   A preset builds its world (`buildMatch`: the 5×5 rooms around the launch room from the seed, its bots
-  claiming their rooms) whenever the choice or seed changes, about 12 ms. The right side maps that world
+  claiming their rooms) whenever the choice or seed changes, about 12 ms; Industry takes about half a second more to develop its colonies. The right side maps that world
   like the minimap, each bot's name in its room, over a line of rooms, bots, invaders and strongholds.
   **Start world** runs that very world (`viewerSession.openMatch`), so the same seed and choice always
   start the same world. Above Cancel (which holds the keyboard) the dialog warns that the current world

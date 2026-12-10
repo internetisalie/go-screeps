@@ -7,8 +7,8 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–8 are done; task 9 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
-[ui-use-cases.md](ui-use-cases.md). Three decisions are open (see Open); Phase 1 tasks name the one
+**Status (2026-12-10):** Phase 1 tasks 1–9 are done; task 10 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+[ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
 ## What already exists
@@ -86,10 +86,10 @@ waiting for production chains.
 8. **Mineral diversity.** Done: `RoomMineral` (`internal/engine/room_generation.go`) picks each
    room's mineral from its coordinates and the world's `MapSeed`, so every 3×3 block of rooms,
    keeper rooms included, has all seven base minerals.
-9. **Industry preset.** A New World preset (`internal/ui/match_presets.go`): invaders and
-   strongholds off, colonies started mid-game with the structures `starter`'s planner would have
-   built and a seeded storage. Tests: the preset's world has the RCL, structures and storage it
-   says; `sim-bench` runs it. Depends on 4 and 8. **Waits for the pacing decision.**
+9. **Industry preset.** Done: the New World dialog's Industry preset and `sim-bench -preset
+   industry` (`internal/presets`) start two `starter` colonies at RCL 6 and GCL 5, with the
+   structures the starter's planner builds at that level and 200,000 energy and 20,000 of the
+   room's mineral in each storage; invaders and strongholds off. Terminals come with task 10.
 10. **`starter` trades.** Plans the terminal in the storage hub; a hub hauler keeps the terminal's
     energy and minerals at targets; sells mineral surplus to the best buy order within an energy
     budget, and buys base minerals it lacks. Tests: `cmd/sim-bench` behaviour test on the industry
@@ -152,10 +152,6 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
 
 ## Open
 
-- **Pacing (blocks Phase 1 task 9).** Terminals need RCL 6 and factories RCL 7, tens of thousands
-  of ticks from RCL 1. Choose mid-game start presets (pre-built RCL 5–6 colonies), scaled RCL
-  upgrade costs (as `GCLMultiply` is scaled 20× in `internal/engine/controllers.go`), or both.
-  Recommended: presets, which keep the engine's rules those of Screeps.
 - **Factory tiers (blocks Phase 3).** Whether factory levels 1–5 wait for Power Creeps or follow a
   local rule (for example tiers by RCL), documented with the deliberate scalings in
   [engine-parity.md](engine-parity.md). Recommended: decide when Phase 3 starts.
