@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 1 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 2 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -137,11 +137,12 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
 
 **Tasks, in order.** Each lists what it depends on and how it is tested.
 
-1. **Store capacity parity.** `store:getCapacity`, `getFreeCapacity` and `getUsedCapacity` give
-   nil, as `game/store.js`, for a resource a store cannot hold and for no argument on a
-   per-resource store; the engine's stores take a per-resource capacity (`StoreCapacityResource`),
-   which the lab's split store needs. Tested against the `game/store.js` cases in
-   `internal/lua/store_parity_test.go`.
+1. **Store capacity parity.** Done: `store:getCapacity`, `getFreeCapacity` and `getUsedCapacity`
+   give what `game/store.js` gives, nil included (a resource a store cannot hold, no argument on a
+   per-resource store, a creep with no CARRY). A store's per-resource capacities sit beside its
+   total, as the reference's `capacityForResource` (`Entity.CapacityFor`), so a lab's store of
+   2,000 energy and 3,000 of any one mineral needs no more engine work
+   (`internal/lua/store_methods_test.go`).
 2. **Compounds and tables.** `RESOURCE` names for ghodium, hydroxide and every tier 1–3 and
    catalysed compound; `REACTIONS` and `REACTION_TIME` in the engine and in Lua; `LAB` constants
    (`screeps.LAB.MINERAL_CAPACITY`, `ENERGY_CAPACITY`, `BOOST_MINERAL`, `BOOST_ENERGY`,

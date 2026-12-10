@@ -164,6 +164,11 @@ func TestTerminalBinding(t *testing.T) {
 		Hits: engine.TerminalHits, HitsMax: engine.TerminalHits, StoreCapacity: engine.TerminalCapacity,
 		Store: map[string]int{engine.ResourceEnergy: 1000, engine.ResourceOxygen: 300}, CooldownTime: w.GameTime + 4,
 	}
+	room.Entities["spawn"] = &engine.Entity{
+		ID: "spawn", Type: engine.StructureSpawn, Room: "W1N1", X: 32, Y: 30, User: c["A"].User, Name: "Spawn1",
+		Hits: 5000, HitsMax: 5000, Store: map[string]int{engine.ResourceEnergy: 100},
+		StoreCapacityResource: map[string]int{engine.ResourceEnergy: engine.SpawnEnergyCapacity},
+	}
 	vm := NewBotVM("Porter", c["A"].User)
 	t.Cleanup(vm.Close)
 	src := `
@@ -180,6 +185,11 @@ return function(Game)
     is(term.store.O, 300, "store holds oxygen")
     is(term.store.H, 0, "store reads 0 for hydrogen")
     is(term.store:getFreeCapacity(), 300000 - 1300, "free capacity")
+    is(term.store:getCapacity("H"), 300000, "any resource fits a terminal")
+    local spawn = Game.getObjectById("spawn")
+    is(spawn.store:getCapacity(), nil, "a spawn has no capacity but per resource")
+    is(spawn.store:getFreeCapacity("H"), nil, "a spawn holds no hydrogen")
+    is(spawn.store:getFreeCapacity("energy"), 200, "a spawn's room for energy")
     is(term.hitsMax, 3000, "hitsMax")
     is(term:isActive(), true, "a structure's methods")
     local RES, ERR = screeps.RESOURCE, screeps.ERR

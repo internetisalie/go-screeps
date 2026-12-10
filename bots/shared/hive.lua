@@ -136,7 +136,8 @@ function H.resume(creep, delivering)
             local store=creep.store
             local gathering=o.action=='harvest' or o.action=='pickup' or o.action=='withdraw'
             local phaseMatches = delivering == nil or delivering ~= gathering
-            if phaseMatches and ((gathering and store:getFreeCapacity(ENERGY)>0) or (not gathering and store:getUsedCapacity(ENERGY)>0)) then
+            -- A store with no room for energy, as a creep with no CARRY part, gives nil.
+            if phaseMatches and ((gathering and (store:getFreeCapacity(ENERGY) or 0)>0) or (not gathering and (store:getUsedCapacity(ENERGY) or 0)>0)) then
                 if execute(creep,o,target) then return true end
             end
         end

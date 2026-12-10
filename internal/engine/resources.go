@@ -41,18 +41,35 @@ func (e *Entity) UsedCapacity(resource string) int {
 }
 
 // Capacity returns the store capacity for the given resource (or general capacity if resource == "").
+// A store with per-resource capacities holds each of those up to its own, and any other resource up
+// to what StoreCapacity leaves beyond them, as the reference's capacityForResource: a spawn holds
+// only energy, an empty lab energy and any one mineral. With no resource it is the sum of both.
 func (e *Entity) Capacity(resource string) int {
 	if e.StoreCapacityResource != nil {
-		if resource == "" {
-			total := 0
-			for _, v := range e.StoreCapacityResource {
-				total += v
-			}
-			return total
+		reserved := 0
+		for _, v := range e.StoreCapacityResource {
+			reserved += v
 		}
-		return e.StoreCapacityResource[resource]
+		if resource == "" {
+			return max(e.StoreCapacity, reserved)
+		}
+		return e.CapacityFor(resource)
 	}
 	return e.StoreCapacity
+}
+
+// CapacityFor is the reference's utils.capacityForResource: resource's own capacity if it has one,
+// else what StoreCapacity leaves beyond the per-resource capacities. With no resource it is that
+// remainder alone.
+func (e *Entity) CapacityFor(resource string) int {
+	if c := e.StoreCapacityResource[resource]; resource != "" && c > 0 {
+		return c
+	}
+	reserved := 0
+	for _, v := range e.StoreCapacityResource {
+		reserved += v
+	}
+	return max(0, e.StoreCapacity-reserved)
 }
 
 // FreeCapacity returns remaining capacity for resource (or general remaining capacity if resource == "").
@@ -65,11 +82,7 @@ func (e *Entity) FreeCapacity(resource string) int {
 			}
 			return rem
 		}
-		capRes, ok := e.StoreCapacityResource[resource]
-		if !ok {
-			return 0
-		}
-		rem := capRes - e.UsedCapacity(resource)
+		rem := e.CapacityFor(resource) - e.UsedCapacity(resource)
 		if rem < 0 {
 			return 0
 		}
