@@ -25,7 +25,7 @@ func TestViewerPagesFitEverySize(t *testing.T) {
 	pages := []struct {
 		name string
 		key  input.KeyCode
-	}{{"World", input.KeyF1}, {"Colonies", input.KeyF2}, {"Market", 0}, {"Profiler", input.KeyF3}, {"Logs", input.KeyF4}, {"Console", input.KeyF6}}
+	}{{"World", input.KeyF1}, {"Colonies", input.KeyF2}, {"Finances", 0}, {"Market", 0}, {"Profiler", input.KeyF3}, {"Logs", input.KeyF4}, {"Console", input.KeyF6}}
 	for _, size := range viewerSizes {
 		t.Run(fmt.Sprintf("%.0fx%.0f", size.W, size.H), func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -42,7 +42,7 @@ func TestViewerPagesFitEverySize(t *testing.T) {
 			time.Sleep(time.Second)
 			for _, p := range pages {
 				if p.key == 0 {
-					tt.Tap(p.name) // a page without a shortcut
+					tt.Tap(p.name) // a page or tab without a shortcut
 				} else {
 					tt.Key(p.key, 0)
 				}

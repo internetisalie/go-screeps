@@ -392,16 +392,21 @@ func (p volumeBars) Paint(c *paint.Canvas, sz geom.Size) {
 	}
 }
 
-// trendLine draws values as a line scaled to their own range, oldest at the left.
+// trendLine draws values as a line scaled to their own range, oldest at the left, over grid
+// lines when grid is set.
 type trendLine struct {
 	values []float32
 	line   geom.Color
+	grid   geom.Color
 }
 
 func (p trendLine) Paint(c *paint.Canvas, sz geom.Size) {
 	n := len(p.values)
 	if n < 2 || sz.W <= 0 || sz.H <= 0 {
 		return
+	}
+	if p.grid != (geom.Color{}) {
+		gridLines(c, sz, p.grid)
 	}
 	lo, hi := slices.Min(p.values), slices.Max(p.values)
 	span := hi - lo

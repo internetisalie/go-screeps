@@ -173,14 +173,18 @@ func (s *viewerState) openWorldTile(room string, x, y int) {
 // and preview, and the Jump to Room box. viewerState owns it and saves the
 // bookmarks with the world.
 type coloniesModel struct {
-	selectedColony string
-	sectorFocus    string
-	bookmarks      []string // sorted
-	directoryInput field.InputController
-	directoryText  string // the Jump to Room box's text, kept so the box shows it again
-	cardScroll     basic.ScrollController
-	eventFilter    string
-	previewID      uint64
+	selectedColony  string
+	sectorFocus     string
+	bookmarks       []string // sorted
+	directoryInput  field.InputController
+	directoryText   string // the Jump to Room box's text, kept so the box shows it again
+	cardScroll      basic.ScrollController
+	eventFilter     string
+	previewID       uint64
+	tab             int    // coloniesTab or financesTab
+	financePlayer   string // the user ID the Finances tab shows
+	financeScroll   basic.ScrollController
+	inventoryScroll basic.ScrollController
 }
 
 // coloniesPane is the Colonies page: the room directory, the colony cards
@@ -211,5 +215,13 @@ func (s *coloniesPaneState) InitState()                  { s.coloniesModel = s.W
 func (s *coloniesPaneState) DidUpdateWidget(core.Widget) { s.coloniesModel = s.Widget().model }
 
 func (s *coloniesPaneState) Build(ctx core.BuildContext) core.Widget {
-	return s.coloniesOverview(basic.ThemeOf(ctx))
+	th := basic.ThemeOf(ctx)
+	runner := s.Widget().runner
+	bots := runner.Bots()
+	bot := s.financeUser(bots)
+	body := s.coloniesOverview(th)
+	if s.tab == financesTab {
+		body = s.financesOverview(th, bot, ownedRoomCards(runner.World()), runner.BotSummaries())
+	}
+	return basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.coloniesTabs(th, bot, bots), basic.Expanded{Child: body}}}
 }

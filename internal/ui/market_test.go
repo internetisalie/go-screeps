@@ -12,7 +12,7 @@ import (
 
 // marketRunner is newColoniesRunner with a terminal in Alpha's W1N1 at RCL 6, stocked with
 // oxygen and energy, after a sale of 500 O to the NPC market maker.
-func marketRunner(t *testing.T) (*lua.LocalRunner, *engine.World) {
+func marketRunner(t *testing.T) *lua.LocalRunner {
 	t.Helper()
 	runner := newColoniesRunner(t)
 	w := runner.World()
@@ -49,13 +49,13 @@ func marketRunner(t *testing.T) (*lua.LocalRunner, *engine.World) {
 		t.Fatalf("deal: %d", code)
 	}
 	w.Step()
-	return runner, w
+	return runner
 }
 
 // The Market page lists the resources, shows the selected one's order book and candles, and
 // every deal; picking a resource keeps it in the model.
 func TestMarketPane(t *testing.T) {
-	runner, _ := marketRunner(t)
+	runner := marketRunner(t)
 	defer runner.Close()
 	var m marketModel
 	tt := gowakutest.New(t, marketPane{model: &m, runner: runner}, gowakutest.Options{Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true})
