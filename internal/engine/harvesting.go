@@ -47,6 +47,9 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		power := bodyPower(actor.Body, PartWork, "harvest", HarvestMineralPower)
 		amt := min(power, target.MineralAmount)
 		target.MineralAmount -= amt
+		if o := w.output[actor.User]; o != nil {
+			o.MineralsExtracted += int64(amt)
+		}
 		stored := actor.AddStore(target.MineralType, amt)
 		if overflow := amt - stored; overflow > 0 {
 			dropResource(w, room, actor.X, actor.Y, target.MineralType, overflow)

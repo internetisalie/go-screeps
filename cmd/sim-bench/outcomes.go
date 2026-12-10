@@ -67,6 +67,11 @@ func (p *outcomeProbe) observe(w *engine.World) {
 	}
 }
 
+// formatCredits shows millicredits as credits.
+func formatCredits(milli int64) string {
+	return fmt.Sprintf("%.3f", float64(milli)/1000)
+}
+
 func (p *outcomeProbe) report() {
 	if p == nil {
 		return
@@ -78,7 +83,10 @@ func (p *outcomeProbe) report() {
 			continue
 		}
 		slices.Sort(d)
-		fmt.Printf("bot=%q output=%+v\n", name, p.world.ColonyOutput(vm.UserID))
+		out := p.world.ColonyOutput(vm.UserID)
+		fmt.Printf("bot=%q output=%+v\n", name, out)
+		fmt.Printf("bot=%q market credits=%s extracted=%d sold=%d bought=%d volume=%s\n", name,
+			formatCredits(p.world.Credits(vm.UserID)), out.MineralsExtracted, out.MineralsSold, out.MineralsBought, formatCredits(out.MarketVolume))
 		percentile := func(n int) time.Duration { return d[(len(d)*n+99)/100-1] }
 		fmt.Printf("bot=%q turns=%d errors=%d p50=%v p95=%v p99=%v applied_actions=%v\n", name, len(d), p.errors[name], percentile(50), percentile(95), percentile(99), p.actions[name])
 		c := p.cpu[name]

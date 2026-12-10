@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 tasks 1–10 are done; task 11 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-10):** Phase 1 tasks 1–11 are done; task 12 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -97,8 +97,10 @@ waiting for production chains.
     above 5,000 and credits above 2,000. `TestStarterTrades` (`cmd/sim-bench`) checks both
     colonies earn credits on the industry preset and their terminals never fall below 5,000 energy
     once stocked.
-11. **Benchmarks.** `ColonyOutput` (`internal/engine/outcomes.go`) and `sim-bench` report credits,
-    minerals extracted and sold, market volume. Depends on 6.
+11. **Benchmarks.** Done: `ColonyOutput` (`internal/engine/outcomes.go`) counts minerals
+    extracted, minerals sold and bought, and the credits the colony's deals moved. `sim-bench`
+    shows each bot's credits in its periodic report, and `-outcomes` adds a market line with
+    credits, extracted, sold, bought and volume.
 12. **Viewer.** UC-10.1, 10.2, 10.3 (terminal), 10.4, 10.6, 10.9, 10.10 and the minimap shipments of
     10.5, each from mockups first. Depends on the engine task each shows.
 

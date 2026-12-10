@@ -438,9 +438,11 @@ func (m *marketTick) deal(in MarketIntent) {
 	if seller.User != "" {
 		w.credits[seller.User] += cost
 		m.recordSale(o.ResourceType, moved, o.Price)
+		w.noteTrade(seller.User, o.ResourceType, moved, cost, true)
 	}
 	if buyer.User != "" {
 		w.credits[buyer.User] -= cost
+		w.noteTrade(buyer.User, o.ResourceType, moved, cost, false)
 	}
 	o.Amount = max(0, o.Amount-moved)
 	o.RemainingAmount -= moved

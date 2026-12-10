@@ -2,7 +2,14 @@ package engine
 
 // ColonyOutput counts work committed by the engine, including neutral roads
 // built by the colony. Enabled only for replay diagnostics, never persisted.
-type ColonyOutput struct{ EnergyDelivered, BuildProgress, StructuresCompleted, UpgradeProgress, CreepsSpawned int64 }
+//
+// The market counts are the colony's deals, whichever side made them: MineralsSold and
+// MineralsBought are units of resources other than energy, and MarketVolume is the credits
+// those deals moved, energy included, in millicredits.
+type ColonyOutput struct {
+	EnergyDelivered, BuildProgress, StructuresCompleted, UpgradeProgress, CreepsSpawned int64
+	MineralsExtracted, MineralsSold, MineralsBought, MarketVolume                       int64
+}
 
 func (w *World) TrackOutput() {
 	w.Lock()
@@ -20,6 +27,23 @@ func (w *World) ColonyOutput(id string) ColonyOutput {
 		return *o
 	}
 	return ColonyOutput{}
+}
+
+// noteTrade counts one deal of amount res at cost millicredits for user, a player.
+// Caller holds the write lock.
+func (w *World) noteTrade(user, res string, amount int, cost int64, sold bool) {
+	o := w.output[user]
+	if o == nil {
+		return
+	}
+	o.MarketVolume += cost
+	switch {
+	case res == ResourceEnergy:
+	case sold:
+		o.MineralsSold += int64(amount)
+	default:
+		o.MineralsBought += int64(amount)
+	}
 }
 
 // EnergyLedger counts a player's energy since the world was made or loaded: Harvested from

@@ -260,6 +260,10 @@ func seedRaiderPolicy(runner *lua.LocalRunner, rivalOwner, rivalScript string, l
 }
 
 func matchReporter(startWall time.Time, world *engine.World, runner *lua.LocalRunner, rivalOwner string) func(step int) {
+	ids := map[string]string{}
+	for _, vm := range runner.Bots() {
+		ids[vm.Username] = vm.UserID
+	}
 	printSnapshot := func(step int) {
 		elapsed := time.Since(startWall).Seconds()
 		tps := 0.0
@@ -282,6 +286,9 @@ func matchReporter(startWall time.Time, world *engine.World, runner *lua.LocalRu
 			}
 			if bs.RaidTarget != "" {
 				fmt.Printf(" | Raid->%s (active=%v)", bs.RaidTarget, bs.RaidActive)
+			}
+			if c := world.Credits(ids[bs.Username]); c != 0 {
+				fmt.Printf(" | Credits:%s", formatCredits(c))
 			}
 			fmt.Println()
 			if bs.Username == rivalOwner || bs.Planning.Calls > 0 {

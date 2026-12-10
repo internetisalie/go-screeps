@@ -43,7 +43,8 @@ func TestIndustryPresetRuns(t *testing.T) {
 // tradeEnergyFloor is trade.lua's Trade.ENERGY_FLOOR: terminal energy no deal spends.
 const tradeEnergyFloor = 5000
 
-// On the industry preset each starter colony sells its mineral surplus for credits, and once
+// On the industry preset each starter colony sells its mineral surplus for credits (and
+// ColonyOutput counts the sales), and once
 // its hub has stocked the terminal, the terminal never runs below the energy deals leave it.
 func TestStarterTrades(t *testing.T) {
 	if testing.Short() {
@@ -67,6 +68,7 @@ func playTrades(t *testing.T, seed int64, ticks int) {
 	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
 		t.Fatal(err)
 	}
+	world.TrackOutput()
 	rooms := []string{"W9N7", rival}
 	stocked := map[string]bool{}
 	for i := 1; i <= ticks; i++ {
@@ -91,6 +93,9 @@ func playTrades(t *testing.T, seed int64, ticks int) {
 		owner, _ := world.RoomOwner(room)
 		if !stocked[room] || world.Credits(owner) <= 0 {
 			t.Errorf("%s: terminal stocked %v, %s has %d millicredits", room, stocked[room], owner, world.Credits(owner))
+		}
+		if out := world.ColonyOutput(owner); out.MineralsSold <= 0 || out.MarketVolume <= 0 {
+			t.Errorf("%s: output %+v, want minerals sold and market volume", room, out)
 		}
 	}
 }
