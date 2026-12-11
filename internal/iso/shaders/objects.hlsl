@@ -10,6 +10,7 @@
 //                            6=dismantler, 7=healer/medic, 8=skirmisher, 9=claimer/reserver,
 //                            10=mineralHarvester, 11=pioneer/remoteBuilder
 //               spawn flags: 4=actively spawning
+//               lab flags: the fraction of its mineral capacity filled
 //   params[2] = (anchorX, anchorY, scalePx, 0)
 
 float smin(float a, float b, float k) {
@@ -71,6 +72,7 @@ float2 rot2(float2 p, float a) {
 //   6 = glowing emerald healing green (Healer/Medic cross & emitter tips)
 //   7 = glowing fiery siege orange (Dismantler rotary saw core & teeth, ruin embers & flames)
 //   8 = charred soot (ruined tower)
+//   9 = glowing mineral in the object colour (lab contents and rim)
 //
 // mapScene returns float4(minDist, matID, dYellowEmissive, dCyanEmissive)
 void addMat(inout float4 res, float d, float matID) {
@@ -726,7 +728,7 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
 
     // 17. INVADER CORE: menacing dark-slate octagonal stronghold core with 4 angled armor
     // buttresses, pulsing fiery crimson-orange energy crystal & rings, and invulnerability halo.
-    {
+    if (kind < 17.5) {
         float3 ap = float3(abs(p.x), p.y, abs(p.z));
         float rXZ = length(p.xz);
 
@@ -757,6 +759,44 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
             addMat(res, shield, 3.0);
         }
         res.z = min(res.z, coreCrystal + 0.02);
+        return res;
+    }
+
+    // 18. LAB: a reactor drum on a plinth. Glass window strips on four sides show the mineral it
+    // holds rising with the amount (flags: the fraction of LAB_MINERAL_CAPACITY), in the mineral's
+    // colour (the object colour, material 9); a ring of that colour round the rim names it, and a
+    // yellow pip on the plinth lights while it holds energy.
+    {
+        float rXZ = length(p.xz);
+        float fill = saturate(flags);
+
+        float base = sdRoundBox(p - float3(0.0, 0.08, 0.0), float3(0.56, 0.08, 0.56), 0.05);
+        float baseTrim = sdRoundBox(p - float3(0.0, 0.05, 0.0), float3(0.58, 0.016, 0.58), 0.008);
+        float drum = max(rXZ - 0.36, abs(p.y - 0.54) - 0.38);
+
+        // Four window slots, one facing the camera at each quarter turn of the view (models
+        // stand turned an eighth of a turn to the iso grid)
+        float a = atan2(p.z, p.x) - 0.7853982;
+        float aq = fmod(a + 12.566371 + 0.7853982, 1.5707963) - 0.7853982;
+        float slot = max(max(abs(aq) * rXZ - 0.11, abs(p.y - 0.55) - 0.28), 0.31 - rXZ);
+        drum = max(drum, -slot);
+
+        // The core behind the glass, and the mineral filling it from the bottom
+        float liquidTop = 0.27 + 0.56 * fill;
+        float core = max(rXZ - 0.315, abs(p.y - 0.54) - 0.37);
+        float liquid = max(rXZ - 0.318, max(0.27 - p.y, p.y - liquidTop));
+        liquid = (fill > 0.001) ? liquid : 1e5;
+
+        float bandLow = sdTorus(p - float3(0.0, 0.20, 0.0), float2(0.365, 0.028));
+        float lid = sdRoundBox(p - float3(0.0, 0.95, 0.0), float3(0.16, 0.04, 0.16), 0.04);
+        float rimRing = sdTorus(p - float3(0.0, 0.95, 0.0), float2(0.27, 0.05));
+        float pip = sdRoundBox(p - float3(0.40, 0.17, 0.40), float3(0.06, 0.03, 0.06), 0.015);
+
+        addMat(res, min(base, core), 0.0);
+        addMat(res, min(drum, min(bandLow, lid)), 4.0);
+        addMat(res, min(liquid, rimRing), 9.0);
+        addMat(res, baseTrim, 3.0);
+        addMat(res, pip, (energy > 0.001) ? 2.0 : 4.0);
         return res;
     }
 }
@@ -1043,12 +1083,19 @@ float4 shade(ShaderInput i) {
         roughness = 0.24;
         metallic = 0.28;
         emissiveCol = lerp(float3(0.85, 0.26, 0.02), float3(1.15, 0.68, 0.20), core) * 0.85;
-    } else {
+    } else if (hit.y < 8.5) {
         // 8: Charred soot (ruined tower), lit warm by nearby flames
         albedo = float3(0.11, 0.105, 0.11) + float3(0.08, 0.075, 0.08) * edgeHi;
         albedo *= (1.0 - 0.35 * crevice);
         roughness = 0.90;
         metallic = 0.05;
+    } else {
+        // 9: Glowing mineral in the object colour (a lab's contents and rim ring)
+        float core = pow(ndv, 1.35) * (0.55 + 0.45 * ndl);
+        albedo = lerp(factionCol * 0.55, saturate(factionCol * 1.15 + 0.12), core);
+        roughness = 0.22;
+        metallic = 0.05;
+        emissiveCol = albedo * 0.75;
     }
 
     float specPow = lerp(80.0, 12.0, roughness);

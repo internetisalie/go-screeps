@@ -294,7 +294,7 @@ func runReaction(room *Room, lab *Entity, a LabAction, botTime int64) bool {
 	lab.CooldownTime = botTime + int64(ReactionTime[product])
 	lab1.SubStore(m1, LabReactionAmount)
 	lab2.SubStore(m2, LabReactionAmount)
-	lab.SetAction(LabRunReaction, lab1.X, lab1.Y)
+	lab.SetActionPair(LabRunReaction, lab1.X, lab1.Y, lab2.X, lab2.Y)
 	return true
 }
 
@@ -334,7 +334,7 @@ func reverseReaction(room *Room, lab *Entity, a LabAction, botTime int64) {
 	lab.CooldownTime = botTime + int64(ReactionTime[compound])
 	lab1.AddStore(v[0], LabReactionAmount)
 	lab2.AddStore(v[1], LabReactionAmount)
-	lab.SetAction(LabReverseReaction, lab1.X, lab1.Y)
+	lab.SetActionPair(LabReverseReaction, lab1.X, lab1.Y, lab2.X, lab2.Y)
 }
 
 // boostCreep is labs/boost-creep.js: each part the lab's mineral boosts takes LabBoostMineral

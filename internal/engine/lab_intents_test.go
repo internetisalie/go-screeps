@@ -41,6 +41,11 @@ func TestRunReaction(t *testing.T) {
 	if labs[0].CooldownTime != start+20 {
 		t.Errorf("cooldownTime %d, want %d", labs[0].CooldownTime, start+20)
 	}
+	// The viewer draws the reaction from both reagent labs.
+	want := ActionTarget{X: labs[1].X, Y: labs[1].Y, Pair: true, X2: labs[2].X, Y2: labs[2].Y}
+	if got := labs[0].ActionLog[LabRunReaction]; got != want {
+		t.Errorf("actionLog %+v, want %+v", got, want)
+	}
 	if code := w.QueueLabAction(owner, reaction(LabRunReaction, labs, 1, 2)); code != ErrTired {
 		t.Errorf("runReaction while cooling down: %d, want ERR_TIRED", code)
 	}

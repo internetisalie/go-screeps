@@ -428,7 +428,7 @@ func objectBoxMetrics(typ string, z float32) (height, scale float32) {
 		return 5.5 * z, 0.5
 	case "tower":
 		return 14.5 * z, 0.62
-	case "storage", "terminal", "factory":
+	case "storage", "terminal", "factory", "lab":
 		return 11 * z, 0.8
 	case "container":
 		return 4 * z, 0.48
@@ -622,8 +622,9 @@ type Painter struct {
 	terrainImg     *paint.Image
 	terrainImgHash uint64
 	startTime      time.Time
-	creepFacing    map[string]float64    // remembered world-space facing angle (radians) per creep/tower ID
-	creepLastPos   map[string][2]float32 // last world-space (gfx, gfy) per creep ID for movement heading
+	creepFacing    map[string]float64     // remembered world-space facing angle (radians) per creep/tower ID
+	creepLastPos   map[string][2]float32  // last world-space (gfx, gfy) per creep ID for movement heading
+	labReactions   map[string]labReaction // each lab's last reaction, drawn until its cooldown ends
 	hp             hpWatch
 }
 
@@ -631,6 +632,7 @@ type Painter struct {
 func (p *Painter) ClearUnitTracking() {
 	clear(p.creepFacing)
 	clear(p.creepLastPos)
+	clear(p.labReactions)
 }
 
 func roomVisibleYaw(r *worldRoom, originX, originY, halfW, halfH, extMargin, cosY, sinY float32, sz geom.Size) bool {
@@ -852,6 +854,7 @@ func (f *renderFrame) draw() {
 	f.drawVisuals()
 	f.drawStructureHP()
 	f.drawSpeech()
+	f.drawLabBadges()
 	f.drawRuler()
 	f.drawPings()
 	f.cv.Restore()
@@ -1732,6 +1735,7 @@ func (f *renderFrame) drawBeams() {
 				drawActionBeam(f.cv, &f.path, scx, scy, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, r.offX, r.offY, r.byTile, al)
 			}
 		}
+		f.drawReactions()
 	}
 }
 
@@ -2159,6 +2163,9 @@ func objectFactionColor(obj screeps.RoomObject) geom.Color {
 		factionCol = geom.Hex(0x8d6e63)
 	case "constructedWall":
 		factionCol = geom.Hex(0x607d8b)
+	case "lab":
+		res, _ := labContents(obj)
+		factionCol = MineralColor(res)
 	default:
 		factionCol = UserColor(obj.User)
 	}
@@ -2516,6 +2523,7 @@ var sdfModels = map[string]sdfDimensions{
 	"keeperLair":      {1, 1.65, 1.95, 0.85}, // the spawn's model, coloured by the theme
 	"link":            {14, 1.32, 1.35, 0.72},
 	"terminal":        {15, 1.50, 1.95, 0.80},
+	"lab":             {18, 1.40, 1.85, 0.80},
 	"invaderCore":     {17, 1.55, 2.05, 0.85},
 }
 
@@ -2793,6 +2801,8 @@ func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, a
 			}
 		case obj.Type == "creep" || obj.Type == "powerCreep":
 			flags = creepRoleFlag(obj)
+		case obj.Type == "lab":
+			flags = labFill(obj)
 		}
 		if shader := shaders.Objects(kind, flags); shader != nil {
 			factionCol := objectFactionColor(obj)

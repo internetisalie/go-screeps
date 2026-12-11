@@ -30,7 +30,8 @@ minerals or commodities, and the default match setup centres on fighting `raider
   chains (used only as stronghold ruin loot).
 - **Renderer head start.** `internal/iso/renderer.go` (`sdfModels`) and
   `internal/iso/shaders/objects.go` (`kindNames`) include SDF models for `mineral`, `extractor`,
-  `storage` and `terminal` (kind `15`), with `factory` aliased to `storage` (kind `7`).
+  `storage`, `terminal` (kind `15`) and `lab` (kind `18`), with `factory` aliased to `storage`
+  (kind `7`).
 - **Energy telemetry.** `EnergyLedger` (`internal/engine/outcomes.go`) and `EnergyFlows`
   (`internal/engine/energy_flows.go`) track room energy flows, drawn by the Energy layer
   (`internal/ui/energy_layer.go`).
@@ -192,8 +193,8 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
     (`CompoundsReacted`) and the creep parts they boost (`PartsBoosted`); `sim-bench -outcomes`
     reports them as a `labs` line, and `TestStarterBoosts` checks them against what each colony
     holds.
-11. **Viewer.** The lab's selection card (UC-10.3) is done; the lab model and reaction visuals (UC-10.8),
-    lab pipelines (UC-10.7), and the Energy layer for every resource (UC-10.5), with reaction
+11. **Viewer.** The lab's selection card (UC-10.3) and the lab model and reaction visuals (UC-10.8)
+    are done; lab pipelines (UC-10.7), and the Energy layer for every resource (UC-10.5), with reaction
     and boost events and sandbox labs; each from mockups first. Depends on the engine task each
     shows.
 

@@ -8,7 +8,7 @@ import (
 )
 
 // ObjectKinds is the number of object models, numbered from 1 (iso sdfModels).
-const ObjectKinds = 17
+const ObjectKinds = 18
 
 const (
 	// CreepKind is the creep's model, whose look is picked by its role (the shader's flags).
@@ -66,7 +66,7 @@ var (
 	kindNames = [ObjectKinds + 1]string{
 		1: "Spawn", 2: "Controller", 3: "Source", 4: "Mineral", 5: "Extension", 6: "Tower", 7: "Storage",
 		8: "Container", 10: "Dropped resource", 11: "Wall", 12: "Tombstone", 13: "Extractor", 14: "Link",
-		15: "Terminal", 16: "Ruined tower", 17: "Invader core",
+		15: "Terminal", 16: "Ruined tower", 17: "Invader core", 18: "Lab",
 	}
 	creepRoleNames = [CreepRoles]string{
 		"Harvester", "Hauler", "Builder", "Upgrader", "Scout", "Defender", "Dismantler", "Healer",

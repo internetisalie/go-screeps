@@ -17,6 +17,10 @@ import (
 type ActionTarget struct {
 	X int
 	Y int
+	// Pair is set for an action on two tiles, as a lab's reaction with its
+	// two reagent labs: X2, Y2 is the second, as actionLog's x2, y2 in Screeps.
+	Pair   bool `json:",omitempty"`
+	X2, Y2 int  `json:",omitempty"`
 }
 
 // Entity represents any live game object inside a room.
@@ -140,6 +144,13 @@ func (e *Entity) SetAction(action string, x, y int) {
 		e.ActionLog = make(map[string]ActionTarget)
 	}
 	e.ActionLog[action] = ActionTarget{X: x, Y: y}
+}
+
+// SetActionPair logs an action on two tiles for the current tick, as a lab
+// logs its reaction with both reagent labs.
+func (e *Entity) SetActionPair(action string, x1, y1, x2, y2 int) {
+	e.SetAction(action, x1, y1)
+	e.ActionLog[action] = ActionTarget{X: x1, Y: y1, Pair: true, X2: x2, Y2: y2}
 }
 
 // Room holds the 50x50 terrain grid, entities, and visuals for a single Screeps room.
@@ -734,10 +745,14 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 	if len(e.ActionLog) > 0 {
 		al := make(map[string]any, len(e.ActionLog))
 		for k, tgt := range e.ActionLog {
-			al[k] = map[string]any{
+			m := map[string]any{
 				"x": float64(tgt.X),
 				"y": float64(tgt.Y),
 			}
+			if tgt.Pair {
+				m["x1"], m["y1"], m["x2"], m["y2"] = float64(tgt.X), float64(tgt.Y), float64(tgt.X2), float64(tgt.Y2)
+			}
+			al[k] = m
 		}
 		raw["actionLog"] = al
 	}

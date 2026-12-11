@@ -7,7 +7,7 @@ SHADER_DIR := internal/iso/shaders
 # objects.hlsl is compiled once per object kind with the kind fixed (OBJ_KIND), so each shader
 # holds one model: a driver compiles the whole file as one shader many times more slowly. The
 # creep (kind 09) is compiled once per role as well (OBJ_FLAGS), for the same reason.
-OBJECT_KINDS := 01 02 03 04 05 06 07 08 10 11 12 13 14 15 16 17
+OBJECT_KINDS := 01 02 03 04 05 06 07 08 10 11 12 13 14 15 16 17 18
 CREEP_ROLES := 00 01 02 03 04 05 06 07 08 09 10 11
 SHADER_FILES := $(SHADER_DIR)/terrain $(foreach k,$(OBJECT_KINDS),$(SHADER_DIR)/objects_k$(k)) \
 	$(foreach r,$(CREEP_ROLES),$(SHADER_DIR)/objects_k09_r$(r))
