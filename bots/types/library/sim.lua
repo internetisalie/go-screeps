@@ -60,6 +60,17 @@ function sim.tick(n) end
 ---@return SimCreepState|nil
 function sim.get(name) end
 
+---@class SimStructure
+---@field type string the structure type; for a construction site, the structure it will be
+---@field x integer
+---@field y integer
+---@field site boolean whether it is a construction site
+
+---A room's structures and construction sites, sorted by position.
+---@param room string
+---@return SimStructure[]
+function sim.structures(room) end
+
 ---A copy of user's bot Memory, after merging patch's top-level keys into it.
 ---@param user string
 ---@param patch? table

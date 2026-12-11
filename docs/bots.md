@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS` (the `starter/*.lua`, `raider/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
 | `bots/types/` | LuaLS addon (`config.json` + `library/`) with type stubs for `screeps`, `htn` and `sim`. |
@@ -194,7 +194,7 @@ layout is planned in the background slot (`Colony:plan`, `RaiderColony:plan`), n
 | | Starter (`bots/starter/planner.lua`) | Raider (`bots/raider/planner.lua`) |
 |---|---|---|
 | Stored as | `Memory.rooms[r].plan` (packed strings) | `Memory.rooms[r].raiderPlan` |
-| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, roads; a bay or extension that would cut its neighbouring free tiles off from each other is skipped, and no extension, bay or tower goes within 3 tiles of the controller (upgrade range; plans saved before this skip such tiles when building). From RCL 4, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward); a wall that would cut off ground reachable from the spawn becomes a rampart | Compact: source containers, roads, checkerboard extensions around the spawn, towers and ramparts from RCL 3, storage from RCL 4 |
+| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, the terminal beside the storage and a 10-lab stamp (RCL 6), 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, roads; a bay or extension that would cut its neighbouring free tiles off from each other is skipped, and no extension, bay or tower goes within 3 tiles of the controller (upgrade range; plans saved before this skip such tiles when building). From RCL 4, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward); a wall that would cut off ground reachable from the spawn becomes a rampart | Compact: source containers, roads, checkerboard extensions around the spawn, towers and ramparts from RCL 3, storage from RCL 4 |
 | Site placement limit | 5 extensions and 6 roads per run | 6 active sites in total |
 
 **Resumable roads.** The layout geometry is computed in one slice. Roads are not: the planner writes a
@@ -203,6 +203,15 @@ a cursor and the set of used tiles, all plain values safe across save and restor
 one goal (`Hive.advanceRoads`) and the plan is published only when the last goal is done. Until then the
 previous plan, if any, stays in use; a moved spawn discards the draft. `Colony:plan` returns `false` while a
 draft is pending, so `Hive.maintain` offers that room the slot again next tick.
+
+**Labs (starter, `bots/starter/lab_stamp.lua`).** At RCL 6 the planner chooses a 4×4 lab stamp and keeps
+it in the plan (`labs`, inputs first, and `labRoads`): two input labs on one diagonal, a road along the other,
+and eight output labs round them, each within range 2 of both inputs and beside the road, so one creep on the
+road reaches every lab. It is the stamp nearest the storage, its centre within 10 tiles, whose labs stand on
+open ground at least 2 tiles from the storage and terminal, out of upgrade range, off every tile the plan
+holds (a road may cross the stamp's road), and leave the ground round them connected. A stamp over labs
+already built wins, so a colony that lost its memory finds the stamp it built. Its tiles are kept from the
+rest of the plan, and its labs placed as the RCL allows: 3 at RCL 6, 6 at 7, 10 at 8, inputs first.
 
 The starter also plans remote rooms (`RoomPlanner.planRemoteRoom`: roads from remote source containers to the
 home exit) and places the first spawn in a newly claimed room (`RoomPlanner.placeInitialSpawn`).
@@ -395,6 +404,7 @@ see:
 | `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
+| `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site}`; a site's type is the structure it will be. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
 | `sim.time()` | `Game.time` as the bots see it. |
 

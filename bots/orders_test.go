@@ -74,7 +74,7 @@ func TestRoomPlanPackRoundTrip(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"planner", "room_scan"} {
+	for _, name := range []string{"planner", "lab_stamp", "room_scan"} {
 		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -156,7 +156,7 @@ func TestRoadPathGivesPathFinderRoomPositions(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"planner", "room_scan"} {
+	for _, name := range []string{"planner", "lab_stamp", "room_scan"} {
 		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
 		if err != nil {
 			t.Fatal(err)

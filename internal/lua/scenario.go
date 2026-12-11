@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -194,6 +195,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("resource", 1, h.resource)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
+	def("structures", 1, h.structures)
 	def("memory", 2, h.memory)
 	def("time", 0, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		h.world.RLock()
@@ -601,6 +603,44 @@ func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		}
 	}
 	return c.PushingNext1(t.Runtime, rt.NilValue), nil
+}
+
+// structures lists a room's structures and construction sites, sorted by position, as
+// {type, x, y, site}: a site's type is the structure it will be.
+func (h *scenarioHost) structures(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	name, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	h.world.RLock()
+	defer h.world.RUnlock()
+	out := rt.NewTable()
+	room := h.world.Rooms[name]
+	if room == nil {
+		return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
+	}
+	var list []*engine.Entity
+	for _, e := range room.Entities {
+		if e.Type == engine.TypeConstructionSite || e.IsStructure() {
+			list = append(list, e)
+		}
+	}
+	slices.SortFunc(list, func(a, b *engine.Entity) int {
+		return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X), cmp.Compare(a.Type, b.Type))
+	})
+	for i, e := range list {
+		row := rt.NewTable()
+		typ, site := e.Type, e.Type == engine.TypeConstructionSite
+		if site {
+			typ = e.StructureType
+		}
+		tblSet(row, "type", rt.StringValue(typ))
+		tblSet(row, "x", rt.IntValue(int64(e.X)))
+		tblSet(row, "y", rt.IntValue(int64(e.Y)))
+		tblSet(row, "site", rt.BoolValue(site))
+		out.Set(rt.IntValue(int64(i+1)), rt.TableValue(row))
+	}
+	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
 }
 
 func (h *scenarioHost) memory(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

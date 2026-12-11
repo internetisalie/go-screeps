@@ -89,7 +89,8 @@ waiting for production chains.
 9. **Industry preset.** Done: the New World dialog's Industry preset and `sim-bench -preset
    industry` (`internal/presets`) start two `starter` colonies at RCL 6 and GCL 5, with the
    structures the starter's planner builds at that level and 200,000 energy and 20,000 of the
-   room's mineral in each storage, terminal included; invaders and strongholds off.
+   room's mineral in each storage, the terminal and first three labs included; invaders and
+   strongholds off.
 10. **`starter` trades.** Done: the planner puts the terminal beside the storage at RCL 6; a `hub`
     creep (`bots/starter/hub.lua`) keeps 15,000–25,000 energy and up to 60,000 minerals in it; and
     `bots/starter/trade.lua` sells the room's mineral beyond 3,000 to the best buy order net of
@@ -168,9 +169,10 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    fixed at the call (a link that lost energy before its turn sends nothing), the last call of a
    tick kept, and links run among the creep intents in the order the bot called them
    (`internal/engine/links_test.go`).
-7. **`starter` lab stamp.** The planner places labs as the RCL allows, building toward a 10-lab
-   stamp with 2 input labs within range 2 of the other 8, beside the storage and terminal; the
-   industry preset builds the RCL 6 labs. Depends on task 3; tested on the planner scenarios.
+7. **`starter` lab stamp.** Done (`bots/starter/lab_stamp.lua`): at RCL 6 the planner chooses a
+   4×4 stamp near the storage, 2 input labs within range 2 of the other 8 and every lab beside the
+   stamp's road, and places labs as the RCL allows, inputs first; the industry preset builds the
+   first three (planner scenarios in `bots/scenarios/planner.lua`, `TestIndustryPresetRuns`).
 8. **`starter` reaction planner.** Picks the compound to make from what the colony holds, what its
    boosts need and the market's prices, buys missing base minerals, has the hub (or a lab hauler)
    load the input labs and empty the outputs, and runs reactions. Depends on tasks 4 and 7;

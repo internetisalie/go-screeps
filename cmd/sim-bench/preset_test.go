@@ -23,6 +23,7 @@ func TestIndustryPresetRuns(t *testing.T) {
 	if home != "Hivemind" || other != "Hivemind 2" || script != "starter" || rival == "W9N8" {
 		t.Fatalf("owners %q and %q, rival %s on %s", home, other, rival, script)
 	}
+	checkPresetLabs(t, world, "W9N7", rival)
 	for range 300 {
 		runner.StepTick()
 	}
@@ -112,4 +113,26 @@ func terminalEnergy(w *engine.World, room string) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// countType is how many entities of type typ stand in room.
+func countType(w *engine.World, room, typ string) int {
+	n := 0
+	for _, e := range w.GetRoom(room).Entities {
+		if e.Type == typ {
+			n++
+		}
+	}
+	return n
+}
+
+// checkPresetLabs checks Develop built the planner's RCL 6 structures in each room, the first
+// three labs of its stamp included.
+func checkPresetLabs(t *testing.T, w *engine.World, rooms ...string) {
+	t.Helper()
+	for _, room := range rooms {
+		if labs := countType(w, room, engine.StructureLab); labs != 3 {
+			t.Errorf("%s has %d labs, want 3", room, labs)
+		}
+	}
 }

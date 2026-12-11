@@ -2,6 +2,7 @@
 
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
+local LabStamp <const> = require("lab_stamp")
 
 ---@class PlanCoord
 ---@field x integer
@@ -27,6 +28,8 @@ local scanRoom <const> = require("room_scan")
 ---@field ramparts PlanCoord[]
 ---@field perimeter PerimeterSlot[]
 ---@field perimeterPlanned? boolean Exit walls planned (at RCL 4, RoomPlanner.planPerimeter)
+---@field labs? PlanCoord[] The lab stamp's labs, inputs first (at RCL 6, RoomPlanner.planLabs)
+---@field labRoads? PlanCoord[] The road through the lab stamp
 ---@field lastTick integer
 ---@field rcl integer
 
@@ -754,6 +757,231 @@ local function storedPlan(rmem)
     return plan
 end
 
+-- Labs keep this far from the storage and terminal, leaving the hub room to work.
+local LAB_HUB_CLEARANCE <const> = 2
+-- How far from the storage the lab stamp's centre may be.
+local LAB_MAX_RANGE <const> = 10
+
+---Choose the lab stamp (lab_stamp.lua) near the storage: on open ground, clear of the hub,
+---of the controller's upgrade range, of sources and the mineral, of every structure built or
+---planned (a road may run through its road), leaving the ground round it connected.
+---@param plan RoomPlan
+---@param anchor PlanCoord
+---@return PlanCoord[]|nil labs
+---@return PlanCoord[]|nil roads
+function RoomPlanner:chooseLabStamp(plan, anchor)
+    local state, room, terrain = self.state, self.room, self.terrain
+    if not state or not terrain then
+        return nil, nil
+    end
+    local taken, roads = {}, {}
+    for _, list in ipairs({ plan.extensions, plan.towers, plan.links, plan.containers, plan.perimeter, plan.bays }) do
+        for _, pt in ipairs(list or {}) do
+            taken[RoomPlanner.tileKey(pt.x, pt.y)] = true
+        end
+    end
+    for _, pt in ipairs({ plan.storage, plan.extractor, plan.mineralContainer }) do
+        taken[RoomPlanner.tileKey(pt.x, pt.y)] = true
+    end
+    for _, pt in ipairs(plan.roads or {}) do
+        roads[RoomPlanner.tileKey(pt.x, pt.y)] = true
+    end
+    local clear = { anchor }
+    for k, st in pairs(state.solid) do
+        if st == screeps.STRUCTURE.TERMINAL then
+            clear[#clear + 1] = { x = k // 50, y = k % 50 }
+        end
+    end
+    local near = {}
+    for _, o in ipairs(scanRoom(room, screeps.FIND.SOURCES)) do
+        near[#near + 1] = o.pos
+    end
+    for _, o in ipairs(scanRoom(room, screeps.FIND.MINERALS)) do
+        near[#near + 1] = o.pos
+    end
+
+    local ctrl = room.controller and room.controller.pos
+    ctrl = ctrl and { x = ctrl.x, y = ctrl.y }
+    local function ground(x, y)
+        return RoomPlanner.inBuildBounds(x, y) and terrain:get(x, y) ~= 1
+    end
+    local function labOK(x, y)
+        if not ground(x, y) or (ctrl and RoomPlanner.chebyshev(x, y, ctrl.x, ctrl.y) <= RoomPlanner.UPGRADE_RANGE) then
+            return false, false
+        end
+        local k = RoomPlanner.tileKey(x, y)
+        local s = state.solid[k]
+        if s == screeps.STRUCTURE.LAB then
+            return true, true
+        end
+        if s or taken[k] or roads[k] or state.hasRoad[k] then
+            return false, false
+        end
+        for _, p in ipairs(clear) do
+            if RoomPlanner.chebyshev(x, y, p.x, p.y) < LAB_HUB_CLEARANCE then
+                return false, false
+            end
+        end
+        for _, p in ipairs(near) do
+            if RoomPlanner.chebyshev(x, y, p.x, p.y) <= 1 then
+                return false, false
+            end
+        end
+        return true, false
+    end
+    local function roadOK(x, y)
+        local k = RoomPlanner.tileKey(x, y)
+        return ground(x, y) and not state.solid[k] and not taken[k]
+    end
+    -- The search tries each tile for many placements; work each out once.
+    local labSeen, roadSeen = {}, {}
+    local function labCached(x, y)
+        local k = RoomPlanner.tileKey(x, y)
+        local v = labSeen[k]
+        if v == nil then
+            local ok, has = labOK(x, y)
+            v = ok and (has and 2 or 1) or 0
+            labSeen[k] = v
+        end
+        return v > 0, v == 2
+    end
+    local function roadCached(x, y)
+        local k = RoomPlanner.tileKey(x, y)
+        local v = roadSeen[k]
+        if v == nil then
+            v = roadOK(x, y) and true or false
+            roadSeen[k] = v
+        end
+        return v
+    end
+    ---Whether the open ground round labs stays one piece, searched within 3 tiles of them.
+    local function keepsOpen(labs)
+        local blocked, minX, minY, maxX, maxY = {}, 49, 49, 0, 0
+        for _, p in ipairs(labs) do
+            blocked[RoomPlanner.tileKey(p.x, p.y)] = true
+            minX, minY, maxX, maxY = math.min(minX, p.x), math.min(minY, p.y), math.max(maxX, p.x), math.max(maxY, p.y)
+        end
+        local function open(x, y)
+            if x < 0 or x > 49 or y < 0 or y > 49 or x < minX - 3 or x > maxX + 3 or y < minY - 3 or y > maxY + 3 then
+                return false
+            end
+            local k = RoomPlanner.tileKey(x, y)
+            local s = state.solid[k]
+            return terrain:get(x, y) ~= 1 and not blocked[k] and not taken[k]
+                and (not s or s == screeps.STRUCTURE.CONTAINER)
+        end
+        local around, want, start = {}, 0, nil
+        for _, p in ipairs(labs) do
+            for dx = -1, 1 do
+                for dy = -1, 1 do
+                    local x, y = p.x + dx, p.y + dy
+                    local k = RoomPlanner.tileKey(x, y)
+                    if not around[k] and open(x, y) then
+                        around[k] = true
+                        want = want + 1
+                        start = start or k
+                    end
+                end
+            end
+        end
+        if want <= 1 then
+            return true
+        end
+        local seen, queue, head, found = { [start] = true }, { start }, 1, 1
+        while head <= #queue do
+            local k = queue[head]
+            head = head + 1
+            local x, y = k // 50, k % 50
+            for dx = -1, 1 do
+                for dy = -1, 1 do
+                    local nx, ny = x + dx, y + dy
+                    local nk = RoomPlanner.tileKey(nx, ny)
+                    if not seen[nk] and open(nx, ny) then
+                        seen[nk] = true
+                        queue[#queue + 1] = nk
+                        if around[nk] then
+                            found = found + 1
+                            if found == want then
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+    return LabStamp.find(anchor, labCached, roadCached, keepsOpen, LAB_MAX_RANGE)
+end
+
+---Keep the lab stamp's tiles from the rest of the plan until its labs are built: other
+---structures placed by the checkerboard would take them.
+---@param plan? RoomPlan
+function RoomPlanner:reserveLabStamp(plan)
+    local state = self.state
+    if not state or not plan or not plan.labs then
+        return
+    end
+    for _, list in ipairs({ plan.labs, plan.labRoads or {} }) do
+        for _, pt in ipairs(list) do
+            local k = RoomPlanner.tileKey(pt.x, pt.y)
+            if not state.solid[k] then
+                state.solid[k] = "labStamp"
+            end
+        end
+    end
+end
+
+---Place the labs the RCL allows on the lab stamp, inputs first, and the road through it. The
+---stamp is chosen at RCL 6 and kept in the plan; a colony whose memory is lost finds the
+---stamp its built labs stand on.
+---@param plan? RoomPlan
+---@param rcl integer
+function RoomPlanner:planLabs(plan, rcl)
+    local state = self.state
+    local limit = LabStamp.limit(rcl)
+    if not state or not plan or limit <= 0 then
+        return
+    end
+    if not plan.labs then
+        local anchor = state.storagePos or plan.storage
+        if not anchor then
+            return
+        end
+        local labs, roads = self:chooseLabStamp(plan, anchor)
+        if not labs then
+            return
+        end
+        plan.labs, plan.labRoads = labs, roads
+        local stored = self.memory and self.memory.plan
+        if type(stored) == "table" and stored.packedLists then
+            stored.labs, stored.labRoads = packPositions(labs), packPositions(roads)
+            stored.packedLists = stored.packedLists .. ",labRoads,labs"
+        end
+        self:reserveLabStamp(plan)
+    end
+    local built = state.counts[screeps.STRUCTURE.LAB] or 0
+    for _, pt in ipairs(plan.labs) do
+        if built >= limit then
+            break
+        end
+        local k = RoomPlanner.tileKey(pt.x, pt.y)
+        if state.solid[k] == "labStamp"
+            and self.room:createConstructionSite(pt.x, pt.y, screeps.STRUCTURE.LAB) == screeps.OK then
+            state.solid[k] = screeps.STRUCTURE.LAB
+            built = built + 1
+            state.counts[screeps.STRUCTURE.LAB] = built
+        end
+    end
+    for _, pt in ipairs(plan.labRoads or {}) do
+        local k = RoomPlanner.tileKey(pt.x, pt.y)
+        if state.solid[k] == "labStamp" and not state.hasRoad[k]
+            and self.room:createConstructionSite(pt.x, pt.y, screeps.STRUCTURE.ROAD) == screeps.OK then
+            state.hasRoad[k] = true
+        end
+    end
+end
+
 ---Build and cache the full RCL 1-8 room blueprint in room.memory.plan.
 ---@return RoomPlan|nil
 function RoomPlanner:ensurePlan()
@@ -1343,6 +1571,7 @@ function RoomPlanner:plan(rcl)
 
     local state = self:scanRoomState()
     local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
+    self:reserveLabStamp(plan)
 
     -- 1. Source and controller containers (RCL >= 2).
     if plan and plan.containers and #plan.containers > 0 then
@@ -1437,6 +1666,11 @@ function RoomPlanner:plan(rcl)
     -- 4b. Terminal beside the storage at RCL >= 6.
     if rcl >= 6 then
         self:planTerminal(plan)
+    end
+
+    -- 4c. Labs on the lab stamp at RCL >= 6.
+    if rcl >= 6 then
+        self:planLabs(plan, rcl)
     end
 
     -- 5. Links at RCL >= 5.
