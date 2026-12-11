@@ -45,10 +45,18 @@ type IdleEpisode struct {
 // Ticks is how long the episode lasted.
 func (e IdleEpisode) Ticks() int64 { return e.End - e.Start + 1 }
 
-// Wandering is whether the creep kept moving while idle, on at least one tick in ten, rather
-// than waiting about. Waiting with nothing to do can be right; walking that long without
-// working rarely is.
-func (e IdleEpisode) Wandering() bool { return int64(e.Moves)*10 >= e.Ticks() }
+// moving is whether the creep moved while idle on at least one tick in ten.
+func (e IdleEpisode) moving() bool { return int64(e.Moves)*10 >= e.Ticks() }
+
+// Travelling is whether the creep kept moving while idle and kept reaching new tiles: four
+// moves in five onto a tile it had not stood on in the episode. A long journey is slow, not
+// lost.
+func (e IdleEpisode) Travelling() bool { return e.moving() && e.Tiles*5 >= e.Moves*4 }
+
+// Wandering is whether the creep kept moving while idle among tiles it had stood on before.
+// Waiting with nothing to do can be right; walking in circles that long without working
+// rarely is.
+func (e IdleEpisode) Wandering() bool { return e.moving() && !e.Travelling() }
 
 // IdleWatcher finds workers that have stopped working. Call Observe after every tick.
 type IdleWatcher struct {
@@ -217,8 +225,11 @@ func IdleReport(eps []IdleEpisode, limit int) string {
 			break
 		}
 		kind := "waiting"
-		if e.Wandering() {
+		switch {
+		case e.Wandering():
 			kind = "wandering"
+		case e.Travelling():
+			kind = "travelling"
 		}
 		fmt.Fprintf(&b, "  %s/%s ticks %d-%d (%d) %s, %d moves over %d tiles", e.User, e.Creep, e.Start, e.End, e.Ticks(), kind, e.Moves, e.Tiles)
 		if e.Note != "" {

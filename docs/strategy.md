@@ -6,8 +6,7 @@ any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots
 
 **Status (2026-12-11):** steps 1–3 are done. `bots/shared/compose.lua` runs a bot from strategy modules
 with either of two arbiters, a fixed order or scoring by needs and wants; the starter is six modules
-(`bots/starter/mod/`) that support both, and runs on the fixed order until scoring measures at least as
-well ([Open](#open)). `sim-bench -measure` compares bot versions. The raider is still a whole program
+(`bots/starter/mod/`) that support both, and runs on scoring. `sim-bench -measure` compares bot versions. The raider is still a whole program
 ([bots.md](bots.md)).
 
 ## Where the bots stand
@@ -197,7 +196,8 @@ The baseline, the starter of step 1 on seeds 1–5 over 30,000 ticks (`cmd/sim-b
 Seed by seed, scoring reaches RCL 3 a mean 240 ticks later, against a spread of ±1,300 between seeds, and
 harvests the same: no difference the measure can tell apart. It kept the colony on seed 8, which the fixed
 order lost. Neither builders valued as upgraders nor dropping the look-ahead changed this (RCL 3 at 13,870
-and 13,007).
+and 13,007). The starter runs on scoring: it removes the fixed order's hazards at no
+measurable cost.
 
 What holds RCL 2–3 back is not the order: through most of RCL 2 the spawn stands "idle (economy full)" with
 its energy full (seed 1), while three or four upgraders raise the controller by 2–3 a tick. The roster
@@ -236,7 +236,7 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 1. **Composer and fixed-order arbiter**, with the starter re-expressed as modules. Done.
 2. **The measure**: `sim-bench -measure`, with the starter's baseline. Done.
 3. **Scoring arbiter**: the starter's modules state needs and wants; the composition chooses its arbiter;
-   compared with the fixed order on the measure. Done; the starter stays on the fixed order (Open).
+   compared with the fixed order on the measure. Done; the starter runs on scoring.
 4. **Raider as modules**, stating needs and wants from the start.
 5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report; the modules move to
    `bots/modules/`.
@@ -244,10 +244,6 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 
 ## Open
 
-- **Which arbiter the starter runs.** Scoring measures the same as the fixed order on growth and income
-  and kept one more colony in ten, so it misses the rule (at least as well on all three) only by noise.
-  Recommended: switch the starter to scoring, which removes the fixed order's hazards at no measurable
-  cost, and judge further changes by the measure.
 - **The roster limits early growth, not the spawn order.** The controller rises 2–3 a tick at RCL 2 while
   the spawn stands idle with full energy and upgraders are capped at 4. Recommended: the next change to the
   starter goes there (how many upgraders, and how they get their energy), measured as above.

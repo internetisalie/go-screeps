@@ -251,11 +251,13 @@ expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL
 at RCL 6+, a hub creep once the storage and terminal stand (it also loads and empties the labs), and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
 
-**Spawn order** (the arbiter in `compose.lua`, by each role's priority): a harvester when there is none, a
-hauler when miners have none, a defender under threat, a defender for a neighbouring colony that needs aid
-(see Defense), then miners, harvesters, haulers, upgraders, builders, hub, mineral harvester, defenders,
-scout, remote harvesters, remote haulers, remote builder, reserver, claimer, pioneers, healers, dismantlers,
-assault. Emergency spawns use the energy available now; others size the body to capacity and wait.
+**Spawn order** (the scoring arbiter in `compose.lua`; [strategy.md](strategy.md#the-scoring-arbiter-needs-and-wants)):
+needs before wants. Needs, by the energy a tick lost while unmet: a harvester or hauler when the economy has
+none, defenders under threat, aid to a neighbouring colony (see Defense), miners, harvesters and haulers
+short of the roster or about to die, the first upgrader near a downgrade, a reserver for a lapsing remote.
+Wants, by value over the creep's life per energy: upgraders, builders, the rest of the roster. A need not yet
+due holds back wants that would make it late. The bootstrap creep and the first defender use the energy
+available now; others size the body to capacity and wait. Every idle spawn is filled.
 
 **Trading** (`bots/starter/trade.lua`): the planner places the terminal beside the storage at RCL 6. The
 hub creep carries between them: terminal energy back to 15,000–25,000 (from storage above 20,000), then the
@@ -457,7 +459,8 @@ exit tile).
 - **Idle workers** (`IdleWatcher`): a creep with WORK or CARRY parts and no ATTACK, RANGED_ATTACK, HEAL or
   CLAIM part goes 300 ticks without working: no harvest, build, repair, upgrade, dismantle, transfer,
   withdraw or pickup, and nothing handed to it. The episode runs until it works again or dies. It is
-  *wandering* if it moved on at least one tick in ten, otherwise *waiting*.
+  *travelling* if it moved on at least one tick in ten and four moves in five reached a tile new to the
+  episode, *wandering* if it moved that often over tiles it had stood on, otherwise *waiting*.
 
 ```
 go run ./cmd/sim-bench -seed 7 -ticks 10000 -report 0 -oscillation 20 -idle 20
@@ -494,7 +497,7 @@ bot only to a room it still owns: once the starter has taken the raider's room, 
 
 `TestBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, skipped with `-short`) plays the starter against the
 raider for 3000 ticks from a new world on seeds 1–5 and for 1500 ticks from every save in
-`cmd/sim-bench/testdata/lines` (the 50,000- and 100,000-tick saves of the lines for seeds 1–5), and fails on an oscillation over 60 ticks, an idle episode over 1200 ticks (600 if wandering), or over 4000
+`cmd/sim-bench/testdata/lines` (the 50,000- and 100,000-tick saves of the lines for seeds 1–5), and fails on an oscillation over 60 ticks, an idle episode over 1200 ticks (600 if wandering; a travelling creep has the 1200), or over 4000
 idle creep-ticks in a match. The cases run in parallel.
 
 ## Open

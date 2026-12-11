@@ -22,7 +22,7 @@ return Compose.bot {
     },
     defaultRole = "harvester",
     newRoom = Colony.new,
-    arbiter = "fixed", -- or "scoring"; see docs/strategy.md, The measure
+    arbiter = "scoring", -- needs before wants (docs/strategy.md)
     primarySpawn = RoomPlanner.getPrimarySpawn,
     -- Every spawn in the room, the primary first.
     spawns = function(room)

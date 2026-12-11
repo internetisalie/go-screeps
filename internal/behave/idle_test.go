@@ -56,6 +56,22 @@ func TestIdleWandering(t *testing.T) {
 	}
 }
 
+// TestIdleTravelling follows a creep that walks a long way to its work, a tile every five
+// ticks: slow, but onto a new tile each time, so not wandering.
+func TestIdleTravelling(t *testing.T) {
+	w, c := world()
+	c.Body = body(engine.PartWork, engine.PartCarry, engine.PartMove)
+	iw := &behave.IdleWatcher{Config: behave.IdleConfig{Window: 100}}
+	runIdle(iw, w, c, 150, func(i int) (int, string) { return 1 + i/5, "" })
+	eps := iw.Episodes()
+	if len(eps) != 1 || eps[0].Wandering() || !eps[0].Travelling() || eps[0].Moves != 29 || eps[0].Tiles != 30 {
+		t.Fatalf("episodes %+v", eps)
+	}
+	if r := behave.IdleReport(eps, 0); !strings.Contains(r, "wandering=0\n") || !strings.Contains(r, "travelling") {
+		t.Fatalf("report:\n%s", r)
+	}
+}
+
 func TestIdleWaiting(t *testing.T) {
 	w, c := world()
 	c.Body = body(engine.PartCarry, engine.PartMove)
