@@ -322,6 +322,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | Flag | Effect |
 |---|---|
 | `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, market (credits, minerals extracted, sold and bought, deal volume), labs (compound units reacted, creep parts boosted), and CPU (mean, percentiles, interrupts, bucket). |
+| `-measure SEEDS`, `-measure-json FILE` | Plays a match from a new world on each seed (`1-5`, `1,3,7`) in parallel for `-ticks` each and prints, per bot, the tick it first held each controller level, energy harvested per tick over the match and over its last 1,000 ticks, rooms owned at the end and the tick it lost its last room, then medians over the seeds; FILE gets the matches as JSON. The measure for bot changes ([strategy.md](strategy.md#the-measure)). |
 | `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
 | `-oscillation N` | Lists the N longest episodes of creeps moving without getting anywhere (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |
 | `-idle N` | Lists the N longest episodes of workers going 300 ticks without working (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |

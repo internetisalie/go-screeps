@@ -45,20 +45,14 @@ func main() {
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	preset := flag.String("preset", "", "Start from a preset world instead of a fresh one: \"industry\" develops starter colonies in -home and a room diagonal to it (which replaces -rival) to RCL 6 with stocked storages")
+	measure := flag.String("measure", "", "Play the starter against the raider from a new world on each of these seeds (\"1-5\", \"1,3,7\") in parallel, for -ticks each, and print a table of when each bot reached each controller level, its energy income, and whether it kept its rooms")
+	measureJSON := flag.String("measure-json", "", "With -measure, also write the matches to this file as JSON")
 	flag.Parse()
-	var line *snapshotLine
-	if *grow != "" {
-		var err error
-		if line, err = openLine(*grow, *seed, *regrow); err != nil {
-			log.Fatal(err)
-		}
-		*state, *seed = line.newest(), line.Seed
-		if *snapEvery <= 0 {
-			*snapEvery = *ticks
-		}
-	} else if *snapEvery > 0 {
-		line = &snapshotLine{dir: *snapDir, Seed: *seed, Snapshots: map[string]snapshotInfo{}}
+	if *measure != "" {
+		runMeasure(*measure, *ticks, *homeRoom, *rivalRoom, *measureJSON)
+		return
 	}
+	line := snapshotsFor(*grow, *regrow, *snapDir, *ticks, snapEvery, state, seed)
 
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
@@ -416,4 +410,24 @@ func applyPreset(world *engine.World, preset string, restored bool, db, home str
 	}
 	*rival = developPreset(world, preset, home, seed)
 	return "starter"
+}
+
+// snapshotsFor is the line of saves the run writes to, if any: the line in grow, which also sets
+// the run's state and seed and, when unset, the snapshot interval; or snapDir with -snapshot-every.
+func snapshotsFor(grow string, regrow bool, snapDir string, ticks int, snapEvery *int, state *string, seed *int64) *snapshotLine {
+	switch {
+	case grow != "":
+		line, err := openLine(grow, *seed, regrow)
+		if err != nil {
+			log.Fatal(err)
+		}
+		*state, *seed = line.newest(), line.Seed
+		if *snapEvery <= 0 {
+			*snapEvery = ticks
+		}
+		return line
+	case *snapEvery > 0:
+		return &snapshotLine{dir: snapDir, Seed: *seed, Snapshots: map[string]snapshotInfo{}}
+	}
+	return nil
 }

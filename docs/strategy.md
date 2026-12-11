@@ -5,8 +5,9 @@ offence), with an arbiter that shares out each room's spawn and energy between t
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
 **Status (2026-12-11):** step 1 is done: the composer and a fixed-order arbiter (`bots/shared/compose.lua`)
-run the starter as six modules (`bots/starter/mod/`). The scoring arbiter (needs and wants) is a design. The
-raider is still a whole program ([bots.md](bots.md)).
+run the starter as six modules (`bots/starter/mod/`), and step 2 is done: `sim-bench -measure` scores a bot
+version, with the starter's baseline below. The scoring arbiter (needs and wants) is a design. The raider is
+still a whole program ([bots.md](bots.md)).
 
 ## Where the bots stand
 
@@ -166,7 +167,26 @@ controller level, energy income, and survival and wins against the raider. The f
 as the baseline; the scoring arbiter replaces it in the starter when it does at least as well on all
 three.
 
-## Compositions
+## The measure
+
+`sim-bench -measure 1-5 -ticks 30000` plays the starter against the raider from a new world on each seed, in
+parallel, and prints per bot: the match tick it first held each controller level, energy harvested per tick
+over the match and over its last 1,000 ticks, rooms and spawns at the end, and the tick it lost its last
+spawn (a colony without one is lost though it keeps the controller); then medians over the seeds, with
+"n/m" where only some matches reached a level. `-measure-json FILE` writes the matches for comparison.
+
+The baseline, the starter of step 1 on seeds 1–5 over 30,000 ticks (`cmd/sim-bench/testdata/measure-baseline.json`):
+
+| Starter (median) | Value |
+|---|---|
+| RCL 2 / 3 / 4 | tick 555 / 12,064 / 27,810 (4 of 5 seeds reach RCL 4) |
+| Energy harvested | 38.9 per tick over the match, 62.6 over the last 1,000 ticks |
+| Rooms, spawns at the end | 2–3 rooms, 2–3 spawns |
+| Against the raider | wins 5 of 5: the raider loses its last spawn between ticks 10,782 and 17,535 |
+
+RCL 3 takes about 11,500 ticks after RCL 2: the slowest stretch, and the first place a better spawn order
+should show.
+
 
 A composition is a bot whose `main.lua` returns `Compose.bot` of its modules and settings: the default role,
 how to build a room's context, the primary spawn, the roster interval, planning and the bucket
@@ -198,8 +218,7 @@ before they are built.
 Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, Behaviour checks) passing.
 
 1. **Composer and fixed-order arbiter**, with the starter re-expressed as modules. Done.
-2. **The measure**: a `sim-bench` report of time to each controller level, energy income, and survival and
-   wins over several seeds, run for the current starter as the baseline.
+2. **The measure**: `sim-bench -measure`, with the starter's baseline. Done.
 3. **Scoring arbiter**: the starter's modules state needs and wants; the composition chooses its arbiter;
    compared with the baseline on the measure, and kept when it does at least as well.
 4. **Raider as modules**, stating needs and wants from the start.
