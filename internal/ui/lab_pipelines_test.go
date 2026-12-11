@@ -115,9 +115,3 @@ func TestPipelinesJoinOutputs(t *testing.T) {
 		t.Errorf("rows %+v, want one of 2 outputs, 1/t, 3 ticks left, inputs counted once", p.rows)
 	}
 }
-
-func TestNextReaction(t *testing.T) {
-	if nextReaction(3) != "3t" || nextReaction(0) != "ready" {
-		t.Errorf("%q %q", nextReaction(3), nextReaction(0))
-	}
-}

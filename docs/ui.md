@@ -195,7 +195,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   `recentActions` for a tick the viewer did not see) is a row of a flow diagram: the two reagents,
   each with the room's stock (storage, terminal and labs) and what the input labs hold; the product,
   with its rate (5 a REACTION_TIME per output lab), a stopwatch whose face fills as the soonest output
-  lab's cooldown runs down beside the ticks left ("ready" at 0), what the output labs hold of their
+  lab's cooldown runs down (REACTION_TIMEs run 5 to 160 ticks, so no number is shown), what the output labs hold of their
   capacity, and the stock; and, joined to it, a node per role and part boosted with it among the
   room's creeps: how many creeps and parts, the boost's effect, and the compound the parts took (30
   each). A compound the creeps carry that the room is not making gets a row of its own. Nodes and

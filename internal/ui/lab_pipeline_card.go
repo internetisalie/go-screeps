@@ -27,7 +27,7 @@ const (
 	pipeReagentH   = 62
 	pipeProductW   = 92
 	pipeConnectorW = 16
-	pipeDialSize   = 20
+	pipeDialSize   = 24
 )
 
 // labPipelineCard is the Labs layer's card body: the room's reactions as a flow from reagents
@@ -118,9 +118,7 @@ func (c labPipelineCard) product(p labPipeline) core.Widget {
 	return c.node(ink, pipeProductW, pipeRowHeight, []core.Widget{
 		basic.Text{Content: p.product, Style: th.Text.Body.WithWeight(700).WithColor(ink)},
 		c.small(fmt.Sprintf("%.1f/t", p.rate)),
-		basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
-			dial, c.small(nextReaction(p.cooldown)),
-		}},
+		dial,
 		c.small(fmt.Sprintf("%s / %s", groupThousands(p.made), groupThousands(p.outputs*engine.LabMineralCapacity))),
 		c.small("stock " + groupThousands(p.stock)),
 	})
@@ -208,15 +206,6 @@ func roleName(role string, n int) string {
 
 // mineralInk is a resource's colour as the map's labs show it, so the card and the drums agree.
 func mineralInk(res string) geom.Color { return iso.MineralColor(res) }
-
-// nextReaction says when the soonest output lab can react again: "3t", or "ready" once its
-// cooldown is over.
-func nextReaction(cooldown int) string {
-	if cooldown <= 0 {
-		return "ready"
-	}
-	return fmt.Sprintf("%dt", cooldown)
-}
 
 // stopwatch is the cooldown as a stopwatch: a crown on top, and a face whose rim fills
 // clockwise for fraction of the cycle gone, with a hand pointing where it has reached.
