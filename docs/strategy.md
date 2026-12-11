@@ -266,8 +266,9 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Estimating losses and values.** Some are direct (a miner's share of income); some are guesses (the
   energy value of a spawn at risk, of energy denied a rival). Recommended: start from income figures the
   modules already have, and tune the guesses against the measure one at a time.
-- **Starvation of wants.** Needs above wants are intended to starve wants; a room that never has a want
-  spawn is stuck in needs, which the decision log should report (a want waiting over N ticks).
+- **Starvation of wants.** Needs above wants are intended to starve wants. The decision log warns when a
+  want waits 3,000 ticks (`starveAfter`); nothing yet acts on it. Recommended: watch for the warning in
+  the measure's runs before deciding whether anything should.
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.
