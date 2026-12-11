@@ -90,6 +90,7 @@ func TestGenerateRoomAndSpawnBot(t *testing.T) {
 	if ctrl == nil || ctrl.Level != 1 || ctrl.User != spawn.User {
 		t.Fatalf("expected claimed RCL 1 controller, got %+v", ctrl)
 	}
+	checkStartingSafeMode(t, w, ctrl)
 	if _, err := w.SpawnBot("TestBot", "NOPE"); err == nil {
 		t.Fatal("expected error for unknown room")
 	}
@@ -98,6 +99,14 @@ func TestGenerateRoomAndSpawnBot(t *testing.T) {
 	}
 	if w.GetRoom("w5n5") == nil || w.GetEntity(spawn.ID) == nil {
 		t.Fatal("GetRoom / GetEntity lookup failed")
+	}
+}
+
+// checkStartingSafeMode: a first room starts in safe mode, with no activation added (backend placeSpawn).
+func checkStartingSafeMode(t *testing.T, w *World, ctrl *Entity) {
+	t.Helper()
+	if ctrl.SafeMode != w.GameTime+SafeModeDuration || ctrl.SafeModeAvailable != 0 {
+		t.Fatalf("expected safe mode until %d and none available, got %d and %d", w.GameTime+SafeModeDuration, ctrl.SafeMode, ctrl.SafeModeAvailable)
 	}
 }
 

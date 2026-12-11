@@ -175,20 +175,27 @@ per tick, set as named constants and tuned against the measure):
 
 ## The measure
 
-`sim-bench -measure 1-5 -ticks 30000` plays the starter against the raider from a new world on each seed, in
+`sim-bench -measure 1-10 -ticks 60000` plays the starter against the raider from a new world on each seed, in
 parallel, and prints per bot: the match tick it first held each controller level, energy harvested per tick
 over the match and over its last 1,000 ticks, rooms and spawns at the end, and the tick it lost its last
 spawn (a colony without one is lost though it keeps the controller); then medians over the seeds, with
 "n/m" where only some matches reached a level. `-measure-json FILE` writes the matches for comparison.
 
-The baseline, the starter of step 1 on seeds 1–5 over 30,000 ticks (`cmd/sim-bench/testdata/measure-baseline.json`):
+Each bot's starting room is in safe mode for its first 20,000 ticks, as a first room is in Screeps
+(`SpawnBot`; engine-parity.md), so neither bot can harm the other before then. Matches run 60,000 ticks
+so that 40,000 follow it.
 
-| Starter (median) | Value |
-|---|---|
-| RCL 2 / 3 / 4 | tick 555 / 12,064 / 27,810 (4 of 5 seeds reach RCL 4) |
-| Energy harvested | 38.9 per tick over the match, 62.6 over the last 1,000 ticks |
-| Rooms, spawns at the end | 2–3 rooms, 2–3 spawns |
-| Against the raider | wins 5 of 5: the raider loses its last spawn between ticks 10,782 and 17,535 |
+The baseline, both bots on scoring, seeds 1–10 over 60,000 ticks (`cmd/sim-bench/testdata/measure-baseline.json`):
+
+| Median | Starter | Raider |
+|---|---|---|
+| RCL 2 / 3 / 4 | tick 547 / 10,219 / 29,345 (10 of 10 reach RCL 4) | 874 / none / none |
+| Energy per tick, match / last 1,000 | 69.7 / 121.0 | 5.7 / 0 |
+| Rooms, spawns at the end | 4 rooms, 4 spawns (3 on seed 8) | none |
+| Kept its colony | 10 of 10 | 0 of 10: last spawn lost between ticks 20,059 and 21,972 |
+
+The comparisons below were measured over 30,000 ticks with starting rooms not in safe mode, the setup in
+which they were decided.
 
 **Fixed order against scoring**, the same starter on seeds 1–10 over 30,000 ticks (medians):
 
@@ -279,10 +286,15 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 
 ## Open
 
-- **The starter can fall to an early raid.** Against the raider on scoring, the starter lost its only
-  spawn on seed 8 at tick 1,804, before RCL 2: the first wave arrived before it had a defender or a tower.
-  Recommended: the starter's next change is its early defence (a defender need when a hostile room with
-  combat creeps is adjacent), measured as above.
+- **The raider no longer tests the starter.** With safe mode at the start, the raider never reaches RCL 3
+  in 20,000 ticks, and loses its last spawn within 2,000 ticks of its safe mode ending, on every seed. The
+  measure now shows growth, not defence. Recommended: the raider's economy next (what holds it at RCL 2),
+  so that its waves arrive after tick 20,000 with something behind them.
+- **Early defence in a room without safe mode.** A room claimed after the first has none. On the 30,000-tick
+  setup without safe mode, the raider took the starter's only spawn on seed 8 at tick 1,804: a 190-energy
+  melee defender loses to a skirmisher that kites it and to a 2-ATTACK brawler, and putting the first
+  defender before the bootstrap harvester made it fall sooner (tick 1,406). Recommended: ranged defenders
+  that hold near the spawn, when the measure covers a room claimed under attack.
 
 - **Small upgraders linger.** An upgrader spawned at 300 capacity keeps its one WORK for 1,500 ticks
   after extensions allow more. Recycling one at a time, while energy was unspent, the upgrader with at most

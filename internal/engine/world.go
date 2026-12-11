@@ -548,6 +548,7 @@ func (w *World) RoomOwner(roomName string) (userID, username string) {
 }
 
 // SpawnBot claims the room's controller at RCL 1 for username and places Spawn1 on a clear walkable tile with 300 energy.
+// The room starts in safe mode for SafeModeDuration ticks, as a player's first room does in Screeps.
 func (w *World) SpawnBot(username, roomName string) (*Entity, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -568,6 +569,7 @@ func (w *World) SpawnBot(username, roomName string) (*Entity, error) {
 		ctrl.Progress = 0
 		ctrl.ProgressTotal = ControllerLevels[1]
 		ctrl.DowngradeTime = w.GameTime + int64(ControllerDowngrade[1])
+		ctrl.SafeMode = w.GameTime + SafeModeDuration
 	}
 
 	// Ensure sources in owned room have full 3000 capacity.

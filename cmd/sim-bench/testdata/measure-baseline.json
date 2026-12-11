@@ -1,7 +1,7 @@
 [
   {
     "seed": 1,
-    "ticks": 30000,
+    "ticks": 60000,
     "players": [
       {
         "name": "Hivemind",
@@ -9,17 +9,17 @@
           0,
           0,
           555,
-          12064,
-          27481,
+          10280,
+          30277,
           0,
           0,
           0,
           0
         ],
-        "harvested": 1167656,
-        "late": 62596,
-        "rooms": 3,
-        "spawns": 2,
+        "harvested": 4145628,
+        "late": 126094,
+        "rooms": 4,
+        "spawns": 4,
         "lostAt": 0
       },
       {
@@ -27,7 +27,7 @@
         "rclAt": [
           0,
           0,
-          997,
+          1121,
           0,
           0,
           0,
@@ -35,17 +35,17 @@
           0,
           0
         ],
-        "harvested": 79870,
+        "harvested": 334160,
         "late": 0,
-        "rooms": 1,
+        "rooms": 0,
         "spawns": 0,
-        "lostAt": 12838
+        "lostAt": 21761
       }
     ]
   },
   {
     "seed": 2,
-    "ticks": 30000,
+    "ticks": 60000,
     "players": [
       {
         "name": "Hivemind",
@@ -53,17 +53,17 @@
           0,
           0,
           540,
-          12058,
-          28139,
+          8590,
+          27583,
           0,
           0,
           0,
           0
         ],
-        "harvested": 1208100,
-        "late": 65332,
-        "rooms": 3,
-        "spawns": 2,
+        "harvested": 4260598,
+        "late": 122394,
+        "rooms": 4,
+        "spawns": 4,
         "lostAt": 0
       },
       {
@@ -71,7 +71,7 @@
         "rclAt": [
           0,
           0,
-          1354,
+          1257,
           0,
           0,
           0,
@@ -79,35 +79,35 @@
           0,
           0
         ],
-        "harvested": 91868,
+        "harvested": 365792,
         "late": 0,
-        "rooms": 1,
+        "rooms": 0,
         "spawns": 0,
-        "lostAt": 13111
+        "lostAt": 21972
       }
     ]
   },
   {
     "seed": 3,
-    "ticks": 30000,
+    "ticks": 60000,
     "players": [
       {
         "name": "Hivemind",
         "rclAt": [
           0,
           0,
-          624,
-          16143,
-          0,
+          766,
+          11377,
+          34311,
           0,
           0,
           0,
           0
         ],
-        "harvested": 997950,
-        "late": 59920,
-        "rooms": 2,
-        "spawns": 2,
+        "harvested": 3723608,
+        "late": 120424,
+        "rooms": 4,
+        "spawns": 4,
         "lostAt": 0
       },
       {
@@ -115,7 +115,7 @@
         "rclAt": [
           0,
           0,
-          838,
+          677,
           0,
           0,
           0,
@@ -123,17 +123,17 @@
           0,
           0
         ],
-        "harvested": 133810,
+        "harvested": 347772,
         "late": 0,
-        "rooms": 1,
+        "rooms": 0,
         "spawns": 0,
-        "lostAt": 17535
+        "lostAt": 20295
       }
     ]
   },
   {
     "seed": 4,
-    "ticks": 30000,
+    "ticks": 60000,
     "players": [
       {
         "name": "Hivemind",
@@ -141,16 +141,192 @@
           0,
           0,
           509,
-          10105,
-          25317,
+          8373,
+          26881,
           0,
           0,
           0,
           0
         ],
-        "harvested": 1302106,
-        "late": 69014,
-        "rooms": 3,
+        "harvested": 4397292,
+        "late": 122262,
+        "rooms": 4,
+        "spawns": 4,
+        "lostAt": 0
+      },
+      {
+        "name": "RaiderBot",
+        "rclAt": [
+          0,
+          0,
+          1024,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 333986,
+        "late": 0,
+        "rooms": 0,
+        "spawns": 0,
+        "lostAt": 20283
+      }
+    ]
+  },
+  {
+    "seed": 5,
+    "ticks": 60000,
+    "players": [
+      {
+        "name": "Hivemind",
+        "rclAt": [
+          0,
+          0,
+          593,
+          10158,
+          28847,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 3560242,
+        "late": 115750,
+        "rooms": 4,
+        "spawns": 4,
+        "lostAt": 0
+      },
+      {
+        "name": "RaiderBot",
+        "rclAt": [
+          0,
+          0,
+          884,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 340828,
+        "late": 0,
+        "rooms": 0,
+        "spawns": 0,
+        "lostAt": 20235
+      }
+    ]
+  },
+  {
+    "seed": 6,
+    "ticks": 60000,
+    "players": [
+      {
+        "name": "Hivemind",
+        "rclAt": [
+          0,
+          0,
+          471,
+          7399,
+          24269,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 4604510,
+        "late": 125722,
+        "rooms": 4,
+        "spawns": 4,
+        "lostAt": 0
+      },
+      {
+        "name": "RaiderBot",
+        "rclAt": [
+          0,
+          0,
+          811,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 348772,
+        "late": 0,
+        "rooms": 0,
+        "spawns": 0,
+        "lostAt": 21502
+      }
+    ]
+  },
+  {
+    "seed": 7,
+    "ticks": 60000,
+    "players": [
+      {
+        "name": "Hivemind",
+        "rclAt": [
+          0,
+          0,
+          446,
+          8229,
+          25357,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 4378794,
+        "late": 119906,
+        "rooms": 4,
+        "spawns": 4,
+        "lostAt": 0
+      },
+      {
+        "name": "RaiderBot",
+        "rclAt": [
+          0,
+          0,
+          864,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 352418,
+        "late": 0,
+        "rooms": 0,
+        "spawns": 0,
+        "lostAt": 20486
+      }
+    ]
+  },
+  {
+    "seed": 8,
+    "ticks": 60000,
+    "players": [
+      {
+        "name": "Hivemind",
+        "rclAt": [
+          0,
+          0,
+          1071,
+          19835,
+          37491,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 2922378,
+        "late": 90758,
+        "rooms": 4,
         "spawns": 3,
         "lostAt": 0
       },
@@ -159,7 +335,7 @@
         "rclAt": [
           0,
           0,
-          1259,
+          843,
           0,
           0,
           0,
@@ -167,35 +343,35 @@
           0,
           0
         ],
-        "harvested": 70158,
+        "harvested": 370710,
         "late": 0,
-        "rooms": 1,
+        "rooms": 0,
         "spawns": 0,
-        "lostAt": 10782
+        "lostAt": 20735
       }
     ]
   },
   {
-    "seed": 5,
-    "ticks": 30000,
+    "seed": 9,
+    "ticks": 60000,
     "players": [
       {
         "name": "Hivemind",
         "rclAt": [
           0,
           0,
-          593,
-          12728,
-          29384,
+          559,
+          12602,
+          35249,
           0,
           0,
           0,
           0
         ],
-        "harvested": 1023268,
-        "late": 56686,
-        "rooms": 2,
-        "spawns": 2,
+        "harvested": 3580684,
+        "late": 121474,
+        "rooms": 4,
+        "spawns": 4,
         "lostAt": 0
       },
       {
@@ -203,7 +379,7 @@
         "rclAt": [
           0,
           0,
-          912,
+          839,
           0,
           0,
           0,
@@ -211,11 +387,55 @@
           0,
           0
         ],
-        "harvested": 93394,
+        "harvested": 338410,
         "late": 0,
-        "rooms": 1,
+        "rooms": 0,
         "spawns": 0,
-        "lostAt": 13026
+        "lostAt": 20641
+      }
+    ]
+  },
+  {
+    "seed": 10,
+    "ticks": 60000,
+    "players": [
+      {
+        "name": "Hivemind",
+        "rclAt": [
+          0,
+          0,
+          501,
+          11035,
+          29844,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 4221018,
+        "late": 118396,
+        "rooms": 4,
+        "spawns": 4,
+        "lostAt": 0
+      },
+      {
+        "name": "RaiderBot",
+        "rclAt": [
+          0,
+          0,
+          1024,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "harvested": 303962,
+        "late": 0,
+        "rooms": 0,
+        "spawns": 0,
+        "lostAt": 20059
       }
     ]
   }

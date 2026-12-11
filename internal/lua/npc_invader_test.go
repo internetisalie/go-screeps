@@ -63,6 +63,8 @@ func invaderRaid(t *testing.T, script *NPCScript, c invaderCase) (string, *engin
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A raid tests the invaders, not a starting room's safe mode, which would stop them.
+	room.FindController().SafeMode = 0
 	if c.fort {
 		buildFort(room, spawn, w.UserByName["Bob"])
 	}
