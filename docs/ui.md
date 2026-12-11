@@ -193,7 +193,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Labs** (UC-10.7; `lab_pipelines.go`, `lab_pipeline_card.go`): a card only, for the room in view.
   Each product its labs reacted within 3 of its REACTION_TIMEs (from an output lab's actionLog, or its
   `recentActions` for a tick the viewer did not see) is a row of a flow diagram: the two reagents,
-  each with the room's stock (storage, terminal and labs) and what the input labs hold; the product,
+  each with the room's stock (storage, terminal and labs) beside a pie whose bright slice is the
+  share in the input labs; the product,
   with its rate (5 a REACTION_TIME per output lab), a stopwatch whose face fills as the soonest output
   lab's cooldown runs down (REACTION_TIMEs run 5 to 160 ticks, so no number is shown), what the output labs hold of their
   capacity, and the stock; and, joined to it, a node per role and part boosted with it among the

@@ -95,7 +95,7 @@ func TestLabsCard(t *testing.T) {
 	tt.Tap("Labs")
 	tt.Settle()
 	dump := tt.Dump()
-	for _, want := range []string{"Fold the Labs · ", "0.5/t", "445 / 3,000", "in lab 400", "hauler", "2 CARRY", "+100% capacity", "1 output lab"} {
+	for _, want := range []string{"Fold the Labs · ", "0.5/t", "445 / 3,000", "hauler", "2 CARRY", "+100% capacity", "1 output lab"} {
 		if !strings.Contains(dump, want) {
 			t.Errorf("lacks %q", want)
 		}

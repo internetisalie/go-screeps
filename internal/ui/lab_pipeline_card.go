@@ -94,13 +94,53 @@ func (c labPipelineCard) boostOnly(u labBoostUse) core.Widget {
 
 // reagent is a reagent's node: its symbol, the room's stock and what the input labs hold.
 func (c labPipelineCard) reagent(res string, stock, inLabs int) core.Widget {
-	th := c.th
+	sty, th := styleOf(c.th), c.th
 	ink := mineralInk(res)
+	share := float32(0)
+	if stock > 0 {
+		share = float32(inLabs) / float32(stock)
+	}
+	pie := basic.SizedBox{Width: pipePieSize, Height: pipePieSize, Child: control.CustomPaint{Painter: pieShare{
+		fraction: share, rest: theme.Over(sty.Surface.Card, ink, .3), slice: ink,
+	}}}
 	return c.node(ink, pipeReagentW, pipeReagentH, []core.Widget{
 		basic.Text{Content: res, Style: th.Text.Body.WithWeight(700).WithColor(ink)},
-		c.small(groupThousands(stock)),
-		c.small(fmt.Sprintf("in lab %s", groupThousands(inLabs))),
+		basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
+			pie, c.small(groupThousands(stock)),
+		}},
 	})
+}
+
+// pipePieSize is a reagent's pie's side in pixels.
+const pipePieSize = 14
+
+// pieShare is a disc in the rest colour with a slice in the slice colour from twelve o'clock,
+// clockwise, for fraction of a turn: a reagent's stock, and the share of it in the input labs.
+type pieShare struct {
+	fraction    float32
+	rest, slice geom.Color
+}
+
+func (p pieShare) Paint(cv *paint.Canvas, sz geom.Size) {
+	r := min(sz.W, sz.H) / 2
+	center := geom.Offset{X: sz.W / 2, Y: sz.H / 2}
+	var disc paint.Path
+	disc.AddArc(center, r, 0, 2*math.Pi)
+	cv.DrawPath(&disc, paint.Paint{Color: p.rest})
+	f := min(max(p.fraction, 0), 1)
+	if f <= 0 {
+		return
+	}
+	var slice paint.Path
+	if f >= 1 {
+		slice.AddArc(center, r, 0, 2*math.Pi)
+	} else {
+		slice.MoveTo(center.X, center.Y)
+		slice.LineTo(center.X, center.Y-r)
+		slice.ArcTo(center, r, -math.Pi/2, f*2*math.Pi)
+		slice.Close()
+	}
+	cv.DrawPath(&slice, paint.Paint{Color: p.slice})
 }
 
 // product is the product's node: its rate, a dial of the cooldown, what the output labs hold
