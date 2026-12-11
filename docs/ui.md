@@ -60,6 +60,11 @@ the World map's display settings as checked items: Visuals (`RoomVisual`), Bluep
 Beams, HP Bars and Grid. Taking one flips it and, from another page, shows World. These are set once
 and left, so they live here and the layers strip keeps the layers that answer a question.
 
+Action beams (a creep's harvest, transfer, withdraw, pickup, upgrade, build, repair, attack and heal,
+and a lab's reaction) carry two pulses running the way what moves goes: into the creep for harvest,
+withdraw and pickup, out of it otherwise. They run a beam's length every 5 ticks, at most 2.5 times
+a second (`worldScene.flowRate`), and stand still while the simulation is paused.
+
 **Keys.** F1–F4 and F6 switch pages, F5 quicksaves and F9 quickloads (`snapshot_dialog.go`
 `snapshotShortcuts`); they are bound only in a local simulation. Market has no key. The World page adds H (zen), Space
 (play/pause), `.` (step while paused) and Tab (next entity on the selected tile). No other keys are

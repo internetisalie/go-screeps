@@ -2,6 +2,7 @@ package iso
 
 import (
 	"testing"
+	"time"
 
 	"go-screeps/internal/screeps"
 )
@@ -65,5 +66,19 @@ func TestLabReactions(t *testing.T) {
 	step(106, quiet, in1, in2)
 	if _, ok := p.labReactions["out"]; ok {
 		t.Error("the reaction stayed after the cooldown ended")
+	}
+}
+
+// Beam pulses move on with FlowRate and hold still at zero, as while paused.
+func TestAdvanceFlow(t *testing.T) {
+	p := &Painter{FlowRate: 0.5}
+	at := time.Unix(100, 0)
+	p.advanceFlow(at)
+	if got := p.advanceFlow(at.Add(time.Second)); got != 0.5 {
+		t.Errorf("phase %v after a second at 0.5, want 0.5", got)
+	}
+	p.FlowRate = 0
+	if got := p.advanceFlow(at.Add(1500 * time.Millisecond)); got != 0.5 {
+		t.Errorf("phase %v while paused, want 0.5", got)
 	}
 }

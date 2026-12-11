@@ -596,8 +596,11 @@ type Painter struct {
 	HideBorders    bool
 	// Speech lays out what creeps say this tick; the page that owns the painter sets its
 	// Shaper and Style in Build. Without a Shaper no speech is drawn.
-	Speech     *text.Labels
-	HideBeams  bool
+	Speech    *text.Labels
+	HideBeams bool
+	// FlowRate is how many times a second pulses run the length of a beam: the page sets it from
+	// the tick rate, and zero, as while paused, holds them still.
+	FlowRate   float32
 	HideHPBars bool
 	// HPLabels lays out the hits figures and damage numbers of structures
 	// repaired or hit; without a Shaper, walls and ramparts show bars and no
@@ -625,6 +628,8 @@ type Painter struct {
 	creepFacing    map[string]float64     // remembered world-space facing angle (radians) per creep/tower ID
 	creepLastPos   map[string][2]float32  // last world-space (gfx, gfy) per creep ID for movement heading
 	labReactions   map[string]labReaction // each lab's last reaction, drawn until its cooldown ends
+	flowPhase      float64                // how far beam pulses have run, in beam lengths
+	flowAt         time.Time              // when flowPhase was last moved on
 	hp             hpWatch
 }
 
@@ -782,6 +787,7 @@ type renderFrame struct {
 	cam                                                                            *Camera
 	snap                                                                           *screeps.RoomSnapshot
 	halfW, halfH, originX, originY, cosY, sinY, extMargin, objCos, objSin, animSec float32
+	flowPhase                                                                      float64 // beam pulses' run, from Painter.advanceFlow
 	objYaw, diffMin, diffMax                                                       float64
 	animDur                                                                        time.Duration
 	rooms, visRooms                                                                []*worldRoom
@@ -1249,6 +1255,7 @@ func (f *renderFrame) prepareAnimation() {
 	}
 	f.animDur = time.Since(f.p.startTime)
 	f.animSec = float32(f.animDur.Seconds())
+	f.flowPhase = f.p.advanceFlow(time.Now())
 
 	// Object-local 3D axes align with the isometric tile grid (rotated 45 deg from screen X/Y).
 	f.objYaw = float64(f.cam.YawRadians()) + math.Pi/4
@@ -1732,7 +1739,7 @@ func (f *renderFrame) drawBeams() {
 				scx := f.originX + (srx-sry)*f.halfW
 				scy := f.originY + (srx+sry)*f.halfH - 5*f.cam.Zoom
 
-				drawActionBeam(f.cv, &f.path, scx, scy, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, r.offX, r.offY, r.byTile, al)
+				drawActionBeam(f.cv, &f.path, scx, scy, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, f.flowPhase, r.offX, r.offY, r.byTile, al)
 			}
 		}
 		f.drawReactions()
@@ -2317,24 +2324,30 @@ func hexAlpha(rgb uint32, a float32) geom.Color {
 	return c
 }
 
-func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, hw, hh, z, cosY, sinY float32, offX, offY int, byTile map[int][]screeps.RoomObject, al map[string]any) {
-	beams := []struct {
-		key string
-		col geom.Color
-	}{
-		{"harvest", geom.Hex(0xffd54f)},
-		{"transfer", geom.Hex(0xffe082)},
-		{"withdraw", geom.Hex(0xffe082)},
-		{"pickup", geom.Hex(0xffe082)},
-		{"upgradeController", geom.Hex(0x4dd0e1)},
-		{"build", geom.Hex(0x81d4fa)},
-		{"repair", geom.Hex(0x81d4fa)},
-		{"attack", geom.Hex(0xef5350)},
-		{"rangedAttack", geom.Hex(0xef5350)},
-		{"heal", geom.Hex(0x66bb6a)},
-		{"rangedHeal", geom.Hex(0x66bb6a)},
-	}
-	for _, b := range beams {
+// actionBeams are the actions drawn as beams, with their colours. Inward is set where what the
+// action moves comes to the actor: energy harvested, withdrawn or picked up.
+var actionBeams = []struct {
+	key    string
+	col    geom.Color
+	inward bool
+}{
+	{"harvest", geom.Hex(0xffd54f), true},
+	{"transfer", geom.Hex(0xffe082), false},
+	{"withdraw", geom.Hex(0xffe082), true},
+	{"pickup", geom.Hex(0xffe082), true},
+	{"upgradeController", geom.Hex(0x4dd0e1), false},
+	{"build", geom.Hex(0x81d4fa), false},
+	{"repair", geom.Hex(0x81d4fa), false},
+	{"attack", geom.Hex(0xef5350), false},
+	{"rangedAttack", geom.Hex(0xef5350), false},
+	{"heal", geom.Hex(0x66bb6a), false},
+	{"rangedHeal", geom.Hex(0x66bb6a), false},
+}
+
+// drawActionBeam draws the beams of an actor's actions this tick, from the actor at (sx, sy) to
+// each target, with pulses running the way what it moves goes.
+func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, hw, hh, z, cosY, sinY float32, flow float64, offX, offY int, byTile map[int][]screeps.RoomObject, al map[string]any) {
+	for _, b := range actionBeams {
 		tgt, ok := al[b.key].(map[string]any)
 		if !ok {
 			continue
@@ -2375,7 +2388,33 @@ func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, h
 		// Impact spark at target
 		sr := max(float32(1.5), 2.2*z)
 		drawIsoEllipse(cv, p, tcx, tcy, sr, sr*0.55, core, nil)
+
+		ax, ay, bx, by := sx, sy, tcx, tcy
+		if b.inward {
+			ax, ay, bx, by = tcx, tcy, sx, sy
+		}
+		drawBeamPulses(cv, p, ax, ay, bx, by, z, flow, core)
 	}
+}
+
+// drawBeamPulses puts two pulses on a beam from (x1, y1) to (x2, y2), running toward (x2, y2),
+// flow beam lengths along.
+func drawBeamPulses(cv *paint.Canvas, p *paint.Path, x1, y1, x2, y2, z float32, flow float64, col geom.Color) {
+	r := max(float32(1), 1.1*z)
+	for k := range 2 {
+		t := float32(math.Mod(flow+float64(k)*0.5, 1))
+		drawIsoEllipse(cv, p, x1+(x2-x1)*t, y1+(y2-y1)*t, r, r, col, nil)
+	}
+}
+
+// advanceFlow moves the beam pulses on by FlowRate for the time since it last did, and returns
+// how far they have run.
+func (p *Painter) advanceFlow(now time.Time) float64 {
+	if !p.flowAt.IsZero() {
+		p.flowPhase = math.Mod(p.flowPhase+now.Sub(p.flowAt).Seconds()*float64(p.FlowRate), 1)
+	}
+	p.flowAt = now
+	return p.flowPhase
 }
 
 func drawVisualOp(cv *paint.Canvas, p *paint.Path, originX, originY, hw, hh, cosY, sinY, offX, offY float32, v screeps.VisualOp) {

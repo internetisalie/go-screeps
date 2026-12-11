@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bankai-tensei/gowaku/gowakutest"
 )
@@ -59,4 +60,23 @@ func TestLayerCardsAccordion(t *testing.T) {
 		t.Errorf("open card %q after its layer went off", sc.openCard)
 	}
 	lacks("Traffic card")
+}
+
+// Beam pulses follow the tick rate, capped where they would strobe, and stop while paused.
+func TestFlowRate(t *testing.T) {
+	sc, _, _ := testScene(t)
+	runner := sc.session.localRunner
+	runner.SetPaused(false)
+	sc.motion.tickPeriod = 250 * time.Millisecond
+	if got := sc.flowRate(); got != 0.8 {
+		t.Errorf("rate %v at 4 ticks a second, want 0.8", got)
+	}
+	sc.motion.tickPeriod = 5 * time.Millisecond
+	if got := sc.flowRate(); got != flowMaxRate {
+		t.Errorf("rate %v at 200 ticks a second, want the cap", got)
+	}
+	runner.SetPaused(true)
+	if got := sc.flowRate(); got != 0 {
+		t.Errorf("rate %v while paused", got)
+	}
 }

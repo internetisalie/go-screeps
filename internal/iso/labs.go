@@ -1,7 +1,6 @@
 package iso
 
 import (
-	"math"
 	"strings"
 
 	"go-screeps/internal/screeps"
@@ -161,12 +160,7 @@ func (f *renderFrame) drawReactionBeam(from, to [2]int, col geom.Color) {
 	core := col
 	core.A = 0.9
 	f.cv.DrawPath(p, paint.Paint{Stroke: &paint.Stroke{Width: max(float32(0.8), 0.8*z), Color: core}})
-	for k := range 2 {
-		t := float32(math.Mod(float64(f.animSec)*0.8+float64(k)*0.5, 1))
-		px, py := x1+(x2-x1)*t, y1+(y2-y1)*t
-		r := max(float32(1), 1.1*z)
-		drawIsoEllipse(f.cv, p, px, py, r, r, core, nil)
-	}
+	drawBeamPulses(f.cv, p, x1, y1, x2, y2, z, f.flowPhase, core)
 }
 
 // labBadgeZoom is the least zoom at which labs show their mineral's symbol.

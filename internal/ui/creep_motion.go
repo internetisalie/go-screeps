@@ -103,3 +103,22 @@ func (s *creepMotion) advance(now time.Time) bool {
 	}
 	return moving
 }
+
+// Beam pulses run a beam's length every flowTicks ticks, but never more than flowMaxRate times
+// a second, past which they would strobe.
+const (
+	flowTicks   = 5
+	flowMaxRate = 2.5
+)
+
+// flowRate is how many times a second the map's beam pulses run their beams: with the tick rate,
+// and not at all while the simulation is paused or stopped.
+func (s *worldScene) flowRate() float32 {
+	if r := s.session.localRunner; r != nil && (r.Paused() || r.DebugStatus().Stop != nil) {
+		return 0
+	}
+	if s.motion.tickPeriod <= 0 {
+		return 0
+	}
+	return float32(min(1/s.motion.tickPeriod.Seconds()/flowTicks, flowMaxRate))
+}

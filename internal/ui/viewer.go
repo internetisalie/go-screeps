@@ -141,6 +141,7 @@ func (s *viewerState) animationFrames() func() bool {
 	return func() bool {
 		now := time.Now()
 		moving := s.motion.advance(now)
+		s.painter.FlowRate = s.flowRate()
 		loading := s.modelsLoading()
 		active := s.centerOnFollowedUnit() || moving || loading || iso.PingsLive(s.painter.Pings, now) || s.painter.HPLive(now)
 		ambient := s.page == worldPage && iso.ModelsReady()
