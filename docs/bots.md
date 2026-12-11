@@ -346,7 +346,8 @@ not counting one in its last 80 ticks, so it goes to the source of the miner it 
 ## Raider
 
 An aggressive bot: a small economy that feeds synchronized raid waves against the best-scoring hostile room
-its scouts have found.
+its scouts have found. It is a composition of four modules in `bots/raider/mod/` (`defense`, `economy`,
+`raid`, `scouting`) on the scoring arbiter ([strategy.md](strategy.md)).
 
 **Roles**: economy `harvester`, `hauler`, `upgrader`, `builder` (`bots/raider/economy.lua`); combat
 `defender`, `scout`, `brawler`, `skirmisher`, `medic` (`bots/raider/combat.lua`). An economy creep standing
@@ -370,13 +371,15 @@ squad that two refills of the remaining capacity can pay for, each member fittin
 | Small | brawler 260, skirmisher 250 | 260 |
 
 The choice is kept in `Memory.rooms[r].raidOperation` until the target or the spendable capacity changes.
-At each spawn the colony checks live energy minus the reserve (`nextSpawn` reads "reserving for harvester"
-while it waits).
+Each member's body is built from the smaller of its budget and the energy available less the reserve.
 
-**Spawn order** (`RaiderColony:manageSpawning`): a harvester when there is none, defenders under threat (up to
-3), harvesters (including the reserved replacement), haulers, upgraders, builders, scout, then squad members.
-Each colony fills its own wave: squad members are counted by `memory.homeRoom`, wherever they are, since a
-wave gathers and launches from the colony that spawned it.
+**Spawn order** (the scoring arbiter): needs before wants. Needs, by the energy a tick lost while unmet: a
+harvester when there is none, a hauler when there is none, defenders under threat (up to 3; the first from
+the energy there is), harvesters and haulers short, the first upgrader; a harvester due to die within 80
+ticks reserves its replacement's energy and spawn time. Wants, by value over the creep's life per energy:
+the wave's members, upgraders, builders, the scout. Each colony fills its own wave: squad members are
+counted by `memory.homeRoom`, wherever they are, since a wave gathers and launches from the colony that
+spawned it; other creeps count for the room they are in. New creeps are named `R_<role>_<tick>`.
 
 **The attack** (`CombatAgent:handleRaidTransit`). New raiders hold at a rally point four tiles in from the
 exit toward the target. The wave launches when every member of the chosen squad is staged; all staged

@@ -473,6 +473,11 @@ func TestRaiderScoutingAndCombatSmoke(t *testing.T) {
 		{"planner", "raider/planner.lua"},
 		{"combat", "raider/combat.lua"},
 		{"colony", "raider/colony.lua"},
+		{"raid", "raider/raid.lua"},
+		{"mod.defense", "raider/mod/defense.lua"},
+		{"mod.economy", "raider/mod/economy.lua"},
+		{"mod.raid", "raider/mod/raid.lua"},
+		{"mod.scouting", "raider/mod/scouting.lua"},
 	} {
 		src, err := fs.ReadFile(RaiderFS, mod.path)
 		if err != nil {

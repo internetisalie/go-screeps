@@ -16,7 +16,7 @@ var StarterFS embed.FS
 
 // RaiderFS embeds the aggressive Raider Lua 5.4 Screeps colony bot scripts.
 //
-//go:embed raider/*.lua
+//go:embed raider/*.lua raider/mod/*.lua
 var RaiderFS embed.FS
 
 // NPCFS embeds the NPC scripts, one directory each (npc/keeper, npc/invader), for

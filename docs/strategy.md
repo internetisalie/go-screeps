@@ -4,10 +4,10 @@ Plan: building a bot out of strategy modules, one per concern (economy, defence,
 offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-11):** steps 1–3 are done. `bots/shared/compose.lua` runs a bot from strategy modules
-with either of two arbiters, a fixed order or scoring by needs and wants; the starter is six modules
-(`bots/starter/mod/`) that support both, and runs on scoring, with upgraders grown from unspent energy.
-`sim-bench -measure` compares bot versions. The raider is still a whole program ([bots.md](bots.md)).
+**Status (2026-12-11):** steps 1–4 are done. `bots/shared/compose.lua` runs a bot from strategy modules
+with either of two arbiters, a fixed order or scoring by needs and wants. Both bots are compositions that
+support both and run on scoring: the starter six modules (`bots/starter/mod/`), the raider four
+(`bots/raider/mod/`). `sim-bench -measure` compares bot versions.
 
 ## Where the bots stand
 
@@ -15,10 +15,13 @@ with either of two arbiters, a fixed order or scoring by needs and wants; the st
   `remotes`, `expansion`, `industry` and `assault`. `bots/starter/colony.lua` is the room context they share
   (body builders, links, the choice of remote, expansion and attack rooms), and each role's creeps run through
   `CreepAgent.runner(role)` (`bots/starter/roles.lua`).
-- **The raider is one program.** `bots/raider/colony.lua` `RaiderColony:manageSpawning` walks its nine roles
-  in a fixed chain, with `bots/raider/raid.lua` holding back energy for the economy (`Raid.reserve`) before
-  it sizes a wave; its `main.lua` sends four roles to `EconomyAgent.run` and the rest to `CombatAgent.run`.
-  Both bots have a `defender`, meaning different creeps.
+- **The raider is a composition.** `bots/raider/main.lua` lists four modules: `defense`, `economy`, `raid`
+  and `scouting`. `bots/raider/colony.lua` is the room context; economy roles run `EconomyAgent.run`, the rest
+  `CombatAgent.run`, and `bots/raider/raid.lua` sizes the wave after holding back energy for a harvester's
+  replacement (`Raid.reserve`). Its composition sets three options the starter leaves at their defaults:
+  `namePrefix` (`R_`), `homeOf` (wave members count for the colony that spawned them, `memory.homeRoom`;
+  other creeps for the room they are in) and `adoptUnknown` (a creep with a role no module owns, one another
+  bot spawned, is adopted again by its body). Both bots have a `defender`, meaning different creeps.
 - **Sharing** is by file: `require('hive')` and `require('compose')` fall back to `bots/shared/` when a bot
   has its own copy of neither (`internal/lua/loader.go` `readBotFile`).
 
@@ -94,9 +97,11 @@ priorities, in bands:
 | Growth | 300–399 | standing defender (300), scout, remotes, reserver (301–305), claimer, pioneer (310–311) |
 | Offence | 400–499 | healer, dismantler, assault (400–402) |
 
-The starter's composition spawns the same creeps, tick for tick, as its `Colony:manageSpawning` chain
-did: checked over 3000 ticks from new worlds on seeds 1–3 and 800 ticks from each committed line, with the
-world state hashed every 100 ticks, with and without the CPU limit.
+Each bot's composition on the fixed order spawns the same creeps, tick for tick, as the `manageSpawning`
+chain it replaced: checked over 3000 ticks from new worlds on seeds 1–3 and 800 ticks from each committed
+line, with the world state hashed every 100 ticks, with and without the CPU limit. The raider's chain had
+per-role budgets the roster cannot carry, so its modules give them as `urgent` requests at the role's own
+priority.
 
 **Energy beyond spawning.** Trade, labs and boosts spend stored energy. Each such module is to honour a
 room floor, `facts.energyFloor`, set by the economy module, in place of the floors `bots/starter/trade.lua`
@@ -214,18 +219,36 @@ on seed 8 fell 7,800 ticks later. Against the scoring starter before it, seeds 1
 | Energy per tick, match / last 1,000 | 38.7 / 61.8 | 40.1 / 69.6 |
 | Kept its colony / raider beaten | 10 of 10 / 10 of 10 | 10 of 10 / 10 of 10, sooner on 8 |
 
+**The raider on scoring**, against the starter above, seeds 1–10 over 30,000 ticks. Its modules state
+needs (a harvester when there is none, 1,000; a hauler when there is none, 900; defenders under threat,
+800; harvesters and haulers short, by their share of income; a dying harvester's replacement, reserved from
+80 ticks before; the first upgrader, 10) and wants (upgraders and builders as the starter's, the scout 1,
+each wave member 5). Without the upgrader need, waves outranked every upgrader and the raider reached RCL 2
+later on 9 seeds.
+
+| Raider | Fixed order | Scoring |
+|---|---|---|
+| RCL 2 (median) | 915 | 874, earlier on 8 seeds |
+| Energy per tick | 2.9 | 5.0, higher on every seed |
+| Kept its colony | 0 of 10 | 1 of 10 (seed 8, where it took the starter's spawn) |
+| Lost its last spawn (median) | 12,528 | 11,921, sooner on 7 seeds |
+
+The starter's figures above were measured against the raider on the fixed order; later starter changes are
+measured against the raider on scoring.
 
 A composition is a bot whose `main.lua` returns `Compose.bot` of its modules and settings: the default role,
-how to build a room's context, the primary spawn, the roster interval, planning and the bucket
-thresholds (`bots/starter/main.lua`).
+how to build a room's context, the arbiter, the spawns, the roster interval, planning and the bucket
+thresholds (`bots/starter/main.lua`); optionally a name prefix for new creeps, the room a creep counts for
+(`homeOf`) and whether creeps with roles no module owns are adopted again (`adoptUnknown`)
+(`bots/raider/main.lua`).
 
-The starter's modules are in `bots/starter/mod/` and use the starter's own files. To mix them with other
-bots' modules (step 3), the modules and the files they use move to `bots/modules/`, found as `hive` is.
+Each bot's modules are in its `mod/` directory and use the bot's own files. To mix them with other
+bots' modules (step 5), the modules and the files they use move to `bots/modules/`, found as `hive` is.
 
 | Composition | Modules |
 |---|---|
 | `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, trade), assault |
-| `raider` (step 2) | raider-economy, raider-defense, scout-intel, raid |
+| `raider` | defense, economy, raid, scouting |
 
 How aggressive a mix is comes from which modules it holds and the values they put on their wants, not from
 an order between them.
@@ -248,12 +271,18 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 2. **The measure**: `sim-bench -measure`, with the starter's baseline. Done.
 3. **Scoring arbiter**: the starter's modules state needs and wants; the composition chooses its arbiter;
    compared with the fixed order on the measure. Done; the starter runs on scoring.
-4. **Raider as modules**, stating needs and wants from the start.
+4. **Raider as modules**, stating needs and wants from the start; compared with its fixed order on the
+   measure. Done; the raider runs on scoring.
 5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report; the modules move to
    `bots/modules/`.
 6. **Viewer**: composition per player in the New World dialog, named on the bot card.
 
 ## Open
+
+- **The starter can fall to an early raid.** Against the raider on scoring, the starter lost its only
+  spawn on seed 8 at tick 1,804, before RCL 2: the first wave arrived before it had a defender or a tower.
+  Recommended: the starter's next change is its early defence (a defender need when a hostile room with
+  combat creeps is adjacent), measured as above.
 
 - **Small upgraders linger.** An upgrader spawned at 300 capacity keeps its one WORK for 1,500 ticks
   after extensions allow more. Recycling one at a time, while energy was unspent, the upgrader with at most

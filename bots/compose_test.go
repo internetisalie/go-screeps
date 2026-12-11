@@ -33,9 +33,16 @@ const composeScript = `
 	local room = { name = "W1N1", energyAvailable = 300, energyCapacityAvailable = 500, controller = { my = true, level = 3 } }
 	screeps.Game = { time = 7, rooms = { W1N1 = room }, creeps = {}, cpu = { bucket = 1000 } }
 	screeps.Memory = { creeps = {}, rooms = { W1N1 = {} } }
-	local bot = Compose.bot { modules = { econ, grow }, defaultRole = "a",
-		newRoom = function(r) return { room = r, rcl = 3, memory = screeps.Memory.rooms[r.name] } end,
-		primarySpawn = function() return spawn end, bucketSave = 200, bucketCritical = 50 }
+	local bot
+	-- rebuild makes the bot again with extra composition options.
+	local function rebuild(extra)
+		local spec = { modules = { econ, grow }, defaultRole = "a",
+			newRoom = function(r) return { room = r, rcl = 3, memory = screeps.Memory.rooms[r.name] } end,
+			primarySpawn = function() return spawn end, bucketSave = 200, bucketCritical = 50 }
+		for k, v in pairs(extra or {}) do spec[k] = v end
+		bot = Compose.bot(spec)
+	end
+	rebuild()
 	local function tick()
 		spawned = nil
 		screeps.Memory.rooms.W1N1.desiredRoles = nil
@@ -97,6 +104,25 @@ func TestComposeArbiter(t *testing.T) {
 			screeps.Game.cpu.bucket = 10
 			tick()
 			assert(#ran == 1 and ran[1] == "a1", "ran " .. table.concat(ran, ","))`},
+		{"a name prefix", `
+			rebuild { namePrefix = "R_" }
+			room.energyAvailable = 500
+			local s = tick()
+			assert(s and s.name == "R_a_7", "want R_a_7, got " .. tostring(s and s.name))`},
+		{"homeOf decides the room a creep counts for", `
+			rebuild { homeOf = function(cr) return cr.memory.home end }
+			creep("a1", "a", 1000); screeps.Game.creeps.a1.memory.home = "W9N9"
+			creep("b1", "b", 1000); screeps.Game.creeps.b1.memory.home = "W1N1"
+			room.energyAvailable = 500
+			local s = tick()
+			assert(s and s.name == "a_7", "a1 counts elsewhere, b1 here: want a_7, got " .. tostring(s and s.name))`},
+		{"a role no module owns is re-adopted only with adoptUnknown", `
+			screeps.Game.creeps.x = { name = "x", memory = { role = "zz" }, ticksToLive = 1000, room = room, body = {} }
+			tick()
+			assert(screeps.Game.creeps.x.memory.role == "zz", "kept by default: " .. tostring(screeps.Game.creeps.x.memory.role))
+			rebuild { adoptUnknown = true }
+			tick()
+			assert(screeps.Game.creeps.x.memory.role == "a", "re-adopted: " .. tostring(screeps.Game.creeps.x.memory.role))`},
 		{"a creep without a role takes the default", `
 			screeps.Game.creeps.x = { name = "x", memory = {}, ticksToLive = 1000, room = room, body = {} }
 			tick()

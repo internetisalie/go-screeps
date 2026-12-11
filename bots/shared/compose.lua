@@ -49,6 +49,9 @@ local Hive = require('hive')
 ---@field bucketSave? integer           -- below it, no background planning
 ---@field bucketCritical? integer       -- below it, deferrable roles skip their turn
 ---@field afterTick? fun(game: Game, memory: Memory)
+---@field namePrefix? string          -- before each new creep's name
+---@field homeOf? fun(creep: Creep): string|nil -- the room a creep counts for; default memory.room, else where it is
+---@field adoptUnknown? boolean       -- re-adopt a creep whose role no module owns (one another bot spawned)
 
 local Compose = {}
 
@@ -125,10 +128,15 @@ end
 
 ---Each home room's creeps by role, those about to die (within their role's prespawn) left out,
 ---and the ticks to live of those counted, by role, for needs that look ahead.
-local function countByHome(game, roles, order, defaultRole)
+local function countByHome(game, roles, order, defaultRole, homeOf)
     local byHome, ttls = {}, {}
     for _, creep in pairs(game.creeps or {}) do
-        local home = (creep.memory and creep.memory.room) or (creep.room and creep.room.name)
+        local home
+        if homeOf then
+            home = homeOf(creep)
+        else
+            home = (creep.memory and creep.memory.room) or (creep.room and creep.room.name)
+        end
         if home then
             local counts = byHome[home]
             if not counts then
@@ -165,8 +173,11 @@ local function partCounts(creep)
 end
 
 ---Give each creep without a role the first role a module recognises in its body.
-local function adopt(game, modules, defaultRole)
+local function adopt(game, modules, defaultRole, roles)
     for _, creep in pairs(game.creeps or {}) do
+        if roles and creep.memory and creep.memory.role ~= nil and not roles[creep.memory.role] then
+            creep.memory.role = nil
+        end
         if creep.memory and creep.memory.role == nil then
             local parts, role = partCounts(creep), nil
             for _, m in ipairs(modules) do
@@ -262,7 +273,7 @@ local function spawnOne(c, ctx, spawn, req, body, suffix)
     for _, m in ipairs(c.modules) do
         if m.decorate then m.decorate(ctx, req.role, body, mem) end
     end
-    local name = req.role .. "_" .. tostring(screeps.Game.time or 0) .. suffix
+    local name = (c.namePrefix or "") .. req.role .. "_" .. tostring(screeps.Game.time or 0) .. suffix
     return spawn:spawnCreep(body, name, { memory = mem })
 end
 
@@ -588,8 +599,8 @@ function Compose.bot(spec)
     c.deferred = table.concat(deferred, ", ")
     local function loop(game, memory)
         cleanupMemory(game, memory)
-        adopt(game, c.modules, c.defaultRole)
-        local byHome, ttls = countByHome(game, c.roles, c.order, c.defaultRole)
+        adopt(game, c.modules, c.defaultRole, c.adoptUnknown and c.roles or nil)
+        local byHome, ttls = countByHome(game, c.roles, c.order, c.defaultRole, c.homeOf)
         local colonies = {}
         for _, room in pairs(game.rooms or {}) do
             if c.everyRoom then c.everyRoom(room) end
