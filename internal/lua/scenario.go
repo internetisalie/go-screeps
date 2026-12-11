@@ -503,6 +503,17 @@ func (h *scenarioHost) structure(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		e.Store[engine.ResourceEnergy] = energy
 		h.world.Unlock()
 	}
+	if store, ok := tblGet(spec, "store").TryTable(); ok {
+		h.world.Lock()
+		e := h.world.Rooms[room].Entities[id]
+		for k, v, ok := store.Next(rt.NilValue); ok && !k.IsNil(); k, v, ok = store.Next(k) {
+			res, _ := k.TryString()
+			if n, ok := rt.ToInt(v); ok && res != "" {
+				e.AddStore(res, int(n))
+			}
+		}
+		h.world.Unlock()
+	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }
 
@@ -606,7 +617,8 @@ func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 // structures lists a room's structures and construction sites, sorted by position, as
-// {type, x, y, site}: a site's type is the structure it will be.
+// {type, x, y, site, store}: a site's type is the structure it will be, and store what the
+// structure holds.
 func (h *scenarioHost) structures(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	name, err := c.StringArg(0)
 	if err != nil {
@@ -638,6 +650,13 @@ func (h *scenarioHost) structures(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		tblSet(row, "x", rt.IntValue(int64(e.X)))
 		tblSet(row, "y", rt.IntValue(int64(e.Y)))
 		tblSet(row, "site", rt.BoolValue(site))
+		store := rt.NewTable()
+		for res, n := range e.Store {
+			if n > 0 {
+				tblSet(store, res, rt.IntValue(int64(n)))
+			}
+		}
+		tblSet(row, "store", rt.TableValue(store))
 		out.Set(rt.IntValue(int64(i+1)), rt.TableValue(row))
 	}
 	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil

@@ -136,3 +136,45 @@ func checkPresetLabs(t *testing.T, w *engine.World, rooms ...string) {
 		}
 	}
 }
+
+// On the industry preset each starter colony buys the base minerals it lacks and reacts them
+// in its three RCL 6 labs: some compound stands in its storage, terminal or labs by the end.
+func TestStarterReacts(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays a whole match")
+	}
+	world := engine.NewWorld()
+	rival := "W9N8"
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42)
+	runner := lua.NewLocalRunner(world, "W9N7")
+	defer runner.Close()
+	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
+		t.Fatal(err)
+	}
+	for range 2000 {
+		runner.StepTick()
+	}
+	for _, room := range []string{"W9N7", rival} {
+		if made := compoundsHeld(world, room); len(made) == 0 {
+			t.Errorf("%s holds no compound", room)
+		} else {
+			t.Logf("%s holds %v", room, made)
+		}
+	}
+}
+
+// compoundsHeld is what room's storage, terminal and labs hold of anything reacted.
+func compoundsHeld(w *engine.World, room string) map[string]int {
+	held := map[string]int{}
+	for _, e := range w.GetRoom(room).Entities {
+		if e.Type != engine.StructureStorage && e.Type != engine.StructureTerminal && e.Type != engine.StructureLab {
+			continue
+		}
+		for res, n := range e.Store {
+			if _, ok := engine.ReactionTime[res]; ok && n > 0 {
+				held[res] += n
+			}
+		}
+	}
+	return held
+}

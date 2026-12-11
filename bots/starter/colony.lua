@@ -14,6 +14,7 @@ local sourceSeats <const> = require("source_seats")
 local CpuBudget <const> = require("cpu_budget")
 local Hive <const> = require("hive")
 local Hub <const> = require("hub")
+local Labs <const> = require("labs")
 local Trade <const> = require("trade")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
@@ -1009,8 +1010,16 @@ function Colony:run()
     self.defense:runTowers()
     self:runLinks()
     self:manageSpawning()
+    self:runLabs()
     self:trade()
     self:reportDecisions()
+end
+
+---Keep the colony's reactions going (labs.lua); trade.lua keeps every base mineral in stock.
+function Colony:runLabs()
+    if self.room.controller and self.room.controller.level >= 6 then
+        Labs.run(self.room, self.memory)
+    end
 end
 
 ---Deal on the market through the room's terminal, every few ticks.

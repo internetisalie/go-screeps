@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS` (the `starter/*.lua`, `raider/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
 | `bots/types/` | LuaLS addon (`config.json` + `library/`) with type stubs for `screeps`, `htn` and `sim`. |
@@ -245,7 +245,7 @@ damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a s
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
 expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester
-at RCL 6+, a hub creep once the storage and terminal stand, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
+at RCL 6+, a hub creep once the storage and terminal stand (it also loads and empties the labs), and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
 
 **Spawn order** (`Colony:manageSpawning`): a harvester when there is none, a hauler when miners have none, a
@@ -259,6 +259,16 @@ storage's minerals in, up to 60,000. Every 5 ticks, when the terminal is off coo
 one deal: the room's mineral beyond 3,000 to the buy order with the best price net of transfer energy, else
 each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal energy
 above 5,000 and credits above 2,000.
+
+**Reactions** (`bots/starter/labs.lua`), from RCL 6 with at least three labs. The colony keeps 3,000 KH (the
+haulers' boost) and XGH2O, and 1,000 each of GH2O and GH (the upgraders'), the first short one made first.
+For it, the colony works back through `REACTIONS` to a reaction whose reagents it holds at least 100 of,
+depth first, making intermediates first (ghodium from ZK and UL before GH); base minerals it lacks are bought
+by trading, which keeps 1,000 of each. A batch (`Memory.rooms[r].lab`) is one product and up to 1,000 of it.
+The input labs are the planner's stamp inputs when both stand, else the pair with the most labs within range 2
+of both; the outputs are the labs within range 2 of both inputs. The hub creep empties an input lab holding a
+reagent the batch does not use and an output lab holding anything but the product, or 500 of it, into the
+terminal, then loads the inputs from the terminal or storage. Every output lab off cooldown reacts.
 
 **Worker energy** (`CreepAgent:acquireWorkerEnergy`): upgraders try the controller's link and container first;
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
@@ -400,11 +410,11 @@ see:
 | `sim.claim(user, room, opts)` | Give `user`'s bot (attached with `sim.bot`) a further room: claim its controller and place a spawn; `opts` as `sim.bot`'s. |
 | `sim.creep{user, room, x, y, body, name, memory, ttl, energy}` | Place a creep, carrying `energy` if given; an unknown user is created as a passive owner. |
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
-| `sim.structure{user, room, x, y, type, energy?}` | Place a finished structure, skipping the construction rules, optionally holding `energy`; returns its id. |
+| `sim.structure{user, room, x, y, type, energy?, store?}` | Place a finished structure, skipping the construction rules, optionally holding `energy` or the resources in `store` (`{K = 2000, ...}`); returns its id. |
 | `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
-| `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site}`; a site's type is the structure it will be. |
+| `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
 | `sim.time()` | `Game.time` as the bots see it. |
 

@@ -173,10 +173,13 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    4×4 stamp near the storage, 2 input labs within range 2 of the other 8 and every lab beside the
    stamp's road, and places labs as the RCL allows, inputs first; the industry preset builds the
    first three (planner scenarios in `bots/scenarios/planner.lua`, `TestIndustryPresetRuns`).
-8. **`starter` reaction planner.** Picks the compound to make from what the colony holds, what its
-   boosts need and the market's prices, buys missing base minerals, has the hub (or a lab hauler)
-   load the input labs and empty the outputs, and runs reactions. Depends on tasks 4 and 7;
-   tested by a scenario that makes a tier-1 compound from stock.
+8. **`starter` reaction planner.** Done (`bots/starter/labs.lua`): picks the next reaction toward
+   the first boost compound the colony is short of, working back through `REACTIONS` to
+   reagents it holds; trading's stock of every base mineral supplies the rest; the hub creep
+   loads the input labs and empties the outputs, and every free output lab reacts
+   (`bots/scenarios/labs.lua`, `TestStarterReacts` on the industry preset). Market prices
+   play no part in the choice: NPCs price every compound above its reagents, so any reaction
+   pays.
 9. **`starter` boosts.** Boosts haulers with `KH` carry and upgraders with `GH`/`GH2O`/`XGH2O`
    when the compound is in stock and the creep has most of its life ahead. Depends on task 8;
    `TestStarterBoosts` (`cmd/sim-bench`) checks Phase 2's Done when on the industry preset.
