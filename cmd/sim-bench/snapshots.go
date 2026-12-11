@@ -138,6 +138,7 @@ func botsFingerprint() string {
 		}
 	}
 	h.Write(shared.Kernel)
+	h.Write(shared.Compose)
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 

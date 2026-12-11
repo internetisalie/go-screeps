@@ -1,0 +1,60 @@
+-- Industry: the hub creep, minerals, labs and boosts, and trade.
+local screeps <const> = require("screeps")
+local scanRoom <const> = require("room_scan")
+local structuresOf <const> = require("structures")
+local runProcess <const> = require("process")
+local Colony <const> = require("colony")
+local CreepAgent <const> = require("roles")
+local Hub <const> = require("hub")
+local Labs <const> = require("labs")
+local Trade <const> = require("trade")
+
+local M = {
+    name = "industry",
+    roles = {
+        hub = { priority = 200, minCost = 150, prespawn = 30, body = Hub.body, run = CreepAgent.runner("hub") },
+        -- Ahead of remotes and expansion: one creep, and the only source of what the terminal sells.
+        mineralHarvester = { priority = 201, minCost = 400, deferrable = true, body = Colony.buildWorkerBody,
+            run = CreepAgent.runner("mineralHarvester") },
+    },
+}
+
+---A mineral harvester at RCL 6+ with an extractor, a storage and mineral to mine; a hub creep
+---once the storage and terminal stand.
+function M.wants(c, energyCap)
+    local room, want = c.room, {}
+    if c.rcl >= 6 and energyCap >= 800 and c.facts.threatLevel == 0 then
+        local hasExtractor = #structuresOf(room, screeps.STRUCTURE.EXTRACTOR) > 0
+        local hasStorage = #structuresOf(room, screeps.STRUCTURE.STORAGE) > 0
+        if hasExtractor and hasStorage then
+            local minerals = scanRoom(room, screeps.FIND.MINERALS) ---@type Mineral[]
+            if minerals[1] and (minerals[1].mineralAmount or 0) > 0 then
+                want.mineralHarvester = 1
+            end
+        end
+    end
+    if room.storage and room.terminal and room.terminal.my then
+        want.hub = 1
+    end
+    return want
+end
+
+---A boost for any creep spawned while the labs hold one for its role.
+function M.decorate(c, role, body, memory)
+    memory.boost = Labs.pickBoost(c.room, role, body)
+end
+
+---Reactions at RCL 6+ (labs.lua); market deals every few ticks (trade.lua).
+function M.run(c)
+    local room = c.room
+    if room.controller and room.controller.level >= 6 then
+        Labs.run(room, c.memory)
+    end
+    if room.terminal and room.terminal.my then
+        runProcess(c.memory, room.name, "trade", 5, false, screeps.Game, function()
+            Trade.run(room)
+        end)
+    end
+end
+
+return M

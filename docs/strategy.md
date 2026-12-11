@@ -4,123 +4,117 @@ Plan: building a bot out of strategy modules, one per concern (economy, defence,
 offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-11):** a design; nothing is built. The two embedded bots are whole programs
-([bots.md](bots.md)): each concern is wired into its own `colony.lua`.
+**Status (2026-12-11):** step 1 is done: the composer and arbiter (`bots/shared/compose.lua`) run the
+starter as six modules (`bots/starter/mod/`). The raider is still a whole program ([bots.md](bots.md)).
 
 ## Where the bots stand
 
-- **Spawning is one ordered list per bot.** `bots/starter/colony.lua` `Colony:computeTargetRoster` sets a
-  count for each of 18 roles, and `Colony:manageSpawning` walks a fixed `if … elseif` chain: bootstrap
-  harvester and hauler, defenders under threat, aid to a neighbour, miners, harvesters, haulers, upgraders,
-  builders, hub, mineral harvester, standing defenders, scout, remotes, reserver, claimer, pioneers, then the
-  assault squad. It saves for the first role short of its count and spawns nothing below it.
-  `bots/raider/colony.lua` `RaiderColony:manageSpawning` does the same for its nine roles, with
-  `bots/raider/raid.lua` holding back energy for the economy (`Raid.reserve`) before it sizes a wave.
-- **Concerns read each other through the colony.** The roster reads `self.defense.threatLevel` to hold back
-  remotes, expansion and the assault; `Labs.pickBoost` adds a boost to whatever is spawned; the raider's
-  wave waits for `ecoHealthy`.
-- **A creep runs by its role.** The starter's `CreepAgent:execute` (`bots/starter/roles.lua`) looks up
-  `ROLE_HANDLERS[role]`; the raider's `main.lua` sends four roles to `EconomyAgent.run` and the rest to
-  `CombatAgent.run`. The same name can mean different things: both bots have a `defender`.
-- **Room work outside spawning** is a fixed sequence in `Colony:run`: threat, safe mode, towers, links,
-  spawning, labs, trade, decision log.
-- **Sharing** is by file: `require('hive')` falls back to `bots/shared/hive.lua` when a bot has none
-  (`internal/lua/loader.go` `readBotFile`). Nothing else is shared.
+- **The starter is a composition.** `bots/starter/main.lua` lists six modules: `defense`, `economy`,
+  `remotes`, `expansion`, `industry` and `assault`. `bots/starter/colony.lua` is the room context they share
+  (body builders, links, the choice of remote, expansion and attack rooms), and each role's creeps run through
+  `CreepAgent.runner(role)` (`bots/starter/roles.lua`).
+- **The raider is one program.** `bots/raider/colony.lua` `RaiderColony:manageSpawning` walks its nine roles
+  in a fixed chain, with `bots/raider/raid.lua` holding back energy for the economy (`Raid.reserve`) before
+  it sizes a wave; its `main.lua` sends four roles to `EconomyAgent.run` and the rest to `CombatAgent.run`.
+  Both bots have a `defender`, meaning different creeps.
+- **Sharing** is by file: `require('hive')` and `require('compose')` fall back to `bots/shared/` when a bot
+  has its own copy of neither (`internal/lua/loader.go` `readBotFile`).
 
 ## Modules
 
 A module is a Lua table that owns one concern: its roles, their bodies and handlers, its room work and
-what it wants spawned.
+what it wants spawned. All hooks are optional; `c` is the room's context.
 
 ```lua
 ---@class StrategyModule
----@field name string                          -- "economy", "defense", "raid"
----@field roles table<string, RoleSpec>        -- the roles it owns
----@field sense? fun(room: RoomContext)        -- reads the room, writes facts others may read
----@field wants fun(room: RoomContext): SpawnRequest[]
----@field run? fun(room: RoomContext)          -- towers, links, labs, trade: room work
----@field plan? fun(room: RoomContext): boolean -- background planning slice, done when true
+---@field name string
+---@field roles? table<string, StrategyRole>          -- the roles it owns
+---@field adopt? fun(parts, creep): string|nil        -- a role for a creep without one, by its body
+---@field sense? fun(c)                               -- reads the room, sets c.facts; towers, links
+---@field wants? fun(c, energyCap): table<string, integer> -- how many of its roles it wants alive
+---@field urgent? fun(c, energyAvail, energyCap): SpawnRequest[] -- spawns ahead of the roster
+---@field decorate? fun(c, role, body, memory)        -- adds to any new creep's memory (boosts)
+---@field run? fun(c)                                 -- labs, trade: room work after spawning
+---@field report? fun(c)                              -- the decision log
 
----@class RoleSpec
----@field body fun(budget: integer, room: RoomContext): BodyPartType[]|nil
----@field run fun(creep: Creep)
----@field deferrable? boolean                  -- skipped first when the bucket runs low
+---@class StrategyRole
+---@field priority integer           -- lower spawns first
+---@field body fun(budget, c): BodyPartType[]|nil
+---@field run fun(creep)
+---@field minCost? integer           -- shown while saving when no body fits yet
+---@field prespawn? integer          -- a creep this close to death no longer counts
+---@field deferrable? boolean        -- skips its turn when the bucket is critical
+---@field spawnMemory? fun(c): table -- added to a new creep's memory (targetRoom)
 
 ---@class SpawnRequest
 ---@field role string
----@field count integer      -- how many the module wants alive
----@field priority integer   -- lower spawns first
----@field budget? "available"|"capacity" -- spend what is there now (bootstrap) or save for a full body
----@field memory? table      -- added to the creep's memory (targetRoom, aidFrom)
+---@field priority integer
+---@field budget? integer|"available" -- default the room's capacity
+---@field memory? table               -- in place of the role's spawnMemory (aidFrom)
 ```
 
-**One owner per role.** A composition refuses two modules that claim the same role name, so `defender`
-means one thing in a bot. A module that needs another's creeps asks through facts (below) or through `Hive`
-jobs, never by spawning that role itself.
+**One owner per role.** `Compose.bot` refuses two modules that claim the same role name, so `defender`
+means one thing in a bot. A module that needs another's creeps asks through facts, never by spawning that
+role itself.
 
-**Facts.** `RoomContext` carries the room, its counts by role, `rcl`, `energyAvailable`,
-`energyCapacity`, and a `facts` table that `sense` writes and the rest read: `facts.threat` (defence),
-`facts.economyHealthy` (economy), `facts.remoteRoom`, `facts.expandRoom`, `facts.attackTarget`. A module
-reads facts it does not write only as hints and keeps working without them: a raid module in a bot with no
-economy module still runs, and spawns nothing until something says the economy is healthy.
+**Facts.** The context carries the room, `rcl`, `memory`, `counts` by role and a `facts` table that `sense`
+writes and the rest read. The starter's modules share `facts.threatLevel` (defence), which holds back
+remotes, expansion, minerals and the assault; the remote, expansion and attack rooms are in room memory.
 
 ## The arbiter
 
-Per owned room, each tick:
+Per owned room, each tick, `compose.lua`:
 
-1. Every module's `sense`, in the composition's order, then `wants`.
-2. The requests are sorted by `priority`, then by module order. The first whose role has fewer creeps
-   alive than `count` is the room's next spawn: its body is built from the role's `body` with the budget
-   the request names; the room saves for it when it cannot be afforded, and nothing below it spawns.
-3. Each module's `run`.
+1. counts the room's creeps by role (all rooms in one pass), leaving out those within their role's
+   `prespawn`;
+2. runs every module's `sense`, in the composition's order;
+3. refreshes the roster from every module's `wants`, when the composition's `roster` says it is due (the
+   starter: every 10 ticks, at once when level, capacity or threat changes);
+4. picks the room's next spawn: the most urgent request, unless a role of higher priority is short of its
+   roster; else the first role by priority short of its roster. Its body is built from the request's
+   budget; the room saves for it when it cannot afford it, and nothing below it spawns. Every module's
+   `decorate` adds to the new creep's memory;
+5. runs every module's `run`, then every module's `report`.
 
-That is the starter's chain as data: its order becomes priorities in bands, so a composition of the
-starter's modules spawns exactly what `Colony:manageSpawning` spawns today.
+Then every creep runs its role's `run`, and planning and the bucket policy follow (below). The starter's
+priorities, in bands:
 
-| Band | Priorities | Starter roles today |
+| Band | Priorities | Starter roles |
 |---|---|---|
-| Survival | 0–99 | bootstrap harvester and hauler, defenders under threat, aid |
-| Economy | 100–199 | miner, harvester, hauler, upgrader, builder |
-| Industry | 200–299 | hub, mineral harvester |
-| Growth | 300–399 | standing defenders, scout, remotes, reserver, claimer, pioneer |
-| Offence | 400–499 | healer, dismantler, assault; the raider's wave |
+| Survival | 0–99 | bootstrap harvester (0) and hauler (1), defenders under threat (20), aid (30) |
+| Economy | 100–199 | miner, harvester, hauler, upgrader, builder (100–104) |
+| Industry | 200–299 | hub (200), mineral harvester (201) |
+| Growth | 300–399 | standing defender (300), scout, remotes, reserver (301–305), claimer, pioneer (310–311) |
+| Offence | 400–499 | healer, dismantler, assault (400–402) |
 
-A composition may move a module's band (`{ module = raid, band = "growth" }`), which is how an aggressive
-mix differs from a peaceful one with the same modules.
+The starter's composition spawns the same creeps, tick for tick, as its `Colony:manageSpawning` chain
+did: checked over 3000 ticks from new worlds on seeds 1–3 and 800 ticks from each committed line, with the
+world state hashed every 100 ticks, with and without the CPU limit.
 
-**Energy beyond spawning.** Trade, labs and boosts spend stored energy. Each such module honours a room
-floor, `facts.energyFloor`, set by the economy module, in place of the floors `bots/starter/trade.lua`
-keeps for itself today (`Trade.ENERGY_FLOOR`, `Trade.STORAGE_FLOOR`); the arbiter does not budget stored
-energy itself.
+**Energy beyond spawning.** Trade, labs and boosts spend stored energy. Each such module is to honour a
+room floor, `facts.energyFloor`, set by the economy module, in place of the floors `bots/starter/trade.lua`
+keeps for itself (`Trade.ENERGY_FLOOR`, `Trade.STORAGE_FLOOR`); the arbiter does not budget stored energy.
 
-**CPU.** A role marked `deferrable` is skipped below the starter's `BUCKET_CRITICAL`, and `plan` slices
-run through `Hive.maintain` above `BUCKET_SAVE`, as now. The policy moves from `bots/starter/main.lua` into
-the composer, so every composition gets it.
+**CPU.** Below the composition's `bucketCritical`, roles marked `deferrable` skip their turn; at or above
+`bucketSave`, the composition's `plan` runs through `Hive.maintain` and then its `background` work. Each
+change of state is logged once.
 
 ## Compositions
 
-A composition is a bot whose `main.lua` names its modules:
+A composition is a bot whose `main.lua` returns `Compose.bot` of its modules and settings: the default role,
+how to build a room's context, the primary spawn, the roster interval, planning and the bucket
+thresholds (`bots/starter/main.lua`).
 
-```lua
-return require('compose') {
-  require('mod.economy'), require('mod.defense'), require('mod.remotes'),
-  require('mod.expansion'), require('mod.industry'), { module = require('mod.raid'), band = 'growth' },
-}
-```
-
-`compose` (a shared module, found as `hive` is) builds the tick loop: memory cleanup, adoption of creeps
-without a role (each module recognises its own bodies), the arbiter per room, creeps by their role's
-`run`, background planning and the bucket policy.
-
-Modules live in `bots/modules/` and are embedded once, with `require('mod.<name>')` falling back to them
-as `require('hive')` falls back to `bots/shared/hive.lua`. The embedded bots become two compositions:
+The starter's modules are in `bots/starter/mod/` and use the starter's own files. To mix them with other
+bots' modules (step 3), the modules and the files they use move to `bots/modules/`, found as `hive` is.
 
 | Composition | Modules |
 |---|---|
-| `starter` | economy, defense, remotes, expansion, industry (labs, trade, hub, minerals), assault |
-| `raider` | raider-economy, raider-defense, scout-intel, raid |
+| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, trade), assault |
+| `raider` (step 2) | raider-economy, raider-defense, scout-intel, raid |
 
-A `-bot` directory may hold a composition of its own, mixing these modules with its own files.
+A composition may move a module's band, which is how an aggressive mix would differ from a peaceful one
+with the same modules; nothing does yet.
 
 ## Comparing compositions
 
@@ -136,11 +130,10 @@ before they are built.
 
 Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, Behaviour checks) passing.
 
-1. **Composer and arbiter**, with the starter re-expressed as modules whose priorities reproduce its chain.
-   Done when `sim-bench` over the committed lines gives the starter the same spawns, tick for tick, as
-   today's code.
+1. **Composer and arbiter**, with the starter re-expressed as modules. Done.
 2. **Raider as modules**, the same way.
-3. **Mixed compositions and the `sim-bench` flags**, with a round-robin report.
+3. **Mixed compositions and the `sim-bench` flags**, with a round-robin report; the modules move to
+   `bots/modules/`, and a composition can move a module's band.
 4. **Viewer**: composition per player in the New World dialog, named on the bot card.
 
 ## Open

@@ -2421,6 +2421,31 @@ function CreepAgent:execute()
     handler(self)
 end
 
+---A creep's turn under the named role's handler, for a strategy module's role (compose.lua):
+---what CreepAgent.run does for a creep whose memory names that role.
+---@param role string
+---@return fun(creep: Creep)
+function CreepAgent.runner(role)
+    local handler = ROLE_HANDLERS[role] or CreepAgent.harvester
+    local home = HOME_ROLES[role]
+    return function(creep)
+        if not creep or creep.spawning or not creep.memory then
+            return
+        end
+        if creep.room then
+            CreepAgent.recordRoomIntel(creep.room)
+        end
+        if creep.memory.role ~= "hauler" and Hive.resume(creep) then return end
+        if creep.memory.boost and Labs.boostCreep(creep) then return end
+        local agent = CreepAgent.new(creep)
+        if home and agent.memory.room and agent.room and agent.room.name ~= agent.memory.room then
+            agent:moveAcrossExit(agent.memory.room, nil)
+            return
+        end
+        handler(agent)
+    end
+end
+
 ---Static dispatcher for running any creep according to creep.memory.role.
 ---@param creep? Creep
 function CreepAgent.run(creep)

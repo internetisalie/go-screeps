@@ -136,11 +136,13 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 	if !ok {
 		t.Fatalf("package.preload table missing")
 	}
-	fn, err := r.CompileAndLoadLuaChunk("hive.lua", shared.Kernel, rt.TableValue(r.GlobalEnv()))
-	if err != nil {
-		t.Fatal(err)
+	for name, src := range map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose} {
+		fn, err := r.CompileAndLoadLuaChunk(name+".lua", src, rt.TableValue(r.GlobalEnv()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		preload.Set(rt.StringValue(name), rt.FunctionValue(fn))
 	}
-	preload.Set(rt.StringValue("hive"), rt.FunctionValue(fn))
 	return preload
 }
 
@@ -188,6 +190,12 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		{"cpu_budget", "starter/cpu_budget.lua"},
 		{"colony", "starter/colony.lua"},
 		{"site_sweep", "starter/site_sweep.lua"},
+		{"mod.defense", "starter/mod/defense.lua"},
+		{"mod.economy", "starter/mod/economy.lua"},
+		{"mod.remotes", "starter/mod/remotes.lua"},
+		{"mod.expansion", "starter/mod/expansion.lua"},
+		{"mod.industry", "starter/mod/industry.lua"},
+		{"mod.assault", "starter/mod/assault.lua"},
 	}
 
 	for _, mod := range modules {

@@ -1,0 +1,44 @@
+-- Assault: waves of healers, dismantlers and attackers against an adjacent hostile room.
+local screeps <const> = require("screeps")
+local DefenseManager <const> = require("defense")
+local CreepAgent <const> = require("roles")
+local Hive <const> = require("hive")
+
+local function attackTarget(c)
+    return { targetRoom = c.memory.attackTarget }
+end
+
+local M = {
+    name = "assault",
+    roles = {
+        healer = { priority = 400, minCost = 300, body = DefenseManager.buildHealerBody, run = CreepAgent.runner("healer"), spawnMemory = attackTarget },
+        dismantler = { priority = 401, minCost = 300, body = DefenseManager.buildDismantlerBody, run = CreepAgent.runner("dismantler"), spawnMemory = attackTarget },
+        assault = { priority = 402, minCost = 320, body = DefenseManager.buildAssaultBody, run = CreepAgent.runner("assault"), spawnMemory = attackTarget },
+    },
+}
+
+---A creep with heal parts is a healer.
+function M.adopt(parts)
+    if (parts[screeps.PART.HEAL] or 0) > 0 then
+        return "healer"
+    end
+end
+
+---A wave while an adjacent hostile room is worth hitting and the home room is safe.
+function M.wants(c, energyCap)
+    c:updateAttackTarget()
+    if c.rcl >= 3 and energyCap >= 550 and c.facts.threatLevel == 0 and c.memory.attackTarget then
+        return {
+            assault = 2,
+            dismantler = (energyCap >= 1000) and 2 or 1,
+            healer = (energyCap >= 800) and 2 or 1,
+        }
+    end
+end
+
+function M.report(c)
+    local name, r = c.room.name, c.memory.attackTarget
+    Hive.notice(screeps.Memory, 'attack:' .. name, r, r and string.format('%s: raiding %s', name, r) or (name .. ': raid called off'))
+end
+
+return M

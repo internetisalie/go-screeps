@@ -15,7 +15,7 @@ building and running; read these when changing the code.
 | [npc-scripts.md](npc-scripts.md) | Running the invaders or source keepers from a Lua script, and the `npc` API. |
 | [bots.md](bots.md) | The embedded `starter` and `raider` bots, `bots/shared/hive.lua`, the type definitions and the Lua scenario tests. |
 | [htn.md](htn.md) | The budgeted HTN planner behind `require('htn')`. |
-| [strategy.md](strategy.md) | Plan: bots composed of strategy modules, with an arbiter for spawn and energy, compared in `sim-bench`. |
+| [strategy.md](strategy.md) | Bots composed of strategy modules with an arbiter for spawning: the composer, the starter's modules, and the plan for the raider, mixes and `sim-bench`. |
 | [industry.md](industry.md) | Plan: moving go-screeps from combat to industry, phase by phase. |
 | [world.md](world.md) | Plan: a local world generated whole at launch, of a fixed size, the same however it is viewed. |
 | [ui.md](ui.md) | The viewer, page by page, against its storyboards. Code structure is in [internal/ui/README.md](../internal/ui/README.md). |

@@ -34,9 +34,9 @@ the directories:
 | Viewer's New World presets (`internal/ui/match_presets.go`) | `Hivemind` (and `Hivemind 2` in 4-Way FFA and Industry) | `Raider` (and `Raider 2`) |
 | `cmd/sim-bench` | `Hivemind` (room `-home`, default `W9N7`), unless the room has an owner | `RaiderBot` (room `-rival`, default `W9N8`), unless the room has an owner; with `-preset industry`, `Hivemind 2` on the starter scripts in the second colony |
 
-So in `sim-bench` output "Hivemind" is the **starter** bot. The starter's own coordinator class in
-`bots/starter/main.lua` is also called `Hivemind`, after [Mirroar/hivemind](https://github.com/Mirroar/hivemind),
-from which the process scheduling and persistent orders were borrowed.
+So in `sim-bench` output "Hivemind" is the **starter** bot, named after
+[Mirroar/hivemind](https://github.com/Mirroar/hivemind), from which the process scheduling and persistent
+orders were borrowed.
 
 ## Tick structure
 
@@ -73,7 +73,7 @@ A room-local process is `runProcess(memory, roomName, id, interval, urgent, game
   due tick is `now + interval`, plus a per-room offset (a hash of the room name) the first time, so rooms
   set up together do not refresh on the same tick.
 
-The starter's only process is the **roster** (`Colony:manageSpawning`, interval 10): remote-room choice and
+The starter's only process is the **roster** (the composition's `roster` in `bots/starter/main.lua`, interval 10): remote-room choice and
 the desired role counts. It is urgent when there is no roster yet, or when RCL, energy capacity or threat
 level changed since the last one. Spawning uses the last roster between refreshes. Covered by
 `bots/orders_test.go` `TestRosterAdmissionUnderSustainedLoad`.
@@ -88,13 +88,13 @@ next tick; otherwise after `period` ticks. The starter uses a period of 25 and t
 
 ### Bucket policy (starter only)
 
-`bots/starter/main.lua` sheds work as the bucket drains, at a tenth of the usual Screeps thresholds because
-the bucket holds at most 1,000:
+`bots/shared/compose.lua` sheds work as the bucket drains, at the thresholds a composition sets; the starter
+sets a tenth of the usual Screeps thresholds because the bucket holds at most 1,000:
 
 | Bucket | Effect |
 |---|---|
-| below 200 (`BUCKET_SAVE`) | `Hive.maintain` is not called and no site sweep runs: no background room planning. |
-| below 50 (`BUCKET_CRITICAL`) | Roles `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester` also skip their turn. |
+| below 200 (`bucketSave`) | `Hive.maintain` is not called and no site sweep runs: no background room planning. |
+| below 50 (`bucketCritical`) | Roles marked `deferrable` also skip their turn: `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester`. |
 
 Each change of state is logged once (a `WARN:` notice while shedding). The raider has no bucket policy.
 
@@ -224,8 +224,11 @@ progress as energy on the tile, and the planner places the site again if the lay
 
 ## Starter
 
-An economy bot. Per owned room, `Colony:run` (`bots/starter/colony.lua`) counts roles, assesses threat,
-activates safe mode, runs towers and links, spawns and logs decisions.
+An economy bot, built from six strategy modules in `bots/starter/mod/` run by `bots/shared/compose.lua`
+([strategy.md](strategy.md)): `defense`, `economy`, `remotes`, `expansion`, `industry` and `assault`, in that
+order. Per owned room it counts roles, assesses threat, activates safe mode, runs towers and links (the
+modules' `sense`), spawns, runs labs and trade, and logs decisions. `bots/starter/colony.lua` is the room
+context the modules share: body builders, links, and the choice of remote, expansion and attack rooms.
 
 **Roles** (`bots/starter/roles.lua`): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
@@ -239,7 +242,7 @@ and a source gets `ceil(5 / WORK)` miners, as many as the open tiles beside it a
 their overflow drops for haulers. Before that, two or three mobile harvesters supply the room, with a carrier
 when energy lies on the floor.
 
-**Roster** (`Colony:computeTargetRoster`) adds upgraders (1, then 2 from RCL 2, and one
+**Roster** (each module's `wants`) adds upgraders (1, then 2 from RCL 2, and one
 more, up to 4, each time spawn energy sits full with nothing to spawn), builders (by site count and
 damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
 none while safe mode has 1,500 ticks or more to run), a
@@ -248,10 +251,11 @@ expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL
 at RCL 6+, a hub creep once the storage and terminal stand (it also loads and empties the labs), and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
 
-**Spawn order** (`Colony:manageSpawning`): a harvester when there is none, a hauler when miners have none, a
-defender under threat, a defender for a neighbouring colony that needs aid (see Defense), then miners, harvesters, haulers, upgraders, builders, hub, defenders, scout, remote
-roles, reserver, claimer, pioneers, mineral harvester, healers, dismantlers, assault. Emergency spawns use
-the energy available now; others size the body to capacity and wait.
+**Spawn order** (the arbiter in `compose.lua`, by each role's priority): a harvester when there is none, a
+hauler when miners have none, a defender under threat, a defender for a neighbouring colony that needs aid
+(see Defense), then miners, harvesters, haulers, upgraders, builders, hub, mineral harvester, defenders,
+scout, remote harvesters, remote haulers, remote builder, reserver, claimer, pioneers, healers, dismantlers,
+assault. Emergency spawns use the energy available now; others size the body to capacity and wait.
 
 **Trading** (`bots/starter/trade.lua`): the planner places the terminal beside the storage at RCL 6. The
 hub creep carries between them: terminal energy back to 15,000–25,000 (from storage above 20,000), then the
