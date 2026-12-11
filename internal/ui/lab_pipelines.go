@@ -160,13 +160,35 @@ func addReaction(byProduct map[string]*labPipeline, inputs map[[2]int]bool, labs
 func reactionOf(lab, in1, in2 screeps.RoomObject) (product, a, b string) {
 	a, b = labMineral(in1), labMineral(in2)
 	if r := engine.Reactions[a][b]; r != "" {
+		a, b = reagentOrder(r, a, b)
 		return r, a, b
 	}
 	product = labMineral(lab)
 	if v := engine.ReactionVariants(product); len(v) > 0 {
-		return product, v[0][0], v[0][1]
+		a, b = reagentOrder(product, v[0][0], v[0][1])
+		return product, a, b
 	}
 	return "", "", ""
+}
+
+// reagentOrder puts a reaction's reagents in the order its product's name spells them, K + H
+// for KH and X + GH2O for XGH2O, else in alphabetical order, so a reaction reads the same
+// whichever input lab holds which.
+func reagentOrder(product, a, b string) (string, string) {
+	ia, ib := strings.Index(product, a), strings.Index(product, b)
+	switch {
+	case ia >= 0 && ib >= 0:
+		if ib < ia {
+			return b, a
+		}
+	case ia >= 0 || ib >= 0:
+		if ia < 0 {
+			return b, a
+		}
+	case b < a:
+		return b, a
+	}
+	return a, b
 }
 
 // lastReaction is the tick of lab's last reaction and the two labs it took its reagents from.
@@ -261,7 +283,7 @@ func labSummary(p labPipelines) string {
 		return "idle"
 	case 1:
 		r := p.rows[0]
-		return fmt.Sprintf("%s ← %s + %s · %.1f/t", r.product, r.a, r.b, r.rate)
+		return fmt.Sprintf("%s + %s → %s · %.1f/t", r.a, r.b, r.product, r.rate)
 	}
 	var rate float64
 	for _, r := range p.rows {

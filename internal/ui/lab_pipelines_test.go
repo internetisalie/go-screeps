@@ -53,17 +53,14 @@ func TestPipelinesOf(t *testing.T) {
 	if len(p.boostOnly) != 1 || p.boostOnly[0].compound != "GH" {
 		t.Errorf("boosts of compounds not made %+v, want GH", p.boostOnly)
 	}
-	if got := labSummary(p); got != "KH ← "+p.rows[0].a+" + "+p.rows[0].b+" · 0.5/t" {
+	if got := labSummary(p); got != "K + H → KH · 0.5/t" {
 		t.Errorf("summary %q", got)
 	}
 }
 
-// checkKH checks TestPipelinesOf's KH reaction, its reagents in K, H order.
+// checkKH checks TestPipelinesOf's KH reaction, its reagents in the order KH spells them.
 func checkKH(t *testing.T, r labPipeline) {
 	t.Helper()
-	if r.a == "H" {
-		r.a, r.b, r.inA, r.inB, r.stockA, r.stockB = r.b, r.a, r.inB, r.inA, r.stockB, r.stockA
-	}
 	boosts := r.boosts
 	r.boosts = nil
 	want := labPipeline{
@@ -113,5 +110,22 @@ func TestPipelinesJoinOutputs(t *testing.T) {
 	p := pipelinesOf(objs, 100)
 	if len(p.rows) != 1 || p.rows[0].outputs != 2 || p.rows[0].rate != 1 || p.rows[0].cooldown != 3 || p.rows[0].made != 10 || p.rows[0].inA+p.rows[0].inB != 700 {
 		t.Errorf("rows %+v, want one of 2 outputs, 1/t, 3 ticks left, inputs counted once", p.rows)
+	}
+}
+
+// Reagents read in the order the product's name spells them, whichever input lab holds which.
+func TestReagentOrder(t *testing.T) {
+	for _, c := range [][4]string{
+		{"KH", "H", "K", "K H"},
+		{"KH", "K", "H", "K H"},
+		{"OH", "H", "O", "O H"},
+		{"XGH2O", "GH2O", "X", "X GH2O"},
+		{"G", "ZK", "UL", "UL ZK"},
+		{"GH2O", "OH", "GH", "GH OH"},
+	} {
+		a, b := reagentOrder(c[0], c[1], c[2])
+		if a+" "+b != c[3] {
+			t.Errorf("%s from %s, %s: %s %s, want %s", c[0], c[1], c[2], a, b, c[3])
+		}
 	}
 }

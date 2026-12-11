@@ -88,6 +88,9 @@ func labReactionOf(lab screeps.RoomObject, d *labDetails, objects []screeps.Room
 		ax, ay, okA := near(v[0])
 		bx, by, okB := near(v[1])
 		if okA && okB {
+			if first, _ := reagentOrder(d.mineral, v[0], v[1]); first != v[0] {
+				return &labReaction{a: v[1], b: v[0], ax: bx, ay: by, bx: ax, by: ay, product: d.mineral}
+			}
 			return &labReaction{a: v[0], b: v[1], ax: ax, ay: ay, bx: bx, by: by, product: d.mineral}
 		}
 	}
