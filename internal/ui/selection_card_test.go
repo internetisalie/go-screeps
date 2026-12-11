@@ -129,6 +129,9 @@ func TestSelectionCardLab(t *testing.T) {
 			t.Errorf("no %q:\n%s", want, dump)
 		}
 	}
+	if n := strings.Count(dump, "415 / 3000"); n < 2 {
+		t.Errorf("the product dial does not show the amount: %d of 2 \"415 / 3000\"", n)
+	}
 	if strings.Contains(dump, "Store") {
 		t.Errorf("a lab's card has a Store row besides its mineral and energy:\n%s", dump)
 	}
