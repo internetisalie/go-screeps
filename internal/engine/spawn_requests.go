@@ -167,7 +167,7 @@ func (r RenewCreepRequest) applySpawn(w *World, room *Room, spawn *Entity, userI
 		return
 	}
 	w.noteSpent(userID, cost)
-	w.noteFlow(room.Name, FlowSpawn, endOf(spawn), endOf(spawn), cost)
+	w.noteFlow(room.Name, FlowSpawn, ResourceEnergy, endOf(spawn), endOf(spawn), cost)
 	target.SetAction("healed", spawn.X, spawn.Y)
 	target.AgeTime += effect
 	for i := range target.Body {

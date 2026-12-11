@@ -1,23 +1,24 @@
 package lua
 
 import (
+	"maps"
 	"sync"
 
 	"go-screeps/internal/engine"
 )
 
-// flowKey is an energy flow without its amount.
+// flowKey is a resource flow without its amount.
 type flowKey struct {
-	room, kind string
-	from, to   engine.FlowEnd
+	room, kind, res string
+	from, to        engine.FlowEnd
 }
 
-// flowTick is one tick's energy flows, and each room's storage energy after
-// it.
+// flowTick is one tick's resource flows, and each room's storage after it:
+// what it held of each resource.
 type flowTick struct {
 	tick   int64
 	flows  []engine.EnergyFlow
-	stored map[string]int
+	stored map[string]map[string]int
 }
 
 // flowSum is a flow's energy over a window, and the last tick it moved any.
@@ -62,7 +63,7 @@ func (w *flowWatch) add(t *flowTick, sign int) {
 		if f.Room != w.room {
 			continue
 		}
-		k := flowKey{f.Room, f.Kind, f.From, f.To}
+		k := flowKey{f.Room, f.Kind, f.ResourceType(), f.From, f.To}
 		s := w.sums[k]
 		s.amount += sign * f.Amount
 		if sign > 0 {
@@ -76,8 +77,8 @@ func (w *flowWatch) add(t *flowTick, sign int) {
 	}
 }
 
-// RoomEnergy is a room's energy over a window of ticks: its flows summed, and
-// its storage's energy at the start and end.
+// RoomEnergy is a room's resources over a window of ticks: its flows of each
+// resource summed, and what its storage held at the start and end.
 type RoomEnergy struct {
 	// Span is how many ticks were counted: fewer than asked just after a
 	// start or a load.
@@ -85,8 +86,13 @@ type RoomEnergy struct {
 	Flows []WindowFlow
 	// End is the window's last tick.
 	End                      int64
-	StorageStart, StorageEnd int
+	StorageStart, StorageEnd map[string]int
 	HasStorage               bool
+}
+
+// Stored is the storage's res at the window's start and end.
+func (r RoomEnergy) Stored(res string) (start, end int) {
+	return r.StorageStart[res], r.StorageEnd[res]
 }
 
 // recordFlowsLocked keeps the last tick's energy flows. Callers hold stepMu.
@@ -94,11 +100,11 @@ func (r *LocalRunner) recordFlowsLocked() {
 	flows := r.world.EnergyFlows()
 	r.world.RLock()
 	tick := r.world.GameTime
-	stored := map[string]int{}
+	stored := map[string]map[string]int{}
 	for name, room := range r.world.Rooms {
 		for _, e := range room.Entities {
 			if e.Type == engine.StructureStorage {
-				stored[name] = e.UsedCapacity(engine.ResourceEnergy)
+				stored[name] = maps.Clone(e.Store)
 			}
 		}
 	}
@@ -111,7 +117,7 @@ func (l *flowLog) slot(ago int) *flowTick {
 	return &l.ticks[(l.next-ago+TrafficWindow)%TrafficWindow]
 }
 
-func (l *flowLog) record(tick int64, flows []engine.EnergyFlow, stored map[string]int) {
+func (l *flowLog) record(tick int64, flows []engine.EnergyFlow, stored map[string]map[string]int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.count > 0 && tick <= l.last {
@@ -156,7 +162,7 @@ func (l *flowLog) window(room string, ticks int) RoomEnergy {
 		*w = flowWatch{valid: true, room: room, window: ticks, sums: l.addedUp(room, out.Span)}
 	}
 	for k, s := range l.watch.sums {
-		out.Flows = append(out.Flows, WindowFlow{engine.EnergyFlow{Room: k.room, Kind: k.kind, From: k.from, To: k.to, Amount: s.amount}, s.last})
+		out.Flows = append(out.Flows, WindowFlow{engine.EnergyFlow{Room: k.room, Kind: k.kind, Resource: k.res, From: k.from, To: k.to, Amount: s.amount}, s.last})
 	}
 	// The storage at the window's first and last tick that had one: one
 	// slot each unless the storage was built or lost inside the window.

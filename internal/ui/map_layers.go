@@ -37,6 +37,7 @@ type mapLayers struct {
 	energy       bool
 	labs         bool // the Labs layer: its card, the room's lab pipelines
 	energyTicks  int
+	energyRes    string         // the resource the Resources layer shows, "" for energy
 	energyData   lua.RoomEnergy // the room in view's energy over the window
 	energyRead   energyRead     // what energyData was read for
 	fresh        []freshEvent   // events with a tile in the room in view, still fading

@@ -269,7 +269,7 @@ func (s *worldPaneState) layerPills(th *theme.Theme, compact bool) []core.Widget
 				s.update(func() { s.layers.pings = !s.layers.pings; s.layers.fresh = nil })
 				s.persist()
 			}),
-			pill(th, icons.Glyph("bolt"), "Energy", s.layers.energy, func() {
+			pill(th, icons.Glyph("resources"), "Resources", s.layers.energy, func() {
 				s.update(func() { s.layers.energy = s.toggleLayer(s.layers.energy, cardEnergy); s.refreshLayers(time.Now()) })
 				s.persist()
 			}),

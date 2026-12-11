@@ -30,6 +30,8 @@ type layerCard struct {
 	key, title, summary string
 	icon                *paint.Path
 	body                core.Widget
+	// trailing sits in the header of the open card, before its caret: a control of its own.
+	trailing core.Widget
 }
 
 // layerCards are the lit layers' cards, in the toolbar's order.
@@ -45,7 +47,10 @@ func (s *worldPaneState) layerCards(th *theme.Theme, reach *roomReach) []layerCa
 		cards = append(cards, layerCard{key: cardTraffic, icon: icons.Glyph("traffic"), title: "Traffic", summary: trafficSummary(&s.layers), body: traffic})
 	}
 	if ledger := s.energyLayer(th); ledger != nil {
-		cards = append(cards, layerCard{key: cardEnergy, icon: icons.Glyph("bolt"), title: "Energy · " + s.snap.Room, summary: energySummary(s.layers.energyData), body: ledger})
+		cards = append(cards, layerCard{
+			key: cardEnergy, icon: icons.Glyph("resources"), title: "Resources · " + s.snap.Room,
+			summary: energySummary(s.layers.energyData, s.layers.resource()), body: ledger, trailing: s.resourcePicker(th),
+		})
 	}
 	if s.layers.labs {
 		p := pipelinesOf(s.snap.Objects, s.snap.GameTime)
@@ -84,6 +89,9 @@ func (s *worldPaneState) layerCardWidget(th *theme.Theme, c layerCard, open bool
 		summary = c.summary
 	}
 	header = append(header, basic.Expanded{Child: basic.Align{Alignment: layout.AlignCenterRight, Child: basic.Text{Content: summary, Style: widgets.MutedStyle(th).WithMaxLines(1)}}})
+	if open && c.trailing != nil {
+		header = append(header, c.trailing)
+	}
 	header = append(header, basic.Text{Content: caret, Style: caption.WithColor(sty.Text.Secondary)})
 	toggle := interact.Pressable{Label: label, OnPress: func() {
 		s.update(func() {

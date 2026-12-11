@@ -1,12 +1,12 @@
 package engine
 
-// Energy flow kinds: where a tick's energy came from and went.
+// Flow kinds: where a tick's energy, minerals and compounds came from and went.
 const (
-	// FlowHarvest is energy taken from a source, into a creep or onto the
-	// ground or container under it.
+	// FlowHarvest is energy taken from a source, or a mineral from a mineral,
+	// into a creep or onto the ground or container under it.
 	FlowHarvest = "harvest"
-	// FlowMove is energy put into a store, a link or the ground: To is where
-	// it went, and From where the creep that carried it got it.
+	// FlowMove is a resource put into a store, a link or the ground: To is
+	// where it went, and From where the creep that carried it got it.
 	FlowMove    = "move"
 	FlowUpgrade = "upgrade"
 	FlowBuild   = "build"
@@ -16,6 +16,24 @@ const (
 	FlowSpawn = "spawn"
 	// FlowTower is energy a tower spent attacking, healing or repairing.
 	FlowTower = "tower"
+	// FlowReact is a reagent a reaction used, From the lab that held it To
+	// the lab that reacted; for a reverse reaction, the compound split, From
+	// and To its lab.
+	FlowReact = "react"
+	// FlowProduce is what a reaction made, From the lab that reacted To the
+	// lab that took it (the same lab for a reaction).
+	FlowProduce = "produce"
+	// FlowBoost is a mineral and the energy a lab spent boosting a creep,
+	// From the lab To the creep.
+	FlowBoost = "boost"
+	// FlowBuy and FlowSell are a deal's resource into and out of a terminal,
+	// FlowReceive and FlowSend a terminal send's; From and To are the
+	// terminal. FlowTerminal is the energy a terminal paid to deal or send.
+	FlowBuy      = "buy"
+	FlowSell     = "sell"
+	FlowReceive  = "receive"
+	FlowSend     = "send"
+	FlowTerminal = "terminal"
 )
 
 // EndExit is the type of a flow's start where a creep carried its energy in
@@ -31,15 +49,25 @@ type FlowEnd struct {
 	Type string
 }
 
-// EnergyFlow is energy that moved in a room in a tick.
+// EnergyFlow is a resource that moved in a room in a tick: energy, a mineral
+// or a compound (Resource, "" for energy).
 type EnergyFlow struct {
 	Room     string
 	Kind     string
+	Resource string
 	From, To FlowEnd
 	Amount   int
 }
 
-// EnergyFlows are the energy flows of the last tick, in every room.
+// ResourceType is the flow's resource: Resource, or energy when that is "".
+func (f EnergyFlow) ResourceType() string {
+	if f.Resource == "" {
+		return ResourceEnergy
+	}
+	return f.Resource
+}
+
+// EnergyFlows are the resource flows of the last tick, in every room.
 func (w *World) EnergyFlows() []EnergyFlow {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -60,19 +88,33 @@ func groundEnd(room *Room, x, y int) FlowEnd {
 	return FlowEnd{X: x, Y: y, Type: TypeResource}
 }
 
-// carried is where the energy creep holds came from: the source, store or
-// ground it last took energy from, or the creep itself when unknown.
-func carried(creep *Entity) FlowEnd {
-	if creep.energyFrom.Type != "" {
-		return creep.energyFrom
+// carried is where the res creep holds came from: the source, mineral, store
+// or ground it last took it from, or the creep itself when unknown. A creep
+// remembers where it got its energy and, apart, its last other resource.
+func carried(creep *Entity, res string) FlowEnd {
+	from := creep.energyFrom
+	if res != ResourceEnergy {
+		from = creep.mineralFrom
+	}
+	if from.Type != "" {
+		return from
 	}
 	return endOf(creep)
 }
 
-// noteFlow records amount energy of kind moving in room from one end to the
+// noteCarried records that creep got res from from.
+func noteCarried(creep *Entity, res string, from FlowEnd) {
+	if res == ResourceEnergy {
+		creep.energyFrom = from
+	} else {
+		creep.mineralFrom = from
+	}
+}
+
+// noteFlow records amount of res, of kind, moving in room from one end to the
 // other this tick.
-func (w *World) noteFlow(room, kind string, from, to FlowEnd, amount int) {
+func (w *World) noteFlow(room, kind, res string, from, to FlowEnd, amount int) {
 	if amount > 0 {
-		w.flows = append(w.flows, EnergyFlow{Room: room, Kind: kind, From: from, To: to, Amount: amount})
+		w.flows = append(w.flows, EnergyFlow{Room: room, Kind: kind, Resource: res, From: from, To: to, Amount: amount})
 	}
 }

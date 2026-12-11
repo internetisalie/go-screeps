@@ -53,7 +53,7 @@ func (l linkTransfer) apply(ctx creepContext) {
 		target.AddStore(ResourceEnergy, received)
 	}
 	ctx.room.logTransfer(link, target, ResourceEnergy, amt)
-	ctx.w.noteFlow(ctx.room.Name, FlowMove, endOf(link), endOf(target), received)
+	ctx.w.noteFlow(ctx.room.Name, FlowMove, ResourceEnergy, endOf(link), endOf(target), received)
 	link.Cooldown = ChebyshevDist(link.X, link.Y, target.X, target.Y) * LinkCooldown
 }
 

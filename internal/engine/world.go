@@ -142,7 +142,8 @@ type Entity struct {
 	upgradeBlockedNext int64
 
 	// Creep: where its energy came from, for the viewer's energy flows; not saved.
-	energyFrom FlowEnd
+	energyFrom  FlowEnd
+	mineralFrom FlowEnd // where it got the last resource other than energy it holds
 	// Terminal: the send terminal/send.js kept this tick for the global phase; not saved.
 	send *TerminalSendRequest
 }

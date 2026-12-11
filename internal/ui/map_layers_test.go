@@ -95,7 +95,7 @@ func TestLayersStripOneRow(t *testing.T) {
 	if !ok {
 		t.Fatal("no Tower DPS pill")
 	}
-	for _, label := range []string{"Reach", "Traffic", "Event Pings", "Energy"} {
+	for _, label := range []string{"Reach", "Traffic", "Event Pings", "Resources"} {
 		if n, ok := tt.Find(label); !ok || n.Rect.Y != first.Rect.Y {
 			t.Errorf("%s pill not on the first row: %+v", label, n)
 		}

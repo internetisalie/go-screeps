@@ -32,10 +32,10 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 		stored := actor.AddStore(ResourceEnergy, amt)
 		if stored > 0 {
 			actor.energyFrom = endOf(target)
-			w.noteFlow(room.Name, FlowHarvest, endOf(target), endOf(actor), stored)
+			w.noteFlow(room.Name, FlowHarvest, ResourceEnergy, endOf(target), endOf(actor), stored)
 		}
 		if overflow := amt - stored; overflow > 0 {
-			w.noteFlow(room.Name, FlowHarvest, endOf(target), groundEnd(room, actor.X, actor.Y), overflow)
+			w.noteFlow(room.Name, FlowHarvest, ResourceEnergy, endOf(target), groundEnd(room, actor.X, actor.Y), overflow)
 			dropResource(w, room, actor.X, actor.Y, ResourceEnergy, overflow)
 		}
 		actor.SetAction("harvest", target.X, target.Y)
@@ -56,7 +56,12 @@ func harvest(w *World, room *Room, actor, target *Entity) {
 			w.recordEventLocked(room.Name, "extract", fmt.Sprintf("%s extracted the last of %s's %s", w.userNameLocked(actor.User), room.Name, target.MineralType), target)
 		}
 		stored := actor.AddStore(target.MineralType, amt)
+		if stored > 0 {
+			actor.mineralFrom = endOf(target)
+			w.noteFlow(room.Name, FlowHarvest, target.MineralType, endOf(target), endOf(actor), stored)
+		}
 		if overflow := amt - stored; overflow > 0 {
+			w.noteFlow(room.Name, FlowHarvest, target.MineralType, endOf(target), groundEnd(room, actor.X, actor.Y), overflow)
 			dropResource(w, room, actor.X, actor.Y, target.MineralType, overflow)
 		}
 		actor.SetAction("harvest", target.X, target.Y)

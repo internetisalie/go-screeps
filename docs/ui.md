@@ -88,9 +88,9 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 
 | Region | Contents | What stays put |
 |---|---|---|
-| Control strip | The layers: Tower DPS and Reach; in a local simulation also Traffic, Event Pings, Energy and Labs; icons alone below 780 px (Shipments is in the Minimap header). At the right Yaw (click turns 90°), Zoom readout, Reset (the camera), Zen. The room in view is the viewport's watermark and the Minimap header's field. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
+| Control strip | The layers: Tower DPS and Reach; in a local simulation also Traffic, Event Pings, Resources and Labs; icons alone below 780 px (Shipments is in the Minimap header). At the right Yaw (click turns 90°), Zoom readout, Reset (the camera), Zen. The room in view is the viewport's watermark and the Minimap header's field. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
-| Viewport | Room-name watermark (top left); hover card (bottom left); the right column (`layer_cards.go` `rightColumn`): a card for each lit layer with one (Tower DPS, Reach, Traffic, Energy, Labs) from the top, and the selection card at the bottom. One layer card is open at a time; the others fold to a header with the layer's one-line summary ("Basin 1 · 1,935 tiles", "in 20.0/t · out 34.7/t"). A layer turned on opens its card; a header opens its card or folds the open one; the open card is saved with the view. The selection card is always shown whole; when the column is short of room, the open card's body scrolls under its header (`fit_scroll.go`, a Scroll no taller than its content). All are 312 px wide (`viewportCardWidth`), so their edges line up. | Mockup: `docs/mockups/right-column-A.png`. |
+| Viewport | Room-name watermark (top left); hover card (bottom left); the right column (`layer_cards.go` `rightColumn`): a card for each lit layer with one (Tower DPS, Reach, Traffic, Resources, Labs) from the top, and the selection card at the bottom. One layer card is open at a time; the others fold to a header with the layer's one-line summary ("Basin 1 · 1,935 tiles", "in 20.0/t · out 34.7/t"). A layer turned on opens its card; a header opens its card or folds the open one; the open card is saved with the view. The selection card is always shown whole; when the column is short of room, the open card's body scrolls under its header (`fit_scroll.go`, a Scroll no taller than its content). All are 312 px wide (`viewportCardWidth`), so their edges line up. | Mockup: `docs/mockups/right-column-A.png`. |
 | Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |
 
 Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
@@ -178,7 +178,10 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   viewport's nearest edge. A ping lasts 5 seconds of wall time at any speed, paused or not, fading over
   the last 2. Pings follow the Event Feed's kind filter; events from before the view opened, and those a loaded save brings back, do not ping.
   Pressing an event in the feed pings it again from the start, whether or not the layer is on.
-- **Energy** (`energy_layer.go`, drawn by `iso/energy.go`): dims the map and rings each extension,
+- **Resources** (`energy_layer.go`, `resource_layer.go`, drawn by `iso/energy.go`; UC-5.4, UC-10.5):
+  one resource at a time, picked in its card's header (a field with the resource's symbol in its
+  colour; its menu lists energy, then the base minerals with their names, then compounds, of what the
+  room holds or moved over the window; saved with the view). For energy it dims the map and rings each extension,
   spawn, tower, container and link on its tile, the ring filled round from one corner by how full the
   store is; an empty one's ring is hollow and its tile tinted red. Curved arrows on the ground show where
   the room's energy went over the window, as wide as the energy a tick: yellow from a source, amber from
@@ -193,7 +196,14 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   runner records every room's flows every tick (`LocalRunner.EnergyFlows`, the last 1,000 ticks). Its
   card picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and
   upgrade, spawn, build, repair and towers out, the storage's energy and trend, extensions full, and
-  energy on the ground.
+  energy on the ground. For a mineral or compound, the rings are the storage, terminal, containers,
+  labs and factory holding it (a lab's out of its 3,000), and the arrows, all in its colour
+  (`iso.MineralColor`), run from the mineral to where miners take it and on to the stores haulers fill,
+  and from each reagent lab into the lab that reacts it. Its ledger gives mined, bought, received and
+  made by reactions in, and reacted, sold, sent and boosted out; then the storage's amount and trend,
+  the terminal's, how many labs hold it, and what lies on the ground. The engine records every
+  resource's flows (`EnergyFlow.Resource`; kinds react, produce, boost, buy, sell, send, receive, and
+  terminal for a deal's or send's energy fee). The folded card reads "K in 4.0/t · out 2.0/t".
 - **Labs** (UC-10.7; `lab_pipelines.go`, `lab_pipeline_card.go`): a card only, for the room in view.
   Each product its labs reacted within 3 of its REACTION_TIMEs (from an output lab's actionLog, or its
   `recentActions` for a tick the viewer did not see) is a row of a flow diagram: the two reagents,

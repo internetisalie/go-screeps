@@ -102,7 +102,7 @@ func TestEnergyFlowFromAnotherRoom(t *testing.T) {
 		{creep: hauler, fromRoom: room, toRoom: other, nx: 0, ny: 20},
 		{creep: idle, fromRoom: room, toRoom: other, nx: 0, ny: 10},
 	})
-	if got := carried(hauler); got != (FlowEnd{X: 0, Y: 20, Type: EndExit}) {
+	if got := carried(hauler, ResourceEnergy); got != (FlowEnd{X: 0, Y: 20, Type: EndExit}) {
 		t.Errorf("energy carried in comes from %+v", got)
 	}
 	if idle.energyFrom.Type != "" {

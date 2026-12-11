@@ -75,7 +75,7 @@ func (w wantArrow) matches(a iso.EnergyArrow) bool {
 		a.Color == w.color && near(a.Fade, w.fade) && a.Marker == w.marker
 }
 
-// The Energy pill turns on the layer: the painter gets rings and arrows, and
+// The Resources pill turns on the layer: the painter gets rings and arrows, and
 // the ledger shows the room's income and spending.
 func TestEnergyLayer(t *testing.T) {
 	sc, _, _ := testScene(t)
@@ -87,7 +87,7 @@ func TestEnergyLayer(t *testing.T) {
 	sc.applySnapshot(runner.Snapshot())
 	var m worldModel
 	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
-	tt.Tap("Energy")
+	tt.Tap("Resources")
 	if !sc.layers.energy || sc.layers.energyData.Span == 0 {
 		t.Fatalf("layer %v, span %d", sc.layers.energy, sc.layers.energyData.Span)
 	}
@@ -96,12 +96,23 @@ func TestEnergyLayer(t *testing.T) {
 		t.Fatalf("painter energy %+v", sc.painter.Energy)
 	}
 	dump := tt.Dump()
-	for _, want := range []string{"Energy · W1N1", "harvest", "upgrade", "On the ground", "ticks recorded so far"} {
+	for _, want := range []string{"Resources · W1N1", "Resource: Energy", "harvest", "upgrade", "On the ground", "ticks recorded so far"} {
 		if !strings.Contains(dump, want) {
 			t.Errorf("no %q in the ledger:\n%s", want, dump)
 		}
 	}
-	tt.Tap("Energy")
+	sc.update(func() { sc.layers.energyRes = engine.ResourceHydrogen })
+	tt.Pump()
+	dump = tt.Dump()
+	for _, want := range []string{"Resource: H · Hydrogen", "mined", "reacted", "boosts", "On the ground"} {
+		if !strings.Contains(dump, want) {
+			t.Errorf("no %q in H's ledger:\n%s", want, dump)
+		}
+	}
+	if strings.Contains(dump, "upgrade") || sc.painter.Energy.Full != iso.MineralColor(engine.ResourceHydrogen) {
+		t.Errorf("H's ledger still energy's, or its rings not H's colour (%v)", sc.painter.Energy.Full)
+	}
+	tt.Tap("Resources")
 	tt.Pump()
 	if sc.painter.Energy != nil {
 		t.Error("the layer stayed on")

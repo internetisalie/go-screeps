@@ -243,12 +243,12 @@ func processLabs(w *World, actions []LabAction) {
 			}
 			reacted[lab.ID] = true
 			if a.Kind == LabRunReaction {
-				if runReaction(room, lab, a, botTime) {
+				if runReaction(w, room, lab, a, botTime) {
 					w.noteLabs(lab.User, LabReactionAmount, 0)
 					w.noteNewProduct(room, lab)
 				}
 			} else {
-				reverseReaction(room, lab, a, botTime)
+				reverseReaction(w, room, lab, a, botTime)
 			}
 		}
 	}
@@ -260,6 +260,8 @@ func (w *World) runBoost(room *Room, lab *Entity, a LabAction) {
 	n := boostCreep(room, lab, a)
 	w.noteLabs(lab.User, 0, n)
 	if creep := room.Entities[a.CreepID]; n > 0 && creep != nil {
+		w.noteFlow(room.Name, FlowBoost, mineral, endOf(lab), endOf(creep), n*LabBoostMineral)
+		w.noteFlow(room.Name, FlowBoost, ResourceEnergy, endOf(lab), endOf(creep), n*LabBoostEnergy)
 		w.recordEventLocked(room.Name, EventLab, fmt.Sprintf("%s boosted %s: %s with %s",
 			w.userNameLocked(lab.User), creep.Name, boostedParts(mineral, n), mineral), creep)
 	}
@@ -323,7 +325,7 @@ func reagentLab(room *Room, lab *Entity, id string) *Entity {
 // runReaction is labs/run-reaction.js: LabReactionAmount of each reagent makes as much of the
 // product, and the lab cools down for the product's REACTION_TIME. It reports whether the lab
 // reacted.
-func runReaction(room *Room, lab *Entity, a LabAction, botTime int64) bool {
+func runReaction(w *World, room *Room, lab *Entity, a LabAction, botTime int64) bool {
 	if lab.CooldownTime > botTime {
 		return false
 	}
@@ -344,6 +346,9 @@ func runReaction(room *Room, lab *Entity, a LabAction, botTime int64) bool {
 	lab1.SubStore(m1, LabReactionAmount)
 	lab2.SubStore(m2, LabReactionAmount)
 	lab.SetActionPair(LabRunReaction, lab1.X, lab1.Y, lab2.X, lab2.Y)
+	w.noteFlow(room.Name, FlowReact, m1, endOf(lab1), endOf(lab), LabReactionAmount)
+	w.noteFlow(room.Name, FlowReact, m2, endOf(lab2), endOf(lab), LabReactionAmount)
+	w.noteFlow(room.Name, FlowProduce, product, endOf(lab), endOf(lab), LabReactionAmount)
 	return true
 }
 
@@ -363,7 +368,7 @@ func productLab(room *Room, id string) *Entity {
 // reverseReaction is labs/reverse-reaction.js: LabReactionAmount of the lab's compound splits
 // into as much of each reagent, into lab1 and lab2, and the lab cools down for the compound's
 // REACTION_TIME. Unlike runReaction, the processor does not check the range.
-func reverseReaction(room *Room, lab *Entity, a LabAction, botTime int64) {
+func reverseReaction(w *World, room *Room, lab *Entity, a LabAction, botTime int64) {
 	if lab.CooldownTime > botTime || a.Lab1 == a.Lab2 {
 		return
 	}
@@ -384,6 +389,9 @@ func reverseReaction(room *Room, lab *Entity, a LabAction, botTime int64) {
 	lab1.AddStore(v[0], LabReactionAmount)
 	lab2.AddStore(v[1], LabReactionAmount)
 	lab.SetActionPair(LabReverseReaction, lab1.X, lab1.Y, lab2.X, lab2.Y)
+	w.noteFlow(room.Name, FlowReact, compound, endOf(lab), endOf(lab), LabReactionAmount)
+	w.noteFlow(room.Name, FlowProduce, v[0], endOf(lab), endOf(lab1), LabReactionAmount)
+	w.noteFlow(room.Name, FlowProduce, v[1], endOf(lab), endOf(lab2), LabReactionAmount)
 }
 
 // boostCreep is labs/boost-creep.js: each part the lab's mineral boosts takes LabBoostMineral

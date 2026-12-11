@@ -152,7 +152,7 @@ func startSpawn(w *World, userID string, in SpawnCreepRequest) {
 		return
 	}
 	w.noteSpent(userID, cost)
-	w.noteFlow(room.Name, FlowSpawn, endOf(spawn), endOf(spawn), cost)
+	w.noteFlow(room.Name, FlowSpawn, ResourceEnergy, endOf(spawn), endOf(spawn), cost)
 
 	// Build creep body & entity (initially spawning at spawn's coordinates).
 	body := make([]BodyPart, len(in.Body))

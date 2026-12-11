@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-10):** Phase 1 is done; Phase 2 is under way, task 6 next. The viewer's part is use cases UC-10.1 to UC-10.10 in
+**Status (2026-12-11):** Phases 1 and 2 are done; Phase 3 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
 [ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
 they wait for.
 
@@ -33,8 +33,8 @@ minerals or commodities, and the default match setup centres on fighting `raider
   `storage`, `terminal` (kind `15`) and `lab` (kind `18`), with `factory` aliased to `storage`
   (kind `7`).
 - **Energy telemetry.** `EnergyLedger` (`internal/engine/outcomes.go`) and `EnergyFlows`
-  (`internal/engine/energy_flows.go`) track room energy flows, drawn by the Energy layer
-  (`internal/ui/energy_layer.go`).
+  (`internal/engine/energy_flows.go`) track each room's flows of every resource, drawn by the
+  Resources layer (`internal/ui/energy_layer.go`, `resource_layer.go`).
 - **Sandbox building blocks.** `internal/engine/sandbox_place.go` places structures and sites
   (`SandboxStructure`, `SandboxSite`) and sets a room's RCL (`SandboxRCL`); a mid-game preset can
   build on them.
@@ -193,11 +193,10 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
     (`CompoundsReacted`) and the creep parts they boost (`PartsBoosted`); `sim-bench -outcomes`
     reports them as a `labs` line, and `TestStarterBoosts` checks them against what each colony
     holds.
-11. **Viewer.** The lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8)
-    lab pipelines (the Labs card, UC-10.7) and reaction and boost events (the lab event kind,
-    UC-10.6) and sandbox labs (the lab's Sandbox menu, UC-10.9) are done; the Energy layer for
-    every resource (UC-10.5) remains, from mockups first. Depends on the engine task each
-    shows.
+11. **Viewer.** Done: the lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8),
+    lab pipelines (the Labs card, UC-10.7), reaction and boost events (the lab event kind,
+    UC-10.6), sandbox labs (the lab's Sandbox menu, UC-10.9) and the Resources layer for every
+    resource (UC-10.5).
 
 ## Phase 3 — Highways, deposits and factories
 

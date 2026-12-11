@@ -215,6 +215,7 @@ func (w *World) executeTerminalTransfer(from, to *Entity, res string, amount int
 	}
 	from.SubStore(res, amount)
 	fee.SubStore(ResourceEnergy, cost)
+	w.noteTerminalFlows(from, to, fee, res, amount, cost, tr.Order != nil)
 	tr.ID, tr.Time = w.nextEntityID("transaction"), w.GameTime-1
 	tr.Sender, tr.Recipient = from.User, to.User
 	tr.ResourceType, tr.Amount, tr.From, tr.To = res, amount, from.Room, to.Room
@@ -250,4 +251,20 @@ func (w *World) TransactionsSince(tick int64) []Transaction {
 		i--
 	}
 	return append([]Transaction(nil), w.Transactions[i:]...)
+}
+
+// noteTerminalFlows records a deal's or a send's flows in the rooms of the players' terminals:
+// res out of from and into to, and the energy fee paid.
+func (w *World) noteTerminalFlows(from, to, fee *Entity, res string, amount, cost int, deal bool) {
+	out, in := FlowSend, FlowReceive
+	if deal {
+		out, in = FlowSell, FlowBuy
+	}
+	if from.User != "" {
+		w.noteFlow(from.Room, out, res, endOf(from), endOf(from), amount)
+	}
+	if to.User != "" {
+		w.noteFlow(to.Room, in, res, endOf(to), endOf(to), amount)
+	}
+	w.noteFlow(fee.Room, FlowTerminal, ResourceEnergy, endOf(fee), endOf(fee), cost)
 }

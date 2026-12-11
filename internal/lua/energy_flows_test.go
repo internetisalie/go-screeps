@@ -16,15 +16,24 @@ func TestFlowLogWindow(t *testing.T) {
 	store := engine.FlowEnd{X: 9, Y: 9, Type: engine.StructureStorage}
 	haul := engine.EnergyFlow{Room: "W1N1", Kind: engine.FlowMove, From: box, To: store, Amount: 50}
 	other := engine.EnergyFlow{Room: "W2N1", Kind: engine.FlowMove, From: box, To: store, Amount: 7}
+	ore := haul
+	ore.Resource, ore.Amount = engine.ResourceKeanium, 10
 	for tick := int64(1); tick <= 4; tick++ {
-		l.record(tick, []engine.EnergyFlow{haul, haul, other}, map[string]int{"W1N1": int(tick) * 100})
+		l.record(tick, []engine.EnergyFlow{haul, haul, other, ore}, map[string]map[string]int{"W1N1": {"energy": int(tick) * 100, "K": 5}})
 	}
 	got := l.window("W1N1", 3)
-	if got.Span != 3 || len(got.Flows) != 1 || got.Flows[0].Amount != 300 {
+	sums := map[string]int{}
+	for _, f := range got.Flows {
+		sums[f.ResourceType()] += f.Amount
+	}
+	if got.Span != 3 || len(got.Flows) != 2 || sums["energy"] != 300 || sums["K"] != 30 {
 		t.Fatalf("window: %+v", got)
 	}
-	if !got.HasStorage || got.StorageStart != 200 || got.StorageEnd != 400 {
+	if start, end := got.Stored("energy"); !got.HasStorage || start != 200 || end != 400 {
 		t.Errorf("storage %+v", got)
+	}
+	if _, k := got.Stored("K"); k != 5 {
+		t.Errorf("storage K %d, want 5", k)
 	}
 	if all := l.window("W1N1", TrafficWindow); all.Span != 4 {
 		t.Errorf("span %d, want 4", all.Span)
@@ -66,7 +75,7 @@ func TestFlowLogKeptSums(t *testing.T) {
 			}
 			got := map[flowKey]flowSum{}
 			for _, f := range l.window(room, window).Flows {
-				got[flowKey{f.Room, f.Kind, f.From, f.To}] = flowSum{f.Amount, f.Last}
+				got[flowKey{f.Room, f.Kind, f.ResourceType(), f.From, f.To}] = flowSum{f.Amount, f.Last}
 			}
 			if want := l.addedUp(room, min(window, l.count)); !maps.Equal(got, want) {
 				t.Fatalf("window %d, tick %d, %s: kept %v, added up %v", window, tick, room, got, want)

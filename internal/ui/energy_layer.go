@@ -46,8 +46,12 @@ func (l *mapLayers) energyWindow() int {
 	return l.energyTicks
 }
 
-// arrowKinds are the flows the Energy layer draws.
-var arrowKinds = map[string]bool{engine.FlowHarvest: true, engine.FlowMove: true, engine.FlowUpgrade: true, engine.FlowBuild: true, engine.FlowRepair: true}
+// arrowKinds are the flows the Resources layer draws: those of energy, and a mineral's or
+// compound's into a reaction and out of a reverse one.
+var arrowKinds = map[string]bool{
+	engine.FlowHarvest: true, engine.FlowMove: true, engine.FlowUpgrade: true, engine.FlowBuild: true, engine.FlowRepair: true,
+	engine.FlowReact: true, engine.FlowProduce: true,
+}
 
 // arrowGroup is the flows of one kind from one tile into one type of thing.
 type arrowGroup struct {
@@ -232,22 +236,25 @@ func energyFills(objs []screeps.RoomObject) []iso.EnergyFill {
 	return out
 }
 
-// energyLedger is the Energy layer's card body: where the room's energy came
+// energyLedger is the Resources layer's card body for one resource: where the room's res came
 // from and went over the window, and where it is now.
 type energyLedger struct {
 	core.StatelessBase
 	room    string
+	res     string
 	data    lua.RoomEnergy
 	window  int
 	objs    []screeps.RoomObject
 	setTick func(int)
 }
 
-// ledgerSums are a window's energy by flow kind.
-func ledgerSums(flows []lua.WindowFlow) map[string]int {
+// ledgerSums are a window's res by flow kind.
+func ledgerSums(flows []lua.WindowFlow, res string) map[string]int {
 	sums := map[string]int{}
 	for _, f := range flows {
-		sums[f.Kind] += f.Amount
+		if f.ResourceType() == res {
+			sums[f.Kind] += f.Amount
+		}
 	}
 	return sums
 }
@@ -256,21 +263,27 @@ func ledgerSums(flows []lua.WindowFlow) map[string]int {
 // energy on the ground.
 func roomEnergyStock(objs []screeps.RoomObject) (full, extensions, ground int) {
 	for _, o := range objs {
-		switch o.Type {
-		case "extension":
+		if o.Type == "extension" {
 			extensions++
 			used, _ := intField(o.Store, "energy")
 			if c := storeCapacity(o, 0); c > 0 && used >= c {
 				full++
 			}
-		case "resource":
-			if rt, _ := o.Raw["resourceType"].(string); rt == engine.ResourceEnergy {
-				n, _ := intField(o.Raw, "amount")
-				ground += n
-			}
 		}
 	}
-	return full, extensions, ground
+	return full, extensions, groundOf(objs, engine.ResourceEnergy)
+}
+
+// groundOf is the room's res lying on the ground.
+func groundOf(objs []screeps.RoomObject, res string) int {
+	n := 0
+	for _, o := range objs {
+		if rt, _ := o.Raw["resourceType"].(string); o.Type == "resource" && rt == res {
+			amount, _ := intField(o.Raw, "amount")
+			n += amount
+		}
+	}
+	return n
 }
 
 // kilo writes n short: 950, 1.4K, 412K, 2.1M.
@@ -287,26 +300,54 @@ func kilo(n int) string {
 	return strconv.Itoa(n)
 }
 
+// ledgerRow is a row of the ledger's In and Out: a heading when kind is "", else a flow kind's
+// rate as a bar.
+type ledgerRow struct {
+	label, kind string
+	ink         geom.Color
+}
+
+// ledgerRows are the ledger's In and Out rows for res: energy's by what it went on, and a
+// mineral's or compound's by how it came and went, in its colour.
+func ledgerRows(res string, pal style.Energy) []ledgerRow {
+	if res == engine.ResourceEnergy {
+		return []ledgerRow{
+			{label: "In"},
+			{"harvest", engine.FlowHarvest, pal.Harvest},
+			{label: "Out"},
+			{"upgrade", engine.FlowUpgrade, pal.Upgrade},
+			{"spawn", engine.FlowSpawn, pal.Spawn},
+			{"build", engine.FlowBuild, pal.Work},
+			{"repair", engine.FlowRepair, pal.Work},
+			{"towers", engine.FlowTower, pal.Tower},
+		}
+	}
+	ink := iso.MineralColor(res)
+	return []ledgerRow{
+		{label: "In"},
+		{"mined", engine.FlowHarvest, ink},
+		{"bought", engine.FlowBuy, ink},
+		{"received", engine.FlowReceive, ink},
+		{"reaction", engine.FlowProduce, ink},
+		{label: "Out"},
+		{"reacted", engine.FlowReact, ink},
+		{"sold", engine.FlowSell, ink},
+		{"sent", engine.FlowSend, ink},
+		{"boosts", engine.FlowBoost, ink},
+	}
+}
+
 func (e energyLedger) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	sty := styleOf(th)
-	pal := sty.Energy
 	span := max(e.data.Span, 1)
-	sums := ledgerSums(e.data.Flows)
+	sums := ledgerSums(e.data.Flows, e.res)
 	rate := func(kind string) float64 { return float64(sums[kind]) / float64(span) }
 	caption := th.Text.Caption
+	spec := ledgerRows(e.res, sty.Energy)
 	top := 0.1
-	for _, k := range []string{engine.FlowHarvest, engine.FlowUpgrade, engine.FlowSpawn, engine.FlowBuild, engine.FlowRepair, engine.FlowTower} {
-		top = max(top, rate(k))
-	}
-	line := func(label, kind string, c geom.Color) core.Widget {
-		r := rate(kind)
-		bar := basic.SizedBox{Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{float32(r / top), c, sty.Gauge.Track}}}
-		return basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
-			basic.SizedBox{Width: ledgerLabelWidth, Child: basic.Text{Content: label, Style: caption.WithColor(sty.Text.Secondary).WithMaxLines(1)}},
-			basic.Expanded{Child: bar},
-			basic.SizedBox{Width: ledgerValueWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: basic.Text{Content: fmt.Sprintf("%.1f/t", r), Style: caption.WithColor(sty.Text.Primary)}}},
-		}}
+	for _, r := range spec {
+		top = max(top, rate(r.kind))
 	}
 	var windows []core.Widget
 	for _, n := range trafficWindows {
@@ -316,57 +357,111 @@ func (e energyLedger) Build(ctx core.BuildContext) core.Widget {
 		}
 		windows = append(windows, widgets.TextSegment(th, label, e.window == n, func() { e.setTick(n) }, widgets.CompactSegment))
 	}
-	heading := func(s string) core.Widget {
-		return basic.Text{Content: s, Style: caption.WithWeight(600).WithColor(sty.Text.Secondary)}
-	}
-	full, extensions, ground := roomEnergyStock(e.objs)
-	rows := []core.Widget{
-		widgets.SegmentGroup(th, windows...),
-		heading("In"),
-		line("harvest", engine.FlowHarvest, pal.Harvest),
-		heading("Out"),
-		line("upgrade", engine.FlowUpgrade, pal.Upgrade),
-		line("spawn", engine.FlowSpawn, pal.Spawn),
-		line("build", engine.FlowBuild, pal.Work),
-		line("repair", engine.FlowRepair, pal.Work),
-		line("towers", engine.FlowTower, pal.Tower),
-		widgets.Divider(th),
-	}
-	stat := func(label, value string, ink geom.Color) core.Widget {
-		return basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
-			basic.Expanded{Child: basic.Text{Content: label, Style: caption.WithColor(sty.Text.Secondary)}},
-			basic.Text{Content: value, Style: caption.WithColor(ink)},
-		}}
-	}
-	if e.data.HasStorage {
-		trend := float64(e.data.StorageEnd-e.data.StorageStart) / float64(span)
-		value, ink := kilo(e.data.StorageEnd), sty.Text.Primary
-		switch {
-		case trend > 0:
-			value, ink = fmt.Sprintf("%s  ▲ %+.1f/t", value, trend), sty.Status.Success
-		case trend < 0:
-			value, ink = fmt.Sprintf("%s  ▼ %+.1f/t", value, trend), sty.Status.Danger
+	rows := []core.Widget{widgets.SegmentGroup(th, windows...)}
+	for _, r := range spec {
+		if r.kind == "" {
+			rows = append(rows, basic.Text{Content: r.label, Style: caption.WithWeight(600).WithColor(sty.Text.Secondary)})
+			continue
 		}
-		rows = append(rows, stat("Storage", value, ink))
+		v := rate(r.kind)
+		bar := basic.SizedBox{Height: sty.Metrics.GaugeHeight, Child: control.CustomPaint{Painter: gaugeTrack{float32(v / top), r.ink, sty.Gauge.Track}}}
+		rows = append(rows, basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
+			basic.SizedBox{Width: ledgerLabelWidth, Child: basic.Text{Content: r.label, Style: caption.WithColor(sty.Text.Secondary).WithMaxLines(1)}},
+			basic.Expanded{Child: bar},
+			basic.SizedBox{Width: ledgerValueWidth, Child: basic.Align{Alignment: layout.AlignCenterRight, Child: basic.Text{Content: fmt.Sprintf("%.1f/t", v), Style: caption.WithColor(sty.Text.Primary)}}},
+		}})
 	}
-	if extensions > 0 {
-		rows = append(rows, stat("Extensions", fmt.Sprintf("%d / %d full", full, extensions), sty.Text.Primary))
+	rows = append(rows, widgets.Divider(th))
+	for _, st := range e.stock(sty, span) {
+		rows = append(rows, basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
+			basic.Expanded{Child: basic.Text{Content: st.label, Style: caption.WithColor(sty.Text.Secondary)}},
+			basic.Text{Content: st.value, Style: caption.WithColor(st.ink)},
+		}})
 	}
-	rows = append(rows, stat("On the ground", kilo(ground), sty.Text.Primary))
 	if e.data.Span < e.window {
 		rows = append(rows, widgets.Muted(th, fmt.Sprintf("%s ticks recorded so far", groupDigits(float64(e.data.Span)))))
 	}
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4, Children: rows}
 }
 
-// energySummary sums the Energy layer up in its folded card: energy in and
-// out per tick over the window.
-func energySummary(data lua.RoomEnergy) string {
+// ledgerStat is a row under the ledger's bars: a label and its value in ink.
+type ledgerStat struct {
+	label, value string
+	ink          geom.Color
+}
+
+// stock is where the room's res is now: the storage and its trend over the window, then for
+// energy the extensions full, for a mineral or compound the terminal and the labs holding it,
+// and what lies on the ground.
+func (e energyLedger) stock(sty *viewerStyle, span int) []ledgerStat {
+	var out []ledgerStat
+	if e.data.HasStorage {
+		start, end := e.data.Stored(e.res)
+		trend := float64(end-start) / float64(span)
+		st := ledgerStat{"Storage", kilo(end), sty.Text.Primary}
+		switch {
+		case trend > 0:
+			st.value, st.ink = fmt.Sprintf("%s  ▲ %+.1f/t", st.value, trend), sty.Status.Success
+		case trend < 0:
+			st.value, st.ink = fmt.Sprintf("%s  ▼ %+.1f/t", st.value, trend), sty.Status.Danger
+		}
+		out = append(out, st)
+	}
+	if e.res == engine.ResourceEnergy {
+		if full, extensions, _ := roomEnergyStock(e.objs); extensions > 0 {
+			out = append(out, ledgerStat{"Extensions", fmt.Sprintf("%d / %d full", full, extensions), sty.Text.Primary})
+		}
+	} else {
+		terminal, holding, labs := resourceHeld(e.objs, e.res)
+		if terminal >= 0 {
+			out = append(out, ledgerStat{"Terminal", kilo(terminal), sty.Text.Primary})
+		}
+		if labs > 0 {
+			out = append(out, ledgerStat{"Labs", fmt.Sprintf("%d of %d holding %s", holding, labs, e.res), sty.Text.Primary})
+		}
+	}
+	return append(out, ledgerStat{"On the ground", kilo(groundOf(e.objs, e.res)), sty.Text.Primary})
+}
+
+// resourceHeld is the terminal's res (-1 for no terminal), and how many of the room's labs hold
+// res of how many.
+func resourceHeld(objs []screeps.RoomObject, res string) (terminal, holding, labs int) {
+	terminal = -1
+	for _, o := range objs {
+		n, _ := intField(o.Store, res)
+		switch o.Type {
+		case "terminal":
+			terminal = n
+		case "lab":
+			labs++
+			if n > 0 {
+				holding++
+			}
+		}
+	}
+	return terminal, holding, labs
+}
+
+// energySummary sums the Resources layer up in its folded card: res in and out per tick over
+// the window.
+func energySummary(data lua.RoomEnergy, res string) string {
 	span := float64(max(data.Span, 1))
-	sums := ledgerSums(data.Flows)
-	in := float64(sums[engine.FlowHarvest]) / span
-	out := float64(sums[engine.FlowUpgrade]+sums[engine.FlowSpawn]+sums[engine.FlowBuild]+sums[engine.FlowRepair]+sums[engine.FlowTower]) / span
-	return fmt.Sprintf("in %.1f/t · out %.1f/t", in, out)
+	sums := ledgerSums(data.Flows, res)
+	var in, out int
+	for _, r := range ledgerRows(res, style.Energy{}) {
+		switch r.kind {
+		case "":
+		case engine.FlowHarvest, engine.FlowBuy, engine.FlowReceive, engine.FlowProduce:
+			in += sums[r.kind]
+		default:
+			out += sums[r.kind]
+		}
+	}
+	prefix := ""
+	if res != engine.ResourceEnergy {
+		prefix = res + " "
+	}
+	return fmt.Sprintf("%sin %.1f/t · out %.1f/t", prefix, float64(in)/span, float64(out)/span)
 }
 
 // energyLayer hands the painter the Energy layer and returns its ledger, or
@@ -386,13 +481,22 @@ func (s *worldPaneState) energyLayer(th *theme.Theme) core.Widget {
 		}
 		return spec, ok
 	}
+	res := l.resource()
+	flows := flowsOfResource(l.energyData.Flows, res)
 	s.painter.Energy = &iso.Energy{
 		Fills:  energyFills(s.snap.Objects),
-		Arrows: energyArrows(l.energyData.Flows, l.energyData.Span, l.energyData.End, pal, marker),
+		Arrows: energyArrows(flows, l.energyData.Span, l.energyData.End, pal, marker),
 		Full:   pal.Full, Empty: pal.Empty, Track: pal.Track,
 		Surface: sty.Surface.Panel, Border: sty.Surface.Border,
 	}
-	return energyLedger{room: s.snap.Room, data: l.energyData, window: l.energyWindow(), objs: s.snap.Objects, setTick: func(n int) {
+	if res != engine.ResourceEnergy {
+		ink := iso.MineralColor(res)
+		s.painter.Energy.Fills, s.painter.Energy.Full = resourceFills(s.snap.Objects, res), ink
+		for i := range s.painter.Energy.Arrows {
+			s.painter.Energy.Arrows[i].Color = ink
+		}
+	}
+	return energyLedger{room: s.snap.Room, res: res, data: l.energyData, window: l.energyWindow(), objs: s.snap.Objects, setTick: func(n int) {
 		s.update(func() { l.energyTicks = n; s.refreshLayers(time.Now()) })
 		s.persist()
 	}}
