@@ -181,6 +181,7 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 		s.painter.ShowVisuals = vs.ShowVisuals
 		s.layers.traffic, s.layers.trafficTicks, s.layers.pings = vs.ShowTraffic, vs.TrafficTicks, vs.ShowPings
 		s.layers.energy, s.layers.energyTicks = vs.ShowEnergy, vs.EnergyTicks
+		s.layers.labs = vs.ShowLabs
 		s.reach.on = vs.ShowReach
 		s.layers.shipments = vs.ShowShipments
 		s.openCard = vs.OpenCard
@@ -265,6 +266,7 @@ func (s *viewerState) syncViewerState() {
 		ShowPings:     s.layers.pings,
 		ShowEnergy:    s.layers.energy,
 		EnergyTicks:   s.layers.energyTicks,
+		ShowLabs:      s.layers.labs,
 		ShowReach:     s.reach.on,
 		ShowShipments: s.layers.shipments,
 		OpenCard:      s.openCard,

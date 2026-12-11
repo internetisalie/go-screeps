@@ -118,7 +118,17 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 // Row 2 (right of left sidebar): the layer toggles, then Yaw, Zoom, Reset (the camera) and Zen (H). The
 // room is the view's watermark and the Minimap header's picker.
 func (s *worldPaneState) buildControlStrip(th *theme.Theme) core.Widget {
-	children := s.layerPills(th)
+	return basic.LayoutBuilder{Content: func(_ core.BuildContext, cs layout.Constraints) core.Widget {
+		return s.controlStrip(th, cs.MaxW < layerStripFullWidth)
+	}}
+}
+
+// layerStripFullWidth is the least width of the control strip at which the layer pills show
+// their labels; narrower, they show their icons alone.
+const layerStripFullWidth = 780
+
+func (s *worldPaneState) controlStrip(th *theme.Theme, compact bool) core.Widget {
+	children := s.layerPills(th, compact)
 
 	yawDeg := ((int(math.Round(float64(s.cam.YawRadians())*180/math.Pi)) % 360) + 360) % 360
 	children = append(children,
@@ -230,16 +240,20 @@ func (s *worldScene) playbackControls(th *theme.Theme) []core.Widget {
 }
 
 // layerPills are the layers that answer a question: Tower DPS, Reach, and locally Traffic,
-// Event Pings and Energy. The display settings (Visuals, Grid and the like) are in the View
+// Event Pings, Energy and Labs; compact, their icons alone. The display settings (Visuals, Grid and the like) are in the View
 // menu on the World button (viewMenu). Shipments draw on the minimap, so their toggle is in
 // its header (minimapTrailing).
-func (s *worldPaneState) layerPills(th *theme.Theme) []core.Widget {
+func (s *worldPaneState) layerPills(th *theme.Theme, compact bool) []core.Widget {
+	pill := widgets.Pill
+	if compact {
+		pill = widgets.IconPill
+	}
 	children := []core.Widget{
-		widgets.Pill(th, icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
+		pill(th, icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
 			s.update(func() { s.painter.ShowTowerDPS = s.toggleLayer(s.painter.ShowTowerDPS, cardTowerDPS) })
 			s.signal.Notify()
 		}),
-		widgets.Pill(th, icons.Glyph("reach"), "Reach", s.reach.on, func() {
+		pill(th, icons.Glyph("reach"), "Reach", s.reach.on, func() {
 			s.update(func() { s.reach.on = s.toggleLayer(s.reach.on, cardReach) })
 			s.persist()
 		}),
@@ -247,16 +261,20 @@ func (s *worldPaneState) layerPills(th *theme.Theme) []core.Widget {
 	// Traffic, Event Pings and Energy read the local runner.
 	if s.session.localRunner != nil {
 		children = append(children,
-			widgets.Pill(th, icons.Glyph("traffic"), "Traffic", s.layers.traffic, func() {
+			pill(th, icons.Glyph("traffic"), "Traffic", s.layers.traffic, func() {
 				s.update(func() { s.layers.traffic = s.toggleLayer(s.layers.traffic, cardTraffic); s.refreshLayers(time.Now()) })
 				s.persist()
 			}),
-			widgets.Pill(th, icons.Glyph("pulse"), "Event Pings", s.layers.pings, func() {
+			pill(th, icons.Glyph("pulse"), "Event Pings", s.layers.pings, func() {
 				s.update(func() { s.layers.pings = !s.layers.pings; s.layers.fresh = nil })
 				s.persist()
 			}),
-			widgets.Pill(th, icons.Glyph("bolt"), "Energy", s.layers.energy, func() {
+			pill(th, icons.Glyph("bolt"), "Energy", s.layers.energy, func() {
 				s.update(func() { s.layers.energy = s.toggleLayer(s.layers.energy, cardEnergy); s.refreshLayers(time.Now()) })
+				s.persist()
+			}),
+			pill(th, icons.Glyph("flask"), "Labs", s.layers.labs, func() {
+				s.update(func() { s.layers.labs = s.toggleLayer(s.layers.labs, cardLabs) })
 				s.persist()
 			}),
 		)

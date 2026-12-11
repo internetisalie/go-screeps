@@ -193,9 +193,9 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
     (`CompoundsReacted`) and the creep parts they boost (`PartsBoosted`); `sim-bench -outcomes`
     reports them as a `labs` line, and `TestStarterBoosts` checks them against what each colony
     holds.
-11. **Viewer.** The lab's selection card (UC-10.3) and the lab model and reaction visuals (UC-10.8)
-    are done; lab pipelines (UC-10.7), and the Energy layer for every resource (UC-10.5), with reaction
-    and boost events and sandbox labs; each from mockups first. Depends on the engine task each
+11. **Viewer.** The lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8)
+    and lab pipelines (the Labs card, UC-10.7) are done; the Energy layer for every resource
+    (UC-10.5), reaction and boost events, and sandbox labs remain, each from mockups first. Depends on the engine task each
     shows.
 
 ## Phase 3 — Highways, deposits and factories

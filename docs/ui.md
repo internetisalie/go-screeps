@@ -88,9 +88,9 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 
 | Region | Contents | What stays put |
 |---|---|---|
-| Control strip | The layers: Tower DPS and Reach; in a local simulation also Traffic, Event Pings and Energy (Shipments is in the Minimap header). At the right Yaw (click turns 90°), Zoom readout, Reset (the camera), Zen. The room in view is the viewport's watermark and the Minimap header's field. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
+| Control strip | The layers: Tower DPS and Reach; in a local simulation also Traffic, Event Pings, Energy and Labs; icons alone below 780 px (Shipments is in the Minimap header). At the right Yaw (click turns 90°), Zoom readout, Reset (the camera), Zen. The room in view is the viewport's watermark and the Minimap header's field. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
-| Viewport | Room-name watermark (top left); hover card (bottom left); the right column (`layer_cards.go` `rightColumn`): a card for each lit layer with one (Tower DPS, Reach, Traffic, Energy) from the top, and the selection card at the bottom. One layer card is open at a time; the others fold to a header with the layer's one-line summary ("Basin 1 · 1,935 tiles", "in 20.0/t · out 34.7/t"). A layer turned on opens its card; a header opens its card or folds the open one; the open card is saved with the view. The selection card is always shown whole; when the column is short of room, the open card's body scrolls under its header (`fit_scroll.go`, a Scroll no taller than its content). All are 312 px wide (`viewportCardWidth`), so their edges line up. | Mockup: `docs/mockups/right-column-A.png`. |
+| Viewport | Room-name watermark (top left); hover card (bottom left); the right column (`layer_cards.go` `rightColumn`): a card for each lit layer with one (Tower DPS, Reach, Traffic, Energy, Labs) from the top, and the selection card at the bottom. One layer card is open at a time; the others fold to a header with the layer's one-line summary ("Basin 1 · 1,935 tiles", "in 20.0/t · out 34.7/t"). A layer turned on opens its card; a header opens its card or folds the open one; the open card is saved with the view. The selection card is always shown whole; when the column is short of room, the open card's body scrolls under its header (`fit_scroll.go`, a Scroll no taller than its content). All are 312 px wide (`viewportCardWidth`), so their edges line up. | Mockup: `docs/mockups/right-column-A.png`. |
 | Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |
 
 Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
@@ -190,12 +190,26 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   card picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and
   upgrade, spawn, build, repair and towers out, the storage's energy and trend, extensions full, and
   energy on the ground.
+- **Labs** (UC-10.7; `lab_pipelines.go`, `lab_pipeline_card.go`): a card only, for the room in view.
+  Each product its labs reacted within 3 of its REACTION_TIMEs (from an output lab's actionLog, or its
+  `recentActions` for a tick the viewer did not see) is a row of a flow diagram: the two reagents,
+  each with the room's stock (storage, terminal and labs) and what the input labs hold; the product,
+  with its rate (5 a REACTION_TIME per output lab), a stopwatch whose face fills as the soonest output
+  lab's cooldown runs down beside the ticks left ("ready" at 0), what the output labs hold of their
+  capacity, and the stock; and, joined to it, a node per role and part boosted with it among the
+  room's creeps: how many creeps and parts, the boost's effect, and the compound the parts took (30
+  each). A compound the creeps carry that the room is not making gets a row of its own. Nodes and
+  joins take the map's mineral colours (`iso.MineralColor`). Folded, the card shows the reaction and
+  rate, or how many reactions and their total rate, "idle" or "no labs". Mockup:
+  `docs/mockups/UC-10.7-labs-B.png`.
 - **Shipments** (`shipments.go`; its toggle is in the Minimap header, not this bar, as only the
   minimap draws it): draws on the minimap the terminal transfers, sends and deals, of the
   last 300 ticks with an end in its 5×5 rooms: an arc per route and resource in the resource's colour,
   from a dot to a ring, tagged with the resource and amount at its middle
   (`World.TransactionsSince`).
-- Reach, Traffic, its window, Event Pings, Energy and its window, and Shipments are saved with the view, like Visuals.
+- Reach, Traffic, its window, Event Pings, Energy and its window, Labs, and Shipments are saved with the view, like Visuals.
+- Where the strip is narrower than 780 px, the layer pills show their icons alone, each naming its
+  layer in a tooltip.
 - **Hover card**: the top entity on the tile under the pointer: icon, name, coordinates, type and owner,
   HP, last action, and how many more share the tile.
 - **Selection card** (`inspector.go` `buildFloatingSelectionCard`): location; terrain with the fatigue

@@ -65,16 +65,24 @@ func Pill(th *theme.Theme, icon *paint.Path, label string, active bool, onTap fu
 			return nil
 		}
 		return basic.Icon{Path: icon, Size: 14, Color: ink}
-	})
+	}, true)
+}
+
+// IconPill is a Pill that shows only its icon, for a narrow bar; its label is
+// its name to assistive tech and its tooltip.
+func IconPill(th *theme.Theme, icon *paint.Path, label string, active bool, onTap func()) core.Widget {
+	return overlay.Tooltip{Message: label, Child: pill(th, label, active, onTap, func(ink geom.Color) core.Widget {
+		return basic.Icon{Path: icon, Size: 14, Color: ink}
+	}, false)}
 }
 
 // PillWith is a Pill led by a widget of the caller's, such as an entity's
 // icon, in place of a glyph.
 func PillWith(th *theme.Theme, leading core.Widget, label string, active bool, onTap func()) core.Widget {
-	return pill(th, label, active, onTap, func(geom.Color) core.Widget { return leading })
+	return pill(th, label, active, onTap, func(geom.Color) core.Widget { return leading }, true)
 }
 
-func pill(th *theme.Theme, label string, active bool, onTap func(), leading func(ink geom.Color) core.Widget) core.Widget {
+func pill(th *theme.Theme, label string, active bool, onTap func(), leading func(ink geom.Color) core.Widget, showLabel bool) core.Widget {
 	sty := style.Of(th)
 	p := sty.Pill(active, sty.Text.Primary)
 	face := func(s interact.PressState) core.Widget {
@@ -82,7 +90,9 @@ func pill(th *theme.Theme, label string, active bool, onTap func(), leading func
 		if w := leading(p.Ink); w != nil {
 			row = append(row, w)
 		}
-		row = append(row, basic.Text{Content: label, Style: th.Text.Caption.WithColor(p.Ink)})
+		if showLabel {
+			row = append(row, basic.Text{Content: label, Style: th.Text.Caption.WithColor(p.Ink)})
+		}
 		return interact.FocusRing{Visible: s.FocusVisible, Radius: sty.Metrics.PillRadius, Child: Eased{
 			Color: PressFill(p.Surface, p.Ink, s), Padding: sty.Metrics.PillPadding, Radius: sty.Metrics.PillRadius, Border: paint.Stroke{Width: 1, Color: p.Border},
 			Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 5, Children: row},

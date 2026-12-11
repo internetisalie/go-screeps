@@ -19,6 +19,7 @@ const (
 	cardReach    = "reach"
 	cardTraffic  = "traffic"
 	cardEnergy   = "energy"
+	cardLabs     = "labs"
 )
 
 // layerCard is a lit layer's card in the right column: a header that names
@@ -45,6 +46,10 @@ func (s *worldPaneState) layerCards(th *theme.Theme, reach *roomReach) []layerCa
 	}
 	if ledger := s.energyLayer(th); ledger != nil {
 		cards = append(cards, layerCard{key: cardEnergy, icon: icons.Glyph("bolt"), title: "Energy · " + s.snap.Room, summary: energySummary(s.layers.energyData), body: ledger})
+	}
+	if s.layers.labs {
+		p := pipelinesOf(s.snap.Objects, s.snap.GameTime)
+		cards = append(cards, layerCard{key: cardLabs, icon: icons.Glyph("flask"), title: "Labs · " + s.snap.Room, summary: labSummary(p), body: labPipelineCard{room: s.snap.Room, p: p, th: th}})
 	}
 	return cards
 }

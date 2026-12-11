@@ -80,3 +80,24 @@ func TestFlowRate(t *testing.T) {
 		t.Errorf("rate %v while paused", got)
 	}
 }
+
+// The Labs pill opens the Labs card: the room's reaction as reagents, product and boosts.
+func TestLabsCard(t *testing.T) {
+	sc, _, _ := testScene(t)
+	sc.snap.GameTime = 100
+	sc.snap.Objects = append(sc.snap.Objects,
+		pipeLab("in1", 10, 10, map[string]any{"K": 400.0}, nil),
+		pipeLab("in2", 11, 10, map[string]any{"H": 300.0}, nil),
+		pipeLab("out", 10, 11, map[string]any{"KH": 445.0}, map[string]any{"actionLog": reactionLog(), "cooldownTime": 107.0}),
+		boostedCreep("hauler_1", "KH", "KH"),
+	)
+	tt := gowakutest.New(t, worldHost{model: &worldModel{}, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt.Tap("Labs")
+	tt.Settle()
+	dump := tt.Dump()
+	for _, want := range []string{"Fold the Labs · ", "0.5/t", "7t", "445 / 3,000", "in lab 400", "hauler", "2 CARRY", "+100% capacity", "1 output lab"} {
+		if !strings.Contains(dump, want) {
+			t.Errorf("lacks %q", want)
+		}
+	}
+}

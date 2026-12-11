@@ -42,6 +42,8 @@ type ViewerState struct {
 	// and arrows sum over (0 is the default).
 	ShowEnergy  bool `json:"showEnergy,omitempty"`
 	EnergyTicks int  `json:"energyTicks,omitempty"`
+	// ShowLabs is the Labs layer.
+	ShowLabs bool `json:"showLabs,omitempty"`
 	// ShowReach is the Reach layer.
 	ShowReach bool `json:"showReach,omitempty"`
 	// ShowShipments is the Shipments layer: terminal transfers on the minimap.

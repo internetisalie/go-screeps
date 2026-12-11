@@ -106,11 +106,13 @@ type ringGauge struct {
 
 func (g ringGauge) Paint(c *paint.Canvas, sz geom.Size) {
 	const width = 4
-	r := min(sz.W, sz.H)/2 - width
-	if r <= 0 {
-		return
+	if r := min(sz.W, sz.H)/2 - width; r > 0 {
+		g.paintAt(c, geom.Offset{X: sz.W / 2, Y: sz.H / 2}, r, width)
 	}
-	center := geom.Offset{X: sz.W / 2, Y: sz.H / 2}
+}
+
+// paintAt draws the gauge as a ring of radius r around center, width wide.
+func (g ringGauge) paintAt(c *paint.Canvas, center geom.Offset, r, width float32) {
 	var track paint.Path
 	track.AddArc(center, r, 0, 2*math.Pi)
 	c.DrawPath(&track, paint.Paint{Stroke: &paint.Stroke{Width: width, Color: g.track}})

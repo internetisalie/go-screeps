@@ -35,6 +35,7 @@ type mapLayers struct {
 	pings        bool
 	shipments    bool // terminal transfers on the minimap
 	energy       bool
+	labs         bool // the Labs layer: its card, the room's lab pipelines
 	energyTicks  int
 	energyData   lua.RoomEnergy // the room in view's energy over the window
 	energyRead   energyRead     // what energyData was read for
