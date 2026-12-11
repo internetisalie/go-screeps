@@ -2,6 +2,7 @@ package engine
 
 import (
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -251,5 +252,59 @@ func TestUnboostCreep(t *testing.T) {
 	w.GameTime = labs[0].CooldownTime
 	if code := w.QueueLabAction(owner, LabAction{Kind: LabUnboostCreep, LabID: labs[0].ID, CreepID: c.ID}); code != ErrNotFound {
 		t.Errorf("unboost a creep with no boosts: %d, want ERR_NOT_FOUND", code)
+	}
+}
+
+// labEvents are the world's lab events, newest first.
+func labEvents(w *World) []WorldEvent {
+	var out []WorldEvent
+	for _, ev := range w.RecentEvents(0) {
+		if ev.Kind == EventLab {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
+// A lab's first reaction of a product is an event, at the lab; the next of the same product is
+// not, and one of another product is.
+func TestReactionEvents(t *testing.T) {
+	w, _, owner, labs := labRoom(t, nil, map[string]int{"H": 20}, map[string]int{"O": 20})
+	for range 2 {
+		if code := w.QueueLabAction(owner, reaction(LabRunReaction, labs, 1, 2)); code != OK {
+			t.Fatalf("runReaction: %d", code)
+		}
+		w.Step()
+		w.GameTime = labs[0].CooldownTime
+	}
+	evs := labEvents(w)
+	if len(evs) != 1 || !strings.Contains(evs[0].Message, "lab began OH from O and H") {
+		t.Fatalf("events %+v, want one that the lab began OH from O and H", evs)
+	}
+	if ev := evs[0]; !ev.HasTile || ev.X != labs[0].X || ev.Y != labs[0].Y {
+		t.Errorf("event at %d,%d (tile %v), want the lab's", ev.X, ev.Y, ev.HasTile)
+	}
+	for i, store := range []map[string]int{{}, {"U": 10}, {"H": 10}} {
+		labs[i].Store = store
+		labs[i].syncLabStore()
+	}
+	if code := w.QueueLabAction(owner, reaction(LabRunReaction, labs, 1, 2)); code != OK {
+		t.Fatalf("runReaction UH: %d", code)
+	}
+	w.Step()
+	if evs := labEvents(w); len(evs) != 2 || !strings.Contains(evs[0].Message, "began UH from U and H") {
+		t.Errorf("events %+v, want UH begun", evs)
+	}
+}
+
+// A boost is an event at the creep: its parts and the compound.
+func TestBoostEvent(t *testing.T) {
+	w, _, owner, labs := labRoom(t, map[string]int{"KH": 70, "energy": 1000})
+	c := labCreep(t, w, 21, PartCarry, PartCarry, PartCarry, PartMove)
+	w.QueueLabAction(owner, LabAction{Kind: LabBoostCreep, LabID: labs[0].ID, CreepID: c.ID})
+	w.Step()
+	evs := labEvents(w)
+	if len(evs) != 1 || !strings.Contains(evs[0].Message, "boosted "+c.Name+": 2 CARRY with KH") || evs[0].X != c.X || evs[0].Y != c.Y {
+		t.Errorf("events %+v, want %s boosted: 2 CARRY with KH, at the creep", evs, c.Name)
 	}
 }

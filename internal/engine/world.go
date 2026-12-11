@@ -119,6 +119,9 @@ type Entity struct {
 	// but neither counts toward the room's energy nor is drawn from.
 	Off bool
 
+	// Lab: the product it last made, so a new one is an event (EventLab).
+	LabProduct string
+
 	// Per-tick action log for renderer beams
 	ActionLog map[string]ActionTarget
 	// The last tick's actions it logged and that tick, for a viewer that samples the world less
@@ -243,7 +246,7 @@ type WorldEvent struct {
 	HasTile     bool   `json:"hasTile,omitempty"`
 	Tick        int64  `json:"tick"`
 	Room        string `json:"room,omitempty"`
-	Kind        string `json:"kind"` // "combat", "raid", "build", "rcl", "danger", "spawn", "trade", "extract"
+	Kind        string `json:"kind"` // "combat", "raid", "build", "rcl", "danger", "spawn", "trade", "extract", "lab"
 	Message     string `json:"message"`
 }
 

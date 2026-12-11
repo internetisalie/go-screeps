@@ -241,7 +241,9 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   through an exit (`worldScene.applySnapshot`, `centerOnFollowedUnit`).
 - **Events**: world events (the last 60, saved with the world), newest first, with icon and room tag, filtered by kind (All, or
   one kind's icon) on a row under the header. A deal is a trade event in the dealer's room ("Alpha sold
-  2,000 O to NPC @ 2.48 cr"), and taking the last of a mineral an extract event on it. Clicking one opens its room and, when it has a tile, centres on that tile,
+  2,000 O to NPC @ 2.48 cr"), taking the last of a mineral an extract event on it, and a lab event (the flask) either a lab's first
+  reaction of a product other than its last ("Alpha's lab began KH from K and H", at the lab;
+  `Entity.LabProduct`, saved) or a boost ("Alpha boosted hauler_4965: 12 CARRY with KH", at the creep). Clicking one opens its room and, when it has a tile, centres on that tile,
   selects it and pings it.
 - **Minimap** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
   terrain, ownership tint, structure and creep blips. A room with a combat or danger event in the last
@@ -274,7 +276,7 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
 | Left: room directory | Jump to Room field and Go; Bookmarked Rooms; the selected colony owner's rooms with RCL; Scouted / Nearby rooms (within two rooms of the selected colony, or in a bot's scouting reports). A star on any row toggles a bookmark. | The field stays at the top; the lists scroll. |
 | Centre: colony cards | One card per owned room, sorted by name. Compact: name, owner, tag (`Owned`, `Threat` when hostiles are in the room, `Expansion` for an owner's later colonies), RCL, energy meter, creep count, threat, target. Expanded: 80 px art (click opens the room in World), energy, spawn HP, creeps against desired, the roles grid (actual / desired), Next Spawn, Saving, Threat, Targets. A room with a terminal, or stock other than energy, shows its stockpiles (storage, terminal and containers) in place of threat and target: the two largest and a count of the rest when compact, all of them two to a row and the terminal's energy and cooldown when expanded. | Cards keep their natural height; the list takes the space above the sector map and scrolls. |
 | Centre: sector map | Fixed 5×5 grid centred on the selected colony (or the focused room), one labelled tile per room marked Owned, Remote, Hostiles / raid, Neutral, with ★ for bookmarks, and a legend. | Its 212 px height is reserved before the cards are laid out, so adding colonies or expanding a card never moves it. |
-| Right: colony events | The World feed's filters (All, then an icon per kind, trade and extract included) above the selected colony's events, newest first: tick, room tag, icon, message, jump icon. Event Detail below. | Filters and Event Detail stay visible while the list scrolls. |
+| Right: colony events | The World feed's filters (All, then an icon per kind, trade, extract and lab included) above the selected colony's events, newest first: tick, room tag, icon, message, jump icon. Event Detail below. | Filters and Event Detail stay visible while the list scrolls. |
 
 ### Behaviour
 

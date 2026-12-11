@@ -194,8 +194,9 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
     reports them as a `labs` line, and `TestStarterBoosts` checks them against what each colony
     holds.
 11. **Viewer.** The lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8)
-    and lab pipelines (the Labs card, UC-10.7) are done; the Energy layer for every resource
-    (UC-10.5), reaction and boost events, and sandbox labs remain, each from mockups first. Depends on the engine task each
+    lab pipelines (the Labs card, UC-10.7) and reaction and boost events (the lab event kind,
+    UC-10.6) are done; the Energy layer for every resource (UC-10.5) and sandbox labs remain,
+    each from mockups first. Depends on the engine task each
     shows.
 
 ## Phase 3 — Highways, deposits and factories

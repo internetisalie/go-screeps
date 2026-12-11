@@ -173,6 +173,7 @@ var Default = &Style{
 			"economy": geom.Hex(0x94a3b8),
 			"trade":   geom.Hex(0xfacc15),
 			"extract": geom.Hex(0x2dd4bf),
+			"lab":     geom.Hex(0x9370ff),
 		},
 		Entity: map[string]geom.Color{
 			"spawn":            geom.Hex(0x4ade80),

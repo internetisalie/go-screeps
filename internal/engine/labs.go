@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"fmt"
 	"slices"
 	"sort"
+	"strings"
 )
 
 // Lab actions, as StructureLab's methods (game/structures.js) name them.
@@ -232,7 +234,7 @@ func processLabs(w *World, actions []LabAction) {
 		}
 		switch a.Kind {
 		case LabBoostCreep:
-			w.noteLabs(lab.User, 0, boostCreep(room, lab, a))
+			w.runBoost(room, lab, a)
 		case LabUnboostCreep:
 			unboostCreep(w, room, lab, a, botTime)
 		case LabRunReaction, LabReverseReaction:
@@ -243,12 +245,59 @@ func processLabs(w *World, actions []LabAction) {
 			if a.Kind == LabRunReaction {
 				if runReaction(room, lab, a, botTime) {
 					w.noteLabs(lab.User, LabReactionAmount, 0)
+					w.noteNewProduct(room, lab)
 				}
 			} else {
 				reverseReaction(room, lab, a, botTime)
 			}
 		}
 	}
+}
+
+// runBoost runs a lab's boostCreep, counts the parts and records the boost as an event.
+func (w *World) runBoost(room *Room, lab *Entity, a LabAction) {
+	mineral := lab.LabMineral()
+	n := boostCreep(room, lab, a)
+	w.noteLabs(lab.User, 0, n)
+	if creep := room.Entities[a.CreepID]; n > 0 && creep != nil {
+		w.recordEventLocked(room.Name, EventLab, fmt.Sprintf("%s boosted %s: %s with %s",
+			w.userNameLocked(lab.User), creep.Name, boostedParts(mineral, n), mineral), creep)
+	}
+}
+
+// EventLab is the world event kind of a lab starting a new product and of a creep boosted.
+const EventLab = "lab"
+
+// noteNewProduct records an event when lab's reaction made a product other than the last it
+// made: a new step of a chain, not each reaction.
+func (w *World) noteNewProduct(room *Room, lab *Entity) {
+	product := lab.LabMineral()
+	if product == "" || product == lab.LabProduct {
+		return
+	}
+	lab.LabProduct = product
+	msg := fmt.Sprintf("%s's lab began %s", w.userNameLocked(lab.User), product)
+	if v := ReactionVariants(product); len(v) > 0 {
+		a, b := v[0][0], v[0][1]
+		if ia, ib := strings.Index(product, a), strings.Index(product, b); ib >= 0 && (ia < 0 || ib < ia) {
+			a, b = b, a
+		}
+		msg += fmt.Sprintf(" from %s and %s", a, b)
+	}
+	w.recordEventLocked(room.Name, EventLab, msg, lab)
+}
+
+// boostedParts names the n parts a boost with mineral took, as "12 CARRY": a compound boosts one
+// kind of part.
+func boostedParts(mineral string, n int) string {
+	var names []string
+	for part, byRes := range Boosts {
+		if byRes[mineral] != nil {
+			names = append(names, strings.ToUpper(part))
+		}
+	}
+	slices.Sort(names)
+	return fmt.Sprintf("%d %s", n, strings.Join(names, "/"))
 }
 
 func (e *Entity) roomName() string {

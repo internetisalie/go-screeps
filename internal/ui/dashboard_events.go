@@ -19,7 +19,7 @@ import (
 )
 
 // eventKinds are the event filters, "All" first: a label and the WorldEvent.Kind it keeps.
-var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}, {"Trade", "trade"}, {"Extract", "extract"}}
+var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}, {"Trade", "trade"}, {"Extract", "extract"}, {"Labs", "lab"}}
 
 func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 	var rows []core.Widget
@@ -83,7 +83,7 @@ func eventKindIcon(th *theme.Theme, kind string, size float32) core.Widget {
 
 func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget) core.Widget {
 	sty := styleOf(th)
-	title := map[string]string{"spawn": "Creep spawned", "combat": "Combat", "raid": "Room incursion", "rcl": "Controller update", "danger": "Danger", "build": "Structure built", "trade": "Market deal", "extract": "Mineral extracted"}[ev.Kind]
+	title := map[string]string{"spawn": "Creep spawned", "combat": "Combat", "raid": "Room incursion", "rcl": "Controller update", "danger": "Danger", "build": "Structure built", "trade": "Market deal", "extract": "Mineral extracted", "lab": "Labs"}[ev.Kind]
 	if title == "" {
 		title = "World event"
 	}
