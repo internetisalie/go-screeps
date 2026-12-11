@@ -10,6 +10,7 @@ local RoomPlanner <const> = require("planner")
 local energyPlan <const> = require("energy_plan")
 local sourceSeats <const> = require("source_seats")
 local Hub <const> = require("hub")
+local Labs <const> = require("labs")
 local travelOpts <const> = { reusePath = 5 } -- Short routes to worker and hauler targets.
 -- A miner with this many ticks to live or fewer is being replaced (PRESPAWN_TTL.miner in colony.lua).
 local MINER_HANDOVER <const> = 80
@@ -2430,6 +2431,7 @@ function CreepAgent.run(creep)
         CreepAgent.recordRoomIntel(creep.room)
     end
     if creep.memory.role ~= "hauler" and Hive.resume(creep) then return end
+    if creep.memory.boost and Labs.boostCreep(creep) then return end
     CreepAgent.new(creep):execute()
 end
 

@@ -66,7 +66,7 @@ function Hub.deliverTo(hubTo, res, storage, terminal)
     local to = (hubTo == "storage" and storage) or terminal
     if hubTo and hubTo ~= "storage" and hubTo ~= "terminal" then
         local lab = screeps.Game.getObjectById(hubTo) --[[@as StructureLab|nil]]
-        if lab and (lab.mineralType == nil or lab.mineralType == res)
+        if lab and (res == "energy" or lab.mineralType == nil or lab.mineralType == res)
             and (lab.store:getFreeCapacity(res) or 0) > 0 then
             return lab
         end

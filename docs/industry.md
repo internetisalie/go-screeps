@@ -180,9 +180,14 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    (`bots/scenarios/labs.lua`, `TestStarterReacts` on the industry preset). Market prices
    play no part in the choice: NPCs price every compound above its reagents, so any reaction
    pays.
-9. **`starter` boosts.** Boosts haulers with `KH` carry and upgraders with `GH`/`GH2O`/`XGH2O`
-   when the compound is in stock and the creep has most of its life ahead. Depends on task 8;
-   `TestStarterBoosts` (`cmd/sim-bench`) checks Phase 2's Done when on the industry preset.
+9. **`starter` boosts.** Done: haulers are boosted with `KH` and upgraders with `XGH2O`, `GH2O` or
+   `GH` when the compound is in stock and the creep has 1,200 ticks ahead, at the boost lab the hub
+   loads (`bots/scenarios/labs.lua`). `TestStarterBoosts` (`cmd/sim-bench`) checks Phase 2's Done
+   when on the industry preset: both colonies react KH and boost their haulers within 5,000 ticks,
+   and every loaded step of a boosted hauler costs the fatigue `movement.js` gives. The reaction
+   chain past KH (UL and ZK, ghodium, GH) is checked by scenario: on the preset, credits run down
+   to the reserve buying K and H by about tick 8,000, and the GH line gets no further than UL in
+   12,000 ticks.
 10. **Benchmarks.** `ColonyOutput` counts compounds reacted and boosted parts; `sim-bench
     -outcomes` reports them.
 11. **Viewer.** The lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8),

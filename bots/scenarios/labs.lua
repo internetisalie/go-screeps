@@ -58,10 +58,61 @@ function test_starter_reacts_ghodium_first()
     until_made("G", 400)
 end
 
+-- From base minerals alone the colony runs the chain to GH, the upgraders' first boost: UL
+-- and ZK, then ghodium from them, then GH. KH is stocked well past its target, since the
+-- colony's new haulers are boosted with it.
+function test_starter_reacts_chain_to_gh()
+    colony({ KH = 2000, U = 300, L = 300, Z = 300, K = 300, H = 300 })
+    until_made("GH", 2500)
+end
+
 -- An input lab holding a reagent the batch does not use is emptied before it is loaded.
 function test_starter_clears_wrong_reagent()
     colony({ K = 2000, H = 2000 }, { { O = 100 } })
     until_made("KH", 500)
     local _, inLabs = held("O")
     assert(inLabs == 0, inLabs .. " oxygen left in the labs")
+end
+
+---Ticks until creep name has n parts boosted with res, or fails after max.
+local function until_boosted(name, res, n, max)
+    for _ = 1, max do
+        sim.tick()
+        local c = sim.get(name)
+        if c and (c.boosts[res] or 0) >= n then
+            return
+        end
+    end
+    local c = sim.get(name)
+    error(name .. " has " .. tostring(c and c.boosts[res]) .. " " .. res .. " parts after " .. max .. " ticks")
+end
+
+-- A hauler spawned to be boosted (memory.boost) waits at the boost lab while the hub loads it
+-- with KH and energy, and goes to work with every CARRY part boosted.
+function test_starter_boosts_hauler()
+    colony({ KH = 1000 })
+    sim.creep { user = "Starter", room = "W9N7", x = 25, y = 27, name = "hauler_test",
+        body = { "carry", "carry", "carry", "carry", "move", "move" },
+        memory = { role = "hauler", room = "W9N7", boost = "KH" } }
+    until_boosted("hauler_test", "KH", 4, 150)
+    sim.tick()
+    assert(sim.memory("Starter").creeps.hauler_test.boost == nil, "still wants a boost")
+end
+
+-- An upgrader is boosted with the best of the upgraders' compounds in stock.
+function test_starter_boosts_upgrader()
+    colony({ GH2O = 1000 })
+    sim.creep { user = "Starter", room = "W9N7", x = 25, y = 27, name = "upgrader_test",
+        body = { "work", "work", "carry", "move" },
+        memory = { role = "upgrader", room = "W9N7", boost = "GH2O" } }
+    until_boosted("upgrader_test", "GH2O", 2, 150)
+end
+
+-- A creep with too little life ahead skips the boost and gets to work.
+function test_starter_old_creep_skips_boost()
+    colony({ KH = 1000 })
+    sim.creep { user = "Starter", room = "W9N7", x = 25, y = 27, name = "hauler_old", ttl = 1000,
+        body = { "carry", "carry", "move" }, memory = { role = "hauler", room = "W9N7", boost = "KH" } }
+    sim.tick(3)
+    assert(sim.memory("Starter").creeps.hauler_old.boost == nil, "old hauler still waits for a boost")
 end

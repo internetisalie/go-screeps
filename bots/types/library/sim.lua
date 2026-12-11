@@ -24,6 +24,7 @@
 ---@field fatigue integer
 ---@field hits integer
 ---@field user string
+---@field boosts table<string, integer> boosted parts by compound
 
 ---@class sim
 sim = {}
@@ -65,6 +66,7 @@ function sim.get(name) end
 ---@field x integer
 ---@field y integer
 ---@field site boolean whether it is a construction site
+---@field store table<string, integer> what the structure holds
 
 ---A room's structures and construction sites, sorted by position.
 ---@param room string

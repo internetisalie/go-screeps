@@ -260,8 +260,9 @@ one deal: the room's mineral beyond 3,000 to the buy order with the best price n
 each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal energy
 above 5,000 and credits above 2,000.
 
-**Reactions** (`bots/starter/labs.lua`), from RCL 6 with at least three labs. The colony keeps 3,000 KH (the
-haulers' boost) and XGH2O, and 1,000 each of GH2O and GH (the upgraders'), the first short one made first.
+**Reactions** (`bots/starter/labs.lua`), from RCL 6 with at least three labs. The colony keeps 1,000 KH (the
+haulers' boost), 3,000 XGH2O and 1,000 each of GH2O and GH (the upgraders'), the first short one made first;
+a batch toward an earlier one takes over from a later one's.
 For it, the colony works back through `REACTIONS` to a reaction whose reagents it holds at least 100 of,
 depth first, making intermediates first (ghodium from ZK and UL before GH); base minerals it lacks are bought
 by trading, which keeps 1,000 of each. A batch (`Memory.rooms[r].lab`) is one product and up to 1,000 of it.
@@ -269,6 +270,12 @@ The input labs are the planner's stamp inputs when both stand, else the pair wit
 of both; the outputs are the labs within range 2 of both inputs. The hub creep empties an input lab holding a
 reagent the batch does not use and an output lab holding anything but the product, or 500 of it, into the
 terminal, then loads the inputs from the terminal or storage. Every output lab off cooldown reacts.
+
+**Boosts.** A hauler or upgrader spawned while the storage and terminal hold enough of its compound for every
+part it boosts (30 each) gets `memory.boost`: KH for a hauler's CARRY, the best of XGH2O, GH2O and GH for an
+upgrader's WORK. Before working it goes to the boost lab, the last output lab, and waits there until it is
+boosted, unless it has under 1,200 ticks to live. While one waits, the hub's first jobs are emptying any other
+mineral from that lab and loading the compound and 20 energy per part, and the lab reacts nothing.
 
 **Worker energy** (`CreepAgent:acquireWorkerEnergy`): upgraders try the controller's link and container first;
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
@@ -413,7 +420,7 @@ see:
 | `sim.structure{user, room, x, y, type, energy?, store?}` | Place a finished structure, skipping the construction rules, optionally holding `energy` or the resources in `store` (`{K = 2000, ...}`); returns its id. |
 | `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
-| `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, or `nil`. |
+| `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, and `boosts` (boosted parts by compound), or `nil`. |
 | `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
 | `sim.time()` | `Game.time` as the bots see it. |

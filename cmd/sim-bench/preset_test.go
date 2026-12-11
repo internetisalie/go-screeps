@@ -178,3 +178,136 @@ func compoundsHeld(w *engine.World, room string) map[string]int {
 	}
 	return held
 }
+
+// Phase 2's Done when, on the industry preset: each starter colony reacts KH from what it
+// buys and boosts its haulers' CARRY with it, and every step a boosted hauler takes costs the
+// fatigue the reference's movement.js gives it.
+func TestStarterBoosts(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays a whole match")
+	}
+	world := engine.NewWorld()
+	rival := "W9N8"
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42)
+	runner := lua.NewLocalRunner(world, "W9N7")
+	defer runner.Close()
+	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
+		t.Fatal(err)
+	}
+	rooms := []string{"W9N7", rival}
+	boosted := map[string]int{}
+	steps := 0
+	for range 5000 {
+		before := boostedHaulers(world, rooms)
+		runner.StepTick()
+		for _, b := range before {
+			if checkBoostedStep(t, world, b) {
+				steps++
+			}
+		}
+		for _, b := range boostedHaulers(world, rooms) {
+			boosted[b.Room] = max(boosted[b.Room], b.boostedParts)
+		}
+	}
+	for _, room := range rooms {
+		if boosted[room] == 0 {
+			t.Errorf("%s boosted no hauler", room)
+		}
+	}
+	if steps == 0 {
+		t.Error("no boosted hauler took a loaded step")
+	}
+	t.Logf("boosted CARRY parts %v; %d loaded steps checked", boosted, steps)
+}
+
+// haulerState is a boosted hauler as a tick began.
+type haulerState struct {
+	ID, Room     string
+	X, Y         int
+	Fatigue      int
+	Load         int
+	boostedParts int
+}
+
+func boostedHaulers(w *engine.World, rooms []string) []haulerState {
+	var out []haulerState
+	for _, room := range rooms {
+		for _, e := range w.GetRoom(room).Entities {
+			if e.Type != engine.TypeCreep {
+				continue
+			}
+			n := 0
+			for _, p := range e.Body {
+				if p.Type == engine.PartCarry && p.Boost != "" {
+					n++
+				}
+			}
+			if n > 0 {
+				out = append(out, haulerState{e.ID, room, e.X, e.Y, e.Fatigue, e.UsedCapacity(""), n})
+			}
+		}
+	}
+	return out
+}
+
+// checkBoostedStep compares the fatigue of a boosted hauler that stepped within its room this
+// tick, its load unchanged, with movement.js: (non-MOVE non-CARRY parts plus
+// calcResourcesWeight) times the destination's rate, less 2 per MOVE part. It reports whether
+// the hauler took such a step.
+func checkBoostedStep(t *testing.T, w *engine.World, b haulerState) bool {
+	t.Helper()
+	room := w.GetRoom(b.Room)
+	c := room.Entities[b.ID]
+	if c == nil || (c.X == b.X && c.Y == b.Y) || b.Fatigue != 0 || c.UsedCapacity("") != b.Load || b.Load == 0 ||
+		c.X <= 0 || c.X >= 49 || c.Y <= 0 || c.Y >= 49 {
+		return false
+	}
+	heavy, moves := refHeavyParts(c.Body, b.Load)
+	rate := refFatigueRate(room, c.X, c.Y)
+	if want := max(0, heavy*rate-2*moves); c.Fatigue != want {
+		t.Errorf("%s stepped to %d,%d carrying %d: fatigue %d, movement.js gives %d", c.Name, c.X, c.Y, b.Load, c.Fatigue, want)
+	}
+	return true
+}
+
+// refHeavyParts is movement.js's weight for body holding load: parts other than MOVE and
+// CARRY, plus calcResourcesWeight's CARRY parts, taken from the back, each holding 50 times
+// its boost's capacity until the load is held. moves is the active MOVE parts.
+func refHeavyParts(body []engine.BodyPart, load int) (heavy, moves int) {
+	for _, p := range body {
+		switch p.Type {
+		case engine.PartMove:
+			if p.Hits > 0 {
+				moves++
+			}
+		case engine.PartCarry:
+		default:
+			heavy++
+		}
+	}
+	for i := len(body) - 1; i >= 0 && load > 0; i-- {
+		p := body[i]
+		if p.Type != engine.PartCarry || p.Hits <= 0 {
+			continue
+		}
+		capacity := 50
+		if p.Boost == "KH" {
+			capacity = 100
+		}
+		load -= min(load, capacity)
+		heavy++
+	}
+	return heavy, moves
+}
+
+// refFatigueRate is movement.js's fatigue per heavy part for a step onto x, y: 1 on a road,
+// 10 on swamp, else 2.
+func refFatigueRate(room *engine.Room, x, y int) int {
+	if room.HasRoad(x, y) {
+		return 1
+	}
+	if room.TerrainAt(x, y) == engine.TerrainMaskSwamp {
+		return 10
+	}
+	return 2
+}

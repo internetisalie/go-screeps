@@ -610,6 +610,17 @@ func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			tblSet(out, "fatigue", rt.IntValue(int64(e.Fatigue)))
 			tblSet(out, "hits", rt.IntValue(int64(e.Hits)))
 			tblSet(out, "user", rt.StringValue(h.world.Users[e.User]))
+			counts := map[string]int64{}
+			for _, p := range e.Body {
+				if p.Boost != "" {
+					counts[p.Boost]++
+				}
+			}
+			boosts := rt.NewTable()
+			for res, n := range counts {
+				tblSet(boosts, res, rt.IntValue(n))
+			}
+			tblSet(out, "boosts", rt.TableValue(boosts))
 			return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
 		}
 	}

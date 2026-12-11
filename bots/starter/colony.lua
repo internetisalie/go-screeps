@@ -882,6 +882,7 @@ function Colony:manageSpawning()
         creepMem.targetRoom = rmem.attackTarget
     end
 
+    creepMem.boost = Labs.pickBoost(room, roleToSpawn, body)
     local name = roleToSpawn .. "_" .. tostring(screeps.Game.time or 0)
     local res = spawn:spawnCreep(body, name, { memory = creepMem })
     rmem.nextSpawn = (res == screeps.OK) and ("spawning " .. roleToSpawn) or ("waiting to spawn " .. roleToSpawn)

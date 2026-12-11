@@ -5,6 +5,11 @@
 -- input labs with its reagents and empties the output labs (Labs.hubJob), and Labs.run runs
 -- every output lab it can. Trade (trade.lua) keeps BASE_STOCK of every base mineral, as much
 -- as a batch uses.
+--
+-- Boosts: a hauler or upgrader spawned while its compound is in stock carries memory.boost
+-- (Labs.pickBoost) and goes to the boost lab, the last output lab, before its work
+-- (Labs.boostCreep). While one waits, the hub loads that lab with the compound and energy
+-- first and it reacts nothing.
 
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
@@ -14,7 +19,7 @@ local Labs = {}
 -- Compounds kept in stock, the first short one made first: KH for haulers' CARRY, then the
 -- upgraders' GH line up to XGH2O.
 Labs.TARGETS = {
-    { res = "KH", want = 3000 },
+    { res = "KH", want = 1000 },
     { res = "XGH2O", want = 3000 },
     { res = "GH2O", want = 1000 },
     { res = "GH", want = 1000 },
@@ -24,6 +29,15 @@ Labs.BATCH = 1000
 Labs.BATCH_MIN = 100
 -- Product an output lab holds before the hub empties it, unless the batch is over.
 Labs.OUTPUT_EMPTY = 500
+
+-- Each role's boosted part and its compounds, best first.
+Labs.BOOSTS = {
+    hauler = { part = "carry", res = { "KH" } },
+    upgrader = { part = "work", res = { "XGH2O", "GH2O", "GH" } },
+}
+-- A creep with fewer ticks than this to live works unboosted: the boost no longer pays for
+-- the trip.
+Labs.BOOST_TTL = 1200
 
 local BASE <const> = { H = true, O = true, U = true, L = true, K = true, Z = true, X = true }
 
@@ -101,10 +115,11 @@ function Labs.step(product, held, depth)
 end
 
 ---The next batch for the colony: the reaction toward the first target it holds too little of.
+---Its rank is that target's place in Labs.TARGETS.
 ---@param held table<string, integer>
----@return {product: string, a: string, b: string, left: integer}|nil
+---@return {product: string, a: string, b: string, left: integer, rank: integer}|nil
 function Labs.choose(held)
-    for _, t in ipairs(Labs.TARGETS) do
+    for rank, t in ipairs(Labs.TARGETS) do
         if (held[t.res] or 0) < t.want then
             local product = Labs.step(t.res, held)
             if product then
@@ -113,7 +128,7 @@ function Labs.choose(held)
                 local reaction = screeps.LAB.REACTION_AMOUNT
                 amount = amount - amount % reaction
                 if amount >= Labs.BATCH_MIN then
-                    return { product = product, a = r[1], b = r[2], left = amount }
+                    return { product = product, a = r[1], b = r[2], left = amount, rank = rank }
                 end
             end
         end
@@ -208,6 +223,143 @@ function Labs.roles(room, rmem)
     return c.in1, c.in2, c.outputs, c.all
 end
 
+---The unboosted parts of creep that boost would boost.
+---@param body BodyPartDefinition[]|BodyPartType[]
+---@param part string
+---@return integer
+local function boostable(body, part)
+    local n = 0
+    for _, p in ipairs(body) do
+        if (type(p) == "table" and p.type == part and not p.boost) or p == part then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+---The compound a role's new creep with body should be boosted with: the best one the room's
+---storage and terminal hold enough of for every part, with labs to boost from; else nil.
+---@param room Room
+---@param role string
+---@param body BodyPartType[]
+---@return string|nil
+function Labs.pickBoost(room, role, body)
+    local b = Labs.BOOSTS[role]
+    if not b or not room.controller or room.controller.level < 6 then
+        return nil
+    end
+    local _, _, outputs = Labs.roles(room, screeps.Memory.rooms and screeps.Memory.rooms[room.name])
+    local n = boostable(body, b.part)
+    if #outputs == 0 or n == 0 then
+        return nil
+    end
+    local held = Labs.holdings(room, {})
+    for _, res in ipairs(b.res) do
+        if (held[res] or 0) >= n * screeps.LAB.BOOST_MINERAL then
+            return res
+        end
+    end
+    return nil
+end
+
+local wantCache = {} ---@type table<string, table>
+
+---The boost the room's labs are wanted for: the first creep (by name) waiting at home for one,
+---as {res, parts}; nil when none waits. Worked out once a tick.
+---@param room Room
+---@return {res: string, parts: integer}|nil
+function Labs.boostWant(room)
+    local now = screeps.Game.time or 0
+    local c = wantCache[room.name]
+    if c and c.time == now then
+        return c.want
+    end
+    local want, first = nil, nil
+    for _, creep in ipairs(scanRoom(room, screeps.FIND.MY_CREEPS)) do
+        local m = creep.memory
+        local b = m and m.boost and Labs.BOOSTS[m.role]
+        if b and m.room == room.name and (first == nil or creep.name < first) then
+            local n = boostable(creep.body, b.part)
+            if n > 0 then
+                want, first = { res = m.boost, parts = n }, creep.name
+            end
+        end
+    end
+    wantCache[room.name] = { time = now, want = want }
+    return want
+end
+
+---The boost lab: the last output lab, or nil.
+---@param outputs StructureLab[]
+---@return StructureLab|nil
+local function boostLabOf(outputs)
+    return outputs[#outputs]
+end
+
+---One tick of a creep that wants a boost (memory.boost): go to the boost lab and be boosted
+---once it holds enough. Returns true while that takes the creep's tick; false once it is
+---boosted or there is nothing to wait for, having cleared memory.boost.
+---@param creep Creep
+---@return boolean
+function Labs.boostCreep(creep)
+    local m = creep.memory
+    local b = m.boost and Labs.BOOSTS[m.role]
+    if not b then
+        m.boost = nil
+        return false
+    end
+    local room = creep.room
+    local rooms = screeps.Memory.rooms
+    local _, _, outputs = Labs.roles(room, rooms and rooms[room.name])
+    local lab = boostLabOf(outputs)
+    local n = boostable(creep.body, b.part)
+    if not lab or n == 0 or (creep.ticksToLive or 0) < Labs.BOOST_TTL or room.name ~= m.room then
+        m.boost = nil
+        return false
+    end
+    if not creep.pos:isNearTo(lab) then
+        creep:moveTo(lab, { range = 1 })
+        return true
+    end
+    -- memory.boost stays until the parts show boosted: the hub keeps the lab loaded for as long
+    -- as a creep wants it, and the boost lands only after this tick's intents.
+    if lab.mineralType == m.boost and lab.store[m.boost] >= n * screeps.LAB.BOOST_MINERAL
+        and lab.store.energy >= n * screeps.LAB.BOOST_ENERGY then
+        lab:boostCreep(creep)
+    end
+    return true
+end
+
+---The hub's job for the boost lab while a creep waits: empty another mineral, then bring the
+---compound, then energy, each for every part; nil when the lab is ready or nothing waits.
+---@param room Room
+---@param lab StructureLab
+---@param want {res: string, parts: integer}
+---@param store Structure
+---@param capacity integer
+---@return {from: Structure, to: Structure, res: string, amount: integer}|nil
+local function boostJob(room, lab, want, store, capacity)
+    local m = lab.mineralType
+    if m and m ~= want.res then
+        return { from = lab, to = store, res = m, amount = math.min(capacity, lab.store[m]) }
+    end
+    local needs = {
+        { res = want.res, n = want.parts * screeps.LAB.BOOST_MINERAL - (lab.store[want.res] or 0) },
+        { res = "energy", n = want.parts * screeps.LAB.BOOST_ENERGY - lab.store.energy },
+    }
+    for _, need in ipairs(needs) do
+        if need.n > 0 then
+            for _, src in ipairs({ room.terminal, room.storage }) do
+                local have = src and src.store[need.res] or 0
+                if have > 0 then
+                    return { from = src, to = lab, res = need.res, amount = math.min(capacity, need.n, have) }
+                end
+            end
+        end
+    end
+    return nil
+end
+
 ---Keep room's batch (rmem.lab) going: start the next one when the last is done, and run
 ---every output lab that can react.
 ---@param room Room
@@ -224,15 +376,22 @@ function Labs.run(room, rmem)
             or (held[batch.b] or 0) < screeps.LAB.REACTION_AMOUNT) then
         batch = nil
     end
-    if not batch then
-        batch = Labs.choose(held)
+    -- A batch toward an earlier target takes over: with one output lab a batch takes thousands
+    -- of ticks, and the reagents for KH may arrive while an intermediate is reacting.
+    local fresh = Labs.choose(held)
+    if not batch or (fresh and fresh.rank < (batch.rank or math.maxinteger)) then
+        batch = fresh
         rmem.lab = batch
     end
     if not batch or in1.mineralType ~= batch.a or in2.mineralType ~= batch.b then
         return
     end
     local per = screeps.LAB.REACTION_AMOUNT
+    local reserved = Labs.boostWant(room) and boostLabOf(outputs)
     for _, out in ipairs(outputs) do
+        if out == reserved then
+            break
+        end
         if batch.left <= 0 or in1.store[batch.a] < per or in2.store[batch.b] < per then
             break
         end
@@ -260,6 +419,14 @@ function Labs.hubJob(room, rmem, capacity)
     if not in1 or not in2 then
         return nil
     end
+    local want = Labs.boostWant(room)
+    local boostLab = want and boostLabOf(outputs)
+    if boostLab then
+        local job = boostJob(room, boostLab, want --[[@as table]], store, capacity)
+        if job then
+            return job
+        end
+    end
     local batch = rmem.lab
     local inputs = { { lab = in1, res = batch and batch.a }, { lab = in2, res = batch and batch.b } }
     for _, i in ipairs(inputs) do
@@ -269,7 +436,7 @@ function Labs.hubJob(room, rmem, capacity)
         end
     end
     for _, out in ipairs(outputs) do
-        local m = out.mineralType
+        local m = out ~= boostLab and out.mineralType
         if m and (not batch or m ~= batch.product or out.store[m] >= Labs.OUTPUT_EMPTY) then
             return { from = out, to = store, res = m, amount = math.min(capacity, out.store[m]) }
         end
