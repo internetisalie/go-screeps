@@ -5,10 +5,12 @@ package engine
 //
 // The market counts are the colony's deals, whichever side made them: MineralsSold and
 // MineralsBought are units of resources other than energy, and MarketVolume is the credits
-// those deals moved, energy included, in millicredits.
+// those deals moved, energy included, in millicredits. CompoundsReacted is the units its labs'
+// runReaction made, and PartsBoosted the creep parts its labs' boostCreep boosted.
 type ColonyOutput struct {
 	EnergyDelivered, BuildProgress, StructuresCompleted, UpgradeProgress, CreepsSpawned int64
 	MineralsExtracted, MineralsSold, MineralsBought, MarketVolume                       int64
+	CompoundsReacted, PartsBoosted                                                      int64
 }
 
 func (w *World) TrackOutput() {
@@ -43,6 +45,15 @@ func (w *World) noteTrade(user, res string, amount int, cost int64, sold bool) {
 		o.MineralsSold += int64(amount)
 	default:
 		o.MineralsBought += int64(amount)
+	}
+}
+
+// noteLabs counts compound units user's labs reacted and creep parts they boosted. Caller
+// holds the write lock.
+func (w *World) noteLabs(user string, reacted, boosted int) {
+	if o := w.output[user]; o != nil {
+		o.CompoundsReacted += int64(reacted)
+		o.PartsBoosted += int64(boosted)
 	}
 }
 

@@ -232,7 +232,7 @@ func processLabs(w *World, actions []LabAction) {
 		}
 		switch a.Kind {
 		case LabBoostCreep:
-			boostCreep(room, lab, a)
+			w.noteLabs(lab.User, 0, boostCreep(room, lab, a))
 		case LabUnboostCreep:
 			unboostCreep(w, room, lab, a, botTime)
 		case LabRunReaction, LabReverseReaction:
@@ -241,7 +241,9 @@ func processLabs(w *World, actions []LabAction) {
 			}
 			reacted[lab.ID] = true
 			if a.Kind == LabRunReaction {
-				runReaction(room, lab, a, botTime)
+				if runReaction(room, lab, a, botTime) {
+					w.noteLabs(lab.User, LabReactionAmount, 0)
+				}
 			} else {
 				reverseReaction(room, lab, a, botTime)
 			}
@@ -270,28 +272,30 @@ func reagentLab(room *Room, lab *Entity, id string) *Entity {
 }
 
 // runReaction is labs/run-reaction.js: LabReactionAmount of each reagent makes as much of the
-// product, and the lab cools down for the product's REACTION_TIME.
-func runReaction(room *Room, lab *Entity, a LabAction, botTime int64) {
+// product, and the lab cools down for the product's REACTION_TIME. It reports whether the lab
+// reacted.
+func runReaction(room *Room, lab *Entity, a LabAction, botTime int64) bool {
 	if lab.CooldownTime > botTime {
-		return
+		return false
 	}
 	lab1, lab2 := reagentLab(room, lab, a.Lab1), reagentLab(room, lab, a.Lab2)
 	if lab1 == nil || lab2 == nil {
-		return
+		return false
 	}
 	if lab.Store[lab.LabMineral()]+LabReactionAmount > LabMineralCapacity {
-		return
+		return false
 	}
 	m1, m2 := lab1.LabMineral(), lab2.LabMineral()
 	product := Reactions[m1][m2]
 	if product == "" || lab.LabMineral() != "" && lab.LabMineral() != product {
-		return
+		return false
 	}
 	lab.AddStore(product, LabReactionAmount)
 	lab.CooldownTime = botTime + int64(ReactionTime[product])
 	lab1.SubStore(m1, LabReactionAmount)
 	lab2.SubStore(m2, LabReactionAmount)
 	lab.SetAction(LabRunReaction, lab1.X, lab1.Y)
+	return true
 }
 
 // productLab is a lab of room that can take LabReactionAmount more of its mineral, as
@@ -335,20 +339,21 @@ func reverseReaction(room *Room, lab *Entity, a LabAction, botTime int64) {
 
 // boostCreep is labs/boost-creep.js: each part the lab's mineral boosts takes LabBoostMineral
 // of it and LabBoostEnergy, TOUGH parts from the front and others from the back, while the lab
-// has enough of both, up to BodyParts parts when that is set.
-func boostCreep(room *Room, lab *Entity, a LabAction) {
+// has enough of both, up to BodyParts parts when that is set. It returns the parts boosted.
+func boostCreep(room *Room, lab *Entity, a LabAction) int {
 	mineral := lab.LabMineral()
 	if mineral == "" || lab.Store[mineral] < LabBoostMineral || lab.Store[ResourceEnergy] < LabBoostEnergy {
-		return
+		return 0
 	}
 	creep := room.Entities[a.CreepID]
 	if creep == nil || creep.Type != TypeCreep || creep.Spawning || ChebyshevDist(lab.X, lab.Y, creep.X, creep.Y) > 1 {
-		return
+		return 0
 	}
 	parts := boostOrder(creep, mineral, a.BodyParts)
 	if len(parts) == 0 {
-		return
+		return 0
 	}
+	n := 0
 	for _, i := range parts {
 		if lab.Store[mineral] < LabBoostMineral || lab.Store[ResourceEnergy] < LabBoostEnergy {
 			break
@@ -356,9 +361,11 @@ func boostCreep(room *Room, lab *Entity, a LabAction) {
 		creep.Body[i].Boost = mineral
 		lab.SubStore(mineral, LabBoostMineral)
 		lab.SubStore(ResourceEnergy, LabBoostEnergy)
+		n++
 	}
 	creep.recalcBody()
 	creep.SetAction("healed", lab.X, lab.Y)
+	return n
 }
 
 // boostOrder is the parts boostCreep boosts, in order: those mineral boosts, TOUGH parts from

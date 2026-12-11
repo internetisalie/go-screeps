@@ -321,7 +321,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 
 | Flag | Effect |
 |---|---|
-| `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, market (credits, minerals extracted, sold and bought, deal volume), and CPU (mean, percentiles, interrupts, bucket). |
+| `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, market (credits, minerals extracted, sold and bought, deal volume), labs (compound units reacted, creep parts boosted), and CPU (mean, percentiles, interrupts, bucket). |
 | `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
 | `-oscillation N` | Lists the N longest episodes of creeps moving without getting anywhere (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |
 | `-idle N` | Lists the N longest episodes of workers going 300 ticks without working (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |

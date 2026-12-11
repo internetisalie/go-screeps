@@ -87,6 +87,7 @@ func (p *outcomeProbe) report() {
 		fmt.Printf("bot=%q output=%+v\n", name, out)
 		fmt.Printf("bot=%q market credits=%s extracted=%d sold=%d bought=%d volume=%s\n", name,
 			formatCredits(p.world.Credits(vm.UserID)), out.MineralsExtracted, out.MineralsSold, out.MineralsBought, formatCredits(out.MarketVolume))
+		fmt.Printf("bot=%q labs reacted=%d boosted_parts=%d\n", name, out.CompoundsReacted, out.PartsBoosted)
 		percentile := func(n int) time.Duration { return d[(len(d)*n+99)/100-1] }
 		fmt.Printf("bot=%q turns=%d errors=%d p50=%v p95=%v p99=%v applied_actions=%v\n", name, len(d), p.errors[name], percentile(50), percentile(95), percentile(99), p.actions[name])
 		c := p.cpu[name]

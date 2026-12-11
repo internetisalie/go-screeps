@@ -188,8 +188,10 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    chain past KH (UL and ZK, ghodium, GH) is checked by scenario: on the preset, credits run down
    to the reserve buying K and H by about tick 8,000, and the GH line gets no further than UL in
    12,000 ticks.
-10. **Benchmarks.** `ColonyOutput` counts compounds reacted and boosted parts; `sim-bench
-    -outcomes` reports them.
+10. **Benchmarks.** Done: `ColonyOutput` counts the compound units each player's labs react
+    (`CompoundsReacted`) and the creep parts they boost (`PartsBoosted`); `sim-bench -outcomes`
+    reports them as a `labs` line, and `TestStarterBoosts` checks them against what each colony
+    holds.
 11. **Viewer.** The lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8),
     lab pipelines (UC-10.7), and the Energy layer for every resource (UC-10.5), with reaction
     and boost events and sandbox labs; each from mockups first. Depends on the engine task each

@@ -194,6 +194,7 @@ func TestStarterBoosts(t *testing.T) {
 	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
 		t.Fatal(err)
 	}
+	world.TrackOutput()
 	rooms := []string{"W9N7", rival}
 	boosted := map[string]int{}
 	steps := 0
@@ -217,6 +218,7 @@ func TestStarterBoosts(t *testing.T) {
 	if steps == 0 {
 		t.Error("no boosted hauler took a loaded step")
 	}
+	checkLabOutput(t, world, rooms)
 	t.Logf("boosted CARRY parts %v; %d loaded steps checked", boosted, steps)
 }
 
@@ -310,4 +312,33 @@ func refFatigueRate(room *engine.Room, x, y int) int {
 		return 10
 	}
 	return 2
+}
+
+// checkLabOutput checks that ColonyOutput counts each colony's reactions and boosts: at least
+// what its labs and boosted creeps hold now.
+func checkLabOutput(t *testing.T, w *engine.World, rooms []string) {
+	t.Helper()
+	for _, room := range rooms {
+		var owner string
+		parts := 0
+		for _, e := range w.GetRoom(room).Entities {
+			if e.Type == engine.StructureController {
+				owner = e.User
+			}
+			for _, p := range e.Body {
+				if p.Boost != "" {
+					parts++
+				}
+			}
+		}
+		made := 0
+		for _, n := range compoundsHeld(w, room) {
+			made += n
+		}
+		out := w.ColonyOutput(owner)
+		if out.CompoundsReacted < int64(made) || out.PartsBoosted < int64(parts) || out.PartsBoosted == 0 {
+			t.Errorf("%s: reacted %d boosted %d; holds %d compound and %d boosted parts", room,
+				out.CompoundsReacted, out.PartsBoosted, made, parts)
+		}
+	}
 }

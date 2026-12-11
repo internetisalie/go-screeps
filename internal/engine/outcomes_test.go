@@ -50,6 +50,27 @@ func TestColonyOutputMineralsExtracted(t *testing.T) {
 	checkOutput(t, w, user, ColonyOutput{MineralsExtracted: 2 * 2 * HarvestMineralPower})
 }
 
+// ColonyOutput counts the units each reaction makes and the parts each boost boosts, for the
+// labs' owner.
+func TestColonyOutputLabs(t *testing.T) {
+	w, _, owner, labs := labRoom(t, nil, map[string]int{"H": 10}, map[string]int{"O": 12})
+	w.TrackOutput()
+	if code := w.QueueLabAction(owner, reaction(LabRunReaction, labs, 1, 2)); code != OK {
+		t.Fatalf("runReaction: %d", code)
+	}
+	w.Step()
+	checkOutput(t, w, owner, ColonyOutput{CompoundsReacted: LabReactionAmount})
+
+	w, _, owner, labs = labRoom(t, map[string]int{"KH": 70, "energy": 1000})
+	w.TrackOutput()
+	c := labCreep(t, w, 21, PartCarry, PartCarry, PartCarry, PartMove)
+	if code := w.QueueLabAction(owner, LabAction{Kind: LabBoostCreep, LabID: labs[0].ID, CreepID: c.ID}); code != OK {
+		t.Fatalf("boostCreep: %d", code)
+	}
+	w.Step()
+	checkOutput(t, w, owner, ColonyOutput{PartsBoosted: 2})
+}
+
 func checkOutput(t *testing.T, w *World, user string, want ColonyOutput) {
 	t.Helper()
 	got := w.ColonyOutput(user)
