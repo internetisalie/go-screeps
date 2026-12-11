@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"go-screeps/internal/screeps"
@@ -65,6 +66,21 @@ func TestTileCost(t *testing.T) {
 		got := tileCostOf(c.terrain, c.objs, users)
 		if got.pathLine() != c.path || got.terrainLine(c.terrain) != c.fatigue {
 			t.Errorf("%s %+v: got %q / %q, want %q / %q", c.terrain, c.objs, got.pathLine(), got.terrainLine(c.terrain), c.path, c.fatigue)
+		}
+	}
+}
+
+// boostEffects names each part and action a compound boosts with its multiplier.
+func TestBoostEffects(t *testing.T) {
+	cases := map[string][]string{
+		"KH":    {"carry capacity ×2"},
+		"XGH2O": {"work upgrade ×2"},
+		"GO":    {"tough damage ×0.7"},
+		"K":     nil,
+	}
+	for res, want := range cases {
+		if got := boostEffects(res); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", res, got, want)
 		}
 	}
 }

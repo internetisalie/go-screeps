@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 
+	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
 	"go-screeps/internal/ui/widgets"
 
@@ -174,6 +175,9 @@ func (c entityCard) telemetryRows() []core.Widget {
 		}
 		rows = append(rows, stacked.gauge("Cooldown", value, cd.remaining, cd.full, sty.Gauge.Cooldown, th))
 	}
+	if d.lab != nil {
+		rows = append(rows, labSection{lab: d.lab, th: th}.rows()...)
+	}
 	if sp := d.spawning; sp != nil {
 		rows = append(rows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), sty.Gauge.Spawn, th))
 	}
@@ -203,6 +207,15 @@ func (c entityCard) resourceRows() []core.Widget {
 	if d.regen != nil {
 		rem := *d.regen
 		rows = append(rows, stacked.gauge("Regen", fmt.Sprintf("%d ticks", rem), 300-min(300, rem), 300, sty.Gauge.Regen, th))
+	}
+	if l := d.lab; l != nil {
+		mineral := "None"
+		if l.mineral != "" {
+			mineral = fmt.Sprintf("%s %d", l.mineral, l.amount)
+		}
+		rows = append(rows,
+			stacked.gauge("Mineral", fmt.Sprintf("%s / %d", mineral, engine.LabMineralCapacity), l.amount, engine.LabMineralCapacity, sty.Gauge.Mineral, th),
+			stacked.gauge("Energy", fmt.Sprintf("%d / %d", l.energy, engine.LabEnergyCapacity), l.energy, engine.LabEnergyCapacity, sty.Gauge.Energy, th))
 	}
 	if d.mineralAmount != nil {
 		amt := *d.mineralAmount

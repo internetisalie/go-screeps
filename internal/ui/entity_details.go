@@ -24,6 +24,7 @@ type entityDetails struct {
 	spawning                    *spawnDetails
 	site                        *siteDetails
 	cooldown                    *cooldownDetails
+	lab                         *labDetails
 	assignment                  *creepAssignment // from the creep's bot Memory; only the selection card reads it
 }
 
@@ -97,24 +98,39 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 		d.controller = describeController(obj, tick)
 	case "spawn", "invaderCore":
 		d.spawning = describeSpawn(obj, tick)
+	case "lab": // the mineral and energy gauges stand for its store
+		d.lab, d.store = describeLab(obj), nil
 	case "constructionSite":
 		d.site = &siteDetails{}
 		d.site.structureType, _ = obj.Raw["structureType"].(string)
 		d.site.progress, _ = intField(obj.Raw, "progress")
 		d.site.total, _ = intField(obj.Raw, "progressTotal")
 	}
+	d.cooldown = describeCooldown(obj, d.lab, remaining)
+	return d
+}
+
+// describeCooldown is the cooldown of a structure that has one, or nil. lab is the lab's
+// details when obj is one: its cooldown runs out of its compound's reaction time.
+func describeCooldown(obj screeps.RoomObject, lab *labDetails, remaining func(string) *int) *cooldownDetails {
 	if full, ok := cooldownFull[obj.Type]; ok {
 		n, _ := intField(obj.Raw, "cooldown") // the snapshot leaves out a cooldown of 0
-		d.cooldown = &cooldownDetails{remaining: n, full: max(full, n)}
+		return &cooldownDetails{remaining: n, full: max(full, n)}
 	}
-	if obj.Type == "terminal" { // a terminal keeps the tick its cooldown ends
-		n := 0
-		if left := remaining("cooldownTime"); left != nil {
-			n = *left
-		}
-		d.cooldown = &cooldownDetails{remaining: n, full: max(engine.TerminalCooldown, n)}
+	full := 0
+	switch obj.Type {
+	case "terminal":
+		full = engine.TerminalCooldown
+	case "lab":
+		full = max(engine.ReactionTime[lab.mineral], 1)
+	default:
+		return nil
 	}
-	return d
+	n := 0 // a terminal or lab keeps the tick its cooldown ends
+	if left := remaining("cooldownTime"); left != nil {
+		n = *left
+	}
+	return &cooldownDetails{remaining: n, full: max(full, n)}
 }
 
 type controllerDetails struct {

@@ -103,3 +103,53 @@ func TestSelectionCardTerminal(t *testing.T) {
 		}
 	}
 }
+
+// A lab's card shows its mineral against 3,000 and energy against 2,000, its cooldown, the
+// reaction its neighbours feed it, and what its compound boosts; an input lab shows no
+// reaction.
+func TestSelectionCardLab(t *testing.T) {
+	sc, _, _ := testScene(t)
+	lab := func(id string, x, y int, store map[string]any, raw map[string]any) screeps.RoomObject {
+		return screeps.RoomObject{ID: id, Type: "lab", X: x, Y: y, Hits: 500, HitsMax: 500, Store: store, Raw: raw}
+	}
+	sc.snap.Objects = append(sc.snap.Objects,
+		lab("out", 5, 5, map[string]any{"KH": 415.0}, map[string]any{"cooldownTime": float64(sc.snap.GameTime + 6)}),
+		lab("far", 9, 9, map[string]any{"H": 100.0}, nil), // out of range 2: feeds nothing
+		lab("in1", 6, 6, map[string]any{"K": 100.0, "energy": 40.0}, nil),
+		lab("in2", 6, 7, map[string]any{"H": 100.0}, nil),
+		lab("half", 20, 20, map[string]any{"OH": 50.0}, nil), // only one reagent lab beside it
+		lab("lone", 21, 21, map[string]any{"O": 50.0}, nil),
+	)
+	sc.cam.SelectedX, sc.cam.SelectedY = 5, 5
+	var m worldModel
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	dump := tt.Dump()
+	for _, want := range []string{"KH 415 / 3000", "0 / 2000", "6 ticks", "Reaction", "(6, 6)", "(6, 7)", "carry capacity ×2", "30 KH + 20 energy per part"} {
+		if !strings.Contains(dump, want) {
+			t.Errorf("no %q:\n%s", want, dump)
+		}
+	}
+	if strings.Contains(dump, "Store") {
+		t.Errorf("a lab's card has a Store row besides its mineral and energy:\n%s", dump)
+	}
+
+	sc.cam.SelectedX, sc.cam.SelectedY = 20, 20
+	tt = gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	if dump = tt.Dump(); strings.Contains(dump, "Reaction") {
+		t.Errorf("a lab fed by one reagent lab shows a reaction:\n%s", dump)
+	}
+
+	sc.cam.SelectedX, sc.cam.SelectedY = 6, 6
+	tt = gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	dump = tt.Dump()
+	for _, want := range []string{"K 100 / 3000", "40 / 2000"} {
+		if !strings.Contains(dump, want) {
+			t.Errorf("input lab: no %q:\n%s", want, dump)
+		}
+	}
+	for _, unwanted := range []string{"Reaction", "Boosts with"} {
+		if strings.Contains(dump, unwanted) {
+			t.Errorf("input lab shows %q", unwanted)
+		}
+	}
+}

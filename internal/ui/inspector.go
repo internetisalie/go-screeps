@@ -252,6 +252,9 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 			controls = s.controllerSandboxButton(selObj)
 		}
 		d := describeEntity(selObj, s.snap.GameTime)
+		if d.lab != nil {
+			d.lab.reaction = labReactionOf(selObj, d.lab, s.snap.Objects)
+		}
 		d.assignment = s.creepAssignment(selObj)
 		rows = append(rows, entityCard{details: d, users: s.snap.Users, trailing: controls, th: th})
 	} else {

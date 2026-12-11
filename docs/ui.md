@@ -196,7 +196,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   cooldown, reservation and upgrade block; construction-site structure and progress; link and
   extractor cooldown; source energy and regeneration; mineral type and amount; spawning creep and
   progress (spawns and invader cores); store, with every resource on a grid when it holds more than
-  one; a terminal's cooldown; decay. A creep adds fatigue, its body as lettered part
+  one; a terminal's cooldown; a lab's mineral (of 3,000) and energy (of 2,000) in place of the store,
+  its cooldown out of its compound's reaction time, the reaction two labs within range 2 feed it
+  (`lab_section.go`: reagent chips with their labs' tiles, then the product; shown only when both
+  stand), and what its compound boosts at 30 of it and 20 energy a part
+  ([UC-10.3 mockup](mockups/UC-10.3-lab-AB.png)); decay. A creep adds fatigue, its body as lettered part
   tiles with TTL, `Role:` and `Task:` lines, and an `Action:` line from the engine's action log (last
   tick's action and target tile, or Idle). Role and task come from `Memory.creeps[name]`, read off the
   UI thread once a tick (`creep_assignment.go`): `role`, a `job` (`Hive.act`) or `builderOrder`, and
