@@ -3,6 +3,12 @@ local screeps <const> = require("screeps")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
 local Hive <const> = require("hive")
+local Compose <const> = require("compose")
+
+-- Values for the arbiter: a new room's sources, eventually, shared over the creeps that win it.
+local CLAIM_VALUE <const> = 10
+local PIONEER_VALUE <const> = 5
+local TRAVEL <const> = 50
 
 local function expandTarget(c)
     return { targetRoom = c.memory.expandRoom }
@@ -28,6 +34,11 @@ function M.wants(c, energyCap)
         end
         return { claimer = 1 }
     end
+end
+
+function M.requests(c)
+    local out = Compose.add({}, Compose.short(c, "claimer"), function() return Compose.want("claimer", CLAIM_VALUE, "claiming " .. tostring(c.memory.expandRoom), { travel = TRAVEL }) end)
+    return Compose.add(out, Compose.short(c, "pioneer"), function() return Compose.want("pioneer", PIONEER_VALUE, "building a spawn", { travel = TRAVEL }) end)
 end
 
 function M.report(c)

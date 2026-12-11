@@ -4,10 +4,11 @@ Plan: building a bot out of strategy modules, one per concern (economy, defence,
 offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-11):** step 1 is done: the composer and a fixed-order arbiter (`bots/shared/compose.lua`)
-run the starter as six modules (`bots/starter/mod/`), and step 2 is done: `sim-bench -measure` scores a bot
-version, with the starter's baseline below. The scoring arbiter (needs and wants) is a design. The raider is
-still a whole program ([bots.md](bots.md)).
+**Status (2026-12-11):** steps 1–3 are done. `bots/shared/compose.lua` runs a bot from strategy modules
+with either of two arbiters, a fixed order or scoring by needs and wants; the starter is six modules
+(`bots/starter/mod/`) that support both, and runs on the fixed order until scoring measures at least as
+well ([Open](#open)). `sim-bench -measure` compares bot versions. The raider is still a whole program
+([bots.md](bots.md)).
 
 ## Where the bots stand
 
@@ -34,13 +35,14 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@field adopt? fun(parts, creep): string|nil        -- a role for a creep without one, by its body
 ---@field sense? fun(c)                               -- reads the room, sets c.facts; towers, links
 ---@field wants? fun(c, energyCap): table<string, integer> -- how many of its roles it wants alive
----@field urgent? fun(c, energyAvail, energyCap): SpawnRequest[] -- spawns ahead of the roster
+---@field urgent? fun(c, energyAvail, energyCap): UrgentRequest[] -- fixed order: spawns ahead of the roster
+---@field requests? fun(c, energyAvail, energyCap): SpawnRequest[] -- scoring: its needs and wants
 ---@field decorate? fun(c, role, body, memory)        -- adds to any new creep's memory (boosts)
 ---@field run? fun(c)                                 -- labs, trade: room work after spawning
 ---@field report? fun(c)                              -- the decision log
 
 ---@class StrategyRole
----@field priority integer           -- lower spawns first
+---@field priority? integer          -- fixed order: lower spawns first
 ---@field body fun(budget, c): BodyPartType[]|nil
 ---@field run fun(creep)
 ---@field minCost? integer           -- shown while saving when no body fits yet
@@ -48,12 +50,15 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@field deferrable? boolean        -- skips its turn when the bucket is critical
 ---@field spawnMemory? fun(c): table -- added to a new creep's memory (targetRoom)
 
----@class SpawnRequest
+---@class UrgentRequest
 ---@field role string
 ---@field priority integer
 ---@field budget? integer|"available" -- default the room's capacity
 ---@field memory? table               -- in place of the role's spawnMemory (aidFrom)
 ```
+
+Both arbiters take the roster from `wants`, refreshed when the composition's `roster` says it is due; a
+composition names its arbiter (`arbiter = "fixed"` or `"scoring"`) and, for scoring, its `spawns`.
 
 **One owner per role.** `Compose.bot` refuses two modules that claim the same role name, so `defender`
 means one thing in a bot. A module that needs another's creeps asks through facts, never by spawning that
@@ -63,7 +68,7 @@ role itself.
 writes and the rest read. The starter's modules share `facts.threatLevel` (defence), which holds back
 remotes, expansion, minerals and the assault; the remote, expansion and attack rooms are in room memory.
 
-## The arbiter (fixed order, built)
+## The fixed-order arbiter
 
 Per owned room, each tick, `compose.lua`:
 
@@ -101,71 +106,67 @@ keeps for itself (`Trade.ENERGY_FLOOR`, `Trade.STORAGE_FLOOR`); the arbiter does
 `bucketSave`, the composition's `plan` runs through `Hive.maintain` and then its `background` work. Each
 change of state is logged once.
 
-## Scoring: needs and wants (planned)
+## The scoring arbiter: needs and wants
 
 The fixed order reproduces the starter's old `if … elseif` chain, which nobody showed to be right, and it
 cannot be: the best next creep depends on the room's state. It also has hazards of its own: the order is
 the sum of numbers set in separate modules, so no file states it, and mixing modules interleaves them by
 accident; any module's `urgent` request can hold every spawn for good; bands are a convention nothing
-enforces; equal priorities fall back to role names. The scoring arbiter replaces it.
+enforces; equal priorities fall back to role names. The scoring arbiter (`spawnScored` in `compose.lua`)
+ranks what modules ask for instead.
 
-**Two tiers.** Every spawn request is a *need* or a *want*, and every need ranks above every want:
+**Two tiers.** Each module's `requests` returns spawn requests, each a *need* or a *want*
+(`Compose.need`, `Compose.want`), one per creep. Every need ranks above every want:
 
-- A **need** is a creep whose absence causes a loss: the economy collapsing, a room or structures lost, the
-  controller downgrading, an investment wasted (a reserved remote lapsing). Needs rank by what delay
-  costs, never by what the creep costs. An expensive need is paid for, and the room saves for it.
-- A **want** is discretionary growth: more upgraders, scouts, remotes, an assault wave. Wants rank by
-  value per cost, in energy and spawn time, and get what needs leave.
-
-A ratio over all requests would rank a 50-energy scout above a 1,300-energy replacement miner; the tiers
-are what prevent that.
-
-**A need names its loss.** If a module could call anything a need, everything would be one. A need
-states the loss and when it starts, in energy per tick so that needs compare: "income −20/t in 80 ticks"
-(a miner dying), "spawn lost in about 300 ticks at this damage rate" (hostiles the towers cannot hold), "all
-income now" (no harvester and no miner). The decision log shows the reason of every need that spawns or
-holds the spawn, so a bogus one is visible. The old special cases become needs: the bootstrap harvester is
-the need with the largest loss, and aid to a neighbour is a need on that neighbour's behalf.
-
-**The tier comes from the state, not the role.** The first upgrader keeps the controller from downgrading
-and is a need; the third is a want. The first defender under a threat the towers cannot handle is a need;
-a standing guard in peace is a want. A role can therefore appear in both tiers.
+- A **need** is a creep whose absence causes a loss. Needs rank by `loss`, energy per tick, largest first,
+  never by what the creep costs: an expensive need is paid for, and the room saves for it.
+- A **want** is discretionary growth. Wants rank by `value` (energy per tick; a number, or a function of
+  the body) times the life the creep has left after spawning (3 ticks a part) and `travel`, per energy;
+  a body with a CLAIM part lives 600 ticks. They get what needs leave.
 
 ```lua
 ---@class SpawnRequest
 ---@field role string
 ---@field kind "need"|"want"
----@field reason string    -- for the decision log
----@field loss? number     -- need: energy per tick lost while it is unmet
----@field from? integer    -- need: ticks until the loss starts; 0 = now
----@field value? number    -- want: energy per tick it adds once working
+---@field reason string             -- for the decision log and the viewer's next-spawn line
+---@field loss? number              -- need: energy per tick lost while it is unmet
+---@field from? integer             -- need: ticks until it is due; 0 or nil = now
+---@field value? number|fun(body): number -- want: energy per tick it adds once working
+---@field travel? integer           -- want: ticks to reach where it works
 ---@field budget? integer|"available"
 ---@field memory? table
 ```
 
-**Ranking.** Needs due now (the loss starts before a body spawned now could arrive) go first, largest
-`loss` first. Then wants, by net value per unit of whichever resource binds: energy when the room is saving,
-spawn time when energy is plentiful (a body takes 3 ticks a part, and a creep's value accrues only over its
-life left after spawning and travel).
+**The tier comes from the state, not the role.** The starter's first upgrader is a need only while the
+controller is within 5,000 ticks of downgrading; its other upgraders are wants. Defenders are needs while
+the room has hostiles and wants as a standing guard.
 
-**Look-ahead.** A need that is not yet due is a reservation: a miner dying in 80 ticks reserves its body's
-energy and spawn time from when it must start spawning. A want may not start a spawn, or spend saved
-energy, that would make a reserved need late.
+**Per idle spawn**, the primary first:
 
-**Gap-filling.** While the room saves for a need, a want may still spawn, but only when it delays nothing:
-the spawn would otherwise stand idle and the energy it spends is not what the need is waiting for.
+1. the next due need, if any: spawned if the energy is there, else the room saves for it and nothing
+   else spawns;
+2. else the best want that a **reservation** allows: a need with `from` > 0 (a worker dying soon) is not
+   spawned but holds what it will need from when it must start (`from` minus its spawn time): no want may
+   still be spawning then unless another spawn will be free, and the energy left after the want, refilling
+   at `facts.income` per tick up to capacity, must cover it. A want a reservation holds is passed over for
+   the next one; if the best allowed want cannot be afforded, the room saves for it;
+3. nothing asked: "idle (economy full)", which the starter's surplus-upgrader rule reads.
 
-**Values in one unit.** Energy per tick: income for the economy, controller progress (energy spent) for
-upgraders, the energy value of what is saved for defence, the energy denied the enemy for offence. The
-estimates start rough and are tuned against the measure (below).
+**The decision log** (`Hive.notice`) names the due need that takes or holds the spawn and its reason
+("W9N7: defender needed: threat 2, 3 hostiles"), once each time it changes, and warns when a want has been
+short for 3,000 ticks (`starveAfter`).
 
-**Every spawn.** The arbiter fills each idle spawn in the room, not only the primary one, from the same
-ranked list.
+**The starter's needs and wants** (`requests` in each module of `bots/starter/mod/`; values are energy
+per tick, set as named constants and tuned against the measure):
 
-**What counts as correct** is measured, not argued: over several seeds in `sim-bench`, time to each
-controller level, energy income, and survival and wins against the raider. The fixed-order arbiter stays
-as the baseline; the scoring arbiter replaces it in the starter when it does at least as well on all
-three.
+| Module | Needs (loss) | Wants (value) |
+|---|---|---|
+| economy | no harvester or miner (1,000), miners but no hauler (900), each miner, harvester or hauler short (10 × sources ÷ the role's roster), the same for one dying within 300 ticks (reservation), the first upgrader near a downgrade (10 × sources) | upgraders (WORK parts), builders (5 × WORK with sites, else WORK) |
+| defense | each defender under threat (800; the first from the energy there is), aid to a neighbour (300) | standing guard (2) |
+| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | scout (1), remote harvesters (half of 2 × WORK, up to 5), remote haulers (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
+| expansion | — | claimer (10), pioneers (5) |
+| industry | — | hub (5), mineral harvester (WORK) |
+| assault | — | each wave member (3) |
 
 ## The measure
 
@@ -184,8 +185,23 @@ The baseline, the starter of step 1 on seeds 1–5 over 30,000 ticks (`cmd/sim-b
 | Rooms, spawns at the end | 2–3 rooms, 2–3 spawns |
 | Against the raider | wins 5 of 5: the raider loses its last spawn between ticks 10,782 and 17,535 |
 
-RCL 3 takes about 11,500 ticks after RCL 2: the slowest stretch, and the first place a better spawn order
-should show.
+**Fixed order against scoring**, the same starter on seeds 1–10 over 30,000 ticks (medians):
+
+| | Fixed order | Scoring |
+|---|---|---|
+| RCL 3 | 12,396 | 13,210 |
+| RCL 4 | 26,399 (6 of 10) | 26,698 (5 of 10) |
+| Energy per tick, match / last 1,000 | 39.3 / 62.3 | 38.7 / 61.8 |
+| Kept its colony | 9 of 10 | 10 of 10 |
+
+Seed by seed, scoring reaches RCL 3 a mean 240 ticks later, against a spread of ±1,300 between seeds, and
+harvests the same: no difference the measure can tell apart. It kept the colony on seed 8, which the fixed
+order lost. Neither builders valued as upgraders nor dropping the look-ahead changed this (RCL 3 at 13,870
+and 13,007).
+
+What holds RCL 2–3 back is not the order: through most of RCL 2 the spawn stands "idle (economy full)" with
+its energy full (seed 1), while three or four upgraders raise the controller by 2–3 a tick. The roster
+(how many upgraders, capped at 4) and how much of their time upgraders spend upgrading limit it.
 
 
 A composition is a bot whose `main.lua` returns `Compose.bot` of its modules and settings: the default role,
@@ -220,7 +236,7 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 1. **Composer and fixed-order arbiter**, with the starter re-expressed as modules. Done.
 2. **The measure**: `sim-bench -measure`, with the starter's baseline. Done.
 3. **Scoring arbiter**: the starter's modules state needs and wants; the composition chooses its arbiter;
-   compared with the baseline on the measure, and kept when it does at least as well.
+   compared with the fixed order on the measure. Done; the starter stays on the fixed order (Open).
 4. **Raider as modules**, stating needs and wants from the start.
 5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report; the modules move to
    `bots/modules/`.
@@ -228,6 +244,13 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 
 ## Open
 
+- **Which arbiter the starter runs.** Scoring measures the same as the fixed order on growth and income
+  and kept one more colony in ten, so it misses the rule (at least as well on all three) only by noise.
+  Recommended: switch the starter to scoring, which removes the fixed order's hazards at no measurable
+  cost, and judge further changes by the measure.
+- **The roster limits early growth, not the spawn order.** The controller rises 2–3 a tick at RCL 2 while
+  the spawn stands idle with full energy and upgraders are capped at 4. Recommended: the next change to the
+  starter goes there (how many upgraders, and how they get their energy), measured as above.
 - **Ranking needs against each other.** Largest loss first is the simplest rule; loss times how long
   the spawn would delay it accounts for a slow body. Recommended: largest loss first until the measure
   shows a case it gets wrong.

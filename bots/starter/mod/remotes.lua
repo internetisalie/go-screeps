@@ -3,6 +3,16 @@ local screeps <const> = require("screeps")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
 local Hive <const> = require("hive")
+local Compose <const> = require("compose")
+
+-- Values for the arbiter, energy per tick. A remote source yields 10 per tick reserved and 5
+-- unreserved; half of it is spent bringing it home.
+local SCOUT_VALUE <const> = 1
+local REMOTE_SHARE <const> = 0.5
+local BUILDER_VALUE <const> = 2
+local RESERVE_VALUE <const> = 5 -- per source: reserving doubles its yield
+local RESERVE_LAPSE <const> = 1000 -- reservation ticks left below which renewing it is a need
+local TRAVEL <const> = 50
 
 local function remoteTarget(c)
     return { targetRoom = c.memory.remoteRoom }
@@ -54,6 +64,30 @@ function M.wants(c, energyCap)
         end
     end
     return want
+end
+
+---Wants: a scout, remote miners and haulers by the energy they bring home, a builder, and a
+---reserver; renewing a reservation the remote's miners depend on is a need.
+function M.requests(c)
+    local out, remote = {}, c.memory.remoteRoom
+    local intel = remote and screeps.Memory.roomIntel and screeps.Memory.roomIntel[remote]
+    local sources = (intel and intel.sources) or 1
+    Compose.add(out, Compose.short(c, "scout"), function() return Compose.want("scout", SCOUT_VALUE, "stale intel", { travel = TRAVEL }) end)
+    local mine = function(body) return math.min(10, 2 * Compose.parts(body, screeps.PART.WORK)) * REMOTE_SHARE end
+    Compose.add(out, Compose.short(c, "remoteHarvester"), function() return Compose.want("remoteHarvester", mine, "remote mining", { travel = TRAVEL }) end)
+    local haul = 10 * REMOTE_SHARE * sources / math.max(1, (c.memory.desiredRoles or {}).remoteHauler or 1)
+    Compose.add(out, Compose.short(c, "remoteHauler"), function() return Compose.want("remoteHauler", haul, "remote hauling", { travel = TRAVEL }) end)
+    Compose.add(out, Compose.short(c, "remoteBuilder"), function() return Compose.want("remoteBuilder", BUILDER_VALUE, "remote roads", { travel = TRAVEL }) end)
+    local vis = remote and screeps.Game.rooms and screeps.Game.rooms[remote]
+    local res = vis and vis.controller and vis.controller.reservation
+    local lapsing = res and (res.ticksToEnd or 0) < RESERVE_LAPSE and (c.counts.remoteHarvester or 0) > 0
+    Compose.add(out, Compose.short(c, "reserver"), function()
+        if lapsing then
+            return Compose.need("reserver", RESERVE_VALUE * sources, "reservation of " .. remote .. " lapsing")
+        end
+        return Compose.want("reserver", RESERVE_VALUE * sources, "reserving " .. tostring(remote), { travel = TRAVEL })
+    end)
+    return out
 end
 
 function M.report(c)

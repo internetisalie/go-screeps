@@ -6,9 +6,19 @@ local energyPlan <const> = require("energy_plan")
 local sourceSeats <const> = require("source_seats")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
+local Compose <const> = require("compose")
 
 -- Upgraders the colony adds while its spawn energy sits full with nothing to spawn.
 local MAX_SURPLUS_UPGRADERS <const> = 4
+-- Energy a source yields per tick when fully harvested (3,000 every 300 ticks).
+local SOURCE_RATE <const> = 10
+-- How far ahead a dying worker reserves its replacement.
+local LOOKAHEAD <const> = 300
+-- Controller ticks to downgrade below which the first upgrader is a need.
+local DOWNGRADE_GUARD <const> = 5000
+-- Losses of the bootstrap needs: above every other need, the economy's first.
+local LOSS_NO_INCOME <const> = 1000
+local LOSS_NO_DELIVERY <const> = 900
 
 local M = {
     name = "economy",
@@ -38,8 +48,55 @@ function M.adopt(parts, creep)
     end
 end
 
+---Links; facts.income, the energy per tick the room's workers bring in, for the arbiter's
+---reservations.
 function M.sense(c)
     c:runLinks()
+    local d, n = c.memory.desiredRoles or {}, c.counts
+    local staffed = (n.miner or 0) + (n.harvester or 0)
+    local wanted = math.max(1, (d.miner or 0) + (d.harvester or 0))
+    c.facts.income = SOURCE_RATE * (c.memory.sourceCount or 1) * math.min(1, staffed / wanted)
+end
+
+---Needs: income lost while a worker is missing, and the replacements of workers about to die;
+---the first upgrader when the controller nears a downgrade. Wants: upgraders, by the energy
+---they put into the controller, and builders, by what they build.
+function M.requests(c)
+    local d, n, out = c.memory.desiredRoles or {}, c.counts, {}
+    local income = SOURCE_RATE * (c.memory.sourceCount or 1)
+    local harvesters, haulers = Compose.short(c, "harvester"), Compose.short(c, "hauler")
+    if (n.harvester + n.miner) == 0 then
+        out[#out + 1] = Compose.need("harvester", LOSS_NO_INCOME, "no harvester or miner", { budget = "available" })
+        harvesters = math.max(0, harvesters - 1)
+    elseif n.miner > 0 and n.hauler == 0 then
+        out[#out + 1] = Compose.need("hauler", LOSS_NO_DELIVERY, "miners but no hauler", { budget = "available" })
+        haulers = math.max(0, haulers - 1)
+    end
+    local share = function(role) return income / math.max(1, d[role] or 1) end
+    Compose.add(out, Compose.short(c, "miner"), function() return Compose.need("miner", share("miner"), "a source short of miners") end)
+    Compose.add(out, harvesters, function() return Compose.need("harvester", share("harvester"), "a source short of harvesters") end)
+    Compose.add(out, haulers, function() return Compose.need("hauler", share("hauler"), "energy left at the sources") end)
+    for _, role in ipairs({ "miner", "harvester", "hauler" }) do
+        local lead = M.roles[role].prespawn
+        for _, ttl in ipairs(c.ttls[role] or {}) do
+            if ttl - lead <= LOOKAHEAD then
+                out[#out + 1] = Compose.need(role, share(role), role .. " dying", { from = ttl - lead })
+            end
+        end
+    end
+
+    local upgraders = Compose.short(c, "upgrader")
+    local downgrade = c.room.controller and c.room.controller.ticksToDowngrade
+    if upgraders > 0 and n.upgrader == 0 and downgrade and downgrade < DOWNGRADE_GUARD then
+        out[#out + 1] = Compose.need("upgrader", income, "controller downgrading")
+        upgraders = upgraders - 1
+    end
+    local work = function(body) return Compose.parts(body, screeps.PART.WORK) end
+    Compose.add(out, upgraders, function() return Compose.want("upgrader", work, "upgrading", { travel = 20 }) end)
+    local sites = #scanRoom(c.room, screeps.FIND.CONSTRUCTION_SITES)
+    local build = function(body) return work(body) * (sites > 0 and 5 or 1) end
+    Compose.add(out, Compose.short(c, "builder"), function() return Compose.want("builder", build, "building", { travel = 20 }) end)
+    return out
 end
 
 ---Harvesters, miners and haulers to staff the sources; upgraders and builders.
@@ -54,6 +111,7 @@ function M.wants(c, energyCap)
     for i, src in ipairs(sources) do
         seats[i] = sourceSeats(room, src)
     end
+    c.memory.sourceCount = #sources
     local supply = energyPlan.staff(seats, c:countSourceContainers(sources), energyCap, rcl >= 2 or #dropped > 0)
     c.memory.energyPlan = nil -- retired cached plan from older saves
 

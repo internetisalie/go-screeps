@@ -3,9 +3,16 @@ local screeps <const> = require("screeps")
 local DefenseManager <const> = require("defense")
 local CreepAgent <const> = require("roles")
 local Hive <const> = require("hive")
+local Compose <const> = require("compose")
 
 -- Safe mode ticks left below which a peacetime guard is spawned: about one creep life.
 local SAFE_MODE_GUARD_LEAD <const> = 1500
+-- Losses for the arbiter: hostiles in the room threaten everything in it, below only a dead
+-- economy; a neighbour that cannot kill its hostiles, less.
+local LOSS_UNDER_ATTACK <const> = 800
+local LOSS_AID <const> = 300
+-- A standing guard is insurance: a little value per tick.
+local GUARD_VALUE <const> = 2
 
 local M = {
     name = "defense",
@@ -64,6 +71,28 @@ function M.urgent(c, energyAvail, energyCap)
             return { { role = "defender", priority = 30, memory = { room = aid, aidFrom = c.room.name } } }
         end
     end
+end
+
+---Needs: defenders for hostiles here (the first from whatever energy there is), and one for a
+---neighbour that cannot kill its own. Wants: the standing guard.
+function M.requests(c, energyAvail, energyCap)
+    local short, out = Compose.short(c, "defender"), {}
+    if c.defense.threatLevel > 0 then
+        for i = 1, short do
+            local budget = nil
+            if i == 1 and c.counts.defender == 0 then
+                budget = (energyAvail >= 320) and energyAvail or math.min(energyCap, 320)
+            end
+            out[#out + 1] = Compose.need("defender", LOSS_UNDER_ATTACK,
+                string.format("threat %d, %d hostiles", c.defense.threatLevel, #(c.defense.hostiles or {})), { budget = budget })
+        end
+        return out
+    end
+    local aid = c:aidRoom()
+    if aid then
+        out[#out + 1] = Compose.need("defender", LOSS_AID, "aid to " .. aid, { memory = { room = aid, aidFrom = c.room.name } })
+    end
+    return Compose.add(out, short, function() return Compose.want("defender", GUARD_VALUE, "standing guard") end)
 end
 
 function M.report(c)

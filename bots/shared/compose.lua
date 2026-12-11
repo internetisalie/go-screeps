@@ -52,6 +52,41 @@ local Hive = require('hive')
 
 local Compose = {}
 
+---How many parts of type part body has.
+function Compose.parts(body, part)
+    local n = 0
+    for _, p in ipairs(body) do
+        if p == part then n = n + 1 end
+    end
+    return n
+end
+
+---How many more creeps of role the room's roster wants than it has.
+function Compose.short(c, role)
+    local desired = (c.memory.desiredRoles or {})[role] or 0
+    return math.max(0, desired - (c.counts[role] or 0))
+end
+
+---A need: a creep whose absence loses loss energy per tick, from ticks from now (0 or nil: now).
+function Compose.need(role, loss, reason, opts)
+    local r = { role = role, kind = "need", loss = loss, reason = reason }
+    for k, v in pairs(opts or {}) do r[k] = v end
+    return r
+end
+
+---A want: a creep that adds value energy per tick (a number, or a function of its body).
+function Compose.want(role, value, reason, opts)
+    local r = { role = role, kind = "want", value = value, reason = reason }
+    for k, v in pairs(opts or {}) do r[k] = v end
+    return r
+end
+
+---Append n copies of the request made by mk(i) to list.
+function Compose.add(list, n, mk)
+    for i = 1, n do list[#list + 1] = mk(i) end
+    return list
+end
+
 ---The composition's roles by name, refusing a role two modules claim.
 local function rolesOf(modules)
     local roles, owner, order = {}, {}, {}
@@ -66,7 +101,7 @@ local function rolesOf(modules)
     end
     -- By priority, then by name: the order the arbiter walks the roster in.
     table.sort(order, function(a, b)
-        local pa, pb = roles[a].priority, roles[b].priority
+        local pa, pb = roles[a].priority or 0, roles[b].priority or 0
         if pa ~= pb then return pa < pb end
         return a < b
     end)
@@ -88,9 +123,10 @@ local function zeroCounts(order)
     return counts
 end
 
----Each home room's creeps by role, those about to die (within their role's prespawn) left out.
+---Each home room's creeps by role, those about to die (within their role's prespawn) left out,
+---and the ticks to live of those counted, by role, for needs that look ahead.
 local function countByHome(game, roles, order, defaultRole)
-    local byHome = {}
+    local byHome, ttls = {}, {}
     for _, creep in pairs(game.creeps or {}) do
         local home = (creep.memory and creep.memory.room) or (creep.room and creep.room.name)
         if home then
@@ -106,10 +142,16 @@ local function countByHome(game, roles, order, defaultRole)
             local expiring = lead and (not creep.spawning) and creep.ticksToLive and creep.ticksToLive <= lead
             if counts[role] ~= nil and not expiring then
                 counts[role] = counts[role] + 1
+                if creep.ticksToLive and not creep.spawning then
+                    local t = ttls[home] or {}
+                    ttls[home] = t
+                    t[role] = t[role] or {}
+                    table.insert(t[role], creep.ticksToLive)
+                end
             end
         end
     end
-    return byHome
+    return byHome, ttls
 end
 
 ---A creep's body as counts by part type.
@@ -209,7 +251,23 @@ local function nextRequest(c, ctx, energyAvail, energyCap)
     return best
 end
 
----Spawn the room's next creep, or say why not, in the room's nextSpawn for the viewer.
+---Ask spawn for req's creep with body: its memory is the role's and room's, the request's
+---(or the role's spawnMemory), and every module's decorations. suffix keeps names apart when
+---a room spawns more than one creep in a tick.
+local function spawnOne(c, ctx, spawn, req, body, suffix)
+    local spec = c.roles[req.role]
+    local mem = { role = req.role, room = ctx.room.name, working = false }
+    local extra = req.memory or (spec.spawnMemory and spec.spawnMemory(ctx))
+    for k, v in pairs(extra or {}) do mem[k] = v end
+    for _, m in ipairs(c.modules) do
+        if m.decorate then m.decorate(ctx, req.role, body, mem) end
+    end
+    local name = req.role .. "_" .. tostring(screeps.Game.time or 0) .. suffix
+    return spawn:spawnCreep(body, name, { memory = mem })
+end
+
+---Spawn the room's next creep by the fixed order, or say why not, in the room's nextSpawn
+---for the viewer.
 local function spawnNext(c, ctx)
     local room, rmem = ctx.room, ctx.memory
     local energyAvail = room.energyAvailable or 0
@@ -255,15 +313,221 @@ local function spawnNext(c, ctx)
         return
     end
 
-    local mem = { role = role, room = room.name, working = false }
-    local extra = req.memory or (spec.spawnMemory and spec.spawnMemory(ctx))
-    for k, v in pairs(extra or {}) do mem[k] = v end
-    for _, m in ipairs(c.modules) do
-        if m.decorate then m.decorate(ctx, role, body, mem) end
-    end
-    local name = role .. "_" .. tostring(screeps.Game.time or 0)
-    local res = spawn:spawnCreep(body, name, { memory = mem })
+    local res = spawnOne(c, ctx, spawn, req, body, "")
     rmem.nextSpawn = (res == screeps.OK) and ("spawning " .. role) or ("waiting to spawn " .. role)
+end
+
+-- The scoring arbiter (docs/strategy.md, Scoring): needs before wants. A need is due when its
+-- `from` is 0 or less; due needs go by loss, largest first. A need still to come is a
+-- reservation: no want may take the spawn time or energy it will need. Wants go by value over
+-- the life the creep has left after spawning and travel, per energy.
+
+local LOOKAHEAD_IDLE <const> = "idle (economy full)"
+
+---The ticks a body takes to spawn and the life it gets.
+local function spawnTicks(body)
+    return #body * 3
+end
+
+local function lifeOf(body)
+    for _, part in ipairs(body) do
+        if part == "claim" then return 600 end
+    end
+    return 1500
+end
+
+---Build req's body from its budget, with its cost and spawn time; nil body when none fits.
+local function prepare(c, ctx, req, energyAvail, energyCap)
+    local spec = c.roles[req.role]
+    local budget = req.budget or energyCap
+    if budget == "available" then budget = energyAvail end
+    req.body = spec.body(budget, ctx)
+    if req.body then
+        req.cost, req.ticks = bodyCost(req.body), spawnTicks(req.body)
+        if req.kind == "want" then
+            local v = req.value
+            if type(v) == "function" then v = v(req.body) end
+            local life = lifeOf(req.body) - req.ticks - (req.travel or 0)
+            req.score = math.max(0, v or 0) * math.max(0, life) / math.max(1, req.cost)
+        end
+    else
+        req.cost, req.ticks = spec.minCost or 200, 0
+    end
+end
+
+---Every module's requests, split into due needs (largest loss first), reservations (soonest
+---first) and wants (best score first).
+local function gatherRequests(c, ctx, energyAvail, energyCap)
+    local due, reserved, wants = {}, {}, {}
+    local seq = 0
+    for mi, m in ipairs(c.modules) do
+        for _, r in ipairs((m.requests and m.requests(ctx, energyAvail, energyCap)) or {}) do
+            if c.roles[r.role] then
+                seq = seq + 1
+                r.seq, r.module = seq, mi
+                prepare(c, ctx, r, energyAvail, energyCap)
+                if r.kind == "need" and (r.from or 0) <= 0 then
+                    due[#due + 1] = r
+                elseif r.kind == "need" then
+                    if r.body then
+                        r.startBy = r.from - r.ticks
+                        reserved[#reserved + 1] = r
+                    end
+                elseif r.body then
+                    wants[#wants + 1] = r
+                end
+            end
+        end
+    end
+    table.sort(due, function(a, b)
+        if a.loss ~= b.loss then return (a.loss or 0) > (b.loss or 0) end
+        return a.seq < b.seq
+    end)
+    table.sort(reserved, function(a, b)
+        if a.startBy ~= b.startBy then return a.startBy < b.startBy end
+        return a.seq < b.seq
+    end)
+    table.sort(wants, function(a, b)
+        if a.score ~= b.score then return a.score > b.score end
+        return a.seq < b.seq
+    end)
+    return due, reserved, wants
+end
+
+---Whether want may start on a spawn now without making a reserved need late: some other
+---spawn is free by the time each reservation must start, or the want is done by then; and the
+---energy left after the want, refilling at income per tick up to capacity, covers the
+---reservations due by each one's start.
+local function allowed(want, reserved, energy, energyCap, income, freeAt)
+    local energyAfter = energy - want.cost
+    local owed = 0
+    for i, r in ipairs(reserved) do
+        local start = math.max(0, r.startBy)
+        local others = 0
+        for _, t in ipairs(freeAt) do
+            if t <= start then others = others + 1 end
+        end
+        if want.ticks > start and others < i then
+            return false, r
+        end
+        owed = owed + r.cost
+        if math.min(energyCap, energyAfter + income * start) < owed then
+            return false, r
+        end
+    end
+    return true
+end
+
+---Note the need that holds or takes the spawn, and a want short for longer than starveAfter.
+local function logNeeds(c, ctx, top, wantsShort)
+    local name, memory = ctx.room.name, screeps.Memory
+    Hive.notice(memory, "need:" .. name, top and (top.role .. ":" .. (top.reason or "")) or nil,
+        top and string.format("%s: %s needed: %s", name, top.role, top.reason or "?"))
+    local since = ctx.memory.wantSince or {}
+    ctx.memory.wantSince = since
+    local now = (screeps.Game and screeps.Game.time) or 0
+    for role in pairs(since) do
+        if not wantsShort[role] then since[role] = nil end
+    end
+    for role in pairs(wantsShort) do
+        since[role] = since[role] or now
+        local starved = now - since[role] >= (c.starveAfter or 3000)
+        Hive.notice(memory, "starve:" .. name .. ":" .. role, starved or nil,
+            starved and string.format("WARN: %s: %s wanted for %d ticks", name, role, now - since[role]))
+    end
+end
+
+---Spawn by needs and wants on every idle spawn in the room, or say why not.
+local function spawnScored(c, ctx)
+    local room, rmem = ctx.room, ctx.memory
+    local energyAvail = room.energyAvailable or 0
+    local energyCap = math.max(energyAvail, room.energyCapacityAvailable or energyAvail)
+    refreshRoster(c, ctx, energyCap)
+    rmem.nextSpawnHave, rmem.nextSpawnNeed = nil, nil
+
+    local spawns = c.spawns(room)
+    if #spawns == 0 then
+        rmem.nextSpawn = "no spawn"
+        return
+    end
+    local idle, freeAt = {}, {}
+    for _, s in ipairs(spawns) do
+        if s.spawning then
+            freeAt[#freeAt + 1] = (type(s.spawning) == "table" and s.spawning.remainingTime) or 0
+        else
+            idle[#idle + 1] = s
+        end
+    end
+
+    local due, reserved, wants = gatherRequests(c, ctx, energyAvail, energyCap)
+    local wantsShort = {}
+    for _, w in ipairs(wants) do wantsShort[w.role] = true end
+    logNeeds(c, ctx, due[1], wantsShort)
+
+    if #idle == 0 then
+        local s = spawns[1].spawning
+        local sname = (type(s) == "table" and s.name) or nil
+        rmem.nextSpawn = sname and ("spawning " .. tostring(sname)) or "spawning"
+        local need = type(s) == "table" and s.needTime
+        if need and need > 0 then
+            rmem.nextSpawnHave, rmem.nextSpawnNeed = need - (s.remainingTime or 0), need
+        end
+        return
+    end
+
+    local energy, income = energyAvail, ctx.facts.income or 0
+    local status, spawned = nil, 0
+    local di, taken = 1, {}
+    for si, spawn in ipairs(idle) do
+        -- Spawns after this one that are idle now count as free for the reservations.
+        local others = {}
+        for _, t in ipairs(freeAt) do others[#others + 1] = t end
+        for j = si + 1, #idle do others[#others + 1] = 0 end
+        local pick = nil
+        local need = due[di]
+        if need then
+            if not need.body or need.cost > energy then
+                status = "saving for " .. need.role .. " (need: " .. (need.reason or "?") .. ")"
+                rmem.nextSpawnHave, rmem.nextSpawnNeed = energy, need.cost
+                break
+            end
+            pick, di = need, di + 1
+        else
+            local held = nil
+            for _, w in ipairs(wants) do
+                if not taken[w] then
+                    local ok, by = allowed(w, reserved, energy, energyCap, income, others)
+                    if ok then
+                        pick = w
+                        break
+                    end
+                    held = held or by
+                end
+            end
+            if pick and pick.cost > energy then
+                status = "saving for " .. pick.role
+                rmem.nextSpawnHave, rmem.nextSpawnNeed = energy, pick.cost
+                break
+            end
+            if not pick then
+                if held then
+                    status = "holding for " .. held.role .. " (" .. (held.reason or "?") .. ")"
+                end
+                break
+            end
+        end
+        taken[pick] = true
+        local res = spawnOne(c, ctx, spawn, pick, pick.body, spawned > 0 and ("_" .. spawned) or "")
+        if res == screeps.OK then
+            energy = energy - pick.cost
+            spawned = spawned + 1
+            status = status or ("spawning " .. pick.role)
+        else
+            status = status or ("waiting to spawn " .. pick.role)
+            break
+        end
+    end
+    rmem.nextSpawn = status or LOOKAHEAD_IDLE
 end
 
 ---One owned room's tick: every module's sense, the spawn, then every module's run and report.
@@ -271,7 +535,11 @@ local function runRoom(c, ctx)
     for _, m in ipairs(c.modules) do
         if m.sense then m.sense(ctx) end
     end
-    spawnNext(c, ctx)
+    if c.arbiter == "scoring" then
+        spawnScored(c, ctx)
+    else
+        spawnNext(c, ctx)
+    end
     for _, m in ipairs(c.modules) do
         if m.run then m.run(ctx) end
     end
@@ -308,6 +576,10 @@ function Compose.bot(spec)
     c.bucketSave = spec.bucketSave or -math.huge
     c.bucketCritical = spec.bucketCritical or -math.huge
     c.isOwned = spec.isOwned or owned
+    c.spawns = spec.spawns or function(room)
+        local s = c.primarySpawn(room)
+        return s and { s } or {}
+    end
     local deferred = {}
     for _, role in ipairs(c.order) do
         if c.roles[role].deferrable then deferred[#deferred + 1] = role end
@@ -317,13 +589,14 @@ function Compose.bot(spec)
     local function loop(game, memory)
         cleanupMemory(game, memory)
         adopt(game, c.modules, c.defaultRole)
-        local byHome = countByHome(game, c.roles, c.order, c.defaultRole)
+        local byHome, ttls = countByHome(game, c.roles, c.order, c.defaultRole)
         local colonies = {}
         for _, room in pairs(game.rooms or {}) do
             if c.everyRoom then c.everyRoom(room) end
             if c.isOwned(room) then
                 local ctx = c.newRoom(room)
                 ctx.counts = byHome[room.name] or zeroCounts(c.order)
+                ctx.ttls = ttls[room.name] or {}
                 ctx.facts = ctx.facts or {}
                 runRoom(c, ctx)
                 colonies[#colonies + 1] = ctx

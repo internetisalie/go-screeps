@@ -22,7 +22,17 @@ return Compose.bot {
     },
     defaultRole = "harvester",
     newRoom = Colony.new,
+    arbiter = "fixed", -- or "scoring"; see docs/strategy.md, The measure
     primarySpawn = RoomPlanner.getPrimarySpawn,
+    -- Every spawn in the room, the primary first.
+    spawns = function(room)
+        local primary, out = RoomPlanner.getPrimarySpawn(room), {}
+        if primary then out[1] = primary end
+        for _, s in ipairs(scanRoom(room, screeps.FIND.MY_SPAWNS)) do
+            if s ~= primary then out[#out + 1] = s end
+        end
+        return out
+    end,
     isOwned = function(room)
         return (room.controller and room.controller.my) or #(scanRoom(room, screeps.FIND.MY_SPAWNS)) > 0
     end,

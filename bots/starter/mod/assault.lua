@@ -3,6 +3,11 @@ local screeps <const> = require("screeps")
 local DefenseManager <const> = require("defense")
 local CreepAgent <const> = require("roles")
 local Hive <const> = require("hive")
+local Compose <const> = require("compose")
+
+-- Value for the arbiter of each wave member: energy denied the rival.
+local WAVE_VALUE <const> = 3
+local TRAVEL <const> = 50
 
 local function attackTarget(c)
     return { targetRoom = c.memory.attackTarget }
@@ -34,6 +39,14 @@ function M.wants(c, energyCap)
             healer = (energyCap >= 800) and 2 or 1,
         }
     end
+end
+
+function M.requests(c)
+    local out = {}
+    for _, role in ipairs({ "healer", "dismantler", "assault" }) do
+        Compose.add(out, Compose.short(c, role), function() return Compose.want(role, WAVE_VALUE, "raiding " .. tostring(c.memory.attackTarget), { travel = TRAVEL }) end)
+    end
+    return out
 end
 
 function M.report(c)

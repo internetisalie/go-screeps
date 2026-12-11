@@ -8,6 +8,10 @@ local CreepAgent <const> = require("roles")
 local Hub <const> = require("hub")
 local Labs <const> = require("labs")
 local Trade <const> = require("trade")
+local Compose <const> = require("compose")
+
+-- Values for the arbiter: the hub keeps the terminal, labs and storage working.
+local HUB_VALUE <const> = 5
 
 local M = {
     name = "industry",
@@ -37,6 +41,12 @@ function M.wants(c, energyCap)
         want.hub = 1
     end
     return want
+end
+
+function M.requests(c)
+    local out = Compose.add({}, Compose.short(c, "hub"), function() return Compose.want("hub", HUB_VALUE, "hub") end)
+    local work = function(body) return Compose.parts(body, screeps.PART.WORK) end
+    return Compose.add(out, Compose.short(c, "mineralHarvester"), function() return Compose.want("mineralHarvester", work, "mining minerals", { travel = 20 }) end)
 end
 
 ---A boost for any creep spawned while the labs hold one for its role.
