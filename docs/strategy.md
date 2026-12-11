@@ -6,8 +6,8 @@ any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots
 
 **Status (2026-12-11):** steps 1–3 are done. `bots/shared/compose.lua` runs a bot from strategy modules
 with either of two arbiters, a fixed order or scoring by needs and wants; the starter is six modules
-(`bots/starter/mod/`) that support both, and runs on scoring. `sim-bench -measure` compares bot versions. The raider is still a whole program
-([bots.md](bots.md)).
+(`bots/starter/mod/`) that support both, and runs on scoring, with upgraders grown from unspent energy.
+`sim-bench -measure` compares bot versions. The raider is still a whole program ([bots.md](bots.md)).
 
 ## Where the bots stand
 
@@ -65,7 +65,8 @@ role itself.
 
 **Facts.** The context carries the room, `rcl`, `memory`, `counts` by role and a `facts` table that `sense`
 writes and the rest read. The starter's modules share `facts.threatLevel` (defence), which holds back
-remotes, expansion, minerals and the assault; the remote, expansion and attack rooms are in room memory.
+remotes, expansion, minerals and the assault, and `facts.raiding` (assault), which holds back the
+economy's extra upgraders; the remote, expansion and attack rooms are in room memory.
 
 ## The fixed-order arbiter
 
@@ -199,9 +200,19 @@ order lost. Neither builders valued as upgraders nor dropping the look-ahead cha
 and 13,007). The starter runs on scoring: it removes the fixed order's hazards at no
 measurable cost.
 
-What holds RCL 2–3 back is not the order: through most of RCL 2 the spawn stands "idle (economy full)" with
-its energy full (seed 1), while three or four upgraders raise the controller by 2–3 a tick. The roster
-(how many upgraders, capped at 4) and how much of their time upgraders spend upgrading limit it.
+**Upgraders from unspent energy.** What held RCL 2–3 back was not the order but the roster: on seed 1,
+3,000–9,000 energy lay in containers and on the floor through RCL 2 while three or four upgraders, one
+WORK each (spawned at 300 capacity), raised the controller 2 a tick, and the roster added upgraders only
+while the spawn stood idle and full, up to 4. The economy now also adds them while more than 1,000 energy
+lies unspent, up to 8, except while the room raids (`facts.raiding`): without that exception the raider
+on seed 8 fell 7,800 ticks later. Against the scoring starter before it, seeds 1–10, 30,000 ticks:
+
+| | Before | Upgraders from unspent energy |
+|---|---|---|
+| RCL 3 | 13,210 | 11,640 (earlier on every seed) |
+| RCL 4 | 26,698 (5 of 10) | 22,716 (7 of 10) |
+| Energy per tick, match / last 1,000 | 38.7 / 61.8 | 40.1 / 69.6 |
+| Kept its colony / raider beaten | 10 of 10 / 10 of 10 | 10 of 10 / 10 of 10, sooner on 8 |
 
 
 A composition is a bot whose `main.lua` returns `Compose.bot` of its modules and settings: the default role,
@@ -244,9 +255,9 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 
 ## Open
 
-- **The roster limits early growth, not the spawn order.** The controller rises 2–3 a tick at RCL 2 while
-  the spawn stands idle with full energy and upgraders are capped at 4. Recommended: the next change to the
-  starter goes there (how many upgraders, and how they get their energy), measured as above.
+- **Small upgraders linger.** An upgrader spawned at 300 capacity keeps its one WORK for 1,500 ticks
+  after extensions allow five. Recommended: measure retiring (or recycling) workers far below the room's
+  capacity once energy is unspent.
 - **Ranking needs against each other.** Largest loss first is the simplest rule; loss times how long
   the spawn would delay it accounts for a slow body. Recommended: largest loss first until the measure
   shows a case it gets wrong.

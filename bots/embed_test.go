@@ -166,49 +166,8 @@ func TestStarterFSEmbed(t *testing.T) {
 
 func TestStarterLuaCompileAndSmoke(t *testing.T) {
 	r := newTestLuaRuntime(t)
-	env := r.GlobalEnv()
 	seedMockScreepsModule(t, r)
-
-	preload := preloadTable(t, r)
-	modules := []struct {
-		modName string
-		path    string
-	}{
-		{"roles", "starter/roles.lua"},
-		{"builder_orders", "starter/builder_orders.lua"},
-		{"process", "starter/process.lua"},
-		{"energy_plan", "starter/energy_plan.lua"},
-		{"labs", "starter/labs.lua"},
-		{"hub", "starter/hub.lua"},
-		{"trade", "starter/trade.lua"},
-		{"source_seats", "starter/source_seats.lua"},
-		{"room_scan", "starter/room_scan.lua"},
-		{"structures", "starter/structures.lua"},
-		{"lab_stamp", "starter/lab_stamp.lua"},
-		{"planner", "starter/planner.lua"},
-		{"defense", "starter/defense.lua"},
-		{"cpu_budget", "starter/cpu_budget.lua"},
-		{"colony", "starter/colony.lua"},
-		{"site_sweep", "starter/site_sweep.lua"},
-		{"mod.defense", "starter/mod/defense.lua"},
-		{"mod.economy", "starter/mod/economy.lua"},
-		{"mod.remotes", "starter/mod/remotes.lua"},
-		{"mod.expansion", "starter/mod/expansion.lua"},
-		{"mod.industry", "starter/mod/industry.lua"},
-		{"mod.assault", "starter/mod/assault.lua"},
-	}
-
-	for _, mod := range modules {
-		src, err := fs.ReadFile(StarterFS, mod.path)
-		if err != nil {
-			t.Fatalf("read %s: %v", mod.path, err)
-		}
-		fn, err := r.CompileAndLoadLuaChunk(mod.path, src, rt.TableValue(env))
-		if err != nil {
-			t.Fatalf("compile %s in golua: %v", mod.path, err)
-		}
-		preload.Set(rt.StringValue(mod.modName), rt.FunctionValue(fn))
-	}
+	preloadStarter(t, r)
 
 	mainSrc, err := fs.ReadFile(StarterFS, "starter/main.lua")
 	if err != nil {
@@ -715,5 +674,52 @@ func TestNPCScriptFS(t *testing.T) {
 		t.Error(err)
 	} else if _, err := fs.Stat(fsys, "main.lua"); err != nil {
 		t.Errorf("directory script: %v", err)
+	}
+}
+
+// preloadStarter registers the starter's Lua modules (and mod.*) for require, in r's global
+// environment; the screeps mock must be seeded first.
+func preloadStarter(t *testing.T, r *rt.Runtime) {
+	t.Helper()
+	env := r.GlobalEnv()
+	preload := preloadTable(t, r)
+	modules := []struct {
+		modName string
+		path    string
+	}{
+		{"roles", "starter/roles.lua"},
+		{"builder_orders", "starter/builder_orders.lua"},
+		{"process", "starter/process.lua"},
+		{"energy_plan", "starter/energy_plan.lua"},
+		{"labs", "starter/labs.lua"},
+		{"hub", "starter/hub.lua"},
+		{"trade", "starter/trade.lua"},
+		{"source_seats", "starter/source_seats.lua"},
+		{"room_scan", "starter/room_scan.lua"},
+		{"structures", "starter/structures.lua"},
+		{"lab_stamp", "starter/lab_stamp.lua"},
+		{"planner", "starter/planner.lua"},
+		{"defense", "starter/defense.lua"},
+		{"cpu_budget", "starter/cpu_budget.lua"},
+		{"colony", "starter/colony.lua"},
+		{"site_sweep", "starter/site_sweep.lua"},
+		{"mod.defense", "starter/mod/defense.lua"},
+		{"mod.economy", "starter/mod/economy.lua"},
+		{"mod.remotes", "starter/mod/remotes.lua"},
+		{"mod.expansion", "starter/mod/expansion.lua"},
+		{"mod.industry", "starter/mod/industry.lua"},
+		{"mod.assault", "starter/mod/assault.lua"},
+	}
+
+	for _, mod := range modules {
+		src, err := fs.ReadFile(StarterFS, mod.path)
+		if err != nil {
+			t.Fatalf("read %s: %v", mod.path, err)
+		}
+		fn, err := r.CompileAndLoadLuaChunk(mod.path, src, rt.TableValue(env))
+		if err != nil {
+			t.Fatalf("compile %s in golua: %v", mod.path, err)
+		}
+		preload.Set(rt.StringValue(mod.modName), rt.FunctionValue(fn))
 	}
 }

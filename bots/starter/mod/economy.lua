@@ -8,8 +8,13 @@ local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
 local Compose <const> = require("compose")
 
--- Upgraders the colony adds while its spawn energy sits full with nothing to spawn.
-local MAX_SURPLUS_UPGRADERS <const> = 4
+-- Upgraders the colony grows to while energy goes unspent: its spawn energy full with nothing
+-- to spawn, or more than STOCK_SURPLUS lying in containers and on the floor (storage counts
+-- above STORAGE_RESERVE). While it raids, the stock is the assault's and the cap is lower.
+local MAX_SURPLUS_UPGRADERS <const> = 8
+local MAX_RAIDING_UPGRADERS <const> = 4
+local STOCK_SURPLUS <const> = 1000
+local STORAGE_RESERVE <const> = 20000
 -- Energy a source yields per tick when fully harvested (3,000 every 300 ticks).
 local SOURCE_RATE <const> = 10
 -- How far ahead a dying worker reserves its replacement.
@@ -99,6 +104,43 @@ function M.requests(c)
     return out
 end
 
+---Energy lying unspent in the room: in containers, on the floor, and in storage above its reserve.
+---@param room Room
+---@param dropped Resource[]
+---@return integer
+function M.stock(room, dropped)
+    local total = 0
+    for _, r in ipairs(dropped) do
+        if r.resourceType == screeps.RESOURCE.ENERGY then total = total + (r.amount or 0) end
+    end
+    for _, s in ipairs(scanRoom(room, screeps.FIND.STRUCTURES)) do
+        if s.structureType == screeps.STRUCTURE.CONTAINER then
+            total = total + (s.store and s.store:getUsedCapacity(screeps.RESOURCE.ENERGY) or 0)
+        end
+    end
+    local storage = room.storage
+    if storage and storage.store then
+        total = total + math.max(0, storage.store:getUsedCapacity(screeps.RESOURCE.ENERGY) - STORAGE_RESERVE)
+    end
+    return total
+end
+
+---How many upgraders the room wants: one at RCL 1, two from RCL 2. While energy goes unspent
+---(the spawn idle and full, or a stock above STOCK_SURPLUS while not raiding) one more than it
+---has each time the roster runs, up to the cap; once it is spent, the extras age out.
+---@param rcl integer
+---@param have integer upgraders alive
+---@param full boolean spawn energy full with nothing to spawn
+---@param stock integer M.stock
+---@param raiding boolean
+---@return integer
+function M.upgraders(rcl, have, full, stock, raiding)
+    if rcl < 2 then return 1 end
+    if rcl >= 8 or not (full or not raiding and stock > STOCK_SURPLUS) then return 2 end
+    local cap = raiding and MAX_RAIDING_UPGRADERS or MAX_SURPLUS_UPGRADERS
+    return math.min(cap, math.max(2, have + 1))
+end
+
 ---Harvesters, miners and haulers to staff the sources; upgraders and builders.
 function M.wants(c, energyCap)
     local room, rcl = c.room, c.rcl
@@ -123,16 +165,10 @@ function M.wants(c, energyCap)
         end
     end
 
-    local upgraders, builders = 1, 0
-    if rcl >= 2 then
-        upgraders = 2
-        -- Spawn energy full and nothing to spawn: the income outruns two upgraders, so
-        -- add one more each time it happens, up to the cap. Below it, the extras age out.
-        local idle = type(c.memory.nextSpawn) == "string" and c.memory.nextSpawn:sub(1, 4) == "idle"
-        if idle and (room.energyAvailable or 0) >= energyCap and rcl < 8 then
-            upgraders = math.min(MAX_SURPLUS_UPGRADERS, math.max(2, c.counts.upgrader + 1))
-        end
-    end
+    local idle = type(c.memory.nextSpawn) == "string" and c.memory.nextSpawn:sub(1, 4) == "idle"
+    local full = idle and (room.energyAvailable or 0) >= energyCap
+    local stock = rcl >= 2 and M.stock(room, dropped) or 0
+    local upgraders, builders = M.upgraders(rcl, c.counts.upgrader or 0, full, stock, c.facts.raiding == true), 0
     if #sites >= 5 then
         builders = 2
     elseif #sites > 0 or hasDamaged or rcl >= 2 then

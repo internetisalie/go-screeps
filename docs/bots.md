@@ -242,8 +242,10 @@ and a source gets `ceil(5 / WORK)` miners, as many as the open tiles beside it a
 their overflow drops for haulers. Before that, two or three mobile harvesters supply the room, with a carrier
 when energy lies on the floor.
 
-**Roster** (each module's `wants`) adds upgraders (1, then 2 from RCL 2, and one
-more, up to 4, each time spawn energy sits full with nothing to spawn), builders (by site count and
+**Roster** (each module's `wants`) adds upgraders (1, then 2 from RCL 2; below RCL 8, one more each
+time the roster runs while energy goes unspent, up to 8: spawn energy full with nothing to spawn, or over
+1,000 in containers, on the floor and in storage above 20,000; while the room raids only the first counts,
+up to 4; the extras age out once it is spent; `upgraders` in `mod/economy.lua`), builders (by site count and
 damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,

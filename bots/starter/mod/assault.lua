@@ -29,10 +29,20 @@ function M.adopt(parts)
     end
 end
 
----A wave while an adjacent hostile room is worth hitting and the home room is safe.
+---Whether the room sends waves: an adjacent hostile room is worth hitting and the home room is safe.
+local function raiding(c, energyCap)
+    return c.rcl >= 3 and energyCap >= 550 and c.facts.threatLevel == 0 and c.memory.attackTarget ~= nil
+end
+
+---Sets facts.raiding, which holds back the economy's surplus upgraders.
+function M.sense(c)
+    c.facts.raiding = raiding(c, c.room.energyCapacityAvailable or 0)
+end
+
+---A wave while the room is raiding.
 function M.wants(c, energyCap)
     c:updateAttackTarget()
-    if c.rcl >= 3 and energyCap >= 550 and c.facts.threatLevel == 0 and c.memory.attackTarget then
+    if raiding(c, energyCap) then
         return {
             assault = 2,
             dismantler = (energyCap >= 1000) and 2 or 1,
