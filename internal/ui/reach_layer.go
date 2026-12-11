@@ -123,11 +123,11 @@ func basinText(n int, b reachBasin) string {
 	return fmt.Sprintf("Basin %d · %s · %s", n, plural(b.tiles, "tile"), exits)
 }
 
-// reachLegend keys the Reach layer: the basins, largest first, and the exits
+// reachLegend is the Reach layer's card body: the basins, largest first, and the exits
 // on each side.
 func reachLegend(th *theme.Theme, r *roomReach) core.Widget {
 	sty := styleOf(th)
-	rows := []core.Widget{basic.Text{Content: "Reach", Style: th.Text.Caption.WithWeight(600).WithColor(sty.Text.Primary)}}
+	var rows []core.Widget
 	for i, b := range r.basins {
 		if i >= reachLabelLimit {
 			rows = append(rows, widgets.Muted(th, fmt.Sprintf("%s more", plural(len(r.basins)-reachLabelLimit, "basin"))))
@@ -142,9 +142,19 @@ func reachLegend(th *theme.Theme, r *roomReach) core.Widget {
 		rows = append(rows, widgets.Muted(th, "No tile here can be walked"))
 	}
 	rows = append(rows, widgets.Divider(th), widgets.Muted(th, exitSummary(r.exits)))
-	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
-		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space6, Children: rows,
-	})}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space6, Children: rows}
+}
+
+// reachSummary sums the Reach layer up in its folded card: the largest
+// basin, or how many there are.
+func reachSummary(r *roomReach) string {
+	switch len(r.basins) {
+	case 0:
+		return "nothing walkable"
+	case 1:
+		return "Basin 1 · " + plural(r.basins[0].tiles, "tile")
+	}
+	return plural(len(r.basins), "basin")
 }
 
 // exitSummary counts the exit runs on each side, and those blocked.

@@ -165,7 +165,7 @@ func (s *worldPaneState) paintLayers(th *theme.Theme) core.Widget {
 	}}
 }
 
-// trafficLegend keys the Traffic layer: the tick window, chosen here, and the
+// trafficLegend is the Traffic layer's card body: the tick window, chosen here, and the
 // scale from no visits to the most any tile had.
 type trafficLegend struct {
 	core.StatelessBase
@@ -192,7 +192,6 @@ func (t trafficLegend) Build(ctx core.BuildContext) core.Widget {
 	}
 	ends := basic.Row{Children: []core.Widget{widgets.Muted(th, "0"), basic.Expanded{Child: basic.SizedBox{}}, widgets.Muted(th, top)}}
 	rows := []core.Widget{
-		basic.Text{Content: "Traffic", Style: th.Text.Caption.WithWeight(600).WithColor(sty.Text.Primary)},
 		widgets.SegmentGroup(th, windows...),
 		scale,
 		ends,
@@ -200,9 +199,16 @@ func (t trafficLegend) Build(ctx core.BuildContext) core.Widget {
 	if l.span < l.ticks() {
 		rows = append(rows, widgets.Muted(th, fmt.Sprintf("%s ticks recorded so far", groupDigits(float64(l.span)))))
 	}
-	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
-		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space6, Children: rows,
-	})}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space6, Children: rows}
+}
+
+// trafficSummary sums the Traffic layer up in its folded card.
+func trafficSummary(l *mapLayers) string {
+	visits := fmt.Sprintf("max %d visits", l.max)
+	if l.max == 1 {
+		visits = "max 1 visit"
+	}
+	return fmt.Sprintf("%s ticks · %s", groupDigits(float64(l.ticks())), visits)
 }
 
 // trafficScale paints the Traffic layer's colour scale.

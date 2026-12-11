@@ -68,7 +68,7 @@ func mapLabelLayer(th *theme.Theme, view geom.Size, labels []mapLabel) core.Widg
 	if len(children) == 0 {
 		return nil
 	}
-	return basic.PositionedFill{Child: basic.IgnorePointer{Child: basic.Stack{Children: children}}}
+	return basic.PositionedFill{Child: basic.ClipRect{Child: basic.IgnorePointer{Child: basic.Stack{Children: children}}}}
 }
 
 // positioned is the label laid out at screen point p.

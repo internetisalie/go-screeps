@@ -81,7 +81,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 |---|---|---|
 | Control strip | The layers: Tower DPS and Reach; in a local simulation also Traffic, Event Pings and Energy (Shipments is in the Minimap header). At the right Yaw (click turns 90°), Zoom readout, Reset (the camera), Zen. The room in view is the viewport's watermark and the Minimap header's field. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
 | Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
-| Viewport | Room-name watermark (top left); Tower DPS, Reach and Traffic legends and the Energy ledger (top right, stacked, while their layers are on); hover card (bottom left); selection card (bottom right). The legends, ledger and selection card are all 312 px wide (`viewportCardWidth`), so their edges line up. | — |
+| Viewport | Room-name watermark (top left); hover card (bottom left); the right column (`layer_cards.go` `rightColumn`): a card for each lit layer with one (Tower DPS, Reach, Traffic, Energy) from the top, and the selection card at the bottom. One layer card is open at a time; the others fold to a header with the layer's one-line summary ("Basin 1 · 1,935 tiles", "in 20.0/t · out 34.7/t"). A layer turned on opens its card; a header opens its card or folds the open one; the open card is saved with the view. The selection card is always shown whole; when the column is short of room, the open card's body scrolls under its header (`fit_scroll.go`, a Scroll no taller than its content). All are 312 px wide (`viewportCardWidth`), so their edges line up. | Mockup: `docs/mockups/right-column-A.png`. |
 | Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |
 
 Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
@@ -121,13 +121,14 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   map at their middle tile ("Basin 2 · 14 tiles · sealed"), up to six. An exit is a run of exit tiles
   on one edge, as the terrain makes them; each is filled and outlined green, or grey with "blocked"
   when structures leave it reaching no basin, and labelled with the room across that edge and its width
-  ("→ W9N8 · 12 tiles"). The legend (top right) lists the basins, largest first, with their size and
+  ("→ W9N8 · 12 tiles"). Its card lists the basins, largest first, with their size and
   the exits each reaches, and counts the exits per side.
 - **Map labels** (`map_labels.go` `mapLabel`, `mapLabelLayer`): every chip pinned to the map — range
   rings, the path's end, the ruler, Reach's exits and basins — is a `mapLabel`: a point on screen, text,
   an optional icon, an optional ink for its text and border, a placement (beside the point, centred on
-  it, or above it on a stem with a dot on the point) and a nudge. The layer lets the pointer through and
-  leaves out labels well off screen.
+  it, or above it on a stem with a dot on the point) and a nudge. The layer lets the pointer through, is
+  clipped to the viewport, so a label by the room's top edge does not cover the toolbar, and leaves out
+  labels well off screen.
 - **Tile menu** (`map_menu.go`): a right click without a drag selects the tile, without following,
   and opens Copy ID (the top entity's), Copy RoomPosition (`new RoomPosition(x, y, 'room')`), in a
   local simulation Send test raid and Place, and for a creep Follow, Open in Memory and the Sandbox
@@ -155,7 +156,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Traffic** (`map_layers.go`, drawn by `iso/traffic.go`): tints each tile of the room in view by how
   many ticks creeps stood on it, blue through violet to magenta on a square-root scale, so roads read
   apart even beside a parked miner. The runner counts every room every tick (`LocalRunner.Traffic`,
-  the last 1,000 ticks), because the UI does not see every tick at speed. The legend picks the window
+  the last 1,000 ticks), because the UI does not see every tick at speed. Its card picks the window
   (100, 300 or 1,000 ticks, 300 by default), shows the scale from 0 to the busiest tile's visits, and
   says how many ticks are recorded while that is fewer than the window.
 - **Event Pings** (`map_layers.go`, `iso/traffic.go`): an event with a tile in the room in view sends
@@ -176,8 +177,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   cluster's weighted centre; at most 40 are drawn, none under 0.05 a tick. An arrow fades by how long
   ago its energy last moved, down to 20% for energy that last moved at the window's start, and one from
   a pile, tombstone or ruin starts at a chip with that thing's icon, as it may since have gone. The
-  runner records every room's flows every tick (`LocalRunner.EnergyFlows`, the last 1,000 ticks). The
-  ledger (top right) picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and
+  runner records every room's flows every tick (`LocalRunner.EnergyFlows`, the last 1,000 ticks). Its
+  card picks the window (100, 300 or 1,000 ticks), gives the rates of harvest in and
   upgrade, spawn, build, repair and towers out, the storage's energy and trend, extensions full, and
   energy on the ground.
 - **Shipments** (`shipments.go`; its toggle is in the Minimap header, not this bar, as only the

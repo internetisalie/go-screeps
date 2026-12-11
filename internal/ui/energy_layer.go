@@ -12,7 +12,6 @@ import (
 	"go-screeps/internal/iso"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/screeps"
-	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/style"
 	"go-screeps/internal/ui/widgets"
 
@@ -233,7 +232,7 @@ func energyFills(objs []screeps.RoomObject) []iso.EnergyFill {
 	return out
 }
 
-// energyLedger is the Energy layer's panel: where the room's energy came
+// energyLedger is the Energy layer's card body: where the room's energy came
 // from and went over the window, and where it is now.
 type energyLedger struct {
 	core.StatelessBase
@@ -322,10 +321,6 @@ func (e energyLedger) Build(ctx core.BuildContext) core.Widget {
 	}
 	full, extensions, ground := roomEnergyStock(e.objs)
 	rows := []core.Widget{
-		basic.Row{Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
-			basic.Icon{Path: icons.Glyph("bolt"), Size: 14, Color: pal.Full},
-			basic.Text{Content: "Energy · " + e.room, Style: caption.WithWeight(600).WithColor(sty.Text.Primary)},
-		}},
 		widgets.SegmentGroup(th, windows...),
 		heading("In"),
 		line("harvest", engine.FlowHarvest, pal.Harvest),
@@ -361,9 +356,17 @@ func (e energyLedger) Build(ctx core.BuildContext) core.Widget {
 	if e.data.Span < e.window {
 		rows = append(rows, widgets.Muted(th, fmt.Sprintf("%s ticks recorded so far", groupDigits(float64(e.data.Span)))))
 	}
-	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
-		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4, Children: rows,
-	})}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space4, Children: rows}
+}
+
+// energySummary sums the Energy layer up in its folded card: energy in and
+// out per tick over the window.
+func energySummary(data lua.RoomEnergy) string {
+	span := float64(max(data.Span, 1))
+	sums := ledgerSums(data.Flows)
+	in := float64(sums[engine.FlowHarvest]) / span
+	out := float64(sums[engine.FlowUpgrade]+sums[engine.FlowSpawn]+sums[engine.FlowBuild]+sums[engine.FlowRepair]+sums[engine.FlowTower]) / span
+	return fmt.Sprintf("in %.1f/t · out %.1f/t", in, out)
 }
 
 // energyLayer hands the painter the Energy layer and returns its ledger, or

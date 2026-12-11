@@ -236,11 +236,11 @@ func (s *worldScene) playbackControls(th *theme.Theme) []core.Widget {
 func (s *worldPaneState) layerPills(th *theme.Theme) []core.Widget {
 	children := []core.Widget{
 		widgets.Pill(th, icons.Glyph("towerdps"), "Tower DPS", s.painter.ShowTowerDPS, func() {
-			s.update(func() { s.painter.ShowTowerDPS = !s.painter.ShowTowerDPS })
+			s.update(func() { s.painter.ShowTowerDPS = s.toggleLayer(s.painter.ShowTowerDPS, cardTowerDPS) })
 			s.signal.Notify()
 		}),
 		widgets.Pill(th, icons.Glyph("reach"), "Reach", s.reach.on, func() {
-			s.update(func() { s.reach.on = !s.reach.on })
+			s.update(func() { s.reach.on = s.toggleLayer(s.reach.on, cardReach) })
 			s.persist()
 		}),
 	}
@@ -248,7 +248,7 @@ func (s *worldPaneState) layerPills(th *theme.Theme) []core.Widget {
 	if s.session.localRunner != nil {
 		children = append(children,
 			widgets.Pill(th, icons.Glyph("traffic"), "Traffic", s.layers.traffic, func() {
-				s.update(func() { s.layers.traffic = !s.layers.traffic; s.refreshLayers(time.Now()) })
+				s.update(func() { s.layers.traffic = s.toggleLayer(s.layers.traffic, cardTraffic); s.refreshLayers(time.Now()) })
 				s.persist()
 			}),
 			widgets.Pill(th, icons.Glyph("pulse"), "Event Pings", s.layers.pings, func() {
@@ -256,7 +256,7 @@ func (s *worldPaneState) layerPills(th *theme.Theme) []core.Widget {
 				s.persist()
 			}),
 			widgets.Pill(th, icons.Glyph("bolt"), "Energy", s.layers.energy, func() {
-				s.update(func() { s.layers.energy = !s.layers.energy; s.refreshLayers(time.Now()) })
+				s.update(func() { s.layers.energy = s.toggleLayer(s.layers.energy, cardEnergy); s.refreshLayers(time.Now()) })
 				s.persist()
 			}),
 		)
@@ -376,35 +376,17 @@ func (s *worldPaneState) buildSB1Viewport(th *theme.Theme) core.Widget {
 		layers = append(layers, tags)
 	}
 
-	// Top-right legends for the layers that have one: Tower DPS, Reach,
-	// Traffic, then the Energy ledger.
-	var legends []core.Widget
-	if s.painter.ShowTowerDPS {
-		legends = append(legends, towerLegend{})
-	}
-	if reach != nil {
-		legends = append(legends, reachLegend(th, reach))
-	}
-	if traffic := s.paintLayers(th); traffic != nil {
-		legends = append(legends, traffic)
-	}
-	if ledger := s.energyLayer(th); ledger != nil {
-		legends = append(legends, ledger)
-	}
-	if len(legends) > 0 {
-		layers = append(layers, viewportCorner(layout.AlignTopRight, basic.Column{
-			Size: layout.MainMin, Cross: layout.CrossEnd, Spacing: theme.Space8, Children: legends,
-		}))
-	}
+	// The right column: the lit layers' cards, then the selection card
+	// (SB-1 + SB-2).
+	cards := s.layerCards(th, reach)
 
 	// Bottom-left Hover Quick-Inspect Card (UC-3.1)
 	if hoverCard := s.buildHoverCard(th); hoverCard != nil {
 		layers = append(layers, viewportCorner(layout.AlignBottomLeft, hoverCard))
 	}
 
-	// Bottom-right Floating Dismissible Selection / Location Detail Card (SB-1 + SB-2)
-	if selCard := s.buildFloatingSelectionCard(th); selCard != nil {
-		layers = append(layers, viewportCorner(layout.AlignBottomRight, selCard))
+	if right := s.rightColumn(th, cards, s.buildFloatingSelectionCard(th)); right != nil {
+		layers = append(layers, right)
 	}
 
 	return basic.Stack{Children: layers}

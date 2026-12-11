@@ -13,7 +13,7 @@ import (
 // towerLegend keys the Tower DPS layer's rings. A tower's attack falls from
 // 600 within range 5 to 150 at range 20 and beyond; the rings are drawn at
 // ranges 5, 10, 15 and 20, and each swatch is labelled with the damage at its
-// ring's edge. Screeps damage is per tick, which the title says.
+// ring's edge. Screeps damage is per tick, which the card says.
 type towerLegend struct{ core.StatelessBase }
 
 func (towerLegend) Build(ctx core.BuildContext) core.Widget {
@@ -30,7 +30,6 @@ func (towerLegend) Build(ctx core.BuildContext) core.Widget {
 			widgets.Muted(th, st.damage),
 		}}})
 	}
-	title := basic.Text{Content: "Tower damage per tick", Style: th.Text.Caption.WithColor(danger.Text)}
 	row := basic.Row{Size: layout.MainMin, Spacing: theme.Space2, Children: scale}
-	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, danger.Surface, danger.Border, basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: theme.Space4, Children: []core.Widget{title, row}})}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStart, Spacing: theme.Space4, Children: []core.Widget{widgets.Muted(th, "Damage per tick at each ring's edge"), row}}
 }

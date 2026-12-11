@@ -11,6 +11,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
+	"github.com/bankai-tensei/gowaku/widgets/basic"
 )
 
 // worldScene is the world the viewer shows: the session that feeds it, the
@@ -41,6 +42,10 @@ type worldScene struct {
 	// layers are the Traffic and Event Pings layers.
 	layers mapLayers
 	reach  reachLayer // the Reach layer, which needs no local runner
+	// openCard is the key of the layer card open in the right column, or
+	// empty; layerScroll scrolls it when the column is short of room.
+	openCard    string
+	layerScroll basic.ScrollController
 
 	update  func(func()) // applies a change and redraws the viewer
 	persist func()       // saves the view with the world

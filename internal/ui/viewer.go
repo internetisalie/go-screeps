@@ -182,6 +182,7 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 		s.layers.energy, s.layers.energyTicks = vs.ShowEnergy, vs.EnergyTicks
 		s.reach.on = vs.ShowReach
 		s.layers.shipments = vs.ShowShipments
+		s.openCard = vs.OpenCard
 		if vs.Zoom > 0 {
 			s.cam.PanX = vs.PanX
 			s.cam.PanY = vs.PanY
@@ -265,6 +266,7 @@ func (s *viewerState) syncViewerState() {
 		EnergyTicks:   s.layers.energyTicks,
 		ShowReach:     s.reach.on,
 		ShowShipments: s.layers.shipments,
+		OpenCard:      s.openCard,
 	})
 }
 

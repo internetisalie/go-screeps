@@ -46,6 +46,8 @@ type ViewerState struct {
 	ShowReach bool `json:"showReach,omitempty"`
 	// ShowShipments is the Shipments layer: terminal transfers on the minimap.
 	ShowShipments bool `json:"showShipments,omitempty"`
+	// OpenCard is the layer card open in the World page's right column.
+	OpenCard string `json:"openCard,omitempty"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,
