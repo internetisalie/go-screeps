@@ -4,8 +4,9 @@ Plan: building a bot out of strategy modules, one per concern (economy, defence,
 offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-11):** step 1 is done: the composer and arbiter (`bots/shared/compose.lua`) run the
-starter as six modules (`bots/starter/mod/`). The raider is still a whole program ([bots.md](bots.md)).
+**Status (2026-12-11):** step 1 is done: the composer and a fixed-order arbiter (`bots/shared/compose.lua`)
+run the starter as six modules (`bots/starter/mod/`). The scoring arbiter (needs and wants) is a design. The
+raider is still a whole program ([bots.md](bots.md)).
 
 ## Where the bots stand
 
@@ -61,7 +62,7 @@ role itself.
 writes and the rest read. The starter's modules share `facts.threatLevel` (defence), which holds back
 remotes, expansion, minerals and the assault; the remote, expansion and attack rooms are in room memory.
 
-## The arbiter
+## The arbiter (fixed order, built)
 
 Per owned room, each tick, `compose.lua`:
 
@@ -99,6 +100,72 @@ keeps for itself (`Trade.ENERGY_FLOOR`, `Trade.STORAGE_FLOOR`); the arbiter does
 `bucketSave`, the composition's `plan` runs through `Hive.maintain` and then its `background` work. Each
 change of state is logged once.
 
+## Scoring: needs and wants (planned)
+
+The fixed order reproduces the starter's old `if … elseif` chain, which nobody showed to be right, and it
+cannot be: the best next creep depends on the room's state. It also has hazards of its own: the order is
+the sum of numbers set in separate modules, so no file states it, and mixing modules interleaves them by
+accident; any module's `urgent` request can hold every spawn for good; bands are a convention nothing
+enforces; equal priorities fall back to role names. The scoring arbiter replaces it.
+
+**Two tiers.** Every spawn request is a *need* or a *want*, and every need ranks above every want:
+
+- A **need** is a creep whose absence causes a loss: the economy collapsing, a room or structures lost, the
+  controller downgrading, an investment wasted (a reserved remote lapsing). Needs rank by what delay
+  costs, never by what the creep costs. An expensive need is paid for, and the room saves for it.
+- A **want** is discretionary growth: more upgraders, scouts, remotes, an assault wave. Wants rank by
+  value per cost, in energy and spawn time, and get what needs leave.
+
+A ratio over all requests would rank a 50-energy scout above a 1,300-energy replacement miner; the tiers
+are what prevent that.
+
+**A need names its loss.** If a module could call anything a need, everything would be one. A need
+states the loss and when it starts, in energy per tick so that needs compare: "income −20/t in 80 ticks"
+(a miner dying), "spawn lost in about 300 ticks at this damage rate" (hostiles the towers cannot hold), "all
+income now" (no harvester and no miner). The decision log shows the reason of every need that spawns or
+holds the spawn, so a bogus one is visible. The old special cases become needs: the bootstrap harvester is
+the need with the largest loss, and aid to a neighbour is a need on that neighbour's behalf.
+
+**The tier comes from the state, not the role.** The first upgrader keeps the controller from downgrading
+and is a need; the third is a want. The first defender under a threat the towers cannot handle is a need;
+a standing guard in peace is a want. A role can therefore appear in both tiers.
+
+```lua
+---@class SpawnRequest
+---@field role string
+---@field kind "need"|"want"
+---@field reason string    -- for the decision log
+---@field loss? number     -- need: energy per tick lost while it is unmet
+---@field from? integer    -- need: ticks until the loss starts; 0 = now
+---@field value? number    -- want: energy per tick it adds once working
+---@field budget? integer|"available"
+---@field memory? table
+```
+
+**Ranking.** Needs due now (the loss starts before a body spawned now could arrive) go first, largest
+`loss` first. Then wants, by net value per unit of whichever resource binds: energy when the room is saving,
+spawn time when energy is plentiful (a body takes 3 ticks a part, and a creep's value accrues only over its
+life left after spawning and travel).
+
+**Look-ahead.** A need that is not yet due is a reservation: a miner dying in 80 ticks reserves its body's
+energy and spawn time from when it must start spawning. A want may not start a spawn, or spend saved
+energy, that would make a reserved need late.
+
+**Gap-filling.** While the room saves for a need, a want may still spawn, but only when it delays nothing:
+the spawn would otherwise stand idle and the energy it spends is not what the need is waiting for.
+
+**Values in one unit.** Energy per tick: income for the economy, controller progress (energy spent) for
+upgraders, the energy value of what is saved for defence, the energy denied the enemy for offence. The
+estimates start rough and are tuned against the measure (below).
+
+**Every spawn.** The arbiter fills each idle spawn in the room, not only the primary one, from the same
+ranked list.
+
+**What counts as correct** is measured, not argued: over several seeds in `sim-bench`, time to each
+controller level, energy income, and survival and wins against the raider. The fixed-order arbiter stays
+as the baseline; the scoring arbiter replaces it in the starter when it does at least as well on all
+three.
+
 ## Compositions
 
 A composition is a bot whose `main.lua` returns `Compose.bot` of its modules and settings: the default role,
@@ -113,8 +180,8 @@ bots' modules (step 3), the modules and the files they use move to `bots/modules
 | `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, trade), assault |
 | `raider` (step 2) | raider-economy, raider-defense, scout-intel, raid |
 
-A composition may move a module's band, which is how an aggressive mix would differ from a peaceful one
-with the same modules; nothing does yet.
+How aggressive a mix is comes from which modules it holds and the values they put on their wants, not from
+an order between them.
 
 ## Comparing compositions
 
@@ -130,18 +197,26 @@ before they are built.
 
 Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, Behaviour checks) passing.
 
-1. **Composer and arbiter**, with the starter re-expressed as modules. Done.
-2. **Raider as modules**, the same way.
-3. **Mixed compositions and the `sim-bench` flags**, with a round-robin report; the modules move to
-   `bots/modules/`, and a composition can move a module's band.
-4. **Viewer**: composition per player in the New World dialog, named on the bot card.
+1. **Composer and fixed-order arbiter**, with the starter re-expressed as modules. Done.
+2. **The measure**: a `sim-bench` report of time to each controller level, energy income, and survival and
+   wins over several seeds, run for the current starter as the baseline.
+3. **Scoring arbiter**: the starter's modules state needs and wants; the composition chooses its arbiter;
+   compared with the baseline on the measure, and kept when it does at least as well.
+4. **Raider as modules**, stating needs and wants from the start.
+5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report; the modules move to
+   `bots/modules/`.
+6. **Viewer**: composition per player in the New World dialog, named on the bot card.
 
 ## Open
 
-- **Strict priority or scores.** Strict priority (above) reproduces today's bots exactly and is easy to
-  read in the decision log; scores (each request weighs its urgency) handle trade-offs such as "one more
-  hauler or the wave" better but make behaviour harder to predict and to keep stable. Recommended: strict
-  priority with bands, and scores only if a mix shows a module starving another.
+- **Ranking needs against each other.** Largest loss first is the simplest rule; loss times how long
+  the spawn would delay it accounts for a slow body. Recommended: largest loss first until the measure
+  shows a case it gets wrong.
+- **Estimating losses and values.** Some are direct (a miner's share of income); some are guesses (the
+  energy value of a spawn at risk, of energy denied a rival). Recommended: start from income figures the
+  modules already have, and tune the guesses against the measure one at a time.
+- **Starvation of wants.** Needs above wants are intended to starve wants; a room that never has a want
+  spawn is stuck in needs, which the decision log should report (a want waiting over N ticks).
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.
