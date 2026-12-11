@@ -22,7 +22,7 @@ const (
 	snapshotTicks     = 1500 // from a late-game save, where ticks are slower
 	maxOscillation    = 60   // ticks; the longest now is 20
 	maxIdle           = 1200 // ticks without working
-	maxWandering      = 600  // ticks without working while moving on one tick in ten
+	maxWandering      = 600  // ticks without working while moving on one tick in ten, not travelling
 	maxIdleCreepTicks = 4000 // per match; now under 2000
 )
 
