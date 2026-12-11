@@ -1229,6 +1229,13 @@ func importRoomStructure(doc *dbObject, r *Room, id string) {
 	if store == nil && doc.Energy > 0 {
 		store = map[string]int{ResourceEnergy: doc.Energy}
 	}
+	// A lab saved before stores (server 3.x) keeps its mineral as mineralType and mineralAmount.
+	if doc.Store == nil && doc.Type == StructureLab && doc.MineralType != "" && doc.MineralAmount > 0 {
+		if store == nil {
+			store = map[string]int{}
+		}
+		store[doc.MineralType] = doc.MineralAmount
+	}
 	capRes := copyIntMap(doc.StoreCapacityResource)
 	storeCap := doc.StoreCapacity
 	if capRes == nil && storeCap <= 0 {

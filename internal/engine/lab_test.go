@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -123,6 +124,32 @@ func TestLabImportRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("saved and loaded", w2)
+}
+
+// A lab from a db.json saved before stores keeps its energy and its mineral, from mineralType and
+// mineralAmount.
+func TestLabImportBeforeStores(t *testing.T) {
+	terrain := strings.Repeat("0", RoomSize*RoomSize)
+	db := `{"collections": [
+		{"name": "rooms.terrain", "data": [{"room": "W9N7", "terrain": "` + terrain + `"}]},
+		{"name": "rooms.objects", "data": [
+			{"_id": "c1", "room": "W9N7", "type": "controller", "x": 30, "y": 30, "level": 6, "user": "u1"},
+			{"_id": "l1", "room": "W9N7", "type": "lab", "x": 20, "y": 20, "user": "u1",
+			 "energy": 400, "energyCapacity": 2000, "mineralType": "UH", "mineralAmount": 900, "mineralCapacity": 3000}
+		]}
+	]}`
+	path := filepath.Join(t.TempDir(), "db.json")
+	if err := os.WriteFile(path, []byte(db), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := NewWorld()
+	if err := w.ImportFullDBJSON(path); err != nil {
+		t.Fatal(err)
+	}
+	lab := w.GetRoom("W9N7").Entities["l1"]
+	if lab == nil || lab.Store[ResourceEnergy] != 400 || lab.Store["UH"] != 900 || lab.LabMineral() != "UH" || lab.FreeCapacity("UH") != 2100 {
+		t.Fatalf("lab %+v", lab)
+	}
 }
 
 // The sandbox places a lab full of energy.
