@@ -82,3 +82,53 @@ func TestAdvanceFlow(t *testing.T) {
 		t.Errorf("phase %v while paused, want 0.5", got)
 	}
 }
+
+// A beam stays at least beamHold after its tick, so it shows at high speeds, then goes.
+func TestHoldBeams(t *testing.T) {
+	p := &Painter{}
+	at := time.Unix(100, 0)
+	acting := screeps.RoomObject{ID: "c", Raw: map[string]any{"actionLog": map[string]any{"transfer": map[string]any{"x": 1.0, "y": 2.0}}}}
+	idle := screeps.RoomObject{ID: "c", Raw: map[string]any{}}
+	if al, _, _, _ := p.holdBeams("W1N1", acting, 0, at); al == nil {
+		t.Fatal("no beam the tick it acted")
+	}
+	p.dropHeldBeams(at)
+	later := at.Add(beamHold / 2)
+	if al, _, _, _ := p.holdBeams("W1N1", idle, 0, later); al == nil {
+		t.Error("the beam went before beamHold")
+	}
+	p.dropHeldBeams(later)
+	gone := at.Add(beamHold + time.Millisecond)
+	if al, _, _, _ := p.holdBeams("W1N1", idle, 0, gone); al != nil {
+		t.Error("the beam stayed past beamHold")
+	}
+	p.dropHeldBeams(gone)
+	if len(p.heldBeams) != 0 {
+		t.Error("a beam past beamHold is still held")
+	}
+}
+
+// An action on a tick between the viewer's frames still draws: the snapshot carries the actor's
+// last actions and their tick, and those after the last frame's tick are new.
+func TestActionsSince(t *testing.T) {
+	log := map[string]any{"transfer": map[string]any{"x": 1.0, "y": 2.0}}
+	obj := screeps.RoomObject{ID: "c", Raw: map[string]any{"recentActions": map[string]any{"tick": 41.0, "log": log}}}
+	if actionsSince(obj, 40) == nil {
+		t.Error("an action after the last frame is not drawn")
+	}
+	if actionsSince(obj, 41) != nil {
+		t.Error("an action the last frame saw is drawn again")
+	}
+}
+
+// A beam from a tick the viewer did not see starts where the actor was then, not where it has
+// walked to since.
+func TestHeldBeamStartsWhereActorWas(t *testing.T) {
+	log := map[string]any{"transfer": map[string]any{"x": 11.0, "y": 10.0}}
+	moved := screeps.RoomObject{ID: "c", X: 14, Y: 10, Raw: map[string]any{"recentActions": map[string]any{"tick": 41.0, "x": 10.0, "y": 10.0, "log": log}}}
+	p := &Painter{}
+	al, x, y, live := p.holdBeams("W1N1", moved, 40, time.Unix(100, 0))
+	if al == nil || x != 10 || y != 10 || live {
+		t.Errorf("beam from %v,%v live %v, want from 10,10 held", x, y, live)
+	}
+}

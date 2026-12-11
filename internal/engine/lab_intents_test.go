@@ -59,6 +59,22 @@ func TestRunReaction(t *testing.T) {
 	}
 }
 
+// A tick after a reaction, with nothing logged, the snapshot still carries it, its tick and the
+// lab's tile, for a viewer that did not see that tick.
+func TestRecentActions(t *testing.T) {
+	w, _, owner, labs := labRoom(t, nil, map[string]int{"H": 10}, map[string]int{"O": 12})
+	if code := w.QueueLabAction(owner, reaction(LabRunReaction, labs, 1, 2)); code != OK {
+		t.Fatalf("runReaction: %d", code)
+	}
+	w.Step()
+	reacted := w.GameTime
+	w.Step()
+	ra, _ := entityToRoomObject(labs[0]).Raw["recentActions"].(map[string]any)
+	if ra == nil || ra["tick"] != float64(reacted) || ra["x"] != float64(labs[0].X) || ra["y"] != float64(labs[0].Y) || ra["log"].(map[string]any)[LabRunReaction] == nil {
+		t.Errorf("recentActions %v, want the reaction at tick %d", ra, reacted)
+	}
+}
+
 // runReaction's and reverseReaction's codes, in the order game/structures.js checks them.
 func TestReactionCodes(t *testing.T) {
 	h, o, u := map[string]int{"H": 10}, map[string]int{"O": 10}, map[string]int{"U": 10}

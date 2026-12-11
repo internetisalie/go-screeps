@@ -121,6 +121,12 @@ type Entity struct {
 
 	// Per-tick action log for renderer beams
 	ActionLog map[string]ActionTarget
+	// The last tick's actions it logged and that tick, for a viewer that samples the world less
+	// often than it ticks; not saved.
+	recentActions map[string]ActionTarget
+	recentTick    int64
+	recentX       int
+	recentY       int
 
 	// NPC creep memory (npc.go)
 	NPC *NPCMemory
@@ -741,20 +747,14 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 		raw["storeCapacity"] = float64(e.StoreCapacity)
 	}
 
-	// ActionLog
+	// ActionLog, else the last actions logged and their tick
 	if len(e.ActionLog) > 0 {
-		al := make(map[string]any, len(e.ActionLog))
-		for k, tgt := range e.ActionLog {
-			m := map[string]any{
-				"x": float64(tgt.X),
-				"y": float64(tgt.Y),
-			}
-			if tgt.Pair {
-				m["x1"], m["y1"], m["x2"], m["y2"] = float64(tgt.X), float64(tgt.Y), float64(tgt.X2), float64(tgt.Y2)
-			}
-			al[k] = m
+		raw["actionLog"] = actionLogRaw(e.ActionLog)
+	} else if len(e.recentActions) > 0 {
+		raw["recentActions"] = map[string]any{
+			"tick": float64(e.recentTick), "x": float64(e.recentX), "y": float64(e.recentY),
+			"log": actionLogRaw(e.recentActions),
 		}
-		raw["actionLog"] = al
 	}
 
 	// NextDecayTime
@@ -1605,4 +1605,21 @@ func (w *World) importStaticObjects(db *lokiDB) {
 			}
 		}
 	}
+}
+
+// actionLogRaw is an action log as a room object's actionLog: each action's target tile, and for
+// an action on two tiles both, as x1, y1 and x2, y2.
+func actionLogRaw(log map[string]ActionTarget) map[string]any {
+	al := make(map[string]any, len(log))
+	for k, tgt := range log {
+		m := map[string]any{
+			"x": float64(tgt.X),
+			"y": float64(tgt.Y),
+		}
+		if tgt.Pair {
+			m["x1"], m["y1"], m["x2"], m["y2"] = float64(tgt.X), float64(tgt.Y), float64(tgt.X2), float64(tgt.Y2)
+		}
+		al[k] = m
+	}
+	return al
 }

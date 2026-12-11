@@ -71,9 +71,10 @@ type labReaction struct {
 	until          int64
 }
 
-// labReactionOf reads the reaction a lab logged this tick, if it ran one.
+// labReactionOf reads the last reaction a lab logged, if it ran one; the caller drops it once
+// its cooldown has ended.
 func labReactionOf(room string, obj screeps.RoomObject) (labReaction, bool) {
-	al, _ := obj.Raw["actionLog"].(map[string]any)
+	al := actionsSince(obj, -1)
 	for key, reverse := range map[string]bool{"runReaction": false, "reverseReaction": true} {
 		t, ok := al[key].(map[string]any)
 		if !ok {

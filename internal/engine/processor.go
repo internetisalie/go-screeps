@@ -31,6 +31,10 @@ func (w *World) Step() {
 			if e.User != "" {
 				w.actorRooms[e.ID] = name
 			}
+			if len(e.ActionLog) > 0 {
+				e.recentActions, e.recentTick = e.ActionLog, w.GameTime-1
+				e.recentX, e.recentY = e.X, e.Y
+			}
 			e.ActionLog = nil
 			e.SayText = ""
 		}

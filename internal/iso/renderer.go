@@ -629,6 +629,8 @@ type Painter struct {
 	creepLastPos   map[string][2]float32  // last world-space (gfx, gfy) per creep ID for movement heading
 	labReactions   map[string]labReaction // each lab's last reaction, drawn until its cooldown ends
 	flowPhase      float64                // how far beam pulses have run, in beam lengths
+	heldBeams      map[string]heldBeam    // each actor's last actions, drawn for at least beamHold
+	beamTicks      map[string]int64       // each room's tick when its beams were last drawn
 	flowAt         time.Time              // when flowPhase was last moved on
 	hp             hpWatch
 }
@@ -638,6 +640,8 @@ func (p *Painter) ClearUnitTracking() {
 	clear(p.creepFacing)
 	clear(p.creepLastPos)
 	clear(p.labReactions)
+	clear(p.heldBeams)
+	clear(p.beamTicks)
 }
 
 func roomVisibleYaw(r *worldRoom, originX, originY, halfW, halfH, extMargin, cosY, sinY float32, sz geom.Size) bool {
@@ -788,6 +792,7 @@ type renderFrame struct {
 	snap                                                                           *screeps.RoomSnapshot
 	halfW, halfH, originX, originY, cosY, sinY, extMargin, objCos, objSin, animSec float32
 	flowPhase                                                                      float64 // beam pulses' run, from Painter.advanceFlow
+	now                                                                            time.Time
 	objYaw, diffMin, diffMax                                                       float64
 	animDur                                                                        time.Duration
 	rooms, visRooms                                                                []*worldRoom
@@ -1255,7 +1260,8 @@ func (f *renderFrame) prepareAnimation() {
 	}
 	f.animDur = time.Since(f.p.startTime)
 	f.animSec = float32(f.animDur.Seconds())
-	f.flowPhase = f.p.advanceFlow(time.Now())
+	f.now = time.Now()
+	f.flowPhase = f.p.advanceFlow(f.now)
 
 	// Object-local 3D axes align with the isometric tile grid (rotated 45 deg from screen X/Y).
 	f.objYaw = float64(f.cam.YawRadians()) + math.Pi/4
@@ -1720,17 +1726,24 @@ func (f *renderFrame) drawBorders() {
 func (f *renderFrame) drawBeams() {
 	// Pass 3: Action beams (harvest, upgrade, build, repair, attack, heal)
 	if !f.p.HideBeams {
+		if f.p.beamTicks == nil {
+			f.p.beamTicks = map[string]int64{}
+		}
 		for _, r := range f.visRooms {
+			since, ok := f.p.beamTicks[r.snap.Room]
+			if !ok || since > r.snap.GameTime {
+				since = r.snap.GameTime - 1
+			}
+			f.p.beamTicks[r.snap.Room] = r.snap.GameTime
 			for _, obj := range r.snap.Objects {
 				if obj.Raw == nil {
 					continue
 				}
-				al, ok := obj.Raw["actionLog"].(map[string]any)
-				if !ok || len(al) == 0 {
+				al, sx, sy, live := f.p.holdBeams(r.snap.Room, obj, since, f.now)
+				if al == nil {
 					continue
 				}
-				sx, sy := float32(obj.X), float32(obj.Y)
-				if (obj.Type == "creep" || obj.Type == "powerCreep") && f.p.CreepPos != nil {
+				if live && (obj.Type == "creep" || obj.Type == "powerCreep") && f.p.CreepPos != nil {
 					if pos, ok := f.p.CreepPos[obj.ID]; ok {
 						sx, sy = pos[0], pos[1]
 					}
@@ -1743,6 +1756,68 @@ func (f *renderFrame) drawBeams() {
 			}
 		}
 		f.drawReactions()
+		f.p.dropHeldBeams(f.now)
+	}
+}
+
+// beamHold is the least time an action's beam stays on screen: at high speeds a tick is over in
+// a frame or two, too soon to see a beam or its pulses.
+const beamHold = 600 * time.Millisecond
+
+// heldBeam is an actor's last actionLog, where the actor was when it logged it, and how long its
+// beams are drawn.
+type heldBeam struct {
+	al    map[string]any
+	x, y  float32
+	until time.Time
+	seen  time.Time
+}
+
+// holdBeams returns the actions of obj to draw as beams at now, and the tile they start from:
+// those it logged this tick, from where it is; or the last it logged since tick since (on a
+// tick the viewer did not see), or within beamHold, from where it was then.
+func (p *Painter) holdBeams(room string, obj screeps.RoomObject, since int64, now time.Time) (al map[string]any, x, y float32, live bool) {
+	if p.heldBeams == nil {
+		p.heldBeams = map[string]heldBeam{}
+	}
+	key := room + "/" + obj.ID
+	h, held := p.heldBeams[key]
+	if cur, ok := obj.Raw["actionLog"].(map[string]any); ok && len(cur) > 0 {
+		h, live = heldBeam{al: cur, x: float32(obj.X), y: float32(obj.Y), until: now.Add(beamHold)}, true
+	} else if ra, ok := obj.Raw["recentActions"].(map[string]any); ok && rawFloat(ra["tick"]) > float64(since) {
+		log, _ := ra["log"].(map[string]any)
+		h = heldBeam{al: log, x: float32(rawFloat(ra["x"])), y: float32(rawFloat(ra["y"])), until: now.Add(beamHold)}
+	} else if !held || now.After(h.until) {
+		return nil, 0, 0, false
+	}
+	h.seen = now
+	p.heldBeams[key] = h
+	return h.al, h.x, h.y, live
+}
+
+func rawFloat(v any) float64 {
+	f, _ := v.(float64)
+	return f
+}
+
+// actionsSince returns obj's actions this tick, else the last it logged after tick since.
+func actionsSince(obj screeps.RoomObject, since int64) map[string]any {
+	if al, ok := obj.Raw["actionLog"].(map[string]any); ok && len(al) > 0 {
+		return al
+	}
+	if ra, ok := obj.Raw["recentActions"].(map[string]any); ok && int64(rawFloat(ra["tick"])) > since {
+		al, _ := ra["log"].(map[string]any)
+		return al
+	}
+	return nil
+}
+
+// dropHeldBeams forgets the actions of actors not drawn at now: gone, or held past beamHold.
+func (p *Painter) dropHeldBeams(now time.Time) {
+	for k, h := range p.heldBeams {
+		if !h.seen.Equal(now) {
+			delete(p.heldBeams, k)
+		}
 	}
 }
 

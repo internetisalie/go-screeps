@@ -63,7 +63,11 @@ and left, so they live here and the layers strip keeps the layers that answer a 
 Action beams (a creep's harvest, transfer, withdraw, pickup, upgrade, build, repair, attack and heal,
 and a lab's reaction) carry two pulses running the way what moves goes: into the creep for harvest,
 withdraw and pickup, out of it otherwise. They run a beam's length every 5 ticks, at most 2.5 times
-a second (`worldScene.flowRate`), and stand still while the simulation is paused.
+a second (`worldScene.flowRate`), and stand still while the simulation is paused. A beam stays at least 0.6 s
+(`beamHold`), from where the actor stood when it acted, so it shows at high speeds, where a tick is
+over in a frame or two. The viewer samples the world once a frame, so each object also carries the
+last actions it logged, with their tick and its tile, as `recentActions`, and a beam from a tick
+between frames still draws.
 
 **Keys.** F1–F4 and F6 switch pages, F5 quicksaves and F9 quickloads (`snapshot_dialog.go`
 `snapshotShortcuts`); they are bound only in a local simulation. Market has no key. The World page adds H (zen), Space
