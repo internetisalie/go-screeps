@@ -5,7 +5,8 @@
     "?.lua",
     "?/init.lua",
     "bots/starter/?.lua",
-    "bots/raider/?.lua"
+    "bots/raider/?.lua",
+    "bots/shared/?.lua"
   ],
   "workspace.library": [
     "bots/types/library"

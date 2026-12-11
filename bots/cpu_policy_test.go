@@ -61,7 +61,7 @@ func TestStarterGrowsOnlyWithCPUHeadroom(t *testing.T) {
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
 	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "builder_orders", "labs", "hub", "trade"} {
-		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
 		}

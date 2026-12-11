@@ -1,8 +1,7 @@
 -- Choose a wave composition that two full spawn-energy refills can pay for.
--- Refills are forecasts, not money in the bank: colony.lua checks live cash
--- at each spawn. Each member must also fit within one refill.
+-- Refills are forecasts, not money in the bank: each member's body is built from
+-- the energy there is at its spawn. Each member must also fit within one refill.
 local screeps <const> = require("screeps")
-local REPLACEMENT_LEAD_TICKS <const> = 80
 
 -- Preferred squad first; each entry lists members in spawn order with body budgets.
 local SQUADS <const> = {
@@ -64,30 +63,6 @@ function Raid.choose(memory, target, cap, reserve)
         end
     end
     return nil -- never execute a stale incompatible plan
-end
-
----@param room Room
----@param counts RaiderRoleCounts
----@param wanted integer
----@param cap integer
----@param bodyCost fun(body: BodyPartType[]): integer
----@param buildHarvester fun(budget: integer, hasHauler: boolean): BodyPartType[]|nil
----@return integer energy
-function Raid.reserve(room, counts, wanted, cap, bodyCost, buildHarvester)
-    local durable = counts.harvester
-    local creeps = room:find(screeps.FIND.MY_CREEPS) or {} ---@type Creep[]
-    for _, creep in ipairs(creeps) do
-        if creep.memory.role == "harvester" and creep.ticksToLive and creep.ticksToLive <= REPLACEMENT_LEAD_TICKS then
-            durable = durable - 1
-        end
-    end
-    -- Buy a workable replacement before the old harvester expires rather
-    -- than waiting for enough energy for the largest possible body.
-    if durable >= wanted then
-        return 0
-    end
-    local body = buildHarvester(math.min(cap, 300), counts.hauler > 0)
-    return body and bodyCost(body) or 0
 end
 
 return Raid

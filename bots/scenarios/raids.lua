@@ -36,7 +36,8 @@ function test_raider_colony_fills_its_own_wave()
     local rm = sim.memory("Raider").rooms.W8N8
     local op = rm.raidOperation
     assert(op and op.medic == 1 and op.brawler == 1, "no brawler-skirmisher-medic operation: " .. tostring(rm.nextSpawn))
-    -- Counting the other colony's brawler and skirmisher would leave only the medic to spawn.
-    local next = tostring(rm.nextSpawn)
-    assert(next:find("brawler") or next:find("skirmisher"), "next spawn is " .. next .. ", not this colony's brawler or skirmisher")
+    -- This colony is short of its own brawler and skirmisher (wantSince lists wants not yet met),
+    -- whatever its economy spawns first. Counting the other colony's would leave only the medic.
+    local short = rm.wantSince or {}
+    assert(short.brawler and short.skirmisher, "this colony's wave is not short of a brawler and skirmisher: " .. tostring(rm.nextSpawn))
 end

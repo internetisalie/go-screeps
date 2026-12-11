@@ -12,7 +12,7 @@ func loadStarterModules(t *testing.T, r *rt.Runtime, names ...string) {
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
 	for _, name := range names {
-		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
 		}

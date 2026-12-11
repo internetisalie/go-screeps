@@ -526,16 +526,20 @@ function CombatAgent.updateIntel(room)
         hasHostiles = (score > 0),
         hostileCreeps = #hostileCreeps,
         owner = ownerName,
+        -- The tick another player's safe mode ends: no attack lands in the room before then.
+        safeModeUntil = (hostileCtrl and (ctrl.safeMode or 0) > 0) and ((screeps.Game.time or 0) + ctrl.safeMode) or nil,
     }
 
-    -- Select the highest-priority discovered enemy room as Memory.raidTarget.
+    -- Select the highest-priority discovered enemy room not in safe mode as Memory.raidTarget.
+    local now = screeps.Game.time or 0
     local bestRoom = nil
     local bestScore = 0
     for rName, info in pairs(screeps.Memory.scoutedRooms) do
         local visRoom = screeps.Game.rooms and screeps.Game.rooms[rName]
         local owned = visRoom and ((visRoom.controller and visRoom.controller.my)
             or (#(visRoom:find(screeps.FIND.MY_SPAWNS) or {}) > 0))
-        if not owned and info and info.hasHostiles and (info.score or 0) > bestScore then
+        if not owned and info and info.hasHostiles and (info.score or 0) > bestScore
+            and (info.safeModeUntil or 0) <= now then
             bestScore = info.score
             bestRoom = rName
         end
@@ -543,8 +547,12 @@ function CombatAgent.updateIntel(room)
 
     if bestRoom then
         screeps.Memory.raidTarget = bestRoom
-    elseif screeps.Memory.raidTarget == room.name and score == 0 then
-        screeps.Memory.raidTarget = nil
+    else
+        local target = screeps.Memory.raidTarget
+        local info = target and screeps.Memory.scoutedRooms[target]
+        if (target == room.name and score == 0) or (info and (info.safeModeUntil or 0) > now) then
+            screeps.Memory.raidTarget = nil
+        end
     end
 end
 

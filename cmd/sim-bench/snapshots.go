@@ -120,7 +120,7 @@ func (l *snapshotLine) write() error {
 // library.
 func botsFingerprint() string {
 	h := sha256.New()
-	for _, fsys := range []fs.FS{bots.StarterFS, bots.RaiderFS} {
+	for _, fsys := range []fs.FS{bots.StarterFS, bots.RaiderFS, shared.Lib} {
 		err := fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
@@ -137,8 +137,6 @@ func botsFingerprint() string {
 			log.Fatal(err)
 		}
 	}
-	h.Write(shared.Kernel)
-	h.Write(shared.Compose)
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 

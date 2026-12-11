@@ -9,14 +9,15 @@ import (
 	"go-screeps/internal/engine"
 )
 
-// StarterFS embeds the starter Lua 5.4 Screeps colony bot scripts.
+// StarterFS embeds the starter bot: its main.lua composes modules from the shared library
+// (bots/shared).
 //
-//go:embed starter/*.lua starter/mod/*.lua
+//go:embed starter/*.lua
 var StarterFS embed.FS
 
-// RaiderFS embeds the aggressive Raider Lua 5.4 Screeps colony bot scripts.
+// RaiderFS embeds the raider bot: its main.lua composes modules from the shared library.
 //
-//go:embed raider/*.lua raider/mod/*.lua
+//go:embed raider/*.lua
 var RaiderFS embed.FS
 
 // NPCFS embeds the NPC scripts, one directory each (npc/keeper, npc/invader), for

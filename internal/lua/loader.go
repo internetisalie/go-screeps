@@ -287,13 +287,8 @@ func sanitizeModulePath(modName string) (string, error) {
 
 func (vm *BotVM) readBotFile(relPath string) ([]byte, error) {
 	data, err := vm.readLocalFile(relPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		switch relPath {
-		case "hive.lua":
-			return shared.Kernel, nil
-		case "compose.lua":
-			return shared.Compose, nil
-		}
+	if errors.Is(err, fs.ErrNotExist) && shared.Has(relPath) {
+		return fs.ReadFile(shared.Lib, relPath)
 	}
 	return data, err
 }

@@ -11,7 +11,7 @@ func TestBuilderOrderSurvivesRefillAndSkipsBlockedTarget(t *testing.T) {
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
 	for _, name := range []string{"builder_orders", "room_scan", "structures"} {
-		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +45,7 @@ live.second=nil;step(101);assert(a.memory.builderOrder.target=='first','reconsid
 
 func TestRosterAdmissionUnderSustainedLoad(t *testing.T) {
 	r := newTestLuaRuntime(t)
-	src, err := StarterFS.ReadFile("starter/process.lua")
+	src, err := botFile(StarterFS, "starter", "process.lua")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestRoomPlanPackRoundTrip(t *testing.T) {
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
 	for _, name := range []string{"planner", "lab_stamp", "room_scan"} {
-		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -113,7 +113,7 @@ func TestStructureIndexSeesCompletedSite(t *testing.T) {
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
 	for _, name := range []string{"room_scan", "structures"} {
-		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -157,7 +157,7 @@ func TestRoadPathGivesPathFinderRoomPositions(t *testing.T) {
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
 	for _, name := range []string{"planner", "lab_stamp", "room_scan"} {
-		data, err := StarterFS.ReadFile("starter/" + name + ".lua")
+		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
 		}

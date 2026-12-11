@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"errors"
 	"io"
 	"io/fs"
 	"strings"
@@ -146,15 +147,25 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 	return preload
 }
 
+// botFile reads a bot's file as its VM does: the bot's own (sub/rel in fsys) first, else the
+// shared library's.
+func botFile(fsys fs.FS, sub, rel string) ([]byte, error) {
+	data, err := fs.ReadFile(fsys, sub+"/"+rel)
+	if errors.Is(err, fs.ErrNotExist) && shared.Has(rel) {
+		return fs.ReadFile(shared.Lib, rel)
+	}
+	return data, err
+}
+
 func TestStarterFSEmbed(t *testing.T) {
 	required := []string{
-		"starter/main.lua",
-		"starter/roles.lua",
-		"starter/planner.lua",
-		"starter/defense.lua",
+		"main.lua",
+		"roles.lua",
+		"planner.lua",
+		"defense.lua",
 	}
 	for _, name := range required {
-		data, err := fs.ReadFile(StarterFS, name)
+		data, err := botFile(StarterFS, "starter", name)
 		if err != nil {
 			t.Fatalf("failed to read %s from StarterFS: %v", name, err)
 		}
@@ -379,13 +390,14 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 
 func TestRaiderFSEmbed(t *testing.T) {
 	required := []string{
-		"raider/main.lua",
-		"raider/economy.lua",
-		"raider/planner.lua",
-		"raider/combat.lua",
+		"main.lua",
+		"combat.lua",
+		"raid.lua",
+		"mod/raid.lua",
+		"mod/scouting.lua",
 	}
 	for _, name := range required {
-		data, err := fs.ReadFile(RaiderFS, name)
+		data, err := botFile(RaiderFS, "raider", name)
 		if err != nil {
 			t.Fatalf("failed to read %s from RaiderFS: %v", name, err)
 		}
@@ -467,19 +479,15 @@ func TestRaiderScoutingAndCombatSmoke(t *testing.T) {
 	env := r.GlobalEnv()
 	seedMockScreepsModule(t, r)
 
+	preloadStarter(t, r) // the raider composes the starter's economy and defence
 	preload := preloadTable(t, r)
 	for _, mod := range []struct{ name, path string }{
-		{"economy", "raider/economy.lua"},
-		{"planner", "raider/planner.lua"},
-		{"combat", "raider/combat.lua"},
-		{"colony", "raider/colony.lua"},
-		{"raid", "raider/raid.lua"},
-		{"mod.defense", "raider/mod/defense.lua"},
-		{"mod.economy", "raider/mod/economy.lua"},
-		{"mod.raid", "raider/mod/raid.lua"},
-		{"mod.scouting", "raider/mod/scouting.lua"},
+		{"combat", "combat.lua"},
+		{"raid", "raid.lua"},
+		{"mod.raid", "mod/raid.lua"},
+		{"mod.scouting", "mod/scouting.lua"},
 	} {
-		src, err := fs.ReadFile(RaiderFS, mod.path)
+		src, err := botFile(RaiderFS, "raider", mod.path)
 		if err != nil {
 			t.Fatalf("read %s: %v", mod.path, err)
 		}
@@ -652,6 +660,17 @@ func TestRaiderScoutingAndCombatSmoke(t *testing.T) {
 		assert(skirm.ranged > 0, "skirmisher should rangedAttack hostile creep in range")
 		assert(medic.healed > 0, "medic should heal wounded brawler")
 		assert(hurtBrawler.moved > 0, "low-HP brawler (<25%) should retreat toward medic")
+
+		-- No attack lands in another player's safe mode: the room is no target until it ends.
+		local CombatAgent = require("combat")
+		enemyRoom.controller.safeMode = 500
+		CombatAgent.updateIntel(enemyRoom)
+		assert(screeps.Memory.scoutedRooms.W2N1.safeModeUntil == 540, "intel should record when safe mode ends")
+		assert(screeps.Memory.raidTarget == nil, "a room in safe mode should not stay the raid target")
+		screeps.Game.time = 541
+		enemyRoom.controller.safeMode = nil
+		CombatAgent.updateIntel(enemyRoom)
+		assert(screeps.Memory.raidTarget == "W2N1", "the room should be the target again once its safe mode has ended")
 	`
 	if err := doLuaString(r, "raiderSmoke", script); err != nil {
 		t.Fatalf("raider scouting & combat smoke failed: %v", err)
@@ -692,32 +711,32 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		modName string
 		path    string
 	}{
-		{"roles", "starter/roles.lua"},
-		{"builder_orders", "starter/builder_orders.lua"},
-		{"process", "starter/process.lua"},
-		{"energy_plan", "starter/energy_plan.lua"},
-		{"labs", "starter/labs.lua"},
-		{"hub", "starter/hub.lua"},
-		{"trade", "starter/trade.lua"},
-		{"source_seats", "starter/source_seats.lua"},
-		{"room_scan", "starter/room_scan.lua"},
-		{"structures", "starter/structures.lua"},
-		{"lab_stamp", "starter/lab_stamp.lua"},
-		{"planner", "starter/planner.lua"},
-		{"defense", "starter/defense.lua"},
-		{"cpu_budget", "starter/cpu_budget.lua"},
-		{"colony", "starter/colony.lua"},
-		{"site_sweep", "starter/site_sweep.lua"},
-		{"mod.defense", "starter/mod/defense.lua"},
-		{"mod.economy", "starter/mod/economy.lua"},
-		{"mod.remotes", "starter/mod/remotes.lua"},
-		{"mod.expansion", "starter/mod/expansion.lua"},
-		{"mod.industry", "starter/mod/industry.lua"},
-		{"mod.assault", "starter/mod/assault.lua"},
+		{"roles", "roles.lua"},
+		{"builder_orders", "builder_orders.lua"},
+		{"process", "process.lua"},
+		{"energy_plan", "energy_plan.lua"},
+		{"labs", "labs.lua"},
+		{"hub", "hub.lua"},
+		{"trade", "trade.lua"},
+		{"source_seats", "source_seats.lua"},
+		{"room_scan", "room_scan.lua"},
+		{"structures", "structures.lua"},
+		{"lab_stamp", "lab_stamp.lua"},
+		{"planner", "planner.lua"},
+		{"defense", "defense.lua"},
+		{"cpu_budget", "cpu_budget.lua"},
+		{"colony", "colony.lua"},
+		{"site_sweep", "site_sweep.lua"},
+		{"mod.defense", "mod/defense.lua"},
+		{"mod.economy", "mod/economy.lua"},
+		{"mod.remotes", "mod/remotes.lua"},
+		{"mod.expansion", "mod/expansion.lua"},
+		{"mod.industry", "mod/industry.lua"},
+		{"mod.assault", "mod/assault.lua"},
 	}
 
 	for _, mod := range modules {
-		src, err := fs.ReadFile(StarterFS, mod.path)
+		src, err := botFile(StarterFS, "starter", mod.path)
 		if err != nil {
 			t.Fatalf("read %s: %v", mod.path, err)
 		}

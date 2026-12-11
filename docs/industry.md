@@ -19,7 +19,7 @@ minerals or commodities, and the default match setup centres on fighting `raider
 - **Energy & mineral extraction.** `internal/engine/minerals.go` (`tickMineral`, `tickExtractor`,
   `mineralHarvestCode`) implements mineral densities, 50,000-tick regeneration, and
   `StructureExtractor` cooldowns. The starter bot plans extractors and mineral containers
-  (`bots/starter/planner.lua`) and mines minerals into storage (`bots/starter/roles.lua`
+  (`bots/shared/planner.lua`) and mines minerals into storage (`bots/shared/roles.lua`
   `mineralHarvester`).
 - **Multi-resource stores.** `Entity.Store` (`internal/engine/world.go`) and `AddStore`/`SubStore`
   (`internal/engine/resources.go`) handle arbitrary resource keys on creeps, containers, storage,
@@ -93,8 +93,8 @@ waiting for production chains.
    room's mineral in each storage, the terminal and first three labs included; invaders and
    strongholds off.
 10. **`starter` trades.** Done: the planner puts the terminal beside the storage at RCL 6; a `hub`
-    creep (`bots/starter/hub.lua`) keeps 15,000–25,000 energy and up to 60,000 minerals in it; and
-    `bots/starter/trade.lua` sells the room's mineral beyond 3,000 to the best buy order net of
+    creep (`bots/shared/hub.lua`) keeps 15,000–25,000 energy and up to 60,000 minerals in it; and
+    `bots/shared/trade.lua` sells the room's mineral beyond 3,000 to the best buy order net of
     transfer energy, and buys each other base mineral up to 1,000, spending only terminal energy
     above 5,000 and credits above 2,000. The mineralHarvester spawns ahead of remote and expansion
     creeps. `TestStarterTrades` (`cmd/sim-bench`) checks both colonies earn credits on the industry
@@ -170,11 +170,11 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    fixed at the call (a link that lost energy before its turn sends nothing), the last call of a
    tick kept, and links run among the creep intents in the order the bot called them
    (`internal/engine/links_test.go`).
-7. **`starter` lab stamp.** Done (`bots/starter/lab_stamp.lua`): at RCL 6 the planner chooses a
+7. **`starter` lab stamp.** Done (`bots/shared/lab_stamp.lua`): at RCL 6 the planner chooses a
    4×4 stamp near the storage, 2 input labs within range 2 of the other 8 and every lab beside the
    stamp's road, and places labs as the RCL allows, inputs first; the industry preset builds the
    first three (planner scenarios in `bots/scenarios/planner.lua`, `TestIndustryPresetRuns`).
-8. **`starter` reaction planner.** Done (`bots/starter/labs.lua`): picks the next reaction toward
+8. **`starter` reaction planner.** Done (`bots/shared/labs.lua`): picks the next reaction toward
    the first boost compound the colony is short of, working back through `REACTIONS` to
    reagents it holds; trading's stock of every base mineral supplies the rest; the hub creep
    loads the input labs and empties the outputs, and every free output lab reacts

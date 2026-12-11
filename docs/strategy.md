@@ -4,26 +4,29 @@ Plan: building a bot out of strategy modules, one per concern (economy, defence,
 offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-11):** steps 1–4 are done. `bots/shared/compose.lua` runs a bot from strategy modules
-with either of two arbiters, a fixed order or scoring by needs and wants. Both bots are compositions that
-support both and run on scoring: the starter six modules (`bots/starter/mod/`), the raider four
-(`bots/raider/mod/`). `sim-bench -measure` compares bot versions.
+**Status (2026-12-11):** steps 1–4 are done, and step 5's shared library. `bots/shared/compose.lua` runs a
+bot from strategy modules with either of two arbiters, a fixed order or scoring by needs and wants. The
+modules and the files they use are one library (`bots/shared/`); each bot is a `main.lua` that picks its
+modules from it, both on scoring: the starter six, the raider four, two of them the starter's.
+`sim-bench -measure` compares bot versions.
 
 ## Where the bots stand
 
 - **The starter is a composition.** `bots/starter/main.lua` lists six modules: `defense`, `economy`,
-  `remotes`, `expansion`, `industry` and `assault`. `bots/starter/colony.lua` is the room context they share
+  `remotes`, `expansion`, `industry` and `assault`. `bots/shared/colony.lua` is the room context they share
   (body builders, links, the choice of remote, expansion and attack rooms), and each role's creeps run through
-  `CreepAgent.runner(role)` (`bots/starter/roles.lua`).
-- **The raider is a composition.** `bots/raider/main.lua` lists four modules: `defense`, `economy`, `raid`
-  and `scouting`. `bots/raider/colony.lua` is the room context; economy roles run `EconomyAgent.run`, the rest
-  `CombatAgent.run`, and `bots/raider/raid.lua` sizes the wave after holding back energy for a harvester's
-  replacement (`Raid.reserve`). Its composition sets three options the starter leaves at their defaults:
+  `CreepAgent.runner(role)` (`bots/shared/roles.lua`).
+- **The raider is a mix.** `bots/raider/main.lua` lists four modules: the starter's `defense` and
+  `economy`, with `raid` and `scouting`, whose creeps run `CombatAgent.run` (`bots/shared/combat.lua`). It
+  uses the starter's room context and planner. `bots/shared/raid.lua` sizes the wave. The raid module reads
+  two facts the others publish, `threatLevel` (defence) and `income` (economy), and publishes `raiding`,
+  which the economy reads, as the starter's `assault` does. Its composition sets three options the starter
+  leaves at their defaults:
   `namePrefix` (`R_`), `homeOf` (wave members count for the colony that spawned them, `memory.homeRoom`;
   other creeps for the room they are in) and `adoptUnknown` (a creep with a role no module owns, one another
-  bot spawned, is adopted again by its body). Both bots have a `defender`, meaning different creeps.
-- **Sharing** is by file: `require('hive')` and `require('compose')` fall back to `bots/shared/` when a bot
-  has its own copy of neither (`internal/lua/loader.go` `readBotFile`).
+  bot spawned, is adopted again by its body).
+- **Sharing** is by file: a `require` a bot has no file for is read from `bots/shared/`
+  (`internal/lua/loader.go` `readBotFile`), so a bot of its own files shadows the library's.
 
 ## Modules
 
@@ -104,7 +107,7 @@ per-role budgets the roster cannot carry, so its modules give them as `urgent` r
 priority.
 
 **Energy beyond spawning.** Trade, labs and boosts spend stored energy. Each such module is to honour a
-room floor, `facts.energyFloor`, set by the economy module, in place of the floors `bots/starter/trade.lua`
+room floor, `facts.energyFloor`, set by the economy module, in place of the floors `bots/shared/trade.lua`
 keeps for itself (`Trade.ENERGY_FLOOR`, `Trade.STORAGE_FLOOR`); the arbiter does not budget stored energy.
 
 **CPU.** Below the composition's `bucketCritical`, roles marked `deferrable` skip their turn; at or above
@@ -161,7 +164,7 @@ the room has hostiles and wants as a standing guard.
 ("W9N7: defender needed: threat 2, 3 hostiles"), once each time it changes, and warns when a want has been
 short for 3,000 ticks (`starveAfter`).
 
-**The starter's needs and wants** (`requests` in each module of `bots/starter/mod/`; values are energy
+**The starter's needs and wants** (`requests` in each module of `bots/shared/mod/`; values are energy
 per tick, set as named constants and tuned against the measure):
 
 | Module | Needs (loss) | Wants (value) |
@@ -185,14 +188,19 @@ Each bot's starting room is in safe mode for its first 20,000 ticks, as a first 
 (`SpawnBot`; engine-parity.md), so neither bot can harm the other before then. Matches run 60,000 ticks
 so that 40,000 follow it.
 
-The baseline, both bots on scoring, seeds 1–10 over 60,000 ticks (`cmd/sim-bench/testdata/measure-baseline.json`):
+The baseline, seeds 1–10 over 60,000 ticks (`cmd/sim-bench/testdata/measure-baseline.json`), with the
+raider before and after it took the starter's economy and defence:
 
-| Median | Starter | Raider |
-|---|---|---|
-| RCL 2 / 3 / 4 | tick 547 / 10,219 / 29,345 (10 of 10 reach RCL 4) | 874 / none / none |
-| Energy per tick, match / last 1,000 | 69.7 / 121.0 | 5.7 / 0 |
-| Rooms, spawns at the end | 4 rooms, 4 spawns (3 on seed 8) | none |
-| Kept its colony | 10 of 10 | 0 of 10: last spawn lost between ticks 20,059 and 21,972 |
+| Median | Starter | Raider, its own economy | Raider, the starter's economy |
+|---|---|---|---|
+| RCL 2 / 3 / 4 | tick 631 / 10,371 / 35,009 (10 of 10 reach RCL 4) | 874 / none / none | 560 / 10,901 / 39,912 (RCL 4 on 7 of 10) |
+| Energy per tick, match / last 1,000 | 64.6 / 110.7 | 5.7 / 0 | 19.2 / 19.6 |
+| Rooms, spawns at the end | 3–4 rooms, 3–4 spawns | none | 1 room, 1 spawn |
+| Kept its colony | 10 of 10 | 0 of 10: lost between ticks 20,059 and 21,972 | 7 of 10: lost at 46,239, 48,995 and 58,893 |
+
+Against the raider on its own economy the starter reached RCL 4 at 29,345 and harvested 69.7 a tick: the
+mixed raider slows it, so the measure tests its defence again. The raider's economy is the starter's but
+its room is one: the starter adds remote rooms (`remotes`), which the raider's mix leaves out.
 
 The comparisons below were measured over 30,000 ticks with starting rooms not in safe mode, the setup in
 which they were decided.
@@ -249,8 +257,8 @@ thresholds (`bots/starter/main.lua`); optionally a name prefix for new creeps, t
 (`homeOf`) and whether creeps with roles no module owns are adopted again (`adoptUnknown`)
 (`bots/raider/main.lua`).
 
-Each bot's modules are in its `mod/` directory and use the bot's own files. To mix them with other
-bots' modules (step 5), the modules and the files they use move to `bots/modules/`, found as `hive` is.
+The modules are in `bots/shared/mod/` and use the library's files. Modules that work together agree on
+facts, set in `sense`: `threatLevel` (defence), `income` (economy) and `raiding` (assault or raid).
 
 | Composition | Modules |
 |---|---|
@@ -280,16 +288,19 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
    compared with the fixed order on the measure. Done; the starter runs on scoring.
 4. **Raider as modules**, stating needs and wants from the start; compared with its fixed order on the
    measure. Done; the raider runs on scoring.
-5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report; the modules move to
-   `bots/modules/`.
+5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report. The shared library is done,
+   and the raider mixes the starter's economy and defence with raid and scouting; the flags and the report
+   are not.
 6. **Viewer**: composition per player in the New World dialog, named on the bot card.
 
 ## Open
 
-- **The raider no longer tests the starter.** With safe mode at the start, the raider never reaches RCL 3
-  in 20,000 ticks, and loses its last spawn within 2,000 ticks of its safe mode ending, on every seed. The
-  measure now shows growth, not defence. Recommended: the raider's economy next (what holds it at RCL 2),
-  so that its waves arrive after tick 20,000 with something behind them.
+- **The economy stalls in some rooms.** On seeds 1 and 2 the raider reached RCL 3 only at 36,884 and
+  20,794 (median 10,901). On seed 1 the starter's own composition stalls the same way from that room: its
+  three container sites stay unbuilt, six miners drop energy faster than two haulers carry it (about 10,000
+  energy on the floor), and the spawn rarely has energy for upgraders. Straight-line distances there are
+  like the starter's room, so the hauling routes' terrain is the likely cause. Recommended: size haulers
+  and get containers built by the path length and terrain between sources and spawn, in the shared economy.
 - **Early defence in a room without safe mode.** A room claimed after the first has none. On the 30,000-tick
   setup without safe mode, the raider took the starter's only spawn on seed 8 at tick 1,804: a 190-energy
   melee defender loses to a skirmisher that kites it and to a 2-ATTACK brawler, and putting the first

@@ -15,8 +15,11 @@ import (
 	"time"
 
 	"github.com/internetisalie/golua/debugger"
+
 	"github.com/internetisalie/golua/debugger/mobdebug"
 	rt "github.com/internetisalie/golua/runtime"
+
+	"go-screeps/bots/shared"
 )
 
 // DefaultDebugAddr is where an IDE's MobDebug listener usually is.
@@ -242,7 +245,7 @@ func (r *LocalRunner) reloadForDebugLocked(vm *BotVM, on bool) {
 // debugSource is the file the IDE knows a chunk by: the file on disk for a
 // directory bot; for a built-in script, its path in the go-screeps source
 // tree (bots/starter/main.lua), which an IDE opened on the repository finds.
-// hive.lua or compose.lua a bot does not have is the shared one in bots/shared.
+// A file a bot does not have is the shared library's, in bots/shared.
 func (vm *BotVM) debugSource(chunk string) string {
 	rel := strings.TrimPrefix(chunk, "@")
 	switch {
@@ -256,7 +259,7 @@ func (vm *BotVM) debugSource(chunk string) string {
 			return path.Join("bots", vm.subdir, rel)
 		}
 	}
-	if rel == "hive.lua" || rel == "compose.lua" {
+	if shared.Has(rel) {
 		return "bots/shared/" + rel
 	}
 	return rel

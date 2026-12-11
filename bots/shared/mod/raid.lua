@@ -1,8 +1,6 @@
 -- Raid: synchronized waves of brawlers, skirmishers and medics against the raid target.
 local screeps <const> = require("screeps")
 local CombatAgent <const> = require("combat")
-local EconomyAgent <const> = require("economy")
-local RaiderColony <const> = require("colony")
 local Raid <const> = require("raid")
 local Compose <const> = require("compose")
 
@@ -10,6 +8,8 @@ local Compose <const> = require("compose")
 -- purpose, so above the starter's 3.
 local WAVE_VALUE <const> = 5
 local TRAVEL <const> = 50
+-- The economy is healthy enough to raid from while it brings in at least a source's worth.
+local HEALTHY_INCOME <const> = 10
 
 local M = {
     name = "raid",
@@ -31,17 +31,29 @@ function M.adopt(parts)
     end
 end
 
----The wave while the economy is healthy, the room safe and there is a target: the squad two
----refills can pay for (raid.lua), or the legacy fixed wave. Sets c.op and c.reserve, the
----energy held back for a harvester's replacement.
+---Whether the room can raid: a target, no threat at home (facts.threatLevel, from a defence
+---module) and an economy that brings in at least HEALTHY_INCOME (facts.income, from an
+---economy module).
+function M.ready(c)
+    return screeps.Memory.raidTarget ~= nil and (c.facts.threatLevel or 0) == 0
+        and (c.facts.income or 0) >= HEALTHY_INCOME
+end
+
+---Sets facts.raiding while the room raids, as the starter's assault does: the economy holds
+---back its surplus upgraders then.
+function M.sense(c)
+    c.facts.raiding = c.facts.raiding or M.ready(c)
+end
+
+---The wave while the room can raid: the squad two refills can pay for (raid.lua), or the
+---legacy fixed wave. Sets c.op.
 function M.wants(c, energyCap)
     local brawlers, skirmishers, medics = 0, 0, 0
-    local op, reserve = nil, 0
+    local op = nil
     local target = screeps.Memory.raidTarget
-    if c.ecoHealthy and c.threatLevel == 0 and target then
+    if M.ready(c) then
         if not screeps.Memory.legacyRaid then
-            reserve = Raid.reserve(c.room, c.counts, c.wantHarvesters, energyCap, RaiderColony.bodyCost, EconomyAgent.buildHarvesterBody)
-            op = Raid.choose(c.memory, target, energyCap, reserve)
+            op = Raid.choose(c.memory, target, energyCap, 0)
             if op then brawlers, skirmishers, medics = op.brawler, op.skirmisher, op.medic end
         else
             brawlers = (energyCap >= 800) and 3 or 2
@@ -54,12 +66,12 @@ function M.wants(c, energyCap)
         end
     end
     c.memory.raidPlanActive = op ~= nil
-    c.op, c.reserve = op, reserve
+    c.op = op
     return { brawler = brawlers, skirmisher = skirmishers, medic = medics }
 end
 
 ---The next wave member: brawlers and skirmishers in step, then medics, then the rest of the
----brawlers; each within its squad budget and the energy not reserved.
+---brawlers; each within its squad budget.
 function M.urgent(c, energyAvail)
     local want, n = c.memory.desiredRoles or {}, c.counts
     local role = nil
@@ -74,16 +86,16 @@ function M.urgent(c, energyAvail)
     end
     if not role then return nil end
     local budget = nil
-    if c.op then budget = math.min(c.op.budgets[role], energyAvail - c.reserve) end
+    if c.op then budget = math.min(c.op.budgets[role], energyAvail) end
     return { { role = role, priority = 8, budget = budget } }
 end
 
----Wants: the wave's missing members, each within its squad budget and the energy not reserved.
+---Wants: the wave's missing members, each within its squad budget.
 function M.requests(c, energyAvail)
     local out = {}
     for _, role in ipairs({ "brawler", "skirmisher", "medic" }) do
         local budget = nil
-        if c.op and c.op.budgets[role] then budget = math.min(c.op.budgets[role], energyAvail - c.reserve) end
+        if c.op and c.op.budgets[role] then budget = math.min(c.op.budgets[role], energyAvail) end
         Compose.add(out, Compose.short(c, role), function()
             return Compose.want(role, WAVE_VALUE, "raiding " .. tostring(screeps.Memory.raidTarget), { travel = TRAVEL, budget = budget })
         end)

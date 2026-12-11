@@ -5,7 +5,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"go-screeps/bots"
+	"go-screeps/bots/shared"
 	"go-screeps/internal/engine"
 )
 
@@ -19,7 +19,7 @@ func TestRaiderSquadChoice(t *testing.T) {
 	}
 	vm := NewBotVM("Alice", w.EnsureUser("Alice"))
 	defer vm.Close()
-	raid, err := fs.ReadFile(bots.RaiderFS, "raider/raid.lua")
+	raid, err := fs.ReadFile(shared.Lib, "raid.lua")
 	if err != nil {
 		t.Fatal(err)
 	}

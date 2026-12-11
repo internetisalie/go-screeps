@@ -15,7 +15,7 @@ func TestSiteSweepRemovesStalledSites(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	data, err := StarterFS.ReadFile("starter/site_sweep.lua")
+	data, err := botFile(StarterFS, "starter", "site_sweep.lua")
 	if err != nil {
 		t.Fatal(err)
 	}
