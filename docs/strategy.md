@@ -256,8 +256,10 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 ## Open
 
 - **Small upgraders linger.** An upgrader spawned at 300 capacity keeps its one WORK for 1,500 ticks
-  after extensions allow five. Recommended: measure retiring (or recycling) workers far below the room's
-  capacity once energy is unspent.
+  after extensions allow more. Recycling one at a time, while energy was unspent, the upgrader with at most
+  half the WORK of a body at capacity measured the same over seeds 1–10 (RCL 3 earlier on 5 seeds and later
+  on 5, mean 117 ticks earlier; energy over the last 1,000 ticks 67.6 against 69.6), so the starter does
+  not. Recommended: leave it unless a later change makes early bodies matter more.
 - **Ranking needs against each other.** Largest loss first is the simplest rule; loss times how long
   the spawn would delay it accounts for a slow body. Recommended: largest loss first until the measure
   shows a case it gets wrong.
