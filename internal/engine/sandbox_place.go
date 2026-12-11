@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -205,5 +206,59 @@ func (w *World) SandboxStockColony(room string, energy, mineral int) error {
 	if mineralType != "" {
 		storage.AddStore(mineralType, min(mineral, free()))
 	}
+	return nil
+}
+
+// SandboxLab loads lab id with LAB_MINERAL_CAPACITY of res, a base mineral or a compound, in
+// place of what it held, or with res "" empties it of its mineral; its energy stays. It refuses
+// what is not a lab and a resource a lab cannot hold.
+func (w *World) SandboxLab(id, res string) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	lab := w.getEntityLocked(id)
+	if lab == nil || lab.Type != StructureLab {
+		return fmt.Errorf("%s is not a lab", id)
+	}
+	if res != "" && !labResource(res) {
+		return fmt.Errorf("a lab cannot hold %s", res)
+	}
+	for k := range lab.Store {
+		if k != ResourceEnergy {
+			delete(lab.Store, k)
+		}
+	}
+	if res != "" {
+		if lab.Store == nil {
+			lab.Store = map[string]int{}
+		}
+		lab.Store[res] = LabMineralCapacity
+	}
+	lab.syncLabStore()
+	return nil
+}
+
+// labResource reports whether res is a base mineral or a compound, what a lab's mineral can be.
+func labResource(res string) bool {
+	_, compound := ReactionTime[res]
+	return compound || slices.Contains(BaseMinerals, res)
+}
+
+// SandboxLabEnergy fills lab id with LAB_ENERGY_CAPACITY of energy, or empties it of energy
+// when full is false.
+func (w *World) SandboxLabEnergy(id string, full bool) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	lab := w.getEntityLocked(id)
+	if lab == nil || lab.Type != StructureLab {
+		return fmt.Errorf("%s is not a lab", id)
+	}
+	if lab.Store == nil {
+		lab.Store = map[string]int{}
+	}
+	delete(lab.Store, ResourceEnergy)
+	if full {
+		lab.Store[ResourceEnergy] = LabEnergyCapacity
+	}
+	lab.syncLabStore()
 	return nil
 }

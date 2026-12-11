@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
 )
 
@@ -126,6 +127,29 @@ func TestReagentOrder(t *testing.T) {
 		a, b := reagentOrder(c[0], c[1], c[2])
 		if a+" "+b != c[3] {
 			t.Errorf("%s from %s, %s: %s %s, want %s", c[0], c[1], c[2], a, b, c[3])
+		}
+	}
+}
+
+// A lab can be loaded with every base mineral and compound, each once, by tier.
+func TestLabLoadGroups(t *testing.T) {
+	where := map[string]string{}
+	n := 0
+	for _, g := range labLoadGroups() {
+		for _, res := range g.res {
+			if where[res] != "" {
+				t.Errorf("%s in %s and %s", res, where[res], g.label)
+			}
+			where[res] = g.label
+			n++
+		}
+	}
+	if n != len(engine.BaseMinerals)+len(engine.ReactionTime) {
+		t.Errorf("%d to load, want %d", n, len(engine.BaseMinerals)+len(engine.ReactionTime))
+	}
+	for res, want := range map[string]string{"X": "Base minerals", "KH": "Tier 1 and intermediates", "G": "Tier 1 and intermediates", "GH2O": "Tier 2", "XGH2O": "Tier 3"} {
+		if where[res] != want {
+			t.Errorf("%s in %q, want %q", res, where[res], want)
 		}
 	}
 }

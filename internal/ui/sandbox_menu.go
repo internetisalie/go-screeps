@@ -273,3 +273,65 @@ func (s *worldPaneState) controllerSandboxButton(ctrl screeps.RoomObject) core.W
 		})
 	}}
 }
+
+// labSandboxButton opens an owned lab's Sandbox menu: load it with a mineral or compound, empty
+// it, or fill or empty its energy, so a reaction or a boost can be tried at once.
+func (s *worldPaneState) labSandboxButton(lab screeps.RoomObject) core.Widget {
+	runner := s.session.localRunner
+	do := func(label string, edit func(*engine.World) error) overlay.MenuItem {
+		return overlay.MenuItem{Action: interact.Action{Label: label, OnInvoke: func() { _ = runner.SandboxDo(edit) }}}
+	}
+	load := func(res string) overlay.MenuItem {
+		return do(res, func(w *engine.World) error { return w.SandboxLab(lab.ID, res) })
+	}
+	var groups []overlay.MenuItem
+	for _, g := range labLoadGroups() {
+		var items []overlay.MenuItem
+		for _, res := range g.res {
+			items = append(items, load(res))
+		}
+		groups = append(groups, overlay.MenuItem{Action: interact.Action{Label: g.label}, Items: items})
+	}
+	return basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
+		return widgets.IconButton("Sandbox", "Sandbox: change this lab now", icons.Glyph("flask"), false, func() {
+			overlay.ShowMenuBelow(ctx, ctx.RenderObject(), []overlay.MenuItem{
+				{Action: interact.Action{Label: fmt.Sprintf("Load %s of", groupThousands(engine.LabMineralCapacity))}, Items: groups},
+				do("Empty its mineral", func(w *engine.World) error { return w.SandboxLab(lab.ID, "") }),
+				{Separator: true},
+				do("Fill energy", func(w *engine.World) error { return w.SandboxLabEnergy(lab.ID, true) }),
+				do("Empty energy", func(w *engine.World) error { return w.SandboxLabEnergy(lab.ID, false) }),
+			}, false)
+		})
+	}}
+}
+
+// labLoadGroup is a submenu of what a lab can be loaded with.
+type labLoadGroup struct {
+	label string
+	res   []string
+}
+
+// labLoadGroups are the base minerals, then the compounds by tier: the intermediates and tier 1
+// (two symbols, or G), tier 2 (with H2O or HO2), and tier 3 (catalysed, X first).
+func labLoadGroups() []labLoadGroup {
+	groups := []labLoadGroup{
+		{label: "Base minerals", res: slices.Clone(engine.BaseMinerals)},
+		{label: "Tier 1 and intermediates"},
+		{label: "Tier 2"},
+		{label: "Tier 3"},
+	}
+	for res := range engine.ReactionTime {
+		switch {
+		case len(res) > 1 && res[0] == 'X':
+			groups[3].res = append(groups[3].res, res)
+		case strings.Contains(res, "2"):
+			groups[2].res = append(groups[2].res, res)
+		default:
+			groups[1].res = append(groups[1].res, res)
+		}
+	}
+	for i := 1; i < len(groups); i++ {
+		slices.Sort(groups[i].res)
+	}
+	return groups
+}

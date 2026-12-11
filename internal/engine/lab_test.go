@@ -172,3 +172,28 @@ func firstLab(room *Room) string {
 	}
 	return ""
 }
+
+// The sandbox loads a lab with a compound in place of its mineral, keeping its energy, empties
+// it, and fills or empties its energy; it refuses a resource a lab cannot hold.
+func TestSandboxLoadsLab(t *testing.T) {
+	w, _, _, labs := labRoom(t, map[string]int{"UH": 900, "energy": 400})
+	lab := labs[0]
+	if err := w.SandboxLab(lab.ID, "KH"); err != nil {
+		t.Fatal(err)
+	}
+	if lab.Store["KH"] != LabMineralCapacity || lab.Store["UH"] != 0 || lab.Store[ResourceEnergy] != 400 || lab.LabMineral() != "KH" || lab.FreeCapacity("KH") != 0 {
+		t.Errorf("loaded KH: %v", lab.Store)
+	}
+	if err := w.SandboxLab(lab.ID, "energy"); err == nil {
+		t.Error("loaded energy as the mineral")
+	}
+	if err := w.SandboxLab(lab.ID, ""); err != nil || lab.LabMineral() != "" || lab.FreeCapacity("O") != LabMineralCapacity {
+		t.Errorf("emptied: %v %v, O fits %d", err, lab.Store, lab.FreeCapacity("O"))
+	}
+	if err := w.SandboxLabEnergy(lab.ID, true); err != nil || lab.Store[ResourceEnergy] != LabEnergyCapacity {
+		t.Errorf("filled energy: %v %v", err, lab.Store)
+	}
+	if err := w.SandboxLabEnergy(lab.ID, false); err != nil || lab.Store[ResourceEnergy] != 0 {
+		t.Errorf("emptied energy: %v %v", err, lab.Store)
+	}
+}

@@ -156,6 +156,10 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Controller Sandbox menu** (`controllerSandboxButton`): an owned controller's card has a flask
   button whose menu sets the RCL from 1 to 8, starting the level afresh with a full downgrade timer
   and recording it in the event feed, and raises the owner's GCL to the start of the next level.
+- **Lab Sandbox menu** (`labSandboxButton`): an owned lab's card has a flask button whose menu
+  loads it with 3,000 of a base mineral or compound (submenus: base minerals, tier 1 and
+  intermediates, tier 2, tier 3) in place of its mineral, empties its mineral, or fills or empties
+  its energy (`engine` `SandboxLab`, `SandboxLabEnergy`), so a reaction or boost can be tried at once.
 - **Send test raid** (`sandbox_menu.go` `raidMenu`, `engine/sandbox.go` `SandboxRaid`): names the
   room's open edge nearest the tile and offers a lone melee invader, a small squad (melee, ranged,
   healer) or a big boosted squad of five. The squad enters on that edge's open tiles, the first

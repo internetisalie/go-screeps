@@ -244,13 +244,7 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		}
 
 		selObj := tileObjs[s.selectedStackIdx]
-		var controls core.Widget
-		switch {
-		case selObj.Type == "creep" || selObj.Type == "powerCreep":
-			controls = s.creepControls(selObj)
-		case selObj.Type == "controller" && selObj.User != "" && s.session.localRunner != nil:
-			controls = s.controllerSandboxButton(selObj)
-		}
+		controls := s.cardControls(selObj)
 		d := describeEntity(selObj, s.snap.GameTime)
 		if d.lab != nil {
 			d.lab.reaction = labReactionOf(selObj, d.lab, s.snap.Objects)
@@ -310,4 +304,20 @@ func (s *worldPaneState) tileObjects(x, y int) []screeps.RoomObject {
 		}
 	}
 	return objs
+}
+
+// cardControls are the buttons on a selected object's card: a creep's, or the Sandbox menu of an
+// owned controller or lab in a local simulation; nil for others.
+func (s *worldPaneState) cardControls(obj screeps.RoomObject) core.Widget {
+	switch {
+	case obj.Type == "creep" || obj.Type == "powerCreep":
+		return s.creepControls(obj)
+	case obj.User == "" || s.session.localRunner == nil:
+		return nil
+	case obj.Type == "controller":
+		return s.controllerSandboxButton(obj)
+	case obj.Type == "lab":
+		return s.labSandboxButton(obj)
+	}
+	return nil
 }
