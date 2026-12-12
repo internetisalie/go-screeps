@@ -299,8 +299,9 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Far sources are under-hauled at low capacity.** Haulers are capped at 3 a source, for CPU: on seed 1
   the raider's room has a source 75 tiles from its spawn, mostly through swamp, which wants 24 haulers of
   200 at 300 capacity and gets 6. The room reaches RCL 3 at 14,342 and seeds 2 and 4 at 17,633 and 16,192
-  (median 10,447). Recommended: build the roads on hauling routes before others, which halves a loaded
-  hauler's ticks on plain and cuts them tenfold in swamp.
+  (median 10,447). Building the roads on those routes before other sites did not bring RCL 3 sooner
+  (15,024, 17,845 and 17,575), likely because the roads take RCL 2's energy from extensions and
+  upgrading and pay back later. Not yet known what limits these rooms.
 - **Early defence in a room without safe mode.** A room claimed after the first has none. On the 30,000-tick
   setup without safe mode, the raider took the starter's only spawn on seed 8 at tick 1,804: a 190-energy
   melee defender loses to a skirmisher that kites it and to a 2-ATTACK brawler, and putting the first
