@@ -6,7 +6,7 @@ something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
 **Status (2026-12-12):** tasks 1 and 2 are done: the engine has `World.Bounds`, but nothing sets them
 yet, so every world still holds every room; new worlds generate highway rooms. Tasks 3 to 8 are
-planned. Two decisions are open (see Open).
+planned. One decision is open (see Open).
 
 ## What happens today
 
@@ -40,7 +40,9 @@ planned. Two decisions are open (see Open).
   with the highways around them; the default is one, W10N10 to W0N0 (11 × 11, 121 rooms), which
   holds the default starting rooms (W9N7, rival W9N8).
 - **Every room in the bounds is generated when the world is made**, in a fixed order (row by row from
-  the north-west), so the world is a function of its seed and bounds alone.
+  the north-west), so the world is a function of its seed and bounds alone. A new world's terrain
+  therefore differs from today's for the same seed: `sim-bench -regrow` starts a new line from it,
+  while existing lines keep their saves. There is no switch back to the old generation order.
 - **The edge is closed**: no exits face outward from a room on the bounds.
 - **Highway rooms** (a coordinate on a multiple of 10) have no controller, sources or mineral. The
   crossroads where NPC orders sit are real rooms. Their terrain matches the reference server's default
@@ -87,8 +89,11 @@ planned. Two decisions are open (see Open).
 7. **World size at creation.** A size choice in the New World dialog beside the seed
    (`new_world_dialog.go`), in sectors across and down; the preview map (`buildMatch`) shows the whole
    world at that size, its edge drawn. `-world-size WxH` on the viewer and `sim-bench`. A preset places
-   its bots in the sector holding the launch room. Tests: each size builds the rooms it names; the
-   dialog's preview and the started world have the same rooms.
+   its bots in the sector holding the launch room. A Highways toggle beside Invaders and Strongholds
+   (on by default) sets `World.HighwayRooms`; off, every room on the 0 and 10 lines is an ordinary
+   room. `-highways=false` on the viewer and `sim-bench`. Tests: each size builds the rooms it names;
+   the dialog's preview and the started world have the same rooms; highways off gives every room in
+   the bounds but the keeper rooms a controller.
 8. **Benchmarks and docs.** `sim-bench` throughput on the default world before and after;
    [engine.md](engine.md) world generation and headless runs, [ui.md](ui.md) for the edge.
 
@@ -97,6 +102,3 @@ planned. Two decisions are open (see Open).
 - **Sizes offered.** 1 × 1 sector (121 rooms, 0.5 ms a tick) as the default, with 2 × 2 (441) and
   3 × 3 (961) beside it? At 3 to 4 µs a room, 3 × 3 costs about 3.5 ms a tick with no bots, which
   starts to show at Max; the dialog can say so. The reference server's default map is one sector.
-- **Snapshot lines.** Whole-world generation changes every new world's terrain, so `sim-bench -regrow`
-  starts a different line from the same seed. Existing lines keep their saves. Accept, or keep the old
-  generator behind a world version for lines made before?
