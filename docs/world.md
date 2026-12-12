@@ -6,7 +6,7 @@ something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
 **Status (2026-12-12):** tasks 1 to 3 are done: a new world is the sector holding the launch room,
 generated whole with its edge closed, and new worlds have highway rooms. Saves without bounds and the
-viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are planned. One decision is open (see Open).
+viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are planned. Task 7 waits on which sizes to offer (see Open).
 
 ## What happens today
 
