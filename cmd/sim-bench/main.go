@@ -1,9 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -47,16 +47,23 @@ func main() {
 	preset := flag.String("preset", "", "Start from a preset world instead of a fresh one: \"industry\" develops starter colonies in -home and a room diagonal to it (which replaces -rival) to RCL 6 with stocked storages")
 	measure := flag.String("measure", "", "Play the starter against the raider from a new world on each of these seeds (\"1-5\", \"1,3,7\") in parallel, for -ticks each, and print a table of when each bot reached each controller level, its energy income, and whether it kept its rooms")
 	measureJSON := flag.String("measure-json", "", "With -measure, also write the matches to this file as JSON")
+	homeBot := flag.String("home-bot", "starter", "Bot in -home: a composition (starter, raider) or strategy modules joined by '+' (economy+defense+raid)")
+	rivalBot := flag.String("rival-bot", "", "Bot in -rival, as -home-bot (default raider, or starter with -preset)")
+	roundRobin := flag.String("round-robin", "", "Play every pair of these compositions (comma-separated, each as -home-bot) in both seats on each -measure seed, and print a table of their results")
 	flag.Parse()
+	if *roundRobin != "" {
+		runRoundRobin(*roundRobin, *measure, *ticks, *homeRoom, *rivalRoom, *measureJSON)
+		return
+	}
 	if *measure != "" {
-		runMeasure(*measure, *ticks, *homeRoom, *rivalRoom, *measureJSON)
+		runMeasure(*measure, *ticks, *homeRoom, *rivalRoom, *homeBot, cmp.Or(*rivalBot, "raider"), *measureJSON)
 		return
 	}
 	line := snapshotsFor(*grow, *regrow, *snapDir, *ticks, snapEvery, state, seed)
 
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
-	rivalScript := applyPreset(world, *preset, saved != nil, *dbPath, *homeRoom, rivalRoom, *seed)
+	rivalScript := applyPreset(world, *preset, saved != nil, *dbPath, *homeRoom, rivalRoom, *seed, *rivalBot)
 	world.SetInvaders(*invaders)
 	world.SetStrongholds(*strongholds)
 
@@ -65,7 +72,7 @@ func main() {
 	useNPCScript(runner, engine.KeeperUserID, *npcKeeper)
 	useNPCScript(runner, engine.InvaderUserID, *npcInvader)
 
-	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom, rivalScript, saved != nil)
+	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom, *homeBot, rivalScript, saved != nil)
 	if err != nil {
 		runner.Close()
 		log.Fatal(err)
@@ -86,7 +93,7 @@ func main() {
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	startWall := time.Now()
-	fmt.Printf("=== Headless Match: %s (%s, starter) vs %s (%s, %s) ===\n", homeOwner, *homeRoom, rivalOwner, *rivalRoom, rivalScript)
+	fmt.Printf("=== Headless Match: %s (%s, %s) vs %s (%s, %s) ===\n", homeOwner, *homeRoom, *homeBot, rivalOwner, *rivalRoom, rivalScript)
 	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
 
 	printSnapshot := matchReporter(startWall, world, runner, rivalOwner)
@@ -121,11 +128,11 @@ func main() {
 	printFinalMatchEvents(world, runner)
 }
 
-// attachBots runs the starter bot in home and the raider in rival, under the rooms' owners
+// attachBots runs homeBot in home and rivalBot in rival (bots.Composition), under the rooms' owners
 // when the world has them. In a match restored from a save, a bot whose room is no longer
 // owned, or is owned by the other bot, has lost and is left out: attaching it would claim
 // the room back.
-func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival, rivalScript string, restored bool) (homeOwner, rivalOwner string, err error) {
+func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival, homeBot, rivalBot string, restored bool) (homeOwner, rivalOwner string, err error) {
 	_, homeOwner = world.RoomOwner(home)
 	_, rivalOwner = world.RoomOwner(rival)
 	if restored && homeOwner == "" && rivalOwner == "" {
@@ -135,8 +142,8 @@ func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival, rival
 		if homeOwner == "" {
 			homeOwner = "Hivemind"
 		}
-		if err := runner.AttachEmbeddedBot(homeOwner, home, bots.StarterFS, "starter"); err != nil {
-			return "", "", fmt.Errorf("attach starter bot: %w", err)
+		if err := attachComposition(runner, homeOwner, home, homeBot); err != nil {
+			return "", "", err
 		}
 	}
 	if restored && rivalOwner == homeOwner {
@@ -146,11 +153,23 @@ func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival, rival
 		if rivalOwner == "" || rivalOwner == homeOwner {
 			rivalOwner = "RaiderBot"
 		}
-		if err := runner.AttachEmbeddedBot(rivalOwner, rival, scriptFS(rivalScript), rivalScript); err != nil {
-			return "", "", fmt.Errorf("attach %s bot: %w", rivalScript, err)
+		if err := attachComposition(runner, rivalOwner, rival, rivalBot); err != nil {
+			return "", "", err
 		}
 	}
 	return homeOwner, rivalOwner, nil
+}
+
+// attachComposition runs the composition spec (bots.Composition) as owner in room.
+func attachComposition(runner *lua.LocalRunner, owner, room, spec string) error {
+	fsys, sub, err := bots.Composition(spec)
+	if err == nil {
+		err = runner.AttachEmbeddedBot(owner, room, fsys, sub)
+	}
+	if err != nil {
+		return fmt.Errorf("attach %s bot: %w", spec, err)
+	}
+	return nil
 }
 
 // useNPCScript drives user's creeps with the Lua script src names, if any.
@@ -391,25 +410,17 @@ func developPreset(world *engine.World, preset, home string, seed int64) string 
 	return colonies[1].Room
 }
 
-// scriptFS is the embedded scripts of script, starter or raider.
-func scriptFS(script string) fs.FS {
-	if script == "starter" {
-		return bots.StarterFS
-	}
-	return bots.RaiderFS
-}
-
 // applyPreset develops preset's world, if any, putting the rival bot in its second colony,
-// and returns the rival's script: raider, or starter in a preset.
-func applyPreset(world *engine.World, preset string, restored bool, db, home string, rival *string, seed int64) string {
+// and returns the rival's composition: rivalBot when set, else raider, or starter in a preset.
+func applyPreset(world *engine.World, preset string, restored bool, db, home string, rival *string, seed int64, rivalBot string) string {
 	if preset == "" {
-		return "raider"
+		return cmp.Or(rivalBot, "raider")
 	}
 	if restored || db != "" {
 		log.Fatal("-preset starts a new world: drop -state, -db and -grow")
 	}
 	*rival = developPreset(world, preset, home, seed)
-	return "starter"
+	return cmp.Or(rivalBot, "starter")
 }
 
 // snapshotsFor is the line of saves the run writes to, if any: the line in grow, which also sets

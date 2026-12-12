@@ -13,10 +13,10 @@ import (
 func TestIndustryPresetRuns(t *testing.T) {
 	world := engine.NewWorld()
 	rival := "W9N8"
-	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42)
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	home, other, err := attachBots(world, runner, "W9N7", rival, script, false)
+	home, other, err := attachBots(world, runner, "W9N7", rival, "starter", script, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,10 +67,10 @@ func playTrades(t *testing.T, seed int64, ticks int) {
 	t.Helper()
 	world := engine.NewWorld()
 	rival := "W9N8"
-	script := applyPreset(world, "industry", false, "", "W9N7", &rival, seed)
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, seed, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
+	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, false); err != nil {
 		t.Fatal(err)
 	}
 	world.TrackOutput()
@@ -145,10 +145,10 @@ func TestStarterReacts(t *testing.T) {
 	}
 	world := engine.NewWorld()
 	rival := "W9N8"
-	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42)
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
+	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, false); err != nil {
 		t.Fatal(err)
 	}
 	for range 2000 {
@@ -188,10 +188,10 @@ func TestStarterBoosts(t *testing.T) {
 	}
 	world := engine.NewWorld()
 	rival := "W9N8"
-	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42)
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, "W9N7", rival, script, false); err != nil {
+	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, false); err != nil {
 		t.Fatal(err)
 	}
 	world.TrackOutput()

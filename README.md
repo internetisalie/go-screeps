@@ -142,6 +142,8 @@ the ruined tower's rubble and flame loops alone took its compile from 1.1 s to
 2.7 s.
 
 `cmd/sim-bench` runs a matchup without the viewer, from a generated world, a
-`db.json` (`-db`) or a viewer save (`-state`). `-outcomes` reports per-bot turn
+`db.json` (`-db`) or a viewer save (`-state`). `-home-bot` and `-rival-bot` pick the bots, a
+composition or a list of strategy modules, and `-round-robin` plays several against each other over
+`-measure` seeds. `-outcomes` reports per-bot turn
 percentiles, action counts and market totals, `-cpuprofile` profiles the simulation loop, and
 `-trace-creep` follows one creep's routing. Run it with `-h` for the rest.

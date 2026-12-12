@@ -313,8 +313,8 @@ with the same scripts and restores into it (`PrepareRestore`). The viewer side i
 
 ## Headless runs: `cmd/sim-bench`
 
-`sim-bench` runs the starter bot against the raider bot with no viewer, for matchups, engine profiling
-and CPU calibration. The world comes from one of: a generated 5 × 5 world (`-seed`, default 42), a
+`sim-bench` runs two bots against each other with no viewer, by default the starter in `-home` and the
+raider in `-rival`, for matchups, engine profiling and CPU calibration. The world comes from one of: a generated 5 × 5 world (`-seed`, default 42), a
 `db.json` (`-db`, full import), or a viewer save (`-state`, read-only; bots attach to `-home`, default
 W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It steps `-ticks` ticks
 (default 10,000) as fast as it can and prints status every `-report` ticks and the throughput at the end.
@@ -323,6 +323,8 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 |---|---|
 | `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, market (credits, minerals extracted, sold and bought, deal volume), labs (compound units reacted, creep parts boosted), and CPU (mean, percentiles, interrupts, bucket). |
 | `-measure SEEDS`, `-measure-json FILE` | Plays a match from a new world on each seed (`1-5`, `1,3,7`) in parallel for `-ticks` each and prints, per bot, the tick it first held each controller level, energy harvested per tick over the match and over its last 1,000 ticks, rooms owned at the end and the tick it lost its last room, then medians over the seeds; FILE gets the matches as JSON. The measure for bot changes ([strategy.md](strategy.md#the-measure)). |
+| `-home-bot SPEC`, `-rival-bot SPEC` | The bots in `-home` and `-rival`: a composition (`starter`, `raider`) or strategy modules joined by `+` (`economy+defense+raid`), run with the starter's settings by `bots/shared/mix.lua` ([strategy.md](strategy.md#comparing-compositions)). Default `starter` and `raider` (`starter` in the second colony with `-preset`). `-measure` plays them too. |
+| `-round-robin LIST` | Plays every pair of the comma-separated compositions in both seats on each `-measure` seed, at most half the CPUs at a time, and prints each composition's won-drawn-lost record with its median controller-level ticks and energy, then a head-to-head table; `-measure-json` gets the matches. |
 | `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
 | `-oscillation N` | Lists the N longest episodes of creeps moving without getting anywhere (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |
 | `-idle N` | Lists the N longest episodes of workers going 300 ticks without working (`internal/behave`; -1 lists all). See [bots.md](bots.md#behaviour-checks). |

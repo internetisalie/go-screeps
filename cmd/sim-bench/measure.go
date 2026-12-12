@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,6 +24,8 @@ const measureWindow = 1000
 // how much energy it harvested, and whether it kept a colony.
 type playerMeasure struct {
 	Name string `json:"name"`
+	// Bot is the composition the player ran (bots.Composition).
+	Bot string `json:"bot,omitempty"`
 	// RCLAt is the match tick at which the bot first owned a controller of each level, by
 	// level; 0 where it never did (or held it from the start, level 1).
 	RCLAt     [9]int `json:"rclAt"`
@@ -114,16 +117,24 @@ func (o *measureObserver) holdings(w *engine.World) (rooms, level, spawns map[st
 	return rooms, level, spawns
 }
 
-// playMeasure plays the starter against the raider for ticks from a new world on seed.
-func playMeasure(seed int64, ticks int, home, rival string) (*matchMeasure, error) {
+// playMeasure plays homeBot in home against rivalBot in rival for ticks from a new world on
+// seed.
+func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string) (*matchMeasure, error) {
 	world := engine.NewWorld()
 	loadMatch(world, "", "", home, rival, seed)
 	runner := lua.NewLocalRunner(world, home)
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, home, rival, "raider", false); err != nil {
+	homeOwner, _, err := attachBots(world, runner, home, rival, homeBot, rivalBot, false)
+	if err != nil {
 		return nil, err
 	}
 	o := newMeasureObserver(seed, ticks, runner.Bots())
+	for _, p := range o.m.Players {
+		p.Bot = rivalBot
+		if p.Name == homeOwner {
+			p.Bot = homeBot
+		}
+	}
 	o.observe(world, 0)
 	for step := 1; step <= ticks; step++ {
 		runner.StepTick()
@@ -156,7 +167,7 @@ func parseSeeds(s string) ([]int64, error) {
 
 // runMeasure plays a match per seed in parallel, prints the table and, given a path, writes
 // the matches as JSON for comparing one bot version with another.
-func runMeasure(spec string, ticks int, home, rival, jsonPath string) {
+func runMeasure(spec string, ticks int, home, rival, homeBot, rivalBot, jsonPath string) {
 	seeds, err := parseSeeds(spec)
 	if err != nil {
 		log.Fatal(err)
@@ -168,7 +179,7 @@ func runMeasure(spec string, ticks int, home, rival, jsonPath string) {
 	errs := make([]error, len(seeds))
 	var wg sync.WaitGroup
 	for i, seed := range seeds {
-		wg.Go(func() { matches[i], errs[i] = playMeasure(seed, ticks, home, rival) })
+		wg.Go(func() { matches[i], errs[i] = playMeasure(seed, ticks, home, rival, homeBot, rivalBot) })
 	}
 	wg.Wait()
 	for _, err := range errs {
@@ -201,7 +212,11 @@ func printMeasure(w io.Writer, matches []*matchMeasure) {
 		return
 	}
 	pf := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) } // a failed write to the report is not worth stopping for
-	pf("=== Measure: %d seeds x %d ticks, starter vs raider ===\n", len(matches), matches[0].Ticks)
+	var bots []string
+	for _, p := range matches[0].Players {
+		bots = append(bots, cmp.Or(p.Bot, p.Name))
+	}
+	pf("=== Measure: %d seeds x %d ticks, %s ===\n", len(matches), matches[0].Ticks, strings.Join(bots, " vs "))
 	pf("%-6s %-10s %6s %6s %6s %6s %6s %6s %6s %9s %9s %5s %6s %6s\n",
 		"seed", "player", "RCL2", "RCL3", "RCL4", "RCL5", "RCL6", "RCL7", "RCL8", "energy/t", "late/t", "rooms", "spawns", "lost")
 	for _, m := range matches {
@@ -232,14 +247,20 @@ type measureSummary struct {
 
 // summarise takes medians per player name over the matches.
 func summarise(matches []*matchMeasure) []measureSummary {
+	return summariseBy(matches, func(p *playerMeasure) string { return p.Name })
+}
+
+// summariseBy takes medians over the matches per key of a player.
+func summariseBy(matches []*matchMeasure, key func(*playerMeasure) string) []measureSummary {
 	var names []string
 	by := map[string][]*playerMeasure{}
 	for _, m := range matches {
 		for _, p := range m.Players {
-			if by[p.Name] == nil {
-				names = append(names, p.Name)
+			k := key(p)
+			if by[k] == nil {
+				names = append(names, k)
 			}
-			by[p.Name] = append(by[p.Name], p)
+			by[k] = append(by[k], p)
 		}
 	}
 	out := make([]measureSummary, 0, len(names))

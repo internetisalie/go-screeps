@@ -3,9 +3,13 @@ package bots
 import (
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"strings"
+	"testing/fstest"
 
+	"go-screeps/bots/shared"
 	"go-screeps/internal/engine"
 )
 
@@ -42,4 +46,45 @@ func NPCScriptFS(user, src string) (fs.FS, error) {
 		return nil, errors.New("not a directory")
 	}
 	return os.DirFS(src), nil
+}
+
+// Compositions names the stock compositions, each a bot with a main.lua of its own.
+var Compositions = map[string]fs.FS{"starter": StarterFS, "raider": RaiderFS}
+
+// Composition is the files and subdirectory of the bot spec names: a stock composition
+// ("starter", "raider") or a list of the shared library's modules joined by '+'
+// ("economy+defense+raid"), run with the starter's settings by mix.lua (docs/strategy.md).
+func Composition(spec string) (fs.FS, string, error) {
+	spec = strings.TrimSpace(spec)
+	if fsys, ok := Compositions[spec]; ok {
+		return fsys, spec, nil
+	}
+	if !strings.Contains(spec, "+") {
+		return nil, "", fmt.Errorf("composition %q: want starter, raider or modules joined by '+'", spec)
+	}
+	var names []string
+	for n := range strings.SplitSeq(spec, "+") {
+		n = strings.TrimSpace(n)
+		if !shared.Has("mod/" + n + ".lua") {
+			return nil, "", fmt.Errorf("composition %q: no module %q (have %s)", spec, n, strings.Join(Modules(), ", "))
+		}
+		names = append(names, fmt.Sprintf("%q", n))
+	}
+	main := fmt.Sprintf("-- %s, composed by sim-bench\nreturn require(\"mix\") { %s }\n", spec, strings.Join(names, ", "))
+	return fstest.MapFS{"mix/main.lua": {Data: []byte(main)}}, "mix", nil
+}
+
+// Modules is the shared library's module names, sorted.
+func Modules() []string {
+	entries, err := fs.ReadDir(shared.Lib, "mod")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if n, ok := strings.CutSuffix(e.Name(), ".lua"); ok {
+			out = append(out, n)
+		}
+	}
+	return out
 }

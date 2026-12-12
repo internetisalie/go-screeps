@@ -87,7 +87,7 @@ func TestPlayMeasure(t *testing.T) {
 	if testing.Short() {
 		t.Skip("plays a match")
 	}
-	m, err := playMeasure(1, 1500, "W9N7", "W9N8")
+	m, err := playMeasure(1, 1500, "W9N7", "W9N8", "starter", "raider")
 	if err != nil {
 		t.Fatal(err)
 	}

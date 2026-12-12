@@ -23,7 +23,7 @@ func TestAttachBotsLeavesConqueredRivalRoom(t *testing.T) {
 	}
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	home, rival, err := attachBots(world, runner, "W9N7", "W9N8", "raider", true)
+	home, rival, err := attachBots(world, runner, "W9N7", "W9N8", "starter", "raider", true)
 	if err != nil {
 		t.Fatal(err)
 	}

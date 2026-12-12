@@ -747,3 +747,56 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		preload.Set(rt.StringValue(mod.modName), rt.FunctionValue(fn))
 	}
 }
+
+func TestCompositionStockAndUnknown(t *testing.T) {
+	for _, name := range []string{"starter", "raider"} {
+		fsys, sub, err := Composition(name)
+		if err != nil || sub != name {
+			t.Fatalf("Composition(%q) = %q, %v", name, sub, err)
+		}
+		if _, err := fs.Stat(fsys, sub+"/main.lua"); err != nil {
+			t.Fatalf("Composition(%q): %v", name, err)
+		}
+	}
+	for _, bad := range []string{"economy", "economy+nosuch", "hivemind"} {
+		if _, _, err := Composition(bad); err == nil {
+			t.Fatalf("Composition(%q): want an error", bad)
+		}
+	}
+}
+
+// A mix of modules runs from the shared library, and each module it lists has its roles: a
+// mix without the raid module spawns no wave, one with it reads the raider's settings.
+func TestCompositionMixesRunCleanly(t *testing.T) {
+	for _, spec := range []string{"economy+defense", "defense+economy+raid+scouting", "economy+defense+remotes+expansion+industry+assault"} {
+		t.Run(spec, func(t *testing.T) {
+			w := engine.NewWorld()
+			w.GenerateRoom("W1N1", 42)
+			runner := botlua.NewLocalRunner(w, "W1N1")
+			defer runner.Close()
+			fsys, sub, err := Composition(spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := runner.AttachEmbeddedBot("Mix", "W1N1", fsys, sub); err != nil {
+				t.Fatalf("attach %s: %v", spec, err)
+			}
+			vm := runner.Bots()[0]
+			for tick := 1; tick <= 220; tick++ {
+				runner.StepTick()
+				if vm.LastError != "" {
+					t.Fatalf("%s: Lua error at tick %d: %s", spec, tick, vm.LastError)
+				}
+			}
+			creeps := 0
+			for _, obj := range runner.Snapshot().Objects {
+				if obj.Type == engine.TypeCreep && obj.User == vm.UserID {
+					creeps++
+				}
+			}
+			if creeps == 0 {
+				t.Fatalf("%s spawned no creeps in 220 ticks", spec)
+			}
+		})
+	}
+}

@@ -4,11 +4,12 @@ Plan: building a bot out of strategy modules, one per concern (economy, defence,
 offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-11):** steps 1–4 are done, and step 5's shared library. `bots/shared/compose.lua` runs a
+**Status (2026-12-12):** steps 1–5 are done. `bots/shared/compose.lua` runs a
 bot from strategy modules with either of two arbiters, a fixed order or scoring by needs and wants. The
 modules and the files they use are one library (`bots/shared/`); each bot is a `main.lua` that picks its
 modules from it, both on scoring: the starter six, the raider four, two of them the starter's.
-`sim-bench -measure` compares bot versions.
+`sim-bench -measure` compares bot versions; `-home-bot`, `-rival-bot` and `-round-robin` compare
+compositions, named or listed as modules.
 
 ## Where the bots stand
 
@@ -265,16 +266,39 @@ facts, set in `sense`: `threatLevel` (defence), `income` (economy) and `raiding`
 |---|---|
 | `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, trade), assault |
 | `raider` | defense, economy, raid, scouting |
+| a mix, e.g. `economy+defense` | the modules listed, in that order, with the starter's settings (`bots/shared/mix.lua`) |
+
+A mix takes the raider's settings that go with its modules: with `raid`, wave members count for the colony
+that spawned them and the raid target is noticed in the decision log; with `raid` or `scouting`, unowned
+rooms are scouted for a target. It adopts creeps of roles none of its modules own, so it can take over a
+save another composition made.
 
 How aggressive a mix is comes from which modules it holds and the values they put on their wants, not from
 an order between them.
 
 ## Comparing compositions
 
-`sim-bench` gains `-home-bot` and `-rival-bot`, each a composition name or a list of modules
-(`economy,defense,raid`), in place of the fixed starter and raider. `-outcomes` already reports what a
-comparison needs per player: colony output, energy, minerals, compounds, deals, CPU. A small driver runs a
-round robin of named compositions over a few seeds and prints one table.
+`sim-bench -home-bot` and `-rival-bot` each take a composition, `starter`, `raider` or modules joined by `+`
+(`economy+defense+raid`); `bots.Composition` (`bots/embed.go`) turns a list into a `main.lua` that calls
+`mix.lua`. `-measure` and `-outcomes` report per player as before.
+
+`-round-robin starter,raider,economy+defense -measure 1-3` plays every pair in both seats on each seed,
+since the two rooms differ, at most half the CPUs at a time: the bots run under real CPU limits. A
+composition wins a match when it ends with a spawn and the other without one; any other end is drawn. It
+prints each composition's won-drawn-lost record over all its matches with its median controller-level ticks
+and energy per tick, then a head-to-head table, row against column.
+
+Starter, raider and `economy+defense` over seeds 1–3, 60,000 ticks (18 matches):
+
+| | W-D-L | RCL 3 / 4 (median) | Energy per tick, match / last 1,000 | Kept its colony |
+|---|---|---|---|---|
+| `starter` | 2-10-0 | 10,042 / 36,106 | 64.0 / 112.2 | 12 of 12 |
+| `raider` | 2-9-1 | 10,528 / 28,562 (11 of 12) | 19.3 / 19.8 | 11 of 12 |
+| `economy+defense` | 0-9-3 | 10,595 / 27,105 | 19.1 / 19.1 | 9 of 12 |
+
+Without remotes and expansion the starter's economy and defence earn what the raider does, a third of the
+starter's income, all of it from one room. With raid and scouting on top, the raider beat that mix twice and
+lost to it never; the starter beat each once. Every loss came after 53,000 ticks.
 
 The viewer's New World dialog picks a composition per player; the bot card names it. Both need mockups
 before they are built.
@@ -289,9 +313,7 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
    compared with the fixed order on the measure. Done; the starter runs on scoring.
 4. **Raider as modules**, stating needs and wants from the start; compared with its fixed order on the
    measure. Done; the raider runs on scoring.
-5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report. The shared library is done,
-   and the raider mixes the starter's economy and defence with raid and scouting; the flags and the report
-   are not.
+5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report. Done.
 6. **Viewer**: composition per player in the New World dialog, named on the bot card.
 
 ## Open

@@ -34,9 +34,9 @@ the directories:
 | Viewer's New World presets (`internal/ui/match_presets.go`) | `Hivemind` (and `Hivemind 2` in 4-Way FFA and Industry) | `Raider` (and `Raider 2`) |
 | `cmd/sim-bench` | `Hivemind` (room `-home`, default `W9N7`), unless the room has an owner | `RaiderBot` (room `-rival`, default `W9N8`), unless the room has an owner; with `-preset industry`, `Hivemind 2` on the starter scripts in the second colony |
 
-So in `sim-bench` output "Hivemind" is the **starter** bot, named after
-[Mirroar/hivemind](https://github.com/Mirroar/hivemind), from which the process scheduling and persistent
-orders were borrowed.
+So in `sim-bench` output "Hivemind" is the **starter** bot (unless `-home-bot` runs another in its room),
+named after [Mirroar/hivemind](https://github.com/Mirroar/hivemind), from which the process scheduling and
+persistent orders were borrowed.
 
 ## Tick structure
 
