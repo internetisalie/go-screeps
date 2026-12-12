@@ -139,7 +139,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		world.SetInvaders(true)             // new worlds get raids; a save keeps its own setting
 		world.SetStrongholds(v.strongholds) // new worlds get strongholds by default; a save keeps its own setting
 	}
-	presets.EnsureNeighborhood(world, roomName, v.seed, 2)
+	generateWorld(world, roomName, v.seed)
 
 	runner := s.newRunner(v, world, roomName)
 	_, migrated := v.source.(migratedDatabase)
@@ -267,6 +267,17 @@ func restoreSavedWorld(ignoreSaved bool, statePath string, warn func(string, ...
 	return world, nil
 }
 
+// generateWorld makes a world with no rooms yet (no save, no db.json) the whole
+// sector holding room; a save or db.json without bounds gets the rooms around room.
+func generateWorld(world *engine.World, room string, seed int64) {
+	if len(world.RoomNames()) == 0 {
+		if b, err := presets.SectorBounds(room); err == nil {
+			presets.GenerateWorld(world, seed, b)
+		}
+	}
+	presets.EnsureNeighborhood(world, room, seed, 2)
+}
+
 func loadWorldSource(loadedSave *lua.SaveFile, v localLaunch, world *engine.World, warn func(string, ...any)) {
 	if loadedSave == nil {
 		switch dbPath := v.source.(type) {
@@ -289,6 +300,10 @@ func attachRival(rival string, world *engine.World, roomName, primaryOwner strin
 			rivalRoom = pickAutoRivalRoom(world, roomName, primaryOwner)
 		} else {
 			rivalRoom = strings.ToUpper(rivalSpec)
+		}
+		if err := presets.OutOfBounds(world, "rival room", rivalRoom); rivalRoom != "" && err != nil {
+			warn("no competing raider bot: %v", err)
+			return
 		}
 		if rivalRoom != "" && rivalRoom != roomName {
 			if world.GetRoom(rivalRoom) == nil {
@@ -328,8 +343,12 @@ func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *eng
 				botRoom = r
 			}
 		}
+		if err := presets.OutOfBounds(world, "bot room", botRoom); err != nil {
+			warn("ignoring -bot %q: %v", botName, err)
+			continue
+		}
 		if world.GetRoom(botRoom) == nil {
-			world.GenerateRoom(botRoom, seed)
+			world.GenerateRoom(botRoom, presets.RoomSeed(seed, botRoom))
 		}
 		if attachExisting {
 			if err := runner.AttachDirBot(botName, botRoom, botDir); err != nil {

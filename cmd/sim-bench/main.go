@@ -62,7 +62,7 @@ func main() {
 	line := snapshotsFor(*grow, *regrow, *snapDir, *ticks, snapEvery, state, seed)
 
 	world := engine.NewWorld()
-	saved := loadMatch(world, *state, *dbPath, *homeRoom, *rivalRoom, *seed)
+	saved := loadMatch(world, *state, *dbPath, *homeRoom, *seed)
 	rivalScript := applyPreset(world, *preset, saved != nil, *dbPath, *homeRoom, rivalRoom, *seed, *rivalBot)
 	world.SetInvaders(*invaders)
 	world.SetStrongholds(*strongholds)
@@ -72,7 +72,11 @@ func main() {
 	useNPCScript(runner, engine.KeeperUserID, *npcKeeper)
 	useNPCScript(runner, engine.InvaderUserID, *npcInvader)
 
-	homeOwner, rivalOwner, err := attachBots(world, runner, *homeRoom, *rivalRoom, *homeBot, rivalScript, saved != nil)
+	err := inWorld(world, *homeRoom, *rivalRoom)
+	var homeOwner, rivalOwner string
+	if err == nil {
+		homeOwner, rivalOwner, err = attachBots(world, runner, *homeRoom, *rivalRoom, *homeBot, rivalScript, saved != nil)
+	}
 	if err != nil {
 		runner.Close()
 		log.Fatal(err)
@@ -126,6 +130,14 @@ func main() {
 	fmt.Printf("\n=== Finished %d ticks in %s (%.0f t/s) ===\n", *ticks, elapsed.Round(time.Millisecond), float64(*ticks)/elapsed.Seconds())
 
 	printFinalMatchEvents(world, runner)
+}
+
+// inWorld is the error for a bot room outside the world's bounds, if any.
+func inWorld(world *engine.World, home, rival string) error {
+	if err := presets.OutOfBounds(world, "-home", home); err != nil {
+		return err
+	}
+	return presets.OutOfBounds(world, "-rival", rival)
 }
 
 // attachBots runs homeBot in home and rivalBot in rival (bots.Composition), under the rooms' owners
@@ -209,7 +221,7 @@ func configureAutosave(r *lua.LocalRunner, every int) func() {
 	}
 }
 
-func loadMatch(world *engine.World, state, db, home, rival string, seed int64) *lua.SaveFile {
+func loadMatch(world *engine.World, state, db, home string, seed int64) *lua.SaveFile {
 	switch {
 	case state != "":
 		if db != "" {
@@ -228,10 +240,11 @@ func loadMatch(world *engine.World, state, db, home, rival string, seed int64) *
 			log.Fatal(err)
 		}
 	default:
-		presets.EnsureNeighborhood(world, home, seed, 2)
-		if world.GetRoom(rival) == nil {
-			world.GenerateRoom(rival, presets.RoomSeed(seed, rival))
+		b, err := presets.SectorBounds(home)
+		if err != nil {
+			log.Fatalf("-home: %v", err)
 		}
+		presets.GenerateWorld(world, seed, b)
 	}
 	return nil
 }

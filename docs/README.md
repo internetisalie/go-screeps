@@ -29,11 +29,10 @@ The order of the remaining work. Each step's detail and open decisions are in th
 
 | # | Step | Document | Waits for |
 | --- | --- | --- | --- |
-| 1 | World task 3: whole-world generation (tasks 1 and 2, bounds and highway rooms, are done) | [world.md](world.md) | Nothing |
-| 2 | World tasks 4–8: loading saves, the viewer, bots and scenarios, size and Highways choices in New World, benchmarks | [world.md](world.md) | Step 1; the sizes-offered decision (task 7) |
-| 3 | Industry Phase 3: deposits, factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | Highway rooms from step 1; the factory-tier decision |
-| 4 | The partial Industry & Trade use cases: five come with step 3, UC-10.5 needs the Colonies sector map | [ui-use-cases.md](ui-use-cases.md) | Step 3 for five of the six |
-| 5 | Industry Phase 4 (optional): late-game parity | [industry.md](industry.md) | Step 3 |
+| 1 | World tasks 4–8 (tasks 1–3, bounds, highway rooms and whole-world generation, are done): loading saves, the viewer, bots and scenarios, size and Highways choices in New World, benchmarks | [world.md](world.md) | The sizes-offered decision (task 7) |
+| 2 | Industry Phase 3: deposits, factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | The factory-tier decision (highway rooms are done) |
+| 3 | The partial Industry & Trade use cases: five come with step 2, UC-10.5 needs the Colonies sector map | [ui-use-cases.md](ui-use-cases.md) | Step 2 for five of the six |
+| 4 | Industry Phase 4 (optional): late-game parity | [industry.md](industry.md) | Step 2 |
 
 Work that fits between steps, since nothing waits on it and it waits on nothing:
 

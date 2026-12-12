@@ -50,6 +50,25 @@ var matchPresets = []matchPreset{
 	},
 }
 
+// ffaMiddle is the room the 4-Way FFA's corners are around: the room nearest home
+// whose diagonal neighbours are all ordinary rooms, off the highways and the
+// keeper rooms around the sector's centre. Counted from the sector's west or
+// north highway, that is room 2 or 8 on each axis: W9N7 gives W8N8.
+func ffaMiddle(home string) string {
+	b, err := presets.SectorBounds(home)
+	wx, wy, ok := engine.ParseRoomCoords(home)
+	if err != nil || !ok {
+		return home
+	}
+	near := func(v, lo int) int {
+		if v-lo > 5 {
+			return lo + 8
+		}
+		return lo + 2
+	}
+	return engine.FormatRoomCoords(near(wx, b.West), near(wy, b.North))
+}
+
 // placeIndustry puts the industry colonies' hiveminds in their rooms.
 func placeIndustry(w *engine.World, home string) []matchBot {
 	var bots []matchBot
@@ -73,9 +92,10 @@ func placeDuel(w *engine.World, home string) []matchBot {
 	return bots
 }
 
-// placeFFA puts a bot in each room diagonal to home, or the nearest room
-// beyond it in that corner with a controller.
+// placeFFA puts a bot in each room diagonal to the middle room (ffaMiddle), or
+// the nearest room beyond it in that corner with a controller.
 func placeFFA(w *engine.World, home string) []matchBot {
+	middle := ffaMiddle(home)
 	corners := []struct {
 		dx, dy       int
 		name, script string
@@ -88,7 +108,7 @@ func placeFFA(w *engine.World, home string) []matchBot {
 	var bots []matchBot
 	for _, c := range corners {
 		for _, step := range [][2]int{{1, 1}, {2, 2}, {2, 1}, {1, 2}} {
-			room, ok := engine.AdjacentRoomName(home, c.dx*step[0], c.dy*step[1])
+			room, ok := engine.AdjacentRoomName(middle, c.dx*step[0], c.dy*step[1])
 			if r := w.GetRoom(room); ok && r != nil && r.FindController() != nil {
 				bots = append(bots, matchBot{name: c.name, script: c.script, room: room})
 				break
@@ -107,12 +127,14 @@ type builtMatch struct {
 	bots  []matchBot
 }
 
-// buildMatch makes p's world from seed: the 5×5 rooms around home, as the
-// launch generates them, with p's bots claiming their rooms. strongholds is
+// buildMatch makes p's world from seed: the sector holding home, as the launch
+// generates it, with p's bots claiming their rooms. strongholds is
 // whether the launch allows strongholds at all.
 func buildMatch(p matchPreset, home string, seed int64, strongholds bool) builtMatch {
 	w := engine.NewWorld()
-	presets.EnsureNeighborhood(w, home, seed, 2)
+	if b, err := presets.SectorBounds(home); err == nil {
+		presets.GenerateWorld(w, seed, b)
+	}
 	w.SetInvaders(p.invaders)
 	w.SetStrongholds(p.strongholds && strongholds)
 	m := builtMatch{world: w, home: home, seed: seed}

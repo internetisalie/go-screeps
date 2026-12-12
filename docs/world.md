@@ -4,30 +4,30 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-12):** tasks 1 and 2 are done: the engine has `World.Bounds`, but nothing sets them
-yet, so every world still holds every room; new worlds generate highway rooms. Tasks 3 to 8 are
-planned. One decision is open (see Open).
+**Status (2026-12-12):** tasks 1 to 3 are done: a new world is the sector holding the launch room,
+generated whole with its edge closed, and new worlds have highway rooms. Saves without bounds and the
+viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are planned. One decision is open (see Open).
 
 ## What happens today
 
-- **The launch makes the 5 × 5 rooms around the starting room** (`presets.EnsureNeighborhood`,
-  radius 2, in `internal/ui/session.go`, `internal/ui/match_presets.go` `buildMatch` and
-  `cmd/sim-bench`), plus any rival or `-bot` room outside them (`attachRival`, `attachDirectories`).
+- **A new world is the sector holding the launch room**, generated whole (`presets.GenerateWorld`
+  with `presets.SectorBounds`, in `internal/ui/session.go`, `internal/ui/match_presets.go`
+  `buildMatch` and `cmd/sim-bench`), its edge closed. A rival or `-bot` room outside it is refused.
+- **A save or `db.json` without bounds** still gets the 5 × 5 rooms around the starting room
+  (`presets.EnsureNeighborhood`). Its edge is open: a room at the edge of what exists has exits
+  carved towards rooms that do not, which creeps cannot cross (`movement.go` skips a missing
+  destination) and `Game.map.describeExits` leaves out (`internal/lua/route.go` `roomExitsLocked`).
 - **The viewer makes more as it looks.** A pan over a room's edge, and any other room switch (a
   minimap click, the room field, a bot card, an event), generates the 5 × 5 rooms around the new room
-  (`worldScene.ensureNeighborhood`). The world's extent is the trail of where the camera went, and
-  the save holds that trail.
+  (`worldScene.ensureNeighborhood`), only those inside the bounds when the world has them; the room
+  switched to is generated even outside them.
 - **Terrain depends on the order rooms were made in.** `World.GenerateRoom` copies an exit from a
-  neighbour that already exists and carves a random one otherwise (`roomGenerator.carveExits`), so
-  the same room name and seed give different terrain depending on which rooms came first.
-- **The edge is open.** A room at the edge of what exists has exits carved towards rooms that do not;
-  creeps cannot cross them (`movement.go` skips a missing destination) and `Game.map.describeExits`
-  leaves them out (`internal/lua/route.go` `roomExitsLocked`), but the terrain shows a passage.
+  neighbour that already exists and carves a random one otherwise (`roomGenerator.carveExits`). A
+  generated world fixes the order; rooms the viewer adds to a save without bounds do not.
 - **Highways only in new worlds.** A world saved before highway rooms generates every room but a
   sector centre's nine as an ordinary room, those on the 0 and 10 lines included. In any world the NPC
   market's crossroads (`npc_market.go` `npcMarketRooms`) are coordinates, generated only if something
   asks for them.
-- **`attachDirectories` seeds a `-bot` room with the world seed** instead of `presets.RoomSeed`.
 - **Cost of rooms.** `World.Step` with no bots takes 0.16 ms a tick for 25 generated rooms and 0.46 ms
   for 121 (3 to 4 µs a room). Bot turns take milliseconds, so a whole sector does not show in the
   tick rate.
@@ -65,13 +65,16 @@ planned. One decision is open (see Open).
    coordinates off the highways (`World.RoomMineralAt`), so every 5 × 5 area keeps all seven. Tests in
    `highway_rooms_test.go` and `mineral_layout_test.go`; `bots/scenarios/highways.lua` checks the
    starter never mines or claims one.
-3. **Whole-world generation.** `presets.GenerateWorld(w, seed, bounds)` generates every room in the
+3. **Whole-world generation. Done.** `presets.GenerateWorld(w, seed, bounds)` generates every room in the
    bounds in a fixed order, and `carveExits` carves no exit on an edge that faces out of the bounds.
    The launch, `buildMatch` and `sim-bench` call it instead of `EnsureNeighborhood`; a bot, rival or
    `-bot` room outside the bounds fails the launch with a message naming the bounds;
    `attachDirectories` uses `presets.RoomSeed`. Tests: the same seed gives identical terrain whatever
    order the rooms are asked for in; no exit tile on an outer edge; every room in the bounds exists
-   after launch.
+   after launch. Until task 7 the bounds are the sector holding the launch room
+   (`presets.SectorBounds`), and the 4-Way FFA centres on a room whose corners miss the highways and
+   keeper rooms (`ffaMiddle`). Tests in `internal/presets/world_gen_test.go`,
+   `internal/ui/launch_bounds_test.go` and `cmd/sim-bench/attach_test.go`.
 4. **Loading saves.** A save with bounds is used as it is. A save without them gets the smallest
    whole-sector bounds that hold its rooms, saved from then on; rooms missing inside them are
    generated, and every saved room is kept, including one outside them. Tests: an old 5 × 5 save

@@ -254,11 +254,15 @@ To run invaders or keepers from a Lua script, see [npc-scripts.md](npc-scripts.m
 
 ## World generation
 
-A new local world is a fixed set of rooms generated at startup; nothing is generated later, and creeps
-cannot leave it. The viewer and `sim-bench` generate the 5 × 5 rooms around the starting room
-(`presets.EnsureNeighborhood` in `internal/presets`, radius 2) plus any rival or `-bot` room outside it. The
-viewer generates more as it is switched to other rooms; [world.md](world.md) plans a whole world made at
-launch instead.
+A new local world is the sector holding the starting room (`presets.SectorBounds`: the 9 × 9 rooms
+between highways and the highways around them, 121 rooms; W10N10 to W0N0 for W9N7), generated whole
+at launch by `presets.GenerateWorld` in `internal/presets`, row by row from the north-west, so it is a
+function of its seed and bounds alone (about 70 ms). Its bounds are saved with it (`World.Bounds`,
+`internal/engine/bounds.go`), no exit faces out of them (`roomGenerator.carveExits`), and a rival or
+`-bot` room outside them is refused: a warning in the viewer, an error in `sim-bench`. A save or
+`db.json` without bounds still gets the 5 × 5 rooms around the starting room
+(`presets.EnsureNeighborhood`), and the viewer generates more as it is switched to other rooms, inside
+the bounds if there are any; [world.md](world.md) plans the rest.
 
 `World.GenerateRoom(name, seed)` (`internal/engine/room_generation.go`) builds a room from a per-room
 seed derived from the world seed and the room name (`presets.RoomSeed`): noise-based terrain in one of several
@@ -319,7 +323,7 @@ with the same scripts and restores into it (`PrepareRestore`). The viewer side i
 ## Headless runs: `cmd/sim-bench`
 
 `sim-bench` runs two bots against each other with no viewer, by default the starter in `-home` and the
-raider in `-rival`, for matchups, engine profiling and CPU calibration. The world comes from one of: a generated 5 × 5 world (`-seed`, default 42), a
+raider in `-rival`, for matchups, engine profiling and CPU calibration. The world comes from one of: the generated sector holding `-home` (`-seed`, default 42), a
 `db.json` (`-db`, full import), or a viewer save (`-state`, read-only; bots attach to `-home`, default
 W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It steps `-ticks` ticks
 (default 10,000) as fast as it can and prints status every `-report` ticks and the throughput at the end.

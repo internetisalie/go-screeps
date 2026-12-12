@@ -121,7 +121,10 @@ func (o *measureObserver) holdings(w *engine.World) (rooms, level, spawns map[st
 // seed.
 func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string) (*matchMeasure, error) {
 	world := engine.NewWorld()
-	loadMatch(world, "", "", home, rival, seed)
+	loadMatch(world, "", "", home, seed)
+	if err := inWorld(world, home, rival); err != nil {
+		return nil, err
+	}
 	runner := lua.NewLocalRunner(world, home)
 	defer runner.Close()
 	homeOwner, _, err := attachBots(world, runner, home, rival, homeBot, rivalBot, false)

@@ -27,7 +27,7 @@ func terrains(w *engine.World) map[string]string {
 func TestMatchSameSeedSameWorld(t *testing.T) {
 	for _, p := range matchPresets {
 		a, b := buildMatch(p, "W9N7", 7, true), buildMatch(p, "W9N7", 7, true)
-		if !slices.Equal(a.bots, b.bots) || len(a.world.Rooms) != 25 {
+		if !slices.Equal(a.bots, b.bots) || len(a.world.Rooms) != 121 {
 			t.Errorf("%s: bots %v and %v, %d rooms", p.title, a.bots, b.bots, len(a.world.Rooms))
 		}
 		ta, tb := terrains(a.world), terrains(b.world)
@@ -103,7 +103,7 @@ func checkFFA(t *testing.T, what string, m builtMatch) {
 	rooms := map[string]bool{}
 	for _, b := range m.bots {
 		rooms[b.room] = true
-		if c := cheb(b.room, m.home); c < 1 || c > 2 {
+		if c := cheb(b.room, ffaMiddle(m.home)); c < 1 || c > 2 {
 			t.Errorf("%s: %s in %s", what, b.name, b.room)
 		}
 	}

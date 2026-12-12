@@ -214,6 +214,9 @@ func (g *roomGenerator) carveExits(w *World) [][2]int {
 	var exitAnchors [][2]int
 
 	for _, e := range edges {
+		if !w.InBounds(e.neighbor) {
+			continue // the edge of the world: no exit faces out of the bounds
+		}
 		var openPositions []int
 		if nb, exists := w.Rooms[e.neighbor]; exists && nb != nil {
 			openPositions = g.copyExit(nb, e.dir)

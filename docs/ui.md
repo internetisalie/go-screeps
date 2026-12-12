@@ -501,9 +501,11 @@ the format is in [engine.md](engine.md#persistence).
   - **Hivemind vs Raider**: `Hivemind` (the starter scripts) in the launch room and `Raider` in the room
     the launch's automatic rival would take; invaders on, strongholds as the launch allows.
   - **Sandbox Solo**: `Hivemind` alone; invaders and strongholds off.
-  - **4-Way FFA**: `Hivemind`, `Raider`, `Hivemind 2` and `Raider 2` in the four rooms diagonal to the
-    launch room, or the next room out in that corner where one has no controller; invaders on,
-    strongholds as the launch allows.
+  - **4-Way FFA**: `Hivemind`, `Raider`, `Hivemind 2` and `Raider 2` in the four rooms diagonal to a
+    middle room, or the next room out in that corner where one has no controller; invaders on,
+    strongholds as the launch allows. The middle room (`ffaMiddle`) is the room nearest the launch
+    room whose corners all miss the highways and the keeper rooms: room 2 or 8 of the sector on each
+    axis, so W8N8 for W9N7.
   - **Industry**: `Hivemind` in the launch room and `Hivemind 2` in the room diagonal to it toward
     the south-east (or the next one out with a controller), developed to RCL 6 by the starter's own
     planner with stocked storages (`presets.Develop`); invaders and strongholds off.
@@ -512,8 +514,8 @@ the format is in [engine.md](engine.md#persistence).
     controller in the new rooms is left out, and the summary counts it. For an imported world (`-db`,
     `-migrate`) the choice is **Import again**: the file's rooms and bots, with no seed or map.
 
-  A preset builds its world (`buildMatch`: the 5×5 rooms around the launch room from the seed, its bots
-  claiming their rooms) whenever the choice or seed changes, about 12 ms; Industry takes about half a second more to develop its colonies. The right side maps that world
+  A preset builds its world (`buildMatch`: the sector holding the launch room from the seed, as the
+  launch makes it, its bots claiming their rooms) whenever the choice or seed changes, about 70 ms; Industry takes about half a second more to develop its colonies. The right side maps that world
   like the minimap, each bot's name in its room, over a line of rooms, bots, invaders and strongholds.
   Under both columns the step warns that the current world and its autosave are deleted, before any
   choice is made. Cancel holds the keyboard.

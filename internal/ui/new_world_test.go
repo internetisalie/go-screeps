@@ -102,7 +102,7 @@ func TestNewWorldDialog(t *testing.T) {
 	tt.Settle()
 	tt.Tap("Next: Start")
 	tt.Settle()
-	if shows(newWorldWarning) || !shows("Sandbox Solo · seed 4242 · 25 rooms · 1 bot · Invaders off · Strongholds off") {
+	if shows(newWorldWarning) || !shows("Sandbox Solo · seed 4242 · 121 rooms · 1 bot · Invaders off · Strongholds off") {
 		t.Errorf("the Start step does not sum up Sandbox Solo, or warns again:\n%s", tt.Dump())
 	}
 	tt.Tap("Start world")
