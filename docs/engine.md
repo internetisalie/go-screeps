@@ -266,10 +266,15 @@ archetypes, smoothed; exits copied from any neighbour already generated, otherwi
 cleared and every exit connected. An ordinary room gets two sources, a controller and a mineral, one in
 each quadrant. Its mineral type comes from the room's coordinates and `World.MapSeed` (set from the
 world seed when the world is made, and saved): `RoomMineral` permutes the seven base minerals by the
-seed and indexes them by (x + a·y) mod 7, with a from 2 to 5, so every 3 × 3 block of rooms, and so
-every 5 × 5 area, has all seven. With `World.KeeperRooms` (on for new worlds), the eight rooms around a sector centre get
+seed and indexes them by (x + a·y) mod 7, with a from 2 to 5, so every 3 × 3 block of rooms has all
+seven. With `World.KeeperRooms` (on for new worlds), the eight rooms around a sector centre get
 three keeper-capacity sources, a mineral, keeper lairs and no controller, and the centre itself the
-same without lairs (`placeKeeperResources`). There are no highway rooms or portals.
+same without lairs (`placeKeeperResources`). With `World.HighwayRooms` (on for new worlds), a room
+with a coordinate on a multiple of 10 is a highway: sparse rock, almost no swamp, and no controller,
+sources or mineral (`highwayTerrain`), as on the reference server's default map. The mineral layout
+then counts only the rooms off the highways (`World.RoomMineralAt`, `offHighway`), so every 5 × 5 area
+still has all seven. Worlds saved before either flag keep their old rooms and layout. There are no
+portals.
 
 **Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
 a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it
@@ -342,6 +347,9 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 
 ## Open
 
+- **Ordinary-room terrain is not the reference's.** Away from the room edge, generated rooms are 18%
+  wall and 29% swamp; the reference default map's ordinary rooms are 31% wall and 8% swamp
+  (`internal/engine/highway_rooms_test.go` logs ours). Highway rooms match.
 - No test checks that a whole run reproduces.
 - The fixed charges were calibrated before intents were charged and have not been re-measured since.
 - Not modelled, among others (full list in engine-parity.md): highway rooms, portals, power creeps,

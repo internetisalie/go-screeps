@@ -19,14 +19,17 @@ func (w *World) GenerateRoom(name string, seed int64) *Room {
 		Name:     name,
 		Entities: make(map[string]*Entity),
 	}
-	g := roomGenerator{Room: room, rng: rng}
+	g := roomGenerator{Room: room, rng: rng, highway: w.generatesHighway(name)}
 	g.seedTerrain(seed, noiseSeed)
 	exits := g.carveExits(w)
 	g.clearArea(25, 25, 4)
 	g.connectExits(exits)
-	if kind := w.keeperRoomKind(name); kind != 0 {
+	switch kind := w.keeperRoomKind(name); {
+	case g.highway:
+		// A highway has no controller, sources or mineral.
+	case kind != 0:
 		g.placeKeeperResources(w, kind == 1)
-	} else {
+	default:
 		g.placeResources(w)
 	}
 	w.Rooms[name] = room
@@ -37,6 +40,15 @@ type roomGenerator struct {
 	*Room
 	rng       *rand.Rand
 	reachable [RoomSize * RoomSize]bool
+	// highway lays the room out as a highway: sparse rock, almost no swamp, no objects.
+	highway bool
+}
+
+// generatesHighway says whether GenerateRoom lays out name as a highway room: a coordinate on
+// a multiple of 10, in a world made with HighwayRooms on.
+func (w *World) generatesHighway(name string) bool {
+	_, _, ok := ParseRoomCoords(name)
+	return w.HighwayRooms && ok && isHighwayRoom(name)
 }
 
 func (g *roomGenerator) seedTerrain(seed int64, noiseSeed uint64) {
@@ -69,6 +81,9 @@ func (g *roomGenerator) seedTerrain(seed int64, noiseSeed uint64) {
 			nSwamp := fbm2D(float64(x)*swampFreq+31.7, float64(y)*swampFreq+19.3, noiseSeed^0xa5a5a5a5)
 
 			isWall, isSwamp := archetypeTerrain(archetype, x, y, seed, noiseSeed, edgeDist, rCenter, perp, nWall, nSwamp)
+			if g.highway {
+				isWall, isSwamp = highwayTerrain(nWall, nSwamp)
+			}
 			// Natural organic outer border thickness (1-3 tiles deep).
 			if edgeDist == 0 || (edgeDist <= 2 && nWall > 0.46) {
 				isWall = true
@@ -96,6 +111,19 @@ func (g *roomGenerator) seedTerrain(seed int64, noiseSeed uint64) {
 		}
 	}
 }
+
+// highwayTerrain is a highway room's tile: the reference default map's highways are mostly
+// plain, with about a third of an ordinary room's rock and almost no swamp (docs/world.md).
+func highwayTerrain(nWall, nSwamp float64) (bool, bool) {
+	return nWall > highwayWallCut, nSwamp > highwaySwampCut
+}
+
+// Noise cuts for highway terrain, tuned so the share of wall and swamp away from the room's
+// edge matches the reference map's highways (TestHighwayRoomTerrain).
+const (
+	highwayWallCut  = 0.68
+	highwaySwampCut = 0.80
+)
 
 func archetypeTerrain(archetype, x, y int, seed int64, noiseSeed uint64, edgeDist, rCenter, perp, nWall, nSwamp float64) (bool, bool) {
 	isWall := false
@@ -549,5 +577,28 @@ func RoomMineral(wx, wy int, mapSeed int64) string {
 func (g *roomGenerator) roomMineral(w *World) string {
 	_ = g.rng.Intn(len(BaseMinerals))
 	wx, wy, _ := ParseRoomCoords(g.Name)
+	return w.RoomMineralAt(wx, wy)
+}
+
+// RoomMineralAt is the mineral of the room at world coordinates (wx, wy) in w. In a world with
+// highway rooms the layout counts only the rooms that have a mineral (offHighway), so the
+// highways take none of them away: any 5 × 5 area has at most two highway rows and two highway
+// columns, which leaves a 3 × 3 block of rooms consecutive in that count, and so all seven
+// minerals. A world from before highway rooms keeps its layout.
+func (w *World) RoomMineralAt(wx, wy int) string {
+	if w.HighwayRooms {
+		wx, wy = offHighway(wx), offHighway(wy)
+	}
 	return RoomMineral(wx, wy, w.MapSeed)
+}
+
+// offHighway numbers the grid coordinates that are not on a highway consecutively, across
+// the 0 line: E1 is 0, W1 is -1, E11 is 9, W11 is -10. A highway coordinate gets its
+// neighbour's number; no room there has a mineral.
+func offHighway(v int) int {
+	if v >= 0 {
+		return v - v/10 - 1
+	}
+	i := -v - 1
+	return -(i - i/10)
 }

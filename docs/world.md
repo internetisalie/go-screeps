@@ -4,8 +4,9 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-12):** task 1 is done: the engine has `World.Bounds`, but nothing sets them yet, so
-every world still holds every room. Tasks 2 to 8 are planned. Two decisions are open (see Open).
+**Status (2026-12-12):** tasks 1 and 2 are done: the engine has `World.Bounds`, but nothing sets them
+yet, so every world still holds every room; new worlds generate highway rooms. Tasks 3 to 8 are
+planned. Two decisions are open (see Open).
 
 ## What happens today
 
@@ -22,9 +23,10 @@ every world still holds every room. Tasks 2 to 8 are planned. Two decisions are 
 - **The edge is open.** A room at the edge of what exists has exits carved towards rooms that do not;
   creeps cannot cross them (`movement.go` skips a missing destination) and `Game.map.describeExits`
   leaves them out (`internal/lua/route.go` `roomExitsLocked`), but the terrain shows a passage.
-- **No highways.** Every room but a sector centre's nine is an ordinary room with a controller, two
-  sources and a mineral, including those on the 0 and 10 lines. The NPC market's crossroads
-  (`npc_market.go` `npcMarketRooms`) are coordinates, not rooms.
+- **Highways only in new worlds.** A world saved before highway rooms generates every room but a
+  sector centre's nine as an ordinary room, those on the 0 and 10 lines included. In any world the NPC
+  market's crossroads (`npc_market.go` `npcMarketRooms`) are coordinates, generated only if something
+  asks for them.
 - **`attachDirectories` seeds a `-bot` room with the world seed** instead of `presets.RoomSeed`.
 - **Cost of rooms.** `World.Step` with no bots takes 0.16 ms a tick for 25 generated rooms and 0.46 ms
   for 121 (3 to 4 µs a room). Bot turns take milliseconds, so a whole sector does not show in the
@@ -55,11 +57,12 @@ every world still holds every room. Tasks 2 to 8 are planned. Two decisions are 
    and south in `ParseRoomCoords` grid coordinates, inclusive, made from corner rooms by `BoundsOf`.
    Saved as `bounds` (`persist.go`); `World.InBounds(room)`. A world with no bounds (a save made
    before them, an imported `db.json`) holds every room. Tests in `bounds_test.go`.
-2. **Highway rooms.** `GenerateRoom` lays out a room on a highway with terrain and exits but no
-   controller, sources or mineral; `RoomMineral` is not asked for one. Its terrain is sparse, as in the
-   reference map (see Target). Keeper rooms are unchanged.
-   Tests: a highway room's objects; its wall and swamp shares against an ordinary room's; the NPC market's crossroads rooms are highway rooms; the starter
-   bot never claims or mines one (scenario).
+2. **Highway rooms. Done.** With `World.HighwayRooms` (on for new worlds, saved; off in older saves),
+   `GenerateRoom` lays out a room on a highway with sparse terrain (`highwayTerrain`, 11.5% wall and
+   1% swamp away from the edge) and no controller, sources or mineral. Minerals are laid out on the
+   coordinates off the highways (`World.RoomMineralAt`), so every 5 × 5 area keeps all seven. Tests in
+   `highway_rooms_test.go` and `mineral_layout_test.go`; `bots/scenarios/highways.lua` checks the
+   starter never mines or claims one.
 3. **Whole-world generation.** `presets.GenerateWorld(w, seed, bounds)` generates every room in the
    bounds in a fixed order, and `carveExits` carves no exit on an edge that faces out of the bounds.
    The launch, `buildMatch` and `sim-bench` call it instead of `EnsureNeighborhood`; a bot, rival or

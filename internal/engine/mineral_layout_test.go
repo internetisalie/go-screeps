@@ -3,7 +3,7 @@ package engine
 import "testing"
 
 // Every seed in a sample of 200 gives all seven minerals in the 5×5 rooms around a centre
-// that moves with the seed, keeper rooms included.
+// that moves with the seed, keeper and highway rooms included, the 0 lines too.
 func TestMineralDiversity(t *testing.T) {
 	for seed := int64(1); seed <= 200; seed++ {
 		w := NewWorld()
@@ -18,7 +18,7 @@ func TestMineralDiversity(t *testing.T) {
 						continue
 					}
 					found[e.MineralType] = true
-					if want := RoomMineral(cx+dx, cy+dy, w.MapSeed); e.MineralType != want {
+					if want := w.RoomMineralAt(cx+dx, cy+dy); e.MineralType != want {
 						t.Errorf("seed %d: %s (keeper kind %d) has %s, want %s", seed, name, w.keeperRoomKind(name), e.MineralType, want)
 					}
 				}
@@ -91,5 +91,35 @@ func checkMineralBlock(t *testing.T, wx, wy int, seed int64) {
 	}
 	if len(found) != len(BaseMinerals) {
 		t.Errorf("seed %d: block at (%d,%d) has %d minerals", seed, wx, wy, len(found))
+	}
+}
+
+// offHighway numbers the coordinates off the highways consecutively, across the 0 line.
+func TestOffHighway(t *testing.T) {
+	prev, first := 0, true
+	for v := -45; v <= 45; v++ {
+		wx, _, _ := ParseRoomCoords(FormatRoomCoords(v, 1))
+		if isHighwayRoom(FormatRoomCoords(wx, 1)) {
+			continue
+		}
+		got := offHighway(v)
+		if !first && got != prev+1 {
+			t.Errorf("offHighway(%d) = %d after %d", v, got, prev)
+		}
+		prev, first = got, false
+	}
+	if offHighway(1) != 0 || offHighway(-2) != -1 {
+		t.Errorf("E1 is %d and W1 %d, want 0 and -1", offHighway(1), offHighway(-2))
+	}
+}
+
+// A world from before highway rooms keeps its mineral layout.
+func TestRoomMineralWithoutHighways(t *testing.T) {
+	w := NewWorld()
+	w.MapSeed, w.HighwayRooms = 99, false
+	for wx := -12; wx < 12; wx++ {
+		if got, want := w.RoomMineralAt(wx, 3), RoomMineral(wx, 3, 99); got != want {
+			t.Errorf("(%d, 3) has %s, want %s as before", wx, got, want)
+		}
 	}
 }

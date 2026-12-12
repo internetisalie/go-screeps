@@ -205,6 +205,9 @@ type World struct {
 	// KeeperRooms makes GenerateRoom lay out sector-centre rooms with source keepers
 	// (keepers.go). New worlds have it; saves from before it don't.
 	KeeperRooms bool
+	// HighwayRooms makes GenerateRoom lay out rooms on a highway with no controller, sources or
+	// mineral (room_generation.go). New worlds have it; saves from before it don't.
+	HighwayRooms bool
 	// MapSeed lays out which mineral each generated room has (RoomMineral).
 	MapSeed int64
 	// Bounds is the rectangle of rooms the world holds (bounds.go); nil holds every room.
@@ -321,7 +324,8 @@ func NewWorld() *World {
 		Status:  "Local Simulation",
 		npcs:    map[string]NPCController{InvaderUserID: invaderAI{}, KeeperUserID: keeperAI{}},
 
-		KeeperRooms: true,
+		KeeperRooms:  true,
+		HighwayRooms: true,
 	}
 }
 

@@ -38,6 +38,8 @@ type WorldState struct {
 	Strongholds bool `json:"strongholds,omitempty"`
 	// KeeperRooms lays out newly generated sector-centre rooms with source keepers.
 	KeeperRooms bool `json:"keeperRooms,omitempty"`
+	// HighwayRooms lays out newly generated highway rooms empty.
+	HighwayRooms bool `json:"highwayRooms,omitempty"`
 	// MapSeed lays out the minerals of newly generated rooms.
 	MapSeed int64 `json:"mapSeed,omitempty"`
 	// Bounds is the rectangle of rooms the world holds; absent in saves from before them.
@@ -371,6 +373,7 @@ func (w *World) ExportState() WorldState {
 		Invaders:     w.Invaders,
 		Strongholds:  w.Strongholds,
 		KeeperRooms:  w.KeeperRooms,
+		HighwayRooms: w.HighwayRooms,
 		MapSeed:      w.MapSeed,
 		Bounds:       cloneBounds(w.Bounds),
 	}
@@ -476,6 +479,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.Invaders = st.Invaders
 	w.Strongholds = st.Strongholds
 	w.KeeperRooms = st.KeeperRooms
+	w.HighwayRooms = st.HighwayRooms
 	w.MapSeed = st.MapSeed
 	w.Bounds = cloneBounds(st.Bounds)
 	w.segMu.Lock()
