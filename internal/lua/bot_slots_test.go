@@ -24,7 +24,7 @@ func slotsFixture(t *testing.T) (*LocalRunner, *engine.World) {
 	}
 	r := NewLocalRunner(w, "W1N1")
 	t.Cleanup(r.Close)
-	r.SetEmbeddedScripts(map[string]fs.FS{"a": counting("a"), "b": counting("b")})
+	r.SetEmbeddedScripts(ScriptMap(map[string]fs.FS{"a": counting("a"), "b": counting("b")}))
 	if err := r.PlaceBot("Hive", "W1N1", BotScript{Embedded: "a"}); err != nil {
 		t.Fatal(err)
 	}

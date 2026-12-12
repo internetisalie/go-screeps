@@ -208,7 +208,16 @@ func (s *viewerSession) openMatch(v localLaunch, m builtMatch) *lua.LocalRunner 
 	}
 	runner := s.newRunner(v, m.world, m.home)
 	for _, b := range m.bots {
-		if err := runner.AttachEmbeddedBot(b.name, b.room, embeddedScripts[b.script], b.script); err != nil {
+		var err error
+		switch fsys := embeddedScripts(b.script); {
+		case b.dir != "":
+			err = runner.AttachDirBot(b.name, b.room, b.dir)
+		case fsys == nil:
+			err = fmt.Errorf("no built-in script %q", b.script)
+		default:
+			err = runner.AttachEmbeddedBot(b.name, b.room, fsys, b.script)
+		}
+		if err != nil {
 			s.warn("failed to start bot %q in %s: %v", b.name, b.room, err)
 		}
 	}
@@ -219,8 +228,15 @@ func (s *viewerSession) openMatch(v localLaunch, m builtMatch) *lua.LocalRunner 
 	return runner
 }
 
-// embeddedScripts are the built-in script sets, by the name saves and the viewer use.
-var embeddedScripts = map[string]fs.FS{"starter": bots.StarterFS, "raider": bots.RaiderFS}
+// embeddedScripts is the built-in script set of a name saves and the viewer use, a composition
+// (bots.Composition) such as "starter" or "economy+defense+raid", or nil.
+func embeddedScripts(name string) fs.FS {
+	fsys, sub, err := bots.Composition(name)
+	if err != nil || sub != name {
+		return nil
+	}
+	return fsys
+}
 
 // restoreSavedWorld loads the save at statePath into a new world, unless
 // ignoreSaved. A save that exists but cannot be read or imported is renamed to

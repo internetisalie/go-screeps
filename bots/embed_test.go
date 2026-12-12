@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -758,7 +760,10 @@ func TestCompositionStockAndUnknown(t *testing.T) {
 			t.Fatalf("Composition(%q): %v", name, err)
 		}
 	}
-	for _, bad := range []string{"economy", "economy+nosuch", "hivemind"} {
+	if _, sub, err := Composition(" economy + raid "); err != nil || sub != "economy+raid" {
+		t.Fatalf("Composition(\" economy + raid \") = %q, %v; want economy+raid", sub, err)
+	}
+	for _, bad := range []string{"nosuch", "economy+nosuch", "hivemind", ""} {
 		if _, _, err := Composition(bad); err == nil {
 			t.Fatalf("Composition(%q): want an error", bad)
 		}
@@ -798,5 +803,35 @@ func TestCompositionMixesRunCleanly(t *testing.T) {
 				t.Fatalf("%s spawned no creeps in 220 ticks", spec)
 			}
 		})
+	}
+}
+
+// The stock compositions' module lists match their main.lua, and ModuleOrder holds every module
+// once, keeping each stock composition's order.
+func TestCompositionModulesMatchTheirScripts(t *testing.T) {
+	re := regexp.MustCompile(`require\("mod\.([a-z]+)"\)`)
+	for name, want := range CompositionModules {
+		src, err := fs.ReadFile(Compositions[name], name+"/main.lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, m := range re.FindAllStringSubmatch(string(src), -1) {
+			got = append(got, m[1])
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s/main.lua composes %v, CompositionModules says %v", name, got, want)
+		}
+		last := -1
+		for _, m := range want {
+			i := slices.Index(ModuleOrder, m)
+			if i <= last {
+				t.Fatalf("ModuleOrder %v breaks %s's order %v at %q", ModuleOrder, name, want, m)
+			}
+			last = i
+		}
+	}
+	if got := slices.Sorted(slices.Values(ModuleOrder)); !slices.Equal(got, Modules()) {
+		t.Fatalf("ModuleOrder %v, modules %v", ModuleOrder, Modules())
 	}
 }

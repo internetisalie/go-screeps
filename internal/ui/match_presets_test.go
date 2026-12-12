@@ -2,12 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/lua"
 	"go-screeps/internal/presets"
 )
 
@@ -173,5 +175,103 @@ func TestMatchIndustry(t *testing.T) {
 		if r.FindController().Level != 6 || !stocked {
 			t.Errorf("%s: RCL %d, storage stocked %v", b.room, r.FindController().Level, stocked)
 		}
+	}
+}
+
+// A match starts its bots on any composition, and a save brings a mix back by its modules.
+func TestOpenMatchRunsCompositionsAndSavesThem(t *testing.T) {
+	var s viewerSession
+	m := buildMatch(matchPresets[0], "W9N7", 3, true)
+	m.bots[0].script = "defense+economy+scouting"
+	runner := s.openMatch(localLaunch{}, m)
+	t.Cleanup(runner.Close)
+	if len(s.warnings) > 0 {
+		t.Fatalf("warnings: %v", s.warnings)
+	}
+	runner.StepTick()
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := runner.SaveState(path); err != nil {
+		t.Fatal(err)
+	}
+	sf, err := lua.LoadSaveFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := runner.PrepareRestore(sf, "W9N7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(next.Close)
+	got := map[string]string{}
+	for _, vm := range next.Bots() {
+		got[vm.Username] = vm.Script().Embedded
+	}
+	want := map[string]string{"Hivemind": "defense+economy+scouting", "Raider": "raider"}
+	if !maps.Equal(got, want) {
+		t.Fatalf("restored %v, want %v", got, want)
+	}
+}
+
+// Current bots places the bots playing now in their rooms, on their scripts, in a world from
+// another seed, leaving out a bot whose room has no controller there.
+func TestCurrentBotsStartAgain(t *testing.T) {
+	var s viewerSession
+	m := buildMatch(matchPresets[2], "W9N7", 3, true)
+	m.bots[1].script = "economy+raid"
+	runner := s.openMatch(localLaunch{}, m)
+	t.Cleanup(runner.Close)
+	current := currentBots(runner)
+	if len(current) != len(m.bots) {
+		t.Fatalf("current bots %v, want %v", current, m.bots)
+	}
+	for i, b := range current {
+		if b != m.bots[i] {
+			t.Errorf("current bot %d is %+v, want %+v", i, b, m.bots[i])
+		}
+	}
+	next := buildMatch(matchPreset{place: placeCurrent(current)}, "W9N7", 4, true)
+	if !slices.Equal(next.bots, current) {
+		t.Errorf("seed 4 places %v, want %v", next.bots, current)
+	}
+	gone := append(slices.Clone(current), matchBot{name: "Far", script: "starter", room: "W30N30"})
+	if again := buildMatch(matchPreset{place: placeCurrent(gone)}, "W9N7", 4, true); len(again.bots) != len(current) {
+		t.Errorf("a bot outside the world was placed: %v", again.bots)
+	}
+}
+
+// Picking a stock composition fills in its modules; a module changed makes a mix, named by its
+// modules in ModuleOrder; the required module is in every pick.
+func TestCompositionPicks(t *testing.T) {
+	c, ok := compositionOf("raider")
+	if !ok || c.spec() != "raider" || c.pickValue() != "raider" {
+		t.Fatalf("raider: %+v %v", c, ok)
+	}
+	mix := c.withModule("raid", false).withModule("remotes", true)
+	if mix.spec() != "defense+economy+remotes+scouting" || mix.pickValue() != mixPick {
+		t.Fatalf("mix %q (%s)", mix.spec(), mix.pickValue())
+	}
+	if c.spec() != "raider" {
+		t.Fatal("withModule changed the composition it was called on")
+	}
+	if got := mix.withPick("starter").spec(); got != "starter" {
+		t.Fatalf("picking Starter: %q", got)
+	}
+	if got := c.withPick(mixPick).spec(); got != "defense+economy+raid+scouting" {
+		t.Fatalf("picking Mix from Raider: %q", got)
+	}
+	for _, spec := range []string{"starter", "raider", "economy", "economy+raid+assault"} {
+		c, ok := compositionOf(spec)
+		if !ok || !c.modules[requiredModule] {
+			t.Errorf("%s: %+v %v, want %s in it", spec, c, ok, requiredModule)
+		}
+		if _, err := embeddedScripts(c.spec()).Open(c.spec() + "/main.lua"); err != nil {
+			t.Errorf("%s: no script set %q: %v", spec, c.spec(), err)
+		}
+	}
+	if _, ok := compositionOf("nosuch"); ok {
+		t.Error("nosuch is a composition")
+	}
+	if labels := []string{scriptLabel(matchBot{script: "starter"}), scriptLabel(matchBot{script: "economy+raid"}), scriptLabel(matchBot{dir: "/x/mybot"})}; !slices.Equal(labels, []string{"Starter", "Mix: economy + raid", "Folder mybot"}) {
+		t.Errorf("labels %v", labels)
 	}
 }

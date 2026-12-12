@@ -62,8 +62,9 @@ func TestSnapshotDialogAsksFirst(t *testing.T) {
 	}
 }
 
-// New world… in the Snapshots dialog opens the New World dialog, Cancel
-// focused, where Cancel keeps the world and Start world starts the chosen
+// New world… in the Snapshots dialog opens the New World dialog at its first
+// step, Cancel focused, where Cancel keeps the world; Next and Next again reach
+// the summary, which warns what is lost, and Start world starts the chosen
 // preset from the seed typed.
 func TestNewWorldDialog(t *testing.T) {
 	tt, tick, shows := viewerTester(t)
@@ -72,7 +73,7 @@ func TestNewWorldDialog(t *testing.T) {
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
-	if !shows("New World") || !shows(newWorldWarning) || shows("Simulation Snapshots") {
+	if !shows("New World") || !shows("Next: Players") || shows("Simulation Snapshots") {
 		t.Fatalf("New world… did not open the New World dialog:\n%s", tt.Dump())
 	}
 	if !cancelFocused(tt) {
@@ -100,8 +101,12 @@ func TestNewWorldDialog(t *testing.T) {
 	tt.Key(input.KeyA, input.ModControl)
 	tt.Type("4242")
 	tt.Settle()
-	if !shows("25 rooms · 1 bot · Invaders off · Strongholds off") {
-		t.Errorf("no summary of Sandbox Solo:\n%s", tt.Dump())
+	tt.Tap("Next: Players")
+	tt.Settle()
+	tt.Tap("Next: Start")
+	tt.Settle()
+	if !shows(newWorldWarning) || !shows("Sandbox Solo · seed 4242 · 25 rooms · 1 bot · Invaders off · Strongholds off") {
+		t.Errorf("the Start step does not sum up Sandbox Solo or warn:\n%s", tt.Dump())
 	}
 	tt.Tap("Start world")
 	tt.WaitUntil(func() bool { t := tick(); return t >= 0 && t < before }, 10*time.Second)
@@ -109,4 +114,59 @@ func TestNewWorldDialog(t *testing.T) {
 	if shows("New World") || !shows("Hivemind") || shows("RaiderBot") || shows("LuaBot") {
 		t.Errorf("Sandbox Solo did not start one Hivemind, or the dialog stayed:\n%s", tt.Dump())
 	}
+}
+
+// On the Players step a player's composition is a stock one or a mix: picking
+// Raider fills in the raider's modules, ticking a module makes a mix, and the
+// world starts with each bot on what was picked for it.
+func TestNewWorldPlayersPickCompositions(t *testing.T) {
+	tt, tick, shows := viewerTester(t)
+	before := tick()
+	tt.Tap("Snapshots")
+	tt.Settle()
+	tt.Tap("New world…")
+	tt.Settle()
+	tt.Tap("4-Way FFA")
+	tt.Settle()
+	tt.Tap("Next: Players")
+	tt.Settle()
+	for _, name := range []string{"Hivemind", "Raider", "Hivemind 2", "Raider 2", "Composition of Raider 2", "expansion"} {
+		if !shows(name) {
+			t.Fatalf("the Players step does not show %q:\n%s", name, tt.Dump())
+		}
+	}
+	tt.Tap("Composition of Hivemind 2")
+	tt.Settle()
+	tt.Tap("Raider")
+	tt.Settle()
+	if !shows("raid for Hivemind 2") || shows("raid for Nobody") {
+		t.Fatalf("no module boxes:\n%s", tt.Dump())
+	}
+	tt.Tap("raid for Raider 2")
+	tt.Settle()
+	tt.Tap("expansion for Raider 2")
+	tt.Settle()
+	tt.Tap("economy for Raider 2") // required: stays on
+	tt.Settle()
+	tt.Tap("Next: Start")
+	tt.Settle()
+	for _, want := range []string{"Starter", "Raider", "Mix: defense + economy + expansion + scouting"} {
+		if !shows(want) {
+			t.Errorf("the summary does not show %q:\n%s", want, tt.Dump())
+		}
+	}
+	if n := countLabel(tt, "Raider"); n < 2 {
+		t.Errorf("Hivemind 2 does not run Raider: %d rows say Raider\n%s", n, tt.Dump())
+	}
+	tt.Tap("Edit players")
+	tt.Settle()
+	if !shows("Composition of Raider 2") {
+		t.Errorf("Edit players did not go back to the Players step:\n%s", tt.Dump())
+	}
+	_ = before
+}
+
+// countLabel is how many nodes on screen are labelled label.
+func countLabel(tt *gowakutest.Tester, label string) int {
+	return len(tt.FindAll(label))
 }

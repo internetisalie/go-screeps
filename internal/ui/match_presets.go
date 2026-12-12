@@ -10,10 +10,11 @@ import (
 	"go-screeps/internal/ui/icons"
 )
 
-// matchBot is a built-in bot a match starts: its name, its script set (a key
-// of embeddedScripts) and its room.
+// matchBot is a bot a match starts: its name, its room, and its script: a
+// directory holding main.lua, or else a built-in script set (embeddedScripts).
 type matchBot struct {
 	name, script, room string
+	dir                string
 }
 
 // matchPreset is a world the New World dialog starts: who plays where, and

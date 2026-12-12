@@ -83,7 +83,7 @@ type LocalRunner struct {
 	loopCancel  context.CancelFunc
 	onUpdate    func() // Start's, called when the debugger's state changes
 	// embedded holds the built-in script sets by name (SetEmbeddedScripts).
-	embedded map[string]fs.FS
+	embedded func(string) fs.FS
 
 	loopWg   sync.WaitGroup
 	periodCh chan time.Duration

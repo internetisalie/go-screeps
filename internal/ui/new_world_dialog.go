@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
+	gicons "github.com/bankai-tensei/gowaku/icons"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
@@ -27,9 +29,25 @@ const newWorldWarning = "The current world and its autosave are deleted. Save a 
 // newWorldMap is the side of the New World dialog's map of the 5×5 rooms.
 const newWorldMap = 300
 
+// newWorldWidth is the New World dialog's width, the Players step's matrix the widest page.
+const newWorldWidth = 960
+
+// newWorldStep is a page of the New World dialog.
+type newWorldStep int
+
+const (
+	stepWorld newWorldStep = iota
+	stepPlayers
+	stepStart
+)
+
+// newWorldSteps name the dialog's pages, in order.
+var newWorldSteps = []string{"World", "Players", "Start"}
+
 // newWorldDialog, which the Snapshots dialog turns into on New world…, starts
-// a new local world: a preset, or the world the flags set up, from a seed,
-// with a map of the world it will start.
+// a new local world in three steps: the world (a preset, or the bots playing
+// now, from a seed, with a map), what each player runs, and a summary to start
+// it from.
 type newWorldDialog struct {
 	core.StatefulBase
 	viewer *viewerState
@@ -41,21 +59,28 @@ func (d newWorldDialog) CreateState() core.State { return &newWorldState{dialog:
 type newWorldState struct {
 	core.StateBase
 	dialog   newWorldDialog
-	choice   int // a matchPresets index, or len(matchPresets) for the launch's own world
+	step     newWorldStep
+	choice   int // a matchPresets index, or len(matchPresets) for the current bots
 	seedText string
 	// match is the chosen world for the seed, which the map shows and Start
 	// runs; its world is nil while the seed is not a number, or for an
 	// imported launch.
 	match builtMatch
+	// current are the bots playing when the dialog opened, in their home rooms.
+	current []matchBot
+	// picks are what each player of the match runs, by name; a bot on a
+	// directory has none.
+	picks map[string]composition
 }
 
 func (d *newWorldState) InitState() {
 	d.seedText = strconv.FormatInt(rand.Int64N(1e10), 10)
+	d.current = currentBots(d.dialog.viewer.session.localRunner)
 	d.rebuild()
 }
 
-// launchedOnly is whether "As launched" is chosen.
-func (d *newWorldState) launchedOnly() bool { return d.choice == len(matchPresets) }
+// currentChosen is whether the current bots are chosen.
+func (d *newWorldState) currentChosen() bool { return d.choice == len(matchPresets) }
 
 // imported is the file the launch imports its world from, or "" for a
 // generated one.
@@ -69,15 +94,19 @@ func (d *newWorldState) imported() string {
 	return ""
 }
 
+// reimport is whether Start imports the launch's file again: its own rooms and bots.
+func (d *newWorldState) reimport() bool { return d.currentChosen() && d.imported() != "" }
+
 // seedUsed is whether the choice's world comes from the seed.
-func (d *newWorldState) seedUsed() bool { return !d.launchedOnly() || d.imported() == "" }
+func (d *newWorldState) seedUsed() bool { return !d.reimport() }
 
 func (d *newWorldState) seed() (int64, bool) {
 	n, err := strconv.ParseInt(strings.TrimSpace(d.seedText), 10, 64)
 	return n, err == nil
 }
 
-// rebuild makes the chosen world for the seed.
+// rebuild makes the chosen world for the seed, and gives each new player the
+// composition it starts with.
 func (d *newWorldState) rebuild() {
 	d.match = builtMatch{}
 	seed, ok := d.seed()
@@ -85,59 +114,184 @@ func (d *newWorldState) rebuild() {
 		return
 	}
 	v := d.dialog.viewer
-	p := matchPreset{} // the launch's own world: its rooms, its bots placed only on Start
-	if !d.launchedOnly() {
+	p := matchPreset{invaders: true, strongholds: true, place: placeCurrent(d.current)}
+	if !d.currentChosen() {
 		p = matchPresets[d.choice]
-	} else {
-		p.place = func(*engine.World, string) []matchBot { return nil }
 	}
 	d.match = buildMatch(p, launchRoomName(v.launchRoom), seed, v.launched.strongholds)
+	if d.picks == nil {
+		d.picks = map[string]composition{}
+	}
+	for _, b := range d.match.bots {
+		if _, ok := d.picks[b.name]; ok || b.dir != "" {
+			continue
+		}
+		if c, ok := compositionOf(b.script); ok {
+			d.picks[b.name] = c
+		}
+	}
 }
 
+// choose picks preset i, its players on their own compositions.
 func (d *newWorldState) choose(i int) {
-	d.SetState(func() { d.choice = i; d.rebuild() })
+	d.SetState(func() { d.choice, d.picks = i, nil; d.rebuild() })
 }
 
+// setSeed keeps each player's composition.
 func (d *newWorldState) setSeed(text string) {
 	d.SetState(func() { d.seedText = text; d.rebuild() })
+}
+
+func (d *newWorldState) goTo(step newWorldStep) { d.SetState(func() { d.step = step }) }
+
+// pick sets what name runs.
+func (d *newWorldState) pick(name string, c composition) {
+	d.SetState(func() { d.picks[name] = c })
+}
+
+// chosenBots are the match's bots with the compositions picked for them.
+func (d *newWorldState) chosenBots() []matchBot {
+	out := slices.Clone(d.match.bots)
+	for i, b := range out {
+		if c, ok := d.picks[b.name]; ok && b.dir == "" {
+			out[i].script = c.spec()
+		}
+	}
+	return out
 }
 
 // start closes the dialog and starts the chosen world.
 func (d *newWorldState) start() {
 	v := d.dialog.viewer
 	d.dialog.close()
-	if d.launchedOnly() {
+	if d.reimport() {
 		seed, _ := d.seed()
 		v.startLaunched(seed)
 		return
 	}
-	v.startMatch(d.match)
+	m := d.match
+	m.bots = d.chosenBots()
+	v.startMatch(m)
 }
 
 func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
+	var body core.Widget
+	var buttons core.Widget
+	switch d.step {
+	case stepWorld:
+		var next func()
+		if _, ok := d.seed(); ok || !d.seedUsed() {
+			next = func() { d.goTo(stepPlayers) }
+		}
+		body = d.worldPage(th)
+		buttons = widgets.GuardedDialogButtons(th,
+			control.Button{Label: "Next: Players", Icon: gicons.ChevronRight(), OnPress: next},
+			control.Button{Label: "Cancel", OnPress: d.dialog.close})
+	case stepPlayers:
+		body = d.playersPage(th)
+		buttons = widgets.DialogButtons(th,
+			control.Button{Label: "Next: Start", Icon: gicons.ChevronRight(), OnPress: func() { d.goTo(stepStart) }},
+			control.Button{Label: "Back", OnPress: func() { d.goTo(stepWorld) }})
+	default:
+		body = d.startPage(th)
+		buttons = widgets.DialogButtons(th,
+			control.Button{Label: "Start world", Icon: icons.Glyph("world"), OnPress: d.start},
+			control.Button{Label: "Back", OnPress: func() { d.goTo(stepPlayers) }})
+	}
+	return widgets.WideDialog(th, "New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
+		widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
+		d.stepper(th), body, widgets.Divider(th), buttons,
+	}})
+}
+
+// stepper shows the three steps: those done ticked, the one shown lit.
+func (d *newWorldState) stepper(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
+	var row []core.Widget
+	for i, title := range newWorldSteps {
+		step := newWorldStep(i)
+		if i > 0 {
+			row = append(row, basic.SizedBox{Width: 90, Child: widgets.Divider(th)})
+		}
+		fill, ink, border := sty.Surface.Background, sty.Text.Secondary, sty.Surface.Border
+		var mark core.Widget = basic.Text{Content: strconv.Itoa(i + 1), Style: th.Text.Caption.WithColor(ink)}
+		switch {
+		case step == d.step:
+			fill, ink, border = sty.Status.Accent, sty.Text.Primary, sty.Status.Accent
+			mark = basic.Text{Content: strconv.Itoa(i + 1), Style: th.Text.Caption.WithColor(ink).WithWeight(600)}
+		case step < d.step:
+			ink, border = sty.Text.Primary, sty.Status.Success
+			mark = basic.Icon{Path: gicons.Check(), Size: 14, Color: sty.Status.Success}
+		}
+		row = append(row, basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
+			basic.Container{Width: 24, Height: 24, Radius: 12, Color: fill, Border: paint.Stroke{Width: 1, Color: border}, Child: basic.Center{Child: mark}},
+			basic.Text{Content: title, Style: th.Text.Control.WithColor(ink)},
+		}})
+	}
+	return basic.Row{Main: layout.MainCenter, Cross: layout.CrossCenter, Spacing: 12, Children: row}
+}
+
+// worldPage is the first step: the presets, the seed and the map.
+func (d *newWorldState) worldPage(th *theme.Theme) core.Widget {
 	left := append(d.choices(th), widgets.Divider(th), d.seedRow(th))
-	columns := basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
+	return basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
 		basic.Expanded{Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: left}},
 		basic.Column{Spacing: 8, Children: []core.Widget{d.preview(th), widgets.Muted(th, d.summary())}},
 	}}
-	var start func()
-	if _, ok := d.seed(); ok || !d.seedUsed() {
-		start = d.start
+}
+
+// startPage is the last step: what starts, with the map, and what starting loses.
+func (d *newWorldState) startPage(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
+	section := func(title string, back newWorldStep, rows ...core.Widget) core.Widget {
+		head := basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
+			basic.Expanded{Child: basic.Text{Content: title, Style: th.Text.Control.WithWeight(600)}},
+			control.Button{Label: "Edit " + strings.ToLower(title), Size: control.ButtonSmall, OnPress: func() { d.goTo(back) }},
+		}}
+		return widgets.Card(th, false, geom.All(12), basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 8, Children: append([]core.Widget{head}, rows...)})
+	}
+	world := d.worldTitle()
+	if s := d.summary(); s != "" {
+		world += " · " + s
+	}
+	var players []core.Widget
+	for i, b := range d.chosenBots() {
+		players = append(players, basic.Row{Cross: layout.CrossCenter, Spacing: 10, Children: []core.Widget{
+			basic.SizedBox{Width: 150, Child: d.playerName(th, i, b.name)},
+			basic.SizedBox{Width: 64, Child: roomChip(th, b.room)},
+			basic.SizedBox{Width: 300, Child: basic.Text{Content: scriptLabel(b), Style: th.Text.Body.WithColor(sty.Text.Secondary).WithMaxLines(1)}},
+		}})
+	}
+	if d.reimport() {
+		players = []core.Widget{widgets.Muted(th, "The bots of "+d.imported()+".")}
 	}
 	warning := basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
 		basic.Icon{Path: icons.Glyph("reset"), Size: 16, Color: sty.Status.Warning},
 		basic.Expanded{Child: basic.Text{Content: newWorldWarning, Style: th.Text.Body.WithColor(sty.Status.Warning)}},
 	}}
-	buttons := widgets.GuardedDialogButtons(th,
-		control.Button{Label: "Start world", Icon: icons.Glyph("world"), OnPress: start},
-		control.Button{Label: "Cancel", OnPress: d.dialog.close},
-	)
-	return widgets.WideDialog(th, "New World", 780, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
-		widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
-		columns, widgets.Divider(th), warning, buttons,
-	}})
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
+		basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
+			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 12, Children: []core.Widget{
+				section("World", stepWorld, widgets.Muted(th, world)),
+				section("Players", stepPlayers, players...),
+			}}},
+			d.preview(th),
+		}},
+		warning,
+	}}
+}
+
+// worldTitle names the world chosen and its seed.
+func (d *newWorldState) worldTitle() string {
+	title := "Current bots"
+	if !d.currentChosen() {
+		title = matchPresets[d.choice].title
+	}
+	if d.reimport() {
+		return "Import " + d.imported() + " again"
+	}
+	return fmt.Sprintf("%s · seed %s", title, strings.TrimSpace(d.seedText))
 }
 
 // choices are the presets and the launch's own world, the chosen one lit.
@@ -146,11 +300,11 @@ func (d *newWorldState) choices(th *theme.Theme) []core.Widget {
 	for i, p := range matchPresets {
 		out = append(out, d.choiceRow(th, i, p.icon, p.title, p.blurb))
 	}
-	blurb := "The bots the app was started with, in a world from the seed."
+	title, blurb := "Current bots", "The bots playing now, on the same scripts, in a world from the seed."
 	if file := d.imported(); file != "" {
-		blurb = fmt.Sprintf("Import %s again, with its rooms and bots.", file)
+		title, blurb = "Import again", fmt.Sprintf("Import %s again, with its rooms and bots.", file)
 	}
-	return append(out, d.choiceRow(th, len(matchPresets), icons.Glyph("sector"), "As launched", blurb))
+	return append(out, d.choiceRow(th, len(matchPresets), icons.Glyph("sector"), title, blurb))
 }
 
 func (d *newWorldState) choiceRow(th *theme.Theme, i int, icon *paint.Path, title, blurb string) core.Widget {
@@ -200,8 +354,8 @@ func (d *newWorldState) preview(th *theme.Theme) core.Widget {
 	m := d.match
 	if m.world == nil {
 		note := "No world for this seed."
-		if file := d.imported(); file != "" && d.launchedOnly() {
-			note = "The rooms and bots of " + file + "."
+		if d.reimport() {
+			note = "The rooms and bots of " + d.imported() + "."
 		}
 		return basic.Container{
 			Width: newWorldMap, Height: newWorldMap, Color: sty.Map.Background, Radius: 7,
@@ -240,9 +394,6 @@ func (d *newWorldState) summary() string {
 	if m.world == nil {
 		return ""
 	}
-	if d.launchedOnly() {
-		return fmt.Sprintf("%d rooms · bots from the command line", len(m.world.Rooms))
-	}
 	onOff := func(on bool) string {
 		if on {
 			return "on"
@@ -253,5 +404,11 @@ func (d *newWorldState) summary() string {
 	if len(m.bots) == 1 {
 		bots = "1 bot"
 	}
-	return fmt.Sprintf("%d rooms · %s · Invaders %s · Strongholds %s", len(m.world.Rooms), bots, onOff(m.world.Invaders), onOff(m.world.Strongholds))
+	out := fmt.Sprintf("%d rooms · %s · Invaders %s · Strongholds %s", len(m.world.Rooms), bots, onOff(m.world.Invaders), onOff(m.world.Strongholds))
+	if d.currentChosen() {
+		if left := len(d.current) - len(m.bots); left > 0 {
+			out += fmt.Sprintf(" · %d outside these rooms", left)
+		}
+	}
+	return out
 }

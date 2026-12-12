@@ -4,7 +4,7 @@ Plan: building a bot out of strategy modules, one per concern (economy, defence,
 offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
 any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-12):** steps 1–5 are done. `bots/shared/compose.lua` runs a
+**Status (2026-12-12):** all six steps are done. `bots/shared/compose.lua` runs a
 bot from strategy modules with either of two arbiters, a fixed order or scoring by needs and wants. The
 modules and the files they use are one library (`bots/shared/`); each bot is a `main.lua` that picks its
 modules from it, both on scoring: the starter six, the raider four, two of them the starter's.
@@ -300,8 +300,9 @@ Without remotes and expansion the starter's economy and defence earn what the ra
 starter's income, all of it from one room. With raid and scouting on top, the raider beat that mix twice and
 lost to it never; the starter beat each once. Every loss came after 53,000 ticks.
 
-The viewer's New World dialog picks a composition per player; the bot card names it. Both need mockups
-before they are built.
+The viewer's New World dialog has a Players step, a table of each player's composition: Starter, Raider or
+a mix of the modules ticked, run in `bots.ModuleOrder` ([ui.md](ui.md#snapshots)). A composition is fixed
+for the match, so the bot card does not name it.
 
 ## Steps
 
@@ -314,9 +315,12 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 4. **Raider as modules**, stating needs and wants from the start; compared with its fixed order on the
    measure. Done; the raider runs on scoring.
 5. **Mixed compositions and the `sim-bench` flags**, with a round-robin report. Done.
-6. **Viewer**: composition per player in the New World dialog, named on the bot card.
+6. **Viewer**: composition per player in the New World dialog. Done.
 
 ## Open
+
+- **Changing a composition during a match** would be bot configuration: the Bots rail's Change script
+  dialog offers the starter, the raider and folders, not mixes.
 
 - **Far sources are under-hauled at low capacity.** Haulers are capped at 3 a source, for CPU: on seed 1
   the raider's room has a source 75 tiles from its spawn, mostly through swamp, which wants 24 haulers of

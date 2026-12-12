@@ -51,6 +51,16 @@ func NPCScriptFS(user, src string) (fs.FS, error) {
 // Compositions names the stock compositions, each a bot with a main.lua of its own.
 var Compositions = map[string]fs.FS{"starter": StarterFS, "raider": RaiderFS}
 
+// CompositionModules are the modules each stock composition composes, in its order.
+var CompositionModules = map[string][]string{
+	"starter": {"defense", "economy", "remotes", "expansion", "industry", "assault"},
+	"raider":  {"defense", "economy", "raid", "scouting"},
+}
+
+// ModuleOrder is the order a mix runs the modules in, the stock compositions' orders merged:
+// the viewer lists them so and joins the ones chosen in it.
+var ModuleOrder = []string{"defense", "economy", "remotes", "expansion", "industry", "raid", "scouting", "assault"}
+
 // Composition is the files and subdirectory of the bot spec names: a stock composition
 // ("starter", "raider") or a list of the shared library's modules joined by '+'
 // ("economy+defense+raid"), run with the starter's settings by mix.lua (docs/strategy.md).
@@ -59,19 +69,18 @@ func Composition(spec string) (fs.FS, string, error) {
 	if fsys, ok := Compositions[spec]; ok {
 		return fsys, spec, nil
 	}
-	if !strings.Contains(spec, "+") {
-		return nil, "", fmt.Errorf("composition %q: want starter, raider or modules joined by '+'", spec)
-	}
-	var names []string
+	var names, quoted []string
 	for n := range strings.SplitSeq(spec, "+") {
 		n = strings.TrimSpace(n)
 		if !shared.Has("mod/" + n + ".lua") {
-			return nil, "", fmt.Errorf("composition %q: no module %q (have %s)", spec, n, strings.Join(Modules(), ", "))
+			return nil, "", fmt.Errorf("composition %q: want starter, raider or modules joined by '+'; no module %q (have %s)", spec, n, strings.Join(Modules(), ", "))
 		}
-		names = append(names, fmt.Sprintf("%q", n))
+		names, quoted = append(names, n), append(quoted, fmt.Sprintf("%q", n))
 	}
-	main := fmt.Sprintf("-- %s, composed by sim-bench\nreturn require(\"mix\") { %s }\n", spec, strings.Join(names, ", "))
-	return fstest.MapFS{"mix/main.lua": {Data: []byte(main)}}, "mix", nil
+	// The script set is named by its modules, so a save that records the name brings the mix back.
+	name := strings.Join(names, "+")
+	main := fmt.Sprintf("-- %s\nreturn require(\"mix\") { %s }\n", name, strings.Join(quoted, ", "))
+	return fstest.MapFS{name + "/main.lua": {Data: []byte(main)}}, name, nil
 }
 
 // Modules is the shared library's module names, sorted.

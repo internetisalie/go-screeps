@@ -7,7 +7,7 @@ build next. How the code is organised (models, panes, the scene, styling, tests)
 [ui-use-cases.md](ui-use-cases.md). How the viewer uses gowaku, and its traps, is in
 [gowaku-tips.md](gowaku-tips.md).
 
-**Status (2026-12-10):** Six pages (World, Colonies, Market, Profiler, Logs, Console), the Snapshots dialog and
+**Status (2026-12-12):** Six pages (World, Colonies, Market, Profiler, Logs, Console), the Snapshots dialog and
 the failure banner are built for local simulations; a remote session shows World only. The Remote
 Server dialog switches between the two. Not built from the storyboards: the scripts tree of SB-4. The
 SB-6 shortcuts overlay was dropped.
@@ -493,7 +493,9 @@ the format is in [engine.md](engine.md#persistence).
 - **Save As…** captures the world at that moment (`CaptureSnapshot`), shows it in the preview, and asks
   for a name inline (default "New snapshot"). An existing name asks to overwrite in place.
 - **Load…** opens the system file dialog for any save file, or a path field where there is none.
-- **New world…** turns the dialog into the **New World** dialog (`new_world_dialog.go`, 780 wide). On the
+- **New world…** turns the dialog into the **New World** dialog (`new_world_dialog.go`,
+  `new_world_players.go`, 960 wide), three steps under a stepper (**World**, **Players**, **Start**),
+  each with **Back** and **Next**. **World**: on the
   left, a choice of world and a **Seed** field (a random seed when it opens, **Random** for another):
   - **Hivemind vs Raider**: `Hivemind` (the starter scripts) in the launch room and `Raider` in the room
     the launch's automatic rival would take; invaders on, strongholds as the launch allows.
@@ -504,15 +506,28 @@ the format is in [engine.md](engine.md#persistence).
   - **Industry**: `Hivemind` in the launch room and `Hivemind 2` in the room diagonal to it toward
     the south-east (or the next one out with a controller), developed to RCL 6 by the starter's own
     planner with stocked storages (`presets.Develop`); invaders and strongholds off.
-  - **As launched**: the bots and world source of the flags, as New world always started them; an
-    imported world (`-db`, `-migrate`) takes no seed and shows no map.
+  - **Current bots**: the bots playing now, each in its home room (the one the Bots rail names) on its
+    script or folder, invaders on and strongholds as the launch allows; a bot whose room has no
+    controller in the new rooms is left out, and the summary counts it. For an imported world (`-db`,
+    `-migrate`) the choice is **Import again**: the file's rooms and bots, with no seed or map.
 
   A preset builds its world (`buildMatch`: the 5×5 rooms around the launch room from the seed, its bots
   claiming their rooms) whenever the choice or seed changes, about 12 ms; Industry takes about half a second more to develop its colonies. The right side maps that world
   like the minimap, each bot's name in its room, over a line of rooms, bots, invaders and strongholds.
-  **Start world** runs that very world (`viewerSession.openMatch`), so the same seed and choice always
-  start the same world. Above Cancel (which holds the keyboard) the dialog warns that the current world
-  and its autosave are deleted. New world lives here rather than among the playback controls, where a
+  Cancel holds the keyboard.
+
+  **Players** is a table, a row for each player: its name and room, a **Composition** dropdown
+  (Starter, Raider, Mix) and a checkbox for each strategy module in `bots.ModuleOrder`. Picking Starter
+  or Raider ticks its modules; ticking or clearing one makes the row a Mix, the modules ticked run in
+  column order by `mix.lua` ([strategy.md](strategy.md#where-the-bots-stand)). Economy is always
+  ticked. A bot on a folder shows the folder instead. A new seed keeps the picks; another choice of
+  world resets them.
+
+  **Start** sums up the world and each player's composition beside the map, with **Edit world** and
+  **Edit players** to go back, warns that the current world and its autosave are deleted, and **Start
+  world** runs that very world (`viewerSession.openMatch`) with the picked compositions, so the same
+  seed and choices always start the same world. A save names each bot's composition
+  (`economy+defense+raid` for a mix), and loading it runs the same one. New world lives here rather than among the playback controls, where a
   stray click could reach it.
 - The table lists name, tick, size and date. The preview shows rooms, creeps, GCL and tick, or why the
   file cannot be read. **Load Selected**, and **Delete**, which asks first ("Delete *name*? This can't be

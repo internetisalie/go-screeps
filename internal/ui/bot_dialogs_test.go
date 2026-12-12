@@ -51,7 +51,7 @@ func newBotsRail(t *testing.T) *botsRail {
 	}
 	runner := lua.NewLocalRunner(w, "W1N1")
 	t.Cleanup(runner.Close)
-	runner.SetEmbeddedScripts(idleScripts())
+	runner.SetEmbeddedScripts(lua.ScriptMap(idleScripts()))
 	for _, b := range [][2]string{{"Hivemind", "W1N1"}, {"Ashford", "W2N1"}} {
 		if err := runner.PlaceBot(b[0], b[1], lua.BotScript{Embedded: "starter"}); err != nil {
 			t.Fatal(err)

@@ -65,17 +65,25 @@ func (vm *BotVM) loadScript(s BotScript) error {
 }
 
 // SetEmbeddedScripts gives the built-in script sets by name, for scripts named without an FS:
-// those in a save file, and those the viewer offers.
-func (r *LocalRunner) SetEmbeddedScripts(scripts map[string]fs.FS) {
+// those in a save file, and those the viewer offers. scripts returns nil for a name it does not
+// know.
+func (r *LocalRunner) SetEmbeddedScripts(scripts func(name string) fs.FS) {
 	r.stateMu.Lock()
 	r.embedded = scripts
 	r.stateMu.Unlock()
 }
 
+// ScriptMap looks names up in m, for SetEmbeddedScripts.
+func ScriptMap(m map[string]fs.FS) func(string) fs.FS {
+	return func(name string) fs.FS { return m[name] }
+}
+
 func (r *LocalRunner) resolve(s BotScript) BotScript {
 	if s.Dir == "" && s.FS == nil {
 		r.stateMu.RLock()
-		s.FS = r.embedded[s.Embedded]
+		if r.embedded != nil {
+			s.FS = r.embedded(s.Embedded)
+		}
 		r.stateMu.RUnlock()
 	}
 	return s
