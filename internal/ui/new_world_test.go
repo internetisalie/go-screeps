@@ -73,11 +73,8 @@ func TestNewWorldDialog(t *testing.T) {
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
-	if !shows("New World") || !shows("Next: Players") || !shows(newWorldWarning) || shows("Simulation Snapshots") {
-		t.Fatalf("New world… did not open the New World dialog:\n%s", tt.Dump())
-	}
-	if !cancelFocused(tt) {
-		t.Errorf("Cancel is not focused:\n%s", tt.Dump())
+	if !shows("Next: Players") || !shows(newWorldWarning) || shows("Simulation Snapshots") || !cancelFocused(tt) {
+		t.Fatalf("New world… did not open the New World dialog at its first step, warning and Cancel focused:\n%s", tt.Dump())
 	}
 	tt.Tap("Cancel")
 	tt.Settle()
