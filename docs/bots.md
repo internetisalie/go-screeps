@@ -139,10 +139,10 @@ all of these hold: same version, room and role; before `review`; target still vi
 (delivering). Otherwise it clears the job and the role decides afresh.
 
 When the action is out of range, the order moves the creep (`moveTo`, range 1 or 3, `reusePath` 8,
-`maxOps` 500) and checks actual movement on the next tick, because an accepted move intent is not progress.
+`maxOps` 2000, Screeps' default) and checks actual movement on the next tick, because an accepted move intent is not progress.
 After three ticks on the same tile the creep searches again with `maxOps` 4000 and keeps doing so for that
-target (`memory.wideTo`, which outlives the job): a target behind a long detour is beyond a 500-op search,
-whose partial path ends at the tile nearest by range, often a dead end. Three more ticks stuck mark the
+target (`memory.wideTo`, which outlives the job): a target behind a long detour can be beyond the first
+search, whose partial path ends at the tile nearest by range, often a dead end. Three more ticks stuck mark the
 target blocked for that creep for 50 ticks (`memory.blockedJob`), long enough to reach another
 target before the policy can choose the blocked one again. Policies that list energy sources in order
 (`acquireWorkerEnergy`) take the next one when a target is blocked. A failed `moveTo` backs off
@@ -174,9 +174,10 @@ survives refills: when the builder runs dry it refills and returns to the same s
   within range 3 is preferred to a journey; the tier comes first, so a road beside the builder never outranks
   an extension. Candidates are computed once per room per tick.
 - **Progress** is measured, not assumed: the order records the creep's position before moving and checks it
-  next tick. No movement, or 15 moves without getting closer than its best range so far, counts as a failure.
+  next tick. No movement, or 50 moves without getting closer than its best range so far, counts as a failure:
+  a route round a wall can lead away for dozens of tiles.
   A creep that did not move tries again the same tick, so `Hive.moveTo` sees it stuck on consecutive ticks
-  and routes round the creep in its way; the detour limit and failed `moveTo` calls back off `2^failures` ticks. Moves search with `maxOps` 500, and with 4000 once the order has failed or
+  and routes round the creep in its way; the detour limit and failed `moveTo` calls back off `2^failures` ticks. Moves search with `maxOps` 2000, and with 4000 once the order has failed or
   is detouring, so a site reached the long way round through swamp is still found.
 - **Blocked targets:** three failures put the target on the creep's cooldown list (`builderCooldown`) for 50
   ticks. While any target is on cooldown and the best remaining one is out of range, assignment runs one
@@ -237,7 +238,10 @@ context the modules share: body builders, links, and the choice of remote, expan
 
 **Energy staffing** (`bots/shared/energy_plan.lua`): once energy has to be carried (RCL 2+, or energy on the
 floor) and capacity is at least 300, every source gets stationary miners, with or without a container, and
-`max(2, sources)` haulers. A miner body is WORK first (2 to 5, then MOVE, CARRY and a second MOVE as they fit),
+haulers enough to carry every source's 10 a tick over its round trip from the primary spawn
+(`energy_plan.haulers`: a route's `PathFinder` cost with plains 2, swamps 10 and roads 1 is a loaded hauler's
+ticks, plus a tick a tile back empty; measured every 1,500 ticks, `trips` in `mod/economy.lua`), at least
+`max(2, sources)` and at most 3 a source. A miner body is WORK first (2 to 5, then MOVE, CARRY and a second MOVE as they fit),
 and a source gets `ceil(5 / WORK)` miners, as many as the open tiles beside it allow
 (`bots/shared/source_seats.lua`). One miner stands on the source's container; the rest harvest beside it and
 their overflow drops for haulers. Before that, two or three mobile harvesters supply the room, with a carrier
@@ -247,7 +251,8 @@ when energy lies on the floor.
 time the roster runs while energy goes unspent, up to 8: spawn energy full with nothing to spawn, or over
 1,000 in containers, on the floor and in storage above 20,000; while the room raids only the first counts,
 up to 4; the extras age out once it is spent; `upgraders` in `mod/economy.lua`), builders (by site count and
-damage), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
+damage; while energy goes unspent and a site is for a spawn, extension, tower, container, storage or link,
+one more each time instead of an upgrader, up to 4; `builders`), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
 expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester

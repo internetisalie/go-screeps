@@ -407,11 +407,11 @@ end
 
 ---Whether want may start on a spawn now without making a reserved need late: some other
 ---spawn is free by the time each reservation must start, or the want is done by then; and the
----energy left after the want, refilling at income per tick up to capacity, covers the
----reservations due by each one's start.
+---energy left after the want covers each reservation in turn at its start, refilling at income
+---per tick up to capacity in between, so a room's capacity bounds what it holds at once, not
+---what it owes in all.
 local function allowed(want, reserved, energy, energyCap, income, freeAt)
-    local energyAfter = energy - want.cost
-    local owed = 0
+    local stock, at = energy - want.cost, 0
     for i, r in ipairs(reserved) do
         local start = math.max(0, r.startBy)
         local others = 0
@@ -421,10 +421,11 @@ local function allowed(want, reserved, energy, energyCap, income, freeAt)
         if want.ticks > start and others < i then
             return false, r
         end
-        owed = owed + r.cost
-        if math.min(energyCap, energyAfter + income * start) < owed then
+        stock = math.min(energyCap, stock + income * (start - at))
+        if stock < r.cost then
             return false, r
         end
+        stock, at = stock - r.cost, start
     end
     return true
 end

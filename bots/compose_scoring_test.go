@@ -92,6 +92,14 @@ func TestComposeScoring(t *testing.T) {
 			expect(got)
 			income = 3 -- 100 left, plus 3 a tick over the 91 ticks before it must start
 			expect(tick(), "a")`},
+		{"capacity bounds the energy held at once, not owed in all", `
+			-- Two replacements of 300 each, 500 ticks apart: the spawn refills between them.
+			reqs = { want("a", 1, "spends", { budget = 100 }), need("b", 5, "dying", { budget = 300, from = 300 }),
+				need("c", 5, "dying later", { budget = 300, from = 800 }) }
+			income = 2 -- 200 left, 600 by the first start, capped at 300; 1,000 more by the second
+			expect(tick(), "a")
+			reqs[3] = need("c", 5, "dying soon after", { budget = 300, from = 330 })
+			expect((tick())) -- 30 ticks bring back 60 of the 300 the second one needs`},
 		{"the best want is saved for", `
 			reqs = { want("a", 10, "best", { budget = 300 }), want("b", 1, "worse", { budget = 100 }) }
 			room.energyAvailable = 200

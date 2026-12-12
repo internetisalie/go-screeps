@@ -155,8 +155,9 @@ the room has hostiles and wants as a standing guard.
    else spawns;
 2. else the best want that a **reservation** allows: a need with `from` > 0 (a worker dying soon) is not
    spawned but holds what it will need from when it must start (`from` minus its spawn time): no want may
-   still be spawning then unless another spawn will be free, and the energy left after the want, refilling
-   at `facts.income` per tick up to capacity, must cover it. A want a reservation holds is passed over for
+   still be spawning then unless another spawn will be free, and the energy left after the want must cover
+   each reservation in turn at its start, refilling at `facts.income` per tick up to capacity in between
+   (capacity bounds what the room holds at once, not what its reservations owe in all). A want a reservation holds is passed over for
    the next one; if the best allowed want cannot be afforded, the room saves for it;
 3. nothing asked: "idle (economy full)", which the starter's surplus-upgrader rule reads.
 
@@ -169,7 +170,7 @@ per tick, set as named constants and tuned against the measure):
 
 | Module | Needs (loss) | Wants (value) |
 |---|---|---|
-| economy | no harvester or miner (1,000), miners but no hauler (900), each miner, harvester or hauler short (10 × sources ÷ the role's roster), the same for one dying within 300 ticks (reservation), the first upgrader near a downgrade (10 × sources) | upgraders (WORK parts), builders (5 × WORK with sites, else WORK) |
+| economy | no harvester or miner (1,000), miners but no hauler (900), each miner, harvester or hauler short (10 × sources ÷ the role's roster; a tenth of that for miners or haulers while the other side is staffed to a smaller part of its roster), the same for one dying within 300 ticks (reservation), the first upgrader near a downgrade (10 × sources) | upgraders (WORK parts), builders (5 × WORK with sites, else WORK) |
 | defense | each defender under threat (800; the first from the energy there is), aid to a neighbour (300) | standing guard (2) |
 | remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | scout (1), remote harvesters (half of 2 × WORK, up to 5), remote haulers (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
 | expansion | — | claimer (10), pioneers (5) |
@@ -193,10 +194,10 @@ raider before and after it took the starter's economy and defence:
 
 | Median | Starter | Raider, its own economy | Raider, the starter's economy |
 |---|---|---|---|
-| RCL 2 / 3 / 4 | tick 631 / 10,371 / 35,009 (10 of 10 reach RCL 4) | 874 / none / none | 560 / 10,901 / 39,912 (RCL 4 on 7 of 10) |
-| Energy per tick, match / last 1,000 | 64.6 / 110.7 | 5.7 / 0 | 19.2 / 19.6 |
+| RCL 2 / 3 / 4 | tick 632 / 9,827 / 35,095 (10 of 10 reach RCL 4) | 874 / none / none | 560 / 10,447 / 39,791 (RCL 4 on 8 of 10) |
+| Energy per tick, match / last 1,000 | 66.5 / 116.1 | 5.7 / 0 | 19.4 / 19.9 |
 | Rooms, spawns at the end | 3–4 rooms, 3–4 spawns | none | 1 room, 1 spawn |
-| Kept its colony | 10 of 10 | 0 of 10: lost between ticks 20,059 and 21,972 | 7 of 10: lost at 46,239, 48,995 and 58,893 |
+| Kept its colony | 10 of 10 | 0 of 10: lost between ticks 20,059 and 21,972 | 9 of 10: lost at 53,799 |
 
 Against the raider on its own economy the starter reached RCL 4 at 29,345 and harvested 69.7 a tick: the
 mixed raider slows it, so the measure tests its defence again. The raider's economy is the starter's but
@@ -295,12 +296,11 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 
 ## Open
 
-- **The economy stalls in some rooms.** On seeds 1 and 2 the raider reached RCL 3 only at 36,884 and
-  20,794 (median 10,901). On seed 1 the starter's own composition stalls the same way from that room: its
-  three container sites stay unbuilt, six miners drop energy faster than two haulers carry it (about 10,000
-  energy on the floor), and the spawn rarely has energy for upgraders. Straight-line distances there are
-  like the starter's room, so the hauling routes' terrain is the likely cause. Recommended: size haulers
-  and get containers built by the path length and terrain between sources and spawn, in the shared economy.
+- **Far sources are under-hauled at low capacity.** Haulers are capped at 3 a source, for CPU: on seed 1
+  the raider's room has a source 75 tiles from its spawn, mostly through swamp, which wants 24 haulers of
+  200 at 300 capacity and gets 6. The room reaches RCL 3 at 14,342 and seeds 2 and 4 at 17,633 and 16,192
+  (median 10,447). Recommended: build the roads on hauling routes before others, which halves a loaded
+  hauler's ticks on plain and cuts them tenfold in swamp.
 - **Early defence in a room without safe mode.** A room claimed after the first has none. On the 30,000-tick
   setup without safe mode, the raider took the starter's only spawn on seed 8 at tick 1,804: a 190-energy
   melee defender loses to a skirmisher that kites it and to a 2-ATTACK brawler, and putting the first

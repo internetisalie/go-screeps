@@ -2,7 +2,7 @@ local sc = require('screeps')
 local H = {}
 local ENERGY = sc.RESOURCE.ENERGY
 local ranges = {pickup=1,withdraw=1,transfer=1,harvest=1,build=3,repair=3,upgradeController=3}
-local moves = {[1]={range=1,reusePath=8,maxOps=500},[3]={range=3,reusePath=8,maxOps=500}}
+local moves = {[1]={range=1,reusePath=8,maxOps=2000},[3]={range=3,reusePath=8,maxOps=2000}}
 -- A target behind a long detour is out of reach of a 500-op search, whose partial path ends at
 -- the tile nearest by range, often a dead end. A creep stuck there searches once more with
 -- room for the detour before the job is given up.

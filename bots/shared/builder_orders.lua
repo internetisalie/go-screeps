@@ -3,10 +3,14 @@ local sc = require('screeps')
 local scan = require('room_scan')
 local structures = require('structures')
 local candidatesKey = {} -- room wrappers, unlike orders, live for one tick
-local workMove = { range = 3, maxOps = 500, reusePath = 5 }
+local workMove = { range = 3, maxOps = 2000, reusePath = 5 }
 -- After a failed move: a site reached the long way round, through swamp, needs a wider
 -- search than 500 ops, which would otherwise fail on every site and every builder.
 local wideMove = { range = 3, maxOps = 4000, reusePath = 5 }
+-- Moves in a row that bring a builder no nearer its site by range before it gives the site up.
+-- A route round a wall can lead away for dozens of tiles, as from a source in a pocket that
+-- opens only on the far side of the room.
+local DETOUR_MOVES = 50
 local function candidates(room, priority)
     if room[candidatesKey] then return room[candidatesKey] end
     local list = {}
@@ -111,7 +115,7 @@ return function(agent, priority)
                 -- Actual movement can still be an incomplete route oscillating
                 -- around a wall. Allow detours, but not for the creep's lifetime.
                 o.detour=(o.detour or 0)+1
-                if o.detour>=15 then o.detour=0;blocked(agent,o,now,true);return end
+                if o.detour>=DETOUR_MOVES then o.detour=0;blocked(agent,o,now,true);return end
             end
         end
     end
