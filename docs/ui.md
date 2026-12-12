@@ -515,7 +515,8 @@ the format is in [engine.md](engine.md#persistence).
   A preset builds its world (`buildMatch`: the 5×5 rooms around the launch room from the seed, its bots
   claiming their rooms) whenever the choice or seed changes, about 12 ms; Industry takes about half a second more to develop its colonies. The right side maps that world
   like the minimap, each bot's name in its room, over a line of rooms, bots, invaders and strongholds.
-  Cancel holds the keyboard.
+  Under both columns the step warns that the current world and its autosave are deleted, before any
+  choice is made. Cancel holds the keyboard.
 
   **Players** is a table, a row for each player: its name and room, a **Composition** dropdown
   (Starter, Raider, Mix) and a checkbox for each strategy module in `bots.ModuleOrder`. Picking Starter
@@ -525,8 +526,7 @@ the format is in [engine.md](engine.md#persistence).
   world resets them.
 
   **Start** sums up the world and each player's composition beside the map, with **Edit world** and
-  **Edit players** to go back, warns that the current world and its autosave are deleted, and **Start
-  world** runs that very world (`viewerSession.openMatch`) with the picked compositions, so the same
+  **Edit players** to go back, and **Start world** runs that very world (`viewerSession.openMatch`) with the picked compositions, so the same
   seed and choices always start the same world. A save names each bot's composition
   (`economy+defense+raid` for a mix), and loading it runs the same one. New world lives here rather than among the playback controls, where a
   stray click could reach it.

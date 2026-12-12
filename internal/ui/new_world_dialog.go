@@ -35,7 +35,7 @@ const newWorldWidth = 960
 // newWorldBodyHeight is the height every step's page takes, the World step's the tallest, so the
 // dialog keeps its size and its stepper stays put from step to step; a longer list of players
 // scrolls.
-const newWorldBodyHeight = 420
+const newWorldBodyHeight = 450
 
 // newWorldStep is a page of the New World dialog.
 type newWorldStep int
@@ -242,9 +242,12 @@ func (d *newWorldState) stepper(th *theme.Theme) core.Widget {
 // worldPage is the first step: the presets, the seed and the map.
 func (d *newWorldState) worldPage(th *theme.Theme) core.Widget {
 	left := append(d.choices(th), widgets.Divider(th), d.seedRow(th))
-	return basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
-		basic.Expanded{Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: left}},
-		basic.Column{Spacing: 8, Children: []core.Widget{d.preview(th), widgets.Muted(th, d.summary())}},
+	return basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
+		basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
+			basic.Expanded{Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: left}},
+			basic.Column{Spacing: 8, Children: []core.Widget{d.preview(th), widgets.Muted(th, d.summary())}},
+		}},
+		newWorldWarningRow(th),
 	}}
 }
 
@@ -273,19 +276,21 @@ func (d *newWorldState) startPage(th *theme.Theme) core.Widget {
 	if d.reimport() {
 		players = []core.Widget{widgets.Muted(th, "The bots of "+d.imported()+".")}
 	}
-	warning := basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
+	return basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
+		basic.Expanded{Child: basic.Scroll{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 12, Children: []core.Widget{
+			section("World", stepWorld, widgets.Muted(th, world)),
+			section("Players", stepPlayers, players...),
+		}}}},
+		d.preview(th),
+	}}
+}
+
+// newWorldWarningRow says, on the first step, before any choice is made, what starting loses.
+func newWorldWarningRow(th *theme.Theme) core.Widget {
+	sty := styleOf(th)
+	return basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
 		basic.Icon{Path: icons.Glyph("reset"), Size: 16, Color: sty.Status.Warning},
 		basic.Expanded{Child: basic.Text{Content: newWorldWarning, Style: th.Text.Body.WithColor(sty.Status.Warning)}},
-	}}
-	return basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
-		basic.Expanded{Child: basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
-			basic.Expanded{Child: basic.Scroll{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 12, Children: []core.Widget{
-				section("World", stepWorld, widgets.Muted(th, world)),
-				section("Players", stepPlayers, players...),
-			}}}},
-			d.preview(th),
-		}}},
-		warning,
 	}}
 }
 

@@ -63,8 +63,8 @@ func TestSnapshotDialogAsksFirst(t *testing.T) {
 }
 
 // New world… in the Snapshots dialog opens the New World dialog at its first
-// step, Cancel focused, where Cancel keeps the world; Next and Next again reach
-// the summary, which warns what is lost, and Start world starts the chosen
+// step, which warns what is lost, Cancel focused, where Cancel keeps the world;
+// Next and Next again reach the summary, and Start world starts the chosen
 // preset from the seed typed.
 func TestNewWorldDialog(t *testing.T) {
 	tt, tick, shows := viewerTester(t)
@@ -73,7 +73,7 @@ func TestNewWorldDialog(t *testing.T) {
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
-	if !shows("New World") || !shows("Next: Players") || shows("Simulation Snapshots") {
+	if !shows("New World") || !shows("Next: Players") || !shows(newWorldWarning) || shows("Simulation Snapshots") {
 		t.Fatalf("New world… did not open the New World dialog:\n%s", tt.Dump())
 	}
 	if !cancelFocused(tt) {
@@ -105,8 +105,8 @@ func TestNewWorldDialog(t *testing.T) {
 	tt.Settle()
 	tt.Tap("Next: Start")
 	tt.Settle()
-	if !shows(newWorldWarning) || !shows("Sandbox Solo · seed 4242 · 25 rooms · 1 bot · Invaders off · Strongholds off") {
-		t.Errorf("the Start step does not sum up Sandbox Solo or warn:\n%s", tt.Dump())
+	if shows(newWorldWarning) || !shows("Sandbox Solo · seed 4242 · 25 rooms · 1 bot · Invaders off · Strongholds off") {
+		t.Errorf("the Start step does not sum up Sandbox Solo, or warns again:\n%s", tt.Dump())
 	}
 	tt.Tap("Start world")
 	tt.WaitUntil(func() bool { t := tick(); return t >= 0 && t < before }, 10*time.Second)
