@@ -4,8 +4,8 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-10):** planned; no task started. Three decisions are open (see Open). Task 1
-waits for none of them.
+**Status (2026-12-12):** task 1 is done: the engine has `World.Bounds`, but nothing sets them yet, so
+every world still holds every room. Tasks 2 to 8 are planned. Three decisions are open (see Open).
 
 ## What happens today
 
@@ -48,10 +48,10 @@ waits for none of them.
 
 ## Tasks
 
-1. **Bounds in the engine.** `World.Bounds` (west, east, north, south room coordinates), saved and
-   loaded with the world (`persist.go`), and `World.InBounds(room)`. A world with no bounds (a save
-   made before this, an imported `db.json`) behaves as today. Tests: bounds round-trip through a save;
-   `InBounds` at each edge and corner, both sides of the 0 line.
+1. **Bounds in the engine. Done.** `World.Bounds` (`internal/engine/bounds.go`): west, east, north
+   and south in `ParseRoomCoords` grid coordinates, inclusive, made from corner rooms by `BoundsOf`.
+   Saved as `bounds` (`persist.go`); `World.InBounds(room)`. A world with no bounds (a save made
+   before them, an imported `db.json`) holds every room. Tests in `bounds_test.go`.
 2. **Highway rooms.** `GenerateRoom` lays out a room on a highway with terrain and exits but no
    controller, sources or mineral; `RoomMineral` is not asked for one. Keeper rooms are unchanged.
    Tests: a highway room's objects; the NPC market's crossroads rooms are highway rooms; the starter

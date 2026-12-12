@@ -207,6 +207,8 @@ type World struct {
 	KeeperRooms bool
 	// MapSeed lays out which mineral each generated room has (RoomMineral).
 	MapSeed int64
+	// Bounds is the rectangle of rooms the world holds (bounds.go); nil holds every room.
+	Bounds *Bounds
 	// Bots queue intents concurrently while holding only the read lock, so
 	// pending (and every room's pendingVisuals) is guarded by pendingMu. Step
 	// and restore drain or reset them under the write lock, which already

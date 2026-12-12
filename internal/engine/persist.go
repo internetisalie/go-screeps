@@ -40,6 +40,8 @@ type WorldState struct {
 	KeeperRooms bool `json:"keeperRooms,omitempty"`
 	// MapSeed lays out the minerals of newly generated rooms.
 	MapSeed int64 `json:"mapSeed,omitempty"`
+	// Bounds is the rectangle of rooms the world holds; absent in saves from before them.
+	Bounds *Bounds `json:"bounds,omitempty"`
 }
 
 // RoomState is a JSON-serializable snapshot of a single Room.
@@ -133,6 +135,14 @@ type EntityState struct {
 	ActionLog map[string]ActionTarget `json:"actionLog,omitempty"`
 
 	NPC *NPCMemory `json:"npc,omitempty"`
+}
+
+func cloneBounds(b *Bounds) *Bounds {
+	if b == nil {
+		return nil
+	}
+	c := *b
+	return &c
 }
 
 func cloneStringMap(src map[string]string) map[string]string {
@@ -362,6 +372,7 @@ func (w *World) ExportState() WorldState {
 		Strongholds:  w.Strongholds,
 		KeeperRooms:  w.KeeperRooms,
 		MapSeed:      w.MapSeed,
+		Bounds:       cloneBounds(w.Bounds),
 	}
 }
 
@@ -466,6 +477,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.Strongholds = st.Strongholds
 	w.KeeperRooms = st.KeeperRooms
 	w.MapSeed = st.MapSeed
+	w.Bounds = cloneBounds(st.Bounds)
 	w.segMu.Lock()
 	w.segments = segmentsFromState(st.Segments)
 	w.segMu.Unlock()
