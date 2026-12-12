@@ -1,8 +1,8 @@
 # Strategy composition
 
-Plan: building a bot out of strategy modules, one per concern (economy, defence, expansion, industry,
-offence), with an arbiter that shares out each room's spawn and energy between them, so that a player can run
-any mix and `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
+Bots built out of strategy modules, one per concern (economy, defence, expansion, industry, offence), with an
+arbiter that shares out each room's spawn and energy between them, so that a player can run any mix and
+`sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
 **Status (2026-12-12):** all six steps are done. `bots/shared/compose.lua` runs a
 bot from strategy modules with either of two arbiters, a fixed order or scoring by needs and wants. The

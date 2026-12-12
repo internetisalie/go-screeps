@@ -3,8 +3,8 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-10):** 39 Done, 4 Partial and 2 Planned (Industry & Trade, waiting for Phases 2–3), 5 not built (all
-Won't); every status was re-checked against `internal/ui` on this date.
+**Status (2026-12-12):** 39 Done and 6 Partial (Industry & Trade: five wait for Phase 3's factories and deposits, and
+UC-10.5 for the Colonies sector map), 5 not built (all Won't).
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
 - **Status**: `[Done]` implemented in the viewer (`internal/ui`) · `[Partial]` partially implemented · `[Planned]` not yet built
