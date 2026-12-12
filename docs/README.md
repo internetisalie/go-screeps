@@ -29,7 +29,7 @@ The order of the remaining work. Each step's detail and open decisions are in th
 
 | # | Step | Document | Waits for |
 | --- | --- | --- | --- |
-| 1 | World tasks 2–3: highway rooms, whole-world generation (task 1, bounds in the engine, is done) | [world.md](world.md) | The highway-terrain decision (task 2) and the snapshot-lines decision (task 3) |
+| 1 | World tasks 2–3: highway rooms, whole-world generation (task 1, bounds in the engine, is done) | [world.md](world.md) | The snapshot-lines decision (task 3) |
 | 2 | World tasks 4–8: loading saves, the viewer, bots and scenarios, a size choice in New World, benchmarks | [world.md](world.md) | Step 1; the sizes-offered decision (task 7) |
 | 3 | Industry Phase 3: deposits, factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | Highway rooms from step 1; the factory-tier decision |
 | 4 | The partial Industry & Trade use cases: five come with step 3, UC-10.5 needs the Colonies sector map | [ui-use-cases.md](ui-use-cases.md) | Step 3 for five of the six |

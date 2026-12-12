@@ -5,7 +5,7 @@ seed and its size, the same however it is viewed or played. Today the rooms that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
 **Status (2026-12-12):** task 1 is done: the engine has `World.Bounds`, but nothing sets them yet, so
-every world still holds every room. Tasks 2 to 8 are planned. Three decisions are open (see Open).
+every world still holds every room. Tasks 2 to 8 are planned. Two decisions are open (see Open).
 
 ## What happens today
 
@@ -41,7 +41,10 @@ every world still holds every room. Tasks 2 to 8 are planned. Three decisions ar
   the north-west), so the world is a function of its seed and bounds alone.
 - **The edge is closed**: no exits face outward from a room on the bounds.
 - **Highway rooms** (a coordinate on a multiple of 10) have no controller, sources or mineral. The
-  crossroads where NPC orders sit are real rooms.
+  crossroads where NPC orders sit are real rooms. Their terrain matches the reference server's default
+  map (`@screeps/launcher/init_dist/db.json`, which is itself one closed sector, W10N10 to W0N0): mostly
+  plain, 12% wall away from the room edge against 31% in an ordinary room, and almost no swamp (1%
+  against 8%).
 - **Viewing never adds rooms.** Outside the bounds the 3D view and the minimap show the end of the
   world; pans, jumps and the room field stay inside it.
 - A bot, rival or preset room outside the bounds is an error at launch, not a new room.
@@ -53,8 +56,9 @@ every world still holds every room. Tasks 2 to 8 are planned. Three decisions ar
    Saved as `bounds` (`persist.go`); `World.InBounds(room)`. A world with no bounds (a save made
    before them, an imported `db.json`) holds every room. Tests in `bounds_test.go`.
 2. **Highway rooms.** `GenerateRoom` lays out a room on a highway with terrain and exits but no
-   controller, sources or mineral; `RoomMineral` is not asked for one. Keeper rooms are unchanged.
-   Tests: a highway room's objects; the NPC market's crossroads rooms are highway rooms; the starter
+   controller, sources or mineral; `RoomMineral` is not asked for one. Its terrain is sparse, as in the
+   reference map (see Target). Keeper rooms are unchanged.
+   Tests: a highway room's objects; its wall and swamp shares against an ordinary room's; the NPC market's crossroads rooms are highway rooms; the starter
    bot never claims or mines one (scenario).
 3. **Whole-world generation.** `presets.GenerateWorld(w, seed, bounds)` generates every room in the
    bounds in a fixed order, and `carveExits` carves no exit on an edge that faces out of the bounds.
@@ -89,9 +93,7 @@ every world still holds every room. Tasks 2 to 8 are planned. Three decisions ar
 
 - **Sizes offered.** 1 × 1 sector (121 rooms, 0.5 ms a tick) as the default, with 2 × 2 (441) and
   3 × 3 (961) beside it? At 3 to 4 µs a room, 3 × 3 costs about 3.5 ms a tick with no bots, which
-  starts to show at Max; the dialog can say so.
-- **Highway terrain.** Screeps highways are mostly open plain. Generate them open, or with the
-  ordinary archetypes minus the objects? Open plain reads as a highway on the map; recommended.
+  starts to show at Max; the dialog can say so. The reference server's default map is one sector.
 - **Snapshot lines.** Whole-world generation changes every new world's terrain, so `sim-bench -regrow`
   starts a different line from the same seed. Existing lines keep their saves. Accept, or keep the old
   generator behind a world version for lines made before?
