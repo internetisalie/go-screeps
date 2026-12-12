@@ -6,7 +6,7 @@ something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
 **Status (2026-12-12):** tasks 1 to 3 are done: a new world is the sector holding the launch room,
 generated whole with its edge closed, and new worlds have highway rooms. Saves without bounds and the
-viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are planned. One decision is open (see Open).
+viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are planned. Two decisions are open (see Open).
 
 ## What happens today
 
@@ -105,3 +105,9 @@ viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are pl
 - **Sizes offered.** 1 × 1 sector (121 rooms, 0.5 ms a tick) as the default, with 2 × 2 (441) and
   3 × 3 (961) beside it? At 3 to 4 µs a room, 3 × 3 costs about 3.5 ms a tick with no bots, which
   starts to show at Max; the dialog can say so. The reference server's default map is one sector.
+- **Where the world sits.** Today the bounds are the sector holding the launch room, so the same seed
+  gives a different world from a start in another sector. A fixed origin instead makes the world a
+  function of seed and size alone, with the launch room chosen inside it and refused outside it. If
+  fixed: grow north-west from W0N0 (1 × 1 is the reference default map, and every size keeps one
+  highway line between sectors), or centre on the crossroads (the official map's double W0/E0 and
+  N0/S0 highways, but only even sizes centre on it). Decide before task 7.
