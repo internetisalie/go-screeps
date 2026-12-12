@@ -495,7 +495,8 @@ the format is in [engine.md](engine.md#persistence).
 - **Load…** opens the system file dialog for any save file, or a path field where there is none.
 - **New world…** turns the dialog into the **New World** dialog (`new_world_dialog.go`,
   `new_world_players.go`, 960 wide), three steps under a stepper (**World**, **Players**, **Start**),
-  each with **Back** and **Next**. **World**: on the
+  each with **Back** and **Next**. Every step's page is the same height (`newWorldBodyHeight`, the World
+  step's), so the dialog and its stepper stay put; a longer list of players scrolls. **World**: on the
   left, a choice of world and a **Seed** field (a random seed when it opens, **Random** for another):
   - **Hivemind vs Raider**: `Hivemind` (the starter scripts) in the launch room and `Raider` in the room
     the launch's automatic rival would take; invaders on, strongholds as the launch allows.

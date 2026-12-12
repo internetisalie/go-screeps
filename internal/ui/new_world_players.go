@@ -173,17 +173,18 @@ func (d *newWorldState) playersPage(th *theme.Theme) core.Widget {
 	for _, m := range bots.ModuleOrder {
 		header = append(header, basic.SizedBox{Width: playersModuleWidth, Child: basic.Center{Child: basic.Text{Content: m, Style: head.WithMaxLines(1)}}})
 	}
-	rows := []core.Widget{
+	var players []core.Widget
+	for i, b := range d.match.bots {
+		players = append(players, d.playerRow(th, i, b))
+	}
+	return basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: []core.Widget{
 		widgets.Muted(th, d.worldTitle()),
 		basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: header},
 		widgets.Divider(th),
-	}
-	for i, b := range d.match.bots {
-		rows = append(rows, d.playerRow(th, i, b))
-	}
-	rows = append(rows, widgets.Divider(th), widgets.Note(th,
-		"Picking Starter or Raider fills in its modules; changing a module makes it a Mix, which runs its modules in the order of the columns with the starter's settings. Economy is required."))
-	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 8, Children: rows}
+		basic.Flexible{Child: basic.Scroll{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 8, Children: players}}},
+		widgets.Divider(th),
+		widgets.Note(th, "Picking Starter or Raider fills in its modules; changing a module makes it a Mix, which runs its modules in the order of the columns with the starter's settings. Economy is required."),
+	}}
 }
 
 // playerRow is player i's row: its name and room, then its composition's dropdown and modules,

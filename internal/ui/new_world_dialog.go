@@ -32,6 +32,11 @@ const newWorldMap = 300
 // newWorldWidth is the New World dialog's width, the Players step's matrix the widest page.
 const newWorldWidth = 960
 
+// newWorldBodyHeight is the height every step's page takes, the World step's the tallest, so the
+// dialog keeps its size and its stepper stays put from step to step; a longer list of players
+// scrolls.
+const newWorldBodyHeight = 420
+
 // newWorldStep is a page of the New World dialog.
 type newWorldStep int
 
@@ -201,7 +206,9 @@ func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 	}
 	return widgets.WideDialog(th, "New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
 		widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
-		d.stepper(th), body, widgets.Divider(th), buttons,
+		d.stepper(th),
+		basic.SizedBox{Height: newWorldBodyHeight, Child: body},
+		widgets.Divider(th), buttons,
 	}})
 }
 
@@ -270,14 +277,14 @@ func (d *newWorldState) startPage(th *theme.Theme) core.Widget {
 		basic.Icon{Path: icons.Glyph("reset"), Size: 16, Color: sty.Status.Warning},
 		basic.Expanded{Child: basic.Text{Content: newWorldWarning, Style: th.Text.Body.WithColor(sty.Status.Warning)}},
 	}}
-	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
-		basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
-			basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 12, Children: []core.Widget{
+	return basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
+		basic.Expanded{Child: basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
+			basic.Expanded{Child: basic.Scroll{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 12, Children: []core.Widget{
 				section("World", stepWorld, widgets.Muted(th, world)),
 				section("Players", stepPlayers, players...),
-			}}},
+			}}}},
 			d.preview(th),
-		}},
+		}}},
 		warning,
 	}}
 }
