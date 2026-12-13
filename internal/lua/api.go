@@ -239,6 +239,7 @@ func tuningTables() map[string]map[string]rt.Value {
 		"TOWER":        {"CAPACITY": i(engine.TowerCapacity)},
 		"RUIN":         {"DECAY": i(engine.RuinDecay)},
 		"INVADER_CORE": {"HITS": i(engine.InvaderCoreHits)},
+		"FACTORY":      {"CAPACITY": i(engine.FactoryCapacity), "HITS": i(engine.FactoryHits)},
 		"TERMINAL": {
 			"CAPACITY":  i(engine.TerminalCapacity),
 			"HITS":      i(engine.TerminalHits),
@@ -383,6 +384,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"EXTRACTOR":    engine.StructureExtractor,
 		"TERMINAL":     engine.StructureTerminal,
 		"LAB":          engine.StructureLab,
+		"FACTORY":      engine.StructureFactory,
 		"KEEPER_LAIR":  engine.StructureKeeperLair,
 		"INVADER_CORE": engine.StructureInvaderCore,
 	})))

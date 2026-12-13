@@ -132,6 +132,13 @@ function StructureLab:boostCreep(creep, bodyPartsCount) end
 function StructureLab:unboostCreep(creep) end
 
 ---Holds 300,000 of any resources from RCL 6.
+---Turns resources into commodities (RCL 7). level stays nil until a power creep's
+---PWR_OPERATE_FACTORY sets it.
+---@class StructureFactory : Structure
+---@field store Store
+---@field cooldown integer ticks until it can produce again
+---@field level? integer
+
 ---@class StructureTerminal : Structure
 ---@field store Store
 ---@field cooldown integer ticks until it can send again

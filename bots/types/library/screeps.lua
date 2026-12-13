@@ -8,7 +8,7 @@
 ---@alias FindConstant integer
 ---@alias BodyPartType "move"|"work"|"carry"|"attack"|"ranged_attack"|"tough"|"heal"|"claim"
 ---@alias ResourceType "energy"|"H"|"O"|"U"|"L"|"K"|"Z"|"X"|string
----@alias StructureType "spawn"|"extension"|"road"|"constructedWall"|"rampart"|"link"|"storage"|"tower"|"container"|"controller"|"extractor"|"terminal"|"lab"|string
+---@alias StructureType "spawn"|"extension"|"road"|"constructedWall"|"rampart"|"link"|"storage"|"tower"|"container"|"controller"|"extractor"|"terminal"|"lab"|"factory"|string
 ---@alias LookType "creep"|"energy"|"resource"|"source"|"mineral"|"structure"|"flag"|"constructionSite"|"terrain"|"tombstone"
 
 ---@class Owner
@@ -355,6 +355,7 @@ function Game.getObjectById(id) end
 ---@field EXTRACTOR StructureType
 ---@field TERMINAL StructureType
 ---@field LAB StructureType
+---@field FACTORY StructureType
 
 ---@class ScreepsColor
 ---@field RED integer
@@ -503,6 +504,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field DEPOSIT { EXHAUST_MULTIPLY: number, EXHAUST_POW: number, DECAY_TIME: integer } a deposit's cooldown is ceil(EXHAUST_MULTIPLY × harvested^EXHAUST_POW)
 ---@field INVADER_CORE { HITS: integer }
 ---@field TERMINAL ScreepsTerminalConst
+---@field FACTORY { CAPACITY: integer, HITS: integer }
 ---@field MARKET ScreepsMarketConst
 ---@field LAB ScreepsLabConst
 ---@field REACTIONS table<ResourceType, table<ResourceType, ResourceType>> what two reagents make, either way round

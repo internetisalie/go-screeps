@@ -239,7 +239,7 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.siteMT)
 	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall,
 		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
-		engine.StructureInvaderCore:
+		engine.StructureInvaderCore, engine.StructureFactory:
 		w.tbl.SetMetatable(vm.structMT)
 	case engine.StructureLab:
 		w.tbl.SetMetatable(vm.labMT)
@@ -315,6 +315,10 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		tblSet(t, "cooldown", rt.IntValue(int64(e.Cooldown)))
 	case engine.StructureTerminal, engine.StructureLab:
 		fillCooldownTime(t, e, gameTime)
+	case engine.StructureFactory:
+		// structures.js: level is undefined until PWR_OPERATE_FACTORY sets it.
+		fillCooldownTime(t, e, gameTime)
+		setOpt(t, "level", e.Level > 0, rt.IntValue(int64(e.Level)))
 	case engine.StructureController:
 		vm.fillController(w, e, gameTime)
 	case engine.TypeSource, engine.TypeMineral, engine.TypeDeposit:

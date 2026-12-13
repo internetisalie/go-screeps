@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 and 2 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 3 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -240,9 +240,12 @@ rooms and can go in either order; Phase 5 needs both.
    `screeps.POWER.HARVEST_DEPOSIT`; `harvest` on a deposit gives `game/creeps.js`'s range and
    cooldown codes (`internal/lua/deposits_test.go`). The type stubs in `bots/types/library` have
    them.
-3. **Factory structure.** `StructureFactory`: 1 at RCL 7–8, cost, hits and a 50,000 store as
-   `common/constants.js` has them, `level` (always 0 here) and `cooldown`; buildable, saved,
-   imported, on the minimap. Engine and Lua tests.
+3. **Factory structure.** Done: `StructureFactory`, 1 at RCL 7–8 for 100,000 energy, 1,000 hits
+   and a 50,000 store that is 0 below RCL 7 or out of its owner's hands, as `common/constants.js`
+   and `factories/tick.js` have them. In Lua, `cooldown`, and `level` undefined until a power
+   creep sets it (Phase 5), as in `game/structures.js`; `STRUCTURE.FACTORY` and `screeps.FACTORY`
+   (`CAPACITY`, `HITS`). Buildable, saved, imported, on the minimap and in the sandbox's Place menu
+   (`internal/engine/factory_test.go`, `internal/lua/factory_test.go`).
 4. **Commodities and `produce`.** `screeps.COMMODITIES` checked against a dump of
    `common/constants.js`; `factory:produce` for recipes with no level, with the reference's checks,
    codes and cooldowns (`factories/produce.js`); a recipe with a level returns what the reference

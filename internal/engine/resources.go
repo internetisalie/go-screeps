@@ -14,6 +14,9 @@ const (
 
 const (
 	StorageCapacity = 1000000
+	// FACTORY_*: a factory holds 50,000 of anything.
+	FactoryCapacity = 50000
+	FactoryHits     = 1000
 	// TERMINAL_*: a terminal holds 300,000 of anything; a send costs energy,
 	// moves at least TerminalMinSend, and leaves the terminal cooling down.
 	TerminalCapacity  = 300000

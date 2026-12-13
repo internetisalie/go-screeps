@@ -481,7 +481,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 		tickRoad(e, w, room)
 	case StructureContainer:
 		tickContainer(e, w, room, roomOwned)
-	case StructureStorage, StructureTerminal:
+	case StructureStorage, StructureTerminal, StructureFactory:
 		tickBulkStore(e, ctrl)
 	case StructureRampart:
 		tickRampart(e, w, ctrl)
@@ -495,7 +495,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 }
 
 // bulkStoreCapacity is a storage's and a terminal's capacity while it is usable.
-var bulkStoreCapacity = map[string]int{StructureStorage: StorageCapacity, StructureTerminal: TerminalCapacity}
+var bulkStoreCapacity = map[string]int{StructureStorage: StorageCapacity, StructureTerminal: TerminalCapacity, StructureFactory: FactoryCapacity}
 
 // tickBulkStore sets a storage's or terminal's capacity as storages/tick.js and
 // terminal/tick.js do: full while its owner controls the room at a level that
@@ -533,7 +533,7 @@ func removeDestroyedStructure(w *World, room *Room, e *Entity, id string) {
 			delete(room.Entities, e.SpawningInfo.CreepID)
 			e.SpawningInfo = nil
 		}
-		if e.Type == StructureSpawn || e.Type == StructureTower || e.Type == StructureStorage || e.Type == StructureExtension || e.Type == StructureTerminal {
+		if e.Type == StructureSpawn || e.Type == StructureTower || e.Type == StructureStorage || e.Type == StructureExtension || e.Type == StructureTerminal || e.Type == StructureFactory {
 			label := e.Type
 			if e.Name != "" {
 				label = e.Name

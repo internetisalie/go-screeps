@@ -15,6 +15,7 @@ const (
 	StructureExtractor  = "extractor"
 	StructureTerminal   = "terminal"
 	StructureLab        = "lab"
+	StructureFactory    = "factory"
 )
 
 // IsStructure reports whether this entity is a built structure (including controller).
@@ -23,7 +24,7 @@ func (e *Entity) IsStructure() bool {
 	case StructureSpawn, StructureExtension, StructureRoad, StructureWall,
 		StructureRampart, StructureLink, StructureStorage, StructureTower,
 		StructureContainer, StructureController, StructureExtractor, StructureKeeperLair,
-		StructureInvaderCore, StructureTerminal, StructureLab:
+		StructureInvaderCore, StructureTerminal, StructureLab, StructureFactory:
 		return true
 	default:
 		return false

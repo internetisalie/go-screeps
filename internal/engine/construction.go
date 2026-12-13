@@ -25,6 +25,7 @@ var ControllerStructures = map[string]map[int]int{
 	StructureExtractor: {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 1, 7: 1, 8: 1},
 	StructureTerminal:  {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 1, 7: 1, 8: 1},
 	StructureLab:       {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 3, 7: 6, 8: 10},
+	StructureFactory:   {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 1, 8: 1},
 }
 
 // ConstructionCost maps structure type to energy required to construct it.
@@ -41,6 +42,7 @@ var ConstructionCost = map[string]int{
 	StructureExtractor: 5000,
 	StructureTerminal:  100000,
 	StructureLab:       50000,
+	StructureFactory:   100000,
 }
 
 // StructureHits maps structure type to initial hits when constructed.
@@ -57,6 +59,7 @@ var StructureHits = map[string]int{
 	StructureExtractor: 500,
 	StructureTerminal:  TerminalHits,
 	StructureLab:       LabHits,
+	StructureFactory:   FactoryHits,
 }
 
 // RampartHitsMax is RAMPART_HITS_MAX by controller level; levels below 2 have none (0).
@@ -95,6 +98,7 @@ var StructureHitsMax = map[string]int{
 	StructureExtractor: 500,
 	StructureTerminal:  TerminalHits,
 	StructureLab:       LabHits,
+	StructureFactory:   FactoryHits,
 }
 
 func completeConstructionSite(w *World, room *Room, site *Entity) {
@@ -104,7 +108,7 @@ func completeConstructionSite(w *World, room *Room, site *Entity) {
 	delete(room.Entities, site.ID)
 
 	st := site.StructureType
-	if st == StructureSpawn || st == StructureTower || st == StructureStorage || st == StructureLink || st == StructureTerminal || st == StructureLab {
+	if st == StructureSpawn || st == StructureTower || st == StructureStorage || st == StructureLink || st == StructureTerminal || st == StructureLab || st == StructureFactory {
 		w.recordEventLocked(room.Name, "build", fmt.Sprintf("%s built %s", w.userNameLocked(site.User), st), site)
 	}
 	e := newBuiltStructure(w, room, site.User, st, site.X, site.Y)
@@ -173,6 +177,9 @@ func initializeBuiltStructure(w *World, room *Room, e *Entity) {
 	case StructureLab:
 		e.Store = map[string]int{ResourceEnergy: 0}
 		e.syncLabStore()
+	case StructureFactory:
+		e.Store = map[string]int{ResourceEnergy: 0}
+		e.StoreCapacity = FactoryCapacity
 	case StructureContainer:
 		e.Store = make(map[string]int)
 		e.StoreCapacity = ContainerCapacity

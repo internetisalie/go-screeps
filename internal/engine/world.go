@@ -1234,10 +1234,23 @@ func defaultStoreCapacity(doc *dbObject) (storeCap int, capRes map[string]int) {
 		storeCap = StorageCapacity
 	case StructureTerminal:
 		storeCap = TerminalCapacity
+	case StructureFactory:
+		storeCap = FactoryCapacity
 	case StructureLab:
 		storeCap, capRes = LabEnergyCapacity+LabMineralCapacity, map[string]int{ResourceEnergy: LabEnergyCapacity}
 	}
 	return storeCap, capRes
+}
+
+// finishImportedStructure sets what an imported structure takes from its own type.
+func finishImportedStructure(e *Entity, doc *dbObject) {
+	e.syncEnergyField()
+	switch e.Type {
+	case StructureLab:
+		e.syncLabStore()
+	case StructureFactory:
+		e.Level = doc.Level // set by PWR_OPERATE_FACTORY; 0 until then
+	}
 }
 
 func importRoomStructure(doc *dbObject, r *Room, id string) {
@@ -1285,10 +1298,7 @@ func importRoomStructure(doc *dbObject, r *Room, id string) {
 		Cooldown:              doc.Cooldown,
 		CooldownTime:          doc.CooldownTime,
 	}
-	e.syncEnergyField()
-	if e.Type == StructureLab {
-		e.syncLabStore()
-	}
+	finishImportedStructure(e, doc)
 	r.Entities[id] = e
 }
 
@@ -1430,7 +1440,7 @@ func (doc *dbObject) install(r *Room, id string) {
 		importRoomNatural(doc, r, id)
 	case StructureSpawn:
 		importRoomSpawn(doc, r, id)
-	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab:
+	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab, StructureFactory:
 		importRoomStructure(doc, r, id)
 	case TypeConstructionSite:
 		importRoomConstructionSite(doc, r, id)

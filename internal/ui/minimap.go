@@ -208,7 +208,7 @@ func drawStructureBlips(rm *engine.Room, ox float32, cellW float32, oy float32, 
 				blipCol = sty.Map.RivalBuilding // medium-bright purple
 			}
 		case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
-			engine.StructureContainer, engine.StructureLink, engine.StructureExtractor, engine.StructureKeeperLair, engine.StructureTerminal, engine.StructureLab:
+			engine.StructureContainer, engine.StructureLink, engine.StructureExtractor, engine.StructureKeeperLair, engine.StructureTerminal, engine.StructureLab, engine.StructureFactory:
 			bsz = 2.2
 			switch {
 			case w.Users[e.User] == primaryOwner:
