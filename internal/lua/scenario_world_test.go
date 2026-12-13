@@ -40,6 +40,16 @@ func countType(r *engine.Room, typ string) int {
 	return n
 }
 
+func countParts(e *engine.Entity, part string) int {
+	n := 0
+	for _, bp := range e.Body {
+		if bp.Type == part {
+			n++
+		}
+	}
+	return n
+}
+
 func firstEntity(r *engine.Room, typ string) *engine.Entity {
 	for _, e := range r.Entities {
 		if e.Type == typ {
@@ -97,13 +107,8 @@ func checkHub(t *testing.T, runner *LocalRunner, r *engine.Room, st *engine.Enti
 	if hub == nil {
 		t.Fatal("no hub creep")
 	}
-	carry := 0
-	for _, bp := range hub.Body {
-		if bp.Type == engine.PartCarry {
-			carry++
-		}
-	}
-	if dx, dy := hub.X-st.X, hub.Y-st.Y; dx < -1 || dx > 1 || dy < -1 || dy > 1 || len(hub.Body) != 24 || carry != 16 {
+	carry := countParts(hub, engine.PartCarry)
+	if dx, dy := hub.X-st.X, hub.Y-st.Y; max(dx, dy, -dx, -dy) > 1 || len(hub.Body) != 24 || carry != 16 {
 		t.Errorf("hub at (%d, %d) with %d parts, %d CARRY, want beside the storage at (%d, %d) with 16 CARRY and 8 MOVE",
 			hub.X, hub.Y, len(hub.Body), carry, st.X, st.Y)
 	}
