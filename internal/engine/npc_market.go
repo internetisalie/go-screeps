@@ -111,9 +111,13 @@ func npcAmount(res string) int {
 // npcMarketRooms are the highway crossroads nearest the world's rooms, sorted: each room's
 // coordinates rounded to the nearest multiple of 10, on its own side of the 0 line.
 func npcMarketRooms(w *World) []string {
+	names := w.sortedRoomNamesLocked()
+	if w.npcMarket != nil {
+		return w.npcMarket
+	}
 	seen := map[string]bool{}
-	var out []string
-	for name := range w.Rooms {
+	out := []string{}
+	for _, name := range names {
 		var ew, ns byte
 		var x, y int
 		if _, err := fmt.Sscanf(name, "%c%d%c%d", &ew, &x, &ns, &y); err != nil {
@@ -126,6 +130,7 @@ func npcMarketRooms(w *World) []string {
 		}
 	}
 	sort.Strings(out)
+	w.npcMarket = out
 	return out
 }
 

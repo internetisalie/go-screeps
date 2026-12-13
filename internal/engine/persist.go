@@ -468,6 +468,7 @@ func (w *World) ImportState(st WorldState) error {
 		w.Status = st.Status
 	}
 	w.Rooms = newRooms
+	w.roomOrder, w.npcMarket = nil, nil
 	w.flags = flagsFromState(st.Flags)
 	w.Transactions = slices.Clone(st.Transactions)
 	w.credits = maps.Clone(st.Credits)

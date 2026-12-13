@@ -40,7 +40,7 @@ phases, in order:
 
 | # | Phase | Code |
 |---|---|---|
-| 0 | Clear last tick's action logs, `say` text and room event logs; promote queued room visuals. | `Step` |
+| 0 | Clear last tick's action logs, `say` text and room event logs; promote queued room visuals; find the rooms [at rest](#rooms-at-rest). | `Step`, `roomAtRest` |
 | 1 | NPC preticks: each NPC controller (invaders, keepers) runs over every room holding its active creeps, rooms in name order; then the stronghold AI runs for every invader core, cores in ID order. Their intents join the queues. | `runNPCsLocked`, `runStrongholdsLocked` |
 | 2 | Drain every user's intent queue into one (see [ordering](#intents)). | `takePendingLocked` |
 | 3 | Mark spawns and extensions beyond the controller's allowance as off, against the level at tick start. | `updateOffFlags` |
@@ -51,6 +51,19 @@ phases, in order:
 | 8 | Spawning creeps (from spawns and cores) finish onto the post-move tiles. | `completeSpawns`, `completeCoreSpawns` |
 | 9 | Passive ticks, per room, objects in ID order: spawn regeneration, sources, minerals, extractors, keeper lairs, controllers (reservation, downgrade), road/container/rampart decay, invader cores, dropped resources, tombstones, ruins, creep deaths (tombstones), collapse timers, removal of destroyed structures. | `processRoomPassives`, `tickRoomEntity` |
 | 10 | Invader raids for the next tick, stronghold generation and stronghold expansion. | `genInvadersLocked`, `genStrongholdsLocked`, `expandStrongholdsLocked` |
+
+### Rooms at rest
+
+A room is at rest when its tick would change nothing: it holds only sources full at the capacity
+its controller gives them, minerals not mined out, an unowned and unreserved controller, and
+constructed walls, none under an effect (`roomAtRest`, `internal/engine/rest.go`). Phase 0 marks
+each room at rest or not; phases 1, 3, 5 (links) and 6 run over the rooms not at rest, in name order. Before phase
+8 a room at rest is looked at again, since a creep may have walked in or a site or a nuke been placed,
+and phases 8, 9 and the terminals of the global phase run over every room not at rest by then. Phase
+10 still runs over every room. A room at rest gives the same result skipped as run: a 2,000-tick
+match on one sector and on 2 × 2, and an 8,000-tick one with raids and strongholds, save byte for
+byte as before. The rooms' order and the NPC market's rooms are kept while the room count holds
+(`sortedRoomNamesLocked`); a load clears them.
 
 The reference's order is `processor.js`: intents first against where creeps stood, then
 `movement.check` and the per-object tick handlers. `internal/engine/tick_order_test.go` pins that a
@@ -350,8 +363,8 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 
 `make bench` runs 4,000 ticks with a report every 1,000.
 
-On a 2.8 GHz Xeon the default match runs about 557 t/s on one sector, 312 t/s on 2 × 2 and 169 t/s on
-3 × 3; a tick of an empty world costs 3.2 to 3.8 µs a room (`BenchmarkWorldStep`,
+On an i7-1280P the default match runs about 700 t/s on one sector, 400 t/s on 2 × 2 and 310 t/s on
+3 × 3; a tick of an empty world costs about 1.2 µs a room (`BenchmarkWorldStep`,
 [world.md](world.md#what-happens-today)).
 
 ## Open

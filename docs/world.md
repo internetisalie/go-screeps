@@ -32,11 +32,13 @@ decide.
   sector centre's nine as an ordinary room, those on the 0 and 10 lines included. In any world the NPC
   market's crossroads (`npc_market.go` `npcMarketRooms`) are coordinates, generated only if something
   asks for them.
-- **Cost of rooms.** `World.Step` with no bots (`BenchmarkWorldStep`, on a 2.8 GHz Xeon) takes
-  0.39 ms a tick for one sector (121 rooms), 1.5 ms for 2 × 2 (441) and 3.7 ms for 3 × 3 (961): 3.2 to
-  3.8 µs a room, the more rooms the more each costs. A starter-against-raider `sim-bench` on one
-  sector runs 557 t/s, against 685 t/s for the 25 rooms generated before worlds were whole; 2 × 2
-  runs 312 t/s and 3 × 3 169 t/s.
+- **Cost of rooms.** A room at rest, one holding only full sources, a mineral, an unowned and
+  unreserved controller and walls, is skipped by every per-room phase of `World.Step`
+  ([engine.md](engine.md#rooms-at-rest)), so an empty world costs what its keeper rooms and its
+  wakened rooms cost. `World.Step` with no bots (`BenchmarkWorldStep`, on an i7-1280P) takes
+  0.15 ms a tick for one sector (121 rooms), 0.48 ms for 2 × 2 (441) and 1.15 ms for 3 × 3 (961),
+  about 1.2 µs a room. A starter-against-raider `sim-bench` on the same machine runs about 700 t/s
+  on one sector, 400 t/s on 2 × 2 and 310 t/s on 3 × 3.
 
 ## Target
 

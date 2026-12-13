@@ -37,7 +37,7 @@ var newWorldSizes = []presets.WorldSize{{Across: 1, Down: 1}, {Across: 2, Down: 
 
 // roomTickCost is about how long World.Step takes a room each tick with no bots, for the dialog's
 // note on a size's cost.
-const roomTickCost = 3.8e-3 // ms
+const roomTickCost = 1.2e-3 // ms
 
 // newWorldWidth is the New World dialog's width, the Players step's matrix the widest page.
 const newWorldWidth = 960

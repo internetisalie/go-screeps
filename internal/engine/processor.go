@@ -20,10 +20,12 @@ func (w *World) Step() {
 		clear(w.actorRooms)
 	}
 
-	// Clear previous tick's action logs / say text and promote pending visuals.
-	roomNames := make([]string, 0, len(w.Rooms))
-	for name, room := range w.Rooms {
-		roomNames = append(roomNames, name)
+	// Clear previous tick's action logs / say text and promote pending visuals, and find the
+	// rooms at rest (rest.go): the per-room phases skip them.
+	roomNames := w.sortedRoomNamesLocked()
+	atRest := make([]bool, len(roomNames))
+	for i, name := range roomNames {
+		room := w.Rooms[name]
 		room.Visuals = room.pendingVisuals
 		room.pendingVisuals = nil
 		room.events = nil
@@ -38,18 +40,19 @@ func (w *World) Step() {
 			e.ActionLog = nil
 			e.SayText = ""
 		}
+		atRest[i] = roomAtRest(room)
 	}
-	sort.Strings(roomNames)
+	active := activeRooms(roomNames, atRest)
 
 	// NPC controllers queue their intents alongside the bots' (processor.js runs the invader
 	// and keeper preticks before any intent).
-	w.runNPCsLocked(roomNames)
-	w.runStrongholdsLocked(roomNames)
+	w.runNPCsLocked(active)
+	w.runStrongholdsLocked(active)
 	pending := w.takePendingLocked()
 
 	// Spawns and extensions beyond the controller's allowance go off before any intent runs
 	// (processor.js calls _calc_spawns ahead of the intents), against the level at tick start.
-	for _, name := range roomNames {
+	for _, name := range active {
 		updateOffFlags(w.Rooms[name])
 	}
 
@@ -76,25 +79,29 @@ func (w *World) Step() {
 	processTowers(w, pending.towers, deltas)
 	processLabs(w, pending.labs)
 	processCoreActions(w, pending.cores)
-	tickLinks(w, roomNames)
+	tickLinks(w, active)
 	stageTerminalSends(w, pending.sends)
 
 	// 2. Movement & fatigue.
-	resolveMovement(w, pending.moves)
+	resolveMovement(w, pending.moves, active)
 
 	// 3. Damage and healing land after the move, as in creeps/tick.js.
 	deltas.apply(w)
 
+	// A room at rest may have woken since the tick began: a creep walked in, or a site or a
+	// nuke was placed.
+	active = wokenRooms(w, roomNames, active, atRest)
+
 	// 4. Spawns finish onto the post-move tiles.
-	completeSpawns(w, roomNames)
-	completeCoreSpawns(w, roomNames)
+	completeSpawns(w, active)
+	completeCoreSpawns(w, active)
 
 	// 5. Passive room ticks: source regen, controller levels/downgrade, decay, deaths.
-	processRoomPassives(w, roomNames)
+	processRoomPassives(w, active)
 
 	// The global phase (processor/global.js, global-intents/market.js), after every room:
 	// terminal sends, then the market's intents, deals and order upkeep.
-	byRoom, senders := terminalsByRoom(w, roomNames)
+	byRoom, senders := terminalsByRoom(w, active)
 	processTerminalSends(w, byRoom, senders)
 	processMarket(w, byRoom, pending.market)
 

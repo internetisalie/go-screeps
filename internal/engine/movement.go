@@ -103,20 +103,14 @@ func (r *Room) RoomHasExitEdge(exitConst int) bool {
 
 // resolveMovement deterministically resolves all creep move intents and applies terrain fatigue + fatigue decay.
 // Caller must hold w.mu.Lock().
-func resolveMovement(w *World, moveIntents []MoveRequest) {
+func resolveMovement(w *World, moveIntents []MoveRequest, roomNames []string) {
 	// Keep the last move intent per creep.
 	byCreep := make(map[string]MoveRequest, len(moveIntents))
 	for _, in := range moveIntents {
 		byCreep[in.ActorID] = in
 	}
 
-	// Process each room independently in deterministic order.
-	roomNames := make([]string, 0, len(w.Rooms))
-	for name := range w.Rooms {
-		roomNames = append(roomNames, name)
-	}
-	sort.Strings(roomNames)
-
+	// Process each room independently in deterministic order: roomNames, the rooms not at rest.
 	for _, rName := range roomNames {
 		room := w.Rooms[rName]
 

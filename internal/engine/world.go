@@ -190,9 +190,13 @@ type World struct {
 	Status     string
 
 	nextID uint64
-	output map[string]*ColonyOutput
-	energy map[string]*EnergyLedger
-	npcs   map[string]NPCController // NPC user -> controller (npc.go); not persisted
+	// roomOrder is the rooms' names in order, and npcMarket the NPC market's rooms, both kept
+	// while the room count holds (rest.go); a load clears them.
+	roomOrder []string
+	npcMarket []string
+	output    map[string]*ColonyOutput
+	energy    map[string]*EnergyLedger
+	npcs      map[string]NPCController // NPC user -> controller (npc.go); not persisted
 	// flows are this tick's energy flows, for the viewer.
 	flows []EnergyFlow
 	// corePretick, if set, replaces the stronghold AI's pretick for every core (tests).

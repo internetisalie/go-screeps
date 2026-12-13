@@ -175,14 +175,14 @@ func TestNewWorldSizeAndHighways(t *testing.T) {
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
-	if !shows("121 rooms · about 0.5 ms a tick with no bots") {
+	if !shows("121 rooms · about 0.1 ms a tick with no bots") {
 		t.Fatalf("no one-sector size note:\n%s", tt.Dump())
 	}
 	tt.Tap("2 × 2")
 	tt.Settle()
 	tt.Tap("Highways")
 	tt.Settle()
-	if !shows("441 rooms · about 1.7 ms a tick with no bots") || !shows("441 rooms · 2 bots · Invaders on · Strongholds off") || !shows("Highways") {
+	if !shows("441 rooms · about 0.5 ms a tick with no bots") || !shows("441 rooms · 2 bots · Invaders on · Strongholds off") || !shows("Highways") {
 		t.Fatalf("2 × 2 did not make a 441-room world:\n%s", tt.Dump())
 	}
 	highwaysOff := func() bool {
@@ -196,7 +196,7 @@ func TestNewWorldSizeAndHighways(t *testing.T) {
 	tt.Settle()
 	tt.Tap("Back")
 	tt.Settle()
-	if !highwaysOff() || !shows("441 rooms · about 1.7 ms a tick with no bots") {
+	if !highwaysOff() || !shows("441 rooms · about 0.5 ms a tick with no bots") {
 		t.Fatalf("Back lost the size or Highways:\n%s", tt.Dump())
 	}
 	tt.Tap("Next: Players")
