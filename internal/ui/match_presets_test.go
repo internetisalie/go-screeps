@@ -26,7 +26,7 @@ func terrains(w *engine.World) map[string]string {
 // different seed makes another.
 func TestMatchSameSeedSameWorld(t *testing.T) {
 	for _, p := range matchPresets {
-		a, b := buildMatch(p, "W9N7", 7, true), buildMatch(p, "W9N7", 7, true)
+		a, b := buildMatch(p, "W9N7", 7, true, presets.WorldShape{}), buildMatch(p, "W9N7", 7, true, presets.WorldShape{})
 		if !slices.Equal(a.bots, b.bots) || len(a.world.Rooms) != 121 {
 			t.Errorf("%s: bots %v and %v, %d rooms", p.title, a.bots, b.bots, len(a.world.Rooms))
 		}
@@ -36,7 +36,7 @@ func TestMatchSameSeedSameWorld(t *testing.T) {
 				t.Errorf("%s: %s differs with the same seed", p.title, room)
 			}
 		}
-		other := terrains(buildMatch(p, "W9N7", 8, true).world)
+		other := terrains(buildMatch(p, "W9N7", 8, true, presets.WorldShape{}).world)
 		if other["W9N7"] == ta["W9N7"] {
 			t.Errorf("%s: seed 8 made seed 7's home room", p.title)
 		}
@@ -78,21 +78,21 @@ func ownAll(t *testing.T, what string, m builtMatch) {
 // invaders and strongholds as it says.
 func TestMatchPresetPlacement(t *testing.T) {
 	for seed := int64(1); seed <= 20; seed++ {
-		duel := buildMatch(matchPresets[0], "W9N7", seed, true)
+		duel := buildMatch(matchPresets[0], "W9N7", seed, true, presets.WorldShape{})
 		if len(duel.bots) != 2 || duel.bots[0].room != "W9N7" || duel.bots[1].script != "raider" || cheb(duel.bots[1].room, "W9N7") != 1 || !duel.world.Invaders || !duel.world.Strongholds {
 			t.Errorf("seed %d duel: %v, invaders %v, strongholds %v", seed, duel.bots, duel.world.Invaders, duel.world.Strongholds)
 		}
-		solo := buildMatch(matchPresets[1], "W9N7", seed, true)
+		solo := buildMatch(matchPresets[1], "W9N7", seed, true, presets.WorldShape{})
 		if len(solo.bots) != 1 || solo.bots[0].room != "W9N7" || solo.world.Invaders || solo.world.Strongholds {
 			t.Errorf("seed %d solo: %v, invaders %v, strongholds %v", seed, solo.bots, solo.world.Invaders, solo.world.Strongholds)
 		}
-		ffa := buildMatch(matchPresets[2], "W9N7", seed, true)
+		ffa := buildMatch(matchPresets[2], "W9N7", seed, true, presets.WorldShape{})
 		checkFFA(t, fmt.Sprintf("seed %d FFA", seed), ffa)
 		for _, m := range []builtMatch{duel, solo, ffa} {
 			ownAll(t, fmt.Sprintf("seed %d", seed), m)
 		}
 	}
-	if buildMatch(matchPresets[0], "W9N7", 1, false).world.Strongholds {
+	if buildMatch(matchPresets[0], "W9N7", 1, false, presets.WorldShape{}).world.Strongholds {
 		t.Error("a launch without strongholds got them")
 	}
 }
@@ -115,7 +115,7 @@ func checkFFA(t *testing.T, what string, m builtMatch) {
 // W5N7's diagonal rooms to the north are source keeper rooms, with no
 // controller: those corners of a 4-Way FFA take the next room out.
 func TestMatchFFABesideKeeperRooms(t *testing.T) {
-	ffa := buildMatch(matchPresets[2], "W5N7", 1, true)
+	ffa := buildMatch(matchPresets[2], "W5N7", 1, true, presets.WorldShape{})
 	checkFFA(t, "FFA beside keeper rooms", ffa)
 	ownAll(t, "FFA beside keeper rooms", ffa)
 }
@@ -128,7 +128,7 @@ func TestOpenMatchRunsBuiltWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	var s viewerSession
-	m := buildMatch(matchPresets[2], "W9N7", 3, true)
+	m := buildMatch(matchPresets[2], "W9N7", 3, true, presets.WorldShape{})
 	runner := s.openMatch(localLaunch{statePath: statePath}, m)
 	t.Cleanup(runner.Close)
 	if runner.World() != m.world {
@@ -161,7 +161,7 @@ func TestMatchIndustry(t *testing.T) {
 	if p.title != "Industry" {
 		t.Fatalf("preset 3 is %q", p.title)
 	}
-	m := buildMatch(p, "W9N7", 5, true)
+	m := buildMatch(p, "W9N7", 5, true, presets.WorldShape{})
 	ownAll(t, "industry", m)
 	if len(m.bots) != 2 || m.bots[0].room != "W9N7" || m.bots[1].script != "starter" || m.world.Invaders || m.world.Strongholds {
 		t.Fatalf("industry: %v, invaders %v, strongholds %v", m.bots, m.world.Invaders, m.world.Strongholds)
@@ -181,7 +181,7 @@ func TestMatchIndustry(t *testing.T) {
 // A match starts its bots on any composition, and a save brings a mix back by its modules.
 func TestOpenMatchRunsCompositionsAndSavesThem(t *testing.T) {
 	var s viewerSession
-	m := buildMatch(matchPresets[0], "W9N7", 3, true)
+	m := buildMatch(matchPresets[0], "W9N7", 3, true, presets.WorldShape{})
 	m.bots[0].script = "defense+economy+scouting"
 	runner := s.openMatch(localLaunch{}, m)
 	t.Cleanup(runner.Close)
@@ -216,7 +216,7 @@ func TestOpenMatchRunsCompositionsAndSavesThem(t *testing.T) {
 // another seed, leaving out a bot whose room has no controller there.
 func TestCurrentBotsStartAgain(t *testing.T) {
 	var s viewerSession
-	m := buildMatch(matchPresets[2], "W9N7", 3, true)
+	m := buildMatch(matchPresets[2], "W9N7", 3, true, presets.WorldShape{})
 	m.bots[1].script = "economy+raid"
 	runner := s.openMatch(localLaunch{}, m)
 	t.Cleanup(runner.Close)
@@ -229,12 +229,12 @@ func TestCurrentBotsStartAgain(t *testing.T) {
 			t.Errorf("current bot %d is %+v, want %+v", i, b, m.bots[i])
 		}
 	}
-	next := buildMatch(matchPreset{place: placeCurrent(current)}, "W9N7", 4, true)
+	next := buildMatch(matchPreset{place: placeCurrent(current)}, "W9N7", 4, true, presets.WorldShape{})
 	if !slices.Equal(next.bots, current) {
 		t.Errorf("seed 4 places %v, want %v", next.bots, current)
 	}
 	gone := append(slices.Clone(current), matchBot{name: "Far", script: "starter", room: "W30N30"})
-	if again := buildMatch(matchPreset{place: placeCurrent(gone)}, "W9N7", 4, true); len(again.bots) != len(current) {
+	if again := buildMatch(matchPreset{place: placeCurrent(gone)}, "W9N7", 4, true, presets.WorldShape{}); len(again.bots) != len(current) {
 		t.Errorf("a bot outside the world was placed: %v", again.bots)
 	}
 }
@@ -273,5 +273,24 @@ func TestCompositionPicks(t *testing.T) {
 	}
 	if labels := []string{scriptLabel(matchBot{script: "starter"}), scriptLabel(matchBot{script: "economy+raid"}), scriptLabel(matchBot{dir: "/x/mybot"})}; !slices.Equal(labels, []string{"Starter", "Mix: economy + raid", "Folder mybot"}) {
 		t.Errorf("labels %v", labels)
+	}
+}
+
+// The dialog's map is the world Start runs: a bigger shape builds every room of it, and the
+// preset's bots stay in the launch room's sector.
+func TestBuildMatchWorldShape(t *testing.T) {
+	shape := presets.WorldShape{Size: presets.WorldSize{Across: 3, Down: 3}}
+	m := buildMatch(matchPresets[2], "W9N7", 3, true, shape)
+	if n := len(m.world.RoomNames()); n != 961 || m.world.Bounds.String() != "W30N30–W0N0" {
+		t.Fatalf("a 3x3 match has %d rooms in %s, want 961 in W30N30–W0N0", n, m.world.Bounds)
+	}
+	sector, _ := presets.SectorBounds("W9N7")
+	for _, b := range m.bots {
+		if wx, wy, _ := engine.ParseRoomCoords(b.room); !sector.Contains(wx, wy) {
+			t.Errorf("%s plays in %s, outside the launch room's sector", b.name, b.room)
+		}
+	}
+	if len(m.bots) != 4 {
+		t.Errorf("%d bots, want 4", len(m.bots))
 	}
 }

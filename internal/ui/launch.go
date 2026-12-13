@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"go-screeps/internal/presets"
 	"go-screeps/internal/screeps"
 )
 
@@ -53,6 +54,8 @@ type localLaunch struct {
 	// npcKeeper and npcInvader name Lua scripts for the NPCs: bots.NPCScriptFS.
 	npcKeeper, npcInvader string
 	strongholds           bool
+	// shape is a new world's size and whether it has highway rooms (-world-size, -highways).
+	shape presets.WorldShape
 }
 
 func (l localLaunch) start(s *viewerState, room string) { s.localConfig = &l; s.startLocalSim(false) }

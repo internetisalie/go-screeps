@@ -19,6 +19,7 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 
 	"go-screeps/internal/desktop"
+	"go-screeps/internal/presets"
 )
 
 var (
@@ -147,6 +148,9 @@ func Run() error {
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script in -local mode: a directory holding main.lua, or \"lua\" for the bundled port")
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script in -local mode: a directory holding main.lua, or \"lua\" for the bundled port")
 	strongholds := flag.Bool("strongholds", true, "Generate invader strongholds in keeper rooms in new -local worlds")
+	var worldSize presets.WorldSize
+	flag.Var(&worldSize, "world-size", "Size of a new -local world in sectors across and down, WxH (default 1x1)")
+	highways := flag.Bool("highways", true, "Lay out rooms on the 0 and 10 lines of a new -local world as highways, with no controller, sources or mineral")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	profile := flag.Bool("pprof", false, "Serve Go CPU and allocation profiles on 127.0.0.1:6060")
 	flag.Parse()
@@ -188,7 +192,10 @@ func Run() error {
 	if spec := strings.TrimSpace(*botSpec); spec != "" {
 		roster = directoryBots(spec)
 	}
-	localSim := localLaunch{source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader, strongholds: *strongholds}
+	localSim := localLaunch{
+		source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader, strongholds: *strongholds,
+		shape: presets.WorldShape{Size: worldSize, NoHighways: !*highways},
+	}
 	var launch launchMode = remote
 	if *local {
 		launch = localSim
@@ -224,7 +231,7 @@ func checkLaunchModeFlags(local bool, botSpec string) error {
 			if local {
 				conflict = fmt.Errorf("-%s is only valid for a remote session", f.Name)
 			}
-		case "migrate", "db", "state", "bot", "rival", "tick", "tick-timings", "seed", "strongholds":
+		case "migrate", "db", "state", "bot", "rival", "tick", "tick-timings", "seed", "strongholds", "world-size", "highways":
 			if !local {
 				conflict = fmt.Errorf("-%s requires -local", f.Name)
 			}

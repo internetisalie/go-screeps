@@ -14,6 +14,7 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/presets"
 )
 
 // measureWindow is the span, in ticks, of the late income rate: the last ticks of a match,
@@ -121,7 +122,7 @@ func (o *measureObserver) holdings(w *engine.World) (rooms, level, spawns map[st
 // seed.
 func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string) (*matchMeasure, error) {
 	world := engine.NewWorld()
-	loadMatch(world, "", "", home, seed)
+	loadMatch(world, "", "", home, seed, presets.WorldShape{})
 	if err := inWorld(world, home, rival); err != nil {
 		return nil, err
 	}

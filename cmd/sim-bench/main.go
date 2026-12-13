@@ -49,6 +49,9 @@ func main() {
 	measureJSON := flag.String("measure-json", "", "With -measure, also write the matches to this file as JSON")
 	homeBot := flag.String("home-bot", "starter", "Bot in -home: a composition (starter, raider) or strategy modules joined by '+' (economy+defense+raid)")
 	rivalBot := flag.String("rival-bot", "", "Bot in -rival, as -home-bot (default raider, or starter with -preset)")
+	var worldSize presets.WorldSize
+	flag.Var(&worldSize, "world-size", "Size of a new world in sectors across and down, WxH (default 1x1), grown from -home's sector away from the 0 lines")
+	highways := flag.Bool("highways", true, "Lay out rooms on the 0 and 10 lines of a new world as highways, with no controller, sources or mineral")
 	roundRobin := flag.String("round-robin", "", "Play every pair of these compositions (comma-separated, each as -home-bot) in both seats on each -measure seed, and print a table of their results")
 	flag.Parse()
 	if *roundRobin != "" {
@@ -62,7 +65,7 @@ func main() {
 	line := snapshotsFor(*grow, *regrow, *snapDir, *ticks, snapEvery, state, seed)
 
 	world := engine.NewWorld()
-	saved := loadMatch(world, *state, *dbPath, *homeRoom, *seed)
+	saved := loadMatch(world, *state, *dbPath, *homeRoom, *seed, presets.WorldShape{Size: worldSize, NoHighways: !*highways})
 	rivalScript := applyPreset(world, *preset, saved != nil, *dbPath, *homeRoom, rivalRoom, *seed, *rivalBot)
 	world.SetInvaders(*invaders)
 	world.SetStrongholds(*strongholds)
@@ -221,7 +224,7 @@ func configureAutosave(r *lua.LocalRunner, every int) func() {
 	}
 }
 
-func loadMatch(world *engine.World, state, db, home string, seed int64) *lua.SaveFile {
+func loadMatch(world *engine.World, state, db, home string, seed int64, shape presets.WorldShape) *lua.SaveFile {
 	switch {
 	case state != "":
 		if db != "" {
@@ -242,11 +245,9 @@ func loadMatch(world *engine.World, state, db, home string, seed int64) *lua.Sav
 		}
 		presets.BoundWorld(world, seed)
 	default:
-		b, err := presets.SectorBounds(home)
-		if err != nil {
+		if err := shape.Generate(world, seed, home); err != nil {
 			log.Fatalf("-home: %v", err)
 		}
-		presets.GenerateWorld(world, seed, b)
 	}
 	return nil
 }

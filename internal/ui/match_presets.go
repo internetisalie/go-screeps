@@ -127,14 +127,12 @@ type builtMatch struct {
 	bots  []matchBot
 }
 
-// buildMatch makes p's world from seed: the sector holding home, as the launch
-// generates it, with p's bots claiming their rooms. strongholds is
-// whether the launch allows strongholds at all.
-func buildMatch(p matchPreset, home string, seed int64, strongholds bool) builtMatch {
+// buildMatch makes p's world from seed: the world of shape holding home, as the
+// launch generates it, with p's bots claiming their rooms in home's sector.
+// strongholds is whether the launch allows strongholds at all.
+func buildMatch(p matchPreset, home string, seed int64, strongholds bool, shape presets.WorldShape) builtMatch {
 	w := engine.NewWorld()
-	if b, err := presets.SectorBounds(home); err == nil {
-		presets.GenerateWorld(w, seed, b)
-	}
+	_ = shape.Generate(w, seed, home) // a home that is no room name generates nothing
 	w.SetInvaders(p.invaders)
 	w.SetStrongholds(p.strongholds && strongholds)
 	m := builtMatch{world: w, home: home, seed: seed}

@@ -19,6 +19,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/field"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/presets"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
 )
@@ -76,11 +77,14 @@ type newWorldState struct {
 	// picks are what each player of the match runs, by name; a bot on a
 	// directory has none.
 	picks map[string]composition
+	// shape is the world's size and whether it has highway rooms, the launch's to begin with.
+	shape presets.WorldShape
 }
 
 func (d *newWorldState) InitState() {
 	d.seedText = strconv.FormatInt(rand.Int64N(1e10), 10)
 	d.current = currentBots(d.dialog.viewer.session.localRunner)
+	d.shape = d.dialog.viewer.launched.shape
 	d.rebuild()
 }
 
@@ -123,7 +127,7 @@ func (d *newWorldState) rebuild() {
 	if !d.currentChosen() {
 		p = matchPresets[d.choice]
 	}
-	d.match = buildMatch(p, launchRoomName(v.launchRoom), seed, v.launched.strongholds)
+	d.match = buildMatch(p, launchRoomName(v.launchRoom), seed, v.launched.strongholds, d.shape)
 	if d.picks == nil {
 		d.picks = map[string]composition{}
 	}

@@ -9,6 +9,7 @@ import (
 	"go-screeps/internal/behave"
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/presets"
 )
 
 // Behaviour limits for the bundled bots on generated worlds, each well under what the checks
@@ -57,7 +58,7 @@ func TestBotBehaviour(t *testing.T) {
 // what the creeps did.
 func playBehaviour(t *testing.T, seed int64, state string, ticks int) {
 	world := engine.NewWorld()
-	saved := loadMatch(world, state, "", "W9N7", seed)
+	saved := loadMatch(world, state, "", "W9N7", seed, presets.WorldShape{})
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
 	if _, _, err := attachBots(world, runner, "W9N7", "W9N8", "starter", "raider", saved != nil); err != nil {

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go-screeps/internal/presets"
 )
 
 // A new world is the whole sector holding the launch room, and a rival or -bot room outside it
@@ -62,5 +64,24 @@ func TestOpenLocalBoundsAnOldSave(t *testing.T) {
 	t.Cleanup(runner.Close)
 	if b := runner.World().Bounds; b == nil || b.String() != "W10N10–W0N0" {
 		t.Errorf("an old save opened with bounds %v, want W10N10–W0N0", b)
+	}
+}
+
+// -world-size and -highways shape a new world: a 2x2 world grows from the launch room's sector
+// away from the 0 lines, and with highways off a room on the 10 line has a controller.
+func TestOpenLocalWorldShape(t *testing.T) {
+	var s viewerSession
+	v := localLaunch{
+		source: generatedWorld{}, bots: embeddedBots{}, statePath: filepath.Join(t.TempDir(), "world.json"),
+		tickPeriod: time.Hour, seed: 5, shape: presets.WorldShape{Size: presets.WorldSize{Across: 2, Down: 2}, NoHighways: true},
+	}
+	runner, _ := s.openLocal(v, "W9N7", true)
+	t.Cleanup(runner.Close)
+	w := runner.World()
+	if w.Bounds == nil || w.Bounds.String() != "W20N20–W0N0" || len(w.RoomNames()) != 441 {
+		t.Fatalf("bounds %v, %d rooms; want W20N20–W0N0 and 441", w.Bounds, len(w.RoomNames()))
+	}
+	if w.HighwayRooms || w.GetRoom("W10N7").FindController() == nil {
+		t.Error("highways off still laid out W10N7 as a highway")
 	}
 }

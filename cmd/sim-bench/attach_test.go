@@ -41,7 +41,7 @@ func TestAttachBotsLeavesConqueredRivalRoom(t *testing.T) {
 // A -rival outside the generated world fails the match, naming the world's bounds.
 func TestInWorldRefusesARoomOutsideTheWorld(t *testing.T) {
 	world := engine.NewWorld()
-	loadMatch(world, "", "", "W9N7", 3)
+	loadMatch(world, "", "", "W9N7", 3, presets.WorldShape{})
 	if err := inWorld(world, "W9N7", "W9N8"); err != nil {
 		t.Errorf("W9N7 and W9N8: %v", err)
 	}
@@ -66,8 +66,20 @@ func TestLoadMatchBoundsAnOldSave(t *testing.T) {
 	runner.Close()
 
 	world := engine.NewWorld()
-	loadMatch(world, path, "", "W5N5", 3)
+	loadMatch(world, path, "", "W5N5", 3, presets.WorldShape{})
 	if world.Bounds == nil || world.Bounds.String() != "W10N10–W0N0" || len(world.RoomNames()) != 121 {
 		t.Errorf("old save loaded with bounds %v and %d rooms", world.Bounds, len(world.RoomNames()))
+	}
+}
+
+// -world-size and -highways shape a new match's world.
+func TestLoadMatchWorldShape(t *testing.T) {
+	world := engine.NewWorld()
+	loadMatch(world, "", "", "W9N7", 3, presets.WorldShape{Size: presets.WorldSize{Across: 2, Down: 1}, NoHighways: true})
+	if world.Bounds.String() != "W20N10–W0N0" || len(world.RoomNames()) != 231 {
+		t.Errorf("a 2x1 world: %s with %d rooms", world.Bounds, len(world.RoomNames()))
+	}
+	if world.GetRoom("W10N5").FindController() == nil {
+		t.Error("highways off still laid out W10N5 as a highway")
 	}
 }

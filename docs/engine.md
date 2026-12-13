@@ -255,7 +255,8 @@ To run invaders or keepers from a Lua script, see [npc-scripts.md](npc-scripts.m
 ## World generation
 
 A new local world is the sector holding the starting room (`presets.SectorBounds`: the 9 × 9 rooms
-between highways and the highways around them, 121 rooms; W10N10 to W0N0 for W9N7), generated whole
+between highways and the highways around them, 121 rooms; W10N10 to W0N0 for W9N7), or with `-world-size WxH` that many sectors grown from it away from the 0
+lines (`presets.WorldSize`), with highway rooms unless `-highways=false` (`presets.WorldShape`), generated whole
 at launch by `presets.GenerateWorld` in `internal/presets`, row by row from the north-west, so it is a
 function of its seed and bounds alone (about 70 ms). Its bounds are saved with it (`World.Bounds`,
 `internal/engine/bounds.go`), no exit faces out of them (`roomGenerator.carveExits`), and a rival or
@@ -323,7 +324,7 @@ with the same scripts and restores into it (`PrepareRestore`). The viewer side i
 ## Headless runs: `cmd/sim-bench`
 
 `sim-bench` runs two bots against each other with no viewer, by default the starter in `-home` and the
-raider in `-rival`, for matchups, engine profiling and CPU calibration. The world comes from one of: the generated sector holding `-home` (`-seed`, default 42), a
+raider in `-rival`, for matchups, engine profiling and CPU calibration. The world comes from one of: the generated sector holding `-home` (`-seed`, default 42; `-world-size`, `-highways`), a
 `db.json` (`-db`, full import), or a viewer save (`-state`, read-only; bots attach to `-home`, default
 W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It steps `-ticks` ticks
 (default 10,000) as fast as it can and prints status every `-report` ticks and the throughput at the end.
