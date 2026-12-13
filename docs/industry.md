@@ -7,9 +7,9 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-11):** Phases 1 and 2 are done; Phase 3 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in
-[ui-use-cases.md](ui-use-cases.md). Two decisions are open (see Open); Phase 1 tasks name the one
-they wait for.
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is next, and Phase 4 can go before or
+beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+One decision is open (see Open).
 
 ## What already exists
 
@@ -198,18 +198,23 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
     UC-10.6), sandbox labs (the lab's Sandbox menu, UC-10.9) and the Resources layer for every
     resource (UC-10.5).
 
-## Phase 3 — Highways, deposits and factories
+The later phases follow what each needs, as in the game: a factory above level 0 needs a Power
+Creep's `OPERATE_FACTORY`, a Power Creep needs Global Power Level, and power comes from power banks
+in highway rooms ([world.md](world.md) generates those). Phases 3 and 4 each need only the highway
+rooms and can go in either order; Phase 5 needs both.
 
-- **Engine.** Highway rooms (`x % 10 == 0 || y % 10 == 0`, no controller, no sources) in
-  `World.GenerateRoom` (`internal/engine/room_generation.go`); `Deposit` (`silicon`, `metal`,
-  `biomass`, `mist`) with harvest cooldown `ceil(0.001 * harvested^1.2)` and decay;
-  `StructureFactory` (1 at RCL 7–8, 50,000 store, `level`, `cooldown`), the `COMMODITIES` table and
-  `produce`. Factory levels 1–5 wait for the factory-tier decision.
+## Phase 3 — Deposits and level-0 factories
+
+- **Engine.** `Deposit` (`silicon`, `metal`, `biomass`, `mist`) in highway rooms, with harvest
+  cooldown `ceil(0.001 * harvested^1.2)` and decay; `StructureFactory` (1 at RCL 7–8, 50,000
+  store, `level`, `cooldown`), the `COMMODITIES` table and `produce` for the recipes with no level:
+  bars, the compressed and decompressed minerals, and the first step of each deposit chain. A
+  factory stays at level 0 until Phase 5.
 - **Lua API.** `Deposit`, `StructureFactory`, `FIND_DEPOSITS`, `LOOK_DEPOSITS`, `DEPOSIT_*`,
   `COMMODITIES`.
-- **Bots.** `starter` harvests highway deposits and runs factory recipes; an economic rival bot
-  (a `merchant`) competes on the market, claims mineral rooms, contests deposits and undercuts
-  orders, so combat becomes optional defence or late disruption.
+- **Bots.** `starter` harvests highway deposits, with scouts to find them, and runs level-0
+  recipes; an economic rival bot (a `merchant`) competes on the market, claims mineral rooms,
+  contests deposits and undercuts orders, so combat becomes optional defence or late disruption.
 - **Viewer.** UC-10.3 (factory, deposit), UC-10.7 (factory pipelines), UC-10.8 (factory and
   deposit models, production visuals); `sim-bench` reports compounds reacted, commodities produced
   and boost uptime.
@@ -217,16 +222,37 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
   rooms (parity §1); `db.json` import of factories and deposits. After this phase, re-check the
   intent CPU charge (parity C6) against industrial bots' many transfers and market calls.
 
-## Phase 4 (optional) — Late-game parity
+## Phase 4 — Power
 
-`StructureObserver` (`observeRoom`, so bots scan highways without parked scouts), Power Banks,
-`StructurePowerSpawn` and `PowerCreep`, if full factory levels and power are wanted.
+- **Engine.** Power banks in highway rooms, with their hits, the damage they return to attackers,
+  their power and their decay; `StructurePowerSpawn` (RCL 8) and `processPower`, which turns power
+  and energy into Global Power Level; `StructureObserver` (RCL 8) and `observeRoom`, so bots scan
+  highways for banks and deposits without parked scouts. `PowerCreep`: created against free GPL
+  levels, spawned at a power spawn, renewed there or at a power bank, moving and acting as the
+  reference's power creeps do, with the `ops` resource. Powers come as something needs them:
+  `GENERATE_OPS` and `OPERATE_FACTORY` (the effect Phase 5 needs) first.
+- **Lua API.** `StructurePowerBank`, `StructurePowerSpawn`, `StructureObserver`, `PowerCreep` and
+  `Game.powerCreeps`, `Game.gpl`, `FIND_POWER_CREEPS`, `POWER_INFO` and the `PWR_*` constants for
+  the powers built.
+- **Bots.** `starter` sends a bank party (attackers and healers, then haulers) to a bank it can
+  crack before it decays, processes power at RCL 8 and keeps a power creep that generates ops.
+- **Viewer.** Power bank, power spawn, observer and power creep models; power creeps in the
+  selection card and the Bots rail; GPL beside GCL.
+- **Parity fixes it brings.** The power creep movement and road wear rows, `EVENT_POWER`, and
+  the powers' effects on sources, minerals and storage as each power is built.
+
+## Phase 5 — Factory levels and full commodity chains
+
+- **Engine.** A factory takes its level from the first `OPERATE_FACTORY` on it and keeps it; a
+  recipe with a level needs a factory of that level under the power's effect.
+- **Bots.** `starter` and `merchant` run the chains past their first step: a power creep keeps
+  the factory operated, and the bot plans which commodities to make from what it harvests and
+  what the market pays.
+- **Viewer.** The factory's level and operated effect in its card and model; UC-10.7 shows the
+  levelled recipes.
 
 ## Open
 
-- **Factory tiers (blocks Phase 3).** Whether factory levels 1–5 wait for Power Creeps or follow a
-  local rule (for example tiers by RCL), documented with the deliberate scalings in
-  [engine-parity.md](engine-parity.md). Recommended: decide when Phase 3 starts.
 - **Default launch.** Whether `./go-screeps -local` starts an industrial preset or keeps
   `Hivemind vs Raider` beside the industrial presets in the New World dialog. Recommended: keep it
   until `starter` runs an industrial economy.

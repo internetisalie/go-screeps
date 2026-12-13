@@ -29,9 +29,10 @@ The order of the remaining work. Each step's detail and open decisions are in th
 
 | # | Step | Document | Waits for |
 | --- | --- | --- | --- |
-| 1 | Industry Phase 3: deposits, factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | The factory-tier decision (highway rooms are done) |
+| 1 | Industry Phase 3: deposits, level-0 factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | — |
 | 2 | The partial Industry & Trade use cases: five come with step 1, UC-10.5 needs the Colonies sector map | [ui-use-cases.md](ui-use-cases.md) | Step 1 for five of the six |
-| 3 | Industry Phase 4 (optional): late-game parity | [industry.md](industry.md) | Step 1 |
+| 3 | Industry Phase 4: power banks, power spawn and GPL, observer, Power Creeps with the powers needed first | [industry.md](industry.md) | — (can go before step 1) |
+| 4 | Industry Phase 5: factory levels 1–5 and the full commodity chains | [industry.md](industry.md) | Steps 1 and 3 |
 
 Work that fits between steps, since nothing waits on it and it waits on nothing:
 
