@@ -333,7 +333,27 @@ end
 ---Select an adjacent unowned, safe 2-source room for GCL expansion when GCL
 ---permits and CPU leaves room for it. A target already chosen is kept.
 ---@return string|nil
-function Colony:updateExpandRoom()
+---The mineral types of the rooms we own.
+---@return table<string, boolean>
+local function ownedMinerals()
+    local out = {}
+    for _, r in pairs(screeps.Game.rooms or {}) do
+        if r.controller and r.controller.my then
+            local m = r:find(screeps.FIND.MINERALS)[1]
+            if m then
+                out[m.mineralType] = true
+            end
+        end
+    end
+    return out
+end
+
+---The room to claim next: an unowned adjacent room with no hostiles and the most sources, at
+---least 2; with minerals (c.facts.claimMinerals), one whose mineral we do not own yet comes
+---first, and needs only 1 source.
+---@param minerals? boolean
+---@return string|nil
+function Colony:updateExpandRoom(minerals)
     local gclLevel = (screeps.Game.gcl and screeps.Game.gcl.level) or 1
     local ownedCount = 0
     if screeps.Game.rooms then
@@ -362,13 +382,17 @@ function Colony:updateExpandRoom()
     end
     local adj = Colony.getAdjacentRoomNames(self.room.name)
     local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
+    local have = minerals and ownedMinerals() or {}
     local best = nil
-    local bestSources = 0
+    local bestScore = 0
     for _, rName in ipairs(adj) do
         local info = intelMap[rName]
-        if info and (info.owner == nil or info.owner == "") and (info.hostiles or 0) == 0 and (info.sources or 0) >= 2 then
-            if info.sources > bestSources then
-                bestSources = info.sources
+        local new = minerals and info and info.mineral ~= nil and not have[info.mineral]
+        local sources = info and info.sources or 0
+        if info and (info.owner == nil or info.owner == "") and (info.hostiles or 0) == 0 and (sources >= 2 or new and sources >= 1) then
+            local score = sources + (new and 10 or 0)
+            if score > bestScore then
+                bestScore = score
                 best = rName
             end
         end

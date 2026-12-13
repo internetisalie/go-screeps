@@ -203,7 +203,7 @@ func (d *newWorldState) playerRow(th *theme.Theme, i int, b matchBot) core.Widge
 	row = append(row, basic.SizedBox{Width: playersPickWidth, Child: field.DropdownMenu[string]{
 		Value: c.pickValue(), Label: "Composition of " + name, HideLabel: true,
 		Options: []field.DropdownOption[string]{
-			{Value: "starter", Label: "Starter"}, {Value: "raider", Label: "Raider"}, {Value: mixPick, Label: "Mix"},
+			{Value: "starter", Label: "Starter"}, {Value: "raider", Label: "Raider"}, {Value: "merchant", Label: "Merchant"}, {Value: mixPick, Label: "Mix"},
 		},
 		OnChange: func(v string) { d.pick(name, c.withPick(v)) },
 	}})

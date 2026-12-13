@@ -147,16 +147,7 @@ local AROUND_KEEPERS = {
 ---Whether any creep in the list has a live ATTACK or RANGED_ATTACK part.
 ---@param creeps Creep[]
 ---@return boolean
-function Deposits.armed(creeps)
-    for _, c in ipairs(creeps) do
-        for _, p in ipairs(c.body or {}) do
-            if (p.type == screeps.PART.ATTACK or p.type == screeps.PART.RANGED_ATTACK) and (p.hits or 0) > 0 then
-                return true
-            end
-        end
-    end
-    return false
-end
+Deposits.armed = CreepAgent.armed
 
 ---Rooms from one room to another around keeper rooms, in order, the destination last; nil when
 ---there is no such route.
@@ -348,13 +339,16 @@ function Deposits.ready(c, working)
         and (working or not mineralIdle(c))
 end
 
-local function hostileRecently(room, now)
+---Whether room had hostile creeps when last seen, HOSTILE_TICKS ago at most: any, or with
+---contest only armed ones (a colony that contests deposits works beside a rival's harvesters).
+local function hostileRecently(room, now, contest)
     local info = screeps.Memory.roomIntel and screeps.Memory.roomIntel[room]
-    return info ~= nil and (info.hostiles or 0) > 0 and now - (info.lastSeen or 0) < HOSTILE_TICKS
+    local n = info and (contest and info.armed or info.hostiles) or 0
+    return n > 0 and now - (info.lastSeen or 0) < HOSTILE_TICKS
 end
 
 ---The colony's deposit to work: the known one, within MAX_ROUTE_ROOMS, with no hostiles seen
----lately and not claimed by another colony, whose harvester would bring home the most, at
+---lately (no armed ones, when c.facts.contestDeposits) and not claimed by another colony, whose harvester would bring home the most, at
 ---least MIN_YIELD. Sets c.memory.deposit (its id), depositTravel and depositHaulers, and claims
 ---it, and depositWork, the harvester's WORK the choice assumed; clears them when none is worth
 ---working. Only from RCL 6 with a storage, while the colony has no threat. The harvester and
@@ -371,11 +365,12 @@ function Deposits.choose(c)
     if not Deposits.ready(c, working) or not body then
         return nil
     end
+    local contest = c.facts ~= nil and c.facts.contestDeposits
     local work, best, bestYield, bestTravel = countParts(body, screeps.PART.WORK), nil, Deposits.MIN_YIELD, 0
     mem.depositWork = work
     for id, e in pairs(screeps.Memory.deposits or {}) do
         local claimed = e.colony and e.colony ~= home and now - (e.claimed or 0) < CLAIM_TICKS
-        if (e.decays or 0) > now and not claimed and not hostileRecently(e.room, now) then
+        if (e.decays or 0) > now and not claimed and not hostileRecently(e.room, now, contest) then
             local rooms = routeRooms(e, home, e.room)
             if rooms and rooms <= MAX_ROUTE_ROOMS then
                 local travel = Deposits.travelTicks(e, home, rooms)

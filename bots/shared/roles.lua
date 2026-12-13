@@ -220,6 +220,20 @@ end
 
 ---Record visible room intelligence (owner, source count, hostiles, tick) into Memory.roomIntel.
 ---@param room? Room
+---Whether any creep in the list has a live ATTACK or RANGED_ATTACK part.
+---@param creeps Creep[]
+---@return boolean
+function CreepAgent.armed(creeps)
+    for _, c in ipairs(creeps) do
+        for _, p in ipairs(c.body or {}) do
+            if (p.type == screeps.PART.ATTACK or p.type == screeps.PART.RANGED_ATTACK) and (p.hits or 0) > 0 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 function CreepAgent.recordRoomIntel(room)
     if not room or not room.name or not screeps.Memory then
         return
@@ -263,10 +277,20 @@ function CreepAgent.recordRoomIntel(room)
         end
     end
 
+    local armed = 0
+    for _, h in ipairs(hostiles) do
+        if CreepAgent.armed({ h }) then
+            armed = armed + 1
+        end
+    end
+    local minerals = scanRoom(room, screeps.FIND.MINERALS) ---@type Mineral[]
+
     screeps.Memory.roomIntel[room.name] = {
         sources = #sources,
         owner = owner,
         hostiles = #hostiles,
+        armed = armed,
+        mineral = minerals[1] and minerals[1].mineralType,
         structures = structures,
         exits = exits,
         lastSeen = now,

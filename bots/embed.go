@@ -24,6 +24,11 @@ var StarterFS embed.FS
 //go:embed raider/*.lua
 var RaiderFS embed.FS
 
+// MerchantFS embeds the merchant, an economic rival: its main.lua is a mix of modules.
+//
+//go:embed merchant/*.lua
+var MerchantFS embed.FS
+
 // NPCFS embeds the NPC scripts, one directory each (npc/keeper, npc/invader), for
 // lua.NewNPCScript.
 //
@@ -49,20 +54,21 @@ func NPCScriptFS(user, src string) (fs.FS, error) {
 }
 
 // Compositions names the stock compositions, each a bot with a main.lua of its own.
-var Compositions = map[string]fs.FS{"starter": StarterFS, "raider": RaiderFS}
+var Compositions = map[string]fs.FS{"starter": StarterFS, "raider": RaiderFS, "merchant": MerchantFS}
 
 // CompositionModules are the modules each stock composition composes, in its order.
 var CompositionModules = map[string][]string{
-	"starter": {"defense", "economy", "remotes", "expansion", "industry", "deposits", "assault"},
-	"raider":  {"defense", "economy", "raid", "scouting"},
+	"starter":  {"defense", "economy", "remotes", "expansion", "industry", "deposits", "assault"},
+	"raider":   {"defense", "economy", "raid", "scouting"},
+	"merchant": {"defense", "economy", "remotes", "expansion", "market", "industry", "deposits"},
 }
 
 // ModuleOrder is the order a mix runs the modules in, the stock compositions' orders merged:
 // the viewer lists them so and joins the ones chosen in it.
-var ModuleOrder = []string{"defense", "economy", "remotes", "expansion", "industry", "deposits", "raid", "scouting", "assault"}
+var ModuleOrder = []string{"defense", "economy", "remotes", "expansion", "market", "industry", "deposits", "raid", "scouting", "assault"}
 
 // Composition is the files and subdirectory of the bot spec names: a stock composition
-// ("starter", "raider") or a list of the shared library's modules joined by '+'
+// ("starter", "raider", "merchant") or a list of the shared library's modules joined by '+'
 // ("economy+defense+raid"), run with the starter's settings by mix.lua (docs/strategy.md).
 func Composition(spec string) (fs.FS, string, error) {
 	spec = strings.TrimSpace(spec)
@@ -73,7 +79,7 @@ func Composition(spec string) (fs.FS, string, error) {
 	for n := range strings.SplitSeq(spec, "+") {
 		n = strings.TrimSpace(n)
 		if !shared.Has("mod/" + n + ".lua") {
-			return nil, "", fmt.Errorf("composition %q: want starter, raider or modules joined by '+'; no module %q (have %s)", spec, n, strings.Join(Modules(), ", "))
+			return nil, "", fmt.Errorf("composition %q: want starter, raider, merchant or modules joined by '+'; no module %q (have %s)", spec, n, strings.Join(Modules(), ", "))
 		}
 		names, quoted = append(names, n), append(quoted, fmt.Sprintf("%q", n))
 	}

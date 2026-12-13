@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 7 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 8 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -276,9 +276,14 @@ rooms and can go in either order; Phase 5 needs both.
    `bots/scenarios/factory.lua` (with `sim.order` for fixed-price buyers), rules in
    `bots/factory_test.go`. The industry preset's colonies stay at RCL 6 in a bench run, so the
    scenarios are its only end-to-end check. [bots.md](bots.md#starter) has the rules.
-8. **`merchant`.** A rival bot built from the strategy modules plus a trade module: claims mineral
-   rooms, contests deposits and undercuts the starter's orders. `sim-bench` and `-round-robin` take
-   it as a composition. Depends on 6 and 7.
+8. **`merchant`.** Done (`bots/merchant/main.lua`, `bots/shared/mod/market.lua`,
+   `bots/shared/market.lua`): the starter's modules without assault, plus a market module. It holds
+   sell orders a step under every other seller's, so the starter buys from it the base minerals it is
+   short of. It claims rooms for minerals it does not own yet, and works deposits beside unarmed rivals.
+   The starter places no orders of its own, so the merchant undercuts the NPCs' asks and any player's.
+   `sim-bench -home-bot`/`-rival-bot`, `-round-robin`, scenarios and the New World dialog take it as a
+   composition. Scenarios in `bots/scenarios/merchant.lua` (with `sim.credits`), rules in
+   `bots/market_test.go`. [bots.md](bots.md#merchant) has the rules.
 9. **Benchmarks and Done when.** `ColonyOutput` counts deposit resources harvested and commodities
    produced, `sim-bench -outcomes` reports them, and a `cmd/sim-bench` test checks Phase 3's Done
    when on the industry preset. Depends on 7 and 8.

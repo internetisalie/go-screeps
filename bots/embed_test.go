@@ -721,6 +721,7 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		{"hub", "hub.lua"},
 		{"trade", "trade.lua"},
 		{"factory", "factory.lua"},
+		{"market", "market.lua"},
 		{"source_seats", "source_seats.lua"},
 		{"room_scan", "room_scan.lua"},
 		{"structures", "structures.lua"},
@@ -809,10 +810,13 @@ func TestCompositionMixesRunCleanly(t *testing.T) {
 	}
 }
 
-// The stock compositions' module lists match their main.lua, and ModuleOrder holds every module
-// once, keeping each stock composition's order.
+// The stock compositions' module lists match their main.lua (its require("mod.x") calls, or the
+// names it gives mix), and ModuleOrder holds every module once, keeping each stock composition's
+// order.
 func TestCompositionModulesMatchTheirScripts(t *testing.T) {
 	re := regexp.MustCompile(`require\("mod\.([a-z]+)"\)`)
+	mix := regexp.MustCompile(`require\("mix"\) \{([^}]*)\}`)
+	quoted := regexp.MustCompile(`"([a-z]+)"`)
 	for name, want := range CompositionModules {
 		src, err := fs.ReadFile(Compositions[name], name+"/main.lua")
 		if err != nil {
@@ -821,6 +825,11 @@ func TestCompositionModulesMatchTheirScripts(t *testing.T) {
 		var got []string
 		for _, m := range re.FindAllStringSubmatch(string(src), -1) {
 			got = append(got, m[1])
+		}
+		if list := mix.FindStringSubmatch(string(src)); list != nil {
+			for _, m := range quoted.FindAllStringSubmatch(list[1], -1) {
+				got = append(got, m[1])
+			}
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("%s/main.lua composes %v, CompositionModules says %v", name, got, want)

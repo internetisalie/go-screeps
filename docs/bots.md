@@ -14,9 +14,10 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 
 | Path | What |
 |---|---|
-| `bots/embed.go` | `StarterFS`, `RaiderFS` (the `starter/*.lua`, `raider/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
+| `bots/embed.go` | `StarterFS`, `RaiderFS`, `MerchantFS` (the `starter/*.lua`, `raider/*.lua`, `merchant/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
 | `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
+| `bots/merchant/` | The economic rival: a `main.lua` that composes the starter's modules without assault, plus `market` ([Merchant](#merchant)). |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
 | `bots/types/` | LuaLS addon (`config.json` + `library/`) with type stubs for `screeps`, `htn` and `sim`. |
 | `bots/scenarios/` | Lua scenario tests against the real engine and both bots. |
@@ -268,7 +269,7 @@ route that nobody has looked at for 5,000 ticks, nearest first; every creep's ro
 whose harvester (5–20 WORK, 2 CARRY, a MOVE more than WORK; sized to the room's energy capacity) would bring
 home the most over its life, `WORK × (1500 − travel) ÷ lastCooldown`, at least 1,000 units; travel is
 what the colony's last creep there measured on its way out, else 50 ticks a room. A deposit another colony claimed in the last 100 ticks, or whose room had hostiles in the last
-300, is skipped. One `depositHarvester` and 1–3 `depositHaulers` (4–16 CARRY/MOVE pairs, enough for the
+300 (armed ones only, for the merchant), is skipped. One `depositHarvester` and 1–3 `depositHaulers` (4–16 CARRY/MOVE pairs, enough for the
 round trip) go there; the harvester hands what it harvests to a hauler beside it, and the haulers deliver to
 the storage, or the terminal when the storage is full, setting off home once they have only the trip out
 plus 50 ticks of life left. Deposit creeps travel by `Game.map.findRoute` round
@@ -377,6 +378,31 @@ recycled at a spawn.
 **Miners** are replaced 80 ticks before they expire. A replacement takes the source with the fewest miners,
 not counting one in its last 80 ticks, so it goes to the source of the miner it replaces.
 
+## Merchant
+
+An economic rival (`bots/merchant/main.lua`): the starter's defense, economy, remotes, expansion, industry
+and deposits modules with no assault, plus `market` (`bots/shared/mod/market.lua`), run as a mix
+(`bots/shared/mix.lua`). The market module runs before industry and sets three facts the others read:
+
+- **Orders** (`bots/shared/market.lua`). Every 50 ticks a room with a terminal keeps one sell order for
+  each resource it offers: its mineral beyond 3,000 and the factory's products beyond what it keeps, up
+  to 2,000 and at least 100. The order asks a step under the cheapest sell order that is not its own:
+  1%, at least 0.001. It must ask more than the best buy order, or the order is cancelled and a deal
+  sells the stock. With no other seller there is no order. An order is repriced when the asks move,
+  and replaced when it sells out. Its 5% fee may spend credits down to 1,000, below the 2,000 deals
+  keep. The stock the orders offer (`c.facts.reserve`) is held back from deals unless the last run found no
+  price worth asking or no fee it could pay. NPCs never fill a player's order, so the buyers are other
+  players: the starter buys the base minerals it is short of from the cheapest seller.
+- **Mineral rooms** (`claimMinerals`). Expansion takes a room whose mineral the bot owns in no room yet
+  before any other, and one source is then enough. Room intel records each room's `mineral`.
+- **Contested deposits** (`contestDeposits`). A deposit's room is skipped only for armed hostiles seen
+  there in the last 300 ticks (room intel's `armed`), so the merchant works a deposit beside a rival's
+  harvesters, where the starter leaves it.
+
+On the industry preset (seed 42, 12,000 ticks, `-rival-bot merchant`) the starter bought all 1,000 of
+the merchant's zynthium it needed from the merchant's order. Both bots ran with no errors; the merchant's
+mean CPU was 2.05.
+
 ## Raider
 
 An aggressive bot: synchronized raid waves against the best-scoring hostile room its scouts have found, fed
@@ -458,13 +484,14 @@ see:
 | Function | Does |
 |---|---|
 | `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources, and minerals as `{x, y, amount=, type=}` (hydrogen by default; amount 0 is depleted). Non-wall edge tiles are exits. |
-| `sim.bot(user, code, room, opts)` | Attach `"starter"` or `"raider"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8); `opts.spawn = {x, y}` moves the spawn to a room's real spawn tile. |
+| `sim.bot(user, code, room, opts)` | Attach `"starter"`, `"raider"` or `"merchant"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8); `opts.spawn = {x, y}` moves the spawn to a room's real spawn tile. |
 | `sim.claim(user, room, opts)` | Give `user`'s bot (attached with `sim.bot`) a further room: claim its controller and place a spawn; `opts` as `sim.bot`'s. |
 | `sim.creep{user, room, x, y, body, name, memory, ttl, energy}` | Place a creep, carrying `energy` if given; an unknown user is created as a passive owner. |
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
 | `sim.structure{user, room, x, y, type, energy?, store?}` | Place a finished structure, skipping the construction rules, optionally holding `energy` or the resources in `store` (`{K = 2000, ...}`); returns its id. |
 | `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
 | `sim.order{type, resource, price, amount, room}` | Place an NPC order (`type` `buy` or `sell`) at a fixed price in credits in a room; returns its id. |
+| `sim.credits(user, add)` | Give a bot's user `add` credits (none when `nil`); returns what it holds. |
 | `sim.deposit{room, x, y, harvested}` | Place the highway room's deposit type on a tile, already harvested `harvested` times over (its `lastCooldown` follows); returns its id. A room that is not a highway is an error. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, `boosts` (boosted parts by compound) and `store` (what it carries), or `nil`. |
@@ -489,7 +516,10 @@ scouting and combat), `orders_test.go`, `cpu_policy_test.go`, `deposits_test.go`
 round them, deposit bodies and yield) and `factory_test.go` (the factory's product, its hub jobs, and
 trade holding the mineral back and selling products). `bots/scenarios/factory.lua` places the factory at
 RCL 7, makes and sells wire from silicon and utrium, compresses oxygen when oxidant pays and sells it raw
-when that pays more.
+when that pays more. `market_test.go` covers the merchant's prices, orders, held stock and
+mineral-first claims, and trade leaving held stock alone; `bots/scenarios/merchant.lua` has the merchant
+selling zynthium to the starter under the NPCs' ask, and the merchant working a deposit beside an unarmed
+rival worker that keeps the starter away.
 
 ## Behaviour checks
 

@@ -99,9 +99,10 @@ end
 ---Make at most one deal through room's terminal: sell the room's mineral surplus unless
 ---opts.holdOwn (the factory compresses it), else a product in opts.sell (resource to the amount
 ---kept back) beyond what is kept, else buy the first base mineral the colony is short of.
+---opts.reserve (resource to amount) is stock the room's own sell orders hold, which no deal sells.
 ---Returns the deal's code, or nil for none.
 ---@param room Room
----@param opts? { holdOwn?: boolean, sell?: table<string, integer> }
+---@param opts? { holdOwn?: boolean, sell?: table<string, integer>, reserve?: table<string, integer> }
 ---@return integer|nil
 function Trade.run(room, opts)
     opts = opts or {}
@@ -114,11 +115,12 @@ function Trade.run(room, opts)
     if budget <= 0 then
         return nil
     end
+    local reserve = opts.reserve or {}
     local minerals = room:find(screeps.FIND.MINERALS)
     local own = minerals[1] and minerals[1].mineralType
     local ORDER = screeps.ORDER
     if own and not opts.holdOwn then
-        local code = sell(market, room, own, terminal.store[own] - Trade.MINERAL_KEEP, budget)
+        local code = sell(market, room, own, terminal.store[own] - Trade.MINERAL_KEEP - (reserve[own] or 0), budget)
         if code then
             return code
         end
@@ -129,7 +131,7 @@ function Trade.run(room, opts)
     end
     table.sort(products)
     for _, res in ipairs(products) do
-        local code = sell(market, room, res, (terminal.store[res] or 0) - opts.sell[res], budget)
+        local code = sell(market, room, res, (terminal.store[res] or 0) - opts.sell[res] - (reserve[res] or 0), budget)
         if code then
             return code
         end

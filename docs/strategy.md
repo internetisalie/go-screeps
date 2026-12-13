@@ -7,7 +7,8 @@ arbiter that shares out each room's spawn and energy between them, so that a pla
 **Status (2026-12-13):** all six steps are done. `bots/shared/compose.lua` runs a
 bot from strategy modules with either of two arbiters, a fixed order or scoring by needs and wants. The
 modules and the files they use are one library (`bots/shared/`); each bot is a `main.lua` that picks its
-modules from it, both on scoring: the starter seven, the raider four, two of them the starter's.
+modules from it, all on scoring: the starter seven, the raider four, two of them the starter's, and the
+merchant seven, six of them the starter's.
 `sim-bench -measure` compares bot versions; `-home-bot`, `-rival-bot` and `-round-robin` compare
 compositions, named or listed as modules.
 
@@ -178,6 +179,7 @@ per tick, set as named constants and tuned against the measure):
 | industry | — | hub (5), mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
 | assault | — | each wave member (3) |
+| market | — | — (it spawns nothing: it keeps sell orders and sets facts the others read) |
 
 ## The measure
 
@@ -261,12 +263,15 @@ thresholds (`bots/starter/main.lua`); optionally a name prefix for new creeps, t
 (`bots/raider/main.lua`).
 
 The modules are in `bots/shared/mod/` and use the library's files. Modules that work together agree on
-facts, set in `sense`: `threatLevel` (defence), `income` (economy) and `raiding` (assault or raid).
+facts, set in `sense`: `threatLevel` (defence), `income` (economy), `raiding` (assault or raid), and
+`claimMinerals` and `contestDeposits` (market). `reserve`, the stock its sell orders hold, the market
+module sets in `run`, before industry's deals.
 
 | Composition | Modules |
 |---|---|
 | `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, factory, trade), deposits, assault |
 | `raider` | defense, economy, raid, scouting |
+| `merchant` | defense, economy, remotes, expansion, market, industry, deposits |
 | a mix, e.g. `economy+defense` | the modules listed, in that order, with the starter's settings (`bots/shared/mix.lua`) |
 
 A mix takes the raider's settings that go with its modules: with `raid`, wave members count for the colony
@@ -279,7 +284,7 @@ an order between them.
 
 ## Comparing compositions
 
-`sim-bench -home-bot` and `-rival-bot` each take a composition, `starter`, `raider` or modules joined by `+`
+`sim-bench -home-bot` and `-rival-bot` each take a composition, `starter`, `raider`, `merchant` or modules joined by `+`
 (`economy+defense+raid`); `bots.Composition` (`bots/embed.go`) turns a list into a `main.lua` that calls
 `mix.lua`. `-measure` and `-outcomes` report per player as before.
 

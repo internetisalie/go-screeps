@@ -16,8 +16,9 @@ func TestScenarios(t *testing.T) {
 		t.Fatalf("no scenario files: %v", err)
 	}
 	codes := map[string]ScenarioBot{
-		"starter": {FS: bots.StarterFS, Subdir: "starter"},
-		"raider":  {FS: bots.RaiderFS, Subdir: "raider"},
+		"starter":  {FS: bots.StarterFS, Subdir: "starter"},
+		"raider":   {FS: bots.RaiderFS, Subdir: "raider"},
+		"merchant": {FS: bots.MerchantFS, Subdir: "merchant"},
 	}
 	for _, path := range files {
 		src, err := os.ReadFile(path)

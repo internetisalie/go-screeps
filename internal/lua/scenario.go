@@ -195,6 +195,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("resource", 1, h.resource)
 	def("deposit", 1, h.deposit)
 	def("order", 1, h.order)
+	def("credits", 2, h.credits)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
 	def("structures", 1, h.structures)
@@ -580,6 +581,23 @@ func (h *scenarioHost) order(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
+}
+
+// credits is sim.credits(user, add): gives a bot's user add credits (none when nil) and returns
+// what it holds.
+func (h *scenarioHost) credits(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	user, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	vm := h.botVM(user)
+	if vm == nil {
+		return nil, fmt.Errorf("%s has no bot", user)
+	}
+	if add, ok := rt.ToFloat(argAt(c, 1)); ok {
+		h.world.AddCredits(vm.UserID, engine.ToMillicredits(float64(add)))
+	}
+	return c.PushingNext1(t.Runtime, rt.FloatValue(float64(h.world.Credits(vm.UserID))/1000)), nil
 }
 
 // bodyParts reads spec.body, a list of part names.

@@ -51,8 +51,9 @@ func main() {
 		}
 	}
 	codes := map[string]lua.ScenarioBot{
-		"starter": {FS: bots.StarterFS, Subdir: "starter"},
-		"raider":  {FS: bots.RaiderFS, Subdir: "raider"},
+		"starter":  {FS: bots.StarterFS, Subdir: "starter"},
+		"raider":   {FS: bots.RaiderFS, Subdir: "raider"},
+		"merchant": {FS: bots.MerchantFS, Subdir: "merchant"},
 	}
 	failed := 0
 	for _, path := range files {
