@@ -84,3 +84,21 @@ func sectorOffset(v int) int {
 	}
 	return v % 10
 }
+
+// BenchmarkWorldStep is a tick of a world of each size the New World dialog offers, with no bots:
+// the cost the dialog's size note gives.
+func BenchmarkWorldStep(b *testing.B) {
+	for _, size := range []WorldSize{{1, 1}, {2, 2}, {3, 3}} {
+		b.Run(size.String(), func(b *testing.B) {
+			w := engine.NewWorld()
+			if err := (WorldShape{Size: size}).Generate(w, 42, "W9N7"); err != nil {
+				b.Fatal(err)
+			}
+			w.SetInvaders(true)
+			w.SetStrongholds(true)
+			for b.Loop() {
+				w.Step()
+			}
+		})
+	}
+}
