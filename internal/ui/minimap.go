@@ -194,6 +194,9 @@ func drawStructureBlips(rm *engine.Room, ox float32, cellW float32, oy float32, 
 		case engine.TypeSource:
 			blipCol = sty.Map.Source // muted gold
 			bsz = 2.0
+		case engine.TypeDeposit:
+			blipCol = sty.Map.Deposit
+			bsz = 2.6
 		case engine.StructureSpawn, engine.StructureController:
 			bsz = 3.2
 			switch {

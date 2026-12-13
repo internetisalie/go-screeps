@@ -92,6 +92,9 @@ type EntityState struct {
 	MineralAmount int    `json:"mineralAmount,omitempty"`
 	Density       int    `json:"density,omitempty"`
 
+	DepositType string `json:"depositType,omitempty"`
+	Harvested   int    `json:"harvested,omitempty"`
+
 	InvaderHarvested int   `json:"invaderHarvested,omitempty"`
 	NextSpawnTime    int64 `json:"nextSpawnTime,omitempty"`
 
@@ -218,6 +221,8 @@ func entityToState(e *Entity) EntityState {
 		MineralType:           e.MineralType,
 		MineralAmount:         e.MineralAmount,
 		Density:               e.Density,
+		DepositType:           e.DepositType,
+		Harvested:             e.Harvested,
 		InvaderHarvested:      e.InvaderHarvested,
 		NextSpawnTime:         e.NextSpawnTime,
 		Level:                 e.Level,
@@ -282,6 +287,8 @@ func stateToEntity(es EntityState) *Entity {
 		MineralType:           es.MineralType,
 		MineralAmount:         es.MineralAmount,
 		Density:               es.Density,
+		DepositType:           es.DepositType,
+		Harvested:             es.Harvested,
 		InvaderHarvested:      es.InvaderHarvested,
 		NextSpawnTime:         es.NextSpawnTime,
 		Level:                 es.Level,

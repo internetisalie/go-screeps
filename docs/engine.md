@@ -294,6 +294,20 @@ then counts only the rooms off the highways (`World.RoomMineralAt`, `offHighway`
 still has all seven. Worlds saved before either flag keep their old rooms and layout. There are no
 portals.
 
+### Deposits
+
+Deposits are not generated with rooms but appear while the world runs (`internal/engine/deposits.go`,
+the reference's `cronjobs.js genDeposits`). Every 300 ticks (the reference's 5 minutes, as strongholds
+count them), each sector whose deposits give less than 2.5 a tick between them gets one in an edge
+room of the four highways round it that holds none, on a wall tile at 5 to 44 with open ground beside
+it and nothing within 2; a deposit counts for the sector it is within 250 tiles of, so an edge room's
+two halves belong to its two sectors. A sector with no such room left ends that run for the sectors
+after it, as in the reference. The deposit's resource is its room's (`RoomDepositType`): the
+reference's default map gives every highway room one, and this repeats its layout everywhere. Only
+worlds with highway rooms get deposits. A creep harvests 1 a WORK part (boosts apply); the deposit's
+cooldown becomes `ceil(0.001 × harvested^1.2)` when that is over 1, and it goes 50,000 ticks after
+its last harvest.
+
 **Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
 a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it
 places built at once (`World.SandboxCompleteSites`) until it places nothing but walls and ramparts
@@ -375,4 +389,4 @@ On an i7-1280P the default match runs about 700 t/s on one sector, 400 t/s on 2 
 - No test checks that a whole run reproduces.
 - The fixed charges were calibrated before intents were charged and have not been re-measured since.
 - Not modelled, among others (full list in engine-parity.md): power banks, portals, power creeps,
-  deposits; an empty bucket never skips a turn (parity C4).
+  the Lua side of deposits; an empty bucket never skips a turn (parity C4).

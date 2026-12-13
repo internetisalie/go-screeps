@@ -110,6 +110,7 @@ func (w *World) Step() {
 	w.genInvadersLocked(roomNames)
 	w.genStrongholdsLocked()
 	w.expandStrongholdsLocked()
+	w.genDepositsLocked(roomNames)
 }
 
 func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeRequest], w *World) {
@@ -450,19 +451,30 @@ func tickCreep(e *Entity, w *World, id string, room *Room) {
 	}
 }
 
+// tickNatural ticks what the world puts in a room rather than a player: sources, minerals,
+// deposits and keeper lairs.
+func tickNatural(e *Entity, w *World, id string, room *Room, ctrl *Entity) {
+	switch e.Type {
+	case TypeSource:
+		tickSource(e, w, ctrl)
+	case TypeMineral:
+		tickMineral(e, w)
+	case TypeDeposit:
+		tickDeposit(e, w, id, room)
+	case StructureKeeperLair:
+		tickKeeperLair(e, w, room)
+	}
+}
+
 func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, energyAvailable int, regen map[*Entity]bool) {
 	roomOwned := ctrl != nil && ctrl.User != ""
 	switch e.Type {
 	case StructureSpawn:
 		tickSpawn(e, energyAvailable, regen)
-	case TypeSource:
-		tickSource(e, w, ctrl)
-	case TypeMineral:
-		tickMineral(e, w)
+	case TypeSource, TypeMineral, TypeDeposit, StructureKeeperLair:
+		tickNatural(e, w, id, room, ctrl)
 	case StructureExtractor:
 		tickExtractor(e)
-	case StructureKeeperLair:
-		tickKeeperLair(e, w, room)
 	case StructureController:
 		tickController(e, w, room)
 	case StructureRoad:

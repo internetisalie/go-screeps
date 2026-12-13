@@ -52,8 +52,11 @@ func (r HarvestRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || (target.Type != TypeSource && target.Type != TypeMineral) {
+	if target == nil || (target.Type != TypeSource && target.Type != TypeMineral && target.Type != TypeDeposit) {
 		return ErrInvalidTarget
+	}
+	if target.Type == TypeDeposit {
+		return depositHarvestCode(v, target)
 	}
 	// game/creeps.js: an empty target is reported before one out of range.
 	if target.Type == TypeSource && target.Energy <= 0 || target.Type == TypeMineral && target.MineralAmount <= 0 {
@@ -67,6 +70,18 @@ func (r HarvestRequest) validate(v actorContext) int {
 	}
 	if target.Type == TypeMineral {
 		return mineralHarvestCode(v.room, target, v.userID)
+	}
+	return OK
+}
+
+// depositHarvestCode is game/creeps.js's deposit checks: range, then the deposit's cooldown as
+// the bot sees it.
+func depositHarvestCode(v actorContext, deposit *Entity) int {
+	if ChebyshevDist(v.actor.X, v.actor.Y, deposit.X, deposit.Y) > 1 {
+		return ErrNotInRange
+	}
+	if deposit.CooldownTime > v.w.GameTime {
+		return ErrTired
 	}
 	return OK
 }
@@ -378,7 +393,7 @@ func hostileRampartAt(room *Room, x, y int, user string) bool {
 var obstacleTypes = map[string]bool{
 	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
 	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
-	StructureInvaderCore: true, StructureTerminal: true, StructureLab: true,
+	StructureInvaderCore: true, StructureTerminal: true, StructureLab: true, TypeDeposit: true,
 }
 
 // buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type

@@ -63,6 +63,13 @@ type Entity struct {
 	// InvaderHarvested is the energy harvested from a source since the room's last raid.
 	InvaderHarvested int
 
+	// Deposit fields (deposits.go): its resource and how much it has given; its cooldown ends at
+	// CooldownTime and it goes at DecayTime. depositCooldown is a harvest's cooldown, started in
+	// the passive tick (the reference's _cooldown).
+	DepositType     string
+	Harvested       int
+	depositCooldown int
+
 	// NextSpawnTime is when a keeper lair replaces its keeper, 0 while none is due.
 	NextSpawnTime int64
 
@@ -851,6 +858,7 @@ type dbObject struct {
 	StrongholdID   string    `json:"strongholdId"`
 	TemplateName   string    `json:"templateName"`
 	DepositType    string    `json:"depositType"`
+	Harvested      int       `json:"harvested"`
 	NextExpandTime int64     `json:"nextExpandTime"`
 	Behavior       string    `json:"strongholdBehavior"`
 	IsPublic       bool      `json:"isPublic"`
@@ -1399,20 +1407,31 @@ func importRoomTombstone(doc *dbObject, r *Room, id string) {
 	}
 }
 
-func (doc *dbObject) install(r *Room, id string) {
+// importRoomNatural installs what the world puts in a room rather than a player: sources,
+// minerals, deposits and keeper lairs.
+func importRoomNatural(doc *dbObject, r *Room, id string) {
 	switch doc.Type {
-	case StructureController:
-		importRoomController(doc, r, id)
 	case TypeSource:
 		importRoomSource(doc, r, id)
 	case TypeMineral:
 		importRoomMineral(doc, r, id)
+	case TypeDeposit:
+		r.Entities[id] = &Entity{ID: id, Type: TypeDeposit, Room: r.Name, X: doc.X, Y: doc.Y, DepositType: doc.DepositType, Harvested: doc.Harvested, CooldownTime: doc.CooldownTime, DecayTime: doc.DecayTime}
+	case StructureKeeperLair:
+		r.Entities[id] = &Entity{ID: id, Type: StructureKeeperLair, Room: r.Name, X: doc.X, Y: doc.Y, NextSpawnTime: doc.NextSpawnTime}
+	}
+}
+
+func (doc *dbObject) install(r *Room, id string) {
+	switch doc.Type {
+	case StructureController:
+		importRoomController(doc, r, id)
+	case TypeSource, TypeMineral, TypeDeposit, StructureKeeperLair:
+		importRoomNatural(doc, r, id)
 	case StructureSpawn:
 		importRoomSpawn(doc, r, id)
 	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab:
 		importRoomStructure(doc, r, id)
-	case StructureKeeperLair:
-		r.Entities[id] = &Entity{ID: id, Type: StructureKeeperLair, Room: r.Name, X: doc.X, Y: doc.Y, NextSpawnTime: doc.NextSpawnTime}
 	case TypeConstructionSite:
 		importRoomConstructionSite(doc, r, id)
 	case TypeCreep:

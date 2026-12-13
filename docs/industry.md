@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way at task 1, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, task 1 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -227,18 +227,13 @@ rooms and can go in either order; Phase 5 needs both.
 
 **Tasks, in order.** Each lists what it depends on and how it is tested.
 
-1. **Deposits in the engine.** `TypeDeposit` with `depositType`, `harvested`, `cooldownTime` and
-   `decayTime`. Each highway room has a deposit type, laid out as the reference's default map has
-   them, which is all its 121 rooms are: on the x0 lines by y (silicon, metal, biomass, mist in
-   turn from y 0), on the y0 lines biomass where y ends in 10 and silicon and biomass in turn where
-   it ends in 0 (the map holds no other rule; this one repeats it). `genDeposits` every 300 ticks
-   (the reference's 5 minutes, as strongholds count them): a sector whose deposits give less than
-   2.5 a tick gets one in a free edge room, on a wall tile with open ground beside it and nothing
-   within 2. A creep harvests 1 a WORK part (`HARVEST_DEPOSIT_POWER`), the deposit's cooldown
-   becomes `ceil(0.001 × harvested^1.2)` when over 1 and its decay restarts at 50,000 ticks; it
-   goes when its decay runs out. Saved, imported from `db.json`, on the minimap. Depends on nothing
-   past the highway rooms; engine tests
-   against `deposits/tick.js`, `creeps/harvest.js` and `cronjobs.js genDeposits`.
+1. **Deposits in the engine.** Done (`internal/engine/deposits.go`): `TypeDeposit` with
+   `DepositType`, `Harvested`, `CooldownTime` and `DecayTime`; each highway room's type repeats the
+   reference default map's layout (`RoomDepositType`); `genDeposits` every 300 ticks with the
+   reference's throughput test, sector halves, spot search and early end of the run; harvesting at 1
+   a WORK part with the exhaustion cooldown and decay; saved, imported from `db.json`, and on the
+   minimap. A match on the default world gets its first deposit at tick 300
+   (`internal/engine/deposits_test.go`). [engine.md](engine.md#deposits) has the rules.
 2. **Deposit Lua API.** `Deposit` (`depositType`, `cooldown`, `lastCooldown`, `ticksToDecay`),
    `FIND_DEPOSITS`, `LOOK_DEPOSITS`, `DEPOSIT_EXHAUST_MULTIPLY`, `DEPOSIT_EXHAUST_POW`,
    `DEPOSIT_DECAY_TIME`, `HARVEST_DEPOSIT_POWER`, and `harvest` on a deposit with the reference's
