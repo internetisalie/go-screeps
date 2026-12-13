@@ -194,6 +194,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("structure", 1, h.structure)
 	def("resource", 1, h.resource)
 	def("deposit", 1, h.deposit)
+	def("order", 1, h.order)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
 	def("structures", 1, h.structures)
@@ -559,6 +560,28 @@ func (h *scenarioHost) deposit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }
 
+// order is sim.order{type, resource, price, amount, room}: an NPC order at a fixed price in
+// credits; returns its id.
+func (h *scenarioHost) order(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	spec, err := c.TableArg(0)
+	if err != nil {
+		return nil, err
+	}
+	typ, _ := tblGet(spec, "type").TryString()
+	res, _ := tblGet(spec, "resource").TryString()
+	room, _ := tblGet(spec, "room").TryString()
+	price, okp := rt.ToFloat(tblGet(spec, "price"))
+	amount, oka := fieldInt(spec, "amount")
+	if !okp || !oka {
+		return nil, errors.New("want {type=, resource=, price=, amount=, room=}")
+	}
+	id, err := h.world.AddFixtureOrder(typ, res, engine.ToMillicredits(float64(price)), amount, room)
+	if err != nil {
+		return nil, err
+	}
+	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
+}
+
 // bodyParts reads spec.body, a list of part names.
 func bodyParts(spec *rt.Table) []string {
 	var parts []string
@@ -643,6 +666,13 @@ func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 				tblSet(boosts, res, rt.IntValue(n))
 			}
 			tblSet(out, "boosts", rt.TableValue(boosts))
+			store := rt.NewTable()
+			for res, n := range e.Store {
+				if n > 0 {
+					tblSet(store, res, rt.IntValue(int64(n)))
+				}
+			}
+			tblSet(out, "store", rt.TableValue(store))
 			return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
 		}
 	}

@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 6 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 7 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -269,9 +269,13 @@ rooms and can go in either order; Phase 5 needs both.
    industry preset (seed 42) the two colonies bring home 3,100 of the 3,550 units they harvest by
    tick 12,000.
    [bots.md](bots.md#starter) has the rules.
-7. **`starter` factory.** The planner places the factory at RCL 7; the colony compresses surplus
-   minerals into bars and turns deposit resources into their first commodity, and sells what the
-   market pays for. Depends on 4 and 6.
+7. **`starter` factory.** Done (`bots/shared/factory.lua`): the planner places the factory beside
+   the storage at RCL 7; the colony turns deposit resources into their first commodity (making the
+   bar first from its base mineral), compresses its own mineral beyond 3,000 while the bar sells for
+   more, and the terminal sells products beyond what it keeps. Scenarios in
+   `bots/scenarios/factory.lua` (with `sim.order` for fixed-price buyers), rules in
+   `bots/factory_test.go`. The industry preset's colonies stay at RCL 6 in a bench run, so the
+   scenarios are its only end-to-end check. [bots.md](bots.md#starter) has the rules.
 8. **`merchant`.** A rival bot built from the strategy modules plus a trade module: claims mineral
    rooms, contests deposits and undercuts the starter's orders. `sim-bench` and `-round-robin` take
    it as a composition. Depends on 6 and 7.

@@ -265,7 +265,7 @@ facts, set in `sense`: `threatLevel` (defence), `income` (economy) and `raiding`
 
 | Composition | Modules |
 |---|---|
-| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, trade), deposits, assault |
+| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, factory, trade), deposits, assault |
 | `raider` | defense, economy, raid, scouting |
 | a mix, e.g. `economy+defense` | the modules listed, in that order, with the starter's settings (`bots/shared/mix.lua`) |
 

@@ -1,7 +1,8 @@
 -- trade.lua: a colony's terminal stock and market trading.
 -- The hub creep (hub.lua) keeps the terminal's energy near TERMINAL_ENERGY and moves minerals into
 -- it from the storage. Trade.run sells the room's mineral beyond MINERAL_KEEP to the best buy
--- order, and buys base minerals the colony holds less than BASE_STOCK of, at most one deal per
+-- order (unless the factory compresses it), then the factory's products beyond what it keeps of
+-- each, and buys base minerals the colony holds less than BASE_STOCK of, at most one deal per
 -- terminal cooldown. A deal spends only the terminal's energy above ENERGY_FLOOR, so the hub
 -- always has time to refill it before the next one.
 
@@ -81,11 +82,29 @@ function Trade.pick(orders, room, want, budget, buying, credits)
     return best, bestAmount
 end
 
----Make at most one deal through room's terminal: sell the room's mineral surplus, else buy
----the first base mineral the colony is short of. Returns the deal's code, or nil for none.
+---Sell up to amount of res from room to the best buy order, within budget energy. Returns the
+---deal's code, or nil for no order worth it.
+local function sell(market, room, res, amount, budget)
+    if amount < Trade.DEAL_MIN then
+        return nil
+    end
+    local orders = market.getAllOrders({ type = screeps.ORDER.BUY, resourceType = res })
+    local o, n = Trade.pick(orders, room.name, amount, budget, false, 0)
+    if o then
+        return market.deal(o.id, n, room.name)
+    end
+    return nil
+end
+
+---Make at most one deal through room's terminal: sell the room's mineral surplus unless
+---opts.holdOwn (the factory compresses it), else a product in opts.sell (resource to the amount
+---kept back) beyond what is kept, else buy the first base mineral the colony is short of.
+---Returns the deal's code, or nil for none.
 ---@param room Room
+---@param opts? { holdOwn?: boolean, sell?: table<string, integer> }
 ---@return integer|nil
-function Trade.run(room)
+function Trade.run(room, opts)
+    opts = opts or {}
     local terminal, storage = room.terminal, room.storage
     local market = screeps.Game.market
     if not terminal or not terminal.my or terminal.cooldown > 0 or not market then
@@ -98,14 +117,21 @@ function Trade.run(room)
     local minerals = room:find(screeps.FIND.MINERALS)
     local own = minerals[1] and minerals[1].mineralType
     local ORDER = screeps.ORDER
-    if own then
-        local surplus = terminal.store[own] - Trade.MINERAL_KEEP
-        if surplus >= Trade.DEAL_MIN then
-            local orders = market.getAllOrders({ type = ORDER.BUY, resourceType = own })
-            local o, amount = Trade.pick(orders, room.name, surplus, budget, false, 0)
-            if o then
-                return market.deal(o.id, amount, room.name)
-            end
+    if own and not opts.holdOwn then
+        local code = sell(market, room, own, terminal.store[own] - Trade.MINERAL_KEEP, budget)
+        if code then
+            return code
+        end
+    end
+    local products = {}
+    for res in pairs(opts.sell or {}) do
+        products[#products + 1] = res
+    end
+    table.sort(products)
+    for _, res in ipairs(products) do
+        local code = sell(market, room, res, (terminal.store[res] or 0) - opts.sell[res], budget)
+        if code then
+            return code
         end
     end
     local credits = market.credits - Trade.CREDIT_RESERVE

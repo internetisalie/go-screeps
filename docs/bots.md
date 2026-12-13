@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS` (the `starter/*.lua`, `raider/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
 | `bots/types/` | LuaLS addon (`config.json` + `library/`) with type stubs for `screeps`, `htn` and `sim`. |
@@ -196,7 +196,7 @@ places construction sites from it as RCL allows. The layout is planned in the ba
 | | Planner |
 |---|---|
 | Stored as | `Memory.rooms[r].plan` (packed strings) |
-| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, the terminal beside the storage and a 10-lab stamp (RCL 6), 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, roads; a bay or extension that would cut its neighbouring free tiles off from each other is skipped, and no extension, bay or tower goes within 3 tiles of the controller (upgrade range; plans saved before this skip such tiles when building). From RCL 4, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward); a wall that would cut off ground reachable from the spawn becomes a rampart |
+| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, the terminal beside the storage and a 10-lab stamp (RCL 6), the factory beside the storage (RCL 7), 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, roads; a bay or extension that would cut its neighbouring free tiles off from each other is skipped, and no extension, bay or tower goes within 3 tiles of the controller (upgrade range; plans saved before this skip such tiles when building). From RCL 4, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward); a wall that would cut off ground reachable from the spawn becomes a rampart |
 | Site placement limit | 5 extensions and 6 roads per run |
 
 **Resumable roads.** The layout geometry is computed in one slice. Roads are not: the planner writes a
@@ -286,9 +286,21 @@ available now; others size the body to capacity and wait. Every idle spawn is fi
 **Trading** (`bots/shared/trade.lua`): the planner places the terminal beside the storage at RCL 6. The
 hub creep carries between them: terminal energy back to 15,000–25,000 (from storage above 20,000), then the
 storage's minerals in, up to 60,000. Every 5 ticks, when the terminal is off cooldown, the colony makes at most
-one deal: the room's mineral beyond 3,000 to the buy order with the best price net of transfer energy, else
-each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal energy
-above 5,000 and credits above 2,000.
+one deal: the room's mineral beyond 3,000 to the buy order with the best price net of transfer energy (unless
+the factory is compressing it), else a factory product beyond what it keeps (no commodities, 200 of each bar),
+else each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal
+energy above 5,000 and credits above 2,000.
+
+**Factory** (`bots/shared/factory.lua`), from RCL 7 with a factory and over 20,000 energy in the storage. The
+colony picks one product (`Memory.rooms[r].factory`): for each deposit resource it holds 100 of, in the order
+silicon, biomass, metal, mist, its first commodity (wire, cell, alloy, condensate) when it holds the bar and the
+energy for a run, else that bar from its base mineral; otherwise its own mineral's bar from what it holds
+beyond 3,000, while the best buy price of 100 bars beats that of 500 of the mineral plus 200 energy at 0.05
+(asked every 500 ticks; while no one buys either, no verdict is kept). The factory produces whenever it is off
+cooldown and holds a run's components. The hub's factory jobs come after the labs': anything the product does
+not take goes to the terminal (the storage when the terminal is full), then each component the factory has
+under one run of is loaded up to five runs, from the terminal then the storage, energy only from the storage
+above 20,000.
 
 **Reactions** (`bots/shared/labs.lua`), from RCL 6 with at least three labs. The colony keeps 1,000 KH (the
 haulers' boost), 3,000 XGH2O and 1,000 each of GH2O and GH (the upgraders'), the first short one made first;
@@ -452,9 +464,10 @@ see:
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
 | `sim.structure{user, room, x, y, type, energy?, store?}` | Place a finished structure, skipping the construction rules, optionally holding `energy` or the resources in `store` (`{K = 2000, ...}`); returns its id. |
 | `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
+| `sim.order{type, resource, price, amount, room}` | Place an NPC order (`type` `buy` or `sell`) at a fixed price in credits in a room; returns its id. |
 | `sim.deposit{room, x, y, harvested}` | Place the highway room's deposit type on a tile, already harvested `harvested` times over (its `lastCooldown` follows); returns its id. A room that is not a highway is an error. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
-| `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, and `boosts` (boosted parts by compound), or `nil`. |
+| `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, `boosts` (boosted parts by compound) and `store` (what it carries), or `nil`. |
 | `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
 | `sim.time()` | `Game.time` as the bots see it. |
@@ -472,8 +485,11 @@ that bounces on an exit, a starter creep crossing at another exit tile when its 
 starter builder outside its room going home.
 
 Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
-scouting and combat), `orders_test.go`, `cpu_policy_test.go` and `deposits_test.go` (keeper rooms, the route
-round them, deposit bodies and yield).
+scouting and combat), `orders_test.go`, `cpu_policy_test.go`, `deposits_test.go` (keeper rooms, the route
+round them, deposit bodies and yield) and `factory_test.go` (the factory's product, its hub jobs, and
+trade holding the mineral back and selling products). `bots/scenarios/factory.lua` places the factory at
+RCL 7, makes and sells wire from silicon and utrium, compresses oxygen when oxidant pays and sells it raw
+when that pays more.
 
 ## Behaviour checks
 
@@ -537,7 +553,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), factory placement, production, compression and sales (`factory.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

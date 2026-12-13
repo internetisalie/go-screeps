@@ -8,6 +8,7 @@ local CreepAgent <const> = require("roles")
 local Hub <const> = require("hub")
 local Labs <const> = require("labs")
 local Trade <const> = require("trade")
+local Factory <const> = require("factory")
 local Compose <const> = require("compose")
 
 -- Values for the arbiter: the hub keeps the terminal, labs and storage working.
@@ -54,15 +55,21 @@ function M.decorate(c, role, body, memory)
     memory.boost = Labs.pickBoost(c.room, role, body)
 end
 
----Reactions at RCL 6+ (labs.lua); market deals every few ticks (trade.lua).
+---Reactions at RCL 6+ (labs.lua); the factory at RCL 7+ (factory.lua); market deals every few
+---ticks (trade.lua), holding the room's mineral back while the factory compresses it.
 function M.run(c)
     local room = c.room
-    if room.controller and room.controller.level >= 6 then
+    local level = room.controller and room.controller.level or 0
+    if level >= 6 then
         Labs.run(room, c.memory)
+    end
+    if level >= 7 then
+        Factory.run(room, c.memory)
     end
     if room.terminal and room.terminal.my then
         runProcess(c.memory, room.name, "trade", 5, false, screeps.Game, function()
-            Trade.run(room)
+            local compress = c.memory.compress
+            Trade.run(room, { holdOwn = level >= 7 and compress ~= nil and compress.pays, sell = Factory.PRODUCTS })
         end)
     end
 end

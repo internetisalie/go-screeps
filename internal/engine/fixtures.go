@@ -138,6 +138,25 @@ func (w *World) AddFixtureDeposit(roomName string, x, y, harvested int) (string,
 	return id, nil
 }
 
+// AddFixtureOrder places an NPC order of typ (OrderBuy or OrderSell) for amount of res at price
+// millicredits in roomName, which keeps its price, and returns its id.
+func (w *World) AddFixtureOrder(typ, res string, price int64, amount int, roomName string) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if typ != OrderBuy && typ != OrderSell || !IsResource(res) || price <= 0 || amount <= 0 || roomName == "" {
+		return "", fmt.Errorf("order %s %s: want buy or sell, a resource, a price, an amount and a room", typ, res)
+	}
+	id := w.nextEntityID("fixture-order")
+	if w.orders == nil {
+		w.orders = map[string]*Order{}
+	}
+	w.orders[id] = &Order{
+		ID: id, Created: w.GameTime, Type: typ, ResourceType: res, Price: price,
+		TotalAmount: amount, RemainingAmount: amount, Amount: amount, RoomName: roomName, Active: true,
+	}
+	return id, nil
+}
+
 // AddFixtureResource drops amount of energy on (x, y) in roomName, merged with a pile already
 // there, and returns the pile's id.
 func (w *World) AddFixtureResource(roomName string, x, y, amount int) (string, error) {

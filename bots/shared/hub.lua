@@ -1,11 +1,12 @@
 -- hub.lua: the hub creep, which carries between a colony's storage and terminal so the terminal
 -- holds the energy and minerals Trade (trade.lua) deals with, and loads and empties the labs for
--- the colony's reactions (labs.lua).
+-- the colony's reactions (labs.lua), and stocks and empties the factory (factory.lua).
 
 local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
 local Trade <const> = require("trade")
 local Labs <const> = require("labs")
+local Factory <const> = require("factory")
 
 local Hub = {}
 
@@ -36,7 +37,9 @@ function Hub.run(creep)
         end
     end
     local rooms = screeps.Memory.rooms
-    local job = Labs.hubJob(room, (rooms and rooms[room.name]) or {}, creep.store:getCapacity())
+    local rmem = (rooms and rooms[room.name]) or {}
+    local job = Labs.hubJob(room, rmem, creep.store:getCapacity())
+        or Factory.hubJob(room, rmem, creep.store:getCapacity())
     if job then
         m.hubTo = (job.to == storage and "storage") or (job.to == terminal and "terminal") or job.to.id
         reach(creep, creep:withdraw(job.from, job.res, job.amount), job.from)
