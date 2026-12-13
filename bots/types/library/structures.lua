@@ -138,6 +138,15 @@ function StructureLab:unboostCreep(creep) end
 ---@field store Store
 ---@field cooldown integer ticks until it can produce again
 ---@field level? integer
+local StructureFactory = {}
+
+---Makes COMMODITIES[resourceType].amount of resourceType from its components, then cools down
+---for its cooldown. ERR_TIRED while cooling, ERR_INVALID_ARGS for no such commodity,
+---ERR_INVALID_TARGET for one of another level, ERR_RCL_NOT_ENOUGH, ERR_BUSY for a level one
+---not operated, ERR_NOT_ENOUGH_RESOURCES, ERR_FULL.
+---@param resourceType ResourceType
+---@return ScreepsReturnCode
+function StructureFactory:produce(resourceType) end
 
 ---@class StructureTerminal : Structure
 ---@field store Store

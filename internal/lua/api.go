@@ -429,6 +429,17 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	}
 	tblSet(mod, "REACTIONS", rt.TableValue(reactions))
 	tblSet(mod, "REACTION_TIME", rt.TableValue(makeIntTable(engine.ReactionTime)))
+	// COMMODITIES[product] is {amount, cooldown, level (nil for none), components}.
+	commodities := rt.NewTableWithCapacity(0, len(engine.Commodities))
+	for product, c := range engine.Commodities {
+		r := rt.NewTable()
+		tblSet(r, "amount", rt.IntValue(int64(c.Amount)))
+		tblSet(r, "cooldown", rt.IntValue(int64(c.Cooldown)))
+		setOpt(r, "level", c.Level != 0, rt.IntValue(int64(c.Level)))
+		tblSet(r, "components", rt.TableValue(makeIntTable(c.Components)))
+		tblSet(commodities, product, rt.TableValue(r))
+	}
+	tblSet(mod, "COMMODITIES", rt.TableValue(commodities))
 
 	// LOOK.* lookForAt type constants
 	tblSet(mod, "LOOK", rt.TableValue(makeStrTable(map[string]string{
@@ -649,6 +660,12 @@ func (vm *BotVM) initMetatables() {
 		"unboostCreep":    {vm.labBoost(engine.LabUnboostCreep), 2},
 		"isActive":        {vm.structureIsActive, 1},
 		"destroy":         {vm.structureDestroy, 1},
+	})
+
+	vm.factoryMT = makeMT(map[string]methodSpec{
+		"produce":  {vm.factoryProduce, 2},
+		"isActive": {vm.structureIsActive, 1},
+		"destroy":  {vm.structureDestroy, 1},
 	})
 
 	vm.initFlagMT()
@@ -3017,6 +3034,18 @@ func appendRoomEdge(coords [][2]int, room *engine.Room, edge int) [][2]int {
 		}
 	}
 	return coords
+}
+
+// factoryProduce is StructureFactory.produce(resourceType).
+func (vm *BotVM) factoryProduce(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	res, _ := argAt(c, 1).TryString()
+	vm.charge(chargeIntent)
+	code := vm.world.QueueProduce(vm.UserID, engine.ProduceRequest{FactoryID: id, ResourceType: res})
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
 // labCall queues a lab method built from its arguments. A reagent lab or creep that is no

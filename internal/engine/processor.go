@@ -78,6 +78,7 @@ func (w *World) Step() {
 	processCreepActions(w, pending.creeps, deltas)
 	processTowers(w, pending.towers, deltas)
 	processLabs(w, pending.labs)
+	processProduces(w, pending.produces)
 	processCoreActions(w, pending.cores)
 	tickLinks(w, active)
 	stageTerminalSends(w, pending.sends)

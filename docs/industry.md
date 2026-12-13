@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 3 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 4 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -246,11 +246,14 @@ rooms and can go in either order; Phase 5 needs both.
    creep sets it (Phase 5), as in `game/structures.js`; `STRUCTURE.FACTORY` and `screeps.FACTORY`
    (`CAPACITY`, `HITS`). Buildable, saved, imported, on the minimap and in the sandbox's Place menu
    (`internal/engine/factory_test.go`, `internal/lua/factory_test.go`).
-4. **Commodities and `produce`.** `screeps.COMMODITIES` checked against a dump of
-   `common/constants.js`; `factory:produce` for recipes with no level, with the reference's checks,
-   codes and cooldowns (`factories/produce.js`); a recipe with a level returns what the reference
-   gives a level-0 factory. NPCs buy the level-0 commodities, priced above their inputs as
-   compounds are. Depends on 3.
+4. **Commodities and `produce`.** Done: `screeps.COMMODITIES` is the reference table, checked
+   against a dump of `common/constants.js` (`TestCommoditiesMatchReference`); `factory:produce`
+   with `game/structures.js`'s codes and order and `factories/produce.js`'s effect and cooldown
+   (`internal/engine/factory.go`). A recipe with a level gets `ERR_INVALID_TARGET` from a
+   level-0 factory, as in the reference. NPCs buy the bars and the commodities with no level at
+   their components' worth times 1.2, as compounds are priced, energy counting for nothing
+   (`withCommodityPrices`; the battery keeps its own price). `ColonyOutput` and `sim-bench` count
+   the units factories make.
 5. **Cross-room hauling parity.** `CostMatrix` serialisation and `Memory._move` (parity §1),
    which hauling from highway rooms is the first to lean on. Independent of 1–4.
 6. **`starter` deposits.** Scouts note deposits in the highway rooms near the colony; when one's

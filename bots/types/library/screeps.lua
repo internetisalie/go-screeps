@@ -508,6 +508,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field MARKET ScreepsMarketConst
 ---@field LAB ScreepsLabConst
 ---@field REACTIONS table<ResourceType, table<ResourceType, ResourceType>> what two reagents make, either way round
+---@field COMMODITIES table<ResourceType, { amount: integer, cooldown: integer, level?: integer, components: table<ResourceType, integer> }> what a factory makes, from what
 ---@field REACTION_TIME table<ResourceType, integer> the lab cooldown a reaction making the compound leaves
 ---@field ORDER ScreepsOrder
 ---@field CONTROLLER_STRUCTURES table<StructureType, table<integer, integer>> how many of each structure a room may have at RCL 0–8

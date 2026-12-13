@@ -77,3 +77,22 @@ func TestNPCsBuyCompounds(t *testing.T) {
 		}
 	}
 }
+
+// NPCs buy the bars and the commodities with no level at their components' worth (energy
+// counting for nothing) times compoundMarkup, components first; the battery keeps its price.
+func TestNPCCommodityPrices(t *testing.T) {
+	bar := 500 * 1.5 / 100 * 1.2
+	want := map[string]float64{
+		ResourceUtriumBar: bar, ResourceOxidant: 500 * 1.0 / 100 * 1.2, ResourcePurifier: 500 * 3.0 / 100 * 1.2,
+		ResourceGhodiumMelt: 500 * 8.64 / 100 * 1.2, ResourceWire: (20*bar + 100*5) / 20 * 1.2,
+		ResourceCondensate: (20*bar + 100*5) / 20 * 1.2, ResourceBattery: 8, ResourceUtrium: 1.5,
+	}
+	for res, p := range want {
+		if got := npcBasePrice[res]; math.Abs(got-p) > 1e-9 {
+			t.Errorf("%s base price %v, want %v", res, got, p)
+		}
+	}
+	if p, ok := npcBasePrice[ResourceEnergy]; ok {
+		t.Errorf("energy priced at %v", p)
+	}
+}

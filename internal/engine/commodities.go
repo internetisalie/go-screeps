@@ -1,7 +1,7 @@
 package engine
 
-// Deposit, commodity and bar resources. This engine has no factories or deposits; they exist
-// as the loot strongholds hold (common/lib/strongholds.js).
+// Deposit, commodity and bar resources: what deposits give, factories make (COMMODITIES, in
+// commodity_recipes.go) and strongholds hold as loot (common/lib/strongholds.js).
 const (
 	ResourceSilicon = "silicon"
 	ResourceMetal   = "metal"

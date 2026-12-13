@@ -102,3 +102,128 @@ func TestFactoryImportRoundTrip(t *testing.T) {
 	}
 	check("saved and loaded", w2)
 }
+
+// factoryRoom is terminalRoom at RCL 7 with a built factory at 20,20 holding store.
+func factoryRoom(t *testing.T, store map[string]int) (*World, *Room, string, *Entity) {
+	t.Helper()
+	w, room, owner := terminalRoom(t, 7)
+	f := newBuiltStructure(w, room, owner, StructureFactory, 20, 20)
+	room.Entities[f.ID] = f
+	for res, n := range store {
+		f.Store[res] = n
+	}
+	return w, room, owner, f
+}
+
+// produce makes a recipe's amount from its components, and the factory cools down for the
+// recipe's cooldown from the tick the bot saw (factories/produce.js). A second call the same
+// tick replaces the first.
+func TestFactoryProduce(t *testing.T) {
+	w, _, owner, f := factoryRoom(t, map[string]int{ResourceUtrium: 600, ResourceEnergy: 250})
+	w.TrackOutput()
+	if code := w.QueueProduce(owner, ProduceRequest{FactoryID: f.ID, ResourceType: ResourceBattery}); code != ErrNotEnoughResources {
+		t.Fatalf("battery from 250 energy: %d, want ERR_NOT_ENOUGH_RESOURCES", code)
+	}
+	if code := w.QueueProduce(owner, ProduceRequest{FactoryID: f.ID, ResourceType: ResourceUtrium}); code != ErrNotEnoughResources {
+		t.Fatalf("U with no bars: %d", code)
+	}
+	if code := w.QueueProduce(owner, ProduceRequest{FactoryID: f.ID, ResourceType: ResourceUtriumBar}); code != OK {
+		t.Fatalf("utrium_bar: %d", code)
+	}
+	seen := w.GameTime
+	w.Step()
+	if f.Store[ResourceUtriumBar] != 100 || f.Store[ResourceUtrium] != 100 || f.Store[ResourceEnergy] != 50 {
+		t.Errorf("store after a utrium_bar: %v", f.Store)
+	}
+	if f.CooldownTime != seen+20 {
+		t.Errorf("cooldownTime %d, want %d", f.CooldownTime, seen+20)
+	}
+	if out := w.ColonyOutput(owner); out.CommoditiesProduced != 100 {
+		t.Errorf("CommoditiesProduced %d, want 100", out.CommoditiesProduced)
+	}
+	if f.ActionLog["produce"] == (ActionTarget{}) {
+		t.Error("no produce action logged")
+	}
+	if code := w.QueueProduce(owner, ProduceRequest{FactoryID: f.ID, ResourceType: ResourceUtriumBar}); code != ErrTired {
+		t.Errorf("produce while cooling: %d, want ERR_TIRED", code)
+	}
+
+	// The last of two calls in a tick is the one that runs.
+	w2, _, owner2, f2 := factoryRoom(t, map[string]int{ResourceEnergy: 1000, ResourceOxygen: 500})
+	w2.QueueProduce(owner2, ProduceRequest{FactoryID: f2.ID, ResourceType: ResourceBattery})
+	w2.QueueProduce(owner2, ProduceRequest{FactoryID: f2.ID, ResourceType: ResourceOxidant})
+	w2.Step()
+	if f2.Store[ResourceOxidant] != 100 || f2.Store[ResourceBattery] != 0 || f2.Store[ResourceEnergy] != 800 {
+		t.Errorf("store after battery then oxidant: %v", f2.Store)
+	}
+}
+
+// produce's codes in game/structures.js's order.
+func TestFactoryProduceCodes(t *testing.T) {
+	w, room, owner, f := factoryRoom(t, map[string]int{ResourceUtrium: 500, ResourceEnergy: 200})
+	queue := func(res string) int { return w.QueueProduce(owner, ProduceRequest{FactoryID: f.ID, ResourceType: res}) }
+	if code := w.QueueProduce(w.EnsureUser("Other"), ProduceRequest{FactoryID: f.ID, ResourceType: ResourceUtriumBar}); code != ErrNotOwner {
+		t.Errorf("another player's factory: %d, want ERR_NOT_OWNER", code)
+	}
+	if code := queue("gold"); code != ErrInvalidArgs {
+		t.Errorf("no such commodity: %d, want ERR_INVALID_ARGS", code)
+	}
+	if code := queue(ResourceSwitch); code != ErrInvalidTarget {
+		t.Errorf("a level-1 commodity at level 0: %d, want ERR_INVALID_TARGET", code)
+	}
+	f.Level = 1
+	f.Store[ResourceWire] = 40
+	f.Store[ResourceOxidant] = 95
+	f.Store[ResourceUtriumBar] = 35
+	f.Store[ResourceEnergy] = 220
+	if code := queue(ResourceSwitch); code != ErrBusy {
+		t.Errorf("a level-1 commodity at level 1, not operated: %d, want ERR_BUSY", code)
+	}
+	f.Level = 0
+	if code := queue(ResourceUtriumBar); code != OK {
+		t.Errorf("utrium_bar: %d, want OK", code)
+	}
+	// U from a bar takes 300 and makes 500: it fits with 200 free, not with 199.
+	f.Store[ResourceUtriumBar] = 100
+	f.AddStore(ResourceHydrogen, f.FreeCapacity(ResourceHydrogen)-200)
+	if code := queue(ResourceUtrium); code != OK {
+		t.Errorf("U that just fits: %d, want OK", code)
+	}
+	f.Store[ResourceHydrogen]++
+	if code := queue(ResourceUtrium); code != ErrFull {
+		t.Errorf("U one over: %d, want ERR_FULL", code)
+	}
+	// No storeCapacity is ERR_FULL, even for a recipe that shrinks the store.
+	f.Store[ResourceHydrogen] = 0
+	f.StoreCapacity = 0
+	if code := queue(ResourceUtriumBar); code != ErrFull {
+		t.Errorf("utrium_bar with no capacity: %d, want ERR_FULL", code)
+	}
+	f.StoreCapacity = FactoryCapacity
+	room.FindController().Level = 6
+	if code := queue(ResourceUtriumBar); code != ErrRCLNotEnough {
+		t.Errorf("at RCL 6: %d, want ERR_RCL_NOT_ENOUGH", code)
+	}
+	f.CooldownTime = w.GameTime + 1
+	if code := queue(ResourceUtriumBar); code != ErrTired {
+		t.Errorf("cooling: %d, want ERR_TIRED", code)
+	}
+	lab := newBuiltStructure(w, room, owner, StructureLab, 30, 30)
+	room.Entities[lab.ID] = lab
+	if code := w.QueueProduce(owner, ProduceRequest{FactoryID: lab.ID, ResourceType: ResourceUtriumBar}); code != ErrInvalidTarget {
+		t.Errorf("produce on a lab: %d, want ERR_INVALID_TARGET", code)
+	}
+}
+
+// The processor checks again: components taken out after the call leave nothing made.
+func TestFactoryProduceRechecks(t *testing.T) {
+	w, _, owner, f := factoryRoom(t, map[string]int{ResourceUtrium: 500, ResourceEnergy: 200})
+	if code := w.QueueProduce(owner, ProduceRequest{FactoryID: f.ID, ResourceType: ResourceUtriumBar}); code != OK {
+		t.Fatal(code)
+	}
+	f.Store[ResourceEnergy] = 199
+	w.Step()
+	if f.Store[ResourceUtriumBar] != 0 || f.Store[ResourceUtrium] != 500 || f.CooldownTime != 0 {
+		t.Errorf("made with 199 energy: %v, cooldownTime %d", f.Store, f.CooldownTime)
+	}
+}

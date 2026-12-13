@@ -27,28 +27,26 @@ const (
 	npcMaxAmount    = 20000
 )
 
-// npcBasePrice is each resource's base price in credits. A bar costs about five of its mineral
-// and its energy; each commodity level is worth about five of the one below. Ghodium and the lab
-// compounds are priced from their reagents (withCompoundPrices).
-var npcBasePrice = withCompoundPrices(map[string]float64{
+// npcBasePrice is each resource's base price in credits. Ghodium and the lab compounds are
+// priced from their reagents (withCompoundPrices), and the bars and the commodities a factory
+// makes with no level from their components (withCommodityPrices); above those, each commodity
+// level is worth about five of the one below.
+var npcBasePrice = withCommodityPrices(withCompoundPrices(map[string]float64{
 	ResourceHydrogen: 1, ResourceOxygen: 1,
 	ResourceUtrium: 1.5, ResourceLemergium: 1.5, ResourceKeanium: 1.5, ResourceZynthium: 1.5,
 	ResourceCatalyst: 3,
 
 	ResourceSilicon: 5, ResourceMetal: 5, ResourceBiomass: 5, ResourceMist: 5,
 
-	ResourceUtriumBar: 8, ResourceLemergiumBar: 8, ResourceZynthiumBar: 8, ResourceKeaniumBar: 8,
-	ResourceGhodiumMelt: 8, ResourceOxidant: 8, ResourceReductant: 8, ResourcePurifier: 15,
 	ResourceBattery:   8,
 	ResourceComposite: 50, ResourceCrystal: 50, ResourceLiquid: 50,
 
-	ResourceWire: 15, ResourceCell: 15, ResourceAlloy: 15, ResourceCondensate: 15,
 	ResourceSwitch: 400, ResourcePhlegm: 400, ResourceTube: 400, ResourceConcentrate: 400,
 	ResourceTransistor: 2000, ResourceTissue: 2000, ResourceFixtures: 2000, ResourceExtract: 2000,
 	ResourceMicrochip: 10000, ResourceMuscle: 10000, ResourceFrame: 10000, ResourceSpirit: 10000,
 	ResourceCircuit: 40000, ResourceOrganoid: 40000, ResourceHydraulics: 40000, ResourceEmanation: 40000,
 	ResourceDevice: 150000, ResourceOrganism: 150000, ResourceMachine: 150000, ResourceEssence: 150000,
-})
+}))
 
 // compoundMarkup is what a reaction adds to its reagents' worth: one unit of each makes one of
 // the product, so a colony that reacts its own minerals sells for a fifth more than raw, while
@@ -73,6 +71,36 @@ func withCompoundPrices(prices map[string]float64) map[string]float64 {
 	}
 	for product := range ReactionTime {
 		price(product)
+	}
+	return prices
+}
+
+// withCommodityPrices adds to prices every product of a COMMODITIES recipe with no level not
+// priced already: its components' worth for one unit, times compoundMarkup, components first.
+// Energy counts for nothing, as NPCs do not trade it; the battery, made of energy alone, keeps
+// its own price.
+func withCommodityPrices(prices map[string]float64) map[string]float64 {
+	var price func(res string) float64
+	price = func(res string) float64 {
+		if p, ok := prices[res]; ok || res == ResourceEnergy {
+			return p
+		}
+		recipe, ok := Commodities[res]
+		if !ok || recipe.Level != 0 {
+			return 0
+		}
+		worth := 0.0
+		for c, n := range recipe.Components {
+			worth += price(c) * float64(n)
+		}
+		p := worth / float64(recipe.Amount) * compoundMarkup
+		prices[res] = p
+		return p
+	}
+	for product, recipe := range Commodities {
+		if recipe.Level == 0 {
+			price(product)
+		}
 	}
 	return prices
 }

@@ -1,0 +1,108 @@
+package engine
+
+import "fmt"
+
+// ProduceRequest is StructureFactory.produce(resourceType).
+type ProduceRequest struct {
+	FactoryID, ResourceType string
+}
+
+// QueueProduce validates produce as game/structures.js does and queues it. A second call on a
+// factory this tick replaces the first, as intents.set does.
+func (w *World) QueueProduce(user string, r ProduceRequest) int {
+	return w.queueActor(user, r.FactoryID, false, r.validate, func(p *pendingRequests) {
+		for i, q := range p.produces {
+			if q.FactoryID == r.FactoryID {
+				p.produces[i] = r
+				return
+			}
+		}
+		p.produces = append(p.produces, r)
+	})
+}
+
+func (r ProduceRequest) validate(v actorContext) int {
+	f := v.actor
+	if f.Type != StructureFactory {
+		return ErrInvalidTarget
+	}
+	if f.CooldownTime > v.w.GameTime {
+		return ErrTired
+	}
+	recipe, ok := Commodities[r.ResourceType]
+	if !ok {
+		return ErrInvalidArgs
+	}
+	if recipe.Level != 0 && recipe.Level != f.Level {
+		return ErrInvalidTarget
+	}
+	if !structureActive(v.room, f) {
+		return ErrRCLNotEnough
+	}
+	return produceStoreCode(f, recipe)
+}
+
+// produceStoreCode is produce's last checks, on the factory's level effect and its store.
+// PWR_OPERATE_FACTORY effects are not modelled yet, so a levelled factory never has one.
+func produceStoreCode(f *Entity, recipe Commodity) int {
+	if recipe.Level != 0 && f.Level > 0 {
+		return ErrBusy
+	}
+	used := 0
+	for res, n := range recipe.Components {
+		if f.Store[res] < n {
+			return ErrNotEnoughResources
+		}
+		used += n
+	}
+	// structures.js also refuses no storeCapacity, which this already does: a store holds its
+	// components, and a recipe makes at least 1.
+	if f.UsedCapacity("")-used+recipe.Amount > f.StoreCapacity {
+		return ErrFull
+	}
+	return OK
+}
+
+// processProduces runs factories/produce.js for each queued produce, checking again against the
+// tick the bots saw.
+func processProduces(w *World, requests []ProduceRequest) {
+	now := w.GameTime - 1
+	for _, r := range requests {
+		f := w.getEntityLocked(r.FactoryID)
+		if f == nil || f.Type != StructureFactory {
+			continue
+		}
+		room := w.Rooms[f.Room]
+		recipe, ok := Commodities[r.ResourceType]
+		if !ok || room == nil || recipe.Level != 0 && recipe.Level != f.Level || f.CooldownTime > now ||
+			!structureActive(room, f) || produceStoreCode(f, recipe) != OK {
+			continue
+		}
+		for res, n := range recipe.Components {
+			f.Store[res] -= n
+			if f.Store[res] == 0 {
+				delete(f.Store, res)
+			}
+		}
+		f.Store[r.ResourceType] += recipe.Amount
+		f.CooldownTime = now + int64(recipe.Cooldown)
+		f.SetAction("produce", f.X, f.Y)
+		w.noteProduced(room, f, r.ResourceType, recipe.Amount)
+	}
+}
+
+// EventFactory is the world event kind of a factory starting a new product.
+const EventFactory = "factory"
+
+// noteProduced counts what a factory made and records an event when it makes something other
+// than the last thing it made.
+func (w *World) noteProduced(room *Room, f *Entity, product string, amount int) {
+	if o := w.output[f.User]; o != nil {
+		o.CommoditiesProduced += int64(amount)
+	}
+	if product == f.LabProduct {
+		return
+	}
+	f.LabProduct = product
+	w.recordEventLocked(room.Name, EventFactory, fmt.Sprintf("%s's factory began %s", w.userNameLocked(f.User), product), f)
+}

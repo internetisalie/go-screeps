@@ -126,7 +126,8 @@ type Entity struct {
 	// but neither counts toward the room's energy nor is drawn from.
 	Off bool
 
-	// Lab: the product it last made, so a new one is an event (EventLab).
+	// Lab or factory: the product it last made, so a new one is an event (EventLab,
+	// EventFactory).
 	LabProduct string
 
 	// Per-tick action log for renderer beams

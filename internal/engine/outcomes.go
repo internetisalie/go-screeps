@@ -6,11 +6,12 @@ package engine
 // The market counts are the colony's deals, whichever side made them: MineralsSold and
 // MineralsBought are units of resources other than energy, and MarketVolume is the credits
 // those deals moved, energy included, in millicredits. CompoundsReacted is the units its labs'
-// runReaction made, and PartsBoosted the creep parts its labs' boostCreep boosted.
+// runReaction made, PartsBoosted the creep parts its labs' boostCreep boosted, and
+// CommoditiesProduced the units its factories made.
 type ColonyOutput struct {
 	EnergyDelivered, BuildProgress, StructuresCompleted, UpgradeProgress, CreepsSpawned int64
 	MineralsExtracted, MineralsSold, MineralsBought, MarketVolume                       int64
-	CompoundsReacted, PartsBoosted                                                      int64
+	CompoundsReacted, PartsBoosted, CommoditiesProduced                                 int64
 }
 
 func (w *World) TrackOutput() {
