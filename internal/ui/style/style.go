@@ -41,7 +41,7 @@ type (
 	Emblem   struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
 	Gauge    struct{ Cooldown, Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
 	Icon     struct{ Event, Entity map[string]geom.Color }
-	Map      struct{ Background, CenterTick, CenterWash, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, NeutralBuilding, NeutralStructure, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Void, Wall, WorldEdge geom.Color }
+	Map      struct{ Background, CenterTick, CenterWash, ClosedRoom, Highway, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, Keeper, NeutralBuilding, NeutralStructure, OpenRoom, Plain, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Void, Wall, WorldEdge geom.Color }
 	Owner    struct{ Border, Surface, Text geom.Color }
 	Playback struct{ Running, RunningBorder geom.Color }
 	Status   struct{ Accent, Combat, Danger, Info, Raid, Success, Warning geom.Color }
@@ -231,6 +231,10 @@ var Default = &Style{
 		Swamp:            geom.Hex(0x0f201b),
 		SwampDense:       geom.Hex(0x132b22),
 		Void:             geom.Hex(0x03060a),
+		ClosedRoom:       geom.Hex(0x10241b),
+		OpenRoom:         geom.Hex(0x2f7a45),
+		Highway:          geom.Hex(0x7d93ab),
+		Keeper:           geom.Hex(0xf0b43c),
 		Wall:             geom.Hex(0x070b11),
 		WorldEdge:        geom.RGBA(0.98, 0.75, 0.30, 0.85),
 	},

@@ -519,9 +519,18 @@ the format is in [engine.md](engine.md#persistence).
     controller in the new rooms is left out, and the summary counts it. For an imported world (`-db`,
     `-migrate`) the choice is **Import again**: the file's rooms and bots, with no seed or map.
 
-  A preset builds its world (`buildMatch`: the sector holding the launch room from the seed, as the
-  launch makes it, its bots claiming their rooms) whenever the choice or seed changes, about 70 ms; Industry takes about half a second more to develop its colonies. The right side maps that world
-  like the minimap, each bot's name in its room, over a line of rooms, bots, invaders and strongholds.
+  On the right: **World size**, a segmented control of 1 × 1 sector, 2 × 2 or 3 × 3 (`newWorldSizes`;
+  the launch's `-world-size` to begin with, none lit for a size not offered), with the rooms it holds
+  and about what it costs a tick with no bots; the map; a **Highways** switch (`-highways` to begin
+  with); and a line of rooms, bots, invaders and strongholds. A preset builds its world (`buildMatch`:
+  the world of that size grown from the launch room's sector, from the seed, as the launch makes it,
+  its bots claiming their rooms in the launch room's sector) whenever the choice, seed, size or
+  Highways changes: about 70 ms a sector; Industry takes about half a second more to develop its
+  colonies. The map (`world_preview.go`) draws every room of that world as one tile, shaded from dark
+  to light green by how much of it is not wall, highways pale grey-blue, keeper rooms with an amber
+  dot, the world's edge in amber, and each bot as a location pin in its room (the first bot's green,
+  drawn on top, the others red) with its name beside it; names on one side of their pins stack so
+  none overlaps (`spreadPinLabels`).
   Under both columns the step warns that the current world and its autosave are deleted, before any
   choice is made. Cancel holds the keyboard.
 

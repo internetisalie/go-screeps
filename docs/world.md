@@ -4,11 +4,10 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-13):** tasks 1 to 6 are done, and task 7 in the engine and flags. A new world is
-generated whole, its edge closed, at the size `-world-size` gives (one sector by default) grown from
-the launch room's sector; new worlds have highway rooms unless `-highways=false`; a save without
-bounds gets the sectors holding its rooms; viewing never adds rooms; and bots stay inside. Left: the
-New World dialog's size and Highways controls (task 7) and task 8.
+**Status (2026-12-13):** tasks 1 to 7 are done. A new world is generated whole, its edge closed, at
+the size chosen in the New World dialog or with `-world-size` (one sector by default), grown from the
+launch room's sector; new worlds have highway rooms unless turned off; a save without bounds gets the
+sectors holding its rooms; viewing never adds rooms; and bots stay inside. Task 8 is left.
 
 ## What happens today
 
@@ -94,15 +93,15 @@ New World dialog's size and Highways controls (task 7) and task 8.
    `Game.map.describeExits`, which lists only rooms that exist, so they stay inside. Two 30,000-tick
    `sim-bench` matches, the default one and one in the sector's corner (`-home W1N2 -rival W2N1`),
    ran with no bot errors, and `make scenario` passes (51 tests).
-7. **World size at creation.** Done in the engine and flags: `presets.WorldSize` (`-world-size WxH`
-   on the viewer and `sim-bench`, 1 to 9 sectors each way) grows the launch room's sector by whole
-   sectors away from the 0 lines, so a world stays in one quadrant; `presets.WorldShape` adds
-   `NoHighways` (`-highways=false`), and `buildMatch` and the launch generate from it. A preset
-   places its bots in the launch room's sector. Tests in `internal/presets/world_shape_test.go`,
-   `launch_bounds_test.go`, `match_presets_test.go` and `cmd/sim-bench/attach_test.go`. Left: the New
-   World dialog's size choice (1 × 1 sector, the default as on the reference server, 2 × 2 or 3 × 3,
-   with each one's cost a tick) and Highways toggle, and its preview map of the whole world with the
-   edge drawn; built from the mockup picked.
+7. **World size at creation. Done.** `presets.WorldSize` (`-world-size WxH` on the viewer and
+   `sim-bench`, 1 to 9 sectors each way) grows the launch room's sector by whole sectors away from the
+   0 lines, so a world stays in one quadrant; `presets.WorldShape` adds `NoHighways`
+   (`-highways=false`), and `buildMatch` and the launch generate from it. A preset places its bots in
+   the launch room's sector. The New World dialog's World step offers 1 × 1 sector, 2 × 2 or 3 × 3
+   with each one's rooms and cost a tick, and a Highways switch, beside a map of the whole world: a
+   shaded tile a room and a location pin a bot (`world_preview.go`). Tests in
+   `internal/presets/world_shape_test.go`, `launch_bounds_test.go`, `match_presets_test.go`,
+   `world_preview_test.go`, `new_world_test.go` and `cmd/sim-bench/attach_test.go`.
 8. **Benchmarks and docs.** `sim-bench` throughput on the default world before and after;
    [engine.md](engine.md) world generation and headless runs, [ui.md](ui.md) for the edge.
 

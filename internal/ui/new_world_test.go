@@ -167,3 +167,49 @@ func TestNewWorldPlayersPickCompositions(t *testing.T) {
 func countLabel(tt *gowakutest.Tester, label string) int {
 	return len(tt.FindAll(label))
 }
+
+// The World step's size and Highways controls shape the world the map shows and Start runs.
+func TestNewWorldSizeAndHighways(t *testing.T) {
+	tt, _, shows := viewerTester(t)
+	tt.Tap("Snapshots")
+	tt.Settle()
+	tt.Tap("New world…")
+	tt.Settle()
+	if !shows("121 rooms · about 0.5 ms a tick with no bots") {
+		t.Fatalf("no one-sector size note:\n%s", tt.Dump())
+	}
+	tt.Tap("2 × 2")
+	tt.Settle()
+	tt.Tap("Highways")
+	tt.Settle()
+	if !shows("441 rooms · about 1.7 ms a tick with no bots") || !shows("441 rooms · 2 bots · Invaders on · Strongholds off") || !shows("Highways") {
+		t.Fatalf("2 × 2 did not make a 441-room world:\n%s", tt.Dump())
+	}
+	highwaysOff := func() bool {
+		_, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return n.Label == "Highways" && n.Value == "off" })
+		return ok
+	}
+	if !highwaysOff() {
+		t.Fatalf("the Highways switch did not turn off:\n%s", tt.Dump())
+	}
+	tt.Tap("Next: Players")
+	tt.Settle()
+	tt.Tap("Back")
+	tt.Settle()
+	if !highwaysOff() || !shows("441 rooms · about 1.7 ms a tick with no bots") {
+		t.Fatalf("Back lost the size or Highways:\n%s", tt.Dump())
+	}
+	tt.Tap("Next: Players")
+	tt.Settle()
+	tt.Tap("Next: Start")
+	tt.Settle()
+	tt.Tap("Start world")
+	tt.WaitUntil(func() bool {
+		_, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return strings.Contains(n.Label, "Rooms 441") })
+		return ok
+	}, 10*time.Second)
+	tt.Settle()
+	if _, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return strings.Contains(n.Label, "Rooms 441") }); !ok {
+		t.Fatalf("the started world is not 441 rooms:\n%s", tt.Dump())
+	}
+}

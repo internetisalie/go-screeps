@@ -29,7 +29,7 @@ The order of the remaining work. Each step's detail and open decisions are in th
 
 | # | Step | Document | Waits for |
 | --- | --- | --- | --- |
-| 1 | World task 7's New World dialog controls and task 8 (tasks 1–6 and task 7's flags are done): size and Highways choices in New World, benchmarks | [world.md](world.md) | — |
+| 1 | World task 8 (tasks 1–7 are done): benchmarks and docs | [world.md](world.md) | — |
 | 2 | Industry Phase 3: deposits, factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | The factory-tier decision (highway rooms are done) |
 | 3 | The partial Industry & Trade use cases: five come with step 2, UC-10.5 needs the Colonies sector map | [ui-use-cases.md](ui-use-cases.md) | Step 2 for five of the six |
 | 4 | Industry Phase 4 (optional): late-game parity | [industry.md](industry.md) | Step 2 |

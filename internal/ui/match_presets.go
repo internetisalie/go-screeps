@@ -125,6 +125,8 @@ type builtMatch struct {
 	home  string
 	seed  int64
 	bots  []matchBot
+	// preview is the world as the New World dialog's map draws it.
+	preview worldPreview
 }
 
 // buildMatch makes p's world from seed: the world of shape holding home, as the
@@ -135,7 +137,7 @@ func buildMatch(p matchPreset, home string, seed int64, strongholds bool, shape 
 	_ = shape.Generate(w, seed, home) // a home that is no room name generates nothing
 	w.SetInvaders(p.invaders)
 	w.SetStrongholds(p.strongholds && strongholds)
-	m := builtMatch{world: w, home: home, seed: seed}
+	m := builtMatch{world: w, home: home, seed: seed, preview: previewOf(w)}
 	for _, b := range p.place(w, home) {
 		if _, err := w.SpawnBot(b.name, b.room); err == nil {
 			m.bots = append(m.bots, b)

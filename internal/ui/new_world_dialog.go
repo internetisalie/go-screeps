@@ -18,7 +18,6 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/field"
 
-	"go-screeps/internal/engine"
 	"go-screeps/internal/presets"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
@@ -27,8 +26,18 @@ import (
 // newWorldWarning is what the New World dialog says starting loses.
 const newWorldWarning = "The current world and its autosave are deleted. Save a snapshot first to keep it."
 
-// newWorldMap is the side of the New World dialog's map of the 5×5 rooms.
-const newWorldMap = 300
+// newWorldMap is the side of the New World dialog's map of the whole world.
+const newWorldMap = 280
+
+// newWorldColumn is the width of the World step's column of world controls beside the presets.
+const newWorldColumn = 300
+
+// newWorldSizes are the world sizes the New World dialog offers, in sectors each way.
+var newWorldSizes = []presets.WorldSize{{Across: 1, Down: 1}, {Across: 2, Down: 2}, {Across: 3, Down: 3}}
+
+// roomTickCost is about how long World.Step takes a room each tick with no bots, for the dialog's
+// note on a size's cost.
+const roomTickCost = 3.8e-3 // ms
 
 // newWorldWidth is the New World dialog's width, the Players step's matrix the widest page.
 const newWorldWidth = 960
@@ -36,7 +45,7 @@ const newWorldWidth = 960
 // newWorldBodyHeight is the height every step's page takes, the World step's the tallest, so the
 // dialog keeps its size and its stepper stays put from step to step; a longer list of players
 // scrolls.
-const newWorldBodyHeight = 450
+const newWorldBodyHeight = 500
 
 // newWorldStep is a page of the New World dialog.
 type newWorldStep int
@@ -243,16 +252,69 @@ func (d *newWorldState) stepper(th *theme.Theme) core.Widget {
 	return basic.Row{Main: layout.MainCenter, Cross: layout.CrossCenter, Spacing: 12, Children: row}
 }
 
-// worldPage is the first step: the presets, the seed and the map.
+// worldPage is the first step: the presets and the seed beside the world's size, its map and
+// whether it has highways.
 func (d *newWorldState) worldPage(th *theme.Theme) core.Widget {
 	left := append(d.choices(th), widgets.Divider(th), d.seedRow(th))
+	right := []core.Widget{d.sizeRow(th), basic.Center{Child: d.preview(th)}, d.highwaysRow(th), widgets.Muted(th, d.summary())}
 	return basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
 		basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
 			basic.Expanded{Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: left}},
-			basic.Column{Spacing: 8, Children: []core.Widget{d.preview(th), widgets.Muted(th, d.summary())}},
+			basic.SizedBox{Width: newWorldColumn, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: right}},
 		}},
 		newWorldWarningRow(th),
 	}}
+}
+
+// sizeRow picks the world's size, with what it holds and costs. A size from -world-size that
+// the dialog does not offer picks none of them.
+func (d *newWorldState) sizeRow(th *theme.Theme) core.Widget {
+	var labels []string
+	selected := -1
+	for i, s := range newWorldSizes {
+		label := fmt.Sprintf("%d × %d", s.Across, s.Down)
+		if i == 0 {
+			label += " sector"
+		}
+		labels = append(labels, label)
+		if s.String() == d.shape.Size.String() {
+			selected = i
+		}
+	}
+	var choose func(int)
+	if d.seedUsed() {
+		choose = func(i int) { d.setShape(presets.WorldShape{Size: newWorldSizes[i], NoHighways: d.shape.NoHighways}) }
+	}
+	rooms := d.shape.Size.Rooms()
+	note := fmt.Sprintf("%d rooms · about %.1f ms a tick with no bots", rooms, float64(rooms)*roomTickCost)
+	if !d.seedUsed() {
+		note = "An imported world keeps its own rooms."
+	}
+	return basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{
+		basic.Text{Content: "World size", Style: th.Text.Control},
+		control.SegmentedControl{Options: labels, Selected: selected, Label: "World size", OnChange: choose},
+		widgets.Muted(th, note),
+	}}
+}
+
+// highwaysRow turns highway rooms on or off.
+func (d *newWorldState) highwaysRow(th *theme.Theme) core.Widget {
+	var turn func(bool)
+	if d.seedUsed() {
+		turn = func(on bool) { d.setShape(presets.WorldShape{Size: d.shape.Size, NoHighways: !on}) }
+	}
+	return basic.Column{Cross: layout.CrossStretch, Spacing: 4, Children: []core.Widget{
+		basic.Row{Cross: layout.CrossCenter, Spacing: 12, Children: []core.Widget{
+			basic.Text{Content: "Highways", Style: th.Text.Control},
+			control.Switch{Value: !d.shape.NoHighways, Label: "Highways", OnChange: turn},
+		}},
+		widgets.Muted(th, "Rooms on the 0 and 10 lines have no controller, sources or mineral."),
+	}}
+}
+
+// setShape keeps each player's composition.
+func (d *newWorldState) setShape(shape presets.WorldShape) {
+	d.SetState(func() { d.shape = shape; d.rebuild() })
 }
 
 // startPage is the last step: what starts, with the map, and what starting loses.
@@ -364,7 +426,7 @@ func (d *newWorldState) seedRow(th *theme.Theme) core.Widget {
 	return basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: rows}
 }
 
-// preview is the map of the world Start runs, each bot named in its room.
+// preview is the map of the world Start runs: every room, each bot a pin in its room.
 func (d *newWorldState) preview(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	m := d.match
@@ -378,16 +440,13 @@ func (d *newWorldState) preview(th *theme.Theme) core.Widget {
 			Border: paint.Stroke{Width: 1, Color: sty.Surface.Border}, Child: basic.Center{Child: widgets.Muted(th, note)},
 		}
 	}
-	mm := sectorMinimap{width: newWorldMap, height: newWorldMap}
-	mm.sector.world, mm.sector.center = m.world, m.home
-	if len(m.bots) > 0 {
-		mm.sector.primaryOwner = m.bots[0].name
-	}
-	children := []core.Widget{mm}
-	cell := float32(newWorldMap) / 5
-	hx, hy, _ := engine.ParseRoomCoords(m.home)
+	painter := &worldPreviewPainter{preview: m.preview, style: sty}
+	children := []core.Widget{basic.SizedBox{Width: newWorldMap, Height: newWorldMap, Child: control.CustomPaint{Painter: painter}}}
+	cell, _, _ := m.preview.layout(newWorldMap)
+	r := pinRadius(cell)
+	var labels []pinLabel
 	for i, b := range m.bots {
-		bx, by, ok := engine.ParseRoomCoords(b.room)
+		at, ok := m.preview.pinPoint(b.room, newWorldMap)
 		if !ok {
 			continue
 		}
@@ -395,11 +454,21 @@ func (d *newWorldState) preview(th *theme.Theme) core.Widget {
 		if i == 0 {
 			ink = sty.Map.HomeUnit
 		}
-		children = append(children, basic.Positioned{Left: float32(bx-hx+2)*cell + 4, Top: float32(by-hy+2)*cell + cell - 22, Child: basic.Container{
-			Color: sty.Surface.Background, Radius: 4, Border: paint.Stroke{Width: 1, Color: ink},
+		// The home bot's pin is drawn last, on top of a rival's next door.
+		painter.pins = append([]previewPin{{room: b.room, color: ink}}, painter.pins...)
+		labels = append(labels, pinLabel{name: b.name, ink: ink, at: at, right: at.X <= newWorldMap*0.6})
+	}
+	for _, l := range spreadPinLabels(labels, r) {
+		label := basic.Container{
+			Color: sty.Surface.Background, Radius: 4, Border: paint.Stroke{Width: 1, Color: l.ink},
 			Padding: geom.Insets{Left: 4, Right: 4, Top: 1, Bottom: 1},
-			Child:   basic.Text{Content: b.name, Style: th.Text.Caption.WithColor(ink).WithMaxLines(1)},
-		}})
+			Child:   basic.Text{Content: l.name, Style: th.Text.Caption.WithColor(l.ink).WithMaxLines(1)},
+		}
+		if l.right {
+			children = append(children, basic.Positioned{Left: l.at.X + r + 3, Top: l.top, Child: label})
+		} else {
+			children = append(children, basic.Positioned{Right: newWorldMap - (l.at.X - r - 3), AnchorRight: true, Top: l.top, Child: label})
+		}
 	}
 	return basic.SizedBox{Width: newWorldMap, Height: newWorldMap, Child: basic.Stack{Children: children}}
 }
