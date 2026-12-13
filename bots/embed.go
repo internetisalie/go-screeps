@@ -53,13 +53,13 @@ var Compositions = map[string]fs.FS{"starter": StarterFS, "raider": RaiderFS}
 
 // CompositionModules are the modules each stock composition composes, in its order.
 var CompositionModules = map[string][]string{
-	"starter": {"defense", "economy", "remotes", "expansion", "industry", "assault"},
+	"starter": {"defense", "economy", "remotes", "expansion", "industry", "deposits", "assault"},
 	"raider":  {"defense", "economy", "raid", "scouting"},
 }
 
 // ModuleOrder is the order a mix runs the modules in, the stock compositions' orders merged:
 // the viewer lists them so and joins the ones chosen in it.
-var ModuleOrder = []string{"defense", "economy", "remotes", "expansion", "industry", "raid", "scouting", "assault"}
+var ModuleOrder = []string{"defense", "economy", "remotes", "expansion", "industry", "deposits", "raid", "scouting", "assault"}
 
 // Composition is the files and subdirectory of the bot spec names: a stock composition
 // ("starter", "raider") or a list of the shared library's modules joined by '+'

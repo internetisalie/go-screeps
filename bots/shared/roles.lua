@@ -2166,6 +2166,24 @@ function CreepAgent:remoteBuilder()
 end
 
 ---13. Mineral Harvester: harvests room minerals at RCL 6+ (with Extractor) and deposits into Storage.
+---Where a mineralHarvester takes res: the nearer of the storage and the terminal with room for
+---it (the hub moves minerals between them), so one hemmed-in store does not stall it.
+---@param creep Creep
+---@param storage StructureStorage
+---@param res string
+---@return Structure
+local function mineralDropOff(creep, storage, res)
+    local terminal = creep.room.terminal
+    if not terminal or not terminal.my or (terminal.store:getFreeCapacity(res) or 0) <= 0 then
+        return storage
+    end
+    if (storage.store:getFreeCapacity(res) or 0) <= 0
+        or creep.pos:getRangeTo(terminal) < creep.pos:getRangeTo(storage) then
+        return terminal
+    end
+    return storage
+end
+
 function CreepAgent:mineralHarvester()
     local creep = self.creep
     local room = self.room
@@ -2179,9 +2197,10 @@ function CreepAgent:mineralHarvester()
     local carried = (creep.store and resType and creep.store:getUsedCapacity(resType)) or 0
     local free = (creep.store and creep.store:getFreeCapacity()) or 0
 
+    local deliverTo = mineralDropOff(creep, storage, resType)
     if carried > 0 and (free == 0 or (mineral.mineralAmount or 0) <= 0) then
-        if creep:transfer(storage, resType) == screeps.ERR.NOT_IN_RANGE then
-            Hive.moveTo(creep, storage)
+        if creep:transfer(deliverTo, resType) == screeps.ERR.NOT_IN_RANGE then
+            Hive.moveTo(creep, deliverTo)
         end
         return
     end
@@ -2189,8 +2208,8 @@ function CreepAgent:mineralHarvester()
     if (mineral.mineralAmount or 0) > 0 then
         Hive.act(creep, "harvest", mineral)
     elseif carried > 0 then
-        if creep:transfer(storage, resType) == screeps.ERR.NOT_IN_RANGE then
-            Hive.moveTo(creep, storage)
+        if creep:transfer(deliverTo, resType) == screeps.ERR.NOT_IN_RANGE then
+            Hive.moveTo(creep, deliverTo)
         end
     else
         -- The mineral takes 50,000 ticks to refill: rather than wait out its life beside it,

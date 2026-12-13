@@ -734,6 +734,8 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		{"mod.remotes", "mod/remotes.lua"},
 		{"mod.expansion", "mod/expansion.lua"},
 		{"mod.industry", "mod/industry.lua"},
+		{"deposits", "deposits.lua"},
+		{"mod.deposits", "mod/deposits.lua"},
 		{"mod.assault", "mod/assault.lua"},
 	}
 

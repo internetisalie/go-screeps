@@ -94,7 +94,7 @@ sets a tenth of the usual Screeps thresholds because the bucket holds at most 1,
 | Bucket | Effect |
 |---|---|
 | below 200 (`bucketSave`) | `Hive.maintain` is not called and no site sweep runs: no background room planning. |
-| below 50 (`bucketCritical`) | Roles marked `deferrable` also skip their turn: `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester`. |
+| below 50 (`bucketCritical`) | Roles marked `deferrable` also skip their turn: `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester`, `depositScout`, `depositHarvester`, `depositHauler`. |
 
 Each change of state is logged once (a `WARN:` notice while shedding). The raider has no bucket policy.
 
@@ -226,15 +226,16 @@ progress as energy on the tile, and the planner places the site again if the lay
 
 ## Starter
 
-An economy bot, built from six strategy modules in `bots/shared/mod/` run by `bots/shared/compose.lua`
-([strategy.md](strategy.md)): `defense`, `economy`, `remotes`, `expansion`, `industry` and `assault`, in that
-order. Per owned room it counts roles, assesses threat, activates safe mode, runs towers and links (the
+An economy bot, built from seven strategy modules in `bots/shared/mod/` run by `bots/shared/compose.lua`
+([strategy.md](strategy.md)): `defense`, `economy`, `remotes`, `expansion`, `industry`, `deposits` and
+`assault`, in that order. Per owned room it counts roles, assesses threat, activates safe mode, runs towers and links (the
 modules' `sense`), spawns, runs labs and trade, and logs decisions. `bots/shared/colony.lua` is the room
 context the modules share: body builders, links, and the choice of remote, expansion and attack rooms.
 
 **Roles** (`bots/shared/roles.lua`): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
-`pioneer`, `assault`, `dismantler`, `healer`, and `hub` (`bots/shared/hub.lua`).
+`pioneer`, `assault`, `dismantler`, `healer`, `hub` (`bots/shared/hub.lua`), and `depositScout`,
+`depositHarvester` and `depositHauler` (`bots/shared/deposits.lua`).
 
 **Energy staffing** (`bots/shared/energy_plan.lua`): once energy has to be carried (RCL 2+, or energy on the
 floor) and capacity is at least 300, every source gets stationary miners, with or without a container, and
@@ -256,8 +257,23 @@ one more each time instead of an upgrader, up to 4; `builders`), defenders by th
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
 expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester
-at RCL 6+, a hub creep once the storage and terminal stand (it also loads and empties the labs), and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
+at RCL 6+ (it takes the mineral to the nearer of the storage and the terminal), a hub creep once the storage and terminal stand (it also loads and empties the labs), the deposit
+creeps below, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
+
+**Deposits** (`bots/shared/deposits.lua`, `mod/deposits.lua`): from RCL 6 with a storage and no threat
+(and, to start, the room's own mineral being mined), a `depositScout` (one MOVE) visits the highway rooms within 10 rooms by
+route that nobody has looked at for 5,000 ticks, nearest first; every creep's room is recorded
+(`Deposits.record` in `everyRoom`) in `Memory.deposits` and `Memory.highways`. The colony works the deposit
+whose harvester (5–20 WORK, 2 CARRY, a MOVE more than WORK; sized to the room's energy capacity) would bring
+home the most over its life, `WORK × (1500 − travel) ÷ lastCooldown`, at least 1,000 units; travel is
+what the colony's last creep there measured on its way out, else 50 ticks a room. A deposit another colony claimed in the last 100 ticks, or whose room had hostiles in the last
+300, is skipped. One `depositHarvester` and 1–3 `depositHaulers` (4–16 CARRY/MOVE pairs, enough for the
+round trip) go there; the harvester hands what it harvests to a hauler beside it, and the haulers deliver to
+the storage, or the terminal when the storage is full, setting off home once they have only the trip out
+plus 50 ticks of life left. Deposit creeps travel by `Game.map.findRoute` round
+source keeper rooms and rooms other players own (`Deposits.route`, kept in `creep.memory._route`), turn home
+from a room with armed hostiles, and go home to be recycled once the colony stops working their deposit.
 
 **Spawn order** (the scoring arbiter in `compose.lua`; [strategy.md](strategy.md#the-scoring-arbiter-needs-and-wants)):
 needs before wants. Needs, by the energy a tick lost while unmet: a harvester or hauler when the economy has
@@ -436,6 +452,7 @@ see:
 | `sim.site{user, room, x, y, type}` | Place a construction site; returns its id. |
 | `sim.structure{user, room, x, y, type, energy?, store?}` | Place a finished structure, skipping the construction rules, optionally holding `energy` or the resources in `store` (`{K = 2000, ...}`); returns its id. |
 | `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
+| `sim.deposit{room, x, y, harvested}` | Place the highway room's deposit type on a tile, already harvested `harvested` times over (its `lastCooldown` follows); returns its id. A room that is not a highway is an error. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, and `boosts` (boosted parts by compound), or `nil`. |
 | `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |
@@ -455,7 +472,8 @@ that bounces on an exit, a starter creep crossing at another exit tile when its 
 starter builder outside its room going home.
 
 Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
-scouting and combat), `orders_test.go` and `cpu_policy_test.go`.
+scouting and combat), `orders_test.go`, `cpu_policy_test.go` and `deposits_test.go` (keeper rooms, the route
+round them, deposit bodies and yield).
 
 ## Behaviour checks
 
@@ -519,7 +537,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

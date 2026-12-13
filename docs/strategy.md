@@ -4,17 +4,17 @@ Bots built out of strategy modules, one per concern (economy, defence, expansion
 arbiter that shares out each room's spawn and energy between them, so that a player can run any mix and
 `sim-bench` can compare mixes. For anyone changing the embedded bots or writing a module.
 
-**Status (2026-12-12):** all six steps are done. `bots/shared/compose.lua` runs a
+**Status (2026-12-13):** all six steps are done. `bots/shared/compose.lua` runs a
 bot from strategy modules with either of two arbiters, a fixed order or scoring by needs and wants. The
 modules and the files they use are one library (`bots/shared/`); each bot is a `main.lua` that picks its
-modules from it, both on scoring: the starter six, the raider four, two of them the starter's.
+modules from it, both on scoring: the starter seven, the raider four, two of them the starter's.
 `sim-bench -measure` compares bot versions; `-home-bot`, `-rival-bot` and `-round-robin` compare
 compositions, named or listed as modules.
 
 ## Where the bots stand
 
-- **The starter is a composition.** `bots/starter/main.lua` lists six modules: `defense`, `economy`,
-  `remotes`, `expansion`, `industry` and `assault`. `bots/shared/colony.lua` is the room context they share
+- **The starter is a composition.** `bots/starter/main.lua` lists seven modules: `defense`, `economy`,
+  `remotes`, `expansion`, `industry`, `deposits` and `assault`. `bots/shared/colony.lua` is the room context they share
   (body builders, links, the choice of remote, expansion and attack rooms), and each role's creeps run through
   `CreepAgent.runner(role)` (`bots/shared/roles.lua`).
 - **The raider is a mix.** `bots/raider/main.lua` lists four modules: the starter's `defense` and
@@ -176,6 +176,7 @@ per tick, set as named constants and tuned against the measure):
 | remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | scout (1), remote harvesters (half of 2 × WORK, up to 5), remote haulers (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
 | expansion | — | claimer (10), pioneers (5) |
 | industry | — | hub (5), mineral harvester (WORK) |
+| deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
 | assault | — | each wave member (3) |
 
 ## The measure
@@ -264,7 +265,7 @@ facts, set in `sense`: `threatLevel` (defence), `income` (economy) and `raiding`
 
 | Composition | Modules |
 |---|---|
-| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, trade), assault |
+| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, trade), deposits, assault |
 | `raider` | defense, economy, raid, scouting |
 | a mix, e.g. `economy+defense` | the modules listed, in that order, with the starter's settings (`bots/shared/mix.lua`) |
 

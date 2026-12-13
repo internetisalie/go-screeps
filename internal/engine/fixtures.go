@@ -114,6 +114,30 @@ func (w *World) AddFixtureStructure(user, roomName, st string, x, y int) (string
 	return e.ID, nil
 }
 
+// AddFixtureDeposit places a deposit of the highway room's type on (x, y), harvested times
+// over already (which sets its lastCooldown), and returns its id.
+func (w *World) AddFixtureDeposit(roomName string, x, y, harvested int) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	room := w.Rooms[roomName]
+	if room == nil {
+		return "", fmt.Errorf("no room %s", roomName)
+	}
+	kind := RoomDepositType(roomName)
+	if kind == "" {
+		return "", fmt.Errorf("room %s is not a highway room", roomName)
+	}
+	if !InBounds(x, y) || room.Terrain[y*RoomSize+x] == TerrainMaskWall {
+		return "", fmt.Errorf("room %s: deposit at %d,%d is off the map or on a wall", roomName, x, y)
+	}
+	id := w.nextEntityID("deposit")
+	room.Entities[id] = &Entity{
+		ID: id, Type: TypeDeposit, Room: roomName, X: x, Y: y, DepositType: kind,
+		Harvested: harvested, DecayTime: DepositDecayTime + w.GameTime,
+	}
+	return id, nil
+}
+
 // AddFixtureResource drops amount of energy on (x, y) in roomName, merged with a pile already
 // there, and returns the pile's id.
 func (w *World) AddFixtureResource(roomName string, x, y, amount int) (string, error) {

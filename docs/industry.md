@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 5 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 6 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -19,7 +19,7 @@ minerals or commodities, and the default match setup centres on fighting `raider
 - **Energy & mineral extraction.** `internal/engine/minerals.go` (`tickMineral`, `tickExtractor`,
   `mineralHarvestCode`) implements mineral densities, 50,000-tick regeneration, and
   `StructureExtractor` cooldowns. The starter bot plans extractors and mineral containers
-  (`bots/shared/planner.lua`) and mines minerals into storage (`bots/shared/roles.lua`
+  (`bots/shared/planner.lua`) and mines minerals into the nearer of storage and terminal (`bots/shared/roles.lua`
   `mineralHarvester`).
 - **Multi-resource stores.** `Entity.Store` (`internal/engine/world.go`) and `AddStore`/`SubStore`
   (`internal/engine/resources.go`) handle arbitrary resource keys on creeps, containers, storage,
@@ -260,9 +260,15 @@ rooms and can go in either order; Phase 5 needs both.
    and `PathFinder.CostMatrix.deserialize` as `game/path-finder.js` has them
    (`internal/lua/move_memory_test.go`, `internal/engine/costmatrix_test.go`). The viewer's path for a
    creep is read from its `_move`.
-6. **`starter` deposits.** Scouts note deposits in the highway rooms near the colony; when one's
-   `lastCooldown` is low enough to pay the trip, a harvester and haulers work it until it does
-   not. Scenarios in `bots/scenarios`. Depends on 2 and 5.
+6. **`starter` deposits.** Done: the `deposits` module (`bots/shared/mod/deposits.lua`,
+   `bots/shared/deposits.lua`) scouts the highway rooms within 10 rooms by route, records their
+   deposits in `Memory.deposits`, and works the one whose harvester would bring home the most over
+   its life (at least 1,000 units) with a harvester and 1–3 haulers, routed round keeper and foreign
+   rooms, until it no longer pays; it starts once the room's own mineral is being mined. Scenarios
+   in `bots/scenarios/deposits.lua` (with `sim.deposit`), rules in `bots/deposits_test.go`. On the
+   industry preset (seed 42) the two colonies bring home 3,100 of the 3,550 units they harvest by
+   tick 12,000.
+   [bots.md](bots.md#starter) has the rules.
 7. **`starter` factory.** The planner places the factory at RCL 7; the colony compresses surplus
    minerals into bars and turns deposit resources into their first commodity, and sells what the
    market pays for. Depends on 4 and 6.

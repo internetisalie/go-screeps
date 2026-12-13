@@ -15,6 +15,7 @@ local CombatAgent <const> = require("combat")
 local CpuBudget <const> = require("cpu_budget")
 local SiteSweep <const> = require("site_sweep")
 local runProcess <const> = require("process")
+local Deposits <const> = require("deposits")
 
 ---Wave roles count for the colony that spawned them, wherever they are (bots/raider/main.lua).
 local WAVE <const> = { brawler = true, skirmisher = true, medic = true }
@@ -60,6 +61,7 @@ return function(names)
         end,
         everyRoom = function(room)
             CreepAgent.recordRoomIntel(room)
+            if has.deposits then Deposits.record(room) end
             if raids then
                 screeps.Memory.scoutedRooms = screeps.Memory.scoutedRooms or {}
                 if not owned(room) then CombatAgent.updateIntel(room) end

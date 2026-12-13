@@ -193,6 +193,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("site", 1, h.site)
 	def("structure", 1, h.structure)
 	def("resource", 1, h.resource)
+	def("deposit", 1, h.deposit)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
 	def("structures", 1, h.structures)
@@ -531,6 +532,27 @@ func (h *scenarioHost) resource(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, errors.New("want {room=, x=, y=, amount=}")
 	}
 	id, err := h.world.AddFixtureResource(room, x, y, amount)
+	if err != nil {
+		return nil, err
+	}
+	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
+}
+
+// deposit is sim.deposit{room, x, y, harvested}: a deposit of the highway room's type,
+// harvested times over already; returns its id.
+func (h *scenarioHost) deposit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	spec, err := c.TableArg(0)
+	if err != nil {
+		return nil, err
+	}
+	room, _ := tblGet(spec, "room").TryString()
+	x, okx := fieldInt(spec, "x")
+	y, oky := fieldInt(spec, "y")
+	harvested, _ := fieldInt(spec, "harvested")
+	if room == "" || !okx || !oky {
+		return nil, errors.New("want {room=, x=, y=, harvested=}")
+	}
+	id, err := h.world.AddFixtureDeposit(room, x, y, harvested)
 	if err != nil {
 		return nil, err
 	}
