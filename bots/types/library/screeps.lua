@@ -233,6 +233,8 @@ function Game.getObjectById(id) end
 ---@field HOSTILE_CONSTRUCTION_SITES FindConstant
 ---@field MINERALS FindConstant
 ---@field TOMBSTONES FindConstant
+---@field RUINS FindConstant
+---@field DEPOSITS FindConstant
 
 ---@class ScreepsPart
 ---@field MOVE BodyPartType
@@ -418,6 +420,8 @@ function RawMemory.setActiveSegments(ids) end
 ---@field CONSTRUCTION_SITES LookType
 ---@field TERRAIN LookType
 ---@field TOMBSTONES LookType
+---@field RUINS LookType
+---@field DEPOSITS LookType
 
 ---@class ScreepsCreepConst
 ---@field MAX_SIZE integer MAX_CREEP_SIZE
@@ -435,6 +439,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field RANGED_ATTACK integer
 ---@field HEAL integer
 ---@field RANGED_HEAL integer
+---@field HARVEST_DEPOSIT integer HARVEST_DEPOSIT_POWER
 
 ---@class ScreepsEnergyCapacityConst
 ---@field ENERGY_CAPACITY integer
@@ -495,6 +500,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field LINK ScreepsCapacityConst
 ---@field TOWER ScreepsCapacityConst
 ---@field RUIN { DECAY: integer }
+---@field DEPOSIT { EXHAUST_MULTIPLY: number, EXHAUST_POW: number, DECAY_TIME: integer } a deposit's cooldown is ceil(EXHAUST_MULTIPLY × harvested^EXHAUST_POW)
 ---@field INVADER_CORE { HITS: integer }
 ---@field TERMINAL ScreepsTerminalConst
 ---@field MARKET ScreepsMarketConst

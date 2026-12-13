@@ -1,5 +1,5 @@
 ---@meta
---- Structure, Source, Mineral, Resource, Tombstone, and ConstructionSite definitions.
+--- Structure, Source, Mineral, Deposit, Resource, Tombstone, and ConstructionSite definitions.
 
 ---@class Structure : RoomObject
 ---@field structureType StructureType
@@ -175,6 +175,14 @@ function StructureRampart:setPublic(isPublic) end
 ---@field mineralAmount integer
 ---@field density integer DENSITY_*: 1 low, 2 moderate, 3 high, 4 ultra
 ---@field ticksToRegeneration? integer set once the mineral is empty
+
+---A highway room's commodity source: harvesting gives 1 of depositType a WORK part, and each
+---harvest leaves a longer cooldown. It goes DEPOSIT.DECAY_TIME ticks after its last harvest.
+---@class Deposit : RoomObject
+---@field depositType ResourceType silicon, metal, biomass or mist
+---@field cooldown integer ticks until it can be harvested again
+---@field lastCooldown integer the cooldown its harvests so far make: the last one left this, or 1 if this is under 2
+---@field ticksToDecay? integer
 
 ---Harvesting a mineral needs one; it rests EXTRACTOR_COOLDOWN ticks after each harvest.
 ---@class StructureExtractor : Structure

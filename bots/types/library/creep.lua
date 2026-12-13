@@ -42,8 +42,9 @@ function Creep:move(direction) end
 ---@return ScreepsReturnCode
 function Creep:moveTo(target, opts) end
 
----Harvest energy from a Source or mineral from a Mineral.
----@param target Source|Mineral
+---Harvest energy from a Source, mineral from a Mineral or a commodity from a Deposit
+---(ERR_TIRED while the deposit cools down).
+---@param target Source|Mineral|Deposit
 ---@return ScreepsReturnCode
 function Creep:harvest(target) end
 

@@ -78,6 +78,12 @@ func splitRoomName(name string) (ew byte, x int, ns byte, y int, ok bool) {
 
 // depositCooldown is the cooldown a deposit takes after giving harvested in all (lastCooldown).
 func depositCooldown(harvested int) int {
+	return DepositCooldown(harvested)
+}
+
+// DepositCooldown is the cooldown a deposit harvested this much in all takes:
+// ceil(DEPOSIT_EXHAUST_MULTIPLY × harvested^DEPOSIT_EXHAUST_POW), the Lua lastCooldown.
+func DepositCooldown(harvested int) int {
 	return int(math.Ceil(DepositExhaustMultiply * math.Pow(float64(harvested), DepositExhaustPow)))
 }
 

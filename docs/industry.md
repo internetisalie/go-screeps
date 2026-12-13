@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, task 1 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 and 2 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -234,10 +234,12 @@ rooms and can go in either order; Phase 5 needs both.
    a WORK part with the exhaustion cooldown and decay; saved, imported from `db.json`, and on the
    minimap. A match on the default world gets its first deposit at tick 300
    (`internal/engine/deposits_test.go`). [engine.md](engine.md#deposits) has the rules.
-2. **Deposit Lua API.** `Deposit` (`depositType`, `cooldown`, `lastCooldown`, `ticksToDecay`),
-   `FIND_DEPOSITS`, `LOOK_DEPOSITS`, `DEPOSIT_EXHAUST_MULTIPLY`, `DEPOSIT_EXHAUST_POW`,
-   `DEPOSIT_DECAY_TIME`, `HARVEST_DEPOSIT_POWER`, and `harvest` on a deposit with the reference's
-   codes. Depends on 1; tested in `internal/lua` against `game/deposits.js` and `game/creeps.js`.
+2. **Deposit Lua API.** Done: `Deposit` (`depositType`, `cooldown`, `lastCooldown`,
+   `ticksToDecay`) as `game/deposits.js` gives them; `FIND.DEPOSITS`, `LOOK.DEPOSITS` (and in
+   `lookAt`), `screeps.DEPOSIT` (`EXHAUST_MULTIPLY`, `EXHAUST_POW`, `DECAY_TIME`) and
+   `screeps.POWER.HARVEST_DEPOSIT`; `harvest` on a deposit gives `game/creeps.js`'s range and
+   cooldown codes (`internal/lua/deposits_test.go`). The type stubs in `bots/types/library` have
+   them.
 3. **Factory structure.** `StructureFactory`: 1 at RCL 7–8, cost, hits and a 50,000 store as
    `common/constants.js` has them, `level` (always 0 here) and `cooldown`; buildable, saved,
    imported, on the minimap. Engine and Lua tests.

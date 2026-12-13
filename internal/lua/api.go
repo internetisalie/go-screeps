@@ -224,6 +224,12 @@ func tuningTables() map[string]map[string]rt.Value {
 			"RANGED_ATTACK":      i(engine.RangedAttackPower),
 			"HEAL":               i(engine.HealPower),
 			"RANGED_HEAL":        i(engine.RangedHealPower),
+			"HARVEST_DEPOSIT":    i(engine.HarvestDepositPower),
+		},
+		"DEPOSIT": {
+			"EXHAUST_MULTIPLY": rt.FloatValue(engine.DepositExhaustMultiply),
+			"EXHAUST_POW":      rt.FloatValue(engine.DepositExhaustPow),
+			"DECAY_TIME":       i(engine.DepositDecayTime),
 		},
 		"SOURCE":       {"ENERGY_CAPACITY": i(engine.SourceEnergyCapacity)},
 		"SPAWN":        {"ENERGY_CAPACITY": i(engine.SpawnEnergyCapacity)},
@@ -341,6 +347,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"MINERALS":                   engine.FindMinerals,
 		"TOMBSTONES":                 engine.FindTombstones,
 		"RUINS":                      engine.FindRuins,
+		"DEPOSITS":                   engine.FindDeposits,
 	})))
 
 	// PART.* body part constants
@@ -434,6 +441,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"TERRAIN":            "terrain",
 		"TOMBSTONES":         "tombstone",
 		"RUINS":              "ruin",
+		"DEPOSITS":           "deposit",
 	})))
 
 	setTuningTables(mod)
@@ -1748,6 +1756,8 @@ func collectLookMatches(room *engine.Room, x int, y int, lookType string, ids []
 				match = e.Type == engine.TypeTombstone
 			case "ruin":
 				match = e.Type == engine.TypeRuin
+			case "deposit":
+				match = e.Type == engine.TypeDeposit
 			}
 			if match {
 				ids = append(ids, e.ID)
@@ -2820,6 +2830,7 @@ var roomQueries = map[int]func(*engine.Entity, string) bool{
 	engine.FindMinerals:      func(e *engine.Entity, user string) bool { return e.Type == engine.TypeMineral },
 	engine.FindTombstones:    func(e *engine.Entity, user string) bool { return e.Type == engine.TypeTombstone },
 	engine.FindRuins:         func(e *engine.Entity, user string) bool { return e.Type == engine.TypeRuin },
+	engine.FindDeposits:      func(e *engine.Entity, user string) bool { return e.Type == engine.TypeDeposit },
 }
 
 func (vm *BotVM) ownedEntitiesLocked(world *engine.World, visibleRooms []string) []entitySnap {
