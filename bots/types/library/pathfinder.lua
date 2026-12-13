@@ -20,6 +20,11 @@ function CostMatrix:get(x, y) end
 ---@return CostMatrix
 function CostMatrix:clone() end
 
+---The costs as 625 integers (the bytes in x*50+y order, four to a little-endian uint32), for
+---keeping in Memory; PathFinder.CostMatrix.deserialize takes them back.
+---@return integer[]
+function CostMatrix:serialize() end
+
 ---@class PathFinderGoal
 ---@field pos RoomPosition|PosLike
 ---@field range? integer
@@ -38,7 +43,7 @@ function CostMatrix:clone() end
 ---@field incomplete boolean
 
 ---@class PathFinder
----@field CostMatrix { new: fun(): CostMatrix }|fun(): CostMatrix
+---@field CostMatrix { new: fun(): CostMatrix, deserialize: fun(data: integer[]): CostMatrix }|fun(): CostMatrix
 local PathFinder = {}
 
 ---Compute an optimal path from origin to goal (or list of goals). Only terrain counts (plain 1,

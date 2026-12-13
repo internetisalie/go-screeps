@@ -31,6 +31,34 @@ func (cm *CostMatrix) Get(x, y int) uint8 {
 	return cm.Bits[y*RoomSize+x]
 }
 
+// CostMatrixWords is the length of a serialized CostMatrix: 2,500 bytes as uint32s.
+const CostMatrixWords = RoomSize * RoomSize / 4
+
+// Serialize is path-finder.js serialize: the costs in the reference's x*50+y byte order,
+// read four at a time as little-endian uint32s.
+func (cm *CostMatrix) Serialize() [CostMatrixWords]uint32 {
+	var words [CostMatrixWords]uint32
+	for x := range RoomSize {
+		for y := range RoomSize {
+			i := x*RoomSize + y
+			words[i/4] |= uint32(cm.Bits[y*RoomSize+x]) << (8 * (i % 4))
+		}
+	}
+	return words
+}
+
+// DeserializeCostMatrix is CostMatrix.deserialize, the inverse of Serialize.
+func DeserializeCostMatrix(words [CostMatrixWords]uint32) *CostMatrix {
+	cm := NewCostMatrix()
+	for x := range RoomSize {
+		for y := range RoomSize {
+			i := x*RoomSize + y
+			cm.Bits[y*RoomSize+x] = uint8(words[i/4] >> (8 * (i % 4)))
+		}
+	}
+	return cm
+}
+
 // Clone returns a deep copy of the CostMatrix.
 func (cm *CostMatrix) Clone() *CostMatrix {
 	cp := *cm

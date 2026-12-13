@@ -101,7 +101,7 @@ func (s *worldPaneState) creepAssignment(obj screeps.RoomObject) *creepAssignmen
 			if err == nil {
 				_ = json.Unmarshal([]byte(text), &mem) // not a table: no assignment
 			}
-			route, routeOK := runner.CreepRoute(bot, obj.ID, room, obj.X, obj.Y)
+			route, routeOK := runner.CreepRoute(bot, obj.Name, room, obj.X, obj.Y)
 			search, searchOK := runner.CreepSearch(bot, obj.ID)
 			gowaku.Post(func() {
 				set := func() {

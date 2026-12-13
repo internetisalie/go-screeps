@@ -113,9 +113,9 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Map marks** (`map_marks.go`, drawn by `iso/marks.go`): a selected creep gets outlines at range 1
   (solid) and 3 (dashed), labelled at their left corners, and the path its `moveTo` will take: dots on
   the tiles ahead, a hollow marker on the last, labelled with the creep's task and the steps left. The
-  path is what the bot VM keeps for `moveTo`'s `reusePath` (`LocalRunner.CreepRoute`), read with the
-  creep's Memory once a tick; a creep with no live path (tired, arrived, or moved some other way) has
-  none. Shift+click pins a ruler from the selected tile to another: a dashed line labelled with the
+  path is the creep's `memory._move`, which `moveTo` keeps for `reusePath` (`LocalRunner.CreepRoute`),
+  read with the creep's Memory once a tick and shown for up to 50 ticks after it was found; a creep with
+  no live path (tired, arrived, or moved some other way) has none. Shift+click pins a ruler from the selected tile to another: a dashed line labelled with the
   range and the cost of the cheapest path there (the per-tile costs above, creeps ignored), or "no
   path". Shift+click on the same tile again takes it away, and it goes with the selection.
 - **Path search** (`path_search_view.go`, drawn by `iso/traffic.go`): in a local simulation, the route

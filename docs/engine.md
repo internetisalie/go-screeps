@@ -82,8 +82,11 @@ Path searches (`moveTo`,
 `pathfinder_rooms.go`); see engine-parity.md for how this differs from the native jump-point search.
 `moveTo` and `Room.findPath` search a grid of roads, obstacles and creeps, with plains at 2 and swamps at
 10; `PathFinder.search` sees only terrain (plain 1, swamp 5) and whatever its `roomCallback` matrix adds.
-`moveTo` keeps a found path for `reusePath` ticks (`internal/lua/move_route.go`): a blocked creep keeps
-pushing the same way until the path expires, as in Screeps. A construction site gives no vision of its
+`moveTo` keeps a found path for `reusePath` ticks in `creep.memory._move` (`internal/lua/move_route.go`),
+in the reference's format and serialized unless `serializeMemory` is false: a blocked creep keeps
+pushing the same way until the path expires, and a bot that edits or clears `_move` steers or repaths
+the creep, as in Screeps. `CostMatrix:serialize` and `PathFinder.CostMatrix.deserialize` give and take
+the reference's 625 integers, so matrices can be kept in Memory. A construction site gives no vision of its
 room; a tombstone gives its creep's owner vision until it decays.
 
 ## Intents

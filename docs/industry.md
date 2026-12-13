@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 4 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 5 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -254,8 +254,12 @@ rooms and can go in either order; Phase 5 needs both.
    their components' worth times 1.2, as compounds are priced, energy counting for nothing
    (`withCommodityPrices`; the battery keeps its own price). `ColonyOutput` and `sim-bench` count
    the units factories make.
-5. **Cross-room hauling parity.** `CostMatrix` serialisation and `Memory._move` (parity §1),
-   which hauling from highway rooms is the first to lean on. Independent of 1–4.
+5. **Cross-room hauling parity.** Done: `moveTo` keeps its path in `creep.memory._move` as
+   `game/creeps.js` does (`{dest, time, path, room}`, serialized unless `serializeMemory` is false,
+   `reusePath` no longer capped at 50), and reads back what the bot leaves there; `CostMatrix:serialize`
+   and `PathFinder.CostMatrix.deserialize` as `game/path-finder.js` has them
+   (`internal/lua/move_memory_test.go`, `internal/engine/costmatrix_test.go`). The viewer's path for a
+   creep is read from its `_move`.
 6. **`starter` deposits.** Scouts note deposits in the highway rooms near the colony; when one's
    `lastCooldown` is low enough to pay the trip, a harvester and haulers work it until it does
    not. Scenarios in `bots/scenarios`. Depends on 2 and 5.

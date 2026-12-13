@@ -100,7 +100,6 @@ type BotVM struct {
 	storeMeta   map[*rt.Table]storeRef
 	entityRoom  map[string]string
 	findIDs     map[roomQuery][]string // sorted, unfiltered matches for this tick
-	routes      map[string]moveRoute
 	searches    map[string]*PathSearch // each creep's last moveTo search
 	// searching is the moveTo search findPathCosts and findPathSteps record into, or nil.
 	searching    *PathSearch

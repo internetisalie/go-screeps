@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -688,9 +689,10 @@ func (vm *BotVM) initMetatables() {
 
 	// CostMatrix userdata metatable
 	vm.costMatMT = makeMT(map[string]methodSpec{
-		"set":   {vm.costMatrixSet, 4},
-		"get":   {vm.costMatrixGet, 3},
-		"clone": {vm.costMatrixClone, 1},
+		"set":       {vm.costMatrixSet, 4},
+		"get":       {vm.costMatrixGet, 3},
+		"clone":     {vm.costMatrixClone, 1},
+		"serialize": {vm.costMatrixSerialize, 1},
 	})
 }
 
@@ -706,6 +708,7 @@ func (vm *BotVM) buildPathFinder() *rt.Table {
 
 	cmCtor := rt.NewTable()
 	tblSet(cmCtor, "new", rt.FunctionValue(newCM))
+	tblSet(cmCtor, "deserialize", rt.FunctionValue(vm.newGoFunc("PathFinder.CostMatrix.deserialize", vm.costMatrixDeserialize, 1, false)))
 	cmCtorMT := rt.NewTable()
 	tblSet(cmCtorMT, "__call", rt.FunctionValue(newCM))
 	cmCtor.SetMetatable(cmCtorMT)
@@ -734,7 +737,6 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 
 	vm.rlockWorld()
 	gameTime := world.GameTime
-	vm.expireRoutes(gameTime)
 	vm.expireSearches(gameTime)
 	var visibleRooms []string
 	visibleRooms = collectVisibleRooms(world, vm, visibleRooms)
@@ -1825,7 +1827,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	pathOpts := engine.PathOpts{
 		MoverUser: vm.UserID,
 	}
-	hasRange, customRange, reuse := parseMoveOptions(optsVal, &pathOpts)
+	hasRange, customRange, keep := parseMoveOptions(optsVal, &pathOpts)
 
 	t.RequireCPU(chargeMoveCall)
 	vm.rlockWorld()
@@ -1843,7 +1845,7 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		vm.runlockWorld()
 		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
 	}
-	dir, code, err := vm.moveToDirection(t, actor, room, dest, optsVal, pathOpts, hasRange, customRange, reuse)
+	dir, code, err := vm.moveToDirection(t, actor, room, dest, optsVal, pathOpts, hasRange, customRange, keep)
 	if err != nil {
 		return nil, err
 	}
@@ -1857,21 +1859,21 @@ func (vm *BotVM) creepMoveTo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 // moveToDirection is the step moveTo takes: from the cached path while it lasts (a used-up
 // path gives code with no step), otherwise from a new search; ERR_NO_PATH when the search
 // finds none. Called with the world read lock held; it releases it.
-func (vm *BotVM) moveToDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, pathOpts engine.PathOpts, hasRange bool, customRange, reuse int) (dir, code int, err error) {
-	if reuse > 0 {
-		if dir, code, _, ok := vm.routeStep(actor, room, dest, reuse); ok {
+func (vm *BotVM) moveToDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, pathOpts engine.PathOpts, hasRange bool, customRange int, keep routeKeep) (dir, code int, err error) {
+	if keep.reuse > 0 {
+		if dir, code, _, ok := vm.routeStep(actor, room, dest, keep); ok {
 			vm.runlockWorld()
 			return dir, code, nil
 		}
 	}
 	switch optsTbl, _ := optsVal.TryTable(); {
 	case optsTbl != nil && tblGet(optsTbl, "costCallback").Type() == rt.FunctionType:
-		dir, err = vm.callbackMoveDirection(t, actor, room, dest, optsVal, reuse)
+		dir, err = vm.callbackMoveDirection(t, actor, room, dest, optsVal, keep)
 	case dest.room != room.Name:
-		dir, err = vm.crossRoomMoveDirection(t, actor, room, dest, hasRange, customRange, moveMaxRooms(optsVal), pathOpts, reuse)
+		dir, err = vm.crossRoomMoveDirection(t, actor, room, dest, hasRange, customRange, moveMaxRooms(optsVal), pathOpts, keep)
 	default:
 		var ops int
-		dir, ops = vm.chooseMoveDirection(hasRange, customRange, room, dest, actor, pathOpts, reuse)
+		dir, ops = vm.chooseMoveDirection(hasRange, customRange, room, dest, actor, pathOpts, keep)
 		vm.runlockWorld()
 		t.RequireCPU(uint64(ops) * chargePathOp)
 	}
@@ -1902,8 +1904,8 @@ func moveRange(hasRange bool, customRange int, room *engine.Room, tx, ty int, us
 // callbackMoveDirection is moveTo with a costCallback: rooms.js _findPath2, as Room.findPath
 // runs it, with the callback given each room's grid, and no retry ignoring creeps. Called with
 // the world read lock held; it releases it, since the callback runs bot code.
-func (vm *BotVM) callbackMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, reuse int) (int, error) {
-	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
+func (vm *BotVM) callbackMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, optsVal rt.Value, keep routeKeep) (int, error) {
+	actorID, name, from, ax, ay := actor.ID, actor.Name, room.Name, actor.X, actor.Y
 	po := vm.parseFindPathOpts(optsVal)
 	search := vm.beginSearch(actorID, from, ax, ay, dest, po.rng)
 	search.Callback = callbackSource(po.costCB)
@@ -1916,7 +1918,7 @@ func (vm *BotVM) callbackMoveDirection(t *rt.Thread, actor *engine.Entity, room 
 		return 0, err
 	}
 	search.Steps = len(steps)
-	vm.storeRoute(actorID, from, dest, reuse, steps)
+	vm.storeRoute(name, from, dest, keep, steps)
 	if len(steps) == 0 {
 		return 0, nil
 	}
@@ -1924,12 +1926,12 @@ func (vm *BotVM) callbackMoveDirection(t *rt.Thread, actor *engine.Entity, room 
 }
 
 // storeRoute remembers a path moveTo just found when reuse is on.
-func (vm *BotVM) storeRoute(actorID, room string, dest routeDest, reuse int, steps []engine.PathStep) {
-	if reuse <= 0 {
+func (vm *BotVM) storeRoute(name, room string, dest routeDest, keep routeKeep, steps []engine.PathStep) {
+	if keep.reuse <= 0 {
 		return
 	}
 	vm.rlockWorld()
-	vm.rememberRoute(actorID, room, dest, steps)
+	vm.rememberRoute(name, room, dest, steps, keep)
 	vm.runlockWorld()
 }
 
@@ -1964,12 +1966,12 @@ func (vm *BotVM) lookupActor(id string) (*engine.Entity, *engine.Room) {
 // search to range max(1, range), 20000 ops unless maxOps or maxRooms 1 says otherwise, and the
 // path cut where it leaves the creep's room. Called with the world read lock held; it releases
 // the lock, since the search loads each room under its own lock.
-func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, hasRange bool, customRange, maxRooms int, pathOpts engine.PathOpts, reuse int) (int, error) {
+func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room *engine.Room, dest routeDest, hasRange bool, customRange, maxRooms int, pathOpts engine.PathOpts, keep routeKeep) (int, error) {
 	rng := 1
 	if hasRange {
 		rng = max(1, customRange)
 	}
-	actorID, from, ax, ay := actor.ID, room.Name, actor.X, actor.Y
+	actorID, name, from, ax, ay := actor.ID, actor.Name, room.Name, actor.X, actor.Y
 	record := vm.beginSearch(actorID, from, ax, ay, dest, rng)
 	vm.runlockWorld()
 
@@ -2008,7 +2010,7 @@ func (vm *BotVM) crossRoomMoveDirection(t *rt.Thread, actor *engine.Entity, room
 		return 0, err
 	}
 	record.Steps = len(steps)
-	vm.storeRoute(actorID, from, dest, reuse, steps)
+	vm.storeRoute(name, from, dest, keep, steps)
 	if len(steps) == 0 {
 		return 0, nil
 	}
@@ -2046,11 +2048,12 @@ func moveMaxRooms(optsVal rt.Value) int {
 }
 
 // defaultReusePath matches Screeps: moveTo reuses a found path for 5 ticks
-// unless opts.reusePath says otherwise (0 disables reuse).
+// unless opts.reusePath says otherwise (0 disables reuse). The path is kept in
+// creep.memory._move, serialized unless opts.serializeMemory is false.
 const defaultReusePath = 5
 
-func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts) (hasRange bool, customRange, reuse int) {
-	reuse = defaultReusePath
+func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts) (hasRange bool, customRange int, keep routeKeep) {
+	keep = routeKeep{reuse: defaultReusePath, serialize: true}
 	if optsTbl, ok := optsVal.TryTable(); ok {
 		if v := tblGet(optsTbl, "ignoreCreeps"); !v.IsNil() {
 			pathOpts.IgnoreCreeps = rt.Truth(v)
@@ -2075,10 +2078,13 @@ func parseMoveOptions(optsVal rt.Value, pathOpts *engine.PathOpts) (hasRange boo
 			customRange = v
 		}
 		if v, ok := asInt(tblGet(optsTbl, "reusePath")); ok {
-			reuse = max(0, min(v, maxReusePath))
+			keep.reuse = max(0, v)
+		}
+		if v := tblGet(optsTbl, "serializeMemory"); !v.IsNil() {
+			keep.serialize = rt.Truth(v)
 		}
 	}
-	return hasRange, customRange, reuse
+	return hasRange, customRange, keep
 }
 
 type MoveSample struct {
@@ -2088,7 +2094,7 @@ type MoveSample struct {
 	Steps                         int
 }
 
-func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, dest routeDest, actor *engine.Entity, pathOpts engine.PathOpts, reuse int) (dir, ops int) {
+func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engine.Room, dest routeDest, actor *engine.Entity, pathOpts engine.PathOpts, keep routeKeep) (dir, ops int) {
 	tx, ty := dest.x, dest.y
 	rng := moveRange(hasRange, customRange, room, tx, ty, vm.UserID)
 	goal := engine.Goal{X: tx, Y: ty, Range: rng}
@@ -2116,8 +2122,8 @@ func (vm *BotVM) chooseMoveDirection(hasRange bool, customRange int, room *engin
 	if vm.MoveTrace != nil {
 		vm.MoveTrace(MoveSample{Name: actor.Name, Room: room.Name, X: actor.X, Y: actor.Y, TargetX: tx, TargetY: ty, Range: rng, Fallback: fallback, Incomplete: res.Incomplete, Steps: len(res.Path)})
 	}
-	if reuse > 0 {
-		vm.rememberRoute(actor.ID, room.Name, dest, res.Path)
+	if keep.reuse > 0 {
+		vm.rememberRoute(actor.Name, room.Name, dest, res.Path, keep)
 	}
 	if len(res.Path) > 0 {
 		dir = res.Path[0].Direction
@@ -2530,20 +2536,20 @@ func (vm *BotVM) terminalSend(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 // --- PathFinder & CostMatrix methods ---
 
-func checkCostMatrix(c *rt.GoCont, idx int) (*engine.CostMatrix, error) {
-	ud, err := checkUserData(c, idx)
+func checkCostMatrix(c *rt.GoCont) (*engine.CostMatrix, error) {
+	ud, err := checkUserData(c, 0)
 	if err != nil {
 		return nil, err
 	}
 	cm, ok := ud.Value().(*engine.CostMatrix)
 	if !ok {
-		return nil, fmt.Errorf("bad argument #%d (expected PathFinder.CostMatrix)", idx+1)
+		return nil, errors.New("bad argument #1 (expected PathFinder.CostMatrix)")
 	}
 	return cm, nil
 }
 
 func (vm *BotVM) costMatrixSet(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-	cm, err := checkCostMatrix(c, 0)
+	cm, err := checkCostMatrix(c)
 	if err != nil {
 		return nil, err
 	}
@@ -2569,7 +2575,7 @@ func (vm *BotVM) costMatrixSet(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 func (vm *BotVM) costMatrixGet(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-	cm, err := checkCostMatrix(c, 0)
+	cm, err := checkCostMatrix(c)
 	if err != nil {
 		return nil, err
 	}
@@ -2585,13 +2591,50 @@ func (vm *BotVM) costMatrixGet(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 func (vm *BotVM) costMatrixClone(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-	cm, err := checkCostMatrix(c, 0)
+	cm, err := checkCostMatrix(c)
 	if err != nil {
 		return nil, err
 	}
 	t.RequireSize(engine.RoomSize * engine.RoomSize)
 	t.RequireCPU(250)
 	ud := rt.NewUserData(cm.Clone(), vm.costMatMT)
+	return c.PushingNext1(t.Runtime, rt.UserDataValue(ud)), nil
+}
+
+// costMatrixSerialize is path-finder.js serialize: the matrix's bytes, x*50+y order, read
+// as 625 little-endian uint32s.
+func (vm *BotVM) costMatrixSerialize(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	cm, err := checkCostMatrix(c)
+	if err != nil {
+		return nil, err
+	}
+	t.RequireSize(engine.CostMatrixWords * 16)
+	t.RequireCPU(250)
+	words := cm.Serialize()
+	out := rt.NewTableWithCapacity(len(words), 0)
+	for i, w := range words {
+		tblSetInt(out, i+1, rt.IntValue(int64(w)))
+	}
+	return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
+}
+
+// costMatrixDeserialize is path-finder.js CostMatrix.deserialize: a matrix from serialize's
+// list. Each entry is taken as JS's Uint32Array takes it (modulo 2^32, a non-number as 0);
+// missing entries are 0 and entries past the 625th are ignored.
+func (vm *BotVM) costMatrixDeserialize(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	data, err := checkTable(c, 0)
+	if err != nil {
+		return nil, err
+	}
+	t.RequireSize(engine.RoomSize * engine.RoomSize)
+	t.RequireCPU(250)
+	var words [engine.CostMatrixWords]uint32
+	for i := range words {
+		if f, ok := asFloat(tblGetInt(data, i+1)); ok && !math.IsNaN(f) && !math.IsInf(f, 0) {
+			words[i] = uint32(int64(math.Trunc(math.Mod(f, 1<<32))))
+		}
+	}
+	ud := rt.NewUserData(engine.DeserializeCostMatrix(words), vm.costMatMT)
 	return c.PushingNext1(t.Runtime, rt.UserDataValue(ud)), nil
 }
 
