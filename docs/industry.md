@@ -7,8 +7,8 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is next, and Phase 4 can go before or
-beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way at task 1, and Phase 4 can
+go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -221,6 +221,53 @@ rooms and can go in either order; Phase 5 needs both.
 - **Parity fixes it brings.** `CostMatrix` serialisation and `Memory._move` for hauling across
   rooms (parity §1); `db.json` import of factories and deposits. After this phase, re-check the
   intent CPU charge (parity C6) against industrial bots' many transfers and market calls.
+- **Done when** `starter` on the industry preset harvests a highway deposit and turns what it
+  brings home into a level-0 commodity it sells, and a `merchant` rival contests the same
+  deposits and orders.
+
+**Tasks, in order.** Each lists what it depends on and how it is tested.
+
+1. **Deposits in the engine.** `TypeDeposit` with `depositType`, `harvested`, `cooldownTime` and
+   `decayTime`. Each highway room has a deposit type, laid out as the reference's default map has
+   them, which is all its 121 rooms are: on the x0 lines by y (silicon, metal, biomass, mist in
+   turn from y 0), on the y0 lines biomass where y ends in 10 and silicon and biomass in turn where
+   it ends in 0 (the map holds no other rule; this one repeats it). `genDeposits` every 300 ticks
+   (the reference's 5 minutes, as strongholds count them): a sector whose deposits give less than
+   2.5 a tick gets one in a free edge room, on a wall tile with open ground beside it and nothing
+   within 2. A creep harvests 1 a WORK part (`HARVEST_DEPOSIT_POWER`), the deposit's cooldown
+   becomes `ceil(0.001 × harvested^1.2)` when over 1 and its decay restarts at 50,000 ticks; it
+   goes when its decay runs out. Saved, imported from `db.json`, on the minimap. Depends on nothing
+   past the highway rooms; engine tests
+   against `deposits/tick.js`, `creeps/harvest.js` and `cronjobs.js genDeposits`.
+2. **Deposit Lua API.** `Deposit` (`depositType`, `cooldown`, `lastCooldown`, `ticksToDecay`),
+   `FIND_DEPOSITS`, `LOOK_DEPOSITS`, `DEPOSIT_EXHAUST_MULTIPLY`, `DEPOSIT_EXHAUST_POW`,
+   `DEPOSIT_DECAY_TIME`, `HARVEST_DEPOSIT_POWER`, and `harvest` on a deposit with the reference's
+   codes. Depends on 1; tested in `internal/lua` against `game/deposits.js` and `game/creeps.js`.
+3. **Factory structure.** `StructureFactory`: 1 at RCL 7–8, cost, hits and a 50,000 store as
+   `common/constants.js` has them, `level` (always 0 here) and `cooldown`; buildable, saved,
+   imported, on the minimap. Engine and Lua tests.
+4. **Commodities and `produce`.** `screeps.COMMODITIES` checked against a dump of
+   `common/constants.js`; `factory:produce` for recipes with no level, with the reference's checks,
+   codes and cooldowns (`factories/produce.js`); a recipe with a level returns what the reference
+   gives a level-0 factory. NPCs buy the level-0 commodities, priced above their inputs as
+   compounds are. Depends on 3.
+5. **Cross-room hauling parity.** `CostMatrix` serialisation and `Memory._move` (parity §1),
+   which hauling from highway rooms is the first to lean on. Independent of 1–4.
+6. **`starter` deposits.** Scouts note deposits in the highway rooms near the colony; when one's
+   `lastCooldown` is low enough to pay the trip, a harvester and haulers work it until it does
+   not. Scenarios in `bots/scenarios`. Depends on 2 and 5.
+7. **`starter` factory.** The planner places the factory at RCL 7; the colony compresses surplus
+   minerals into bars and turns deposit resources into their first commodity, and sells what the
+   market pays for. Depends on 4 and 6.
+8. **`merchant`.** A rival bot built from the strategy modules plus a trade module: claims mineral
+   rooms, contests deposits and undercuts the starter's orders. `sim-bench` and `-round-robin` take
+   it as a composition. Depends on 6 and 7.
+9. **Benchmarks and Done when.** `ColonyOutput` counts deposit resources harvested and commodities
+   produced, `sim-bench -outcomes` reports them, and a `cmd/sim-bench` test checks Phase 3's Done
+   when on the industry preset. Depends on 7 and 8.
+10. **Viewer.** Factory and deposit cards (UC-10.3), factory pipelines (UC-10.7), factory and
+    deposit models and production visuals (UC-10.8), produce events (UC-10.6), sandbox deposits
+    (UC-10.9). Each part follows the engine task it shows.
 
 ## Phase 4 — Power
 
