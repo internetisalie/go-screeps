@@ -99,7 +99,7 @@ func TestOffHighway(t *testing.T) {
 	prev, first := 0, true
 	for v := -45; v <= 45; v++ {
 		wx, _, _ := ParseRoomCoords(FormatRoomCoords(v, 1))
-		if isHighwayRoom(FormatRoomCoords(wx, 1)) {
+		if IsHighwayRoom(FormatRoomCoords(wx, 1)) {
 			continue
 		}
 		got := offHighway(v)

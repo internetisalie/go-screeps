@@ -69,6 +69,43 @@ func OutOfBounds(w *engine.World, what, room string) error {
 	return fmt.Errorf("%s %s is outside the world (%s)", what, room, w.Bounds)
 }
 
+// BoundWorld gives a world loaded without bounds (a save made before them, a db.json) the
+// smallest whole-sector bounds holding every room it has, and generates the rooms missing inside
+// them by seed. A highway room lies between two sectors and widens the bounds only when neither
+// is already in them. A world with bounds, or with no rooms, is left as it is.
+func BoundWorld(w *engine.World, seed int64) {
+	if w.Bounds != nil {
+		return
+	}
+	var b *engine.Bounds
+	widen := func(rn string) {
+		s, err := SectorBounds(rn)
+		if err != nil {
+			return
+		}
+		if b == nil {
+			b = &s
+			return
+		}
+		b.West, b.East = min(b.West, s.West), max(b.East, s.East)
+		b.North, b.South = min(b.North, s.North), max(b.South, s.South)
+	}
+	rooms := w.RoomNames()
+	for _, rn := range rooms {
+		if !engine.IsHighwayRoom(rn) {
+			widen(rn)
+		}
+	}
+	for _, rn := range rooms {
+		if wx, wy, ok := engine.ParseRoomCoords(rn); ok && (b == nil || !b.Contains(wx, wy)) {
+			widen(rn)
+		}
+	}
+	if b != nil {
+		GenerateWorld(w, seed, *b)
+	}
+}
+
 // EnsureNeighborhood generates the rooms within radius of centerRoom that w lacks and its bounds
 // hold, the centre first, then row by row. A world with no rooms yet takes baseSeed as its map
 // seed.

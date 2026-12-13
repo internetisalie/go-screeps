@@ -43,3 +43,24 @@ func warned(warnings []string, want string) bool {
 	}
 	return false
 }
+
+// A save made before bounds opens with the sectors holding its rooms as its bounds.
+func TestOpenLocalBoundsAnOldSave(t *testing.T) {
+	var s viewerSession
+	v := localLaunch{
+		source: generatedWorld{}, bots: embeddedBots{}, statePath: filepath.Join(t.TempDir(), "world.json"),
+		tickPeriod: time.Hour, seed: 5,
+	}
+	runner, _ := s.openLocal(v, "W9N7", true)
+	runner.World().Bounds = nil
+	if err := runner.SaveState(v.statePath); err != nil {
+		t.Fatal(err)
+	}
+	runner.Close()
+
+	runner, _ = s.openLocal(v, "W9N7", false)
+	t.Cleanup(runner.Close)
+	if b := runner.World().Bounds; b == nil || b.String() != "W10N10–W0N0" {
+		t.Errorf("an old save opened with bounds %v, want W10N10–W0N0", b)
+	}
+}

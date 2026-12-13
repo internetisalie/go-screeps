@@ -234,11 +234,13 @@ func loadMatch(world *engine.World, state, db, home string, seed int64) *lua.Sav
 		if err := world.ImportState(sf.World); err != nil {
 			log.Fatal(err)
 		}
+		presets.BoundWorld(world, seed)
 		return sf
 	case strings.TrimSpace(db) != "":
 		if err := world.ImportFullDBJSON(db); err != nil {
 			log.Fatal(err)
 		}
+		presets.BoundWorld(world, seed)
 	default:
 		b, err := presets.SectorBounds(home)
 		if err != nil {

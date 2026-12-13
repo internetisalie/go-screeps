@@ -4,19 +4,21 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-12):** tasks 1 to 3 are done: a new world is the sector holding the launch room,
-generated whole with its edge closed, and new worlds have highway rooms. Saves without bounds and the
-viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are planned.
+**Status (2026-12-13):** tasks 1 to 4 are done: a new world is the sector holding the launch room,
+generated whole with its edge closed, new worlds have highway rooms, and a save without bounds gets
+the sectors holding its rooms. The viewer's room switches still add rooms (task 5). Tasks 5 to 8 are
+planned.
 
 ## What happens today
 
 - **A new world is the sector holding the launch room**, generated whole (`presets.GenerateWorld`
   with `presets.SectorBounds`, in `internal/ui/session.go`, `internal/ui/match_presets.go`
   `buildMatch` and `cmd/sim-bench`), its edge closed. A rival or `-bot` room outside it is refused.
-- **A save or `db.json` without bounds** still gets the 5 × 5 rooms around the starting room
-  (`presets.EnsureNeighborhood`). Its edge is open: a room at the edge of what exists has exits
-  carved towards rooms that do not, which creeps cannot cross (`movement.go` skips a missing
-  destination) and `Game.map.describeExits` leaves out (`internal/lua/route.go` `roomExitsLocked`).
+- **A save or `db.json` without bounds** gets the smallest whole-sector bounds holding its rooms
+  when it is loaded (`presets.BoundWorld`, in the launch and `sim-bench -state` and `-db`), saved from
+  then on, and the rooms missing inside them are generated. A highway room lies between two sectors
+  and widens the bounds only when neither is in them already. An old 5 × 5 save around W9N7 reaches
+  W11, so it becomes two sectors, W20N10 to W0N0.
 - **The viewer makes more as it looks.** A pan over a room's edge, and any other room switch (a
   minimap click, the room field, a bot card, an event), generates the 5 × 5 rooms around the new room
   (`worldScene.ensureNeighborhood`), only those inside the bounds when the world has them; the room
@@ -75,11 +77,11 @@ viewer's room switches still work as before (tasks 4 and 5). Tasks 4 to 8 are pl
    (`presets.SectorBounds`), and the 4-Way FFA centres on a room whose corners miss the highways and
    keeper rooms (`ffaMiddle`). Tests in `internal/presets/world_gen_test.go`,
    `internal/ui/launch_bounds_test.go` and `cmd/sim-bench/attach_test.go`.
-4. **Loading saves.** A save with bounds is used as it is. A save without them gets the smallest
-   whole-sector bounds that hold its rooms, saved from then on; rooms missing inside them are
-   generated, and every saved room is kept, including one outside them. Tests: an old 5 × 5 save
-   loads into one sector with 121 rooms and its own rooms unchanged; a save with a room in a second
-   sector gets bounds covering both.
+4. **Loading saves. Done.** A save with bounds is used as it is. A save or `db.json` without them gets
+   the smallest whole-sector bounds that hold its rooms (`presets.BoundWorld`), saved from then on;
+   rooms missing inside them are generated and its own rooms are unchanged. Tests in
+   `internal/presets/world_gen_test.go`, `internal/ui/launch_bounds_test.go` and
+   `cmd/sim-bench/attach_test.go`.
 5. **Viewer.** Remove `worldScene.ensureNeighborhood`. A pan stops recentring onto a room outside the
    bounds; the minimap, the room field, bookmarks and the sector map refuse such a room. The 3D view
    draws nothing past the bounds but a world-edge line, and the minimap draws the outside as void

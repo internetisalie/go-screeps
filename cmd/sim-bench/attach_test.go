@@ -1,11 +1,13 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/presets"
 )
 
 // A line resumed after the starter has taken the raider's room must leave the room with the
@@ -49,5 +51,23 @@ func TestInWorldRefusesARoomOutsideTheWorld(t *testing.T) {
 	err := inWorld(world, "W9N7", "W11N8")
 	if err == nil || err.Error() != "-rival W11N8 is outside the world (W10N10–W0N0)" {
 		t.Errorf("err %v, want -rival W11N8 refused", err)
+	}
+}
+
+// A -state save made before bounds loads with the sector holding its rooms as its bounds.
+func TestLoadMatchBoundsAnOldSave(t *testing.T) {
+	old := engine.NewWorld()
+	presets.EnsureNeighborhood(old, "W5N5", 3, 2)
+	runner := lua.NewLocalRunner(old, "W5N5")
+	path := filepath.Join(t.TempDir(), "old.json")
+	if err := runner.SaveState(path); err != nil {
+		t.Fatal(err)
+	}
+	runner.Close()
+
+	world := engine.NewWorld()
+	loadMatch(world, path, "", "W5N5", 3)
+	if world.Bounds == nil || world.Bounds.String() != "W10N10–W0N0" || len(world.RoomNames()) != 121 {
+		t.Errorf("old save loaded with bounds %v and %d rooms", world.Bounds, len(world.RoomNames()))
 	}
 }

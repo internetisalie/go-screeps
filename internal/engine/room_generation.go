@@ -48,7 +48,7 @@ type roomGenerator struct {
 // a multiple of 10, in a world made with HighwayRooms on.
 func (w *World) generatesHighway(name string) bool {
 	_, _, ok := ParseRoomCoords(name)
-	return w.HighwayRooms && ok && isHighwayRoom(name)
+	return w.HighwayRooms && ok && IsHighwayRoom(name)
 }
 
 func (g *roomGenerator) seedTerrain(seed int64, noiseSeed uint64) {

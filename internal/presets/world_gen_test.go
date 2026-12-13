@@ -127,3 +127,76 @@ func BenchmarkGenerateWorld(b *testing.B) {
 		GenerateWorld(engine.NewWorld(), 42, bounds)
 	}
 }
+
+// oldSave is a world as a save made before bounds holds it: the 5 × 5 rooms around each centre,
+// no bounds.
+func oldSave(t *testing.T, seed int64, centres ...string) *engine.World {
+	t.Helper()
+	w := engine.NewWorld()
+	for _, c := range centres {
+		EnsureNeighborhood(w, c, seed, 2)
+	}
+	if w.Bounds != nil {
+		t.Fatal("an old save has bounds")
+	}
+	return w
+}
+
+// A save without bounds gets the smallest whole sectors holding its rooms, with the missing
+// rooms generated and its own rooms unchanged.
+func TestBoundWorldGivesASaveItsSectors(t *testing.T) {
+	w := oldSave(t, 5, "W5N5")
+	before := map[string][engine.RoomSize * engine.RoomSize]uint8{}
+	for _, rn := range w.RoomNames() {
+		before[rn] = w.GetRoom(rn).Terrain
+	}
+	BoundWorld(w, 5)
+	if w.Bounds == nil || w.Bounds.String() != "W10N10–W0N0" {
+		t.Fatalf("bounds %v, want W10N10–W0N0", w.Bounds)
+	}
+	if n := len(w.RoomNames()); n != 121 {
+		t.Errorf("%d rooms, want 121", n)
+	}
+	for rn, terrain := range before {
+		if w.GetRoom(rn).Terrain != terrain {
+			t.Errorf("%s changed when the save was bounded", rn)
+		}
+	}
+
+	two := oldSave(t, 5, "W5N5", "W15N5")
+	BoundWorld(two, 5)
+	if two.Bounds == nil || two.Bounds.String() != "W20N10–W0N0" {
+		t.Fatalf("bounds %v, want W20N10–W0N0", two.Bounds)
+	}
+	if n := len(two.RoomNames()); n != 21*11 {
+		t.Errorf("%d rooms, want %d", n, 21*11)
+	}
+
+	kept := *w.Bounds
+	w.Bounds = &engine.Bounds{West: kept.West, East: kept.West, North: kept.North, South: kept.North}
+	BoundWorld(w, 5)
+	if w.Bounds.String() != "W10N10–W10N10" {
+		t.Errorf("a world with bounds got %s", w.Bounds)
+	}
+	empty := engine.NewWorld()
+	if BoundWorld(empty, 5); empty.Bounds != nil {
+		t.Error("an empty world got bounds")
+	}
+}
+
+// A save holding a whole sector, its highway rooms included, keeps that sector as its bounds:
+// a highway room widens them only when no sector it borders is in them.
+func TestBoundWorldHighwaysDoNotWiden(t *testing.T) {
+	w := generated(t, 3, "W5N5")
+	w.Bounds = nil
+	BoundWorld(w, 3)
+	if w.Bounds.String() != "W10N10–W0N0" || len(w.RoomNames()) != 121 {
+		t.Errorf("a whole sector's save got %s and %d rooms", w.Bounds, len(w.RoomNames()))
+	}
+	lone := engine.NewWorld()
+	lone.GenerateRoom("W10N5", 1)
+	BoundWorld(lone, 1)
+	if lone.Bounds.String() != "W20N10–W10N0" {
+		t.Errorf("a lone highway room got %s, want its own sector", lone.Bounds)
+	}
+}

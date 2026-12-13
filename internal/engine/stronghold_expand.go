@@ -71,7 +71,7 @@ func (w *World) findExpandTarget(startRoom string, rnd *strongholdRandom) (*Room
 		exits := shuffledRoomExits(cur, rnd)
 		for _, d := range exits {
 			nextName, ok := AdjacentRoomName(curName, d[0], d[1])
-			if !ok || isHighwayRoom(nextName) {
+			if !ok || IsHighwayRoom(nextName) {
 				continue
 			}
 			nextRoom := w.Rooms[nextName]
@@ -120,7 +120,9 @@ func shuffledRoomExits(room *Room, rnd *strongholdRandom) [][2]int {
 	return out
 }
 
-func isHighwayRoom(name string) bool {
+// IsHighwayRoom reports whether name lies on a highway line (a coordinate on a multiple of 10);
+// a name that is not a room counts as one.
+func IsHighwayRoom(name string) bool {
 	wx, wy, ok := ParseRoomCoords(name)
 	if !ok {
 		return true

@@ -260,9 +260,9 @@ at launch by `presets.GenerateWorld` in `internal/presets`, row by row from the 
 function of its seed and bounds alone (about 70 ms). Its bounds are saved with it (`World.Bounds`,
 `internal/engine/bounds.go`), no exit faces out of them (`roomGenerator.carveExits`), and a rival or
 `-bot` room outside them is refused: a warning in the viewer, an error in `sim-bench`. A save or
-`db.json` without bounds still gets the 5 × 5 rooms around the starting room
-(`presets.EnsureNeighborhood`), and the viewer generates more as it is switched to other rooms, inside
-the bounds if there are any; [world.md](world.md) plans the rest.
+`db.json` without bounds gets the smallest whole-sector bounds holding its rooms when loaded
+(`presets.BoundWorld`), with the rooms missing inside them generated. The viewer still generates
+rooms inside the bounds as it is switched to them; [world.md](world.md) plans the rest.
 
 `World.GenerateRoom(name, seed)` (`internal/engine/room_generation.go`) builds a room from a per-room
 seed derived from the world seed and the room name (`presets.RoomSeed`): noise-based terrain in one of several
