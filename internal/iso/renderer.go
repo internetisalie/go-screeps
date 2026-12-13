@@ -594,6 +594,9 @@ type Painter struct {
 	HideBlueprints bool
 	HideSpeech     bool
 	HideBorders    bool
+	// InWorld reports whether a room is inside the world; each side of a room in view that faces
+	// one outside is drawn as the world's edge. Nil: the world has no edge.
+	InWorld func(room string) bool
 	// Speech lays out what creeps say this tick; the page that owns the painter sets its
 	// Shaper and Style in Build. Without a Shaper no speech is drawn.
 	Speech    *text.Labels
@@ -861,6 +864,7 @@ func (f *renderFrame) draw() {
 	f.drawTileOutlines()
 	f.drawEnergy()
 	f.drawBorders()
+	f.drawWorldEdge()
 	f.drawBeams()
 	f.drawVisuals()
 	f.drawStructureHP()
@@ -1721,6 +1725,49 @@ func (f *renderFrame) drawBorders() {
 			}
 		}
 	}
+}
+
+// worldEdgeColor is the line along a side of a room that faces out of the world.
+var worldEdgeColor = hexAlpha(0xfabf4d, 0.85)
+
+// drawWorldEdge draws each side of a room in view that faces a room outside the world.
+func (f *renderFrame) drawWorldEdge() {
+	if f.p.InWorld == nil {
+		return
+	}
+	for _, r := range f.visRooms {
+		wx, wy, ok := ParseRoomCoords(r.snap.Room)
+		if !ok {
+			continue
+		}
+		minX, maxX := float32(r.offX)-0.5, float32(r.offX+GridSize)-0.5
+		minY, maxY := float32(r.offY)-0.5, float32(r.offY+GridSize)-0.5
+		for _, side := range []struct {
+			dx, dy         int
+			x0, y0, x1, y1 float32
+		}{
+			{0, -1, minX, minY, maxX, minY},
+			{1, 0, maxX, minY, maxX, maxY},
+			{0, 1, minX, maxY, maxX, maxY},
+			{-1, 0, minX, minY, minX, maxY},
+		} {
+			if f.p.InWorld(FormatRoomCoords(wx+side.dx, wy+side.dy)) {
+				continue
+			}
+			ax, ay := f.isoPoint(side.x0, side.y0)
+			bx, by := f.isoPoint(side.x1, side.y1)
+			f.path.Reset()
+			f.path.MoveTo(ax, ay)
+			f.path.LineTo(bx, by)
+			f.cv.DrawPath(&f.path, paint.Paint{Stroke: &paint.Stroke{Width: 2.5, Color: worldEdgeColor}})
+		}
+	}
+}
+
+// isoPoint is the screen point of grid position (gx, gy) at ground level.
+func (f *renderFrame) isoPoint(gx, gy float32) (x, y float32) {
+	frx, fry := rotateYawF(gx, gy, f.cosY, f.sinY)
+	return f.originX + (frx-fry)*f.halfW, f.originY + (frx+fry)*f.halfH
 }
 
 func (f *renderFrame) drawBeams() {

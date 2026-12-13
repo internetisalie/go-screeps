@@ -85,6 +85,7 @@ func (v viewerApp) CreateState() core.State {
 	local := v.local
 	s.localConfig, s.launched = &local, v.local
 	s.painter = &iso.Painter{Snap: &s.snap, Cam: &s.cam, CreepPos: s.motion.creepPos, ShowVisuals: true}
+	s.painter.InWorld = s.inWorld
 	s.update, s.persist = s.SetState, s.syncViewerState
 
 	ctx, cancel := context.WithCancel(context.Background())

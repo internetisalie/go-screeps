@@ -206,7 +206,12 @@ func dashboardValue(text string) string {
 	return text
 }
 
-func (s *viewerState) openWorldRoom(name string) { s.showPage(worldPage); s.switchRoom(name) }
+// openWorldRoom shows room in World, unless it is outside the world.
+func (s *viewerState) openWorldRoom(name string) {
+	if s.switchRoom(name) {
+		s.showPage(worldPage)
+	}
+}
 
 // openWorldTile opens room in World with the camera on tile (x, y).
 func (s *viewerState) openWorldTile(room string, x, y int) {

@@ -116,18 +116,58 @@ func TestSceneEnterRoomHoldsView(t *testing.T) {
 	}
 }
 
-// A jump to a room far from any generated one generates the rooms around it, so the view and the
-// minimap have terrain there, not blank tiles.
-func TestSwitchRoomGeneratesNeighborhood(t *testing.T) {
+// boundedScene is testScene with the world bounded to W2N2–W1N1, the room in view (W1N1) in its
+// south-east corner.
+func boundedScene(t *testing.T) *worldScene {
+	t.Helper()
 	sc, _, _ := testScene(t)
-	sc.switchRoom("W8N8")
 	w := sc.session.localRunner.World()
-	for _, rn := range iso.NeighborRoomNames("W8N8", 2) {
-		if w.GetRoom(rn) == nil {
-			t.Errorf("%s was not generated", rn)
+	w.GenerateRoom("W1N2", 3)
+	w.GenerateRoom("W2N2", 4)
+	b, err := engine.BoundsOf("W2N2", "W1N1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Bounds = &b
+	return sc
+}
+
+// The view never adds rooms: a switch inside the world shows the room, and one outside it is
+// refused, leaving the room in view.
+func TestSwitchRoomStaysInTheWorld(t *testing.T) {
+	sc := boundedScene(t)
+	w := sc.session.localRunner.World()
+	rooms := len(w.RoomNames())
+	if !sc.switchRoom("W2N1") || sc.snap.Room != "W2N1" {
+		t.Fatalf("a room in the world was refused; in view %q", sc.snap.Room)
+	}
+	for _, out := range []string{"W3N1", "W2N3", "W0N1", "nowhere"} {
+		if sc.switchRoom(out) || sc.snap.Room != "W2N1" {
+			t.Errorf("switch to %s: in view %q, want W2N1", out, sc.snap.Room)
 		}
 	}
-	if sc.snap.Room != "W8N8" {
-		t.Errorf("room in view %q", sc.snap.Room)
+	panX, panY := sc.cam.PanX, sc.cam.PanY
+	sc.enterRoom("W3N1")
+	if sc.snap.Room != "W2N1" || sc.cam.PanX != panX || sc.cam.PanY != panY {
+		t.Errorf("entering a room outside the world showed %q and moved the camera", sc.snap.Room)
+	}
+	if n := len(w.RoomNames()); n != rooms {
+		t.Errorf("switching made %d rooms, want none", n-rooms)
+	}
+}
+
+// A pan past the world's edge keeps the room in view inside the world, recentring along the axis
+// that stays in it.
+func TestPanStopsAtTheWorldEdge(t *testing.T) {
+	sc := boundedScene(t)
+	sc.cam.ShiftByRooms(-1, 0) // the view's centre now lies one room east, outside
+	sc.recenterOnPan()
+	if sc.snap.Room != "W1N1" {
+		t.Errorf("a pan east of the edge recentred on %q", sc.snap.Room)
+	}
+	sc.cam.ShiftByRooms(0, 1) // and one room north as well: north stays inside
+	sc.recenterOnPan()
+	if sc.snap.Room != "W1N2" {
+		t.Errorf("a pan north-east recentred on %q, want W1N2", sc.snap.Room)
 	}
 }

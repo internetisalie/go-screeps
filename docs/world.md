@@ -4,10 +4,9 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-13):** tasks 1 to 4 are done: a new world is the sector holding the launch room,
-generated whole with its edge closed, new worlds have highway rooms, and a save without bounds gets
-the sectors holding its rooms. The viewer's room switches still add rooms (task 5). Tasks 5 to 8 are
-planned.
+**Status (2026-12-13):** tasks 1 to 5 are done: a new world is the sector holding the launch room,
+generated whole with its edge closed; new worlds have highway rooms; a save without bounds gets the
+sectors holding its rooms; and viewing never adds rooms. Tasks 6 to 8 are planned.
 
 ## What happens today
 
@@ -19,13 +18,14 @@ planned.
   then on, and the rooms missing inside them are generated. A highway room lies between two sectors
   and widens the bounds only when neither is in them already. An old 5 × 5 save around W9N7 reaches
   W11, so it becomes two sectors, W20N10 to W0N0.
-- **The viewer makes more as it looks.** A pan over a room's edge, and any other room switch (a
-  minimap click, the room field, a bot card, an event), generates the 5 × 5 rooms around the new room
-  (`worldScene.ensureNeighborhood`), only those inside the bounds when the world has them; the room
-  switched to is generated even outside them.
+- **Viewing never adds rooms.** Every room switch (a pan over a room's edge, a minimap click, the
+  room field, a bookmark, a bot card, an event, the sector map) refuses a room outside the bounds
+  (`worldScene.inWorld`). A pan past the edge recentres only along the axis that stays inside. The 3D
+  view draws an amber line along each side of a room facing out of the world, and the minimap draws
+  the outside as void with the edge marked.
 - **Terrain depends on the order rooms were made in.** `World.GenerateRoom` copies an exit from a
   neighbour that already exists and carves a random one otherwise (`roomGenerator.carveExits`). A
-  generated world fixes the order; rooms the viewer adds to a save without bounds do not.
+  generated world fixes the order; a save's own rooms keep the terrain they were made with.
 - **Highways only in new worlds.** A world saved before highway rooms generates every room but a
   sector centre's nine as an ordinary room, those on the 0 and 10 lines included. In any world the NPC
   market's crossroads (`npc_market.go` `npcMarketRooms`) are coordinates, generated only if something
@@ -82,12 +82,12 @@ planned.
    rooms missing inside them are generated and its own rooms are unchanged. Tests in
    `internal/presets/world_gen_test.go`, `internal/ui/launch_bounds_test.go` and
    `cmd/sim-bench/attach_test.go`.
-5. **Viewer.** Remove `worldScene.ensureNeighborhood`. A pan stops recentring onto a room outside the
-   bounds; the minimap, the room field, bookmarks and the sector map refuse such a room. The 3D view
-   draws nothing past the bounds but a world-edge line, and the minimap draws the outside as void
-   with the edge marked. Tests: a pan past the edge keeps the room in view inside the bounds; a jump
-   outside is refused; a switch adds no rooms (`TestSwitchRoomGeneratesNeighborhood` becomes its
-   opposite).
+5. **Viewer. Done.** `worldScene.ensureNeighborhood` is gone. A switch to a room outside the bounds
+   is refused (`switchRoom` reports it; the room field keeps the name), a pan past the edge recentres
+   only along the axis that stays inside, and the minimap neither hovers nor clicks outside. The 3D
+   view draws the edge (`Painter.InWorld`) and the minimap the void beyond it. Tests in
+   `internal/ui/world_scene_test.go` (`TestSwitchRoomStaysInTheWorld`, `TestPanStopsAtTheWorldEdge`)
+   and `minimap_test.go`.
 6. **Bots and scenarios.** The starter's scouts and expansion pick only rooms `describeExits`
    reaches, so they stay inside; check with a long `sim-bench` run that no bot errors on the edge,
    and that `make scenario` passes.

@@ -240,7 +240,7 @@ func drawCreepBlips(rm *engine.Room, ox float32, cellW float32, oy float32, cell
 }
 
 func (s *worldPaneState) sidebarMinimap() core.Widget {
-	m := sectorMinimap{width: 266, height: 216, repaint: &s.signal, onSelect: s.switchRoom, onHover: func(room string) {
+	m := sectorMinimap{width: 266, height: 216, repaint: &s.signal, onSelect: func(room string) { s.switchRoom(room) }, onHover: func(room string) {
 		if room != s.hoverMinimapRoom {
 			s.SetState(func() { s.hoverMinimapRoom = room })
 		}
@@ -282,17 +282,7 @@ func (m sectorMinimap) Build(ctx core.BuildContext) core.Widget {
 	m.sector.style = sty
 	mmW, mmH := m.width, m.height
 
-	roomAt := func(pos geom.Offset) string {
-		if pos.X < 0 || pos.Y < 0 || pos.X >= mmW || pos.Y >= mmH {
-			return ""
-		}
-		dx := int(pos.X/(mmW/5)) - 2
-		dy := int(pos.Y/(mmH/5)) - 2
-		if rName, ok := engine.AdjacentRoomName(m.sector.center, dx, dy); ok {
-			return rName
-		}
-		return ""
-	}
+	roomAt := m.roomAt
 
 	return basic.Container{
 		Color:  sty.Map.Background,
@@ -330,6 +320,19 @@ func (m sectorMinimap) Build(ctx core.BuildContext) core.Widget {
 	}
 }
 
+// roomAt is the room under pos on the minimap, or "" off it or outside the world.
+func (m sectorMinimap) roomAt(pos geom.Offset) string {
+	if pos.X < 0 || pos.Y < 0 || pos.X >= m.width || pos.Y >= m.height {
+		return ""
+	}
+	dx := int(pos.X/(m.width/5)) - 2
+	dy := int(pos.Y/(m.height/5)) - 2
+	if rName, ok := engine.AdjacentRoomName(m.sector.center, dx, dy); ok && m.sector.inWorld(rName) {
+		return rName
+	}
+	return ""
+}
+
 func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
 	w, sty, primaryOwner := p.world, p.style, p.primaryOwner
 	// Render terrain + territory + entity blips for each room in the 5x5 sector.
@@ -347,6 +350,10 @@ func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
 
 			rName, ok := engine.AdjacentRoomName(p.center, dx, dy)
 			if !ok {
+				continue
+			}
+			if !p.inWorld(rName) {
+				c.DrawRect(geom.Rect{X: ox, Y: oy, W: cellW, H: cellH}, mmFill(sty.Map.Void))
 				continue
 			}
 
@@ -379,12 +386,38 @@ func (p *minimapPainter) drawSector(c *paint.Canvas, cellW, cellH float32) {
 				drawRoomAlert(c, sty, a, ox, oy, cellW, cellH)
 			}
 			p.drawBookmark(c, rName, ox, oy)
+			p.drawWorldEdge(c, rName, ox, oy, cellW, cellH)
 
 			// Hover highlight cell.
 			if rName != "" && rName == p.hovered {
 				c.DrawRect(geom.Rect{X: ox + 0.5, Y: oy + 0.5, W: cellW - 1, H: cellH - 1},
 					mmStroke(1, sty.Map.Hover))
 			}
+		}
+	}
+}
+
+// inWorld reports whether room is inside the world's bounds; with no world, or no bounds, every
+// room is.
+func (p *minimapPainter) inWorld(room string) bool {
+	return p.world == nil || p.world.InBounds(room)
+}
+
+// drawWorldEdge marks each side of room's cell at (ox, oy) that faces out of the world.
+func (p *minimapPainter) drawWorldEdge(c *paint.Canvas, room string, ox, oy, cellW, cellH float32) {
+	const thk = float32(2)
+	edge := mmFill(p.style.Map.WorldEdge)
+	for _, side := range []struct {
+		dx, dy int
+		r      geom.Rect
+	}{
+		{0, -1, geom.Rect{X: ox, Y: oy, W: cellW, H: thk}},
+		{0, 1, geom.Rect{X: ox, Y: oy + cellH - thk, W: cellW, H: thk}},
+		{-1, 0, geom.Rect{X: ox, Y: oy, W: thk, H: cellH}},
+		{1, 0, geom.Rect{X: ox + cellW - thk, Y: oy, W: thk, H: cellH}},
+	} {
+		if rn, ok := engine.AdjacentRoomName(room, side.dx, side.dy); ok && !p.inWorld(rn) {
+			c.DrawRect(side.r, edge)
 		}
 	}
 }

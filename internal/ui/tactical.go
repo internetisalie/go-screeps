@@ -306,7 +306,7 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 			sums = s.session.localRunner.BotSummaries()
 		}
 		for idx, bs := range sums {
-			sections = append(sections, colonyCard{summary: bs, primary: idx == 0, active: bs.HomeRoom != "" && bs.HomeRoom == s.snap.Room, onRoom: s.switchRoom, th: th})
+			sections = append(sections, colonyCard{summary: bs, primary: idx == 0, active: bs.HomeRoom != "" && bs.HomeRoom == s.snap.Room, onRoom: func(room string) { s.switchRoom(room) }, th: th})
 		}
 	} else {
 		sections = append(sections, widgets.Box(th, sty.Surface.Card, sty.Surface.Border, widgets.Muted(th, fmt.Sprintf("Remote Room %s (%d objs)", s.snap.Room, len(s.snap.Objects)))))
@@ -478,8 +478,9 @@ func (s *worldPaneState) roomJump() core.Widget {
 		if name == "" {
 			return
 		}
-		s.SetState(func() { s.roomText = "" })
-		s.switchRoom(name)
+		if s.switchRoom(name) {
+			s.SetState(func() { s.roomText = "" })
+		}
 	}
 	var bookmarks []string
 	list := s.Widget().bookmarks

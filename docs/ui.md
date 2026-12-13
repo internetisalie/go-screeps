@@ -104,8 +104,12 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   flash it. The simulation waits until the shaders are done or another page is shown
   (`viewerState.releaseSim`).
 - **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 4×) about the pointer, right-drag
-  orbits. Panning across a room edge makes the neighbouring room current and generates its neighbourhood
-  (`worldScene.recenterOnPan`). Reset keeps the yaw and refits.
+  orbits. Panning across a room edge makes the neighbouring room current (`worldScene.recenterOnPan`);
+  past the world's edge it recentres only along the axis that stays inside. Viewing never adds rooms:
+  every switch (pan, minimap, room field, bookmark, bot card, event, sector map) refuses a room
+  outside the world (`worldScene.inWorld`), and the room field keeps the refused name. The world's
+  edge is an amber line along each side of a room in view that faces out of it (`Painter.InWorld`,
+  `iso` `drawWorldEdge`); nothing is drawn past it. Reset keeps the yaw and refits.
 - **Map marks** (`map_marks.go`, drawn by `iso/marks.go`): a selected creep gets outlines at range 1
   (solid) and 3 (dashed), labelled at their left corners, and the path its `moveTo` will take: dots on
   the tiles ahead, a hollow marker on the last, labelled with the creep's task and the steps left. The
@@ -260,7 +264,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   `Entity.LabProduct`, saved) or a boost ("Alpha boosted hauler_4965: 12 CARRY with KH", at the creep). Clicking one opens its room and, when it has a tile, centres on that tile,
   selects it and pings it.
 - **Minimap** (`minimap.go`): 5×5 rooms centred on the room in view, drawn from the world:
-  terrain, ownership tint, structure and creep blips. A room with a combat or danger event in the last
+  terrain, ownership tint, structure and creep blips. A cell outside the world is void, with the
+  world's edge drawn in amber, and can be neither hovered nor clicked. A room with a combat or danger event in the last
   100 ticks is outlined with a corner flag in red; one with a raid event, or that a bot's raid is under
   way against, in the raid colour (`roomAlerts`). A bookmarked room has a gold star in its top-left
   corner, and the room in view an outline star when it is not bookmarked. Clicking a room switches to

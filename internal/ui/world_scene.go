@@ -6,7 +6,6 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/iso"
-	"go-screeps/internal/presets"
 	"go-screeps/internal/screeps"
 
 	"github.com/bankai-tensei/gowaku/geom"
@@ -117,17 +116,17 @@ func (s *worldScene) centerOnFollowedUnit() bool {
 	return x != s.cam.PanX || y != s.cam.PanY
 }
 
-func (s *worldScene) switchRoom(name string) {
+// switchRoom shows the room name, unless it is outside the local world: the view never adds
+// rooms. It reports whether the room is now in view.
+func (s *worldScene) switchRoom(name string) bool {
 	name = strings.ToUpper(strings.TrimSpace(name))
-	if name == "" {
-		return
+	if name == "" || !s.inWorld(name) {
+		return false
 	}
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1
 	s.cam.FollowID = ""
 	s.motion.reset()
-	s.painter.ClearUnitTracking()
-	s.ensureNeighborhood(name)
 	s.session.provider.SwitchRoom(name)
 	if s.session.localRunner != nil {
 		s.update(func() {
@@ -135,21 +134,24 @@ func (s *worldScene) switchRoom(name string) {
 		})
 		s.signal.Notify()
 	}
+	return true
 }
 
-// ensureNeighborhood generates, in a local world, the rooms within 2 of room that it lacks, so
-// the view and the minimap around it have terrain: however the view gets there (a pan over an
-// edge, a minimap click, the room field, a bot card or an event).
-func (s *worldScene) ensureNeighborhood(room string) {
-	if s.session.localRunner == nil || s.localConfig == nil {
-		return
+// inWorld reports whether room is inside the local world's bounds; a remote server's world
+// has no edge here.
+func (s *worldScene) inWorld(room string) bool {
+	if s.session.localRunner == nil {
+		return true
 	}
-	presets.EnsureNeighborhood(s.session.localRunner.World(), room, s.localConfig.seed, 2)
+	return s.session.localRunner.World().InBounds(room)
 }
 
 // enterRoom makes name, a room on screen beside the one in view, the room in
 // view, and pans by the rooms between them so nothing on screen moves.
 func (s *worldScene) enterRoom(name string) {
+	if !s.inWorld(name) {
+		return
+	}
 	fx, fy, ok1 := engine.ParseRoomCoords(s.snap.Room)
 	tx, ty, ok2 := engine.ParseRoomCoords(name)
 	if ok1 && ok2 {
@@ -166,11 +168,17 @@ func (s *worldScene) recenterOnPan() {
 	if rdx == 0 && rdy == 0 {
 		return
 	}
-	newRoom, ok := engine.AdjacentRoomName(s.snap.Room, rdx, rdy)
-	if !ok || newRoom == "" || newRoom == s.snap.Room {
+	newRoom := ""
+	// Past the world's edge the view recentres along the axis that stays inside, if either does.
+	for _, d := range [][2]int{{rdx, rdy}, {rdx, 0}, {0, rdy}} {
+		if rn, ok := engine.AdjacentRoomName(s.snap.Room, d[0], d[1]); ok && rn != s.snap.Room && s.inWorld(rn) {
+			newRoom, rdx, rdy = rn, d[0], d[1]
+			break
+		}
+	}
+	if newRoom == "" {
 		return
 	}
-	s.ensureNeighborhood(newRoom)
 	s.cam.ShiftByRooms(rdx, rdy)
 	s.cam.SelectedX = -1
 	s.cam.SelectedY = -1
