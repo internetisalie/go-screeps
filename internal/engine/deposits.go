@@ -94,6 +94,9 @@ func harvestDeposit(w *World, room *Room, actor, target *Entity) {
 		return
 	}
 	amt := bodyPower(actor.Body, PartWork, "harvest", HarvestDepositPower)
+	if o := w.output[actor.User]; o != nil {
+		o.DepositsHarvested += int64(amt)
+	}
 	stored := actor.AddStore(target.DepositType, amt)
 	if stored > 0 {
 		w.noteFlow(room.Name, FlowHarvest, target.DepositType, endOf(target), endOf(actor), stored)

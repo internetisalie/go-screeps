@@ -292,7 +292,7 @@ the factory is compressing it), else a factory product beyond what it keeps (no 
 else each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal
 energy above 5,000 and credits above 2,000.
 
-**Factory** (`bots/shared/factory.lua`), from RCL 7 with a factory and over 20,000 energy in the storage. The
+**Factory** (`bots/shared/factory.lua`), from RCL 7 with a factory, while the storage and terminal hold 10,000 energy between them. The
 colony picks one product (`Memory.rooms[r].factory`): for each deposit resource it holds 100 of, in the order
 silicon, biomass, metal, mist, its first commodity (wire, cell, alloy, condensate) when it holds the bar and the
 energy for a run, else that bar from its base mineral; otherwise its own mineral's bar from what it holds
@@ -300,8 +300,8 @@ beyond 3,000, while the best buy price of 100 bars beats that of 500 of the mine
 (asked every 500 ticks; while no one buys either, no verdict is kept). The factory produces whenever it is off
 cooldown and holds a run's components. The hub's factory jobs come after the labs': anything the product does
 not take goes to the terminal (the storage when the terminal is full), then each component the factory has
-under one run of is loaded up to five runs, from the terminal then the storage, energy only from the storage
-above 20,000.
+under one run of is loaded up to five runs, from the terminal then the storage; energy from whichever of the
+two holds more, never taking them under 10,000 together.
 
 **Reactions** (`bots/shared/labs.lua`), from RCL 6 with at least three labs. The colony keeps 1,000 KH (the
 haulers' boost), 3,000 XGH2O and 1,000 each of GH2O and GH (the upgraders'), the first short one made first;
@@ -399,9 +399,9 @@ and deposits modules with no assault, plus `market` (`bots/shared/mod/market.lua
   there in the last 300 ticks (room intel's `armed`), so the merchant works a deposit beside a rival's
   harvesters, where the starter leaves it.
 
-On the industry preset (seed 42, 12,000 ticks, `-rival-bot merchant`) the starter bought all 1,000 of
-the merchant's zynthium it needed from the merchant's order. Both bots ran with no errors; the merchant's
-mean CPU was 2.05.
+On the industry preset (seed 42, 15,000 ticks, `-rival-bot merchant`) the starter bought 1,300 units
+from the merchant's orders, and both worked the same deposit (`TestIndustryDoneWhen`). Both bots ran
+with no errors; the merchant's mean CPU was 2.43.
 
 ## Raider
 

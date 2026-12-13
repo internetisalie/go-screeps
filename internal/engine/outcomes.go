@@ -7,12 +7,43 @@ package engine
 // MineralsBought are units of resources other than energy, and MarketVolume is the credits
 // those deals moved, energy included, in millicredits. CompoundsReacted is the units its labs'
 // runReaction made, PartsBoosted the creep parts its labs' boostCreep boosted, and
-// CommoditiesProduced the units its factories made.
+// CommoditiesProduced the units its factories made. DepositsHarvested is the units its creeps
+// harvested from deposits, and CommoditiesSold the units of deposit commodities (IsDepositCommodity)
+// its deals sold, also counted in MineralsSold.
 type ColonyOutput struct {
 	EnergyDelivered, BuildProgress, StructuresCompleted, UpgradeProgress, CreepsSpawned int64
 	MineralsExtracted, MineralsSold, MineralsBought, MarketVolume                       int64
 	CompoundsReacted, PartsBoosted, CommoditiesProduced                                 int64
+	DepositsHarvested, CommoditiesSold                                                  int64
 }
+
+// depositCommodities are the factory products made, at some step, from a deposit resource.
+var depositCommodities = func() map[string]bool {
+	from := map[string]bool{}
+	for _, d := range DepositTypes {
+		from[d] = true
+	}
+	out := map[string]bool{}
+	for grew := true; grew; {
+		grew = false
+		for product, recipe := range Commodities {
+			if out[product] {
+				continue
+			}
+			for c := range recipe.Components {
+				if from[c] || out[c] {
+					out[product], grew = true, true
+					break
+				}
+			}
+		}
+	}
+	return out
+}()
+
+// IsDepositCommodity is whether res is a factory product made, at some step, from a deposit
+// resource: wire, cell, alloy and condensate and everything made from them.
+func IsDepositCommodity(res string) bool { return depositCommodities[res] }
 
 func (w *World) TrackOutput() {
 	w.Lock()
@@ -44,6 +75,9 @@ func (w *World) noteTrade(user, res string, amount int, cost int64, sold bool) {
 	case res == ResourceEnergy:
 	case sold:
 		o.MineralsSold += int64(amount)
+		if IsDepositCommodity(res) {
+			o.CommoditiesSold += int64(amount)
+		}
 	default:
 		o.MineralsBought += int64(amount)
 	}

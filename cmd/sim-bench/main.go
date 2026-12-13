@@ -44,10 +44,10 @@ func main() {
 	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
-	preset := flag.String("preset", "", "Start from a preset world instead of a fresh one: \"industry\" develops starter colonies in -home and a room diagonal to it (which replaces -rival) to RCL 6 with stocked storages")
+	preset := flag.String("preset", "", "Start from a preset world instead of a fresh one: \"industry\" develops starter colonies in -home and a room diagonal to it (which replaces -rival) to RCL 7 with stocked storages")
 	measure := flag.String("measure", "", "Play the starter against the raider from a new world on each of these seeds (\"1-5\", \"1,3,7\") in parallel, for -ticks each, and print a table of when each bot reached each controller level, its energy income, and whether it kept its rooms")
 	measureJSON := flag.String("measure-json", "", "With -measure, also write the matches to this file as JSON")
-	homeBot := flag.String("home-bot", "starter", "Bot in -home: a composition (starter, raider) or strategy modules joined by '+' (economy+defense+raid)")
+	homeBot := flag.String("home-bot", "starter", "Bot in -home: a composition (starter, raider, merchant) or strategy modules joined by '+' (economy+defense+raid)")
 	rivalBot := flag.String("rival-bot", "", "Bot in -rival, as -home-bot (default raider, or starter with -preset)")
 	var worldSize presets.WorldSize
 	flag.Var(&worldSize, "world-size", "Size of a new world in sectors across and down, WxH (default 1x1), grown from -home's sector away from the 0 lines")

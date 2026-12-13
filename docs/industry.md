@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 8 done, and Phase 4 can
+**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 9 done, and Phase 4 can
 go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
@@ -88,9 +88,9 @@ waiting for production chains.
    room's mineral from its coordinates and the world's `MapSeed`, so every 3×3 block of rooms,
    keeper rooms included, has all seven base minerals.
 9. **Industry preset.** Done: the New World dialog's Industry preset and `sim-bench -preset
-   industry` (`internal/presets`) start two `starter` colonies at RCL 6 and GCL 5, with the
+   industry` (`internal/presets`) start two `starter` colonies at RCL 7 and GCL 5, with the
    structures the starter's planner builds at that level and 200,000 energy and 20,000 of the
-   room's mineral in each storage, the terminal and first three labs included; invaders and
+   room's mineral in each storage, the terminal, six labs and the factory included; invaders and
    strongholds off.
 10. **`starter` trades.** Done: the planner puts the terminal beside the storage at RCL 6; a `hub`
     creep (`bots/shared/hub.lua`) keeps 15,000–25,000 energy and up to 60,000 minerals in it; and
@@ -100,7 +100,8 @@ waiting for production chains.
     creeps. `TestStarterTrades` (`cmd/sim-bench`) checks both colonies earn credits on the industry
     preset, mine at least 500 of their mineral in 2,000 ticks, and keep their terminals at 5,000
     energy or more once stocked. Over 20,000 ticks (`sim-bench -preset industry -outcomes`, seed
-    42) each colony mines 15,000–16,000 and its credits keep rising after the opening purchases.
+    42) each colony mines 10,000–10,700 of its mineral; one ends with 5,100 credits, the other at
+    the 2,000 it keeps.
 11. **Benchmarks.** Done: `ColonyOutput` (`internal/engine/outcomes.go`) counts minerals
     extracted, minerals sold and bought, and the credits the colony's deals moved. `sim-bench`
     shows each bot's credits in its periodic report, and `-outcomes` adds a market line with
@@ -186,9 +187,7 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    loads (`bots/scenarios/labs.lua`). `TestStarterBoosts` (`cmd/sim-bench`) checks Phase 2's Done
    when on the industry preset: both colonies react KH and boost their haulers within 5,000 ticks,
    and every loaded step of a boosted hauler costs the fatigue `movement.js` gives. The reaction
-   chain past KH (UL and ZK, ghodium, GH) is checked by scenario: on the preset, credits run down
-   to the reserve buying K and H by about tick 8,000, and the GH line gets no further than UL in
-   12,000 ticks.
+   chain past KH (UL and ZK, ghodium, GH) is checked by scenario.
 10. **Benchmarks.** Done: `ColonyOutput` counts the compound units each player's labs react
     (`CompoundsReacted`) and the creep parts they boost (`PartsBoosted`); `sim-bench -outcomes`
     reports them as a `labs` line, and `TestStarterBoosts` checks them against what each colony
@@ -266,16 +265,17 @@ rooms and can go in either order; Phase 5 needs both.
    its life (at least 1,000 units) with a harvester and 1–3 haulers, routed round keeper and foreign
    rooms, until it no longer pays; it starts once the room's own mineral is being mined. Scenarios
    in `bots/scenarios/deposits.lua` (with `sim.deposit`), rules in `bots/deposits_test.go`. On the
-   industry preset (seed 42) the two colonies bring home 3,100 of the 3,550 units they harvest by
-   tick 12,000.
+   industry preset (seed 42) the two colonies harvest 5,260 and 3,580 units from deposits in 20,000
+   ticks.
    [bots.md](bots.md#starter) has the rules.
 7. **`starter` factory.** Done (`bots/shared/factory.lua`): the planner places the factory beside
    the storage at RCL 7; the colony turns deposit resources into their first commodity (making the
    bar first from its base mineral), compresses its own mineral beyond 3,000 while the bar sells for
    more, and the terminal sells products beyond what it keeps. Scenarios in
    `bots/scenarios/factory.lua` (with `sim.order` for fixed-price buyers), rules in
-   `bots/factory_test.go`. The industry preset's colonies stay at RCL 6 in a bench run, so the
-   scenarios are its only end-to-end check. [bots.md](bots.md#starter) has the rules.
+   `bots/factory_test.go`; `TestIndustryDoneWhen` runs it on the preset. The factory works while
+   the storage and terminal hold 10,000 energy between them, as the colony's workers spend the
+   storage down. [bots.md](bots.md#starter) has the rules.
 8. **`merchant`.** Done (`bots/merchant/main.lua`, `bots/shared/mod/market.lua`,
    `bots/shared/market.lua`): the starter's modules without assault, plus a market module. It holds
    sell orders a step under every other seller's, so the starter buys from it the base minerals it is
@@ -284,9 +284,15 @@ rooms and can go in either order; Phase 5 needs both.
    `sim-bench -home-bot`/`-rival-bot`, `-round-robin`, scenarios and the New World dialog take it as a
    composition. Scenarios in `bots/scenarios/merchant.lua` (with `sim.credits`), rules in
    `bots/market_test.go`. [bots.md](bots.md#merchant) has the rules.
-9. **Benchmarks and Done when.** `ColonyOutput` counts deposit resources harvested and commodities
-   produced, `sim-bench -outcomes` reports them, and a `cmd/sim-bench` test checks Phase 3's Done
-   when on the industry preset. Depends on 7 and 8.
+9. **Benchmarks and Done when.** Done: `ColonyOutput` counts the units a player's creeps harvest
+   from deposits (`DepositsHarvested`) and the deposit commodities its deals sell (`CommoditiesSold`,
+   `engine.IsDepositCommodity`: wire, cell, alloy, condensate and everything made from them), beside
+   `CommoditiesProduced`; `sim-bench -outcomes` reports them as a `deposits` line. The industry
+   preset is at RCL 7, so its colonies have their factory. `TestIndustryDoneWhen` (`cmd/sim-bench`)
+   checks Phase 3's Done when there, starter against merchant (seed 42, 15,000 ticks). The starter
+   harvests 5,520 units from deposits, makes 1,400 commodity units and sells 700 deposit
+   commodities. The merchant harvests 4,920 from a deposit the starter also worked, and the starter
+   buys 1,300 units from the merchant's sell orders.
 10. **Viewer.** Factory and deposit cards (UC-10.3), factory pipelines (UC-10.7), factory and
     deposit models and production visuals (UC-10.8), produce events (UC-10.6), sandbox deposits
     (UC-10.9). Each part follows the engine task it shows.

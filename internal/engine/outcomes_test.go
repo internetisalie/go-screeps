@@ -114,3 +114,39 @@ func TestTransactionsSince(t *testing.T) {
 		t.Errorf("since 20: %+v", got)
 	}
 }
+
+// ColonyOutput counts what each deposit harvest takes, and nothing from a deposit cooling down.
+func TestColonyOutputDepositsHarvested(t *testing.T) {
+	w, d, c, user := depositRoom(t, 1000, 5)
+	w.TrackOutput()
+	mustQueue(t, w.QueueCreepAction(user, HarvestRequest{ActorID: c.ID, TargetID: d.ID}), "harvest")
+	w.Step()
+	checkOutput(t, w, user, ColonyOutput{DepositsHarvested: 5})
+	w.Lock()
+	w.GameTime++
+	harvest(w, w.Rooms["W10N5"], c, d)
+	w.Unlock()
+	checkOutput(t, w, user, ColonyOutput{DepositsHarvested: 5})
+}
+
+// The deposit commodities are the products made, at some step, from a deposit resource; a sale
+// of one counts in CommoditiesSold as well as MineralsSold.
+func TestDepositCommodities(t *testing.T) {
+	for res, want := range map[string]bool{
+		ResourceWire: true, ResourceCell: true, ResourceAlloy: true, ResourceCondensate: true,
+		ResourceSwitch: true, ResourceDevice: true,
+		ResourceSilicon: false, ResourceUtriumBar: false, ResourceUtrium: false, ResourceComposite: false,
+		ResourceBattery: false, ResourceEnergy: false,
+	} {
+		if IsDepositCommodity(res) != want {
+			t.Errorf("IsDepositCommodity(%s) = %v, want %v", res, !want, want)
+		}
+	}
+	w := NewWorld()
+	user := w.EnsureUser("seller")
+	w.TrackOutput()
+	w.noteTrade(user, ResourceWire, 20, 1000, true)
+	w.noteTrade(user, ResourceUtriumBar, 100, 1000, true)
+	w.noteTrade(user, ResourceWire, 5, 100, false)
+	checkOutput(t, w, user, ColonyOutput{MineralsSold: 120, MineralsBought: 5, CommoditiesSold: 20, MarketVolume: 2100})
+}

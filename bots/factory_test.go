@@ -40,7 +40,8 @@ end
 `
 
 // Factory.choose: a deposit resource's first commodity, else its bar, else the room's own
-// mineral compressed while that pays; nothing under the storage's energy floor.
+// mineral compressed while that pays; nothing while the storage and terminal hold under the
+// energy floor between them.
 func TestFactoryChoose(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	loadStarterModules(t, r, "trade", "factory")
@@ -52,6 +53,10 @@ local room, f = colony({energy=E, silicon=100, utrium_bar=20})
 check(F.choose(room, f, {}), 'wire', "silicon and bars: wire")
 room, f = colony({energy=E-1, silicon=100, utrium_bar=20})
 check(F.choose(room, f, {}), nil, "under the energy floor")
+room, f = colony({energy=E-1, silicon=100, utrium_bar=20}, {energy=1})
+check(F.choose(room, f, {}), 'wire', "the terminal's energy counts")
+room.terminal.my=false
+check(F.choose(room, f, {}), nil, "but not another's terminal's")
 room, f = colony({energy=E, silicon=100, utrium_bar=10}, {utrium_bar=5}, {utrium_bar=5})
 check(F.choose(room, f, {}), 'wire', "bars in the storage, terminal and factory all count")
 room, f = colony({energy=E, silicon=100, U=500})
@@ -128,10 +133,28 @@ room.terminal.store=store(10, {silicon=10})
 job=F.hubJob(room, rmem, 50)
 check(job.to==room.storage, true, "terminal full: to the storage")
 f.store.wire=nil
-room.terminal.store=store(300000, {silicon=300, energy=50000})
+room.terminal.store=store(300000, {silicon=300, energy=500})
 job=F.hubJob(room, rmem, 1000)
 check(job.res..job.amount, 'energy200', "energy first: BATCH runs' worth")
-check(job.from==room.storage, true, "energy from the storage, not the terminal")
+check(job.from==room.storage, true, "energy from the storage, holding more")
+room.terminal.store.energy=E+1000
+room.storage.store.energy=E+999
+job=F.hubJob(room, rmem, 1000)
+check(job.from==room.terminal, true, "from the terminal, holding more")
+room.storage.store.energy=0
+job=F.hubJob(room, rmem, 1000)
+check(job.amount, 200, "the terminal's above the floor")
+room.terminal.store.energy=E+150
+job=F.hubJob(room, rmem, 1000)
+check(job.amount, 150, "no more than takes the two under the floor")
+room.terminal.my=false
+room.storage.store.energy=E+1000
+room.terminal.store.energy=E+5000
+job=F.hubJob(room, rmem, 1000)
+check(job.from==room.storage and job.amount, 200, "not from another's terminal")
+room.terminal.my=true
+room.terminal.store.energy=500
+room.storage.store.energy=E+1000
 f.store.energy=40
 f.store.silicon=50
 job=F.hubJob(room, rmem, 1000)
@@ -149,9 +172,9 @@ check(job.res..job.amount, 'utrium_bar100', "then the storage")
 f.store.utrium_bar=20
 check(F.hubJob(room, rmem, 1000), nil, "stocked for a run")
 f.store.energy=0
-room.storage.store.energy=E
-room.terminal.store.energy=50000
-check(F.hubJob(room, rmem, 1000), nil, "no energy above the floor, and none from the terminal")
+room.storage.store.energy=E-5000
+room.terminal.store.energy=5000
+check(F.hubJob(room, rmem, 1000), nil, "no energy above the floor between them")
 rmem.factory=nil
 job=F.hubJob(room, rmem, 1000)
 check(job ~= nil and job.from==f, true, "nothing chosen: empty the factory")

@@ -12,8 +12,9 @@ local Factory = {}
 
 -- Runs' worth of components the hub stocks the factory with at a time.
 Factory.BATCH = 5
--- Storage energy below which the factory makes nothing.
-Factory.ENERGY_FLOOR = 20000
+-- Energy the storage and terminal keep between them, which the factory leaves alone: a run takes
+-- 40 to 200, and the colony's workers often spend the storage down to nothing.
+Factory.ENERGY_FLOOR = 10000
 -- Bars of each kind trade keeps back from sale for the commodities.
 Factory.BAR_KEEP = 200
 -- How often the colony asks the market whether compressing its mineral pays.
@@ -115,17 +116,41 @@ function Factory.compressPays(rmem, mineral)
     return pays
 end
 
+---Energy the room's storage and its own terminal hold between them.
+---@param room Room
+---@return integer
+local function energyHeld(room)
+    local E, n = screeps.RESOURCE.ENERGY, 0
+    if room.storage then
+        n = n + (room.storage.store[E] or 0)
+    end
+    if room.terminal and room.terminal.my then
+        n = n + (room.terminal.store[E] or 0)
+    end
+    return n
+end
+
+---Whichever of the storage and the room's own terminal holds more energy.
+---@param room Room
+---@return Structure|nil
+local function energyFrom(room)
+    local E, storage, terminal = screeps.RESOURCE.ENERGY, room.storage, room.terminal
+    if terminal and terminal.my and (terminal.store[E] or 0) > ((storage and storage.store[E]) or 0) then
+        return terminal
+    end
+    return storage
+end
+
 ---What the factory should make next: a deposit resource's first commodity when the colony
 ---holds its components; else the bar it lacks for one, when it holds the mineral; else its own
 ---mineral beyond Trade.MINERAL_KEEP compressed, while that pays. nil for nothing, or while the
----storage holds under ENERGY_FLOOR energy.
+---storage and terminal hold under ENERGY_FLOOR energy between them.
 ---@param room Room
 ---@param factory StructureFactory
 ---@param rmem table
 ---@return string|nil
 function Factory.choose(room, factory, rmem)
-    local storage = room.storage
-    if not storage or (storage.store[screeps.RESOURCE.ENERGY] or 0) < Factory.ENERGY_FLOOR then
+    if not room.storage or energyHeld(room) < Factory.ENERGY_FLOOR then
         return nil
     end
     for _, res in ipairs(DEPOSIT_ORDER) do
@@ -186,7 +211,7 @@ end
 ---The hub's next factory job, as Labs.hubJob gives them: take out what the product chosen
 ---(rmem.factory) does not take, to the terminal (the storage when the terminal is full); else
 ---bring the components the factory has under a run of, up to BATCH runs, from the terminal or
----the storage; energy only from the storage, above ENERGY_FLOOR, as the terminal's is for deals.
+---the storage; energy from whichever of the two holds more, while they hold over ENERGY_FLOOR.
 ---nil for none.
 ---@param room Room
 ---@param rmem table
@@ -215,10 +240,14 @@ function Factory.hubJob(room, rmem, capacity)
         local have = factory.store[res] or 0
         if have < amount then
             local energy = res == screeps.RESOURCE.ENERGY
-            for _, src in ipairs(energy and { storage } or { terminal, storage }) do
+            local sources = { terminal, storage }
+            if energy then
+                sources = { energyFrom(room) }
+            end
+            for _, src in ipairs(sources) do
                 local n = (src and src.store[res]) or 0
                 if energy then
-                    n = n - Factory.ENERGY_FLOOR
+                    n = math.min(n, energyHeld(room) - Factory.ENERGY_FLOOR)
                 end
                 if n > 0 then
                     return { from = src, to = factory, res = res,

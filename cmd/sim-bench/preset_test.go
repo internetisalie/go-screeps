@@ -6,9 +6,10 @@ import (
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/presets"
 )
 
-// -preset industry builds two RCL 6 starter colonies that sim-bench then runs, both keeping
+// -preset industry builds two RCL 7 starter colonies that sim-bench then runs, both keeping
 // their rooms and spawning creeps.
 func TestIndustryPresetRuns(t *testing.T) {
 	world := engine.NewWorld()
@@ -35,7 +36,7 @@ func TestIndustryPresetRuns(t *testing.T) {
 				creeps++
 			}
 		}
-		if ctrl := r.FindController(); ctrl.User != world.UserByName[c.owner] || ctrl.Level < 6 || creeps < 3 {
+		if ctrl := r.FindController(); ctrl.User != world.UserByName[c.owner] || ctrl.Level < presets.Industry.RCL || creeps < 3 {
 			t.Errorf("%s: controller of %q at RCL %d, %d creeps of %s", c.room, ctrl.User, ctrl.Level, creeps, c.owner)
 		}
 	}
@@ -126,13 +127,17 @@ func countType(w *engine.World, room, typ string) int {
 	return n
 }
 
-// checkPresetLabs checks Develop built the planner's RCL 6 structures in each room, the first
-// three labs of its stamp included.
+// checkPresetLabs checks Develop built the planner's structures in each room: the labs of its
+// stamp the preset's level allows, and the factory.
 func checkPresetLabs(t *testing.T, w *engine.World, rooms ...string) {
 	t.Helper()
+	want := engine.ControllerStructures[engine.StructureLab][presets.Industry.RCL]
 	for _, room := range rooms {
-		if labs := countType(w, room, engine.StructureLab); labs != 3 {
-			t.Errorf("%s has %d labs, want 3", room, labs)
+		if labs := countType(w, room, engine.StructureLab); labs != want {
+			t.Errorf("%s has %d labs, want %d", room, labs, want)
+		}
+		if f := countType(w, room, engine.StructureFactory); f != 1 {
+			t.Errorf("%s has %d factories, want 1", room, f)
 		}
 	}
 }
@@ -341,4 +346,106 @@ func checkLabOutput(t *testing.T, w *engine.World, rooms []string) {
 				out.CompoundsReacted, out.PartsBoosted, made, parts)
 		}
 	}
+}
+
+// doneWhenTicks is how long TestIndustryDoneWhen plays: both colonies have worked a deposit,
+// made commodities and sold some by then on its seeds.
+const doneWhenTicks = 15000
+
+// Phase 3's Done when (docs/industry.md): on the industry preset the starter harvests a highway
+// deposit and turns what it brings home into a level-0 commodity it sells, and a merchant rival
+// contests the same deposits and orders: its harvesters work a deposit the starter's have
+// worked, and the starter buys from its sell orders.
+func TestIndustryDoneWhen(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays a whole match")
+	}
+	world := engine.NewWorld()
+	loadMatch(world, "", "", "W9N7", 42, presets.WorldShape{}) // the whole sector, so it has deposits
+	rival := "W9N8"
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "merchant")
+	runner := lua.NewLocalRunner(world, "W9N7")
+	defer runner.Close()
+	home, other, err := attachBots(world, runner, "W9N7", rival, "starter", script, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world.TrackOutput()
+	starter, merchant := world.UserByName[home], world.UserByName[other]
+	workers := map[string]map[string]bool{} // deposit id to the users whose creeps stood by it
+	for i := 1; i <= doneWhenTicks; i++ {
+		runner.StepTick()
+		for _, vm := range runner.Bots() {
+			if vm.LastError != "" {
+				t.Fatalf("tick %d: %s: %s", i, vm.Username, vm.LastError)
+			}
+		}
+		if i%50 == 0 {
+			noteDepositWorkers(world, workers)
+		}
+	}
+	checkDoneWhen(t, world, starter, merchant, workers)
+}
+
+// checkDoneWhen checks what TestIndustryDoneWhen's match left: the starter's deposit harvest,
+// commodities made and sold, the merchant's harvest, a deposit both worked (workers, deposit
+// id to the users whose creeps stood by it), and the starter's purchases from the merchant.
+func checkDoneWhen(t *testing.T, world *engine.World, starter, merchant string, workers map[string]map[string]bool) {
+	t.Helper()
+	s, m := world.ColonyOutput(starter), world.ColonyOutput(merchant)
+	if s.DepositsHarvested <= 0 || s.CommoditiesProduced <= 0 || s.CommoditiesSold <= 0 {
+		t.Errorf("starter: harvested %d from deposits, made %d, sold %d deposit commodities",
+			s.DepositsHarvested, s.CommoditiesProduced, s.CommoditiesSold)
+	}
+	if m.DepositsHarvested <= 0 {
+		t.Errorf("merchant harvested nothing from deposits")
+	}
+	shared := 0
+	for _, users := range workers {
+		if users[starter] && users[merchant] {
+			shared++
+		}
+	}
+	if shared == 0 {
+		t.Errorf("no deposit worked by both: %v", workers)
+	}
+	bought := 0
+	for _, tr := range world.UserTransactions(starter, false, engine.TransactionHistoryMax) {
+		if tr.Sender == merchant && tr.Order != nil {
+			bought += tr.Amount
+		}
+	}
+	if bought == 0 {
+		t.Errorf("the starter bought nothing from the merchant's orders")
+	}
+	t.Logf("starter %+v; merchant %+v; %d deposits worked by both; starter bought %d from the merchant",
+		s, m, shared, bought)
+}
+
+// noteDepositWorkers adds to workers, for each deposit, the owners of the creeps beside it.
+func noteDepositWorkers(w *engine.World, workers map[string]map[string]bool) {
+	w.RLock()
+	defer w.RUnlock()
+	for _, room := range w.Rooms {
+		for _, d := range room.Entities {
+			if d.Type != engine.TypeDeposit {
+				continue
+			}
+			for _, c := range room.Entities {
+				if c.Type == engine.TypeCreep && max(abs(c.X-d.X), abs(c.Y-d.Y)) <= 1 {
+					if workers[d.ID] == nil {
+						workers[d.ID] = map[string]bool{}
+					}
+					workers[d.ID][c.User] = true
+				}
+			}
+		}
+	}
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }

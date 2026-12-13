@@ -316,7 +316,7 @@ a mid-game level: it sets their RCL and GCL, runs the starter bot with every con
 places built at once (`World.SandboxCompleteSites`) until it places nothing but walls and ramparts
 for 60 ticks, then fills spawns, extensions and towers and stocks the storage with energy and the
 room's mineral. The structures are those the starter's own planner lays out at that level. The
-Industry preset (RCL 6, GCL 5, 200,000 energy and 20,000 mineral) settles in about 400 ticks.
+Industry preset (RCL 7, GCL 5, 200,000 energy and 20,000 mineral) settles in 330–400 ticks.
 
 **Importing `db.json`.** A Screeps private server's LokiJS `db.json` can seed the world instead:
 `World.LoadFromDBJSON` takes rooms, terrain, sources, minerals and controllers (the viewer's `-db`);
@@ -361,7 +361,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 
 | Flag | Effect |
 |---|---|
-| `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, market (credits, minerals extracted, sold and bought, deal volume), labs (compound units reacted, creep parts boosted), and CPU (mean, percentiles, interrupts, bucket). |
+| `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, market (credits, minerals extracted, sold and bought, deal volume), labs (compound units reacted, creep parts boosted), factories (units produced), deposits (units harvested, deposit commodities sold), and CPU (mean, percentiles, interrupts, bucket). |
 | `-measure SEEDS`, `-measure-json FILE` | Plays a match from a new world on each seed (`1-5`, `1,3,7`) in parallel for `-ticks` each and prints, per bot, the tick it first held each controller level, energy harvested per tick over the match and over its last 1,000 ticks, rooms owned at the end and the tick it lost its last room, then medians over the seeds; FILE gets the matches as JSON. The measure for bot changes ([strategy.md](strategy.md#the-measure)). |
 | `-home-bot SPEC`, `-rival-bot SPEC` | The bots in `-home` and `-rival`: a composition (`starter`, `raider`) or strategy modules joined by `+` (`economy+defense+raid`), run with the starter's settings by `bots/shared/mix.lua` ([strategy.md](strategy.md#comparing-compositions)). Default `starter` and `raider` (`starter` in the second colony with `-preset`). `-measure` plays them too. |
 | `-round-robin LIST` | Plays every pair of the comma-separated compositions in both seats on each `-measure` seed, at most half the CPUs at a time, and prints each composition's won-drawn-lost record with its median controller-level ticks and energy, then a head-to-head table; `-measure-json` gets the matches. |
@@ -376,7 +376,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | `-invaders`, `-strongholds` | Turn raids and strongholds on (both off by default, even when replaying a save that had them). |
 | `-npc-keeper`, `-npc-invader` | Run keepers or invaders from a Lua script; a script that fails to load stops the run. |
 | `-legacy-raid`, `-known-raid-target` | Raider policy switches for comparisons. |
-| `-preset industry` | Start from the viewer's Industry preset: starter colonies in `-home` and a room diagonal to it (replacing `-rival` and the raider), developed to RCL 6 with stocked storages. |
+| `-preset industry` | Start from the viewer's Industry preset: starter colonies in `-home` and a room diagonal to it (replacing `-rival` and the raider), developed to RCL 7 with stocked storages. |
 
 `make bench` runs 4,000 ticks with a report every 1,000.
 

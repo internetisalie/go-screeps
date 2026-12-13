@@ -144,8 +144,9 @@ type Development struct {
 	MaxTicks, Settle int
 }
 
-// Industry is the development of the industry preset: RCL 6 colonies with a stocked storage.
-var Industry = Development{RCL: 6, GCL: 5, StorageEnergy: 200000, StorageMineral: 20000, MaxTicks: 1000, Settle: 60}
+// Industry is the development of the industry preset: RCL 7 colonies, so with a factory, and a
+// stocked storage.
+var Industry = Development{RCL: 7, GCL: 5, StorageEnergy: 200000, StorageMineral: 20000, MaxTicks: 1000, Settle: 60}
 
 // Develop raises each colony's controller to d.RCL and its player's GCL to d.GCL, then runs
 // the starter bot with every construction site it places built at once, until it places

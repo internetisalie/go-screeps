@@ -529,6 +529,10 @@ function RoomPlanner:planTerminal(plan)
     for _, pt in ipairs((plan and plan.roads) or {}) do
         avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
     end
+    -- Nor a planned link's tile: a colony raised several levels at once places this before them.
+    for _, pt in ipairs((plan and plan.links) or {}) do
+        avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
+    end
     local x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 1, 1)
     if not x then
         x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 2, 2)
@@ -556,6 +560,10 @@ function RoomPlanner:planFactory(plan)
         avoid.solid[key] = true
     end
     for _, pt in ipairs((plan and plan.roads) or {}) do
+        avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
+    end
+    -- Nor a planned link's tile: a colony raised several levels at once places this before them.
+    for _, pt in ipairs((plan and plan.links) or {}) do
         avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
     end
     local x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 1, 1)

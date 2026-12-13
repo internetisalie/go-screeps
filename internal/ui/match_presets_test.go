@@ -154,7 +154,7 @@ func TestOpenMatchRunsBuiltWorld(t *testing.T) {
 	}
 }
 
-// The Industry preset starts two hiveminds at RCL 6 with stocked storages, and no invaders or
+// The Industry preset starts two hiveminds at RCL 7 with stocked storages, and no invaders or
 // strongholds.
 func TestMatchIndustry(t *testing.T) {
 	p := matchPresets[3]
@@ -172,7 +172,7 @@ func TestMatchIndustry(t *testing.T) {
 		for _, e := range r.Entities {
 			stocked = stocked || e.Type == engine.StructureStorage && e.Store[engine.ResourceEnergy] >= presets.Industry.StorageEnergy
 		}
-		if r.FindController().Level != 6 || !stocked {
+		if r.FindController().Level != presets.Industry.RCL || !stocked {
 			t.Errorf("%s: RCL %d, storage stocked %v", b.room, r.FindController().Level, stocked)
 		}
 	}

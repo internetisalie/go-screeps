@@ -45,7 +45,7 @@ var matchPresets = []matchPreset{
 		icon: icons.Glyph("bots"), invaders: true, strongholds: true, place: placeFFA,
 	},
 	{
-		title: "Industry", blurb: "Two hiveminds at RCL 6 with stocked storages, trading minerals; no invaders or strongholds.",
+		title: "Industry", blurb: "Two hiveminds at RCL 7 with stocked storages, trading minerals and commodities; no invaders or strongholds.",
 		icon: icons.Glyph("colonies"), place: placeIndustry, develop: &presets.Industry,
 	},
 }

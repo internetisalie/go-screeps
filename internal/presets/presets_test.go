@@ -23,8 +23,8 @@ func developed(t *testing.T, home string, seed int64) (*engine.World, []Colony) 
 	return w, colonies
 }
 
-// The industry colonies are at RCL 6 and GCL 5 with every extension, tower, link and the
-// storage RCL 6 allows, their energy structures full and their storage stocked with energy and
+// The industry colonies are at RCL 7 and GCL 5 with every extension, tower, link, the storage,
+// terminal and factory RCL 7 allows, their energy structures full and their storage stocked with energy and
 // the room's mineral.
 func TestDevelopIndustry(t *testing.T) {
 	for _, seed := range []int64{1, 7, 42} {
@@ -45,7 +45,7 @@ func checkColony(t *testing.T, w *engine.World, c Colony, seed int64) {
 	t.Helper()
 	user := w.UserByName[c.Name]
 	counts, storage, mineral := surveyColony(t, w, c, seed)
-	for _, st := range []string{engine.StructureExtension, engine.StructureTower, engine.StructureStorage, engine.StructureLink, engine.StructureTerminal} {
+	for _, st := range []string{engine.StructureExtension, engine.StructureTower, engine.StructureStorage, engine.StructureLink, engine.StructureTerminal, engine.StructureFactory} {
 		if want := engine.ControllerStructures[st][Industry.RCL]; counts[st] != want {
 			t.Errorf("seed %d %s: %d %s, want %d", seed, c.Room, counts[st], st, want)
 		}
