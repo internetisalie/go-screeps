@@ -144,13 +144,12 @@ func (p pieShare) Paint(cv *paint.Canvas, sz geom.Size) {
 func (c labPipelineCard) product(p labPipeline) core.Widget {
 	sty, th := styleOf(c.th), c.th
 	ink := mineralInk(p.product)
-	elapsed := float32(0)
-	if p.cycle > 0 {
-		elapsed = float32(p.cycle-p.cooldown) / float32(p.cycle)
-	}
-	dial := basic.SizedBox{Width: pipeDialSize, Height: pipeDialSize, Child: control.CustomPaint{Painter: stopwatch{
-		fraction: elapsed, track: theme.Over(sty.Surface.Card, sty.Text.Secondary, .25), fill: ink,
-	}}}
+	dial := basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 5, Children: []core.Widget{
+		basic.SizedBox{Width: pipeDialSize, Height: pipeDialSize, Child: control.CustomPaint{Painter: stopwatch{
+			fraction: cooldownLeft(p.cooldown, p.cycle), track: theme.Over(sty.Surface.Card, sty.Text.Secondary, .25), fill: ink,
+		}}},
+		c.small(cooldownText(p.cooldown)),
+	}}
 	return c.node(ink, pipeProductW, pipeProductH, []core.Widget{
 		basic.Text{Content: p.product, Style: th.Text.Body.WithWeight(700).WithColor(ink)},
 		c.small(fmt.Sprintf("%.1f/t", p.rate)),
@@ -215,10 +214,19 @@ func roleName(role string, n int) string {
 }
 
 // mineralInk is a resource's colour as the map's labs show it, so the card and the drums agree.
+// cooldownLeft is the share of a cycle of full ticks still to run with left ticks left.
+func cooldownLeft(left, full int) float32 {
+	if full <= 0 {
+		return 0
+	}
+	return min(max(float32(left)/float32(full), 0), 1)
+}
+
 func mineralInk(res string) geom.Color { return iso.MineralColor(res) }
 
-// stopwatch is the cooldown as a stopwatch: a crown on top, and a face whose rim fills
-// clockwise for fraction of the cycle gone, with a hand pointing where it has reached.
+// stopwatch is the cooldown as a stopwatch: a crown on top, and a face whose rim shows
+// clockwise the fraction of the cycle left, with a hand where it ends, so it empties as the
+// cooldown counts down.
 type stopwatch struct {
 	fraction    float32
 	track, fill geom.Color

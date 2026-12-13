@@ -159,7 +159,7 @@ func (s depositSection) rows() []core.Widget {
 		sub = fmt.Sprintf("last cooldown %d", d.last)
 	}
 	rows := []core.Widget{
-		heroRow(th, d.resource, d.resource, sub, d.cooldown, max(d.last, d.cooldown), "ticks left"),
+		heroRow(th, d.resource, d.resource, sub, d.cooldown, max(d.last, d.cooldown), "cooldown"),
 		resourceTable(th, [][3]string{
 			{"Harvested", "", groupThousands(d.harvested)},
 			{"Decays in", "", groupThousands(d.decay) + " ticks"},
@@ -185,8 +185,16 @@ func (s depositSection) rows() []core.Widget {
 	return append(rows, widgets.Muted(th, "Worked by"), basic.Wrap{Spacing: 6, RunSpacing: 4, Children: chips})
 }
 
+// cooldownText is a cooldown as every card counts it: down, in ticks left, or Ready.
+func cooldownText(left int) string {
+	if left <= 0 {
+		return "Ready"
+	}
+	return plural(left, "tick")
+}
+
 // heroRow is a card's lead: res's icon, a title and a line under it in res's colour, and a
-// dial of the cooldown left out of full with caption under the count.
+// dial of the cooldown left out of full, emptying as it runs, with caption under the count.
 func heroRow(th *theme.Theme, res, title, sub string, left, full int, caption string) core.Widget {
 	sty := styleOf(th)
 	ink := resourceInk(th, res)
@@ -201,10 +209,7 @@ func heroRow(th *theme.Theme, res, title, sub string, left, full int, caption st
 		basic.Text{Content: title, Style: th.Text.Title.WithWeight(700).WithColor(ink).WithMaxLines(1)},
 		basic.Text{Content: sub, Style: widgets.MutedStyle(th).WithMaxLines(1)},
 	}}})
-	count := "Ready"
-	if left > 0 {
-		count = fmt.Sprintf("%d / %d", left, full)
-	}
+	count := cooldownText(left)
 	fraction := float32(0)
 	if full > 0 {
 		fraction = float32(left) / float32(full)

@@ -103,7 +103,7 @@ func (c controllerSection) rows() []core.Widget {
 	}
 	if rem := ctrl.safeModeCooldown; rem > 0 {
 		rows = append(rows, basic.Text{
-			Content: fmt.Sprintf("Safe Mode Cooldown: %d ticks", rem),
+			Content: "Safe Mode Cooldown: " + cooldownText(rem),
 			Style:   widgets.MutedStyle(th),
 		})
 	}

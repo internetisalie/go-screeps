@@ -146,7 +146,11 @@ func (c roomCardLayout) stockpiles() core.Widget {
 		rows = append(rows, basic.Row{Spacing: 4, Children: pair})
 	}
 	if c.room.terminal {
-		rows = append(rows, c.status(fmt.Sprintf("▤  Terminal · cooldown %d", c.room.terminalCD), shortAmount(c.room.terminalEnergy)+" energy", sty.Text.Primary))
+		cd := "ready"
+		if c.room.terminalCD > 0 {
+			cd = "cooldown " + cooldownText(c.room.terminalCD)
+		}
+		rows = append(rows, c.status("▤  Terminal · "+cd, shortAmount(c.room.terminalEnergy)+" energy", sty.Text.Primary))
 	}
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 3, Children: rows}
 }

@@ -214,18 +214,20 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   `recentActions` for a tick the viewer did not see) is a flow diagram, top to bottom: the two reagents,
   each with the room's stock (storage, terminal and labs) beside a pie whose bright slice is the
   share in the input labs; the product,
-  with its rate (5 a REACTION_TIME per output lab), a stopwatch whose face fills as the soonest output
-  lab's cooldown runs down (REACTION_TIMEs run 5 to 160 ticks, so no number is shown), what the output labs hold of their
+  with its rate (5 a REACTION_TIME per output lab), a stopwatch whose rim empties as the soonest output
+  lab's cooldown runs down, with the ticks left or Ready beside it, what the output labs hold of their
   capacity, and the stock; and, joined to it, a node per role and part boosted with it among the
   room's creeps: how many creeps and parts, the boost's effect, and the compound the parts took (30
   each). A compound the creeps carry that the room is not making gets a row of its own. Nodes and
   joins take the map's mineral colours (`iso.MineralColor`). Folded, the card shows the reaction and
   rate, or how many reactions and their total rate, "idle" or "no labs". Mockup:
   `docs/mockups/UC-10.7-labs-B.png`.
+- **Cooldowns** count down everywhere (`cooldownText`): the ticks left ("5 ticks") or Ready, and a
+  dial or stopwatch of the share left, emptying as it runs.
 - **Factory** (UC-10.7; `factory_pipeline.go`): a card only, for the room in view, top to bottom: a
   column per component other than energy with what the room holds of it (storage, terminal and
   factory) — a bar under its mineral's node with the bar's own recipe ("500 U → 100 in 20 ticks") — joined into the factory's node: its product, what a run
-  makes and the energy it takes, a stopwatch for the cooldown left, and how much it has made since
+  makes and the energy it takes, a stopwatch for the cooldown left, emptying, with the ticks left or Ready, and how much it has made since
   it began the product (`Entity.Produced`, saved); then the market: the product in stock and, in a
   local simulation, how much its terminal sold in the deals history. Nodes and joins take each
   resource's colour (`resource_ink.go`: a deposit commodity its deposit's, a bar its mineral's).

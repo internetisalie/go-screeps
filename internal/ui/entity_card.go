@@ -183,11 +183,7 @@ func (c entityCard) telemetryRows() []core.Widget {
 		rows = append(rows, stacked.gauge("Progress", fmt.Sprintf("%d / %d", site.progress, site.total), site.progress, site.total, sty.Gauge.Progress, th))
 	}
 	if cd := d.cooldown; cd != nil {
-		value := "Ready"
-		if cd.remaining > 0 {
-			value = fmt.Sprintf("%d ticks", cd.remaining)
-		}
-		rows = append(rows, stacked.gauge("Cooldown", value, cd.remaining, cd.full, sty.Gauge.Cooldown, th))
+		rows = append(rows, stacked.gauge("Cooldown", cooldownText(cd.remaining), cd.remaining, cd.full, sty.Gauge.Cooldown, th))
 	}
 	rows = append(rows, c.industryRows()...)
 	if sp := d.spawning; sp != nil {

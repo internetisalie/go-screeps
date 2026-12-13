@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
@@ -111,10 +112,8 @@ func factorySummary(p factoryPipeline) string {
 		return "no factory"
 	case p.product == "":
 		return "idle"
-	case p.cooldown > 0:
-		return fmt.Sprintf("%s · %d/%d", p.product, p.cycle-p.cooldown, p.cycle)
 	}
-	return p.product + " · ready"
+	return p.product + " · " + strings.ToLower(cooldownText(p.cooldown))
 }
 
 // The Factory card's diagram, top to bottom: the inputs side by side, each bar under the
@@ -187,15 +186,11 @@ func (c factoryPipelineCard) input(in factoryInput) core.Widget {
 func (c factoryPipelineCard) factory() core.Widget {
 	sty, th, p := styleOf(c.th), c.th, c.p
 	ink := resourceInk(th, p.product)
-	elapsed := float32(0)
-	if p.cycle > 0 {
-		elapsed = float32(p.cycle-p.cooldown) / float32(p.cycle)
-	}
 	dial := basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 5, Children: []core.Widget{
 		basic.SizedBox{Width: pipeDialSize, Height: pipeDialSize, Child: control.CustomPaint{Painter: stopwatch{
-			fraction: elapsed, track: theme.Over(sty.Surface.Card, sty.Text.Secondary, .25), fill: ink,
+			fraction: cooldownLeft(p.cooldown, p.cycle), track: theme.Over(sty.Surface.Card, sty.Text.Secondary, .25), fill: ink,
 		}}},
-		c.small(fmt.Sprintf("%d / %d", p.cycle-p.cooldown, p.cycle)),
+		c.small(cooldownText(p.cooldown)),
 	}}
 	return c.node(p.product, ink, pipeFactoryW, pipeFactoryH, []core.Widget{
 		c.title(p.product, ink),
