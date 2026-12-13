@@ -569,14 +569,18 @@ the format is in [engine.md](engine.md#persistence).
   stray click could reach it.
 
   **Scenes** (`scenes.go`) lists the scenes of the built-in scenario files ([bots.md](bots.md#scenes)):
-  a **Filter scenes** field over the title, topic and description, and the scenes grouped under their
-  topics (Industry, Economy, Combat, Market, then any other by name), each row a topic icon, a title
-  and a blurb. The first scene is picked when the tab opens. Beside the list, a card for the scene
-  picked: its title, its file and function, its description, the room the camera opens on drawn tile by
-  tile with a pin where the camera centres, chips for its rooms, its bots and whether invaders raid,
-  and **Start**, Paused (to begin with) or Running. Picking a scene builds its world once on a runner
-  of its own (`buildScene`), for the picture and the chips; a scene whose build fails shows the error
-  and cannot start. **Start scene** builds the scene again on the viewer's own runner
+  a **Filter scenes** field with a magnifier over the title, topic and description, and the scenes
+  grouped under their topics (Industry, Economy, Combat, Market, then any other by name), each row the
+  scene's icon (its topic's when it names none), a title and a blurb. The first scene is picked when
+  the tab opens. Beside the list, a card for the scene picked: its title, its file and function, its
+  description, the room the camera opens on (240 px), chips for its rooms, its bots and whether
+  invaders raid, and **Start**, Paused (to begin with) or Running, which stays at the card's foot while
+  a long description scrolls. The room is drawn tile by tile in the New World map's colours (plain
+  green, swamp darker, wall grey), its structures and creeps at tile scale, a pin where the camera
+  centres and a **Camera: ROOM (x, y)** badge at its top left. Picking a scene builds its world once,
+  off the UI goroutine, on a runner of its own (`buildScene`), for the picture and the chips; the card
+  shows **Building…** meanwhile (developing a colony takes most of a second), and a scene whose build
+  fails shows the error. Neither can start. **Start scene** builds the scene again on the viewer's own runner
   (`viewerSession.openScene`), so the bots keep the Memory and the ticks the scene gave them, and opens
   World on the camera's tile at zoom 2.5. The warning about the current world shows here too.
   `-scene scene_name` (or `-scene FILE.lua:scene_name` for a file on disk) opens a scene at launch,

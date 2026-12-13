@@ -11,6 +11,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/theme"
 
 	"go-screeps/bots"
 	"go-screeps/internal/engine"
@@ -33,6 +34,21 @@ var sceneTopics = []struct {
 	icon *paint.Path
 }{
 	{"Industry", icons.Glyph("factory")}, {"Economy", icons.Glyph("colonies")}, {"Combat", icons.Glyph("target")}, {"Market", icons.Glyph("market")},
+}
+
+// sceneIcons are the glyphs a scene's Icon line can name.
+var sceneIcons = map[string]*paint.Path{
+	"factory": icons.Glyph("factory"), "resources": icons.Glyph("resources"), "flask": icons.Glyph("flask"),
+	"market": icons.Glyph("market"), "colonies": icons.Glyph("colonies"), "towerdps": icons.Glyph("towerdps"),
+	"target": icons.Glyph("target"), "bolt": icons.Glyph("bolt"), "route": icons.Glyph("route"),
+}
+
+// sceneIcon is e's own icon, or its topic's when it names none the viewer has.
+func sceneIcon(e sceneEntry) *paint.Path {
+	if p := sceneIcons[e.Icon]; p != nil {
+		return p
+	}
+	return sceneTopicIcon(e.Topic)
 }
 
 func sceneTopicIcon(topic string) *paint.Path {
@@ -134,7 +150,7 @@ func buildScene(e sceneEntry) builtScene {
 	defer runner.Close()
 	b := builtScene{world: runner.World()}
 	b.bots, b.err = lua.BuildScene(runner, e.path, e.src, e.Func, sceneBots(), nil)
-	b.room, b.x, b.y = sceneCamera(e.Scene, b.bots)
+	b.room, b.x, b.y = sceneCamera(e.Scene, b.bots, b.world)
 	w := b.world
 	w.RLock()
 	defer w.RUnlock()
@@ -146,9 +162,14 @@ func buildScene(e sceneEntry) builtScene {
 	return b
 }
 
-// sceneCamera is where a scene opens the camera: where its comment says, or the middle of its
-// first bot's room.
-func sceneCamera(sc lua.Scene, attached []lua.SceneBot) (string, int, int) {
+// sceneCamera is where a scene opens the camera: where its comment says, on the first
+// structure of the type it names in w, or the middle of its first bot's room.
+func sceneCamera(sc lua.Scene, attached []lua.SceneBot, w *engine.World) (string, int, int) {
+	if sc.Room != "" && sc.Target != "" {
+		if x, y, ok := firstOfType(w, sc.Room, sc.Target); ok {
+			return sc.Room, x, y
+		}
+	}
 	if sc.Room != "" {
 		return sc.Room, sc.X, sc.Y
 	}
@@ -156,6 +177,27 @@ func sceneCamera(sc lua.Scene, attached []lua.SceneBot) (string, int, int) {
 		return attached[0].Room, 25, 25
 	}
 	return "", 25, 25
+}
+
+// firstOfType is the tile of the structure of type typ in room that sorts first by id, so the
+// same scene always opens on the same one.
+func firstOfType(w *engine.World, room, typ string) (int, int, bool) {
+	w.RLock()
+	defer w.RUnlock()
+	r := w.Rooms[room]
+	if r == nil {
+		return 0, 0, false
+	}
+	var first *engine.Entity
+	for _, e := range r.Entities {
+		if e.Type == typ && (first == nil || e.ID < first.ID) {
+			first = e
+		}
+	}
+	if first == nil {
+		return 0, 0, false
+	}
+	return first.X, first.Y, true
 }
 
 // sceneSummary is a built scene's chips: its rooms, its bots by name in the order it attaches them, and whether invaders raid.
@@ -196,15 +238,15 @@ func (p *scenePreviewPainter) Paint(c *paint.Canvas, sz geom.Size) {
 		return
 	}
 	cell := sz.W / iso.GridSize
-	drawRadarTerrain(iso.GridSize, 1, rm, p.sty, c, 0, cell, 0, cell)
+	drawSceneTerrain(c, rm, p.sty, cell)
 	at := func(e *engine.Entity) geom.Offset {
 		return geom.Offset{X: (float32(e.X) + 0.5) * cell, Y: (float32(e.Y) + 0.5) * cell}
 	}
 	for _, e := range rm.Entities {
-		// The minimap's blips are a few pixels for a whole room; here a tile is a few pixels,
-		// so each blip is scaled to the tile, a structure's 2.2 px a tile's 0.85.
+		// The minimap's blips are a few pixels for a whole room; here each is scaled to its
+		// tile: a structure's 2.2 px nearly a whole tile, a spawn or controller more.
 		if col, bsz, ok := structureBlip(e, p.sty, w, p.owner); ok {
-			side := bsz / 2.2 * 0.85 * cell
+			side := min(bsz/2.2*0.9, 1.5) * cell
 			o := at(e)
 			c.DrawRect(geom.Rect{X: o.X - side/2, Y: o.Y - side/2, W: side, H: side}, mmFill(col))
 		}
@@ -217,11 +259,32 @@ func (p *scenePreviewPainter) Paint(c *paint.Canvas, sz geom.Size) {
 		if w.Users[e.User] == p.owner {
 			col = p.sty.Map.HomeUnit
 		}
-		o, r := at(e), 0.45*cell
+		o, r := at(e), 0.42*cell
 		c.DrawRRect(geom.RRectAll(geom.Rect{X: o.X - r, Y: o.Y - r, W: 2 * r, H: 2 * r}, r), mmFill(col))
 	}
-	tip := geom.Offset{X: (float32(p.b.x) + 0.5) / iso.GridSize * sz.W, Y: (float32(p.b.y) + 0.5) / iso.GridSize * sz.H}
-	drawPin(c, &p.path, tip, 7, p.sty.Status.Danger, p.sty.Text.Primary)
+	tip := geom.Offset{X: (float32(p.b.x) + 0.5) * cell, Y: (float32(p.b.y) + 0.5) * cell}
+	drawPin(c, &p.path, tip, 6, p.sty.Status.Danger, p.sty.Text.Primary)
+}
+
+// drawSceneTerrain draws a room tile by tile in the New World map's colours: plain the open
+// room's green, swamp darker, wall the highways' grey dimmed.
+func drawSceneTerrain(c *paint.Canvas, rm *engine.Room, sty *viewerStyle, cell float32) {
+	plain := theme.Over(sty.Map.ClosedRoom, sty.Map.OpenRoom, .7)
+	swamp := theme.Over(sty.Map.ClosedRoom, sty.Map.OpenRoom, .35)
+	wall := theme.Over(sty.Map.Background, sty.Map.Highway, .5)
+	for y := range iso.GridSize {
+		for x := range iso.GridSize {
+			t := rm.Terrain[y*iso.GridSize+x]
+			col := plain
+			switch {
+			case t&engine.TerrainMaskWall != 0:
+				col = wall
+			case t&engine.TerrainMaskSwamp != 0:
+				col = swamp
+			}
+			c.DrawRect(geom.Rect{X: float32(x) * cell, Y: float32(y) * cell, W: cell + 0.4, H: cell + 0.4}, mmFill(col))
+		}
+	}
 }
 
 // sceneSource names where a scene is written: its file and function.

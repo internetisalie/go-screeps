@@ -119,10 +119,14 @@ end
 
 -- Scene: Labs reacting
 -- Topic: Industry
--- Camera: W9N7 29 15
+-- Icon: flask
+-- Camera: W9N7 lab
 -- An RCL 6 colony making KH from stocked potassium and hydrogen.
--- Three labs beside the storage and terminal, and the hub creep that loads them. The colony
--- makes KH, then boosts its new haulers with it.
+-- The starter's base at RCL 6 with its three labs, and 2,000 K and 2,000 H in its storage. The
+-- hub loads the input labs and the output lab makes KH, the haulers' boost.
 function scene_labs_reacting()
-    colony({ K = 2000, H = 2000 })
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    sim.develop { rcl = 6 }
+    sim.stock("W9N7", { K = 2000, H = 2000 })
 end

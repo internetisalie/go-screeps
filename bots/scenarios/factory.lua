@@ -109,10 +109,14 @@ end
 
 -- Scene: Running factory
 -- Topic: Industry
--- Camera: W9N7 24 21
+-- Icon: factory
+-- Camera: W9N7 factory
 -- RCL 7 colony making wire from stocked silicon and utrium.
--- The storage holds 200,000 energy, 2,000 silicon and 2,000 U, with a terminal and a factory
--- beside it. The starter makes utrium bars, then wire, and sells it.
+-- The starter's own base at RCL 7, built out by its planner, with 2,000 silicon and 2,000 U
+-- beside its 200,000 energy. It makes utrium bars, then wire, and sells it.
 function scene_running_factory()
-    colony({ silicon = 2000, U = 2000 })
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    sim.develop { rcl = 7 }
+    sim.stock("W9N7", { silicon = 2000, U = 2000 })
 end

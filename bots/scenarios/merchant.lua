@@ -102,17 +102,17 @@ end
 
 -- Scene: Market rivalry
 -- Topic: Market
--- Camera: W9N7 26 21
--- The starter against a merchant undercutting its orders.
--- The merchant in W9N7 holds zynthium and sells it a step under the NPCs' ask; the starter in
--- W7N7, short of zynthium, buys from it.
+-- Icon: market
+-- Camera: W9N7 terminal
+-- The merchant and the starter, each at RCL 6 with a terminal, on one market.
+-- The merchant in W9N7 and the starter in W7N7, built out by their planners, with credits to
+-- trade. The merchant lists its mineral for sale; both buy the minerals their labs lack from
+-- the NPCs.
 function scene_market_rivalry()
-    colony("Merchant", "merchant", "W9N7", "Z")
-    colony("Starter", "starter", "W7N7", "O")
+    sim.world { room = "W9N7" }
+    sim.bot("Merchant", "merchant", "W9N7")
+    sim.bot("Starter", "starter", "W7N7")
+    sim.develop { rcl = 6 }
     sim.credits("Merchant", 3000)
     sim.credits("Starter", 20000)
-    sim.tick(20)
-    sim.structure { user = "Merchant", room = "W9N7", x = 26, y = 21, type = "terminal", store = { energy = 20000, Z = 4500 } }
-    sim.tick(20)
-    sim.structure { user = "Starter", room = "W7N7", x = 26, y = 21, type = "terminal", store = { energy = 20000 } }
 end

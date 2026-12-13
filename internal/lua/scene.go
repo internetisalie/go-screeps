@@ -14,13 +14,15 @@ import (
 //
 //	-- Scene: Running factory
 //	-- Topic: Industry
-//	-- Camera: W9N7 24 21
+//	-- Icon: factory
+//	-- Camera: W9N7 factory
 //	-- RCL 7 colony making wire from stocked silicon and utrium.
 //	-- The starter makes utrium bars, then wire, and sells it.
 //	function scene_running_factory()
 //
-// Scene, Topic and Camera are each optional (the title defaults to the function's name, the
-// topic to "Other", the camera to the first bot's room); the other lines are its description,
+// Scene, Topic, Icon and Camera are each optional (the title defaults to the function's name, the
+// topic to "Other", the camera to the first bot's room; Camera is a room and a tile, a room
+// and a structure type, or a room alone for its centre); the other lines are its description,
 // whose first line is its blurb.
 
 // Scene is a scene_* function of a scenario file and what its comment says of it.
@@ -28,10 +30,13 @@ type Scene struct {
 	Func         string
 	Line         int
 	Title, Topic string
+	Icon         string // a viewer glyph's name, or "" for the topic's
 	Blurb, About string
 	// Room, X and Y are where the camera opens; Room is "" when the comment names none.
-	Room string
-	X, Y int
+	// Target, when the comment names a structure type instead of a tile ("Camera: W9N7
+	// factory"), is where in Room it opens: on the first of that type the scene built.
+	Room, Target string
+	X, Y         int
 }
 
 // SceneBot is a bot a scene attached: its user, its bot code and its room.
@@ -87,6 +92,8 @@ func (sc *Scene) readComment(lines []string) {
 			sc.Title = val
 		case ok && key == "Topic":
 			sc.Topic = val
+		case ok && key == "Icon":
+			sc.Icon = val
 		case ok && key == "Camera":
 			sc.readCamera(val)
 		case l != "":
@@ -99,13 +106,17 @@ func (sc *Scene) readComment(lines []string) {
 	}
 }
 
-// readCamera reads "ROOM X Y", or "ROOM" alone for its centre.
+// readCamera reads "ROOM X Y", "ROOM TYPE" for the first structure of that type, or "ROOM"
+// alone for its centre.
 func (sc *Scene) readCamera(val string) {
 	f := strings.Fields(val)
 	if len(f) == 0 {
 		return
 	}
 	sc.Room, sc.X, sc.Y = strings.ToUpper(f[0]), 25, 25
+	if len(f) == 2 {
+		sc.Target = strings.ToLower(f[1])
+	}
 	if len(f) == 3 {
 		x, errX := strconv.Atoi(f[1])
 		y, errY := strconv.Atoi(f[2])

@@ -483,6 +483,11 @@ see:
 
 | Function | Does |
 |---|---|
+| `sim.world{room, seed}` | Generate the sector holding `room` as a New World does (seed 42 by default), its highways included. It comes before any other room. |
+| `sim.develop{rcl, gcl, energy, mineral, hub}` | Build every attached bot's first room out with the bots' own planners, as the Industry preset does: controller to `rcl` (7), GCL `gcl` (5), every site finished, then the storage stocked with `energy` (200,000) and the room's mineral (20,000). From RCL 4 each colony also gets its hub creep (16 CARRY, 8 MOVE) beside the storage, unless `hub = false`. The bots keep the Memory they made. |
+| `sim.stock(room, {res = amount})` | Add resources to the room owner's storage (its terminal when it has none). |
+| `sim.mineral{room, amount}` | Set the room's mineral to hold `amount`; 0 is mined out. |
+| `sim.raid{room, x, y, kinds, boosted}` | Invaders of `kinds` (`smallMelee`, `bigHealer`, ...) entering on the edge nearest (x, y), boosted if asked; returns how many. |
 | `sim.room(name, opts)` | Add a room: terrain rows (`#` wall, `~` swamp), controller position or `false`, sources, and minerals as `{x, y, amount=, type=}` (hydrogen by default; amount 0 is depleted). Non-wall edge tiles are exits. |
 | `sim.bot(user, code, room, opts)` | Attach `"starter"`, `"raider"` or `"merchant"` for `user`, claim the room's controller and place `Spawn1`. `opts.level` sets the controller level (1–8); `opts.spawn = {x, y}` moves the spawn to a room's real spawn tile. |
 | `sim.claim(user, room, opts)` | Give `user`'s bot (attached with `sim.bot`) a further room: claim its controller and place a spawn; `opts` as `sim.bot`'s. |
@@ -492,7 +497,7 @@ see:
 | `sim.resource{room, x, y, amount}` | Drop `amount` energy on a tile (a container there takes what fits); returns the pile's id. |
 | `sim.order{type, resource, price, amount, room}` | Place an NPC order (`type` `buy` or `sell`) at a fixed price in credits in a room; returns its id. |
 | `sim.credits(user, add)` | Give a bot's user `add` credits (none when `nil`); returns what it holds. |
-| `sim.deposit{room, x, y, harvested}` | Place the highway room's deposit type on a tile, already harvested `harvested` times over (its `lastCooldown` follows); returns its id. A room that is not a highway is an error. |
+| `sim.deposit{room, x, y, harvested}` | Place the highway room's deposit type on a tile (with no `x` and `y`, the open tile nearest the middle), already harvested `harvested` times over (its `lastCooldown` follows); returns its id, x and y. A room that is not a highway is an error. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, `boosts` (boosted parts by compound) and `store` (what it carries), or `nil`. |
 | `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |
@@ -514,28 +519,36 @@ check nothing, for the viewer to open (`internal/lua/scene.go`; the New World di
 ```lua
 -- Scene: Running factory
 -- Topic: Industry
--- Camera: W9N7 24 21
+-- Icon: factory
+-- Camera: W9N7 factory
 -- RCL 7 colony making wire from stocked silicon and utrium.
--- The storage holds 200,000 energy, ...
+-- The starter's own base at RCL 7, built out by its planner, ...
 function scene_running_factory()
-    colony({ silicon = 2000, U = 2000 })
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    sim.develop { rcl = 7 }
+    sim.stock("W9N7", { silicon = 2000, U = 2000 })
 end
 ```
 
 `Scene` is the title (the function's name by default), `Topic` the group it lists under (`Other` by
-default), and `Camera` the room and tile the camera opens on (a room alone is its centre; none is the
-first bot's room). The other lines are the description; its first line is the blurb. A scene can call the
-file's own helpers, so a scene and the tests beside it build the same colony. `before()` runs first, and a
-scene may run `sim.tick` to warm the world up. `cmd/scenario` and `TestScenarios` run only `test_*`;
+default), `Icon` the viewer glyph its row shows (`factory`, `resources`, `flask`, `market`, `colonies`,
+`towerdps`, `target`, `bolt`, `route`; the topic's by default), and `Camera` where the camera opens: a
+room and a tile, a room and a structure type (the first of that type), or a room alone for its centre;
+none is the first bot's room. The other lines are the description; its first line is the blurb. A scene
+builds a real generated world with `sim.world` and lets the bots' planners build it out with
+`sim.develop`, so it looks as a played colony does; it can also call the file's own helpers. `before()`
+runs first, and a scene may run `sim.tick` to warm the world up. `cmd/scenario` and `TestScenarios` run only `test_*`;
 `TestEmbeddedScenesBuild` (`internal/ui`) builds every scene. `bots.ScenariosFS` embeds the files.
 
 | Scene | File | Opens on |
 |---|---|---|
-| Running factory | `factory.lua` | An RCL 7 colony with a factory and stocked silicon and utrium. |
-| Deposit being worked | `deposits.lua` | An RCL 6 colony and a fresh deposit in the highway beside it. |
-| Labs reacting | `labs.lua` | An RCL 6 colony with three labs and stocked potassium and hydrogen. |
-| Fresh colony | `economy.lua` | A starter at RCL 1 in a room with two sources. |
-| Market rivalry | `merchant.lua` | The merchant and the starter, each with a terminal, the merchant selling zynthium. |
+| Running factory | `factory.lua` | An RCL 7 colony with stocked silicon and utrium; it makes wire within 150 ticks. |
+| Deposit in reach | `deposits.lua` | An RCL 6 colony with its mineral mined out and a scout beside a fresh deposit next door; its deposit harvester sets out about 600 ticks in. |
+| Labs reacting | `labs.lua` | An RCL 6 colony with three labs and stocked potassium and hydrogen; KH from the first ticks. |
+| Fresh colony | `economy.lua` | A starter at RCL 1 with a spawn in a generated room. |
+| Raid incoming | `raids.lua` | An RCL 4 colony's one tower against a boosted five-creep invader squad; about 60 ticks. |
+| Market rivalry | `merchant.lua` | The merchant and the starter at RCL 6, each with a terminal; the merchant lists its mineral, both buy minerals. |
 
 `bots/scenarios/exits.lua` holds nine tests: raider re-adoption of unknown roles left on an exit, raider
 economy creeps outside an owned room going home, three starter scout targeting and routing cases, a

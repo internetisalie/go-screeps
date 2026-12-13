@@ -27,6 +27,11 @@ import (
 // global test_* functions, Lunity style; each runs in a fresh, empty world that it builds with
 // the sim module (a global, also require("sim")), which bots never see:
 //
+//	sim.world{room=, seed=}          the generated sector holding room, before any other room
+//	sim.develop{rcl=, gcl=, energy=, mineral=, hub=} the attached bots' rooms built out by their planners
+//	sim.stock(room, {res = amount})  resources added to the room owner's storage (or terminal)
+//	sim.raid{room=, x=, y=, kinds={...}, boosted=} invaders in on the edge nearest (x, y)
+//	sim.mineral{room=, amount=}      the room's mineral set to hold amount (0: mined out)
 //	sim.room(name, {rows = {...}, controller = {x, y} | false, sources = {{x, y}, ...},
 //	         minerals = {{x, y, amount=, type=}, ...}})
 //	sim.bot(user, code, room, opts?) attach bot code (a ScenarioBots key) owning room; opts.level sets the RCL, opts.spawn = {x, y} moves its spawn
@@ -194,6 +199,11 @@ func (h *scenarioHost) module() *rt.Table {
 			return next, nil
 		}, "sim."+name, nArgs, false)))
 	}
+	def("world", 1, h.generate)
+	def("develop", 1, h.develop)
+	def("stock", 2, h.stock)
+	def("raid", 1, h.raid)
+	def("mineral", 1, h.mineral)
 	def("room", 2, h.room)
 	def("bot", 4, h.bot)
 	def("claim", 3, h.claim)
@@ -550,7 +560,8 @@ func (h *scenarioHost) resource(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 // deposit is sim.deposit{room, x, y, harvested}: a deposit of the highway room's type,
-// harvested times over already; returns its id.
+// harvested times over already, at (x, y) or with neither the open tile nearest the room's
+// middle; returns its id and tile.
 func (h *scenarioHost) deposit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	spec, err := c.TableArg(0)
 	if err != nil {
@@ -560,14 +571,20 @@ func (h *scenarioHost) deposit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	x, okx := fieldInt(spec, "x")
 	y, oky := fieldInt(spec, "y")
 	harvested, _ := fieldInt(spec, "harvested")
-	if room == "" || !okx || !oky {
+	if room == "" {
 		return nil, errors.New("want {room=, x=, y=, harvested=}")
+	}
+	if !okx || !oky { // the open tile nearest the room's middle
+		var ok bool
+		if x, y, ok = h.openTileNear(room, 25, 25); !ok {
+			return nil, fmt.Errorf("%s has no open tile", room)
+		}
 	}
 	id, err := h.world.AddFixtureDeposit(room, x, y, harvested)
 	if err != nil {
 		return nil, err
 	}
-	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
+	return c.PushingNext(t.Runtime, rt.StringValue(id), rt.IntValue(int64(x)), rt.IntValue(int64(y))), nil
 }
 
 // order is sim.order{type, resource, price, amount, room}: an NPC order at a fixed price in

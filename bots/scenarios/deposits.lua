@@ -118,12 +118,25 @@ function test_starter_scouts_the_highways_near_it()
     error("deposit not noted after 1500 ticks; deposit scouts " .. creepsWithRole("depositScout"))
 end
 
--- Scene: Deposit being worked
+-- Scene: Deposit in reach
 -- Topic: Industry
--- Camera: W10N7 25 25
--- A fresh metal deposit in the highway next to an RCL 6 colony.
--- The starter's scout sees the deposit in W10N7; the colony sends a harvester and haulers,
--- and what they bring home lands in its storage.
+-- Icon: resources
+-- Camera: W10N7 deposit
+-- A fresh deposit in the highway beside an RCL 6 colony whose mineral is mined out.
+-- The starter's base at RCL 6 in W9N7, and a deposit in the highway room to its west with a
+-- scout beside it. The colony picks the deposit at once and sends a deposit harvester once its
+-- economy's creeps are spawned, about 600 ticks in.
 function scene_deposit_worked()
-    colony(0)
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    sim.develop { rcl = 6 }
+    sim.mineral { room = "W9N7", amount = 0 } -- a colony works its own mineral before a deposit
+    local _, x, y = sim.deposit { room = "W10N7" }
+    -- A scout beside the deposit, so the colony knows of it at once.
+    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } }) do
+        if pcall(sim.creep, { user = "Starter", room = "W10N7", x = x + d[1], y = y + d[2], name = "scout_deposit",
+                body = { "move" }, memory = { role = "scout", room = "W9N7", targetRoom = "W10N7" } }) then
+            break
+        end
+    end
 end

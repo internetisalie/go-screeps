@@ -27,6 +27,10 @@ scene_two_bots = function() end
 
 function scene_bare() end
 
+-- Icon: flask
+-- Camera: w9n7 Lab
+function scene_labs() end
+
 function test_not_a_scene() end
 `
 
@@ -39,6 +43,7 @@ func TestScenesReadTheirComments(t *testing.T) {
 		},
 		{Func: "scene_two_bots", Line: 17, Title: "two bots", Topic: "Other", Room: "W8N7", X: 25, Y: 25},
 		{Func: "scene_bare", Line: 19, Title: "bare", Topic: "Other"},
+		{Func: "scene_labs", Line: 23, Title: "labs", Topic: "Other", Icon: "flask", Room: "W9N7", Target: "lab", X: 25, Y: 25},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Scenes = %+v, want %d scenes", got, len(want))

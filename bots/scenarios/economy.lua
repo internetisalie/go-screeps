@@ -176,11 +176,11 @@ end
 
 -- Scene: Fresh colony
 -- Topic: Economy
--- Camera: W9N7 25 25
--- A starter alone in a room with two sources and nothing built.
--- The colony's first spawn and controller at RCL 1: watch it harvest, upgrade and lay out its
--- base from nothing.
+-- Icon: colonies
+-- Camera: W9N7 spawn
+-- A starter alone at RCL 1 with a spawn and nothing else built.
+-- Watch it harvest, upgrade, plan its base and scout the sector from nothing.
 function scene_fresh_colony()
-    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } }, controller = { 25, 8 } })
-    sim.bot("Starter", "starter", "W9N7", { spawn = { 25, 25 } })
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
 end

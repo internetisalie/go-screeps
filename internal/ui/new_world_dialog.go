@@ -97,6 +97,7 @@ type newWorldState struct {
 	tab         int
 	scene       string
 	built       map[string]builtScene
+	building    map[string]bool // scenes whose worlds are being built
 	sceneFilter string
 	scenePaused bool
 }

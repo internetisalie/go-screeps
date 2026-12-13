@@ -41,3 +41,18 @@ function test_raider_colony_fills_its_own_wave()
     local short = rm.wantSince or {}
     assert(short.brawler and short.skirmisher, "this colony's wave is not short of a brawler and skirmisher: " .. tostring(rm.nextSpawn))
 end
+
+-- Scene: Raid incoming
+-- Topic: Combat
+-- Icon: towerdps
+-- Camera: W9N7 tower
+-- One tower against a boosted five-creep invader squad from the north.
+-- The starter's base at RCL 4, built out by its planner, as a boosted squad of two melee, a
+-- ranged and two healer invaders enters on the north edge. The fight lasts about 60 ticks.
+function scene_raid_incoming()
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    sim.develop { rcl = 4 }
+    sim.raid { room = "W9N7", x = 25, y = 0, boosted = true,
+        kinds = { "bigMelee", "bigMelee", "bigRanged", "bigHealer", "bigHealer" } }
+end

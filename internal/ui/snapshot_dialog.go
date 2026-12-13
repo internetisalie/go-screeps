@@ -137,7 +137,7 @@ func (s *viewerState) runScene(e sceneEntry, paused bool) {
 	cfg.source, cfg.bots = generatedWorld{}, embeddedBots{}
 	s.localConfig = &cfg
 	runner, attached, _ := s.session.openScene(cfg, e)
-	room, x, y := sceneCamera(e.Scene, attached)
+	room, x, y := sceneCamera(e.Scene, attached, runner.World())
 	if room != "" && runner.World().GetRoom(room) != nil {
 		runner.SwitchRoom(room)
 		s.launchRoom, s.initRoom = room, room

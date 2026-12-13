@@ -3,6 +3,9 @@ package ui
 import (
 	"slices"
 	"testing"
+
+	"go-screeps/internal/engine"
+	"go-screeps/internal/lua"
 )
 
 // TestEmbeddedScenesBuild builds every scene of bots/scenarios, as the Scenes tab does when one
@@ -48,7 +51,7 @@ func TestScenesSortByTopicThenTitle(t *testing.T) {
 			t.Fatalf("scenes in order %v", got)
 		}
 	}
-	if got[0] != "Industry/Deposit being worked" {
+	if got[0] != "Industry/Deposit in reach" {
 		t.Errorf("first scene %q, want Industry's first by title", got[0])
 	}
 }
@@ -103,7 +106,49 @@ func TestSceneSummaryAndCamera(t *testing.T) {
 		t.Errorf("summary %v, want %v", got, want)
 	}
 	e.Room = ""
-	if room, x, y := sceneCamera(e.Scene, b.bots); room != b.bots[0].Room || x != 25 || y != 25 {
+	if room, x, y := sceneCamera(e.Scene, b.bots, b.world); room != b.bots[0].Room || x != 25 || y != 25 {
 		t.Errorf("camera with no Camera line = %s (%d, %d), want the first bot's room", room, x, y)
+	}
+}
+
+// Every embedded scene names an icon the viewer has; one it has not falls back to its topic's.
+func TestSceneIcons(t *testing.T) {
+	for _, e := range embeddedScenes() {
+		if sceneIcons[e.Icon] == nil {
+			t.Errorf("%s names icon %q, which the viewer has not", e.Func, e.Icon)
+		}
+	}
+	e := sceneEntry{Scene: lua.Scene{Icon: "flask", Topic: "Industry"}}
+	if sceneIcon(e) != sceneIcons["flask"] {
+		t.Error("a scene's own icon is not used")
+	}
+	e.Icon = "nonesuch"
+	if sceneIcon(e) != sceneTopicIcon("Industry") {
+		t.Error("an unknown icon does not fall back to the topic's")
+	}
+}
+
+// "Camera: ROOM TYPE" opens on the structure of that type, or the room's middle when it has none.
+func TestSceneCameraOnAStructure(t *testing.T) {
+	e, err := findScene("scene_running_factory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := buildScene(e)
+	if b.err != nil {
+		t.Fatal(b.err)
+	}
+	var factory *engine.Entity
+	for _, en := range b.world.GetRoom("W9N7").Entities {
+		if en.Type == engine.StructureFactory {
+			factory = en
+		}
+	}
+	if factory == nil || b.room != "W9N7" || b.x != factory.X || b.y != factory.Y {
+		t.Fatalf("camera %s (%d, %d), want on the factory %+v", b.room, b.x, b.y, factory)
+	}
+	sc := lua.Scene{Room: "W9N7", Target: "nuker", X: 25, Y: 25}
+	if room, x, y := sceneCamera(sc, b.bots, b.world); room != "W9N7" || x != 25 || y != 25 {
+		t.Errorf("camera on a missing type = %s (%d, %d), want W9N7 (25, 25)", room, x, y)
 	}
 }
