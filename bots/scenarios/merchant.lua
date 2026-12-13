@@ -99,3 +99,20 @@ function test_starter_leaves_a_deposit_beside_a_rival()
     end
     assert((sim.memory("Starter").deposits or {})[id], "the starter never saw the deposit")
 end
+
+-- Scene: Market rivalry
+-- Topic: Market
+-- Camera: W9N7 26 21
+-- The starter against a merchant undercutting its orders.
+-- The merchant in W9N7 holds zynthium and sells it a step under the NPCs' ask; the starter in
+-- W7N7, short of zynthium, buys from it.
+function scene_market_rivalry()
+    colony("Merchant", "merchant", "W9N7", "Z")
+    colony("Starter", "starter", "W7N7", "O")
+    sim.credits("Merchant", 3000)
+    sim.credits("Starter", 20000)
+    sim.tick(20)
+    sim.structure { user = "Merchant", room = "W9N7", x = 26, y = 21, type = "terminal", store = { energy = 20000, Z = 4500 } }
+    sim.tick(20)
+    sim.structure { user = "Starter", room = "W7N7", x = 26, y = 21, type = "terminal", store = { energy = 20000 } }
+end

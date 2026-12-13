@@ -7,7 +7,7 @@ build next. How the code is organised (models, panes, the scene, styling, tests)
 [ui-use-cases.md](ui-use-cases.md). How the viewer uses gowaku, and its traps, is in
 [gowaku-tips.md](gowaku-tips.md).
 
-**Status (2026-12-12):** Six pages (World, Colonies, Market, Profiler, Logs, Console), the Snapshots dialog and
+**Status (2026-12-13):** Six pages (World, Colonies, Market, Profiler, Logs, Console), the Snapshots dialog and
 the failure banner are built for local simulations; a remote session shows World only. The Remote
 Server dialog switches between the two. Not built from the storyboards: the scripts tree of SB-4. The
 SB-6 shortcuts overlay was dropped.
@@ -518,7 +518,8 @@ the format is in [engine.md](engine.md#persistence).
   for a name inline (default "New snapshot"). An existing name asks to overwrite in place.
 - **Load…** opens the system file dialog for any save file, or a path field where there is none.
 - **New world…** turns the dialog into the **New World** dialog (`new_world_dialog.go`,
-  `new_world_players.go`, 960 wide), three steps under a stepper (**World**, **Players**, **Start**),
+  `new_world_players.go`, `new_world_scenes.go`, 960 wide), with two tabs under its title, **Preset
+  worlds** and **Scenes**. **Preset worlds** is three steps under a stepper (**World**, **Players**, **Start**),
   each with **Back** and **Next**. Every step's page is the same height (`newWorldBodyHeight`, the World
   step's), so the dialog and its stepper stay put; a longer list of players scrolls. **World**: on the
   left, a choice of world and a **Seed** field (a random seed when it opens, **Random** for another):
@@ -565,6 +566,20 @@ the format is in [engine.md](engine.md#persistence).
   seed and choices always start the same world. A save names each bot's composition
   (`economy+defense+raid` for a mix), and loading it runs the same one. New world lives here rather than among the playback controls, where a
   stray click could reach it.
+
+  **Scenes** (`scenes.go`) lists the scenes of the built-in scenario files ([bots.md](bots.md#scenes)):
+  a **Filter scenes** field over the title, topic and description, and the scenes grouped under their
+  topics (Industry, Economy, Combat, Market, then any other by name), each row a topic icon, a title
+  and a blurb. The first scene is picked when the tab opens. Beside the list, a card for the scene
+  picked: its title, its file and function, its description, the room the camera opens on drawn tile by
+  tile with a pin where the camera centres, chips for its rooms, its bots and whether invaders raid,
+  and **Start**, Paused (to begin with) or Running. Picking a scene builds its world once on a runner
+  of its own (`buildScene`), for the picture and the chips; a scene whose build fails shows the error
+  and cannot start. **Start scene** builds the scene again on the viewer's own runner
+  (`viewerSession.openScene`), so the bots keep the Memory and the ticks the scene gave them, and opens
+  World on the camera's tile at zoom 2.5. The warning about the current world shows here too.
+  `-scene scene_name` (or `-scene FILE.lua:scene_name` for a file on disk) opens a scene at launch,
+  running; it implies `-local`.
 - The table lists name, tick, size and date. The preview shows rooms, creeps, GCL and tick, or why the
   file cannot be read. **Load Selected**, and **Delete**, which asks first ("Delete *name*? This can't be
   undone."), with Cancel holding the keyboard.

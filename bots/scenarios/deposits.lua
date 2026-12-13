@@ -117,3 +117,13 @@ function test_starter_scouts_the_highways_near_it()
     end
     error("deposit not noted after 1500 ticks; deposit scouts " .. creepsWithRole("depositScout"))
 end
+
+-- Scene: Deposit being worked
+-- Topic: Industry
+-- Camera: W10N7 25 25
+-- A fresh metal deposit in the highway next to an RCL 6 colony.
+-- The starter's scout sees the deposit in W10N7; the colony sends a harvester and haulers,
+-- and what they bring home lands in its storage.
+function scene_deposit_worked()
+    colony(0)
+end

@@ -106,3 +106,13 @@ function test_starter_sells_its_mineral_raw_when_that_pays_more()
     end
     error("oxygen still " .. held("O") .. " after 1500 ticks")
 end
+
+-- Scene: Running factory
+-- Topic: Industry
+-- Camera: W9N7 24 21
+-- RCL 7 colony making wire from stocked silicon and utrium.
+-- The storage holds 200,000 energy, 2,000 silicon and 2,000 U, with a terminal and a factory
+-- beside it. The starter makes utrium bars, then wire, and sells it.
+function scene_running_factory()
+    colony({ silicon = 2000, U = 2000 })
+end

@@ -47,6 +47,9 @@ const newWorldWidth = 960
 // scrolls.
 const newWorldBodyHeight = 500
 
+// newWorldStepperHeight is the stepper's row, which the Scenes tab gives to its body.
+const newWorldStepperHeight = 24
+
 // newWorldStep is a page of the New World dialog.
 type newWorldStep int
 
@@ -88,12 +91,21 @@ type newWorldState struct {
 	picks map[string]composition
 	// shape is the world's size and whether it has highway rooms, the launch's to begin with.
 	shape presets.WorldShape
+	// tab is tabPresets or tabScenes. On the Scenes tab, scene is the scene_* function picked,
+	// built its worlds as each was first picked, sceneFilter what the list is filtered by, and
+	// scenePaused whether the scene starts paused.
+	tab         int
+	scene       string
+	built       map[string]builtScene
+	sceneFilter string
+	scenePaused bool
 }
 
 func (d *newWorldState) InitState() {
 	d.seedText = strconv.FormatInt(rand.Int64N(1e10), 10)
 	d.current = currentBots(d.dialog.viewer.session.localRunner)
 	d.shape = d.dialog.viewer.launched.shape
+	d.scenePaused = true
 	d.rebuild()
 }
 
@@ -194,6 +206,14 @@ func (d *newWorldState) start() {
 
 func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
+	if d.tab == tabScenes {
+		return widgets.WideDialog(th, "New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
+			widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
+			d.tabs(),
+			basic.SizedBox{Height: newWorldBodyHeight + newWorldStepperHeight, Child: d.scenesBody(th)},
+			widgets.Divider(th), d.scenesButtons(th),
+		}})
+	}
 	var body core.Widget
 	var buttons core.Widget
 	switch d.step {
@@ -219,7 +239,8 @@ func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 	}
 	return widgets.WideDialog(th, "New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
 		widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
-		d.stepper(th),
+		d.tabs(),
+		basic.SizedBox{Height: newWorldStepperHeight, Child: d.stepper(th)},
 		basic.SizedBox{Height: newWorldBodyHeight, Child: body},
 		widgets.Divider(th), buttons,
 	}})

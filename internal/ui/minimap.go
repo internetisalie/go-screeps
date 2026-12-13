@@ -183,46 +183,45 @@ func drawRadarTerrain(subN int, step int, rm *engine.Room, sty *viewerStyle, c *
 
 func drawStructureBlips(rm *engine.Room, ox float32, cellW float32, oy float32, cellH float32, sty *viewerStyle, w *engine.World, primaryOwner string, c *paint.Canvas) {
 	for _, e := range rm.Entities {
-		if e.Type == engine.TypeCreep {
+		blipCol, bsz, ok := structureBlip(e, sty, w, primaryOwner)
+		if !ok {
 			continue
 		}
 		px := ox + (float32(e.X)+0.5)/iso.GridSize*cellW
 		py := oy + (float32(e.Y)+0.5)/iso.GridSize*cellH
-		var blipCol geom.Color
-		var bsz float32
-		switch e.Type {
-		case engine.TypeSource:
-			blipCol = sty.Map.Source // muted gold
-			bsz = 2.0
-		case engine.TypeDeposit:
-			blipCol = sty.Map.Deposit
-			bsz = 2.6
-		case engine.StructureSpawn, engine.StructureController:
-			bsz = 3.2
-			switch {
-			case e.User == "":
-				blipCol = sty.Map.NeutralBuilding
-			case w.Users[e.User] == primaryOwner:
-				blipCol = sty.Map.HomeBuilding // medium-bright blue
-			default:
-				blipCol = sty.Map.RivalBuilding // medium-bright purple
-			}
-		case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
-			engine.StructureContainer, engine.StructureLink, engine.StructureExtractor, engine.StructureKeeperLair, engine.StructureTerminal, engine.StructureLab, engine.StructureFactory:
-			bsz = 2.2
-			switch {
-			case w.Users[e.User] == primaryOwner:
-				blipCol = sty.Map.HomeStructure
-			case e.User != "":
-				blipCol = sty.Map.RivalStructure
-			default:
-				blipCol = sty.Map.NeutralStructure
-			}
-		default:
-			continue
-		}
 		c.DrawRect(geom.Rect{X: px - bsz/2, Y: py - bsz/2, W: bsz, H: bsz}, mmFill(blipCol))
 	}
+}
+
+// structureBlip is how the minimap marks e, when it is a structure, source or deposit: its
+// colour and its size in pixels.
+func structureBlip(e *engine.Entity, sty *viewerStyle, w *engine.World, primaryOwner string) (geom.Color, float32, bool) {
+	switch e.Type {
+	case engine.TypeSource:
+		return sty.Map.Source, 2.0, true // muted gold
+	case engine.TypeDeposit:
+		return sty.Map.Deposit, 2.6, true
+	case engine.StructureSpawn, engine.StructureController:
+		switch {
+		case e.User == "":
+			return sty.Map.NeutralBuilding, 3.2, true
+		case w.Users[e.User] == primaryOwner:
+			return sty.Map.HomeBuilding, 3.2, true // medium-bright blue
+		default:
+			return sty.Map.RivalBuilding, 3.2, true // medium-bright purple
+		}
+	case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
+		engine.StructureContainer, engine.StructureLink, engine.StructureExtractor, engine.StructureKeeperLair, engine.StructureTerminal, engine.StructureLab, engine.StructureFactory:
+		switch {
+		case w.Users[e.User] == primaryOwner:
+			return sty.Map.HomeStructure, 2.2, true
+		case e.User != "":
+			return sty.Map.RivalStructure, 2.2, true
+		default:
+			return sty.Map.NeutralStructure, 2.2, true
+		}
+	}
+	return geom.Color{}, 0, false
 }
 
 func drawCreepBlips(rm *engine.Room, ox float32, cellW float32, oy float32, cellH float32, w *engine.World, primaryOwner string, sty *viewerStyle, c *paint.Canvas) {

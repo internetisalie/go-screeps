@@ -24,6 +24,12 @@ var StarterFS embed.FS
 //go:embed raider/*.lua
 var RaiderFS embed.FS
 
+// ScenariosFS embeds the scenario files (scenarios/*.lua): their tests, and the scenes the
+// viewer opens (lua.Scenes).
+//
+//go:embed scenarios/*.lua
+var ScenariosFS embed.FS
+
 // MerchantFS embeds the merchant, an economic rival: its main.lua is a mix of modules.
 //
 //go:embed merchant/*.lua

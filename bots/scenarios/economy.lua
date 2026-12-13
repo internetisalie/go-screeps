@@ -173,3 +173,14 @@ function test_starter_refreshes_a_roster_saved_without_a_role()
     local roster = sim.memory("Starter", {}).rooms.W9N7.desiredRoles
     assert(roster.hub ~= nil, "the roster saved without hub was kept")
 end
+
+-- Scene: Fresh colony
+-- Topic: Economy
+-- Camera: W9N7 25 25
+-- A starter alone in a room with two sources and nothing built.
+-- The colony's first spawn and controller at RCL 1: watch it harvest, upgrade and lay out its
+-- base from nothing.
+function scene_fresh_colony()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } }, controller = { 25, 8 } })
+    sim.bot("Starter", "starter", "W9N7", { spawn = { 25, 25 } })
+end

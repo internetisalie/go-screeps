@@ -116,3 +116,13 @@ function test_starter_old_creep_skips_boost()
     sim.tick(3)
     assert(sim.memory("Starter").creeps.hauler_old.boost == nil, "old hauler still waits for a boost")
 end
+
+-- Scene: Labs reacting
+-- Topic: Industry
+-- Camera: W9N7 29 15
+-- An RCL 6 colony making KH from stocked potassium and hydrogen.
+-- Three labs beside the storage and terminal, and the hub creep that loads them. The colony
+-- makes KH, then boosts its new haulers with it.
+function scene_labs_reacting()
+    colony({ K = 2000, H = 2000 })
+end

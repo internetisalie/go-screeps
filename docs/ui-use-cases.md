@@ -3,8 +3,8 @@
 The viewer's use cases, prioritised, with what the code does today. For deciding what to build next;
 the design of each page is in [ui.md](ui.md).
 
-**Status (2026-12-12):** 39 Done and 6 Partial (Industry & Trade: five wait for Phase 3's factories and deposits, and
-UC-10.5 for the Colonies sector map), 5 not built (all Won't).
+**Status (2026-12-13):** 45 Done and 1 Partial (UC-10.5, which waits for the Colonies sector map), 5 not built
+(all Won't).
 
 - **Priority**: **`[Must]`** core release requirement · **`[Should]`** high-value bot-dev / tactical UX · **`[Could]`** nice-to-have sandbox/overlay extras · **`[Won't]`** out of scope for now
 - **Status**: `[Done]` implemented in the viewer (`internal/ui`) · `[Partial]` partially implemented · `[Planned]` not yet built
@@ -77,6 +77,7 @@ UC-10.5 for the Colonies sector map), 5 not built (all Won't).
 - **UC-7.1 Spawn Test Raid / Stress Test** **`[Could]`** `[Done]` — In a local simulation, the tile menu's Send test raid sends invaders in from the room's open edge nearest the tile, claimed neighbour or not: a lone melee invader, a small squad (melee, ranged, healer), or a big boosted squad of five. They enter at once, paused or running, and the event feed records the raid.
 - **UC-7.2 Entity & Resource Spawner** **`[Could]`** `[Done]` — In a local simulation, the tile menu's Place puts down a construction site by the game's rules (those refused are greyed), a built container or storage full of energy, or a 1,000-energy pile; sites and structures go to the room's owner, or to a bot chosen from the menu in an unowned room. An owned controller's Sandbox menu (the flask in its card) sets its RCL from 1 to 8 and raises its owner's GCL a level.
 - **UC-7.3 Kill / Damage / Refill Selected Entity** **`[Could]`** `[Done]` — In a local simulation, a creep's Sandbox menu (the flask in its selection card, or Sandbox in the tile menu) fills or empties its energy, sets its HP to 75, 50, 25 or 10% or heals it, and kills it, leaving a tombstone to inspect. Each takes effect at once, paused or running.
+- **UC-7.4 Open a Scene** **`[Should]`** `[Done]` — The New World dialog's Scenes tab lists ready-made worlds from the scenario files (a running factory, a worked deposit, reacting labs, a fresh colony, a market rivalry), grouped by topic with a filter, each described with a picture of its room; Start scene opens it paused or running with the camera on what it shows. `-scene` opens one at launch.
 
 ---
 

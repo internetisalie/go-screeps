@@ -116,6 +116,40 @@ func (s *viewerState) startMatch(m builtMatch) {
 	s.signal.Notify()
 }
 
+// sceneZoom is the zoom a scene opens at, close enough to see its structures' models.
+const sceneZoom = 2.5
+
+// startScene runs scene e as the local world, paused or running, and shows it in World.
+func (s *viewerState) startScene(e sceneEntry, paused bool) {
+	s.SetState(func() {
+		cfg := s.launched
+		s.localConfig = &cfg
+		s.runScene(e, paused)
+	})
+	s.showPage(worldPage)
+	s.signal.Notify()
+}
+
+// runScene runs scene e on the local launch, paused or running, with the camera where the scene
+// says.
+func (s *viewerState) runScene(e sceneEntry, paused bool) {
+	cfg := *s.localConfig
+	cfg.source, cfg.bots = generatedWorld{}, embeddedBots{}
+	s.localConfig = &cfg
+	runner, attached, _ := s.session.openScene(cfg, e)
+	room, x, y := sceneCamera(e.Scene, attached)
+	if room != "" && runner.World().GetRoom(room) != nil {
+		runner.SwitchRoom(room)
+		s.launchRoom, s.initRoom = room, room
+	}
+	s.activateLocal(runner, nil)
+	runner.SetPaused(paused)
+	s.cam.Zoom = sceneZoom
+	s.cam.CenterOnTile(x, y)
+	s.cam.Fitted = true
+	s.syncViewerState()
+}
+
 func (s *viewerState) openSnapshots() {
 	store, err := lua.DefaultSnapshotStore()
 	if err != nil {

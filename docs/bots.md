@@ -20,7 +20,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | `bots/merchant/` | The economic rival: a `main.lua` that composes the starter's modules without assault, plus `market` ([Merchant](#merchant)). |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
 | `bots/types/` | LuaLS addon (`config.json` + `library/`) with type stubs for `screeps`, `htn` and `sim`. |
-| `bots/scenarios/` | Lua scenario tests against the real engine and both bots. |
+| `bots/scenarios/` | Lua scenario tests against the real engine and both bots, and the scenes the viewer opens. |
 
 Each bot runs in its own sandboxed VM; modules are loaded with `require` from the bot's own files.
 `require('hive')` falls back to `shared.Kernel` when the bot has no `hive.lua` of its own
@@ -504,6 +504,38 @@ A bot runtime error or any Lua error fails the test; a test is capped at 20,000 
 - `go test ./internal/lua -run TestScenarios` runs every `bots/scenarios/*.lua` test as a parallel subtest.
 - `cmd/scenario` prints Lunar's Lunity events as JSON lines, so it can stand in as the interpreter of a Lunar
   "Lua Test" run configuration: `bin/scenario [-run test_a,test_b] file.lua|dir ...`.
+
+### Scenes
+
+A scenario file can also define global `scene_*` functions: worlds built with the same `sim` module that
+check nothing, for the viewer to open (`internal/lua/scene.go`; the New World dialog's Scenes tab and
+`-scene`, [ui.md](ui.md)). The `--` comment lines straight above one describe it:
+
+```lua
+-- Scene: Running factory
+-- Topic: Industry
+-- Camera: W9N7 24 21
+-- RCL 7 colony making wire from stocked silicon and utrium.
+-- The storage holds 200,000 energy, ...
+function scene_running_factory()
+    colony({ silicon = 2000, U = 2000 })
+end
+```
+
+`Scene` is the title (the function's name by default), `Topic` the group it lists under (`Other` by
+default), and `Camera` the room and tile the camera opens on (a room alone is its centre; none is the
+first bot's room). The other lines are the description; its first line is the blurb. A scene can call the
+file's own helpers, so a scene and the tests beside it build the same colony. `before()` runs first, and a
+scene may run `sim.tick` to warm the world up. `cmd/scenario` and `TestScenarios` run only `test_*`;
+`TestEmbeddedScenesBuild` (`internal/ui`) builds every scene. `bots.ScenariosFS` embeds the files.
+
+| Scene | File | Opens on |
+|---|---|---|
+| Running factory | `factory.lua` | An RCL 7 colony with a factory and stocked silicon and utrium. |
+| Deposit being worked | `deposits.lua` | An RCL 6 colony and a fresh deposit in the highway beside it. |
+| Labs reacting | `labs.lua` | An RCL 6 colony with three labs and stocked potassium and hydrogen. |
+| Fresh colony | `economy.lua` | A starter at RCL 1 in a room with two sources. |
+| Market rivalry | `merchant.lua` | The merchant and the starter, each with a terminal, the merchant selling zynthium. |
 
 `bots/scenarios/exits.lua` holds nine tests: raider re-adoption of unknown roles left on an exit, raider
 economy creeps outside an owned room going home, three starter scout targeting and routing cases, a

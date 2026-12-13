@@ -60,6 +60,17 @@ type localLaunch struct {
 
 func (l localLaunch) start(s *viewerState, room string) { s.localConfig = &l; s.startLocalSim(false) }
 
+// sceneLaunch runs a scene (-scene) as the local world, running.
+type sceneLaunch struct {
+	local localLaunch
+	scene sceneEntry
+}
+
+func (l sceneLaunch) start(s *viewerState, _ string) {
+	s.localConfig = &l.local
+	s.runScene(l.scene, false)
+}
+
 type (
 	worldSource      interface{ worldSource() }
 	generatedWorld   struct{}

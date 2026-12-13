@@ -228,6 +228,29 @@ func (s *viewerSession) openMatch(v localLaunch, m builtMatch) *lua.LocalRunner 
 	return runner
 }
 
+// openScene drops the local simulation and its autosave and runs scene e's world, which the
+// scene builds on the new runner, its bots attached as it attaches them. It returns the bots, or
+// the scene's error, which also warns: the world is left as far as the scene built it.
+func (s *viewerSession) openScene(v localLaunch, e sceneEntry) (*lua.LocalRunner, []lua.SceneBot, error) {
+	s.stopRemote()
+	s.stopLocal(true)
+	s.warnings = nil
+	statePath := strings.TrimSpace(v.statePath)
+	if statePath != "" {
+		_ = os.Remove(statePath)
+	}
+	runner := s.newRunner(v, engine.NewWorld(), e.Room)
+	attached, err := lua.BuildScene(runner, e.path, e.src, e.Func, sceneBots(), nil)
+	if err != nil {
+		s.warn("scene %q: %v", e.Title, err)
+	}
+	if statePath != "" {
+		runner.SetStatePath(statePath, 100)
+	}
+	s.localRunner, s.provider = runner, runner
+	return runner, attached, err
+}
+
 // embeddedScripts is the built-in script set of a name saves and the viewer use, a composition
 // (bots.Composition) such as "starter" or "economy+defense+raid", or nil.
 func embeddedScripts(name string) fs.FS {

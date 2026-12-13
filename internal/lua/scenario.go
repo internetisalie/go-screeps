@@ -116,11 +116,18 @@ func RunScenarioFile(path string, src []byte, bots map[string]ScenarioBot, only 
 // RunScenarioTest runs one test function of a scenario file in a fresh world. print output
 // goes to log.
 func RunScenarioTest(path string, src []byte, test string, bots map[string]ScenarioBot, log io.Writer) error {
+	runner := NewLocalRunner(engine.NewWorld(), "")
+	defer runner.Close()
+	_, err := runScenarioFunc(runner, path, src, test, bots, log)
+	return err
+}
+
+// runScenarioFunc runs the global function fn of a scenario file, after before(), on runner,
+// building its world with the sim module, and returns the bots sim.bot attached.
+func runScenarioFunc(runner *LocalRunner, path string, src []byte, fn string, bots map[string]ScenarioBot, log io.Writer) ([]SceneBot, error) {
 	if log == nil {
 		log = io.Discard
 	}
-	runner := NewLocalRunner(engine.NewWorld(), "")
-	defer runner.Close()
 	h := &scenarioHost{runner: runner, world: runner.World(), bots: bots}
 
 	r := rt.New(log)
@@ -137,25 +144,25 @@ func RunScenarioTest(path string, src []byte, test string, bots map[string]Scena
 
 	chunk, err := r.CompileAndLoadLuaChunk(path, src, rt.TableValue(r.GlobalEnv()))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	th := r.MainThread()
 	if _, err := callRoot(th, rt.FunctionValue(chunk)); err != nil {
-		return scenarioError(err)
+		return nil, scenarioError(err)
 	}
 	if before := tblGet(r.GlobalEnv(), "before"); !before.IsNil() {
 		if _, err := callRoot(th, before); err != nil {
-			return scenarioError(err)
+			return nil, scenarioError(err)
 		}
 	}
-	fn := tblGet(r.GlobalEnv(), test)
-	if fn.IsNil() {
-		return fmt.Errorf("%s: no global function %s", path, test)
+	f := tblGet(r.GlobalEnv(), fn)
+	if f.IsNil() {
+		return nil, fmt.Errorf("%s: no global function %s", path, fn)
 	}
-	if _, err := callRoot(th, fn); err != nil {
-		return scenarioError(err)
+	if _, err := callRoot(th, f); err != nil {
+		return nil, scenarioError(err)
 	}
-	return nil
+	return h.attached, nil
 }
 
 // scenarioError strips golua's "error: " prefix, leaving "file:line: message".
@@ -169,10 +176,11 @@ func scenarioError(err error) error {
 }
 
 type scenarioHost struct {
-	runner *LocalRunner
-	world  *engine.World
-	bots   map[string]ScenarioBot
-	ticks  int
+	runner   *LocalRunner
+	world    *engine.World
+	bots     map[string]ScenarioBot
+	ticks    int
+	attached []SceneBot // the bots sim.bot attached, in order
 }
 
 func (h *scenarioHost) module() *rt.Table {
@@ -321,6 +329,7 @@ func (h *scenarioHost) bot(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err := h.runner.AttachEmbeddedBot(user, room, b.FS, b.Subdir); err != nil {
 		return nil, err
 	}
+	h.attached = append(h.attached, SceneBot{User: user, Code: code, Room: strings.ToUpper(room)})
 	if c.NArgs() > 3 {
 		if err := h.setLevel(c, room); err != nil {
 			return nil, err

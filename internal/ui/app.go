@@ -152,8 +152,10 @@ func Run() error {
 	flag.Var(&worldSize, "world-size", "Size of a new -local world in sectors across and down, WxH (default 1x1)")
 	highways := flag.Bool("highways", true, "Lay out rooms on the 0 and 10 lines of a new -local world as highways, with no controller, sources or mineral")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
+	scene := flag.String("scene", "", "Run a scene locally (it implies -local): a scene_* function of the built-in scenarios (bots/scenarios), or FILE.lua:scene_name")
 	profile := flag.Bool("pprof", false, "Serve Go CPU and allocation profiles on 127.0.0.1:6060")
 	flag.Parse()
+	*local = *local || strings.TrimSpace(*scene) != "" // a scene runs locally
 	if err := checkLaunchModeFlags(*local, *botSpec); err != nil {
 		return err
 	}
@@ -196,9 +198,9 @@ func Run() error {
 		source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader, strongholds: *strongholds,
 		shape: presets.WorldShape{Size: worldSize, NoHighways: !*highways},
 	}
-	var launch launchMode = remote
-	if *local {
-		launch = localSim
+	launch, err := chooseLaunch(*local, *scene, remote, localSim)
+	if err != nil {
+		return err
 	}
 	installDesktopFile()
 	icons := make([]image.Image, len(desktop.IconSizes))
@@ -218,6 +220,21 @@ func Run() error {
 	}
 	defer quitOnSignal(gowaku.Quit)()
 	return gowaku.Run(app)
+}
+
+// chooseLaunch is how the viewer starts: the scene -scene names, the local world, or the server.
+func chooseLaunch(local bool, scene string, remote remoteLaunch, localSim localLaunch) (launchMode, error) {
+	if name := strings.TrimSpace(scene); name != "" {
+		e, err := findScene(name)
+		if err != nil {
+			return nil, err
+		}
+		return sceneLaunch{local: localSim, scene: e}, nil
+	}
+	if local {
+		return localSim, nil
+	}
+	return remote, nil
 }
 
 func checkLaunchModeFlags(local bool, botSpec string) error {
