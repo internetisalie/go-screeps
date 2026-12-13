@@ -22,7 +22,7 @@ import (
 // side by side, the product under them and the creeps boosted with it at the bottom, joined
 // by connectors in the colour of what runs along them.
 const (
-	pipeReagentH = 50
+	pipeReagentH = 58
 	pipeProductW = 132
 	pipeProductH = 104
 	pipeDialSize = 24
@@ -198,7 +198,7 @@ func (c labPipelineCard) node(ink geom.Color, w, h float32, lines []core.Widget)
 }
 
 func (c labPipelineCard) small(text string) core.Widget {
-	return basic.Text{Content: text, Style: widgets.MutedStyle(c.th).WithSize(10).WithMaxLines(1)}
+	return basic.Text{Content: text, Style: widgets.MutedStyle(c.th).WithMaxLines(1)}
 }
 
 // join is the space between two tiers of nodes, with the connectors drawn down it.

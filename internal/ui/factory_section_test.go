@@ -87,7 +87,7 @@ func TestFactoryPipelineOf(t *testing.T) {
 		t.Errorf("pipeline %+v", p)
 	}
 	want := []factoryInput{
-		{res: "silicon", held: 1000, deposit: true},
+		{res: "silicon", held: 1000},
 		{res: "utrium_bar", held: 40, bar: &factoryStep{mineral: "U", held: 1800, take: 500, makes: 100, cooldown: 20}},
 	}
 	if !reflect.DeepEqual(p.inputs, want) {

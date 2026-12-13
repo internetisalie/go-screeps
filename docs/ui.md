@@ -224,8 +224,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   `docs/mockups/UC-10.7-labs-B.png`.
 - **Factory** (UC-10.7; `factory_pipeline.go`): a card only, for the room in view, top to bottom: a
   column per component other than energy with what the room holds of it (storage, terminal and
-  factory) — a deposit resource "from highway deposits", a bar under its mineral's node with the
-  bar's own recipe ("500 U → 100 · cd 20") — joined into the factory's node: its product, what a run
+  factory) — a bar under its mineral's node with the bar's own recipe ("500 U → 100 in 20 ticks") — joined into the factory's node: its product, what a run
   makes and the energy it takes, a stopwatch for the cooldown left, and how much it has made since
   it began the product (`Entity.Produced`, saved); then the market: the product in stock and, in a
   local simulation, how much its terminal sold in the deals history. Nodes and joins take each

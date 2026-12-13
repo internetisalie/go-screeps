@@ -33,10 +33,9 @@ type factoryPipeline struct {
 // factoryInput is a component other than energy: what the room holds of it and, for a bar,
 // the mineral it is compressed from.
 type factoryInput struct {
-	res     string
-	held    int
-	deposit bool         // a deposit resource, brought home from a highway
-	bar     *factoryStep // the mineral it is made from in the same factory, for a bar
+	res  string
+	held int
+	bar  *factoryStep // the mineral it is made from in the same factory, for a bar
 }
 
 // factoryStep is a bar's own recipe: the mineral and how much the room holds, what a run
@@ -81,7 +80,7 @@ func factoryPipelineOf(objects []screeps.RoomObject, now int64, deals []engine.T
 		if res == engine.ResourceEnergy {
 			continue
 		}
-		in := factoryInput{res: res, held: stock[res], deposit: depositChain[res] == res}
+		in := factoryInput{res: res, held: stock[res]}
 		if m := barMineral(res); m != "" {
 			r := engine.Commodities[res]
 			in.bar = &factoryStep{mineral: m, held: stock[m], take: r.Components[m], makes: r.Amount, cooldown: r.Cooldown}
@@ -122,11 +121,11 @@ func factorySummary(p factoryPipeline) string {
 // mineral it is made from, then the product, then the market.
 const (
 	pipeJoinH     = 22
-	pipeInputH    = 58
+	pipeInputH    = 70
 	pipeFactoryW  = 132
 	pipeFactoryH  = 104
 	pipeMarketW   = 120
-	pipeMarketH   = 64
+	pipeMarketH   = 70
 	pipeInputsGap = 8
 )
 
@@ -167,11 +166,7 @@ func (c factoryPipelineCard) Build(core.BuildContext) core.Widget {
 // input is a component's column: its node and, for a bar, the mineral's node above it.
 func (c factoryPipelineCard) input(in factoryInput) core.Widget {
 	ink := resourceInk(c.th, in.res)
-	sub := ""
-	if in.deposit {
-		sub = "from highway deposits"
-	}
-	node := c.node(in.res, ink, 0, pipeInputH, []core.Widget{c.title(in.res, ink), c.small(groupThousands(in.held) + " held"), c.small(sub)})
+	node := c.node(in.res, ink, 0, pipeInputH, []core.Widget{c.title(in.res, ink), c.small(groupThousands(in.held) + " held")})
 	if in.bar == nil {
 		return node
 	}
@@ -180,7 +175,7 @@ func (c factoryPipelineCard) input(in factoryInput) core.Widget {
 	mineral := c.node(b.mineral, mink, 0, pipeInputH, []core.Widget{c.title(b.mineral, mink), c.small(groupThousands(b.held) + " held")})
 	node = c.node(in.res, ink, 0, pipeInputH, []core.Widget{
 		c.title(in.res, ink), c.small(groupThousands(in.held) + " held"),
-		c.small(fmt.Sprintf("%d %s → %d · cd %d", b.take, b.mineral, b.makes, b.cooldown)),
+		c.small(fmt.Sprintf("%d %s → %d in %d ticks", b.take, b.mineral, b.makes, b.cooldown)),
 	})
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Children: []core.Widget{
 		mineral, c.join(pipeJoinV{from: []geom.Color{mink}, n: 1}), node,
