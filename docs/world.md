@@ -4,10 +4,11 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-13):** tasks 1 to 7 are done. A new world is generated whole, its edge closed, at
-the size chosen in the New World dialog or with `-world-size` (one sector by default), grown from the
-launch room's sector; new worlds have highway rooms unless turned off; a save without bounds gets the
-sectors holding its rooms; viewing never adds rooms; and bots stay inside. Task 8 is left.
+**Status (2026-12-13):** done. A new world is generated whole, its edge closed, at the size chosen
+in the New World dialog or with `-world-size` (one sector by default), grown from the launch room's
+sector; new worlds have highway rooms unless turned off; a save without bounds gets the sectors
+holding its rooms; viewing never adds rooms; and bots stay inside. Open below is what is left to
+decide.
 
 ## What happens today
 
@@ -31,9 +32,11 @@ sectors holding its rooms; viewing never adds rooms; and bots stay inside. Task 
   sector centre's nine as an ordinary room, those on the 0 and 10 lines included. In any world the NPC
   market's crossroads (`npc_market.go` `npcMarketRooms`) are coordinates, generated only if something
   asks for them.
-- **Cost of rooms.** `World.Step` with no bots takes 0.16 ms a tick for 25 generated rooms and 0.46 ms
-  for 121 (3 to 4 µs a room). Bot turns take milliseconds, so a whole sector does not show in the
-  tick rate.
+- **Cost of rooms.** `World.Step` with no bots (`BenchmarkWorldStep`, on a 2.8 GHz Xeon) takes
+  0.39 ms a tick for one sector (121 rooms), 1.5 ms for 2 × 2 (441) and 3.7 ms for 3 × 3 (961): 3.2 to
+  3.8 µs a room, the more rooms the more each costs. A starter-against-raider `sim-bench` on one
+  sector runs 557 t/s, against 685 t/s for the 25 rooms generated before worlds were whole; 2 × 2
+  runs 312 t/s and 3 × 3 169 t/s.
 
 ## Target
 
@@ -102,8 +105,8 @@ sectors holding its rooms; viewing never adds rooms; and bots stay inside. Task 
    shaded tile a room and a location pin a bot (`world_preview.go`). Tests in
    `internal/presets/world_shape_test.go`, `launch_bounds_test.go`, `match_presets_test.go`,
    `world_preview_test.go`, `new_world_test.go` and `cmd/sim-bench/attach_test.go`.
-8. **Benchmarks and docs.** `sim-bench` throughput on the default world before and after;
-   [engine.md](engine.md) world generation and headless runs, [ui.md](ui.md) for the edge.
+8. **Benchmarks and docs. Done.** The figures are under Cost of rooms; `BenchmarkWorldStep` in
+   `internal/presets/world_shape_test.go` measures a tick of each size the dialog offers.
 
 ## Open
 

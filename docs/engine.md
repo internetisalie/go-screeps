@@ -350,6 +350,10 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 
 `make bench` runs 4,000 ticks with a report every 1,000.
 
+On a 2.8 GHz Xeon the default match runs about 557 t/s on one sector, 312 t/s on 2 × 2 and 169 t/s on
+3 × 3; a tick of an empty world costs 3.2 to 3.8 µs a room (`BenchmarkWorldStep`,
+[world.md](world.md#what-happens-today)).
+
 ## Open
 
 - **Ordinary-room terrain is not the reference's.** Away from the room edge, generated rooms are 18%
@@ -357,5 +361,5 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
   (`internal/engine/highway_rooms_test.go` logs ours). Highway rooms match.
 - No test checks that a whole run reproduces.
 - The fixed charges were calibrated before intents were charged and have not been re-measured since.
-- Not modelled, among others (full list in engine-parity.md): highway rooms, portals, power creeps,
+- Not modelled, among others (full list in engine-parity.md): power banks, portals, power creeps,
   deposits; an empty bucket never skips a turn (parity C4).

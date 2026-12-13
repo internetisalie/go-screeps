@@ -583,7 +583,7 @@ Go has 14 structure types: the 12 in `internal/engine/structures.go` (spawn, ext
 | labs/tick.js | `processor/intents/labs/tick.js:7-13` | — | missing | Labs are absent. | low |
 | terminal/tick.js | `processor/intents/terminal/tick.js:6-15` | `internal/engine/processor.go` (`tickBulkStore`) | implemented | Matches: TERMINAL_CAPACITY while its owner controls the room at RCL 6+, else 0 (contents kept); no controller leaves it alone. | — |
 | factories/tick.js | `processor/intents/factories/tick.js:6-19` | — | missing | Factories are absent. | low |
-| deposits/tick.js | `processor/intents/deposits/tick.js:6-17` | — | missing | No deposits or highway rooms. | low |
+| deposits/tick.js | `processor/intents/deposits/tick.js:6-17` | — | missing | No deposits; highway rooms have none. | low |
 | creeps/_clear-newbie-walls.js | `processor/intents/creeps/_clear-newbie-walls.js:6-13`, `processor.js:142` | — | missing | No newbie walls. | low |
 
 ### 5. Labs, terminal, market, factory, power, nuker, observer (intents/API)

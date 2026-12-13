@@ -18,7 +18,7 @@ building and running; read these when changing the code.
 | [htn.md](htn.md) | The budgeted HTN planner behind `require('htn')`. |
 | [strategy.md](strategy.md) | Bots composed of strategy modules with an arbiter for spawning: the composer, the starter and raider as modules, mixes, and comparing compositions in `sim-bench` and in the viewer's New World dialog. |
 | [industry.md](industry.md) | Plan: moving go-screeps from combat to industry, phase by phase. |
-| [world.md](world.md) | Plan: a local world generated whole at launch, of a fixed size, the same however it is viewed. |
+| [world.md](world.md) | A local world generated whole at launch, of a chosen size, the same however it is viewed; done but for where the world sits. |
 | [ui.md](ui.md) | The viewer, page by page, against its storyboards. Code structure is in [internal/ui/README.md](../internal/ui/README.md). |
 | [ui-use-cases.md](ui-use-cases.md) | The viewer's use cases in MoSCoW priority, with what is built. |
 | [gowaku-tips.md](gowaku-tips.md) | How the viewer uses gowaku: state, dialogs, layout traps, styling, shaders, gowakutest. |
@@ -29,10 +29,9 @@ The order of the remaining work. Each step's detail and open decisions are in th
 
 | # | Step | Document | Waits for |
 | --- | --- | --- | --- |
-| 1 | World task 8 (tasks 1–7 are done): benchmarks and docs | [world.md](world.md) | — |
-| 2 | Industry Phase 3: deposits, factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | The factory-tier decision (highway rooms are done) |
-| 3 | The partial Industry & Trade use cases: five come with step 2, UC-10.5 needs the Colonies sector map | [ui-use-cases.md](ui-use-cases.md) | Step 2 for five of the six |
-| 4 | Industry Phase 4 (optional): late-game parity | [industry.md](industry.md) | Step 2 |
+| 1 | Industry Phase 3: deposits, factories and commodities, a `merchant` rival, the viewer's factory and deposit parts | [industry.md](industry.md) | The factory-tier decision (highway rooms are done) |
+| 2 | The partial Industry & Trade use cases: five come with step 1, UC-10.5 needs the Colonies sector map | [ui-use-cases.md](ui-use-cases.md) | Step 1 for five of the six |
+| 3 | Industry Phase 4 (optional): late-game parity | [industry.md](industry.md) | Step 1 |
 
 Work that fits between steps, since nothing waits on it and it waits on nothing:
 
