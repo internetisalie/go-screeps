@@ -83,6 +83,7 @@ func (s *worldPaneState) Build(ctx core.BuildContext) core.Widget {
 	s.painter.Speech = &s.speech
 	s.hpLabels.Shaper, s.hpLabels.Style = s.speech.Shaper, th.Text.Caption.WithSize(10).WithWeight(700)
 	s.painter.HPLabels = &s.hpLabels
+	s.painter.ResourceColor = func(res string) geom.Color { return resourceInkOf(defaultViewerStyle, res) }
 	return s.shortcuts(s.buildSB1(th))
 }
 

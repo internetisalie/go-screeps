@@ -246,6 +246,9 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		selObj := tileObjs[s.selectedStackIdx]
 		controls := s.cardControls(selObj)
 		d := describeEntity(selObj, s.snap.GameTime)
+		if d.deposit != nil {
+			d.deposit.workers = depositWorkersOf(selObj, s.snap.Objects)
+		}
 		if d.lab != nil {
 			d.lab.reaction = labReactionOf(selObj, d.lab, s.snap.Objects)
 		}

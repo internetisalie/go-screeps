@@ -25,6 +25,8 @@ type entityDetails struct {
 	site                        *siteDetails
 	cooldown                    *cooldownDetails
 	lab                         *labDetails
+	factory                     *factoryDetails
+	deposit                     *depositDetails
 	assignment                  *creepAssignment // from the creep's bot Memory; only the selection card reads it
 }
 
@@ -100,6 +102,12 @@ func describeEntity(obj screeps.RoomObject, tick int64) entityDetails {
 		d.spawning = describeSpawn(obj, tick)
 	case "lab": // the mineral and energy gauges stand for its store
 		d.lab, d.store = describeLab(obj), nil
+	case "factory": // its hero row's dial stands for the cooldown
+		d.factory = describeFactory(obj, tick)
+		return d
+	case "deposit": // its hero row and table show the cooldown and decay
+		d.deposit, d.decay = describeDeposit(obj, tick), nil
+		return d
 	case "constructionSite":
 		d.site = &siteDetails{}
 		d.site.structureType, _ = obj.Raw["structureType"].(string)

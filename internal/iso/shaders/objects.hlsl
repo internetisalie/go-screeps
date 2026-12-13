@@ -11,6 +11,7 @@
 //                            10=mineralHarvester, 11=pioneer/remoteBuilder
 //               spawn flags: 4=actively spawning
 //               lab flags: the fraction of its mineral capacity filled
+//               factory and deposit flags: the fraction of its cooldown left
 //   params[2] = (anchorX, anchorY, scalePx, 0)
 
 float smin(float a, float b, float k) {
@@ -766,7 +767,7 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
     // holds rising with the amount (flags: the fraction of LAB_MINERAL_CAPACITY), in the mineral's
     // colour (the object colour, material 9); a ring of that colour round the rim names it, and a
     // yellow pip on the plinth lights while it holds energy.
-    {
+    if (kind < 18.5) {
         float rXZ = length(p.xz);
         float fill = saturate(flags);
 
@@ -797,6 +798,74 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
         addMat(res, min(liquid, rimRing), 9.0);
         addMat(res, baseTrim, 3.0);
         addMat(res, pip, (energy > 0.001) ? 2.0 : 4.0);
+        return res;
+    }
+
+    // 19. FACTORY: a hall on a plinth, lit windows on each side and a chimney at the back, with a
+    // press on the roof whose head is in its product's colour (the object colour, material 9).
+    // flags is the cooldown left, of the product's: the head drops as a run starts and rises as
+    // the cooldown runs out, and an arc round the plinth in the product's colour shrinks with it.
+    if (kind < 19.5) {
+        float3 ap = float3(abs(p.x), p.y, abs(p.z));
+        float cd = saturate(flags);
+        float press = 0.14 * cd * cd;
+
+        float base = sdRoundBox(p - float3(0.0, 0.08, 0.0), float3(0.60, 0.08, 0.60), 0.04);
+        float baseTrim = sdRoundBox(p - float3(0.0, 0.05, 0.0), float3(0.62, 0.016, 0.62), 0.008);
+        float hall = sdRoundBox(p - float3(0.0, 0.36, 0.0), float3(0.46, 0.20, 0.40), 0.035);
+        float deck = sdRoundBox(p - float3(0.0, 0.58, 0.0), float3(0.36, 0.03, 0.32), 0.02);
+
+        float post = sdRoundBox(ap - float3(0.20, 0.76, 0.0), float3(0.045, 0.17, 0.06), 0.012);
+        float beam = sdRoundBox(p - float3(0.0, 0.94, 0.0), float3(0.26, 0.04, 0.08), 0.015);
+        float ram = sdRoundBox(p - float3(0.0, 0.84 - press, 0.0), float3(0.035, 0.08, 0.035), 0.01);
+        float head = sdRoundBox(p - float3(0.0, 0.74 - press, 0.0), float3(0.12, 0.035, 0.12), 0.012);
+        float anvil = sdRoundBox(p - float3(0.0, 0.62, 0.0), float3(0.13, 0.02, 0.13), 0.01);
+
+        float2 cxz = p.xz - float2(-0.30, -0.24);
+        float chimney = max(length(cxz) - 0.07, abs(p.y - 0.72) - 0.22);
+        float chimneyBand = max(length(cxz) - 0.078, abs(p.y - 0.86) - 0.02);
+
+        float winX = sdRoundBox(ap - float3(0.46, 0.38, 0.18), float3(0.012, 0.06, 0.10), 0.01);
+        float winZ = sdRoundBox(ap - float3(0.20, 0.38, 0.40), float3(0.12, 0.06, 0.012), 0.01);
+
+        float turn = frac(atan2(p.z, p.x) / 6.2831853 + 0.5);
+        float arc = sdTorus(p - float3(0.0, 0.17, 0.0), float2(0.53, 0.022));
+
+        addMat(res, min(min(base, hall), min(deck, chimney)), 0.0);
+        addMat(res, min(min(post, beam), min(ram, anvil)), 4.0);
+        addMat(res, head, 9.0);
+        addMat(res, min(min(winX, winZ), chimneyBand), 2.0);
+        addMat(res, baseTrim, 3.0);
+        addMat(res, arc, (turn < cd) ? 9.0 : 4.0);
+        return res;
+    }
+
+    // 20. DEPOSIT: a cluster of crystal shards in its resource's colour (the object colour,
+    // material 9) breaking out of a rock mound. flags is the cooldown left, of its last: an arc of
+    // that colour round its foot shrinks as it runs out.
+    {
+        float cd = saturate(flags);
+        float rock = sdEllipsoid(p - float3(0.0, 0.08, 0.0), float3(0.56, 0.22, 0.52));
+
+        float3 q1 = p - float3(-0.02, 0.16, 0.0);
+        float s1 = sdOctahedron(q1 * float3(1.7, 1.0, 1.7), 0.62) * 0.58;
+        float3 q2 = p - float3(0.24, 0.12, 0.10);
+        q2.xy = rot2(q2.xy, 0.42);
+        float s2 = sdOctahedron(q2 * float3(1.8, 1.0, 1.8), 0.42) * 0.55;
+        float3 q3 = p - float3(-0.22, 0.12, 0.16);
+        q3.xy = rot2(q3.xy, -0.46);
+        float s3 = sdOctahedron(q3 * float3(1.8, 1.0, 1.8), 0.38) * 0.55;
+        float3 q4 = p - float3(0.08, 0.10, -0.24);
+        q4.yz = rot2(q4.yz, -0.40);
+        float s4 = sdOctahedron(q4 * float3(1.9, 1.0, 1.9), 0.32) * 0.52;
+        float shards = max(min(min(s1, s2), min(s3, s4)), 0.10 - p.y);
+
+        float turn = frac(atan2(p.z, p.x) / 6.2831853 + 0.5);
+        float arc = sdTorus(p - float3(0.0, 0.03, 0.0), float2(0.58, 0.02));
+
+        addMat(res, rock, 0.0);
+        addMat(res, shards, 9.0);
+        addMat(res, arc, (turn < cd) ? 9.0 : 4.0);
         return res;
     }
 }

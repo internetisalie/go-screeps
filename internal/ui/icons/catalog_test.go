@@ -28,7 +28,7 @@ func TestLoadEveryGraphic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	total := len(sets["events"]) + len(sets["entities"]) + len(sets["glyphs"])
+	total := len(sets["events"]) + len(sets["entities"]) + len(sets["resources"]) + len(sets["glyphs"])
 	if count != total || count == 0 {
 		t.Fatalf("embedded %d files, loaded %d graphics", count, total)
 	}
@@ -38,7 +38,7 @@ func TestLoadEveryGraphic(t *testing.T) {
 // iconSets is the keys of each loaded set, by directory.
 func iconSets() map[string]map[string]bool {
 	sets := map[string]map[string]bool{}
-	for dir, names := range map[string][]string{"events": EventKinds(), "entities": EntityKeys(), "glyphs": GlyphNames()} {
+	for dir, names := range map[string][]string{"events": EventKinds(), "entities": EntityKeys(), "resources": ResourceKeys(), "glyphs": GlyphNames()} {
 		sets[dir] = map[string]bool{}
 		for _, n := range names {
 			sets[dir][n] = true
@@ -85,6 +85,11 @@ func checkLookups(t *testing.T) {
 	for _, k := range EntityKeys() {
 		if p, ok := Entity(k); !ok || p == nil {
 			t.Errorf("Entity(%q) missing", k)
+		}
+	}
+	for _, k := range ResourceKeys() {
+		if p, ok := Resource(k); !ok || p == nil {
+			t.Errorf("Resource(%q) missing", k)
 		}
 	}
 	for _, k := range GlyphNames() {

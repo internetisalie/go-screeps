@@ -46,6 +46,8 @@ type ViewerState struct {
 	EnergyResource string `json:"energyResource,omitempty"`
 	// ShowLabs is the Labs layer.
 	ShowLabs bool `json:"showLabs,omitempty"`
+	// ShowFactory is the Factory layer.
+	ShowFactory bool `json:"showFactory,omitempty"`
 	// ShowReach is the Reach layer.
 	ShowReach bool `json:"showReach,omitempty"`
 	// ShowShipments is the Shipments layer: terminal transfers on the minimap.

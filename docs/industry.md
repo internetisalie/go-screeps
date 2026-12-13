@@ -7,8 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1 and 2 are done; Phase 3 is under way, tasks 1 to 9 done, and Phase 4 can
-go before or beside it. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-13):** Phases 1, 2 and 3 are done; Phase 4 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -293,9 +292,11 @@ rooms and can go in either order; Phase 5 needs both.
    harvests 5,520 units from deposits, makes 1,400 commodity units and sells 700 deposit
    commodities. The merchant harvests 4,920 from a deposit the starter also worked, and the starter
    buys 1,300 units from the merchant's sell orders.
-10. **Viewer.** Factory and deposit cards (UC-10.3), factory pipelines (UC-10.7), factory and
-    deposit models and production visuals (UC-10.8), produce events (UC-10.6), sandbox deposits
-    (UC-10.9). Each part follows the engine task it shows.
+10. **Viewer.** Done: factory and deposit cards (UC-10.3), the Factory layer's pipeline card
+    (UC-10.7; the Labs card runs top to bottom like it), factory and deposit models with production
+    beams and a chimney puff (UC-10.8, `objects.hlsl` kinds 19 and 20), factory events under the
+    Industry filter (UC-10.6) and sandbox deposits (UC-10.9). Each resource has one colour and, for
+    the deposit chains and bars, an icon (`icons/resources`). [ui.md](ui.md#world) has the details.
 
 ## Phase 4 — Power
 

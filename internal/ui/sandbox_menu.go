@@ -155,9 +155,16 @@ func (s *worldPaneState) placeMenu(x, y int) []overlay.MenuItem {
 			items = append(items, overlay.MenuItem{Action: interact.Action{Label: "For " + bot.Username}, Items: forOwner(bot.UserID)})
 		}
 	}
-	return append(items, overlay.MenuItem{Separator: true}, do("Energy pile (1,000)", func(w *engine.World) error {
+	items = append(items, overlay.MenuItem{Separator: true}, do("Energy pile (1,000)", func(w *engine.World) error {
 		return w.SandboxEnergyPile(room, x, y, 1000)
 	}))
+	if kind := engine.RoomDepositType(room); kind != "" {
+		items = append(items, do("Deposit ("+kind+")", func(w *engine.World) error {
+			_, err := w.SandboxDeposit(room, x, y)
+			return err
+		}))
+	}
+	return items
 }
 
 // sandboxStock is what Stockpile's items put in the room's storage, or its terminal.

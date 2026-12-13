@@ -19,14 +19,20 @@ import (
 )
 
 // eventKinds are the event filters, "All" first: a label and the WorldEvent.Kind it keeps.
-var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}, {"Trade", "trade"}, {"Extract", "extract"}, {"Labs", "lab"}}
+var eventKinds = []struct{ label, kind string }{{"All", ""}, {"Combat", "combat"}, {"Raid", "raid"}, {"RCL", "rcl"}, {"Build", "build"}, {"Danger", "danger"}, {"Spawn", "spawn"}, {"Trade", "trade"}, {"Extract", "extract"}, {"Industry", "lab"}}
+
+// eventShown is whether the feed filtered to kind filter shows an event of kind: Industry, the
+// labs' filter, keeps the factory's too.
+func eventShown(filter, kind string) bool {
+	return filter == "" || filter == kind || (filter == "lab" && kind == "factory")
+}
 
 func (s *coloniesPaneState) dashboardEvents(th *theme.Theme) core.Widget {
 	var rows []core.Widget
 	filters := eventFilterBar(th, s.eventFilter, func(kind string) { s.SetState(func() { s.eventFilter = kind }) })
 	var preview engine.WorldEvent
 	for _, ev := range s.Widget().runner.World().RecentEvents(0) {
-		if s.selectedColony == "" || ev.Room != s.selectedColony || (s.eventFilter != "" && s.eventFilter != ev.Kind) {
+		if s.selectedColony == "" || ev.Room != s.selectedColony || !eventShown(s.eventFilter, ev.Kind) {
 			continue
 		}
 		if ev.ID == s.previewID {
@@ -83,7 +89,7 @@ func eventKindIcon(th *theme.Theme, kind string, size float32) core.Widget {
 
 func eventDetailCard(th *theme.Theme, ev engine.WorldEvent, actions core.Widget) core.Widget {
 	sty := styleOf(th)
-	title := map[string]string{"spawn": "Creep spawned", "combat": "Combat", "raid": "Room incursion", "rcl": "Controller update", "danger": "Danger", "build": "Structure built", "trade": "Market deal", "extract": "Mineral extracted", "lab": "Labs"}[ev.Kind]
+	title := map[string]string{"spawn": "Creep spawned", "combat": "Combat", "raid": "Room incursion", "rcl": "Controller update", "danger": "Danger", "build": "Structure built", "trade": "Market deal", "extract": "Mineral extracted", "lab": "Labs", "factory": "Factory"}[ev.Kind]
 	if title == "" {
 		title = "World event"
 	}

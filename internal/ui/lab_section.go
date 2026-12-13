@@ -52,7 +52,7 @@ func (s labSection) rows() []core.Widget {
 // chip is a resource in a box of its colour, with the lab position holding it underneath.
 func (s labSection) chip(res, where string) core.Widget {
 	sty, th := styleOf(s.th), s.th
-	ink := sty.ResourceColor(res)
+	ink := resourceInk(th, res)
 	box := basic.Container{
 		Radius: 6, Padding: geom.Symmetric(10, 5),
 		Color:  theme.Over(sty.Surface.Card, ink, .12),

@@ -277,6 +277,10 @@ func (s *worldPaneState) layerPills(th *theme.Theme, compact bool) []core.Widget
 				s.update(func() { s.layers.labs = s.toggleLayer(s.layers.labs, cardLabs) })
 				s.persist()
 			}),
+			pill(th, icons.Glyph("factory"), "Factory", s.layers.factory, func() {
+				s.update(func() { s.layers.factory = s.toggleLayer(s.layers.factory, cardFactory) })
+				s.persist()
+			}),
 		)
 	}
 	return children
@@ -329,7 +333,7 @@ func (s *worldPaneState) buildLeftSidebar(th *theme.Theme) core.Widget {
 	if showFeed {
 		var events []engine.WorldEvent
 		for _, ev := range s.session.localRunner.World().RecentEvents(0) {
-			if s.eventFilter == "" || ev.Kind == s.eventFilter {
+			if eventShown(s.eventFilter, ev.Kind) {
 				events = append(events, ev)
 			}
 		}

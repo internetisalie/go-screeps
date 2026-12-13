@@ -150,6 +150,20 @@ func intField(raw map[string]any, key string) (int, bool) {
 }
 
 // telemetryRows composes the capabilities in their stable display order.
+// industryRows are a lab's, factory's or deposit's own sections.
+func (c entityCard) industryRows() []core.Widget {
+	d, th := c.details, c.th
+	switch {
+	case d.lab != nil:
+		return labSection{lab: d.lab, th: th}.rows()
+	case d.factory != nil:
+		return factorySection{f: d.factory, th: th}.rows()
+	case d.deposit != nil:
+		return depositSection{d: d.deposit, users: c.users, th: th}.rows()
+	}
+	return nil
+}
+
 func (c entityCard) telemetryRows() []core.Widget {
 	sty := styleOf(c.th)
 	d, th := c.details, c.th
@@ -175,9 +189,7 @@ func (c entityCard) telemetryRows() []core.Widget {
 		}
 		rows = append(rows, stacked.gauge("Cooldown", value, cd.remaining, cd.full, sty.Gauge.Cooldown, th))
 	}
-	if d.lab != nil {
-		rows = append(rows, labSection{lab: d.lab, th: th}.rows()...)
-	}
+	rows = append(rows, c.industryRows()...)
 	if sp := d.spawning; sp != nil {
 		rows = append(rows, stacked.gauge("Spawning", fmt.Sprintf("%s (%d/%d)", sp.name, sp.done, sp.need), sp.done, max(1, sp.need), sty.Gauge.Spawn, th))
 	}

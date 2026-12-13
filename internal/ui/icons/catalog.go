@@ -1,9 +1,10 @@
 // Package icons holds every vector graphic the viewer draws, one SVG file per
 // graphic, and parses them once into paint paths to fill.
 //
-// The files live in three sets, one directory each: events (event feed kinds),
-// entities (room object types and creep roles) and glyphs (toolbar, dashboard
-// and control icons). A file is named after its key. Each holds one <path> on a
+// The files live in four sets, one directory each: events (event feed kinds),
+// entities (room object types and creep roles), resources (deposit resources,
+// commodities, and one bar for every compressed mineral) and glyphs (toolbar,
+// dashboard and control icons). A file is named after its key. Each holds one <path> on a
 // 24-unit grid and no colour of its own: fill and stroke are "none" or
 // "currentColor", and the viewer chooses the colour from its style roles.
 //
@@ -32,13 +33,14 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 )
 
-//go:embed events/*.svg entities/*.svg glyphs/*.svg
+//go:embed events/*.svg entities/*.svg resources/*.svg glyphs/*.svg
 var files embed.FS
 
 var (
-	events   = mustLoad(files, "events")
-	entities = mustLoad(files, "entities")
-	glyphs   = mustLoad(files, "glyphs")
+	events    = mustLoad(files, "events")
+	entities  = mustLoad(files, "entities")
+	resources = mustLoad(files, "resources")
+	glyphs    = mustLoad(files, "glyphs")
 )
 
 // Event looks up the icon of an event feed kind.
@@ -47,6 +49,10 @@ func Event(kind string) (*paint.Path, bool) { p, ok := events[kind]; return p, o
 // Entity looks up the icon of a room object type or creep role. Keys are case
 // sensitive, as in constructedWall.
 func Entity(key string) (*paint.Path, bool) { p, ok := entities[key]; return p, ok }
+
+// Resource looks up the icon of a resource key: a deposit resource or commodity by its
+// RESOURCE_* name, or "bar" for every compressed mineral.
+func Resource(key string) (*paint.Path, bool) { p, ok := resources[key]; return p, ok }
 
 // Glyph returns a named glyph. Glyph names are fixed in code, so an unknown
 // name is a programming error and panics.
@@ -58,10 +64,11 @@ func Glyph(name string) *paint.Path {
 	return p
 }
 
-// EventKinds, EntityKeys and GlyphNames list the keys of each set, sorted.
-func EventKinds() []string { return keys(events) }
-func EntityKeys() []string { return keys(entities) }
-func GlyphNames() []string { return keys(glyphs) }
+// EventKinds, EntityKeys, ResourceKeys and GlyphNames list the keys of each set, sorted.
+func EventKinds() []string   { return keys(events) }
+func EntityKeys() []string   { return keys(entities) }
+func ResourceKeys() []string { return keys(resources) }
+func GlyphNames() []string   { return keys(glyphs) }
 
 func keys(m map[string]*paint.Path) []string {
 	out := make([]string, 0, len(m))

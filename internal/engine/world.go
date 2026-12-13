@@ -129,6 +129,8 @@ type Entity struct {
 	// Lab or factory: the product it last made, so a new one is an event (EventLab,
 	// EventFactory).
 	LabProduct string
+	// Factory: the units of LabProduct it has made since it began it.
+	Produced int
 
 	// Per-tick action log for renderer beams
 	ActionLog map[string]ActionTarget
@@ -701,7 +703,7 @@ func (w *World) Snapshot(roomName string) screeps.RoomSnapshot {
 	objs := make([]screeps.RoomObject, 0, len(ids))
 	for _, id := range ids {
 		e := room.Entities[id]
-		objs = append(objs, entityToRoomObject(e))
+		objs = append(objs, entityToRoomObject(e, w.GameTime))
 	}
 
 	visuals := make([]screeps.VisualOp, len(room.Visuals))
@@ -718,7 +720,7 @@ func (w *World) Snapshot(roomName string) screeps.RoomSnapshot {
 	}
 }
 
-func entityToRoomObject(e *Entity) screeps.RoomObject {
+func entityToRoomObject(e *Entity, now int64) screeps.RoomObject {
 	raw := make(map[string]any, 16)
 	raw["_id"] = e.ID
 	raw["type"] = e.Type
@@ -789,7 +791,7 @@ func entityToRoomObject(e *Entity) screeps.RoomObject {
 		raw["cooldownTime"] = float64(e.CooldownTime)
 	}
 
-	snapshotEntityFields(e, raw, &obj)
+	snapshotEntityFields(e, raw, &obj, now)
 
 	return obj
 }
@@ -1057,7 +1059,7 @@ func snapshotEffects(e *Entity, raw map[string]any) {
 	raw["effects"] = list
 }
 
-func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
+func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject, now int64) {
 	snapshotEffects(e, raw)
 	if e.StrongholdID != "" {
 		raw["strongholdId"] = e.StrongholdID
@@ -1089,6 +1091,28 @@ func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject
 		snapshotRuin(e, raw)
 	case StructureInvaderCore:
 		snapshotCore(e, raw)
+	}
+	snapshotIndustryFields(e, raw, now)
+}
+
+// snapshotIndustryFields puts a deposit's or factory's fields in raw, with the cooldown left at
+// now for the viewer's press and arc.
+func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
+	switch e.Type {
+	case TypeDeposit:
+		raw["cooldown"] = float64(max(e.CooldownTime-now, 0))
+		raw["depositType"] = e.DepositType
+		raw["harvested"] = float64(e.Harvested)
+		raw["lastCooldown"] = float64(DepositCooldown(e.Harvested))
+		raw["decayTime"] = float64(e.DecayTime)
+	case StructureFactory:
+		raw["cooldown"] = float64(max(e.CooldownTime-now, 0))
+		raw["level"] = float64(e.Level)
+		if e.LabProduct != "" {
+			raw["product"] = e.LabProduct
+			raw["produced"] = float64(e.Produced)
+			raw["productCooldown"] = float64(Commodities[e.LabProduct].Cooldown)
+		}
 	}
 }
 

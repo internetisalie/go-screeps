@@ -18,16 +18,14 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/control"
 )
 
-// The Labs card's diagram: each reaction a row 136 high, the two reagents stacked on the left,
-// the product in the middle and the creeps boosted with it on the right, joined by
-// connectors in the colour of what runs along them.
+// The Labs card's diagram, as the Factory card's, top to bottom: each reaction's two reagents
+// side by side, the product under them and the creeps boosted with it at the bottom, joined
+// by connectors in the colour of what runs along them.
 const (
-	pipeRowHeight  = 136
-	pipeReagentW   = 62
-	pipeReagentH   = 62
-	pipeProductW   = 92
-	pipeConnectorW = 16
-	pipeDialSize   = 24
+	pipeReagentH = 50
+	pipeProductW = 132
+	pipeProductH = 104
+	pipeDialSize = 24
 )
 
 // labPipelineCard is the Labs layer's card body: the room's reactions as a flow from reagents
@@ -59,21 +57,20 @@ func (c labPipelineCard) Build(core.BuildContext) core.Widget {
 	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space8, Children: rows}
 }
 
-// reaction is a row: the reagents, the product and the boosts it is in.
+// reaction is a reaction's diagram: the reagents, the product and the boosts it is in.
 func (c labPipelineCard) reaction(p labPipeline) core.Widget {
-	reagents := basic.Column{Size: layout.MainMin, Spacing: pipeRowHeight - 2*pipeReagentH, Children: []core.Widget{
-		c.reagent(p.a, p.stockA, p.inA),
-		c.reagent(p.b, p.stockB, p.inB),
-	}}
 	children := []core.Widget{
-		reagents,
-		c.connector(pipeJoin{from: []geom.Color{mineralInk(p.a), mineralInk(p.b)}}),
-		c.product(p),
+		basic.Row{Spacing: pipeInputsGap, Children: []core.Widget{
+			basic.Expanded{Child: c.reagent(p.a, p.stockA, p.inA)},
+			basic.Expanded{Child: c.reagent(p.b, p.stockB, p.inB)},
+		}},
+		c.join(pipeJoinV{from: []geom.Color{mineralInk(p.a), mineralInk(p.b)}, n: 2}),
+		basic.Center{Child: c.product(p)},
 	}
 	if len(p.boosts) > 0 {
-		children = append(children, c.connector(pipeJoin{from: []geom.Color{mineralInk(p.product)}}), basic.Expanded{Child: c.boosts(p.boosts)})
+		children = append(children, c.join(pipeJoinV{from: []geom.Color{mineralInk(p.product)}, n: 1}), c.boosts(p.boosts))
 	}
-	return basic.SizedBox{Height: pipeRowHeight, Child: basic.Row{Cross: layout.CrossCenter, Children: children}}
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Children: children}
 }
 
 // boostOnly is a row for a compound the room is not making that its creeps are boosted with.
@@ -84,11 +81,10 @@ func (c labPipelineCard) boostOnly(u labBoostUse) core.Widget {
 		basic.Text{Content: u.compound, Style: th.Text.Body.WithWeight(700).WithColor(ink)},
 		c.small(fmt.Sprintf("stock %s", groupThousands(u.stock))),
 	})
-	return basic.Row{Cross: layout.CrossCenter, Children: []core.Widget{
-		basic.SizedBox{Width: pipeReagentW + pipeConnectorW},
-		node,
-		c.connector(pipeJoin{from: []geom.Color{ink}}),
-		basic.Expanded{Child: c.boosts([]labBoostUse{u})},
+	return basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Children: []core.Widget{
+		basic.Center{Child: node},
+		c.join(pipeJoinV{from: []geom.Color{ink}, n: 1}),
+		c.boosts([]labBoostUse{u}),
 	}}
 }
 
@@ -103,7 +99,7 @@ func (c labPipelineCard) reagent(res string, stock, inLabs int) core.Widget {
 	pie := basic.SizedBox{Width: pipePieSize, Height: pipePieSize, Child: control.CustomPaint{Painter: pieShare{
 		fraction: share, rest: theme.Over(sty.Surface.Card, ink, .3), slice: ink,
 	}}}
-	return c.node(ink, pipeReagentW, pipeReagentH, []core.Widget{
+	return c.node(ink, 0, pipeReagentH, []core.Widget{
 		basic.Text{Content: res, Style: th.Text.Body.WithWeight(700).WithColor(ink)},
 		basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{
 			pie, c.small(groupThousands(stock)),
@@ -155,7 +151,7 @@ func (c labPipelineCard) product(p labPipeline) core.Widget {
 	dial := basic.SizedBox{Width: pipeDialSize, Height: pipeDialSize, Child: control.CustomPaint{Painter: stopwatch{
 		fraction: elapsed, track: theme.Over(sty.Surface.Card, sty.Text.Secondary, .25), fill: ink,
 	}}}
-	return c.node(ink, pipeProductW, pipeRowHeight, []core.Widget{
+	return c.node(ink, pipeProductW, pipeProductH, []core.Widget{
 		basic.Text{Content: p.product, Style: th.Text.Body.WithWeight(700).WithColor(ink)},
 		c.small(fmt.Sprintf("%.1f/t", p.rate)),
 		dial,
@@ -205,35 +201,9 @@ func (c labPipelineCard) small(text string) core.Widget {
 	return basic.Text{Content: text, Style: widgets.MutedStyle(c.th).WithSize(10).WithMaxLines(1)}
 }
 
-// connector is the space between two columns of nodes, with the join drawn across it.
-func (c labPipelineCard) connector(j pipeJoin) core.Widget {
-	return basic.SizedBox{Width: pipeConnectorW, Height: pipeRowHeight, Child: control.CustomPaint{Painter: j}}
-}
-
-// pipeJoin draws a line from each of its from nodes, stacked evenly down the left edge, to the
-// middle of the right edge, each in its colour, with a dot where they meet.
-type pipeJoin struct {
-	from []geom.Color
-}
-
-func (j pipeJoin) Paint(cv *paint.Canvas, sz geom.Size) {
-	to := geom.Offset{X: sz.W, Y: sz.H / 2}
-	for i, col := range j.from {
-		y := sz.H / 2
-		if len(j.from) == 2 {
-			y = []float32{pipeReagentH / 2, sz.H - pipeReagentH/2}[i]
-		}
-		var p paint.Path
-		p.MoveTo(0, y)
-		p.CubeTo(sz.W*0.6, y, sz.W*0.4, to.Y, to.X, to.Y)
-		cv.DrawPath(&p, paint.Paint{Stroke: &paint.Stroke{Width: 1.5, Color: col}})
-		var dot paint.Path
-		dot.AddArc(geom.Offset{X: 2, Y: y}, 2, 0, 2*math.Pi)
-		cv.DrawPath(&dot, paint.Paint{Color: col})
-	}
-	var dot paint.Path
-	dot.AddArc(geom.Offset{X: to.X - 2, Y: to.Y}, 2, 0, 2*math.Pi)
-	cv.DrawPath(&dot, paint.Paint{Color: j.from[len(j.from)-1]})
+// join is the space between two tiers of nodes, with the connectors drawn down it.
+func (c labPipelineCard) join(j pipeJoinV) core.Widget {
+	return basic.SizedBox{Height: pipeJoinH, Child: control.CustomPaint{Painter: j}}
 }
 
 // roleName is a creep role's name for n creeps, e.g. "haulers"; an unknown role is "creeps".

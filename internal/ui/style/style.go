@@ -174,6 +174,7 @@ var Default = &Style{
 			"trade":   geom.Hex(0xfacc15),
 			"extract": geom.Hex(0x2dd4bf),
 			"lab":     geom.Hex(0x9370ff),
+			"factory": geom.Hex(0xab47bc),
 		},
 		Entity: map[string]geom.Color{
 			"spawn":            geom.Hex(0x4ade80),
@@ -207,6 +208,8 @@ var Default = &Style{
 			"tombstone":        geom.Hex(0x94a3b8),
 			"ruin":             geom.Hex(0x94a3b8),
 			"resource":         geom.Hex(0xfde047),
+			"factory":          geom.Hex(0xab47bc),
+			"deposit":          geom.Hex(0x7dd3fc),
 		},
 	},
 	Map: Map{
@@ -322,6 +325,8 @@ var Default = &Style{
 		Resource: map[string]geom.Color{
 			"energy": geom.Hex(0xffca28), "H": geom.Hex(0xd1d5db), "O": geom.Hex(0x60a5fa), "U": geom.Hex(0x50d7f9),
 			"L": geom.Hex(0x00f4a2), "K": geom.Hex(0x9370ff), "Z": geom.Hex(0xf2d28b), "X": geom.Hex(0xff7b7b),
+			"G":       geom.Hex(0xf5f5f5),
+			"silicon": geom.Hex(0x4d8fd1), "metal": geom.Hex(0x956f5c), "biomass": geom.Hex(0x84b012), "mist": geom.Hex(0xda6bf5),
 		},
 	},
 }

@@ -158,7 +158,7 @@ func (s storeSection) rows() []core.Widget {
 func (s storeSection) grid() core.Widget {
 	sty, th := styleOf(s.th), s.th
 	cell := func(it storeItem) core.Widget {
-		ink := sty.ResourceColor(it.resource)
+		ink := resourceInk(th, it.resource)
 		return basic.Container{Radius: 4, Padding: geom.Symmetric(6, 2), Border: paint.Stroke{Width: 1, Color: theme.Over(sty.Surface.Card, ink, .45)}, Child: basic.Row{
 			Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
 				basic.Expanded{Child: basic.Text{Content: it.resource, Style: th.Text.Caption.WithWeight(600).WithColor(ink).WithMaxLines(1)}},

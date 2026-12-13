@@ -70,7 +70,7 @@ func TestRecentActions(t *testing.T) {
 	w.Step()
 	reacted := w.GameTime
 	w.Step()
-	ra, _ := entityToRoomObject(labs[0]).Raw["recentActions"].(map[string]any)
+	ra, _ := entityToRoomObject(labs[0], w.GameTime).Raw["recentActions"].(map[string]any)
 	if ra == nil || ra["tick"] != float64(reacted) || ra["x"] != float64(labs[0].X) || ra["y"] != float64(labs[0].Y) || ra["log"].(map[string]any)[LabRunReaction] == nil {
 		t.Errorf("recentActions %v, want the reaction at tick %d", ra, reacted)
 	}

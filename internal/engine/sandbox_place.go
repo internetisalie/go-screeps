@@ -89,6 +89,12 @@ func (w *World) SandboxEnergyPile(room string, x, y, amount int) error {
 	return nil
 }
 
+// SandboxDeposit places a fresh deposit of the highway room's type on (x, y), as the world's
+// own would appear, and returns its id.
+func (w *World) SandboxDeposit(room string, x, y int) (string, error) {
+	return w.AddFixtureDeposit(room, x, y, 0)
+}
+
 func (w *World) sandboxTileLocked(room string, x, y int) (*Room, error) {
 	r := w.Rooms[room]
 	if r == nil {

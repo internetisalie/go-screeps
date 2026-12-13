@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"go-screeps/internal/engine"
 	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
 
@@ -20,6 +21,7 @@ const (
 	cardTraffic  = "traffic"
 	cardEnergy   = "energy"
 	cardLabs     = "labs"
+	cardFactory  = "factory"
 )
 
 // layerCard is a lit layer's card in the right column: a header that names
@@ -55,6 +57,14 @@ func (s *worldPaneState) layerCards(th *theme.Theme, reach *roomReach) []layerCa
 	if s.layers.labs {
 		p := pipelinesOf(s.snap.Objects, s.snap.GameTime)
 		cards = append(cards, layerCard{key: cardLabs, icon: icons.Glyph("flask"), title: "Labs · " + s.snap.Room, summary: labSummary(p), body: labPipelineCard{room: s.snap.Room, p: p, th: th}})
+	}
+	if s.layers.factory {
+		var deals []engine.Transaction
+		if runner := s.session.localRunner; runner != nil {
+			deals = runner.World().MarketDeals(engine.TransactionHistoryMax)
+		}
+		p := factoryPipelineOf(s.snap.Objects, s.snap.GameTime, deals)
+		cards = append(cards, layerCard{key: cardFactory, icon: icons.Glyph("factory"), title: "Factory · " + s.snap.Room, summary: factorySummary(p), body: factoryPipelineCard{room: s.snap.Room, p: p, th: th}})
 	}
 	return cards
 }

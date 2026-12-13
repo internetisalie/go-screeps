@@ -135,6 +135,7 @@ type EntityState struct {
 	Cooldown      int    `json:"cooldown,omitempty"`
 	CooldownTime  int64  `json:"cooldownTime,omitempty"`
 	LabProduct    string `json:"labProduct,omitempty"`
+	Produced      int    `json:"produced,omitempty"`
 
 	// Per-tick action log
 	ActionLog map[string]ActionTarget `json:"actionLog,omitempty"`
@@ -252,6 +253,7 @@ func entityToState(e *Entity) EntityState {
 		NextDecayTime:         e.NextDecayTime,
 		CooldownTime:          e.CooldownTime,
 		LabProduct:            e.LabProduct,
+		Produced:              e.Produced,
 		Cooldown:              e.Cooldown,
 		ActionLog:             cloneActionLog(e.ActionLog),
 		NPC:                   cloneNPCMemory(e.NPC),
@@ -318,6 +320,7 @@ func stateToEntity(es EntityState) *Entity {
 		NextDecayTime:         es.NextDecayTime,
 		CooldownTime:          es.CooldownTime,
 		LabProduct:            es.LabProduct,
+		Produced:              es.Produced,
 		Cooldown:              es.Cooldown,
 		ActionLog:             cloneActionLog(es.ActionLog),
 		NPC:                   cloneNPCMemory(es.NPC),

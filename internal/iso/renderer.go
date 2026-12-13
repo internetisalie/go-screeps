@@ -608,9 +608,12 @@ type Painter struct {
 	// HPLabels lays out the hits figures and damage numbers of structures
 	// repaired or hit; without a Shaper, walls and ramparts show bars and no
 	// numbers are drawn.
-	HPLabels     *text.Labels
-	ShowGrid     bool
-	ShowTowerDPS bool
+	HPLabels *text.Labels
+	// ResourceColor is a resource's colour as the page's cards show it, for the factory's
+	// press head, deposits and their beams; without it they take MineralColor's.
+	ResourceColor func(res string) geom.Color
+	ShowGrid      bool
+	ShowTowerDPS  bool
 	// Marks are the selection's path, range outlines and ruler.
 	Marks Marks
 	// Traffic tints the room in view by where creeps stood; Pings flash fresh events' tiles.
@@ -631,6 +634,7 @@ type Painter struct {
 	creepFacing    map[string]float64     // remembered world-space facing angle (radians) per creep/tower ID
 	creepLastPos   map[string][2]float32  // last world-space (gfx, gfy) per creep ID for movement heading
 	labReactions   map[string]labReaction // each lab's last reaction, drawn until its cooldown ends
+	factoryRuns    map[string]factoryRun  // each factory's last run, drawn until its cooldown ends
 	flowPhase      float64                // how far beam pulses have run, in beam lengths
 	heldBeams      map[string]heldBeam    // each actor's last actions, drawn for at least beamHold
 	beamTicks      map[string]int64       // each room's tick when its beams were last drawn
@@ -643,6 +647,7 @@ func (p *Painter) ClearUnitTracking() {
 	clear(p.creepFacing)
 	clear(p.creepLastPos)
 	clear(p.labReactions)
+	clear(p.factoryRuns)
 	clear(p.heldBeams)
 	clear(p.beamTicks)
 }
@@ -1493,7 +1498,7 @@ func (f *renderFrame) collectRoads() {
 			if obj.Type == "road" {
 				collectRoadSegments(f, r, obj, cx, cy)
 			} else {
-				drawObject(f.cv, &f.path, cx, cy, f.halfW, f.halfH, f.cam.Zoom, f.objCos, f.objSin, f.animDur, f.animSec, obj, !f.p.HideHPBars)
+				drawObject(f.cv, &f.path, cx, cy, f.halfW, f.halfH, f.cam.Zoom, f.objCos, f.objSin, f.animDur, f.animSec, obj, !f.p.HideHPBars, f.p.resourceColor)
 			}
 		}
 	}
@@ -1685,7 +1690,7 @@ func (f *renderFrame) drawItems() {
 						oCos, oSin = float32(math.Cos(tYaw)), float32(math.Sin(tYaw))
 					}
 				}
-				drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, oCos, oSin, f.animDur, f.animSec, obj, !f.p.HideHPBars)
+				drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, oCos, oSin, f.animDur, f.animSec, obj, !f.p.HideHPBars, f.p.resourceColor)
 				if h, _ := objectBoxMetrics(obj.Type, f.cam.Zoom); h > 0 {
 					stackH += h * 0.65
 				}
@@ -1708,7 +1713,7 @@ func drawRaisedCreep(it drawItem, f *renderFrame) {
 	}
 	facing := f.p.resolveUnitFacing(c.obj, c.fx, c.fy, c.gfx, c.gfy)
 	cYaw := f.objYaw + facing
-	drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, float32(math.Cos(cYaw)), float32(math.Sin(cYaw)), f.animDur, f.animSec, c.obj, !f.p.HideHPBars)
+	drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, float32(math.Cos(cYaw)), float32(math.Sin(cYaw)), f.animDur, f.animSec, c.obj, !f.p.HideHPBars, f.p.resourceColor)
 }
 
 func (f *renderFrame) drawBorders() {
@@ -1799,10 +1804,11 @@ func (f *renderFrame) drawBeams() {
 				scx := f.originX + (srx-sry)*f.halfW
 				scy := f.originY + (srx+sry)*f.halfH - 5*f.cam.Zoom
 
-				drawActionBeam(f.cv, &f.path, scx, scy, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, f.flowPhase, r.offX, r.offY, r.byTile, al)
+				drawActionBeam(f.cv, &f.path, scx, scy, f.originX, f.originY, f.halfW, f.halfH, f.cam.Zoom, f.cosY, f.sinY, f.flowPhase, r.offX, r.offY, r.byTile, al, f.p.resourceColor)
 			}
 		}
 		f.drawReactions()
+		f.drawProduction()
 		f.p.dropHeldBeams(f.now)
 	}
 }
@@ -2221,7 +2227,7 @@ func ruinStructureType(obj screeps.RoomObject) string {
 	return t
 }
 
-func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, animSec float32, obj screeps.RoomObject, showHP bool) {
+func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, animSec float32, obj screeps.RoomObject, showHP bool, ink func(string) geom.Color) {
 	if obj.Type == "road" {
 		drawIsoEllipse(cv, p, cx, cy, hw*0.36, hh*0.36, geom.Hex(0x4b515d), nil)
 		return
@@ -2262,14 +2268,14 @@ func drawObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, cosY, sinY f
 		return
 	}
 
-	if drawObjectShader(cv, cx, cy, hw, hh, z, cosY, sinY, animDur, obj, showHP) {
+	if drawObjectShader(cv, cx, cy, hw, hh, z, cosY, sinY, animDur, obj, showHP, ink) {
 		return
 	}
 
 	drawFallbackObject(cv, p, cx, cy, hw, hh, z, animSec, obj)
 }
 
-func objectFactionColor(obj screeps.RoomObject) geom.Color {
+func objectFactionColor(obj screeps.RoomObject, ink func(string) geom.Color) geom.Color {
 	var factionCol geom.Color
 	switch obj.Type {
 	case "source", "resource":
@@ -2286,8 +2292,16 @@ func objectFactionColor(obj screeps.RoomObject) geom.Color {
 		factionCol = mixColor(geom.Hex(0x66bb6a), UserColor(obj.User), 0.55)
 	case "tower":
 		factionCol = mixColor(geom.Hex(0xef5350), UserColor(obj.User), 0.40)
-	case "storage", "terminal", "factory":
+	case "storage", "terminal":
 		factionCol = geom.Hex(0xab47bc)
+	case "factory":
+		factionCol = factoryColor
+		if product, _ := obj.Raw["product"].(string); product != "" {
+			factionCol = ink(product)
+		}
+	case "deposit":
+		dt, _ := obj.Raw["depositType"].(string)
+		factionCol = ink(dt)
 	case "container":
 		factionCol = geom.Hex(0x8d6e63)
 	case "constructedWall":
@@ -2468,7 +2482,7 @@ var actionBeams = []struct {
 
 // drawActionBeam draws the beams of an actor's actions this tick, from the actor at (sx, sy) to
 // each target, with pulses running the way what it moves goes.
-func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, hw, hh, z, cosY, sinY float32, flow float64, offX, offY int, byTile map[int][]screeps.RoomObject, al map[string]any) {
+func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, hw, hh, z, cosY, sinY float32, flow float64, offX, offY int, byTile map[int][]screeps.RoomObject, al map[string]any, ink func(string) geom.Color) {
 	for _, b := range actionBeams {
 		tgt, ok := al[b.key].(map[string]any)
 		if !ok {
@@ -2481,10 +2495,14 @@ func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, h
 		}
 		ix, iy := int(tx), int(ty)
 		var targetH float32
+		col := b.col
 		if ix >= 0 && ix < GridSize && iy >= 0 && iy < GridSize {
 			for _, st := range byTile[iy*GridSize+ix] {
 				if h, _ := objectBoxMetrics(st.Type, z); h > targetH {
 					targetH = h * 0.6
+				}
+				if dt, _ := st.Raw["depositType"].(string); st.Type == "deposit" && b.key == "harvest" && dt != "" {
+					col = ink(dt) // a deposit's harvest runs in its resource's colour
 				}
 			}
 		}
@@ -2498,12 +2516,12 @@ func drawActionBeam(cv *paint.Canvas, p *paint.Path, sx, sy, originX, originY, h
 		p.LineTo(tcx, tcy)
 
 		// Outer soft glow
-		glow := b.col
+		glow := col
 		glow.A = 0.25
 		cv.DrawPath(p, paint.Paint{Stroke: &paint.Stroke{Width: max(float32(1.5), 2.0*z), Color: glow}})
 
 		// Crisp inner core
-		core := b.col
+		core := col
 		core.A = 0.90
 		cv.DrawPath(p, paint.Paint{Stroke: &paint.Stroke{Width: max(float32(0.75), 0.75*z), Color: core}})
 
@@ -2672,7 +2690,7 @@ var sdfModels = map[string]sdfDimensions{
 	"extension":       {5, 1.30, 1.45, 0.75},
 	"tower":           {6, 1.60, 1.90, 0.85},
 	"storage":         {7, 1.60, 1.85, 0.85},
-	"factory":         {7, 1.60, 1.85, 0.85},
+	"factory":         {19, 1.60, 2.05, 0.85},
 	"container":       {8, 1.25, 1.35, 0.72},
 	"creep":           {9, 1.45, 1.72, 0.76},
 	"powerCreep":      {9, 1.45, 1.72, 0.76},
@@ -2686,6 +2704,7 @@ var sdfModels = map[string]sdfDimensions{
 	"terminal":        {15, 1.50, 1.95, 0.80},
 	"lab":             {18, 1.40, 1.85, 0.80},
 	"invaderCore":     {17, 1.55, 2.05, 0.85},
+	"deposit":         {20, 1.45, 1.45, 0.80},
 }
 
 // ruinedTowerSDF is the model for a ruin left by a tower, in place of the generic ruin headstone.
@@ -2946,27 +2965,36 @@ func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, anim
 	}
 }
 
-func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, obj screeps.RoomObject, showHP bool) bool {
+// objectShaderFlags is the model's flags: a spawn spawning, an invader core deploying, a creep's
+// role, a lab's fill, and a factory's or deposit's cooldown left.
+func objectShaderFlags(obj screeps.RoomObject) float32 {
+	var flags float32
+	switch {
+	case obj.Type == "spawn" && len(obj.Spawning) > 0:
+		flags = 4
+	case obj.Type == "invaderCore" && obj.Raw != nil:
+		if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
+			flags = 1
+		}
+	case obj.Type == "creep" || obj.Type == "powerCreep":
+		flags = creepRoleFlag(obj)
+	case obj.Type == "lab":
+		flags = labFill(obj)
+	case obj.Type == "factory" || obj.Type == "deposit":
+		flags = cooldownLeft(obj)
+	}
+	return flags
+}
+
+func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, obj screeps.RoomObject, showHP bool, ink func(string) geom.Color) bool {
 	// Render true 3D raymarched SDF models on the GPU when available.
 	if kind, pX, pTop, pBot, ok := sdfObjectKind(obj); ok {
 		if !ModelsReady() {
 			return true // the loading notice covers the world until the models are compiled
 		}
-		var flags float32
-		switch {
-		case obj.Type == "spawn" && len(obj.Spawning) > 0:
-			flags = 4
-		case obj.Type == "invaderCore" && obj.Raw != nil:
-			if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
-				flags = 1
-			}
-		case obj.Type == "creep" || obj.Type == "powerCreep":
-			flags = creepRoleFlag(obj)
-		case obj.Type == "lab":
-			flags = labFill(obj)
-		}
+		flags := objectShaderFlags(obj)
 		if shader := shaders.Objects(kind, flags); shader != nil {
-			factionCol := objectFactionColor(obj)
+			factionCol := objectFactionColor(obj, ink)
 
 			en, capVal := objEnergy(obj)
 			var enRatio float32
