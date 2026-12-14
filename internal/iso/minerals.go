@@ -27,6 +27,9 @@ const (
 	mineralBadgeShare = 0.3
 	mineralBadgeMin   = 8
 	mineralBadgeMax   = 15
+	// mineralCapHeight is the label font's capital height, as a share of its size: every
+	// mineral's symbol is capitals.
+	mineralCapHeight = 0.72
 	// mineralBadgeZoom is the least zoom at which minerals show their symbol.
 	mineralBadgeZoom = 0.8
 )
@@ -70,7 +73,10 @@ func (f *renderFrame) drawMineralBadges() {
 		fit := 2.3 * r / max(l.Size().H, 1)
 		f.cv.Save()
 		f.cv.Transform(geom.Affine{A: fit, D: fit, E: cx, F: cy})
-		f.cv.DrawText(l, geom.Offset{}, paint.TextAnchor{X: 0.5, Y: 0.5}, labBadgeInk)
+		// Centre the capital's height, not the line box, on the disc: the box's room for
+		// descenders would set the symbol low.
+		capMid := mineralCapHeight * f.p.HPLabels.Style.Size / 2
+		f.cv.DrawText(l, geom.Offset{Y: capMid}, paint.TextAnchor{X: 0.5, Baseline: true}, labBadgeInk)
 		f.cv.Restore()
 	}
 }
