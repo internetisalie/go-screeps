@@ -94,7 +94,7 @@ void addMat(inout float4 res, float d, float matID) {
     }
     if (matID > 1.5 && matID < 2.5) {
         res.z = min(res.z, d);
-    } else if ((matID > 2.5 && matID < 3.5) || matID > 9.5) {
+    } else if ((matID > 2.5 && matID < 3.5) || (matID > 9.5 && matID < 10.5)) {
         res.w = min(res.w, d);
     }
 }
@@ -1100,7 +1100,8 @@ float4 shade(ShaderInput i) {
     }
 
     // Tight, subtle additive volumetric glow (gowaku uses premultiplied alpha: rgb adds, a occludes).
-    // A deposit's crystals glow wider, in its resource's colour, where the rest glow cyan.
+    // A deposit's crystals (not its ring, whose glow on the ground would lift it off it) glow
+    // wider, in its resource's colour, where the rest glow cyan.
     bool isDeposit = kind > 19.5;
     float3 glowCol = isDeposit ? saturate(factionCol * 0.8 + 0.25) : float3(0.14, 0.92, 1.0);
     float glowFall = isDeposit ? 11.0 : 22.0;
@@ -1130,6 +1131,11 @@ float4 shade(ShaderInput i) {
                 float3 sp = gp - float3(0.11, 0.12, 0.11);
                 float4 gHit = mapScene(sp, kind, energy, flags, i.time);
                 bgA = (1.0 - smoothstep(-0.05, 0.26, gHit.x)) * 0.52;
+                if (isDeposit) {
+                    // A dark contact shadow round the plinth's foot, to seat it on the ground.
+                    float foot = length(gp.xz) - 0.5;
+                    bgA = max(bgA, (1.0 - smoothstep(0.0, 0.14, foot)) * 0.7);
+                }
                 spill = float3(1.0, 0.78, 0.20) * (exp(-max(gHit.z, 0.0) * 14.0) * 0.07) +
                         glowCol * (exp(-max(gHit.w, 0.0) * 14.0) * (isDeposit ? 0.14 : 0.08));
             }

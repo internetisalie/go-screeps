@@ -776,6 +776,7 @@ type creepDraw struct {
 	gfx   float32
 	gfy   float32
 	depth float32
+	lift  float32 // how high the wall it stands on, in a tunnel, is drawn (wallLiftAt)
 }
 
 type roadNode struct {
@@ -989,6 +990,7 @@ func indexInterpolatedCreep(obj screeps.RoomObject, f *renderFrame, r *worldRoom
 		gfx:   gfx,
 		gfy:   gfy,
 		depth: frx + fry,
+		lift:  wallLiftAt(r.snap.Terrain, fx, fy, f.cam.Zoom),
 	})
 }
 
@@ -1498,7 +1500,7 @@ func (f *renderFrame) collectRoads() {
 			}
 			rx, ry := rotateYawF(float32(r.offX+obj.X), float32(r.offY+obj.Y), f.cosY, f.sinY)
 			cx := f.originX + (rx-ry)*f.halfW
-			cy := f.originY + (rx+ry)*f.halfH
+			cy := f.originY + (rx+ry)*f.halfH - wallTopPx(r.snap.Terrain, obj.X, obj.Y, f.cam.Zoom)
 			if cx+f.halfW < -20 || cx-f.halfW > f.sz.W+20 || cy+f.halfH*4 < -40 || cy-f.halfH*4 > f.sz.H+40 {
 				continue
 			}
@@ -1633,7 +1635,7 @@ func (f *renderFrame) collectStructures() {
 			x, y := key%GridSize, key/GridSize
 			rx, ry := rotateYawF(float32(r.offX+x), float32(r.offY+y), f.cosY, f.sinY)
 			cx := f.originX + (rx-ry)*f.halfW
-			cy := f.originY + (rx+ry)*f.halfH
+			cy := f.originY + (rx+ry)*f.halfH - wallTopPx(r.snap.Terrain, x, y, f.cam.Zoom)
 			if cx+f.halfW < -20 || cx-f.halfW > f.sz.W+20 || cy+f.halfH*4 < -40 || cy-f.extMargin > f.sz.H+40 {
 				continue
 			}
@@ -1654,7 +1656,7 @@ func (f *renderFrame) collectCreeps() {
 	for _, c := range f.allCreeps {
 		frx, fry := rotateYawF(c.gfx, c.gfy, f.cosY, f.sinY)
 		ocx := f.originX + (frx-fry)*f.halfW
-		ocy := f.originY + (frx+fry)*f.halfH
+		ocy := f.originY + (frx+fry)*f.halfH - c.lift
 		if ocx+f.halfW < -20 || ocx-f.halfW > f.sz.W+20 || ocy+f.halfH*4 < -40 || ocy-f.extMargin > f.sz.H+40 {
 			continue
 		}
@@ -1919,7 +1921,7 @@ func (f *renderFrame) drawSpeech() {
 		}
 		frx, fry := rotateYawF(c.gfx, c.gfy, f.cosY, f.sinY)
 		cx := f.originX + (frx-fry)*f.halfW
-		tip := f.originY + (frx+fry)*f.halfH - 2.2*f.halfH
+		tip := f.originY + (frx+fry)*f.halfH - 2.2*f.halfH - c.lift
 		l := f.p.Speech.Get(say)
 		sz := l.Size()
 		box := geom.Rect{X: cx - sz.W/2 - speechPadX, Y: tip - sz.H - 2*speechPadY - 3, W: sz.W + 2*speechPadX, H: sz.H + 2*speechPadY}

@@ -104,6 +104,10 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   ([capture](captures/ui-loading.png)). It stays blank for the first 300 ms, so a warm cache does not
   flash it. The simulation waits until the shaders are done or another page is shown
   (`viewerState.releaseSim`).
+- **On walls** (`iso/wall_lift.go`): natural walls are drawn raised, (4 + 4·depth ± 0.45)·zoom px
+  by their depth into the rock. What stands on a wall tile (a deposit, a keeper lair, a road
+  tunnelling through and the creeps in it) is drawn on that top, so it stays on its tile at every
+  yaw; a creep climbs into a tunnel over its move.
 - **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 8×) about the pointer, right-drag
   orbits. Panning across a room edge makes the neighbouring room current (`worldScene.recenterOnPan`);
   past the world's edge it recentres only along the axis that stays inside. Viewing never adds rooms:
