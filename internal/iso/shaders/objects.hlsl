@@ -53,6 +53,15 @@ float sdOctahedron(float3 p, float s) {
     return (p.x + p.y + p.z - s) * 0.57735027;
 }
 
+// A hexagonal crystal standing on y = 0: a column of flat-to-flat radius r up to h, then a
+// six-faced point tip high. A bound rather than an exact distance, which is close enough here.
+float sdCrystal(float3 p, float r, float h, float tip) {
+    float2 a = abs(p.xz);
+    float hexR = max(a.x * 0.8660254 + a.y * 0.5, a.y);
+    float tipD = (hexR * tip + (p.y - h - tip) * r) * rsqrt(tip * tip + r * r);
+    return max(max(hexR - r, -p.y), tipD);
+}
+
 float sdTorus(float3 p, float2 tr) {
     float2 q = float2(length(p.xz) - tr.x, p.y);
     return length(q) - tr.y;
@@ -73,7 +82,9 @@ float2 rot2(float2 p, float a) {
 //   6 = glowing emerald healing green (Healer/Medic cross & emitter tips)
 //   7 = glowing fiery siege orange (Dismantler rotary saw core & teeth, ruin embers & flames)
 //   8 = charred soot (ruined tower)
-//   9 = glowing mineral in the object colour (lab contents and rim)
+//   9 = glowing mineral in the object colour (lab contents and rim, mineral crystals)
+//  10 = pale crystal in the object colour, lighter at its core (deposit crystals)
+//  11 = lit strip in the object colour (deposit ring)
 //
 // mapScene returns float4(minDist, matID, dYellowEmissive, dCyanEmissive)
 void addMat(inout float4 res, float d, float matID) {
@@ -874,32 +885,63 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
         return res;
     }
 
-    // 20. DEPOSIT: a cluster of crystal shards in its resource's colour (the object colour,
-    // material 9) breaking out of a rock mound. flags is the cooldown left, of its last: an arc of
-    // that colour round its foot shrinks as it runs out.
+    // 20. DEPOSIT: a cluster of tall hexagonal crystals in its resource's colour (the object
+    // colour, pale: material 10) splaying out of a round dark plinth. flags is the cooldown left,
+    // of its last: the segmented ring round the plinth (material 11) is lit in that colour where the
+    // cooldown has run, so a deposit ready to harvest is ringed all round.
     {
         float cd = saturate(flags);
-        float rock = sdEllipsoid(p - float3(0.0, 0.08, 0.0), float3(0.56, 0.22, 0.52));
-
-        float3 q1 = p - float3(-0.02, 0.16, 0.0);
-        float s1 = sdOctahedron(q1 * float3(1.7, 1.0, 1.7), 0.62) * 0.58;
-        float3 q2 = p - float3(0.24, 0.12, 0.10);
-        q2.xy = rot2(q2.xy, 0.42);
-        float s2 = sdOctahedron(q2 * float3(1.8, 1.0, 1.8), 0.42) * 0.55;
-        float3 q3 = p - float3(-0.22, 0.12, 0.16);
-        q3.xy = rot2(q3.xy, -0.46);
-        float s3 = sdOctahedron(q3 * float3(1.8, 1.0, 1.8), 0.38) * 0.55;
-        float3 q4 = p - float3(0.08, 0.10, -0.24);
-        q4.yz = rot2(q4.yz, -0.40);
-        float s4 = sdOctahedron(q4 * float3(1.9, 1.0, 1.9), 0.32) * 0.52;
-        float shards = max(min(min(s1, s2), min(s3, s4)), 0.10 - p.y);
+        float2 pd = float2(length(p.xz) - 0.5, abs(p.y - 0.09) - 0.09);
+        float plinth = min(max(pd.x, pd.y), 0.0) + length(max(pd, 0.0)) - 0.025;
+        float2 sd = float2(length(p.xz) - 0.38, abs(p.y - 0.2) - 0.03);
+        plinth = min(plinth, min(max(sd.x, sd.y), 0.0) + length(max(sd, 0.0)) - 0.02);
 
         float turn = frac(atan2(p.z, p.x) / 6.2831853 + 0.5);
-        float arc = sdTorus(p - float3(0.0, 0.03, 0.0), float2(0.58, 0.02));
+        float2 rd = float2(abs(length(p.xz) - 0.526) - 0.012, abs(p.y - 0.09) - 0.034);
+        float ring = min(max(rd.x, rd.y), 0.0) + length(max(rd, 0.0));
+        float seg = frac(turn * 10.0);
+        ring = max(ring, 0.026 - min(seg, 1.0 - seg) * (6.2831853 * 0.526 / 10.0));
 
-        addMat(res, rock, 0.0);
-        addMat(res, shards, 9.0);
-        addMat(res, arc, (turn < cd) ? 9.0 : 4.0);
+        float3 q = p - float3(0.0, 0.17, 0.0);
+        float3 c0 = q;
+        c0.xz = rot2(c0.xz, 0.3);
+        float k = sdCrystal(c0, 0.121, 0.90, 0.33);
+        float3 c1 = q - float3(0.156, 0.0, 0.036);
+        c1.xy = rot2(c1.xy, 0.38);
+        c1.xz = rot2(c1.xz, 1.1);
+        k = min(k, sdCrystal(c1, 0.090, 0.59, 0.22));
+        float3 c2 = q - float3(-0.156, 0.0, 0.060);
+        c2.xy = rot2(c2.xy, -0.42);
+        c2.xz = rot2(c2.xz, 0.6);
+        k = min(k, sdCrystal(c2, 0.094, 0.68, 0.24));
+        float3 c3 = q - float3(0.036, 0.0, 0.168);
+        c3.yz = rot2(c3.yz, -0.42);
+        c3.xz = rot2(c3.xz, 0.2);
+        k = min(k, sdCrystal(c3, 0.083, 0.50, 0.20));
+        float3 c4 = q - float3(0.048, 0.0, -0.156);
+        c4.yz = rot2(c4.yz, 0.36);
+        c4.xz = rot2(c4.xz, 0.9);
+        k = min(k, sdCrystal(c4, 0.092, 0.74, 0.24));
+        float3 c5 = q - float3(-0.132, 0.0, -0.120);
+        c5.xy = rot2(c5.xy, -0.32);
+        c5.yz = rot2(c5.yz, 0.30);
+        k = min(k, sdCrystal(c5, 0.074, 0.46, 0.18));
+        float3 c6 = q - float3(0.192, 0.0, -0.108);
+        c6.xy = rot2(c6.xy, 0.50);
+        c6.yz = rot2(c6.yz, 0.22);
+        k = min(k, sdCrystal(c6, 0.067, 0.39, 0.15));
+        float3 c7 = q - float3(-0.192, 0.0, 0.180);
+        c7.xy = rot2(c7.xy, -0.52);
+        c7.yz = rot2(c7.yz, -0.32);
+        k = min(k, sdCrystal(c7, 0.064, 0.34, 0.14));
+        float3 c8 = q - float3(0.192, 0.0, 0.192);
+        c8.xy = rot2(c8.xy, 0.52);
+        c8.yz = rot2(c8.yz, -0.46);
+        k = min(k, sdCrystal(c8, 0.060, 0.29, 0.12));
+
+        addMat(res, plinth, 0.0);
+        addMat(res, k, 10.0);
+        addMat(res, ring, (turn >= cd) ? 11.0 : 4.0);
         return res;
     }
 }
@@ -1192,14 +1234,27 @@ float4 shade(ShaderInput i) {
         albedo *= (1.0 - 0.35 * crevice);
         roughness = 0.90;
         metallic = 0.05;
-    } else {
-        // 9: Glowing mineral in the object colour (a lab's contents and rim ring, a mineral's and a
-        // deposit's crystals)
+    } else if (hit.y < 9.5) {
+        // 9: Glowing mineral in the object colour (a lab's contents and rim ring, a mineral's
+        // crystals)
         float core = pow(ndv, 1.35) * (0.55 + 0.45 * ndl);
         albedo = lerp(factionCol * 0.55, saturate(factionCol * 1.15 + 0.12), core);
         roughness = 0.22;
         metallic = 0.05;
         emissiveCol = albedo * 0.75;
+    } else if (hit.y < 10.5) {
+        // 10: Pale crystal in the object colour, lighter at its core (a deposit's crystals)
+        float core = pow(ndv, 1.2) * (0.5 + 0.5 * ndl);
+        albedo = lerp(factionCol * 0.75, saturate(factionCol * 0.6 + 0.42), core);
+        roughness = 0.16;
+        metallic = 0.04;
+        emissiveCol = albedo * 0.6;
+    } else {
+        // 11: Lit strip in the object colour (a deposit's ring)
+        albedo = factionCol * 0.5;
+        roughness = 0.3;
+        metallic = 0.0;
+        emissiveCol = factionCol * 0.5;
     }
 
     float specPow = lerp(80.0, 12.0, roughness);

@@ -2714,7 +2714,7 @@ var sdfModels = map[string]sdfDimensions{
 	"terminal":        {15, 1.50, 1.95, 0.80},
 	"lab":             {18, 1.40, 1.85, 0.80},
 	"invaderCore":     {17, 1.55, 2.05, 0.85},
-	"deposit":         {20, 1.45, 1.45, 0.80},
+	"deposit":         {20, 1.55, 2.70, 0.85},
 }
 
 // ruinedTowerSDF is the model for a ruin left by a tower, in place of the generic ruin headstone.
