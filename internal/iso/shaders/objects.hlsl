@@ -94,7 +94,7 @@ void addMat(inout float4 res, float d, float matID) {
     }
     if (matID > 1.5 && matID < 2.5) {
         res.z = min(res.z, d);
-    } else if (matID > 2.5 && matID < 3.5) {
+    } else if ((matID > 2.5 && matID < 3.5) || matID > 9.5) {
         res.w = min(res.w, d);
     }
 }
@@ -1099,9 +1099,14 @@ float4 shade(ShaderInput i) {
         }
     }
 
-    // Tight, subtle additive volumetric glow (gowaku uses premultiplied alpha: rgb adds, a occludes)
+    // Tight, subtle additive volumetric glow (gowaku uses premultiplied alpha: rgb adds, a occludes).
+    // A deposit's crystals glow wider, in its resource's colour, where the rest glow cyan.
+    bool isDeposit = kind > 19.5;
+    float3 glowCol = isDeposit ? saturate(factionCol * 0.8 + 0.25) : float3(0.14, 0.92, 1.0);
+    float glowFall = isDeposit ? 11.0 : 22.0;
+    float glowAmt = isDeposit ? 0.4 : 0.18;
     float3 haloCol = float3(1.0, 0.80, 0.22) * (exp(-max(minYel, 0.0) * 24.0) * 0.16) +
-                     float3(0.14, 0.92, 1.0) * (exp(-max(minCyn, 0.0) * 22.0) * 0.18);
+                     glowCol * (exp(-max(minCyn, 0.0) * glowFall) * glowAmt);
 
     // Analytic silhouette coverage: 1.0 on solid hit, smooth 1-pixel ramp on grazing misses
     float cov = didHit ? 1.0 : smoothstep(px, 0.0035, bestDist);
@@ -1126,7 +1131,7 @@ float4 shade(ShaderInput i) {
                 float4 gHit = mapScene(sp, kind, energy, flags, i.time);
                 bgA = (1.0 - smoothstep(-0.05, 0.26, gHit.x)) * 0.52;
                 spill = float3(1.0, 0.78, 0.20) * (exp(-max(gHit.z, 0.0) * 14.0) * 0.07) +
-                        float3(0.12, 0.90, 1.0) * (exp(-max(gHit.w, 0.0) * 14.0) * 0.08);
+                        glowCol * (exp(-max(gHit.w, 0.0) * 14.0) * (isDeposit ? 0.14 : 0.08));
             }
         }
         bgRgb = saturate(spill + haloCol);
