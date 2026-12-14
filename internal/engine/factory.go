@@ -83,6 +83,7 @@ func processProduces(w *World, requests []ProduceRequest) {
 			if f.Store[res] == 0 {
 				delete(f.Store, res)
 			}
+			addCount(&f.Used, res, n)
 		}
 		f.Store[r.ResourceType] += recipe.Amount
 		f.CooldownTime = now + int64(recipe.Cooldown)
@@ -94,16 +95,16 @@ func processProduces(w *World, requests []ProduceRequest) {
 // EventFactory is the world event kind of a factory starting a new product.
 const EventFactory = "factory"
 
-// noteProduced counts what a factory made, toward its player's output and its own run of one
-// product, and records an event when it makes something other than the last thing it made.
+// noteProduced counts what a factory made, toward its player's output and its own, and records
+// an event when it makes something other than the last thing it made.
 func (w *World) noteProduced(room *Room, f *Entity, product string, amount int) {
 	if o := w.output[f.User]; o != nil {
 		o.CommoditiesProduced += int64(amount)
 	}
+	addCount(&f.Made, product, amount)
 	if product == f.LabProduct {
-		f.Produced += amount
 		return
 	}
-	f.LabProduct, f.Produced = product, amount
+	f.LabProduct = product
 	w.recordEventLocked(room.Name, EventFactory, fmt.Sprintf("%s's factory began %s", w.userNameLocked(f.User), product), f)
 }

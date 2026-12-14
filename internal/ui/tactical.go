@@ -95,7 +95,8 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 			}},
 		)
 		if rates := energyRates(emp, th); rates != nil {
-			children = append(children, basic.Flexible{Child: rates})
+			// The rates take most of what is left, so the net figure keeps its width.
+			children = append(children, basic.Flexible{Flex: 3, Child: rates})
 		}
 		children = append(children, creditsBadge(emp, th))
 	}

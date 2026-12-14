@@ -238,6 +238,11 @@ type coloniesModel struct {
 	financePlayer   string // the user ID the Finances page shows
 	financeScroll   basic.ScrollController
 	inventoryScroll basic.ScrollController
+	// The Manufacturing page: the producer picked in its table, the window (an index of
+	// manufacturingWindows) and its scroll.
+	manufacturingPick   string
+	manufacturingWindow int
+	manufacturingScroll basic.ScrollController
 }
 
 // coloniesPane is the Colonies page: the room directory, the colony cards
@@ -252,9 +257,11 @@ type coloniesPane struct {
 	runner   *lua.LocalRunner
 	room     string // the room World shows, the sector's centre when no colony is
 	finances bool   // the Finances page
-	open     func(room string)
-	openTile func(room string, x, y int)
-	saved    func()
+	// manufacturing: the Manufacturing page, which shares the Finances page's players.
+	manufacturing bool
+	open          func(room string)
+	openTile      func(room string, x, y int)
+	saved         func()
 }
 
 func (coloniesPane) CreateState() core.State { return &coloniesPaneState{} }
@@ -272,9 +279,12 @@ func (s *coloniesPaneState) DidUpdateWidget(core.Widget) { s.coloniesModel = s.W
 func (s *coloniesPaneState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	runner := s.Widget().runner
-	if !s.Widget().finances {
+	if !s.Widget().finances && !s.Widget().manufacturing {
 		return s.coloniesOverview(th)
 	}
 	bots := runner.Bots()
+	if s.Widget().manufacturing {
+		return s.manufacturingOverview(th, s.financeUser(bots), bots, ownedRoomCards(runner.World()))
+	}
 	return s.financesOverview(th, s.financeUser(bots), bots, ownedRoomCards(runner.World()))
 }

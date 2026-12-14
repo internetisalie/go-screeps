@@ -14,7 +14,7 @@ import (
 func wireFactory(store map[string]any) screeps.RoomObject {
 	return screeps.RoomObject{
 		ID: "f1", Type: "factory", User: "u1", Room: "W9N7", X: 20, Y: 20, Store: store,
-		Raw: map[string]any{"product": "wire", "produced": 140.0, "level": 0.0, "cooldownTime": 1005.0},
+		Raw: map[string]any{"product": "wire", "made": 140.0, "level": 0.0, "cooldownTime": 1005.0},
 	}
 }
 

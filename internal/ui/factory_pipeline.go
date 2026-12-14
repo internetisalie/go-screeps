@@ -25,7 +25,7 @@ type factoryPipeline struct {
 	product         string
 	perRun, energy  int // units a run makes, and energy a run takes
 	cooldown, cycle int // ticks of cooldown left, of the product's COMMODITIES cooldown
-	made            int // units of the product since the factory began it
+	made            int // units of the product the factory has made since it was built
 	inputs          []factoryInput
 	stock, sold     int  // the product in the room's storage, terminal and factory; sold from its terminal lately
 	market          bool // sold is known: the viewer runs the world
@@ -71,7 +71,7 @@ func factoryPipelineOf(objects []screeps.RoomObject, now int64, deals []engine.T
 	}
 	f := describeFactory(factory, now)
 	p.product, p.cooldown, p.cycle = f.product, f.cooldown, f.full
-	p.made, _ = intField(factory.Raw, "produced")
+	p.made, _ = intField(factory.Raw, "made")
 	recipe, ok := engine.Commodities[p.product]
 	if !ok {
 		return p

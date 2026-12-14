@@ -23,6 +23,7 @@ and the failure banner (below).
 | World | F1 | [SB-1](mockups/SB-1.jpg), [SB-2](mockups/SB-2.jpg) | [ui-world](captures/ui-world.png) | `world_page.go`, `tactical.go`, `inspector.go` |
 | Colonies | F2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go` |
 | Finances | — | UC-10.10 (local only) | — | `finances.go` |
+| Manufacturing | — | mockup A (local only) | — | `manufacturing.go`, `manufacturing_data.go` |
 | Market | — | UC-10.4 mockup (local only) | — | `market.go` |
 | Profiler | F3 | [SB-4](mockups/SB-4.jpg) | [ui-profiler](captures/ui-profiler.png), [NPC script](captures/ui-profiler-npc.png) | `workbench.go` |
 | Logs | F4 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
@@ -227,8 +228,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
 - **Factory** (UC-10.7; `factory_pipeline.go`): a card only, for the room in view, top to bottom: a
   column per component other than energy with what the room holds of it (storage, terminal and
   factory) — a bar under its mineral's node with the bar's own recipe ("500 U → 100 in 20 ticks") — joined into the factory's node: its product, what a run
-  makes and the energy it takes, a stopwatch for the cooldown left, emptying, with the ticks left or Ready, and how much it has made since
-  it began the product (`Entity.Produced`, saved); then the market: the product in stock and, in a
+  makes and the energy it takes, a stopwatch for the cooldown left, emptying, with the ticks left or Ready, and how much of the product it has
+  made since it was built (`Entity.Made`, saved); then the market: the product in stock and, in a
   local simulation, how much its terminal sold in the deals history. Nodes and joins take each
   resource's colour (`resource_ink.go`: a deposit commodity its deposit's, a bar its mineral's).
   Folded, the card shows the product and its cooldown run ("wire · 3/8", or "wire · ready"), "idle"
@@ -351,6 +352,26 @@ its deals cost (the dealer pays), and a table of its last 30 deals (tick, sold o
 Inventory, each resource it holds in its structures and creeps, the change over the last 1,000 ticks
 and a trend line. Deals are read from the world's transaction log (the last 1,000 transactions), so
 older ones drop out; samples start when the world is loaded.
+
+## Manufacturing
+
+Beside Finances on the toolbar; local simulations only, no key. It shares Finances' Players rail.
+The panel, "Manufacturing · player", picks a window of the last 1,000 or 10,000 ticks and shows:
+
+- tiles: commodities made, compounds reacted, deposit commodities harvested, and utilisation, the
+  share of factory and lab ticks spent working (green from 75%, amber from 40%, red below);
+- Producers, a row per factory, lab group (a room's labs, "Labs ×6") and deposit the player has
+  worked: room, what it makes, an output sparkline, its inputs used, utilisation, and why it stood
+  idle ("no input 52% · output full 3%");
+- the picked row (the first by default) in detail: output per product stacked over the window, the
+  share of each state and a bar of them, and what it made (a deposit: harvested) and used.
+
+States come from `World.Producers` (`internal/engine/manufacturing.go`), read each tick:
+working (cooling down; a deposit: a harvester of the player's beside it), no input, no energy,
+output full, inactive (controller level), not run (it could have run), no harvester. The runner
+(`internal/lua/manufacturing.go`) counts states every tick and samples the lifetime counters
+`Made`, `Used` (factories, labs) and `HarvestedBy` (deposits) every 10 ticks over the last 10,000
+ticks; it starts over when the world goes back in time, and drops a producer gone a whole window.
 
 ## Market
 

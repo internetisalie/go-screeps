@@ -129,8 +129,11 @@ type Entity struct {
 	// Lab or factory: the product it last made, so a new one is an event (EventLab,
 	// EventFactory).
 	LabProduct string
-	// Factory: the units of LabProduct it has made since it began it.
-	Produced int
+	// Factory or lab: the units it has made of each product, and used of each input, since it
+	// was built (manufacturing.go).
+	Made, Used map[string]int
+	// Deposit: the units each user's creeps have harvested from it, by user ID.
+	HarvestedBy map[string]int
 
 	// Per-tick action log for renderer beams
 	ActionLog map[string]ActionTarget
@@ -1110,7 +1113,7 @@ func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
 		raw["level"] = float64(e.Level)
 		if e.LabProduct != "" {
 			raw["product"] = e.LabProduct
-			raw["produced"] = float64(e.Produced)
+			raw["made"] = float64(e.Made[e.LabProduct])
 			raw["productCooldown"] = float64(Commodities[e.LabProduct].Cooldown)
 		}
 	}

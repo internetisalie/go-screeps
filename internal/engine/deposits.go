@@ -107,6 +107,7 @@ func harvestDeposit(w *World, room *Room, actor, target *Entity) {
 	}
 	actor.SetAction("harvest", target.X, target.Y)
 	target.Harvested += amt
+	addCount(&target.HarvestedBy, actor.User, amt)
 	if cd := depositCooldown(target.Harvested); cd > 1 {
 		target.depositCooldown = cd
 	}

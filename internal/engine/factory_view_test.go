@@ -1,9 +1,12 @@
 package engine
 
-import "testing"
+import (
+	"maps"
+	"testing"
+)
 
-// A factory counts what it has made of its product since it began it, starting again on a new
-// one, and the snapshot carries it with the product, its cooldown and the cooldown left.
+// A factory counts what it has made of each product since it was built, and the snapshot carries
+// its last product, what it has made of it, its cooldown and the cooldown left.
 func TestFactoryProducedSnapshot(t *testing.T) {
 	w, room, owner, f := factoryRoom(t, map[string]int{ResourceUtrium: 1500, ResourceEnergy: 1000, ResourceOxygen: 500})
 	produce := func(res string) {
@@ -16,8 +19,8 @@ func TestFactoryProducedSnapshot(t *testing.T) {
 	}
 	produce(ResourceUtriumBar)
 	produce(ResourceUtriumBar)
-	if f.LabProduct != ResourceUtriumBar || f.Produced != 200 {
-		t.Errorf("after two runs: %s, %d made; want utrium_bar, 200", f.LabProduct, f.Produced)
+	if f.LabProduct != ResourceUtriumBar || f.Made[ResourceUtriumBar] != 200 || f.Used[ResourceUtrium] != 1000 || f.Used[ResourceEnergy] != 400 {
+		t.Errorf("after two runs: %s, made %v, used %v; want 200 utrium_bar from 1000 U and 400 energy", f.LabProduct, f.Made, f.Used)
 	}
 	raw := w.Snapshot(room.Name)
 	var obj map[string]any
@@ -27,20 +30,26 @@ func TestFactoryProducedSnapshot(t *testing.T) {
 		}
 	}
 	left := float64(f.CooldownTime - w.GameTime)
-	if obj["product"] != ResourceUtriumBar || obj["produced"] != 200.0 || obj["productCooldown"] != 20.0 || obj["cooldown"] != left {
-		t.Errorf("snapshot product %v, produced %v, productCooldown %v, cooldown %v (want %v)", obj["product"], obj["produced"], obj["productCooldown"], obj["cooldown"], left)
+	if obj["product"] != ResourceUtriumBar || obj["made"] != 200.0 || obj["productCooldown"] != 20.0 || obj["cooldown"] != left {
+		t.Errorf("snapshot product %v, made %v, productCooldown %v, cooldown %v (want %v)", obj["product"], obj["made"], obj["productCooldown"], obj["cooldown"], left)
 	}
 	produce(ResourceOxidant)
-	if f.LabProduct != ResourceOxidant || f.Produced != 100 {
-		t.Errorf("a new product: %s, %d made; want oxidant, 100", f.LabProduct, f.Produced)
+	if f.LabProduct != ResourceOxidant || f.Made[ResourceOxidant] != 100 || f.Made[ResourceUtriumBar] != 200 {
+		t.Errorf("a new product: %s, made %v; want 100 oxidant beside the 200 utrium_bar", f.LabProduct, f.Made)
 	}
 
+	checkCountersSaved(t, w, room, f)
+}
+
+// checkCountersSaved checks a saved and loaded world keeps the factory's counters.
+func checkCountersSaved(t *testing.T, w *World, room *Room, f *Entity) {
+	t.Helper()
 	w2 := NewWorld()
 	if err := w2.ImportState(w.ExportState()); err != nil {
 		t.Fatal(err)
 	}
-	if g := w2.GetRoom(room.Name).Entities[f.ID]; g.Produced != 100 {
-		t.Errorf("saved and loaded: %d made, want 100", g.Produced)
+	if g := w2.GetRoom(room.Name).Entities[f.ID]; !maps.Equal(g.Made, f.Made) || !maps.Equal(g.Used, f.Used) {
+		t.Errorf("saved and loaded: made %v, used %v; want %v, %v", g.Made, g.Used, f.Made, f.Used)
 	}
 }
 

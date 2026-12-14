@@ -68,6 +68,9 @@ type LocalRunner struct {
 	energy []energySample
 	// finance holds each bot's finance samples by user ID, oldest first, under stateMu.
 	finance map[string][]FinanceSample
+	// manufacturing holds each bot's producers' samples by user ID and producer key, under
+	// stateMu (manufacturing.go).
+	manufacturing map[string]map[string]*ProducerHistory
 	// traffic is where creeps stood over the last TrafficWindow ticks (Traffic).
 	traffic trafficLog
 	flows   flowLog
@@ -308,6 +311,7 @@ func (r *LocalRunner) step(background bool) bool {
 	r.logWorldEventsLocked()
 	r.recordEnergyLocked()
 	r.recordFinanceLocked()
+	r.recordManufacturingLocked()
 	r.recordTrafficLocked()
 	r.recordFlowsLocked()
 	worldDone := time.Now()
