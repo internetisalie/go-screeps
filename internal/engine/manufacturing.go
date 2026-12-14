@@ -67,6 +67,7 @@ type ProducerStatus struct {
 	Room   string
 	Making string // the product last made, or the deposit's resource; "" before the first
 	Labs   int    // the room's labs, for ProducerLabs
+	Crew   int    // the player's creeps with a working WORK part beside a ProducerDeposit
 	State  ProducerState
 	// Made is the units made of each product since the producer was built (for a deposit, the
 	// player's harvest), Used the units used of each input; copies, when Producers is asked.
@@ -246,7 +247,7 @@ func depositStatus(room *Room, d *Entity, user string, counts bool) ProducerStat
 	for _, c := range room.Entities {
 		if c.Type == TypeCreep && c.User == user && ChebyshevDist(c.X, c.Y, d.X, d.Y) <= 1 && c.CountActiveParts(PartWork) > 0 {
 			st.State = ProducerWorking
-			break
+			st.Crew++
 		}
 	}
 	if counts {

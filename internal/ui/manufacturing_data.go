@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -26,37 +27,42 @@ type producerSummary struct {
 	states     [engine.ProducerStates]int32
 	buckets    []map[string]int
 	from, to   int64 // the window's first and last tick
+	// prev is what it made in the window before, when the history reaches back to its start.
+	prev    map[string]int
+	hasPrev bool
 }
 
 // summarizeProducers sums each producer's samples over the window ticks up to the newest
 // sample. Counters are taken against the last sample at or before the window's start, or the
 // first sample when the history starts later; states are summed over the samples inside it.
+// What each made in the window before is counted the same way, when some producer's history
+// reaches back to that window's start; one that started later counts from its first sample.
 func summarizeProducers(hist []lua.ProducerHistory, window int64) []producerSummary {
 	var to int64
+	earliest := int64(-1)
 	for _, h := range hist {
 		if n := len(h.Samples); n > 0 {
 			to = max(to, h.Samples[n-1].Tick)
+			if earliest < 0 || h.Samples[0].Tick < earliest {
+				earliest = h.Samples[0].Tick
+			}
 		}
 	}
 	from := to - window
+	hasPrev := earliest >= 0 && earliest <= from-window
 	out := make([]producerSummary, 0, len(hist))
 	for _, h := range hist {
 		s := h.Samples
 		if len(s) == 0 || s[len(s)-1].Tick <= from {
 			continue
 		}
-		base := s[0]
-		for _, x := range s {
-			if x.Tick > from {
-				break
-			}
-			base = x
-		}
+		base, prevBase := sampleAt(s, from), sampleAt(s, from-window)
 		last := s[len(s)-1]
 		sum := producerSummary{
 			ProducerStatus: h.ProducerStatus, from: from, to: to,
 			made: countsSince(last.Made, base.Made), used: countsSince(last.Used, base.Used),
 			buckets: make([]map[string]int, manufacturingBuckets),
+			prev:    countsSince(base.Made, prevBase.Made), hasPrev: hasPrev,
 		}
 		for i, x := range s {
 			if x.Tick <= from {
@@ -79,6 +85,18 @@ func summarizeProducers(hist []lua.ProducerHistory, window int64) []producerSumm
 		out = append(out, sum)
 	}
 	return out
+}
+
+// sampleAt is the last sample at or before tick, or the first when all are later.
+func sampleAt(s []lua.ManufacturingSample, tick int64) lua.ManufacturingSample {
+	at := s[0]
+	for _, x := range s {
+		if x.Tick > tick {
+			break
+		}
+		at = x
+	}
+	return at
 }
 
 // countsSince is what each counter in now gained over then; counters that did not grow are left
@@ -201,21 +219,28 @@ type manufacturingTotals struct {
 	commodities, compounds int
 	harvested              map[string]int
 	utilisation            float64
+	// The same counts over the window before, when hasPrev.
+	prevCommodities, prevCompounds, prevHarvested int
+	hasPrev                                       bool
 }
 
 func totalManufacturing(sums []producerSummary) manufacturingTotals {
 	t := manufacturingTotals{harvested: map[string]int{}, utilisation: -1}
 	var working, ticks int64
 	for _, s := range sums {
+		t.hasPrev = t.hasPrev || s.hasPrev
 		switch s.Kind {
 		case engine.ProducerFactory:
 			t.commodities += total(s.made)
+			t.prevCommodities += total(s.prev)
 		case engine.ProducerLabs:
 			t.compounds += total(s.made)
+			t.prevCompounds += total(s.prev)
 		case engine.ProducerDeposit:
 			for k, v := range s.made {
 				t.harvested[k] += v
 			}
+			t.prevHarvested += total(s.prev)
 			continue
 		}
 		working += int64(s.states[engine.ProducerWorking])
@@ -225,6 +250,30 @@ func totalManufacturing(sums []producerSummary) manufacturingTotals {
 		t.utilisation = float64(working) / float64(ticks)
 	}
 	return t
+}
+
+// windowChange is now against the window before as a signed percent, "+12%" or "−8%", and
+// whether there is one: not without the window before or when nothing was made in it.
+func windowChange(now, prev int, hasPrev bool) (string, bool) {
+	if !hasPrev || prev <= 0 {
+		return "", false
+	}
+	p := int(math.Round(float64(now-prev) * 100 / float64(prev)))
+	if p < 0 {
+		return fmt.Sprintf("−%d%%", -p), true
+	}
+	return fmt.Sprintf("+%d%%", p), true
+}
+
+// crewText is a deposit's harvesters beside it now: "1 harvester", "3 harvesters", "—".
+func crewText(n int) string {
+	switch n {
+	case 0:
+		return "—"
+	case 1:
+		return "1 harvester"
+	}
+	return fmt.Sprintf("%d harvesters", n)
 }
 
 // producerName is a producer's name in the table: Factory, Labs ×3, Deposit.

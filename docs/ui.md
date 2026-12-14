@@ -358,13 +358,17 @@ older ones drop out; samples start when the world is loaded.
 Beside Finances on the toolbar; local simulations only, no key. It shares Finances' Players rail.
 The panel, "Manufacturing · player", picks a window of the last 1,000 or 10,000 ticks and shows:
 
-- tiles: commodities made, compounds reacted, deposit commodities harvested, and utilisation, the
-  share of factory and lab ticks spent working (green from 75%, amber from 40%, red below);
-- Producers, a row per factory, lab group (a room's labs, "Labs ×6") and deposit the player has
-  worked: room, what it makes, an output sparkline, its inputs used, utilisation, and why it stood
-  idle ("no input 52% · output full 3%");
-- the picked row (the first by default) in detail: output per product stacked over the window, the
-  share of each state and a bar of them, and what it made (a deposit: harvested) and used.
+- tiles: commodities made, compounds reacted, deposit commodities harvested, each with its change
+  against the window before when the history reaches back that far (the 1,000-tick window), and
+  utilisation, the share of factory and lab ticks spent working (green from 75%, amber from 40%,
+  red below);
+- Producers, one table with a row per factory, lab group (a room's labs, "Labs ×6") and deposit
+  the player has worked: room, what it makes, an output sparkline in the product's colour, its
+  inputs used (a deposit: its harvesters beside it now), utilisation, and why it stood idle
+  ("no input 52% · output full 3%"); the picked row is outlined;
+- the picked row (the first by default) in detail: output per product stacked over the window
+  against an axis of units per column, then, past a rule, each state's share in its colour, a bar
+  of them labelled from 10%, and what it made (a deposit: harvested) and used (its crew).
 
 States come from `World.Producers` (`internal/engine/manufacturing.go`), read each tick:
 working (cooling down; a deposit: a harvester of the player's beside it), no input, no energy,

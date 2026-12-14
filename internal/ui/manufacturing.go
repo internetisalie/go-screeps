@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,9 +10,13 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
+	"github.com/bankai-tensei/gowaku/semantics"
+	"github.com/bankai-tensei/gowaku/text"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
+	"github.com/bankai-tensei/gowaku/widgets/interact"
+	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
@@ -73,17 +78,25 @@ func manufacturingTiles(th *theme.Theme, t manufacturingTotals) core.Widget {
 	if t.utilisation >= 0 {
 		util, ink = sharePercent(t.utilisation), utilisationInk(sty, t.utilisation)
 	}
-	tile := func(label, value string, ink geom.Color) core.Widget {
+	tile := func(label, value string, ink geom.Color, now, prev int) core.Widget {
+		line := []core.Widget{basic.Flexible{Child: basic.Text{Content: value, Style: th.Text.Title.WithWeight(700).WithColor(ink).WithMaxLines(1)}}}
+		if change, ok := windowChange(now, prev, t.hasPrev); ok {
+			changeInk := sty.Status.Success
+			if now < prev {
+				changeInk = sty.Status.Danger
+			}
+			line = append(line, overlay.Tooltip{Message: "against the window before", Child: basic.Text{Content: "(" + change + ")", Style: th.Text.Caption.WithWeight(600).WithColor(changeInk)}})
+		}
 		return basic.Expanded{Child: widgets.Box(th, sty.Surface.Card, sty.Surface.Border, basic.Column{Size: layout.MainMin, Spacing: 2, Children: []core.Widget{
 			widgets.Note(th, label),
-			basic.Text{Content: value, Style: th.Text.Title.WithWeight(700).WithColor(ink).WithMaxLines(1)},
+			basic.Row{Spacing: 6, Cross: layout.CrossCenter, Children: line},
 		}})}
 	}
 	return basic.Row{Spacing: 10, Children: []core.Widget{
-		tile("Commodities made", groupThousands(t.commodities), sty.Text.Primary),
-		tile("Compounds reacted", groupThousands(t.compounds), sty.Text.Primary),
-		tile("Deposits harvested", harvested, sty.Text.Primary),
-		tile("Utilisation", util, ink),
+		tile("Commodities made", groupThousands(t.commodities), sty.Text.Primary, t.commodities, t.prevCommodities),
+		tile("Compounds reacted", groupThousands(t.compounds), sty.Text.Primary, t.compounds, t.prevCompounds),
+		tile("Deposits harvested", harvested, sty.Text.Primary, total(t.harvested), t.prevHarvested),
+		tile("Utilisation", util, ink, 0, 0),
 	}}
 }
 
@@ -113,40 +126,73 @@ func stateInk(sty *viewerStyle, st engine.ProducerState) geom.Color {
 
 var producerColumns = []int{4, 2, 3, 4, 5, 4, 6}
 
-// producerTable is a row per producer; pressing one shows it in detail below.
+// producerTable is a table of the producers, a row each; pressing one shows it in detail below.
 func (s *coloniesPaneState) producerTable(th *theme.Theme, sums []producerSummary, picked *producerSummary) core.Widget {
 	sty := styleOf(th)
-	rows := []core.Widget{tableHeader(th, producerColumns, "Structure", "Room", "Making", "Output", "Inputs used", "Utilisation", "Idle because")}
+	names := []string{"Structure", "Room", "Making", "Output", "Inputs used", "Utilisation", "Idle because"}
+	header := make([]core.Widget, len(names))
+	for i, n := range names {
+		header[i] = basic.Text{Content: n, Style: th.Text.Caption.WithWeight(600).WithColor(sty.Text.Secondary)}
+	}
+	rows := []core.Widget{basic.Padding{Insets: geom.Symmetric(10, 8), Child: tableRow(producerColumns, header...)}}
 	for _, p := range sums {
-		making := core.Widget(widgets.Note(th, "—"))
-		if p.Making != "" {
-			making = basic.Row{Size: layout.MainMin, Children: []core.Widget{resourceChip(th, p.Making)}}
-		}
-		inputs := countsText(p.used, 2)
-		if p.Kind == engine.ProducerDeposit {
-			inputs = "—"
-		}
-		key := p.Key
-		row := tableRow(producerColumns,
-			basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
-				basic.Icon{Path: producerIcon(p.Kind), Size: 16, Color: sty.Text.Secondary},
-				basic.Expanded{Child: basic.Text{Content: producerName(p.ProducerStatus), Style: th.Text.Caption.WithWeight(600).WithMaxLines(1)}},
-			}},
-			basic.Text{Content: p.Room, Style: th.Text.Caption},
-			making,
-			basic.SizedBox{Height: 22, Child: control.CustomPaint{Painter: outputSpark(sty, p)}},
-			basic.Text{Content: inputs, Style: th.Text.Caption.WithMaxLines(1)},
-			utilisationCell(th, p.utilisation()),
-			basic.Text{Content: p.idleText(), Style: th.Text.Caption.WithColor(sty.Text.Secondary).WithMaxLines(1)},
-		)
-		rows = append(rows, core.Keyed(key, widgets.PressableCard(th, producerName(p.ProducerStatus)+" "+p.Room, picked != nil && picked.Key == key,
-			geom.Symmetric(8, 6), func() { s.SetState(func() { s.manufacturingPick = key }) }, row)))
+		rows = append(rows, widgets.Divider(th), core.Keyed(p.Key, s.producerRow(th, p, picked != nil && picked.Key == p.Key)))
 	}
 	if len(sums) == 0 {
-		rows = append(rows, widgets.Empty(th, "No factories, labs or worked deposits yet; the table fills as the bot builds and runs them."))
+		rows = append(rows, widgets.Divider(th), basic.Padding{
+			Insets: geom.All(10),
+			Child:  widgets.Empty(th, "No factories, labs or worked deposits yet; the table fills as the bot builds and runs them."),
+		})
 	}
-	return widgets.Column(chartTitle(th, "Producers", "pick one for its detail"),
-		basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: rows})
+	table := basic.Container{
+		Color: sty.Surface.Card, Radius: sty.Metrics.CardRadius, Border: paint.Stroke{Width: 1, Color: sty.Surface.Border}, Padding: geom.All(1),
+		Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Children: rows},
+	}
+	return widgets.Column(chartTitle(th, "Producers", "pick one for its detail"), table)
+}
+
+// producerRow is one producer in the table, outlined when picked.
+func (s *coloniesPaneState) producerRow(th *theme.Theme, p producerSummary, picked bool) core.Widget {
+	sty := styleOf(th)
+	making := p.Making
+	if making == "" {
+		making = "—"
+	}
+	inputs := countsText(p.used, 2)
+	if p.Kind == engine.ProducerDeposit {
+		inputs = crewText(p.Crew)
+	}
+	row := tableRow(producerColumns,
+		basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
+			basic.Icon{Path: producerIcon(p.Kind), Size: 16, Color: sty.Text.Secondary},
+			basic.Expanded{Child: basic.Text{Content: producerName(p.ProducerStatus), Style: th.Text.Caption.WithWeight(600).WithMaxLines(1)}},
+		}},
+		basic.Text{Content: p.Room, Style: th.Text.Caption},
+		basic.Text{Content: making, Style: th.Text.Caption.WithMaxLines(1)},
+		basic.SizedBox{Height: 22, Child: control.CustomPaint{Painter: outputSpark(sty, p)}},
+		basic.Text{Content: inputs, Style: th.Text.Caption.WithMaxLines(1)},
+		utilisationCell(th, p.utilisation()),
+		basic.Text{Content: p.idleText(), Style: th.Text.Caption.WithColor(sty.Text.Secondary).WithMaxLines(1)},
+	)
+	key := p.Key
+	fill, border := geom.Color{}, geom.Color{}
+	if picked {
+		fill, border = sty.Surface.Selected, sty.Surface.Focus
+	}
+	state := semantics.State(0)
+	if picked {
+		state = semantics.Selected
+	}
+	return interact.Pressable{
+		Label: producerName(p.ProducerStatus) + " " + p.Room, State: state,
+		OnPress: func() { s.SetState(func() { s.manufacturingPick = key }) },
+		Build: func(ps interact.PressState) core.Widget {
+			return interact.FocusRing{Visible: ps.FocusVisible, Radius: sty.Metrics.RowRadius, Child: widgets.Eased{
+				Color: widgets.PressFill(fill, sty.Text.Primary, ps), Radius: sty.Metrics.RowRadius, Padding: geom.Symmetric(9, 6),
+				Border: paint.Stroke{Width: 1, Color: border}, Child: row,
+			}.Widget()}
+		},
+	}
 }
 
 func producerIcon(kind string) *paint.Path {
@@ -154,19 +200,22 @@ func producerIcon(kind string) *paint.Path {
 	case engine.ProducerLabs:
 		return icons.Glyph("flask")
 	case engine.ProducerDeposit:
-		return icons.Glyph("resources")
+		if p, ok := icons.Entity("deposit"); ok {
+			return p
+		}
 	}
 	return icons.Glyph("factory")
 }
 
-// outputSpark is a producer's output per column, all products together, in its product's colour.
+// outputSpark is a producer's output per column, all products together, in its product's colour
+// as the viewer shows it (a compound's as the labs' drums do).
 func outputSpark(sty *viewerStyle, p producerSummary) sparkline {
 	values := p.bucketTotals()
 	var top float32
 	for _, v := range values {
 		top = max(top, v)
 	}
-	return sparkline{values: values, top: top * 1.1, style: sty, line: sty.ResourceColor(p.Making)}
+	return sparkline{values: values, top: top * 1.1, style: sty, line: resourceInkOf(sty, p.Making)}
 }
 
 // utilisationCell is a bar of the share worked and the share as a percent.
@@ -183,13 +232,49 @@ func utilisationCell(th *theme.Theme, u float64) core.Widget {
 }
 
 // producerDetail is the picked producer: its output per product over the window, stacked, and
-// how its time went, what it made and what it used.
+// beside it, how its time went, what it made and what it used.
 func producerDetail(th *theme.Theme, p producerSummary) core.Widget {
 	sty := styleOf(th)
+	madeLabel := "Made"
+	if p.Kind == engine.ProducerDeposit {
+		madeLabel = "Harvested"
+	}
+	side := []core.Widget{
+		stateLine(th, p.shares()),
+		basic.SizedBox{Height: 22, Child: stateBar(th, p.shares())},
+		basic.SizedBox{Height: 4},
+		detailLine(th, madeLabel, countsText(p.made, 4)),
+	}
+	if p.Kind == engine.ProducerDeposit {
+		side = append(side, detailLine(th, "Crew", crewText(p.Crew)))
+	} else {
+		side = append(side, detailLine(th, "Inputs", countsText(p.used, 4)))
+	}
+	return widgets.Box(th, sty.Surface.Card, sty.Surface.Border, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 10, Children: []core.Widget{
+		widgets.Heading(th, producerIcon(p.Kind), 16, basic.Text{Content: producerName(p.ProducerStatus) + " · " + p.Room, Style: th.Text.Title}),
+		basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
+			basic.Expanded{Flex: 3, Child: outputChart(th, p)},
+			widgets.VDivider(th, outputChartHeight+40),
+			basic.Expanded{Flex: 2, Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 8, Children: side}},
+		}},
+	}})
+}
+
+// outputChartHeight is the plot's height in the detail's output chart.
+const outputChartHeight = 150
+
+// outputChart is a producer's output per product over the window, stacked, against an axis of
+// units per column, with the products' legend and the window's first and last tick.
+func outputChart(th *theme.Theme, p producerSummary) core.Widget {
+	sty := styleOf(th)
+	title := widgets.Note(th, "Output per product ("+groupThousands(int(p.to-max(p.from, 0)))+" ticks)")
 	products := p.products()
+	if len(products) == 0 {
+		return widgets.Column(title, widgets.Empty(th, "Nothing made in this window."))
+	}
 	series := make([][]float32, len(products))
-	legend := []core.Widget{}
 	colors := make([]geom.Color, len(products))
+	legend := []core.Widget{}
 	for i, res := range products {
 		series[i] = make([]float32, len(p.buckets))
 		for b, m := range p.buckets {
@@ -201,54 +286,82 @@ func producerDetail(th *theme.Theme, p producerSummary) core.Widget {
 			basic.Text{Content: res, Style: th.Text.Caption},
 		}})
 	}
-	chart := widgets.Empty(th, "Nothing made in this window.")
-	if len(products) > 0 {
-		chart = basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: []core.Widget{
-			basic.Row{Spacing: 10, Cross: layout.CrossStart, Children: []core.Widget{
-				basic.Expanded{Child: basic.SizedBox{Height: 140, Child: control.CustomPaint{Painter: stackedArea{series: series, colors: colors, grid: sty.Chart.Grid, fill: sty.Surface.Panel}}}},
-				basic.Column{Size: layout.MainMin, Spacing: 4, Children: legend},
-			}},
-			basic.Row{Children: []core.Widget{
-				widgets.Note(th, "t"+strconv.FormatInt(max(p.from, 0), 10)), basic.Expanded{Child: basic.SizedBox{}}, widgets.Note(th, "t"+strconv.FormatInt(p.to, 10)),
-			}},
-		}}
+	top := axisTop(slices.Max(p.bucketTotals()))
+	labels := []core.Widget{}
+	for k := 4; k >= 0; k-- {
+		if k < 4 {
+			labels = append(labels, basic.Expanded{Child: basic.SizedBox{}})
+		}
+		labels = append(labels, widgets.Note(th, groupThousands(top*k/4)))
 	}
-	var parts []timePart
-	var split []string
-	for _, sh := range p.shares() {
-		parts = append(parts, timePart{sh.share, stateInk(sty, sh.state)})
-		split = append(split, upperFirst(sh.state.String())+" "+sharePercent(sh.share))
-	}
-	timeLine := "No ticks yet."
-	if len(split) > 0 {
-		timeLine = strings.Join(split, " · ")
-	}
-	madeLabel := "Made"
-	if p.Kind == engine.ProducerDeposit {
-		madeLabel = "Harvested"
-	}
-	side := basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 8, Children: []core.Widget{
-		basic.Text{Content: timeLine, Style: th.Text.Caption.WithWeight(600)},
-		basic.SizedBox{Height: 12, Child: control.CustomPaint{Painter: timeBar{parts: parts, track: sty.Gauge.Track}}},
-		detailLine(th, madeLabel, countsText(p.made, 4)),
-		detailLine(th, "Inputs", countsText(p.used, 4)),
+	const axisWidth = 40
+	plot := basic.SizedBox{Height: outputChartHeight, Child: basic.Row{Cross: layout.CrossStretch, Spacing: 6, Children: []core.Widget{
+		basic.SizedBox{Width: axisWidth, Child: basic.Column{Cross: layout.CrossEnd, Children: labels}},
+		basic.Expanded{Child: control.CustomPaint{Painter: stackedArea{series: series, colors: colors, top: float32(top), grid: sty.Chart.Grid, fill: sty.Surface.Card}}},
+	}}}
+	ticks := basic.Row{Children: []core.Widget{
+		basic.SizedBox{Width: axisWidth + 6},
+		widgets.Note(th, "t"+strconv.FormatInt(max(p.from, 0), 10)),
+		basic.Expanded{Child: basic.SizedBox{}},
+		widgets.Note(th, "t"+strconv.FormatInt(p.to, 10)),
 	}}
-	if p.Kind == engine.ProducerDeposit {
-		side.Children = side.Children[:3]
-	}
-	return widgets.Box(th, sty.Surface.Card, sty.Surface.Border, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 10, Children: []core.Widget{
-		widgets.Heading(th, producerIcon(p.Kind), 16, basic.Text{Content: producerName(p.ProducerStatus) + " · " + p.Room, Style: th.Text.Title}),
-		basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
-			basic.Expanded{Flex: 3, Child: widgets.Column(widgets.Note(th, "Output per product"), chart)},
-			basic.Expanded{Flex: 2, Child: side},
-		}},
+	return widgets.Column(title, basic.Row{Spacing: 12, Cross: layout.CrossStart, Children: []core.Widget{
+		basic.Expanded{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 4, Children: []core.Widget{plot, ticks}}},
+		basic.Column{Size: layout.MainMin, Spacing: 4, Children: legend},
 	}})
 }
 
-// seriesColor is res's colour, or when an earlier series has it already (compounds share a
-// grey), the first status colour none has, so stacked products stay apart.
+// axisTop is the top of an axis a tenth above v, in four equal steps: 4, 8, 12, 16, 20, 40,
+// 60, 80, 120, …
+func axisTop(v float32) int {
+	for step := 1; ; step *= 10 {
+		for _, m := range []int{4, 6, 8, 12, 16} {
+			if top := m * step; top%4 == 0 && float32(top) >= v*1.1 {
+				return top
+			}
+		}
+	}
+}
+
+// stateLine is each state's share in its colour: "Working 57% · No input 43%".
+func stateLine(th *theme.Theme, shares []stateShare) core.Widget {
+	sty := styleOf(th)
+	if len(shares) == 0 {
+		return widgets.Note(th, "No ticks yet.")
+	}
+	var spans []text.Span
+	for i, sh := range shares {
+		if i > 0 {
+			spans = append(spans, text.Span{Text: " · ", Style: text.Style{Color: sty.Text.Secondary}})
+		}
+		spans = append(spans, text.Span{Text: upperFirst(sh.state.String()) + " " + sharePercent(sh.share), Style: text.Style{Color: stateInk(sty, sh.state)}})
+	}
+	return basic.RichText{Spans: spans, Style: th.Text.Body.WithWeight(600)}
+}
+
+// stateBar is the states' shares side by side in their colours, each wide enough labelled with
+// its percent.
+func stateBar(th *theme.Theme, shares []stateShare) core.Widget {
+	sty := styleOf(th)
+	if len(shares) == 0 {
+		return basic.Container{Radius: 4, Color: sty.Gauge.Track}
+	}
+	parts := make([]core.Widget, 0, len(shares))
+	for _, sh := range shares {
+		flex := max(int(math.Round(sh.share*1000)), 1)
+		var label core.Widget = basic.SizedBox{}
+		if sh.share >= .1 {
+			label = basic.Center{Child: basic.Text{Content: sharePercent(sh.share), Style: th.Text.Caption.WithWeight(700).WithColor(sty.Surface.Background).WithMaxLines(1)}}
+		}
+		parts = append(parts, basic.Expanded{Flex: flex, Child: basic.Container{Color: stateInk(sty, sh.state), Child: label}})
+	}
+	return basic.ClipRRect{Radius: 4, Child: basic.Row{Cross: layout.CrossStretch, Children: parts}}
+}
+
+// seriesColor is res's colour as the viewer shows it, or when an earlier series has it already,
+// the first status colour none has, so stacked products stay apart.
 func seriesColor(sty *viewerStyle, res string, taken []geom.Color) geom.Color {
-	ink := sty.ResourceColor(res)
+	ink := resourceInkOf(sty, res)
 	if !slices.Contains(taken, ink) {
 		return ink
 	}
@@ -303,11 +416,12 @@ func (p timeBar) Paint(c *paint.Canvas, sz geom.Size) {
 	}
 }
 
-// stackedArea draws series stacked from the bottom, each in its colour, over a grid; the top is
-// the tallest stack.
+// stackedArea draws series stacked from the bottom, each in its colour, over a grid at the
+// axis' quarters.
 type stackedArea struct {
 	series [][]float32
 	colors []geom.Color
+	top    float32 // the axis' top, a stack's height at the plot's top
 	grid   geom.Color
 	fill   geom.Color
 }
@@ -316,25 +430,16 @@ func (p stackedArea) Paint(c *paint.Canvas, sz geom.Size) {
 	if sz.W <= 0 || sz.H <= 0 || len(p.series) == 0 {
 		return
 	}
-	gridLines(c, sz, p.grid)
+	for i := range 5 {
+		c.DrawRect(geom.Rect{Y: (sz.H - 1) * float32(i) / 4, W: sz.W, H: 1}, paint.Paint{Color: p.grid})
+	}
 	n := len(p.series[0])
-	if n < 2 {
+	if n < 2 || p.top <= 0 {
 		return
 	}
 	base := make([]float32, n)
-	var top float32
-	for i := range n {
-		var sum float32
-		for _, s := range p.series {
-			sum += s[i]
-		}
-		top = max(top, sum)
-	}
-	if top <= 0 {
-		return
-	}
 	x := func(i int) float32 { return sz.W * float32(i) / float32(n-1) }
-	y := func(v float32) float32 { return sz.H - sz.H*v/(top*1.05) }
+	y := func(v float32) float32 { return sz.H - sz.H*min(v, p.top)/p.top }
 	for k, s := range p.series {
 		var area paint.Path
 		area.MoveTo(x(0), y(base[0]+s[0]))
@@ -345,7 +450,7 @@ func (p stackedArea) Paint(c *paint.Canvas, sz geom.Size) {
 			area.LineTo(x(i), y(base[i]))
 		}
 		area.Close()
-		c.DrawPath(&area, paint.Paint{Color: theme.Over(p.fill, p.colors[k], .75)})
+		c.DrawPath(&area, paint.Paint{Color: theme.Over(p.fill, p.colors[k], .85)})
 		for i := range n {
 			base[i] += s[i]
 		}

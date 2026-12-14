@@ -21,15 +21,7 @@ func states(working, noInput int32) [engine.ProducerStates]int32 {
 // A summary counts what a producer made and used since the last sample at or before the window's
 // start, its states inside the window, and its output in columns by when it was made.
 func TestSummarizeProducers(t *testing.T) {
-	factory := lua.ProducerHistory{
-		ProducerStatus: engine.ProducerStatus{Key: "f1", Kind: engine.ProducerFactory, Room: "W9N7", Making: "wire"},
-		Samples: []lua.ManufacturingSample{
-			{Tick: 500, Made: map[string]int{"wire": 40}, Used: map[string]int{"U": 100}, States: states(10, 0)},
-			{Tick: 1000, Made: map[string]int{"wire": 100}, Used: map[string]int{"U": 300}, States: states(8, 2)},
-			{Tick: 1500, Made: map[string]int{"wire": 160, "utrium_bar": 100}, Used: map[string]int{"U": 800}, States: states(4, 6)},
-			{Tick: 2000, Made: map[string]int{"wire": 160, "utrium_bar": 100}, Used: map[string]int{"U": 800}, States: states(0, 10)},
-		},
-	}
+	factory := factoryHistory()
 	gone := lua.ProducerHistory{ProducerStatus: engine.ProducerStatus{Key: "old"}, Samples: []lua.ManufacturingSample{{Tick: 900}}}
 	sums := summarizeProducers([]lua.ProducerHistory{factory, gone}, 1000)
 	if len(sums) != 1 {
@@ -57,6 +49,31 @@ func TestSummarizeProducers(t *testing.T) {
 	// With the whole history in the window, counters start at the first sample.
 	if all := summarizeProducers([]lua.ProducerHistory{factory}, 10000)[0]; all.made["wire"] != 120 || all.states != states(22, 18) {
 		t.Errorf("whole history: made %v, states %v", all.made, all.states)
+	}
+}
+
+// A summary counts what was made in the window before when the history reaches back to its start.
+func TestSummarizeWindowBefore(t *testing.T) {
+	factory := factoryHistory()
+	if s := summarizeProducers([]lua.ProducerHistory{factory}, 1000)[0]; s.hasPrev {
+		t.Error("a window before t1000 with history only from t500")
+	}
+	// The last 500 ticks made nothing; the 500 before them, 60 wire and 100 bars.
+	if half := summarizeProducers([]lua.ProducerHistory{factory}, 500)[0]; !half.hasPrev || len(half.made) != 0 || !maps.Equal(half.prev, map[string]int{"wire": 60, "utrium_bar": 100}) {
+		t.Errorf("last 500 ticks: made %v, before %v (%v)", half.made, half.prev, half.hasPrev)
+	}
+}
+
+// factoryHistory is a factory sampled every 500 ticks from t500 to t2000.
+func factoryHistory() lua.ProducerHistory {
+	return lua.ProducerHistory{
+		ProducerStatus: engine.ProducerStatus{Key: "f1", Kind: engine.ProducerFactory, Room: "W9N7", Making: "wire"},
+		Samples: []lua.ManufacturingSample{
+			{Tick: 500, Made: map[string]int{"wire": 40}, Used: map[string]int{"U": 100}, States: states(10, 0)},
+			{Tick: 1000, Made: map[string]int{"wire": 100}, Used: map[string]int{"U": 300}, States: states(8, 2)},
+			{Tick: 1500, Made: map[string]int{"wire": 160, "utrium_bar": 100}, Used: map[string]int{"U": 800}, States: states(4, 6)},
+			{Tick: 2000, Made: map[string]int{"wire": 160, "utrium_bar": 100}, Used: map[string]int{"U": 800}, States: states(0, 10)},
+		},
 	}
 }
 
@@ -133,10 +150,41 @@ func TestSeriesColor(t *testing.T) {
 	th := viewerTheme().Dark
 	sty := styleOf(th)
 	first := seriesColor(sty, "KH", nil)
-	if first != sty.ResourceColor("KH") {
+	if first != resourceInkOf(sty, "KH") {
 		t.Errorf("the first series has %v, want its resource colour", first)
 	}
 	if second := seriesColor(sty, "GH", []geom.Color{first}); second == first {
 		t.Errorf("a second series in the same colour %v", second)
+	}
+}
+
+func TestWindowChange(t *testing.T) {
+	for _, c := range []struct {
+		now, prev int
+		has       bool
+		want      string
+	}{{112, 100, true, "+12%"}, {58, 100, true, "−42%"}, {50, 0, true, ""}, {50, 100, false, ""}} {
+		if got, ok := windowChange(c.now, c.prev, c.has); got != c.want || ok != (c.want != "") {
+			t.Errorf("windowChange(%d, %d, %v) = %q, %v; want %q", c.now, c.prev, c.has, got, ok, c.want)
+		}
+	}
+	sums := []producerSummary{
+		{ProducerStatus: engine.ProducerStatus{Kind: engine.ProducerFactory}, made: map[string]int{"wire": 30}, prev: map[string]int{"wire": 20}, hasPrev: true},
+		{ProducerStatus: engine.ProducerStatus{Kind: engine.ProducerLabs}, prev: map[string]int{"KH": 40}},
+		{ProducerStatus: engine.ProducerStatus{Kind: engine.ProducerDeposit}, prev: map[string]int{"mist": 7}},
+	}
+	if got := totalManufacturing(sums); !got.hasPrev || got.prevCommodities != 20 || got.prevCompounds != 40 || got.prevHarvested != 7 {
+		t.Errorf("totals before %+v", got)
+	}
+}
+
+func TestCrewAndAxis(t *testing.T) {
+	if crewText(0) != "—" || crewText(1) != "1 harvester" || crewText(3) != "3 harvesters" {
+		t.Errorf("crew %q %q %q", crewText(0), crewText(1), crewText(3))
+	}
+	for v, want := range map[float32]int{0: 4, 5: 8, 40: 60, 41: 60, 100: 120, 1000: 1200, 3: 4} {
+		if got := axisTop(v); got != want {
+			t.Errorf("axisTop(%v) = %d, want %d", v, got, want)
+		}
 	}
 }

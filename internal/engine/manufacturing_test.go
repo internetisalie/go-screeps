@@ -96,11 +96,11 @@ func TestDepositProducer(t *testing.T) {
 	mustQueue(t, w.QueueCreepAction(user, HarvestRequest{ActorID: c.ID, TargetID: d.ID}), "harvest")
 	w.Step()
 	p := producer(t, w, user, d.ID)
-	if p.State != ProducerWorking || p.Kind != ProducerDeposit || p.Making != d.DepositType || !maps.Equal(p.Made, map[string]int{d.DepositType: 5}) {
-		t.Errorf("harvested: %+v, want working, 5 %s", p, d.DepositType)
+	if p.State != ProducerWorking || p.Kind != ProducerDeposit || p.Making != d.DepositType || !maps.Equal(p.Made, map[string]int{d.DepositType: 5}) || p.Crew != 1 {
+		t.Errorf("harvested: %+v, want working, 5 %s, a crew of 1", p, d.DepositType)
 	}
 	c.X = d.X + 2
-	if got := producer(t, w, user, d.ID).State; got != ProducerUnworked {
-		t.Errorf("harvester gone: %s, want no harvester", got)
+	if got := producer(t, w, user, d.ID); got.State != ProducerUnworked || got.Crew != 0 {
+		t.Errorf("harvester gone: %s, crew %d; want no harvester", got.State, got.Crew)
 	}
 }
