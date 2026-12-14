@@ -875,6 +875,7 @@ func (f *renderFrame) draw() {
 	f.drawStructureHP()
 	f.drawSpeech()
 	f.drawLabBadges()
+	f.drawMineralBadges()
 	f.drawRuler()
 	f.drawPings()
 	f.cv.Restore()
@@ -2282,6 +2283,9 @@ func objectFactionColor(obj screeps.RoomObject, ink func(string) geom.Color) geo
 		factionCol = geom.Hex(0xffb300)
 	case "mineral":
 		factionCol = geom.Hex(0x00acc1)
+		if typ, _ := mineralOf(obj); typ != "" {
+			factionCol = ink(typ)
+		}
 	case "controller":
 		if obj.User != "" {
 			factionCol = mixColor(geom.Hex(0x80cbc4), UserColor(obj.User), 0.55)
@@ -2982,6 +2986,10 @@ func objectShaderFlags(obj screeps.RoomObject) float32 {
 		flags = labFill(obj)
 	case obj.Type == "factory" || obj.Type == "deposit":
 		flags = cooldownLeft(obj)
+	case obj.Type == "mineral":
+		if _, full := mineralOf(obj); full {
+			flags = 1
+		}
 	}
 	return flags
 }

@@ -167,13 +167,47 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
         return res;
     }
 
-    // 4. MINERAL: Dark rock base with glowing cyan crystal spires
+    // 4. MINERAL: a faceted basalt geode split open at the top, its hollow packed with crystals
+    // in the mineral's colour (the object colour, material 9). flags is 1 while the mineral holds
+    // any, 0 while it regenerates, when the crystals are dull metal.
     if (kind < 4.5) {
-        float rock = sdRoundBox(p - float3(0.0, 0.09, 0.0), float3(0.56, 0.09, 0.56), 0.035);
-        float k1 = sdPyramid4(p - float3(-0.04, 0.13, 0.0), 0.26, 0.96);
-        float k2 = sdPyramid4(p - float3(0.22, 0.13, 0.12), 0.18, 0.56);
-        addMat(res, rock, 0.0);
-        addMat(res, min(k1, k2), 3.0);
+        float3 q = p - float3(0.0, 0.25, 0.0);
+        float outer = sdEllipsoid(q, float3(0.54, 0.44, 0.52));
+        outer = max(outer, dot(q, normalize(float3(0.80, 0.35, 0.20))) - 0.44);
+        outer = max(outer, dot(q, normalize(float3(-0.70, 0.40, 0.45))) - 0.44);
+        outer = max(outer, dot(q, normalize(float3(0.15, 0.30, -0.90))) - 0.44);
+        outer = max(outer, dot(q, normalize(float3(-0.45, 0.25, -0.75))) - 0.45);
+        outer = max(outer, dot(q, normalize(float3(0.50, 0.20, 0.80))) - 0.45);
+        outer = max(outer, -p.y);
+        float inner = sdEllipsoid(q - float3(0.0, 0.06, 0.0), float3(0.42, 0.36, 0.40));
+        float ang = atan2(q.z, q.x);
+        float rim = 0.08 + 0.06 * sin(ang * 5.0) + 0.03 * sin(ang * 11.0 + 1.3);
+        float shell = max(max(outer, -inner), q.y - rim);
+
+        float3 c0 = q - float3(0.0, 0.16, 0.0);
+        float k0 = sdOctahedron(c0 * float3(1.8, 1.0, 1.8), 0.46) * 0.55;
+        float3 c1 = q - float3(0.17, 0.10, 0.08);
+        c1.xy = rot2(c1.xy, 0.45);
+        float k1 = sdOctahedron(c1 * float3(1.9, 1.0, 1.9), 0.34) * 0.52;
+        float3 c2 = q - float3(-0.16, 0.09, 0.10);
+        c2.xy = rot2(c2.xy, -0.50);
+        float k2 = sdOctahedron(c2 * float3(1.9, 1.0, 1.9), 0.32) * 0.52;
+        float3 c3 = q - float3(0.04, 0.08, -0.18);
+        c3.yz = rot2(c3.yz, 0.50);
+        float k3 = sdOctahedron(c3 * float3(1.9, 1.0, 1.9), 0.30) * 0.52;
+        float3 c4 = q - float3(-0.13, 0.03, -0.10);
+        c4.xy = rot2(c4.xy, -0.35);
+        c4.yz = rot2(c4.yz, 0.35);
+        float k4 = sdOctahedron(c4 * float3(2.0, 1.0, 2.0), 0.26) * 0.5;
+        float3 c5 = q - float3(0.19, 0.03, -0.11);
+        c5.xy = rot2(c5.xy, 0.40);
+        c5.yz = rot2(c5.yz, 0.40);
+        float k5 = sdOctahedron(c5 * float3(2.0, 1.0, 2.0), 0.24) * 0.5;
+        float crystals = max(min(min(min(k0, k1), min(k2, k3)), min(k4, k5)), inner + 0.02);
+        crystals = min(crystals, k0);
+
+        addMat(res, shell, 0.0);
+        addMat(res, crystals, (flags > 0.5) ? 9.0 : 4.0);
         return res;
     }
 
@@ -1132,7 +1166,7 @@ float4 shade(ShaderInput i) {
         roughness = 0.36;
         metallic = 0.72;
     } else if (hit.y < 5.5) {
-        // 5: Neon magenta-violet (Spawn trim, Claimer spire/halo, Mineral/Extractor crystals)
+        // 5: Neon magenta-violet (Spawn trim, Claimer spire/halo, Extractor crystals)
         float core = pow(ndv, 1.35);
         albedo = lerp(float3(0.76, 0.14, 0.92), float3(1.0, 0.70, 1.0), core);
         roughness = 0.22;
@@ -1159,7 +1193,8 @@ float4 shade(ShaderInput i) {
         roughness = 0.90;
         metallic = 0.05;
     } else {
-        // 9: Glowing mineral in the object colour (a lab's contents and rim ring)
+        // 9: Glowing mineral in the object colour (a lab's contents and rim ring, a mineral's and a
+        // deposit's crystals)
         float core = pow(ndv, 1.35) * (0.55 + 0.45 * ndl);
         albedo = lerp(factionCol * 0.55, saturate(factionCol * 1.15 + 0.12), core);
         roughness = 0.22;
