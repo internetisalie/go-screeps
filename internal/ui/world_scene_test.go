@@ -58,7 +58,7 @@ func TestSceneSwitchRoom(t *testing.T) {
 	}
 }
 
-// Zoom holds the point under the pointer still and stays within 0.4–4.
+// Zoom holds the point under the pointer still and stays within 0.4–8.
 func TestSceneZoomAt(t *testing.T) {
 	sc, _, _ := testScene(t)
 	sc.painter.LastSize = geom.Size{W: 800, H: 600}
@@ -73,7 +73,7 @@ func TestSceneZoomAt(t *testing.T) {
 		t.Errorf("zoom %v; anchor offset %v -> %v", sc.cam.Zoom, before, after)
 	}
 	sc.zoomAt(100, anchor)
-	if sc.cam.Zoom != 4 {
+	if sc.cam.Zoom != 8 {
 		t.Errorf("zoom in past the limit: %v", sc.cam.Zoom)
 	}
 	sc.zoomAt(0.001, anchor)

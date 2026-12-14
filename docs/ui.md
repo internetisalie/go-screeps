@@ -104,7 +104,7 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   ([capture](captures/ui-loading.png)). It stays blank for the first 300 ms, so a warm cache does not
   flash it. The simulation waits until the shaders are done or another page is shown
   (`viewerState.releaseSim`).
-- **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 4×) about the pointer, right-drag
+- **Camera** (`world_surface.go`): drag pans, wheel zooms (0.4× to 8×) about the pointer, right-drag
   orbits. Panning across a room edge makes the neighbouring room current (`worldScene.recenterOnPan`);
   past the world's edge it recentres only along the axis that stays inside. Viewing never adds rooms:
   every switch (pan, minimap, room field, bookmark, bot card, event, sector map) refuses a room

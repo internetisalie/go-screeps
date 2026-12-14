@@ -191,7 +191,7 @@ func (s *worldScene) recenterOnPan() {
 
 func (s *worldScene) zoomAt(factor float32, anchor geom.Offset) {
 	oldZoom := s.cam.Zoom
-	newZoom := geom.Clamp32(oldZoom*factor, 0.4, 4.0)
+	newZoom := geom.Clamp32(oldZoom*factor, iso.MinZoom, iso.MaxZoom)
 	if newZoom == oldZoom {
 		return
 	}

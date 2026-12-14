@@ -112,13 +112,19 @@ func NewCamera() Camera {
 }
 
 // fitZoomFor returns the zoom factor that fits the 50x50 diamond inside sz.
+// MinZoom and MaxZoom bound the camera's zoom: at the most a tile is about 150 px wide.
+const (
+	MinZoom = 0.4
+	MaxZoom = 8.0
+)
+
 func fitZoomFor(sz geom.Size) float32 {
 	if sz.W <= 0 || sz.H <= 0 {
 		return 1.0
 	}
 	zx := (sz.W * 0.90) / (float32(GridSize) * BaseW)
 	zy := (sz.H * 0.90) / (float32(GridSize) * BaseH)
-	return geom.Clamp32(min(zx, zy), 0.4, 4.0)
+	return geom.Clamp32(min(zx, zy), MinZoom, MaxZoom)
 }
 
 // FitToSize scales and centers the 50x50 diamond inside sz with a comfortable margin.
