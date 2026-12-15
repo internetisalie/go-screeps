@@ -400,14 +400,15 @@ func useNPCScript(runner *lua.LocalRunner, user, src string, warn func(string, .
 }
 
 // attachSavedBots runs the bots a save lists, as placed, replaced and removed in the viewer, and
-// reports whether it listed any.
+// reports whether it listed any. A bot whose script does not load is not replaced by another:
+// ApplySavedBots holds its saved state for the next start.
 func attachSavedBots(runner *lua.LocalRunner, save *lua.SaveFile, warn func(string, ...any)) bool {
 	if save == nil || len(save.Bots) == 0 {
 		return false
 	}
 	for _, b := range save.Bots {
 		if err := runner.AttachBot(b.Name, lua.BotScript{Dir: b.Dir, Embedded: b.Embedded}); err != nil {
-			warn("failed to restore bot %q: %v", b.Name, err)
+			warn("failed to restore bot %q: %v; its Memory stays in the save until its script loads", b.Name, err)
 		}
 	}
 	return true

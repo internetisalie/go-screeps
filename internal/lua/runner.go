@@ -55,6 +55,8 @@ type LocalRunner struct {
 	listMu sync.RWMutex
 	bots   []*BotVM
 	npcs   []*NPCScript
+	// held are saved bots that are not running, under stepMu (held_bots.go).
+	held map[string]heldBot
 
 	// debugMu guards the debugger session (debug.go) and its state.
 	debugMu        sync.Mutex
@@ -119,62 +121,16 @@ func (r *LocalRunner) Bots() []*BotVM {
 	return out
 }
 
-// AddEmbeddedBot spawns username in roomName and loads its Lua scripts from fsys/subdir.
+// AddEmbeddedBot starts a new player username in roomName, as a new player's first room, running
+// the Lua scripts in fsys/subdir. A script that does not load, a room another player owns or one
+// with no room for a spawn leave the world as it was.
 func (r *LocalRunner) AddEmbeddedBot(username, roomName string, fsys fs.FS, subdir string) error {
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
-
-	roomName = strings.ToUpper(strings.TrimSpace(roomName))
-	if _, err := r.world.SpawnBot(username, roomName); err != nil {
-		return fmt.Errorf("spawn bot %q in %q: %w", username, roomName, err)
-	}
-	userID := r.world.EnsureUser(username)
-
-	vm := NewBotVM(username, userID)
-	if err := vm.LoadFS(fsys, subdir); err != nil {
-		vm.Close()
-		return fmt.Errorf("load embedded bot %q: %w", username, err)
-	}
-	r.listMu.Lock()
-	r.bots = append(r.bots, vm)
-	r.listMu.Unlock()
-
-	r.stateMu.Lock()
-	if r.activeRoom == "" {
-		r.activeRoom = roomName
-	}
-	r.stateMu.Unlock()
-
-	return nil
+	return r.addBot(username, roomName, BotScript{Embedded: subdir, FS: fsys}, false)
 }
 
-// AddDirBot spawns username in roomName and loads its Lua scripts from a local directory with hot-reload.
+// AddDirBot is AddEmbeddedBot for the Lua scripts in a local directory, reloaded when a file changes.
 func (r *LocalRunner) AddDirBot(username, roomName, dir string) error {
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
-
-	roomName = strings.ToUpper(strings.TrimSpace(roomName))
-	if _, err := r.world.SpawnBot(username, roomName); err != nil {
-		return fmt.Errorf("spawn bot %q in %q: %w", username, roomName, err)
-	}
-	userID := r.world.EnsureUser(username)
-
-	vm := NewBotVM(username, userID)
-	if err := vm.LoadDir(dir); err != nil {
-		vm.Close()
-		return fmt.Errorf("load dir bot %q: %w", username, err)
-	}
-	r.listMu.Lock()
-	r.bots = append(r.bots, vm)
-	r.listMu.Unlock()
-
-	r.stateMu.Lock()
-	if r.activeRoom == "" {
-		r.activeRoom = roomName
-	}
-	r.stateMu.Unlock()
-
-	return nil
+	return r.addBot(username, roomName, BotScript{Dir: dir}, false)
 }
 
 // existingBotUserInRoom checks whether username already owns a spawn or controller in roomName.
@@ -210,69 +166,61 @@ func (r *LocalRunner) existingBotUserInRoom(username, roomName string) (string, 
 	return "", false
 }
 
-// AttachEmbeddedBot attaches an embedded Lua bot to an existing owned room/user (e.g. imported via
-// ImportFullDBJSON) without overwriting existing structures, or falls back to SpawnBot if unowned.
+// AttachEmbeddedBot runs the Lua scripts in fsys/subdir for username's player in roomName, leaving
+// what it has there, such as an imported colony. If username has no spawn or controller there, it
+// starts there as AddEmbeddedBot does, and is refused the same.
 func (r *LocalRunner) AttachEmbeddedBot(username, roomName string, fsys fs.FS, subdir string) error {
-	r.stepMu.Lock()
-	defer r.stepMu.Unlock()
-
-	roomName = strings.ToUpper(strings.TrimSpace(roomName))
-	userID, exists := r.existingBotUserInRoom(username, roomName)
-	if !exists {
-		if _, err := r.world.SpawnBot(username, roomName); err != nil {
-			return fmt.Errorf("spawn bot %q in %q: %w", username, roomName, err)
-		}
-		userID = r.world.EnsureUser(username)
-	}
-
-	vm := NewBotVM(username, userID)
-	if err := vm.LoadFS(fsys, subdir); err != nil {
-		vm.Close()
-		return fmt.Errorf("load embedded bot %q: %w", username, err)
-	}
-	r.listMu.Lock()
-	r.bots = append(r.bots, vm)
-	r.listMu.Unlock()
-
-	r.stateMu.Lock()
-	if r.activeRoom == "" {
-		r.activeRoom = roomName
-	}
-	r.stateMu.Unlock()
-
-	return nil
+	return r.addBot(username, roomName, BotScript{Embedded: subdir, FS: fsys}, true)
 }
 
-// AttachDirBot attaches a disk-loaded Lua bot (with hot-reload) to an existing owned room/user
-// without overwriting existing structures, or falls back to SpawnBot if unowned.
+// AttachDirBot is AttachEmbeddedBot for the Lua scripts in a local directory, reloaded when a file
+// changes.
 func (r *LocalRunner) AttachDirBot(username, roomName, dir string) error {
+	return r.addBot(username, roomName, BotScript{Dir: dir}, true)
+}
+
+// addBot registers username's bot running s in roomName: on its own colony there when attach is
+// set and it has one, or else as a new player's first room. The script loads before anything is
+// placed, so every refusal leaves the world and the roster as they were.
+func (r *LocalRunner) addBot(username, roomName string, s BotScript, attach bool) error {
+	roomName = strings.ToUpper(strings.TrimSpace(roomName))
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
-
-	roomName = strings.ToUpper(strings.TrimSpace(roomName))
-	userID, exists := r.existingBotUserInRoom(username, roomName)
-	if !exists {
-		if _, err := r.world.SpawnBot(username, roomName); err != nil {
+	if r.botLocked(username) != nil {
+		return fmt.Errorf("%w: %q", ErrBotExists, username)
+	}
+	userID, owns := "", false
+	if attach {
+		userID, owns = r.existingBotUserInRoom(username, roomName)
+	}
+	if !owns {
+		if r.world.GetRoom(roomName) == nil {
+			return fmt.Errorf("spawn bot %q: room %q not found", username, roomName)
+		}
+		if _, owner := r.world.RoomOwner(roomName); owner != "" {
+			return fmt.Errorf("spawn bot %q: room %s is owned by %q", username, roomName, owner)
+		}
+	}
+	vm := NewBotVM(username, userID)
+	if err := vm.loadScript(s); err != nil {
+		vm.Close()
+		return fmt.Errorf("load bot %q: %w", username, err)
+	}
+	if !owns {
+		spawn, err := r.world.SpawnBot(username, roomName)
+		if err != nil {
+			vm.Close()
 			return fmt.Errorf("spawn bot %q in %q: %w", username, roomName, err)
 		}
-		userID = r.world.EnsureUser(username)
+		vm.UserID = spawn.User
 	}
-
-	vm := NewBotVM(username, userID)
-	if err := vm.LoadDir(dir); err != nil {
-		vm.Close()
-		return fmt.Errorf("load dir bot %q: %w", username, err)
-	}
-	r.listMu.Lock()
-	r.bots = append(r.bots, vm)
-	r.listMu.Unlock()
+	r.registerLocked(vm)
 
 	r.stateMu.Lock()
 	if r.activeRoom == "" {
 		r.activeRoom = roomName
 	}
 	r.stateMu.Unlock()
-
 	return nil
 }
 

@@ -363,13 +363,15 @@ func (r *LocalRunner) captureStateLocked() SaveFile {
 	}
 	r.stateMu.RUnlock()
 
-	return SaveFile{
+	sf := SaveFile{
 		World:    r.world.ExportState(),
 		Memories: memories,
 		Buckets:  buckets,
 		Viewer:   vs,
 		Bots:     r.savedBotsLocked(),
 	}
+	r.addHeldLocked(&sf)
+	return sf
 }
 
 func writeSaveFile(path string, sf SaveFile) error {
@@ -431,10 +433,13 @@ func LoadSaveFile(path string) (*SaveFile, error) {
 	return &sf, nil
 }
 
-// ApplySavedBots restores each registered bot's Memory and CPU bucket from sf.
+// ApplySavedBots restores each registered bot's Memory and CPU bucket from sf, and holds what sf
+// keeps for the bots it names that are not running (their scripts did not load), writing it into
+// every later save until a bot of that name is registered (HeldBots).
 func (r *LocalRunner) ApplySavedBots(sf *SaveFile) {
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
+	defer r.holdSavedLocked(sf)
 	for _, vm := range r.bots {
 		if vm == nil {
 			continue

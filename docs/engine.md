@@ -338,8 +338,17 @@ viewer's `-db -migrate`, and `sim-bench -db`).
 
 Writes are atomic (temp file, fsync, rename). The viewer autosaves every 100 ticks and on exit to
 `world_state.json` (see the top-level README for where); the next launch resumes from it and re-attaches
-bots by username, each with the script the save names. Lua globals, the bots' code, and the choice of
-NPC scripts are not saved.
+bots by username, each with the script the save names. A bot whose script does not load then is warned
+of and not replaced: its place in the roster, script, Memory and bucket are written back into every
+save until a bot of that name runs again, which takes them up (`internal/lua/held_bots.go`). Lua
+globals, the bots' code, and the choice of NPC scripts are not saved.
+
+**Adding a bot** (`LocalRunner` `AddEmbeddedBot`, `AddDirBot`, `AttachEmbeddedBot`, `AttachDirBot`,
+`PlaceBot`, `AttachBot`) loads its script before anything is placed. A new player's first room must
+exist and have no owner and room for a spawn (`World.SpawnBot` finds the tile before claiming the
+controller); a name already running is refused. Attaching runs a player on the colony it has in the
+room, or places it there as a new player when it has none. A refusal leaves the world and the bots as
+they were.
 
 **Removing a player** (`World.RemoveUser`) is leaving the game: creeps leave tombstones, owned
 structures become ruins, construction sites, flags and reservations go, owned controllers return to

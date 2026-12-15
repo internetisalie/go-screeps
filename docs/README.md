@@ -31,15 +31,13 @@ decisions are in the document named; `CQ-` items are in [quality.md](quality.md#
 
 | # | Step | Why here | Document | Waits for |
 | --- | --- | --- | --- | --- |
-| 1 | Bot registration and restore (CQ-01 to CQ-04): spawn only after the script loads, refuse another player's room, keep saved bots through a failed start, one lifecycle behind `PlaceBot` and `AttachBot` | Reproduced loss of saved Memory and corruption of room ownership | [quality.md](quality.md#defects) | — |
-| 2 | Test fonts (CQ-05) | UI tests panic on a machine without fonts; small | [quality.md](quality.md#coverage) | — |
-| 3 | Renderer tests (CQ-11), starting with the picking against drawing mismatch on stacks | Phase 4 adds models to the least tested file; tests first make that safe | [quality.md](quality.md#renderer) | — |
-| 4 | Industry Phase 4: power banks, power spawn and GPL, observer, power creeps with the powers needed first | The next feature | [industry.md](industry.md) | — |
-| 5 | Industry Phase 5: factory levels 1–5 and the full commodity chains | Completes industry | [industry.md](industry.md) | Step 4 |
-| 6 | Shipments on the Colonies sector map, which finishes UC-10.5 | The one partial use case | [ui-use-cases.md](ui-use-cases.md) | A Colonies sector map |
+| 1 | Industry Phase 4: power banks, power spawn and GPL, observer, power creeps with the powers needed first; renderer tests (CQ-11) for the code its models touch, starting with the picking against drawing mismatch on stacks | The next feature; the renderer is the least tested code | [industry.md](industry.md), [quality.md](quality.md#renderer) | — |
+| 2 | Industry Phase 5: factory levels 1–5 and the full commodity chains | Completes industry | [industry.md](industry.md) | Step 1 |
+| 3 | Shipments on the Colonies sector map, which finishes UC-10.5 | The one partial use case | [ui-use-cases.md](ui-use-cases.md) | A Colonies sector map |
 
 Work that fits between steps, since nothing waits on it, most important first:
 
+- **Test fonts** (CQ-05), with CI running the UI tests: they panic on a machine without fonts.
 - **Measurement** (CQ-07 to CQ-10): coverage in CI, engine and monitoring timed apart, productivity and
   Lua-error checks in the replays, hot-path benchmarks. Before tuning bots or chasing TPS.
 - **Strategy contracts** (CQ-06, CQ-16, CQ-17): annotations that match both arbiters, arbiters tested

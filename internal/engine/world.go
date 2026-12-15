@@ -582,6 +582,13 @@ func (w *World) SpawnBot(username, roomName string) (*Entity, error) {
 		return nil, fmt.Errorf("room %q not found", roomName)
 	}
 
+	// Find a clear walkable tile near the center with at least 4 walkable neighbors, before
+	// changing anything, so a room with none is left as it was.
+	sx, sy, found := findSpawnTile(room)
+	if !found {
+		return nil, fmt.Errorf("no clear spawn tile found in room %q", roomName)
+	}
+
 	userID := w.ensureUserLocked(username)
 
 	// Claim controller at RCL 1.
@@ -603,12 +610,6 @@ func (w *World) SpawnBot(username, roomName string) (*Entity, error) {
 				e.Energy = SourceEnergyCapacity
 			}
 		}
-	}
-
-	// Find a clear walkable tile near the center with at least 4 walkable neighbors.
-	sx, sy, found := findSpawnTile(room)
-	if !found {
-		return nil, fmt.Errorf("no clear spawn tile found in room %q", roomName)
 	}
 
 	spawnID := w.nextEntityID("spawn")

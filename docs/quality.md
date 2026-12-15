@@ -5,57 +5,11 @@ renderer, tooling and tests: known defects with their reproductions, the coverag
 baseline, and where the code should be separated to compose. The [Roadmap](README.md#roadmap) orders
 the work in [Open](#open) with the features.
 
-**Status (2026-12-14):** three defects in bot registration and saved-state restore are reproduced and
-open (CQ-01 to CQ-03). Lint and vet are clean and no function exceeds the complexity limit. Go
-statement coverage is 72.8%; the renderer is the largest gap.
+**Status (2026-12-14):** no reproduced defect is open; one suspected mismatch in picking is unchecked
+(CQ-11). Lint and vet are clean and no function exceeds the complexity limit. Go statement coverage is
+72.8%; the renderer is the largest gap.
 
-## Defects
-
-### Registration, retries and ownership (CQ-01, CQ-03)
-
-The four source-specific methods in `internal/lua/runner.go` share a failure. `AddEmbeddedBot` and
-`AddDirBot` spawn before loading the script. `AttachEmbeddedBot` and `AttachDirBot` fall back to
-spawning when the user does not own a spawn or controller in the room, and that lookup does not tell
-an empty room from another player's room.
-
-**Reproduction:** generate `W9N7` with seed 42 in a fresh world and run these in sequence on one local
-runner, with an empty `fstest.MapFS` for the missing script and a `main.lua` returning `function() end`
-for the valid one.
-
-| Operation | Owner | Spawns | Registered bots |
-| --- | --- | ---: | ---: |
-| Initial state | None | 0 | 0 |
-| `AddEmbeddedBot` for A, missing script (returns an error) | A | 1 | 0 |
-| Retry for A, valid script | A | 2 | 1 |
-| `AttachEmbeddedBot` for B in the same room | B | 3 | 2 |
-
-`internal/engine/world.go` `SpawnBot` also updates the controller and sources before it checks for a
-clear spawn tile (found by reading, not reproduced). `internal/lua/bot_slots.go` `PlaceBot` checks
-ownership and loads the script before spawning: the common implementation starts from it.
-
-**Done when:** tests cover embedded and directory scripts, a blocked room, duplicate registration and
-a conflicting owner. A rejected operation leaves controller level, progress, ownership, source energy,
-spawns and the bot roster unchanged; a successful retry makes exactly one spawn and one running bot;
-attaching an existing player keeps its colony. The viewer's rival fallback (`internal/ui/session.go`
-`attachRival`, used when startup has no saved roster) is tested for a rival room the home player has
-conquered, as `cmd/sim-bench/attach_test.go` `TestAttachBotsLeavesConqueredRivalRoom` tests the
-benchmark's.
-
-### Partial startup restore erases bot state (CQ-02)
-
-`internal/ui/session.go` `attachSavedBots` warns on a failed attachment and still reports the roster
-handled. `internal/lua/persist.go` `ApplySavedBots` restores Memory and CPU buckets only for registered
-VMs, `captureStateLocked` writes only those back out, and the runner saves on close.
-
-**Reproduction:** in a world owned by A, give a saved roster holding A with a missing script directory
-and Memory `{"foo":1}`. Call `attachSavedBots`, apply the saved Memory, set a one-tick autosave and
-step once: the restore warns and returns `true`, and the save holds `Bots=[]` and `Memories={}`.
-
-**Done when:** tests cover a missing sole bot and one missing bot among several. After an autosave and
-after closing, the original script references, Memory and CPU buckets are recoverable, and restoring
-the directory resumes the bot with its state. Staging every VM before activation, as
-`internal/lua/restore.go` `PrepareRestore` does for snapshots, is the preferred shape; if a partial
-start stays supported, unavailable entries are kept explicitly and the user is shown how to recover.
+## Suspected defects
 
 ### Picking against drawing on a stack (CQ-11)
 
@@ -154,8 +108,8 @@ snapshots, render preparation and spawn arbitration have none.
 ## Composability
 
 - **Bot lifecycle.** `internal/lua/bot_slots.go` (`BotScript`, `PlaceBot`, `AttachBot`) is the common
-  vocabulary; placement, attachment, replacement and removal stay distinct and the source-specific
-  wrappers delegate to shared checks. When new simulations, restores, imports and benchmarks may create
+  vocabulary, and the source-specific methods in `runner.go` share one checked path (`addBot`).
+  When new simulations, restores, imports and benchmarks may create
   players or substitute scripts is one policy, shared by the viewer and `sim-bench`, with warnings and
   CLI output left at the entry points.
 - **Strategy contracts.** The shared modules, room facts and two arbiters of [strategy.md](strategy.md)
@@ -196,10 +150,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 
 | ID | Priority | Effort | Work, and how it is checked |
 | --- | --- | --- | --- |
-| CQ-01 | Must | M | Registration is transactional: a failed load or blocked placement leaves the room unchanged; a retry makes one spawn. |
-| CQ-02 | Must | M | Saved bots survive a partial startup failure, autosave, close and recovery. |
-| CQ-03 | Must | M | Conflicting ownership is refused; conquered-room behaviour checked in the viewer and the benchmark. |
-| CQ-04 | Must | M | The lifecycle methods consolidated behind the same placement and attachment tests. |
 | CQ-05 | Must | S | Deterministic test fonts: UI tests pass on a machine with no system fonts. |
 | CQ-06 | Should | S | Lua annotations and examples match both arbiters. |
 | CQ-07 | Should | S | Package and aggregate Go coverage published in CI with one denominator. |

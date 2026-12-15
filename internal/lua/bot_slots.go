@@ -178,18 +178,18 @@ func (r *LocalRunner) PlaceBot(username, roomName string, s BotScript) error {
 	if owner, _ := r.world.RoomOwner(roomName); owner != "" {
 		return fmt.Errorf("room %s is owned", roomName)
 	}
-	vm := NewBotVM(username, r.world.EnsureUser(username))
+	vm := NewBotVM(username, "")
 	if err := vm.loadScript(s); err != nil {
 		vm.Close()
 		return err
 	}
-	if _, err := r.world.SpawnBot(username, roomName); err != nil {
+	spawn, err := r.world.SpawnBot(username, roomName)
+	if err != nil {
 		vm.Close()
 		return err
 	}
-	r.listMu.Lock()
-	r.bots = append(r.bots, vm)
-	r.listMu.Unlock()
+	vm.UserID = spawn.User
+	r.registerLocked(vm)
 	vm.logSystem(roomName, fmt.Sprintf("Placed in %s with %s", roomName, s.Label()))
 	return nil
 }
@@ -214,9 +214,7 @@ func (r *LocalRunner) AttachBot(username string, s BotScript) error {
 		vm.Close()
 		return fmt.Errorf("load bot %q: %w", username, err)
 	}
-	r.listMu.Lock()
-	r.bots = append(r.bots, vm)
-	r.listMu.Unlock()
+	r.registerLocked(vm)
 	return nil
 }
 
