@@ -35,6 +35,9 @@ type Entity struct {
 
 	Hits    int
 	HitsMax int
+	// HalfHit is half a hit of damage owed: a power bank strikes back with half the damage it
+	// takes, which the reference keeps as a fractional hits value (powerbanks.go).
+	HalfHit bool
 
 	Store                 map[string]int
 	StoreCapacity         int
@@ -187,6 +190,8 @@ type Room struct {
 	events         []RoomEvent // the last tick's event log; see events.go
 	// InvaderGoal is the energy harvested that brings the next raid; 0 is InvadersEnergyGoal.
 	InvaderGoal int
+	// PowerBankTime is when genPowerBanks next puts a bank here, 0 until it first sees the room.
+	PowerBankTime int64
 }
 
 // World holds the complete simulation state across all rooms.
@@ -1099,7 +1104,7 @@ func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject
 	snapshotIndustryFields(e, raw, now)
 }
 
-// snapshotIndustryFields puts a deposit's or factory's fields in raw, with the cooldown left at
+// snapshotIndustryFields puts a deposit's, power bank's or factory's fields in raw, with the cooldown left at
 // now for the viewer's press and arc.
 func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
 	switch e.Type {
@@ -1108,6 +1113,8 @@ func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
 		raw["depositType"] = e.DepositType
 		raw["harvested"] = float64(e.Harvested)
 		raw["lastCooldown"] = float64(DepositCooldown(e.Harvested))
+		raw["decayTime"] = float64(e.DecayTime)
+	case StructurePowerBank:
 		raw["decayTime"] = float64(e.DecayTime)
 	case StructureFactory:
 		raw["cooldown"] = float64(max(e.CooldownTime-now, 0))
@@ -1447,7 +1454,7 @@ func importRoomTombstone(doc *dbObject, r *Room, id string) {
 }
 
 // importRoomNatural installs what the world puts in a room rather than a player: sources,
-// minerals, deposits and keeper lairs.
+// minerals, deposits, power banks and keeper lairs.
 func importRoomNatural(doc *dbObject, r *Room, id string) {
 	switch doc.Type {
 	case TypeSource:
@@ -1456,6 +1463,11 @@ func importRoomNatural(doc *dbObject, r *Room, id string) {
 		importRoomMineral(doc, r, id)
 	case TypeDeposit:
 		r.Entities[id] = &Entity{ID: id, Type: TypeDeposit, Room: r.Name, X: doc.X, Y: doc.Y, DepositType: doc.DepositType, Harvested: doc.Harvested, CooldownTime: doc.CooldownTime, DecayTime: doc.DecayTime}
+	case StructurePowerBank:
+		r.Entities[id] = &Entity{
+			ID: id, Type: StructurePowerBank, Room: r.Name, X: doc.X, Y: doc.Y, Hits: doc.Hits, HitsMax: PowerBankHits,
+			DecayTime: doc.DecayTime, Store: copyIntMap(doc.Store),
+		}
 	case StructureKeeperLair:
 		r.Entities[id] = &Entity{ID: id, Type: StructureKeeperLair, Room: r.Name, X: doc.X, Y: doc.Y, NextSpawnTime: doc.NextSpawnTime}
 	}
@@ -1465,7 +1477,7 @@ func (doc *dbObject) install(r *Room, id string) {
 	switch doc.Type {
 	case StructureController:
 		importRoomController(doc, r, id)
-	case TypeSource, TypeMineral, TypeDeposit, StructureKeeperLair:
+	case TypeSource, TypeMineral, TypeDeposit, StructurePowerBank, StructureKeeperLair:
 		importRoomNatural(doc, r, id)
 	case StructureSpawn:
 		importRoomSpawn(doc, r, id)

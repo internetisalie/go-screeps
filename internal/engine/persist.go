@@ -53,6 +53,8 @@ type RoomState struct {
 	Entities []EntityState `json:"entities"`
 
 	InvaderGoal int `json:"invaderGoal,omitempty"`
+	// PowerBankTime is when the room gets its next power bank.
+	PowerBankTime int64 `json:"powerBankTime,omitempty"`
 }
 
 // EntityState is a JSON-serializable snapshot of a single Entity.
@@ -67,6 +69,8 @@ type EntityState struct {
 
 	Hits    int `json:"hits,omitempty"`
 	HitsMax int `json:"hitsMax,omitempty"`
+	// HalfHit is the half hit a power bank's hit-back left owing (powerbanks.go).
+	HalfHit bool `json:"halfHit,omitempty"`
 
 	Store                 map[string]int `json:"store,omitempty"`
 	StoreCapacity         int            `json:"storeCapacity,omitempty"`
@@ -209,6 +213,7 @@ func entityToState(e *Entity) EntityState {
 		Name:                  e.Name,
 		Hits:                  e.Hits,
 		HitsMax:               e.HitsMax,
+		HalfHit:               e.HalfHit,
 		Store:                 cloneIntMap(e.Store),
 		StoreCapacity:         e.StoreCapacity,
 		StoreCapacityResource: cloneIntMap(e.StoreCapacityResource),
@@ -278,6 +283,7 @@ func stateToEntity(es EntityState) *Entity {
 		Name:                  es.Name,
 		Hits:                  es.Hits,
 		HitsMax:               es.HitsMax,
+		HalfHit:               es.HalfHit,
 		Store:                 cloneIntMap(es.Store),
 		StoreCapacity:         es.StoreCapacity,
 		StoreCapacityResource: cloneIntMap(es.StoreCapacityResource),
@@ -364,10 +370,11 @@ func (w *World) ExportState() WorldState {
 		}
 
 		rooms = append(rooms, RoomState{
-			Name:        r.Name,
-			Terrain:     r.TerrainString(),
-			Entities:    entities,
-			InvaderGoal: r.InvaderGoal,
+			Name:          r.Name,
+			Terrain:       r.TerrainString(),
+			Entities:      entities,
+			InvaderGoal:   r.InvaderGoal,
+			PowerBankTime: r.PowerBankTime,
 		})
 	}
 
@@ -519,9 +526,10 @@ func restoreRooms(st WorldState, maxID uint64, newRooms map[string]*Room) (uint6
 		}
 
 		room := &Room{
-			Name:        roomName,
-			Entities:    make(map[string]*Entity, len(rs.Entities)),
-			InvaderGoal: rs.InvaderGoal,
+			Name:          roomName,
+			Entities:      make(map[string]*Entity, len(rs.Entities)),
+			InvaderGoal:   rs.InvaderGoal,
+			PowerBankTime: rs.PowerBankTime,
 		}
 		for i := 0; i < len(rs.Terrain) && i < RoomSize*RoomSize; i++ {
 			switch rs.Terrain[i] {

@@ -114,6 +114,23 @@ func (w *World) AddFixtureStructure(user, roomName, st string, x, y int) (string
 	return e.ID, nil
 }
 
+// AddFixturePowerBank places a power bank holding power on (x, y), with hits hits and its full
+// decay time ahead, and returns its id.
+func (w *World) AddFixturePowerBank(roomName string, x, y, power, hits int) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	room := w.Rooms[roomName]
+	if room == nil {
+		return "", fmt.Errorf("no room %s", roomName)
+	}
+	if !InBounds(x, y) || power <= 0 || hits <= 0 || hits > PowerBankHits {
+		return "", fmt.Errorf("room %s: power bank at %d,%d with %d power and %d hits is not possible", roomName, x, y, power, hits)
+	}
+	id := w.addPowerBank(room, x, y, power, w.GameTime-1+PowerBankDecay)
+	room.Entities[id].Hits = hits
+	return id, nil
+}
+
 // AddFixtureDeposit places a deposit of the highway room's type on (x, y), harvested times
 // over already (which sets its lastCooldown), and returns its id.
 func (w *World) AddFixtureDeposit(roomName string, x, y, harvested int) (string, error) {

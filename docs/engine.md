@@ -311,6 +311,19 @@ worlds with highway rooms get deposits. A creep harvests 1 a WORK part (boosts a
 cooldown becomes `ceil(0.001 × harvested^1.2)` when that is over 1, and it goes 50,000 ticks after
 its last harvest.
 
+### Power banks
+
+Power banks also appear while the world runs (`internal/engine/powerbanks.go`, the reference's
+`cronjobs.js genPowerBanks`), every 300 ticks, in worlds with highway rooms. The first run gives each
+highway room a time 37,500 to 62,500 ticks ahead; once that has passed the room gets a bank and a new
+time. The bank goes on a wall tile at 5 to 44 with open ground beside it, and holds 500 to 5,000
+power, with 5,000 more in 30% of banks. It has 2,000,000 hits and no owner, and it goes 5,000 ticks
+after it appears. Whatever damages it (attack, ranged attack, ranged mass attack, which hits it though
+no one owns it) takes half that damage back, logged as an `EVENT_ATTACK` of type hit back. The
+reference keeps the half hit from an odd amount as fractional hits; here the creep owes it
+(`Entity.HalfHit`) until the next half lands. Nothing withdraws from a bank. Destroyed, it leaves a
+ruin holding its power for 10 ticks.
+
 **Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
 a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it
 places built at once (`World.SandboxCompleteSites`) until it places nothing but walls and ramparts

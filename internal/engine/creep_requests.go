@@ -284,6 +284,9 @@ func (r WithdrawRequest) validate(v actorContext) int {
 	if code := withdrawOwnerCode(v, target); code != OK {
 		return code
 	}
+	if target.Type == StructurePowerBank {
+		return ErrInvalidTarget // game/creeps.js, withdraw.js: a bank's power is had by breaking it
+	}
 	// game/creeps.js: a target with no room for the resource and none of it, a tombstone
 	// aside, is no target; a road, wall or controller has no store at all.
 	if target.Type != TypeTombstone && target.Capacity(res) <= 0 && target.Store[res] <= 0 {
@@ -334,6 +337,9 @@ func (r WithdrawRequest) apply(a creepContext) {
 	// withdraw.js: blocked under another player's safe mode, and for anything not the
 	// creep's own when a rampart that is not the creep's covers it.
 	if safeModeBlocks(a.w, room, actor.User) || (target.User != actor.User && hostileRampartAt(room, target.X, target.Y, actor.User)) {
+		return
+	}
+	if target.Type == StructurePowerBank {
 		return
 	}
 	amt := r.Amount
@@ -394,6 +400,7 @@ var obstacleTypes = map[string]bool{
 	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
 	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
 	StructureInvaderCore: true, StructureTerminal: true, StructureLab: true, StructureFactory: true, TypeDeposit: true,
+	StructurePowerBank: true,
 }
 
 // buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type
@@ -839,6 +846,7 @@ func (r AttackRequest) apply(a creepContext) {
 			room.logAttack(effective, actor, back, EventAttackTypeHitBack)
 		}
 	}
+	powerBankHitBack(w, room, actor, effective, dmg, deltas)
 	room.logAttack(actor, effective, dmg, EventAttackTypeMelee)
 	actor.SetAction("attack", target.X, target.Y)
 }
@@ -881,6 +889,7 @@ func (r RangedAttackRequest) apply(a creepContext) {
 	}
 	effective := combatTarget(room, target)
 	deltas.addDamage(effective, dmg)
+	powerBankHitBack(w, room, actor, effective, dmg, deltas)
 	room.logAttack(actor, effective, dmg, EventAttackTypeRanged)
 	actor.SetAction("rangedAttack", target.X, target.Y)
 }
@@ -907,10 +916,10 @@ func (r RangedMassAttackRequest) apply(a creepContext) {
 	if parts == 0 || safeModeBlocks(w, room, actor.User) {
 		return
 	}
-	// rangedMassAttack.js: every other player's object within 3, a rampart once, and nothing
-	// standing under a rampart.
+	// rangedMassAttack.js: every other player's object and any power bank within 3, a rampart
+	// once, and nothing standing under a rampart.
 	for _, target := range room.Entities {
-		if target.User == "" || target.User == actor.User || target.Hits <= 0 || (target.Type == TypeCreep && target.Spawning) {
+		if (target.User == "" && target.Type != StructurePowerBank) || target.User == actor.User || target.Hits <= 0 || (target.Type == TypeCreep && target.Spawning) {
 			continue
 		}
 		dist := ChebyshevDist(actor.X, actor.Y, target.X, target.Y)
@@ -925,6 +934,7 @@ func (r RangedMassAttackRequest) apply(a creepContext) {
 		}
 		dmg := bodyPower(actor.Body, PartRangedAttack, "rangedMassAttack", RangedMassAttackPower[dist])
 		deltas.addDamage(target, dmg)
+		powerBankHitBack(w, room, actor, target, dmg, deltas)
 		room.logAttack(actor, target, dmg, EventAttackTypeRangedMass)
 	}
 	actor.SetAction("rangedMassAttack", actor.X, actor.Y)

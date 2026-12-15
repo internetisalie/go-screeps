@@ -201,6 +201,8 @@ func structureBlip(e *engine.Entity, sty *viewerStyle, w *engine.World, primaryO
 		return sty.Map.Source, 2.0, true // muted gold
 	case engine.TypeDeposit:
 		return sty.Map.Deposit, 2.6, true
+	case engine.StructurePowerBank:
+		return sty.Map.PowerBank, 3.0, true
 	case engine.StructureSpawn, engine.StructureController:
 		switch {
 		case e.User == "":

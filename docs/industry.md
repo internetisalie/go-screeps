@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-13):** Phases 1, 2 and 3 are done; Phase 4 is next. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-15):** Phases 1, 2 and 3 are done; Phase 4 is under way (task 1 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -316,6 +316,41 @@ rooms and can go in either order; Phase 5 needs both.
   selection card and the Bots rail; GPL beside GCL.
 - **Parity fixes it brings.** The power creep movement and road wear rows, `EVENT_POWER`, and
   the powers' effects on sources, minerals and storage as each power is built.
+- **Done when** `starter` on the industry preset at RCL 8 cracks a power bank, brings its power
+  home, processes it to GPL 1, and keeps a power creep generating ops.
+
+**Tasks, in order.** Each lists what it depends on and how it is tested.
+
+1. **Power banks in the engine.** Done (`internal/engine/powerbanks.go`): `RESOURCE_POWER`;
+   `powerBank` with 2,000,000 hits, 500–5,000 power (30% of banks get 5,000 more) and a 5,000-tick
+   decay; `genPowerBanks` every 300 ticks gives each highway room a bank every 37,500–62,500 ticks,
+   on a wall tile with open ground beside it. Any attack on a bank returns half its damage to the
+   attacker, an odd half owed until the next (`Entity.HalfHit`); ranged mass attack hits it;
+   withdraw is refused; destroyed, it leaves a ruin holding its power for 10 ticks. Saved, imported
+   from `db.json`, an obstacle, and on the minimap (`internal/engine/powerbanks_test.go`).
+   [engine.md](engine.md#power-banks) has the rules.
+2. **Power bank Lua API.** `StructurePowerBank` (`power`, `ticksToDecay`, owner `Power Bank`),
+   `STRUCTURE.POWER_BANK`, `RESOURCE.POWER`, `screeps.POWER_BANK`. Depends on 1. Lua tests.
+3. **Power spawn and GPL.** `StructurePowerSpawn` (1 at RCL 8, 5,000 energy and 100 power),
+   `processPower` (1 power and 50 energy into GPL a tick), a player's power total, `Game.gpl`
+   (`level`, `progress`, `progressTotal`). Engine and Lua tests.
+4. **Observer.** `StructureObserver` (1 at RCL 8, range 10) and `observeRoom`: the room is visible
+   to its owner on the next tick. Engine and Lua tests.
+5. **Power creeps.** Created against free GPL levels, spawned at a power spawn, renewed at one or
+   at a power bank, 5,000 ticks of life; moving (road wear 100), carrying, `transfer`, `withdraw`,
+   `pickup`, `drop`, `say`, `suicide`, `upgrade`; `Game.powerCreeps`, `FIND_*POWER_CREEPS`,
+   `LOOK_POWER_CREEPS`; tombstones. Depends on 3. Engine and Lua tests.
+6. **First powers.** `usePower` with `GENERATE_OPS` and `OPERATE_FACTORY`, `enableRoom`,
+   `EVENT_POWER`, `POWER_INFO` and the `PWR_*` constants. Depends on 5.
+7. **`starter` bank party.** Observer or scout finds banks; the colony sends attackers and healers
+   to one it can crack before it decays, then haulers for the power. Scenarios and rules tests.
+   Depends on 1, 2 and 4.
+8. **`starter` power.** Builds the power spawn and observer at RCL 8, processes power, and keeps a
+   power creep that generates ops. Depends on 3, 5 and 6.
+9. **Benchmarks and Done when.** `ColonyOutput` counts power harvested and processed; a test runs
+   Phase 4's Done when on the industry preset.
+10. **Viewer.** Power bank, power spawn, observer and power creep models and cards; power creeps in
+    the Bots rail; GPL beside GCL.
 
 ## Phase 5 — Factory levels and full commodity chains
 

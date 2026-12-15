@@ -24,6 +24,7 @@ type combatDeltas struct {
 	w      *World
 	damage map[*Entity]int
 	heal   map[*Entity]int
+	halves map[*Entity]int // half-hits of damage: a power bank's hit-back is half the damage
 	order  []*Entity
 	seen   map[*Entity]bool
 }
@@ -33,6 +34,7 @@ func newCombatDeltas(w *World) *combatDeltas {
 		w:      w,
 		damage: make(map[*Entity]int),
 		heal:   make(map[*Entity]int),
+		halves: make(map[*Entity]int),
 		seen:   make(map[*Entity]bool),
 	}
 }
@@ -50,6 +52,18 @@ func (d *combatDeltas) addDamage(e *Entity, amt int) {
 		d.order = append(d.order, e)
 	}
 	d.damage[e] += amt
+}
+
+// addHalfDamage buffers half of amt for a creep, keeping an odd half to land with the next.
+func (d *combatDeltas) addHalfDamage(e *Entity, amt int) {
+	if e == nil || amt <= 0 || e.Type != TypeCreep {
+		return
+	}
+	if !d.seen[e] {
+		d.seen[e] = true
+		d.order = append(d.order, e)
+	}
+	d.halves[e] += amt
 }
 
 func (d *combatDeltas) addHeal(e *Entity, amt int) {
@@ -92,6 +106,15 @@ func (d *combatDeltas) damageStructure(e *Entity, amt int) {
 func (d *combatDeltas) apply(w *World) {
 	for _, e := range d.order {
 		dmg, heal := d.damage[e], d.heal[e]
+		if halves := d.halves[e]; halves > 0 {
+			// The reference keeps the half as fractional hits; a creep at 0.5 still lives, as one
+			// at 1 owing half a hit does here.
+			if e.HalfHit {
+				halves++
+			}
+			dmg += halves / 2
+			e.HalfHit = halves%2 == 1
+		}
 		if dmg > 0 {
 			dmg = applyToughDamage(e.Body, dmg)
 		}

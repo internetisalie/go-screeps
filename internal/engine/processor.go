@@ -112,6 +112,7 @@ func (w *World) Step() {
 	w.genStrongholdsLocked()
 	w.expandStrongholdsLocked()
 	w.genDepositsLocked(roomNames)
+	w.genPowerBanksLocked(roomNames)
 }
 
 func activateQueuedSafeModes(safeModeIntents []authorized[ActivateSafeModeRequest], w *World) {
@@ -453,7 +454,7 @@ func tickCreep(e *Entity, w *World, id string, room *Room) {
 }
 
 // tickNatural ticks what the world puts in a room rather than a player: sources, minerals,
-// deposits and keeper lairs.
+// deposits, power banks and keeper lairs.
 func tickNatural(e *Entity, w *World, id string, room *Room, ctrl *Entity) {
 	switch e.Type {
 	case TypeSource:
@@ -462,6 +463,8 @@ func tickNatural(e *Entity, w *World, id string, room *Room, ctrl *Entity) {
 		tickMineral(e, w)
 	case TypeDeposit:
 		tickDeposit(e, w, id, room)
+	case StructurePowerBank:
+		tickPowerBank(e, w, id, room)
 	case StructureKeeperLair:
 		tickKeeperLair(e, w, room)
 	}
@@ -472,7 +475,7 @@ func tickRoomEntity(w *World, room *Room, e *Entity, id string, ctrl *Entity, en
 	switch e.Type {
 	case StructureSpawn:
 		tickSpawn(e, energyAvailable, regen)
-	case TypeSource, TypeMineral, TypeDeposit, StructureKeeperLair:
+	case TypeSource, TypeMineral, TypeDeposit, StructurePowerBank, StructureKeeperLair:
 		tickNatural(e, w, id, room, ctrl)
 	case StructureExtractor:
 		tickExtractor(e)
