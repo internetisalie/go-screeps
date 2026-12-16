@@ -240,6 +240,13 @@ func tuningTables() map[string]map[string]rt.Value {
 		"TOWER":        {"CAPACITY": i(engine.TowerCapacity)},
 		"RUIN":         {"DECAY": i(engine.RuinDecay)},
 		"INVADER_CORE": {"HITS": i(engine.InvaderCoreHits)},
+		"POWER_SPAWN": {
+			"HITS":            i(engine.PowerSpawnHits),
+			"ENERGY_CAPACITY": i(engine.PowerSpawnEnergyCapacity),
+			"POWER_CAPACITY":  i(engine.PowerSpawnPowerCapacity),
+			"ENERGY_RATIO":    i(engine.PowerSpawnEnergyRatio),
+		},
+		"POWER_LEVEL": {"MULTIPLY": i(engine.PowerLevelMultiply), "POW": i(engine.PowerLevelPow)},
 		"POWER_BANK": {
 			"HITS":          i(engine.PowerBankHits),
 			"CAPACITY_MAX":  i(engine.PowerBankCapacityMax),
@@ -398,6 +405,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"KEEPER_LAIR":  engine.StructureKeeperLair,
 		"INVADER_CORE": engine.StructureInvaderCore,
 		"POWER_BANK":   engine.StructurePowerBank,
+		"POWER_SPAWN":  engine.StructurePowerSpawn,
 	})))
 
 	// EFFECT.*: the ids in an object's effects list.
@@ -673,6 +681,12 @@ func (vm *BotVM) initMetatables() {
 		"destroy":         {vm.structureDestroy, 1},
 	})
 
+	vm.powerSpawnMT = makeMT(map[string]methodSpec{
+		"processPower": {vm.powerSpawnProcess, 1},
+		"isActive":     {vm.structureIsActive, 1},
+		"destroy":      {vm.structureDestroy, 1},
+	})
+
 	vm.factoryMT = makeMT(map[string]methodSpec{
 		"produce":  {vm.factoryProduce, 2},
 		"isActive": {vm.structureIsActive, 1},
@@ -798,12 +812,18 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 
 	vm.rlockWorld()
 	gclLevel, gclProgress, gclTotal := world.UserGCLInfoLocked(vm.UserID)
+	gplLevel, gplProgress, gplTotal := world.UserGPLInfoLocked(vm.UserID)
 	vm.runlockWorld()
 	gclTbl := rt.NewTable()
 	tblSet(gclTbl, "level", rt.IntValue(int64(gclLevel)))
 	tblSet(gclTbl, "progress", rt.IntValue(int64(gclProgress)))
 	tblSet(gclTbl, "progressTotal", rt.IntValue(int64(gclTotal)))
 	tblSet(game, "gcl", rt.TableValue(gclTbl))
+	gplTbl := rt.NewTable()
+	tblSet(gplTbl, "level", rt.IntValue(int64(gplLevel)))
+	tblSet(gplTbl, "progress", rt.IntValue(int64(gplProgress)))
+	tblSet(gplTbl, "progressTotal", rt.IntValue(int64(gplTotal)))
+	tblSet(game, "gpl", rt.TableValue(gplTbl))
 	tblSet(game, "market", vm.newMarket())
 
 	mapTbl := rt.NewTable()
@@ -3098,6 +3118,17 @@ func (vm *BotVM) factoryProduce(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	res, _ := argAt(c, 1).TryString()
 	vm.charge(chargeIntent)
 	code := vm.world.QueueProduce(vm.UserID, engine.ProduceRequest{FactoryID: id, ResourceType: res})
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// powerSpawnProcess is StructurePowerSpawn.processPower().
+func (vm *BotVM) powerSpawnProcess(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	vm.charge(chargeIntent)
+	code := vm.world.QueueProcessPower(vm.UserID, engine.ProcessPowerRequest{SpawnID: id})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 

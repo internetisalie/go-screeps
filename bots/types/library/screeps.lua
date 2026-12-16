@@ -58,6 +58,12 @@ function GameMap.getRoomLinearDistance(roomName1, roomName2, continuous) end
 ---@field progress integer
 ---@field progressTotal integer
 
+---Global Power Level: power processed at power spawns. Level n needs POWER_LEVEL.MULTIPLY × n^POWER_LEVEL.POW in all.
+---@class GameGPL
+---@field level integer
+---@field progress integer power past the current level
+---@field progressTotal integer power from the current level to the next
+
 ---@class MarketOrder
 ---@field id string
 ---@field created integer tick the order was created
@@ -163,6 +169,7 @@ function GameMarket.extendOrder(orderId, addAmount) end
 ---@field flags table<string, Flag> Your flags keyed by name
 ---@field cpu GameCPU
 ---@field gcl GameGCL
+---@field gpl GameGPL
 ---@field map GameMap
 ---@field market GameMarket
 local Game = {}
@@ -358,6 +365,7 @@ function Game.getObjectById(id) end
 ---@field LAB StructureType
 ---@field FACTORY StructureType
 ---@field POWER_BANK StructureType
+---@field POWER_SPAWN StructureType
 
 ---@class ScreepsColor
 ---@field RED integer
@@ -505,6 +513,8 @@ function RawMemory.setActiveSegments(ids) end
 ---@field RUIN { DECAY: integer }
 ---@field DEPOSIT { EXHAUST_MULTIPLY: number, EXHAUST_POW: number, DECAY_TIME: integer } a deposit's cooldown is ceil(EXHAUST_MULTIPLY × harvested^EXHAUST_POW)
 ---@field INVADER_CORE { HITS: integer }
+---@field POWER_SPAWN { HITS: integer, ENERGY_CAPACITY: integer, POWER_CAPACITY: integer, ENERGY_RATIO: integer } processPower takes 1 power and ENERGY_RATIO energy
+---@field POWER_LEVEL { MULTIPLY: integer, POW: integer }
 ---@field POWER_BANK { HITS: integer, CAPACITY_MAX: integer, CAPACITY_MIN: integer, CAPACITY_CRIT: number, DECAY: integer, HIT_BACK: number, RESPAWN_TIME: integer } a bank holds CAPACITY_MIN to CAPACITY_MAX power, CAPACITY_MAX more in CAPACITY_CRIT of banks, and strikes back with HIT_BACK of the damage it takes
 ---@field TERMINAL ScreepsTerminalConst
 ---@field FACTORY { CAPACITY: integer, HITS: integer }

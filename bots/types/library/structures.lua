@@ -200,6 +200,20 @@ function StructureRampart:setPublic(isPublic) end
 ---@field lastCooldown integer the cooldown its harvests so far make: the last one left this, or 1 if this is under 2
 ---@field ticksToDecay? integer
 
+---Turns power into GPL: processPower takes 1 power and POWER_SPAWN.ENERGY_RATIO energy. One at RCL 8.
+---@class StructurePowerSpawn : Structure
+---@field store Store
+---@field energy integer
+---@field energyCapacity integer
+---@field power integer
+---@field powerCapacity integer
+local StructurePowerSpawn = {}
+
+---Adds 1 to the owner's power total for 1 power and POWER_SPAWN.ENERGY_RATIO energy.
+---ERR_NOT_OWNER, ERR_RCL_NOT_ENOUGH, ERR_NOT_ENOUGH_RESOURCES.
+---@return ScreepsReturnCode
+function StructurePowerSpawn:processPower() end
+
 ---A highway room's power: no one owns it, and whatever damages it takes POWER_BANK.HIT_BACK of
 ---that damage back. Its power cannot be withdrawn; destroyed, it leaves a ruin holding it.
 ---@class StructurePowerBank : Structure

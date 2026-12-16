@@ -15,6 +15,7 @@ type WorldState struct {
 	Users      map[string]string `json:"users"`
 	UserByName map[string]string `json:"userByName"`
 	UserGCL    map[string]int    `json:"userGcl,omitempty"`
+	UserPower  map[string]int    `json:"userPower,omitempty"`
 	NextID     uint64            `json:"nextId"`
 	Status     string            `json:"status,omitempty"`
 	Rooms      []RoomState       `json:"rooms"`
@@ -383,6 +384,7 @@ func (w *World) ExportState() WorldState {
 		Users:        cloneStringMap(w.Users),
 		UserByName:   cloneStringMap(w.UserByName),
 		UserGCL:      cloneIntMap(w.UserGCL),
+		UserPower:    cloneIntMap(w.UserPower),
 		NextID:       w.nextID,
 		Status:       w.Status,
 		Rooms:        rooms,
@@ -483,6 +485,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.Users = users
 	w.UserByName = userByName
 	w.UserGCL = cloneIntMap(st.UserGCL)
+	w.UserPower = cloneIntMap(st.UserPower)
 	if w.UserGCL == nil {
 		w.UserGCL = make(map[string]int)
 	}

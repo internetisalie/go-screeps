@@ -311,7 +311,7 @@ worlds with highway rooms get deposits. A creep harvests 1 a WORK part (boosts a
 cooldown becomes `ceil(0.001 × harvested^1.2)` when that is over 1, and it goes 50,000 ticks after
 its last harvest.
 
-### Power banks
+### Power
 
 Power banks also appear while the world runs (`internal/engine/powerbanks.go`, the reference's
 `cronjobs.js genPowerBanks`), every 300 ticks, in worlds with highway rooms. The first run gives each
@@ -323,6 +323,11 @@ no one owns it) takes half that damage back, logged as an `EVENT_ATTACK` of type
 reference keeps the half hit from an odd amount as fractional hits; here the creep owes it
 (`Entity.HalfHit`) until the next half lands. Nothing withdraws from a bank. Destroyed, it leaves a
 ruin holding its power for 10 ticks.
+
+**Power spawns and GPL.** A power spawn (`internal/engine/powerspawn.go`), one at RCL 8, holds 5,000
+energy and 100 power. Each `processPower` takes 1 power and 50 energy and adds 1 to its owner's power
+total (`World.UserPower`, saved and imported from a `db.json` user's `power`); a second call on the
+same tick is the same intent. Global Power Level is floor(√(power/1000)), as `Game.gpl` reports it.
 
 **Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
 a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it

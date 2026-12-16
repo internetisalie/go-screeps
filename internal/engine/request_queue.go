@@ -7,20 +7,21 @@ import (
 
 // Step drains these queues together, then resolves each phase in simulation order.
 type pendingRequests struct {
-	moves     []MoveRequest
-	creeps    []CreepAction
-	towers    []TowerAction
-	cores     []CoreAction
-	labs      []LabAction
-	produces  []ProduceRequest
-	sends     []TerminalSendRequest
-	market    []authorized[MarketIntent]
-	spawns    []authorized[SpawnAction]
-	safeModes []authorized[ActivateSafeModeRequest]
-	sites     []authorized[CreateConstructionSiteRequest]
-	flags     []authorized[FlagRequest]
-	roomOps   []authorized[RoomRequest]
-	publics   []authorized[SetPublicRequest]
+	moves         []MoveRequest
+	creeps        []CreepAction
+	towers        []TowerAction
+	cores         []CoreAction
+	labs          []LabAction
+	produces      []ProduceRequest
+	processPowers []string
+	sends         []TerminalSendRequest
+	market        []authorized[MarketIntent]
+	spawns        []authorized[SpawnAction]
+	safeModes     []authorized[ActivateSafeModeRequest]
+	sites         []authorized[CreateConstructionSiteRequest]
+	flags         []authorized[FlagRequest]
+	roomOps       []authorized[RoomRequest]
+	publics       []authorized[SetPublicRequest]
 	// claims counts this tick's accepted claimController calls (creeps.js
 	// controllersClaimedInTick); Step does not read it.
 	claims int
@@ -115,6 +116,7 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.cores = append(out.cores, p.cores...)
 		out.labs = append(out.labs, p.labs...)
 		out.produces = append(out.produces, p.produces...)
+		out.processPowers = append(out.processPowers, p.processPowers...)
 		out.sends = append(out.sends, p.sends...)
 		out.market = append(out.market, p.market...)
 		out.spawns = append(out.spawns, p.spawns...)

@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 and 2 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 3 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -328,16 +328,21 @@ rooms and can go in either order; Phase 5 needs both.
    attacker, an odd half owed until the next (`Entity.HalfHit`); ranged mass attack hits it;
    withdraw is refused; destroyed, it leaves a ruin holding its power for 10 ticks. Saved, imported
    from `db.json`, an obstacle, and on the minimap (`internal/engine/powerbanks_test.go`).
-   [engine.md](engine.md#power-banks) has the rules.
+   [engine.md](engine.md#power) has the rules.
 2. **Power bank Lua API.** Done: `StructurePowerBank` (`power`, `ticksToDecay`, never `my`, owner
    `Power Bank`) as `game/structures.js` gives it; `STRUCTURE.POWER_BANK`, `RESOURCE.POWER` and
    `screeps.POWER_BANK` (`HITS`, `CAPACITY_MAX`, `CAPACITY_MIN`, `CAPACITY_CRIT`, `DECAY`, `HIT_BACK`,
    `RESPAWN_TIME`); `withdraw` from a bank is `ERR_INVALID_TARGET`. NPCs buy power at 10 credits and
    do not sell it. `sim.powerBank` places one in scenarios (`internal/lua/powerbanks_test.go`). The
    type stubs in `bots/types/library` have them.
-3. **Power spawn and GPL.** `StructurePowerSpawn` (1 at RCL 8, 5,000 energy and 100 power),
-   `processPower` (1 power and 50 energy into GPL a tick), a player's power total, `Game.gpl`
-   (`level`, `progress`, `progressTotal`). Engine and Lua tests.
+3. **Power spawn and GPL.** Done (`internal/engine/powerspawn.go`): `StructurePowerSpawn`, 1 at
+   RCL 8 for 100,000 energy, 5,000 hits, holding 5,000 energy and 100 power; `processPower` takes 1
+   power and 50 energy into its owner's power total, with `game/structures.js`'s codes. `Game.gpl`
+   (`level`, `progress`, `progressTotal`) as `game.js` works it out; the total is saved and imported
+   from `db.json`. In Lua, `energy`, `energyCapacity`, `power`, `powerCapacity`,
+   `STRUCTURE.POWER_SPAWN`, `screeps.POWER_SPAWN` and `screeps.POWER_LEVEL`. Buildable, an obstacle,
+   on the minimap and in the sandbox's Place menu (`internal/engine/powerspawn_test.go`,
+   `internal/lua/powerspawn_test.go`). [engine.md](engine.md#power) has the rules.
 4. **Observer.** `StructureObserver` (1 at RCL 8, range 10) and `observeRoom`: the room is visible
    to its owner on the next tick. Engine and Lua tests.
 5. **Power creeps.** Created against free GPL levels, spawned at a power spawn, renewed at one or

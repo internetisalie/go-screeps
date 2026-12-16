@@ -205,6 +205,7 @@ type World struct {
 	Users      map[string]string // userID -> username
 	UserByName map[string]string // username -> userID
 	UserGCL    map[string]int    // userID -> total upgrade energy contributed to GCL
+	UserPower  map[string]int    // userID -> power processed, which sets GPL
 	Status     string
 
 	nextID uint64
@@ -342,9 +343,10 @@ func NewWorld() *World {
 			"Invader":       "2",
 			"Source Keeper": "3",
 		},
-		UserGCL: make(map[string]int),
-		Status:  "Local Simulation",
-		npcs:    map[string]NPCController{InvaderUserID: invaderAI{}, KeeperUserID: keeperAI{}},
+		UserGCL:   make(map[string]int),
+		UserPower: make(map[string]int),
+		Status:    "Local Simulation",
+		npcs:      map[string]NPCController{InvaderUserID: invaderAI{}, KeeperUserID: keeperAI{}},
 
 		KeeperRooms:  true,
 		HighwayRooms: true,
@@ -1272,6 +1274,8 @@ func defaultStoreCapacity(doc *dbObject) (storeCap int, capRes map[string]int) {
 		storeCap = TerminalCapacity
 	case StructureFactory:
 		storeCap = FactoryCapacity
+	case StructurePowerSpawn:
+		capRes = map[string]int{ResourceEnergy: PowerSpawnEnergyCapacity, ResourcePower: PowerSpawnPowerCapacity}
 	case StructureLab:
 		storeCap, capRes = LabEnergyCapacity+LabMineralCapacity, map[string]int{ResourceEnergy: LabEnergyCapacity}
 	}
@@ -1481,7 +1485,7 @@ func (doc *dbObject) install(r *Room, id string) {
 		importRoomNatural(doc, r, id)
 	case StructureSpawn:
 		importRoomSpawn(doc, r, id)
-	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab, StructureFactory:
+	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab, StructureFactory, StructurePowerSpawn:
 		importRoomStructure(doc, r, id)
 	case TypeConstructionSite:
 		importRoomConstructionSite(doc, r, id)
@@ -1579,10 +1583,17 @@ func (w *World) importUsersAndTime(db *lokiDB) {
 				var doc struct {
 					ID       string `json:"_id"`
 					Username string `json:"username"`
+					Power    int    `json:"power"`
 				}
 				if err := json.Unmarshal(item, &doc); err == nil && doc.ID != "" && doc.Username != "" {
 					w.Users[doc.ID] = doc.Username
 					w.UserByName[doc.Username] = doc.ID
+					if doc.Power > 0 {
+						if w.UserPower == nil {
+							w.UserPower = make(map[string]int)
+						}
+						w.UserPower[doc.ID] = doc.Power
+					}
 				}
 			}
 		}

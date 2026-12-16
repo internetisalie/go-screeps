@@ -239,8 +239,10 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.siteMT)
 	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall,
 		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
-		engine.StructureInvaderCore:
+		engine.StructureInvaderCore, engine.StructurePowerBank:
 		w.tbl.SetMetatable(vm.structMT)
+	case engine.StructurePowerSpawn:
+		w.tbl.SetMetatable(vm.powerSpawnMT)
 	case engine.StructureFactory:
 		w.tbl.SetMetatable(vm.factoryMT)
 	case engine.StructureLab:
@@ -323,6 +325,12 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		setOpt(t, "level", e.Level > 0, rt.IntValue(int64(e.Level)))
 	case engine.StructureController:
 		vm.fillController(w, e, gameTime)
+	case engine.StructurePowerSpawn:
+		// structures.js StructurePowerSpawn: energy and power held, and the capacity for each.
+		tblSet(t, "energy", rt.IntValue(int64(e.Store[engine.ResourceEnergy])))
+		tblSet(t, "energyCapacity", rt.IntValue(int64(e.StoreCapacityResource[engine.ResourceEnergy])))
+		tblSet(t, "power", rt.IntValue(int64(e.Store[engine.ResourcePower])))
+		tblSet(t, "powerCapacity", rt.IntValue(int64(e.StoreCapacityResource[engine.ResourcePower])))
 	case engine.TypeSource, engine.TypeMineral, engine.TypeDeposit:
 		fillNatural(t, e, gameTime)
 	case engine.StructureKeeperLair, engine.StructureInvaderCore, engine.StructurePowerBank:
