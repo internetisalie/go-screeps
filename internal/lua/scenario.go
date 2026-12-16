@@ -212,6 +212,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("structure", 1, h.structure)
 	def("resource", 1, h.resource)
 	def("deposit", 1, h.deposit)
+	def("powerBank", 1, h.powerBank)
 	def("order", 1, h.order)
 	def("credits", 2, h.credits)
 	def("tick", 1, h.tick)
@@ -585,6 +586,34 @@ func (h *scenarioHost) deposit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	return c.PushingNext(t.Runtime, rt.StringValue(id), rt.IntValue(int64(x)), rt.IntValue(int64(y))), nil
+}
+
+// powerBank is sim.powerBank{room, x, y, power, hits}: a power bank holding power (1,000 if
+// not given) with hits (POWER_BANK_HITS if not given) on (x, y); returns its id.
+func (h *scenarioHost) powerBank(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	spec, err := c.TableArg(0)
+	if err != nil {
+		return nil, err
+	}
+	room, _ := tblGet(spec, "room").TryString()
+	x, okx := fieldInt(spec, "x")
+	y, oky := fieldInt(spec, "y")
+	if room == "" || !okx || !oky {
+		return nil, errors.New("want {room=, x=, y=, power=, hits=}")
+	}
+	power, ok := fieldInt(spec, "power")
+	if !ok {
+		power = 1000
+	}
+	hits, ok := fieldInt(spec, "hits")
+	if !ok {
+		hits = engine.PowerBankHits
+	}
+	id, err := h.world.AddFixturePowerBank(room, x, y, power, hits)
+	if err != nil {
+		return nil, err
+	}
+	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
 }
 
 // order is sim.order{type, resource, price, amount, room}: an NPC order at a fixed price in

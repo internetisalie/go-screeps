@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-15):** Phases 1, 2 and 3 are done; Phase 4 is under way (task 1 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 and 2 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -329,8 +329,12 @@ rooms and can go in either order; Phase 5 needs both.
    withdraw is refused; destroyed, it leaves a ruin holding its power for 10 ticks. Saved, imported
    from `db.json`, an obstacle, and on the minimap (`internal/engine/powerbanks_test.go`).
    [engine.md](engine.md#power-banks) has the rules.
-2. **Power bank Lua API.** `StructurePowerBank` (`power`, `ticksToDecay`, owner `Power Bank`),
-   `STRUCTURE.POWER_BANK`, `RESOURCE.POWER`, `screeps.POWER_BANK`. Depends on 1. Lua tests.
+2. **Power bank Lua API.** Done: `StructurePowerBank` (`power`, `ticksToDecay`, never `my`, owner
+   `Power Bank`) as `game/structures.js` gives it; `STRUCTURE.POWER_BANK`, `RESOURCE.POWER` and
+   `screeps.POWER_BANK` (`HITS`, `CAPACITY_MAX`, `CAPACITY_MIN`, `CAPACITY_CRIT`, `DECAY`, `HIT_BACK`,
+   `RESPAWN_TIME`); `withdraw` from a bank is `ERR_INVALID_TARGET`. NPCs buy power at 10 credits and
+   do not sell it. `sim.powerBank` places one in scenarios (`internal/lua/powerbanks_test.go`). The
+   type stubs in `bots/types/library` have them.
 3. **Power spawn and GPL.** `StructurePowerSpawn` (1 at RCL 8, 5,000 energy and 100 power),
    `processPower` (1 power and 50 energy into GPL a tick), a player's power total, `Game.gpl`
    (`level`, `progress`, `progressTotal`). Engine and Lua tests.

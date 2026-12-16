@@ -498,6 +498,7 @@ see:
 | `sim.order{type, resource, price, amount, room}` | Place an NPC order (`type` `buy` or `sell`) at a fixed price in credits in a room; returns its id. |
 | `sim.credits(user, add)` | Give a bot's user `add` credits (none when `nil`); returns what it holds. |
 | `sim.deposit{room, x, y, harvested}` | Place the highway room's deposit type on a tile (with no `x` and `y`, the open tile nearest the middle), already harvested `harvested` times over (its `lastCooldown` follows); returns its id, x and y. A room that is not a highway is an error. |
+| `sim.powerBank{room, x, y, power, hits}` | Place a power bank on a tile, holding `power` (1,000 if not given) with `hits` (`POWER_BANK.HITS` if not given); returns its id. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep, `boosts` (boosted parts by compound) and `store` (what it carries), or `nil`. |
 | `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |

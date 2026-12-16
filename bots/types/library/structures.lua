@@ -200,6 +200,12 @@ function StructureRampart:setPublic(isPublic) end
 ---@field lastCooldown integer the cooldown its harvests so far make: the last one left this, or 1 if this is under 2
 ---@field ticksToDecay? integer
 
+---A highway room's power: no one owns it, and whatever damages it takes POWER_BANK.HIT_BACK of
+---that damage back. Its power cannot be withdrawn; destroyed, it leaves a ruin holding it.
+---@class StructurePowerBank : Structure
+---@field power integer
+---@field ticksToDecay integer
+
 ---Harvesting a mineral needs one; it rests EXTRACTOR_COOLDOWN ticks after each harvest.
 ---@class StructureExtractor : Structure
 ---@field cooldown integer

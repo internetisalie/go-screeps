@@ -340,6 +340,7 @@ function Game.getObjectById(id) end
 ---@field SPIRIT ResourceType
 ---@field EMANATION ResourceType
 ---@field ESSENCE ResourceType
+---@field POWER ResourceType
 
 ---@class ScreepsStructure
 ---@field SPAWN StructureType
@@ -356,6 +357,7 @@ function Game.getObjectById(id) end
 ---@field TERMINAL StructureType
 ---@field LAB StructureType
 ---@field FACTORY StructureType
+---@field POWER_BANK StructureType
 
 ---@class ScreepsColor
 ---@field RED integer
@@ -503,6 +505,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field RUIN { DECAY: integer }
 ---@field DEPOSIT { EXHAUST_MULTIPLY: number, EXHAUST_POW: number, DECAY_TIME: integer } a deposit's cooldown is ceil(EXHAUST_MULTIPLY × harvested^EXHAUST_POW)
 ---@field INVADER_CORE { HITS: integer }
+---@field POWER_BANK { HITS: integer, CAPACITY_MAX: integer, CAPACITY_MIN: integer, CAPACITY_CRIT: number, DECAY: integer, HIT_BACK: number, RESPAWN_TIME: integer } a bank holds CAPACITY_MIN to CAPACITY_MAX power, CAPACITY_MAX more in CAPACITY_CRIT of banks, and strikes back with HIT_BACK of the damage it takes
 ---@field TERMINAL ScreepsTerminalConst
 ---@field FACTORY { CAPACITY: integer, HITS: integer }
 ---@field MARKET ScreepsMarketConst

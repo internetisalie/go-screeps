@@ -325,9 +325,8 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		vm.fillController(w, e, gameTime)
 	case engine.TypeSource, engine.TypeMineral, engine.TypeDeposit:
 		fillNatural(t, e, gameTime)
-	case engine.StructureKeeperLair:
-		// structures.js: nextSpawnTime - Game.time, undefined while no keeper is due.
-		setOpt(t, "ticksToSpawn", e.NextSpawnTime > 0, rt.IntValue(e.NextSpawnTime-gameTime))
+	case engine.StructureKeeperLair, engine.StructureInvaderCore, engine.StructurePowerBank:
+		vm.fillWorldStructure(w, e, gameTime)
 	case engine.TypeConstructionSite:
 		tblSet(t, "structureType", rt.StringValue(e.StructureType))
 		tblSet(t, "progress", rt.IntValue(int64(e.Progress)))
@@ -342,12 +341,32 @@ func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 		setOpt(t, "ticksToDecay", e.DecayTime > 0, rt.IntValue(max(e.DecayTime-gameTime, 0)))
 	case engine.TypeRuin:
 		vm.fillRuin(t, e, gameTime)
-	case engine.StructureInvaderCore:
-		vm.fillInvaderCore(w, e, gameTime)
 	case engine.StructureRampart:
 		tblSet(t, "isPublic", rt.BoolValue(e.IsPublic))
 	}
 }
+
+// fillWorldStructure writes the fields of a structure the world places rather than a player:
+// a keeper lair, an invader core or a power bank.
+func (vm *BotVM) fillWorldStructure(w *entWrap, e *engine.Entity, gameTime int64) {
+	t := w.tbl
+	switch e.Type {
+	case engine.StructureKeeperLair:
+		// structures.js: nextSpawnTime - Game.time, undefined while no keeper is due.
+		setOpt(t, "ticksToSpawn", e.NextSpawnTime > 0, rt.IntValue(e.NextSpawnTime-gameTime))
+	case engine.StructureInvaderCore:
+		vm.fillInvaderCore(w, e, gameTime)
+	case engine.StructurePowerBank:
+		// structures.js StructurePowerBank: power, decayTime - Game.time, never my, owned by
+		// "Power Bank".
+		tblSet(t, "power", rt.IntValue(int64(e.Store[engine.ResourcePower])))
+		setOpt(t, "ticksToDecay", e.DecayTime != 0, rt.IntValue(e.DecayTime-gameTime))
+		tblSet(t, "owner", rt.TableValue(vm.ownerTable(powerBankOwner)))
+	}
+}
+
+// powerBankOwner is the username a power bank's owner gives.
+const powerBankOwner = "Power Bank"
 
 // fillNatural writes a source's, mineral's or deposit's own fields.
 func fillNatural(t *rt.Table, e *engine.Entity, gameTime int64) {

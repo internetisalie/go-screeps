@@ -240,7 +240,16 @@ func tuningTables() map[string]map[string]rt.Value {
 		"TOWER":        {"CAPACITY": i(engine.TowerCapacity)},
 		"RUIN":         {"DECAY": i(engine.RuinDecay)},
 		"INVADER_CORE": {"HITS": i(engine.InvaderCoreHits)},
-		"FACTORY":      {"CAPACITY": i(engine.FactoryCapacity), "HITS": i(engine.FactoryHits)},
+		"POWER_BANK": {
+			"HITS":          i(engine.PowerBankHits),
+			"CAPACITY_MAX":  i(engine.PowerBankCapacityMax),
+			"CAPACITY_MIN":  i(engine.PowerBankCapacityMin),
+			"CAPACITY_CRIT": rt.FloatValue(engine.PowerBankCapacityCrit),
+			"DECAY":         i(engine.PowerBankDecay),
+			"HIT_BACK":      rt.FloatValue(engine.PowerBankHitBack),
+			"RESPAWN_TIME":  i(engine.PowerBankRespawnTime),
+		},
+		"FACTORY": {"CAPACITY": i(engine.FactoryCapacity), "HITS": i(engine.FactoryHits)},
 		"TERMINAL": {
 			"CAPACITY":  i(engine.TerminalCapacity),
 			"HITS":      i(engine.TerminalHits),
@@ -388,6 +397,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"FACTORY":      engine.StructureFactory,
 		"KEEPER_LAIR":  engine.StructureKeeperLair,
 		"INVADER_CORE": engine.StructureInvaderCore,
+		"POWER_BANK":   engine.StructurePowerBank,
 	})))
 
 	// EFFECT.*: the ids in an object's effects list.

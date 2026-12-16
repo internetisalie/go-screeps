@@ -44,10 +44,10 @@ return function(Game, Memory)
     assert(s.room.name == "W2N2" and s.room.controller, "room fields missing")
     if step == 1 then
         assert(s.store.energy == 123, "energy not refreshed: " .. tostring(s.store.energy))
-        assert(s.store.power == 5, "added resource missing")
+        assert(s.store.madeup == 5, "added resource missing")
         assert(s.hits == 4000, "hits not refreshed: " .. tostring(s.hits))
     elseif step == 2 then
-        assert(s.store.power == nil, "removed resource lingered")
+        assert(s.store.madeup == nil, "removed resource lingered")
         assert(s.store:getUsedCapacity("energy") == 77, "store method lost its entity")
     end
 end
@@ -67,7 +67,7 @@ end
 	if err := vm.RunTick(w); err != nil {
 		t.Fatalf("tick 1: %v", err)
 	}
-	set(map[string]int{engine.ResourceEnergy: 123, "power": 5}, 4000)
+	set(map[string]int{engine.ResourceEnergy: 123, "madeup": 5}, 4000)
 	if err := vm.RunTick(w); err != nil {
 		t.Fatalf("tick 2: %v", err)
 	}

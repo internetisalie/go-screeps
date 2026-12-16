@@ -161,6 +161,30 @@ func TestSimRaidAndDeposit(t *testing.T) {
 	}
 }
 
+// sim.powerBank places a bank holding 1,000 power with full hits unless told otherwise.
+func TestSimPowerBank(t *testing.T) {
+	w := buildWorldScene(t, `
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    assert(sim.powerBank { room = "W10N7", x = 20, y = 20 })
+    assert(sim.powerBank { room = "W10N7", x = 30, y = 30, power = 4000, hits = 600 })`).World()
+	w.RLock()
+	defer w.RUnlock()
+	got := map[[2]int]*engine.Entity{}
+	for _, e := range w.Rooms["W10N7"].Entities {
+		if e.Type == engine.StructurePowerBank {
+			got[[2]int{e.X, e.Y}] = e
+		}
+	}
+	a, b := got[[2]int{20, 20}], got[[2]int{30, 30}]
+	if a == nil || a.Store[engine.ResourcePower] != 1000 || a.Hits != engine.PowerBankHits {
+		t.Errorf("default bank %+v", a)
+	}
+	if b == nil || b.Store[engine.ResourcePower] != 4000 || b.Hits != 600 {
+		t.Errorf("bank with power and hits %+v", b)
+	}
+}
+
 func TestSimWorldMisuse(t *testing.T) {
 	for _, c := range []struct{ name, body, want string }{
 		{"world after a room", `sim.room("W1N1", {}) sim.world { room = "W9N7" }`, "before any other room"},
