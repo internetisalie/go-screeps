@@ -26,7 +26,7 @@ func (e *Entity) IsStructure() bool {
 		StructureRampart, StructureLink, StructureStorage, StructureTower,
 		StructureContainer, StructureController, StructureExtractor, StructureKeeperLair,
 		StructureInvaderCore, StructureTerminal, StructureLab, StructureFactory, StructurePowerBank,
-		StructurePowerSpawn:
+		StructurePowerSpawn, StructureObserver:
 		return true
 	default:
 		return false

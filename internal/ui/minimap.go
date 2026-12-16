@@ -214,7 +214,7 @@ func structureBlip(e *engine.Entity, sty *viewerStyle, w *engine.World, primaryO
 		}
 	case engine.StructureTower, engine.StructureExtension, engine.StructureStorage,
 		engine.StructureContainer, engine.StructureLink, engine.StructureExtractor, engine.StructureKeeperLair, engine.StructureTerminal, engine.StructureLab, engine.StructureFactory,
-		engine.StructurePowerSpawn:
+		engine.StructurePowerSpawn, engine.StructureObserver:
 		switch {
 		case w.Users[e.User] == primaryOwner:
 			return sty.Map.HomeStructure, 2.2, true

@@ -49,6 +49,8 @@ type Entity struct {
 	AgeTime  int64
 	Spawning bool
 	SayText  string
+	// ObserveRoom is the room an observer's owner sees this turn (observer.go).
+	ObserveRoom string
 
 	// Spawn fields
 	SpawningInfo *SpawningInfo
@@ -1485,7 +1487,7 @@ func (doc *dbObject) install(r *Room, id string) {
 		importRoomNatural(doc, r, id)
 	case StructureSpawn:
 		importRoomSpawn(doc, r, id)
-	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab, StructureFactory, StructurePowerSpawn:
+	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab, StructureFactory, StructurePowerSpawn, StructureObserver:
 		importRoomStructure(doc, r, id)
 	case TypeConstructionSite:
 		importRoomConstructionSite(doc, r, id)

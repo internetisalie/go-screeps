@@ -14,6 +14,7 @@ type pendingRequests struct {
 	labs          []LabAction
 	produces      []ProduceRequest
 	processPowers []string
+	observes      []ObserveRoomRequest
 	sends         []TerminalSendRequest
 	market        []authorized[MarketIntent]
 	spawns        []authorized[SpawnAction]
@@ -117,6 +118,7 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.labs = append(out.labs, p.labs...)
 		out.produces = append(out.produces, p.produces...)
 		out.processPowers = append(out.processPowers, p.processPowers...)
+		out.observes = append(out.observes, p.observes...)
 		out.sends = append(out.sends, p.sends...)
 		out.market = append(out.market, p.market...)
 		out.spawns = append(out.spawns, p.spawns...)

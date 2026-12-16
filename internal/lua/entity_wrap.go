@@ -243,6 +243,8 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.structMT)
 	case engine.StructurePowerSpawn:
 		w.tbl.SetMetatable(vm.powerSpawnMT)
+	case engine.StructureObserver:
+		w.tbl.SetMetatable(vm.observerMT)
 	case engine.StructureFactory:
 		w.tbl.SetMetatable(vm.factoryMT)
 	case engine.StructureLab:

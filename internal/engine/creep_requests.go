@@ -400,7 +400,7 @@ var obstacleTypes = map[string]bool{
 	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
 	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
 	StructureInvaderCore: true, StructureTerminal: true, StructureLab: true, StructureFactory: true, TypeDeposit: true,
-	StructurePowerBank: true, StructurePowerSpawn: true,
+	StructurePowerBank: true, StructurePowerSpawn: true, StructureObserver: true,
 }
 
 // buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type

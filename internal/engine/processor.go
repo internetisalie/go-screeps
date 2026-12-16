@@ -39,6 +39,7 @@ func (w *World) Step() {
 			}
 			e.ActionLog = nil
 			e.SayText = ""
+			e.ObserveRoom = "" // processor.js: an observer sees its room for one turn
 		}
 		atRest[i] = roomAtRest(room)
 	}
@@ -80,6 +81,7 @@ func (w *World) Step() {
 	processLabs(w, pending.labs)
 	processProduces(w, pending.produces)
 	processPowerSpawns(w, pending.processPowers)
+	applyObserves(w, pending.observes)
 	processCoreActions(w, pending.cores)
 	tickLinks(w, active)
 	stageTerminalSends(w, pending.sends)

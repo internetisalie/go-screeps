@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 3 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 4 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -343,8 +343,12 @@ rooms and can go in either order; Phase 5 needs both.
    `STRUCTURE.POWER_SPAWN`, `screeps.POWER_SPAWN` and `screeps.POWER_LEVEL`. Buildable, an obstacle,
    on the minimap and in the sandbox's Place menu (`internal/engine/powerspawn_test.go`,
    `internal/lua/powerspawn_test.go`). [engine.md](engine.md#power) has the rules.
-4. **Observer.** `StructureObserver` (1 at RCL 8, range 10) and `observeRoom`: the room is visible
-   to its owner on the next tick. Engine and Lua tests.
+4. **Observer.** Done (`internal/engine/observer.go`): `StructureObserver`, 1 at RCL 8 for 8,000
+   energy, 500 hits; `observeRoom` with `game/structures.js`'s codes and range, and the room in
+   `Game.rooms` on the next turn only. `STRUCTURE.OBSERVER` and `screeps.OBSERVER`; buildable, an
+   obstacle, saved, imported, on the minimap and in the Place menu
+   (`internal/engine/observer_test.go`, `internal/lua/observer_test.go`).
+   [engine.md](engine.md#power) has the rules.
 5. **Power creeps.** Created against free GPL levels, spawned at a power spawn, renewed at one or
    at a power bank, 5,000 ticks of life; moving (road wear 100), carrying, `transfer`, `withdraw`,
    `pickup`, `drop`, `say`, `suicide`, `upgrade`; `Game.powerCreeps`, `FIND_*POWER_CREEPS`,

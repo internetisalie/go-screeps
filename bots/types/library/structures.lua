@@ -200,6 +200,16 @@ function StructureRampart:setPublic(isPublic) end
 ---@field lastCooldown integer the cooldown its harvests so far make: the last one left this, or 1 if this is under 2
 ---@field ticksToDecay? integer
 
+---Gives vision of one room within OBSERVER.RANGE rooms on the turn after observeRoom. One at RCL 8.
+---@class StructureObserver : Structure
+local StructureObserver = {}
+
+---Shows roomName in Game.rooms next turn; the last call in a turn wins. ERR_NOT_OWNER,
+---ERR_INVALID_ARGS for a name that is not a room, ERR_RCL_NOT_ENOUGH, ERR_NOT_IN_RANGE.
+---@param roomName string
+---@return ScreepsReturnCode
+function StructureObserver:observeRoom(roomName) end
+
 ---Turns power into GPL: processPower takes 1 power and POWER_SPAWN.ENERGY_RATIO energy. One at RCL 8.
 ---@class StructurePowerSpawn : Structure
 ---@field store Store

@@ -27,6 +27,7 @@ var ControllerStructures = map[string]map[int]int{
 	StructureLab:        {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 3, 7: 6, 8: 10},
 	StructureFactory:    {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 1, 8: 1},
 	StructurePowerSpawn: {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 1},
+	StructureObserver:   {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 1},
 }
 
 // ConstructionCost maps structure type to energy required to construct it.
@@ -45,6 +46,7 @@ var ConstructionCost = map[string]int{
 	StructureLab:        50000,
 	StructureFactory:    100000,
 	StructurePowerSpawn: 100000,
+	StructureObserver:   8000,
 }
 
 // StructureHits maps structure type to initial hits when constructed.
@@ -63,6 +65,7 @@ var StructureHits = map[string]int{
 	StructureLab:        LabHits,
 	StructureFactory:    FactoryHits,
 	StructurePowerSpawn: PowerSpawnHits,
+	StructureObserver:   ObserverHits,
 }
 
 // RampartHitsMax is RAMPART_HITS_MAX by controller level; levels below 2 have none (0).
@@ -103,6 +106,7 @@ var StructureHitsMax = map[string]int{
 	StructureLab:        LabHits,
 	StructureFactory:    FactoryHits,
 	StructurePowerSpawn: PowerSpawnHits,
+	StructureObserver:   ObserverHits,
 }
 
 func completeConstructionSite(w *World, room *Room, site *Entity) {

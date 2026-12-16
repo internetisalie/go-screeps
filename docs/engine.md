@@ -329,6 +329,11 @@ energy and 100 power. Each `processPower` takes 1 power and 50 energy and adds 1
 total (`World.UserPower`, saved and imported from a `db.json` user's `power`); a second call on the
 same tick is the same intent. Global Power Level is floor(√(power/1000)), as `Game.gpl` reports it.
 
+**Observers.** An observer (`internal/engine/observer.go`), one at RCL 8, takes `observeRoom` for a
+room up to 10 rooms away along each axis, counted as the reference's `roomNameToXY` counts them (W1 to
+E8 is 10). Its owner sees that room on the next turn only: every tick starts by clearing what each
+observer watches, and the last call in a tick wins.
+
 **Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
 a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it
 places built at once (`World.SandboxCompleteSites`) until it places nothing but walls and ramparts

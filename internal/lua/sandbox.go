@@ -122,6 +122,7 @@ type BotVM struct {
 	labMT        *rt.Table
 	factoryMT    *rt.Table
 	powerSpawnMT *rt.Table
+	observerMT   *rt.Table
 	marketMT     *rt.Table
 	structMT     *rt.Table // every other structure: isActive, destroy
 	rampartMT    *rt.Table // ramparts: isActive, destroy, setPublic

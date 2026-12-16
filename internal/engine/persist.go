@@ -72,6 +72,8 @@ type EntityState struct {
 	HitsMax int `json:"hitsMax,omitempty"`
 	// HalfHit is the half hit a power bank's hit-back left owing (powerbanks.go).
 	HalfHit bool `json:"halfHit,omitempty"`
+	// ObserveRoom is the room an observer's owner sees this turn.
+	ObserveRoom string `json:"observeRoom,omitempty"`
 
 	Store                 map[string]int `json:"store,omitempty"`
 	StoreCapacity         int            `json:"storeCapacity,omitempty"`
@@ -215,6 +217,7 @@ func entityToState(e *Entity) EntityState {
 		Hits:                  e.Hits,
 		HitsMax:               e.HitsMax,
 		HalfHit:               e.HalfHit,
+		ObserveRoom:           e.ObserveRoom,
 		Store:                 cloneIntMap(e.Store),
 		StoreCapacity:         e.StoreCapacity,
 		StoreCapacityResource: cloneIntMap(e.StoreCapacityResource),
@@ -285,6 +288,7 @@ func stateToEntity(es EntityState) *Entity {
 		Hits:                  es.Hits,
 		HitsMax:               es.HitsMax,
 		HalfHit:               es.HalfHit,
+		ObserveRoom:           es.ObserveRoom,
 		Store:                 cloneIntMap(es.Store),
 		StoreCapacity:         es.StoreCapacity,
 		StoreCapacityResource: cloneIntMap(es.StoreCapacityResource),

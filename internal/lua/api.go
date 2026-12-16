@@ -246,6 +246,7 @@ func tuningTables() map[string]map[string]rt.Value {
 			"POWER_CAPACITY":  i(engine.PowerSpawnPowerCapacity),
 			"ENERGY_RATIO":    i(engine.PowerSpawnEnergyRatio),
 		},
+		"OBSERVER":    {"HITS": i(engine.ObserverHits), "RANGE": i(engine.ObserverRange)},
 		"POWER_LEVEL": {"MULTIPLY": i(engine.PowerLevelMultiply), "POW": i(engine.PowerLevelPow)},
 		"POWER_BANK": {
 			"HITS":          i(engine.PowerBankHits),
@@ -406,6 +407,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"INVADER_CORE": engine.StructureInvaderCore,
 		"POWER_BANK":   engine.StructurePowerBank,
 		"POWER_SPAWN":  engine.StructurePowerSpawn,
+		"OBSERVER":     engine.StructureObserver,
 	})))
 
 	// EFFECT.*: the ids in an object's effects list.
@@ -681,6 +683,12 @@ func (vm *BotVM) initMetatables() {
 		"destroy":         {vm.structureDestroy, 1},
 	})
 
+	vm.observerMT = makeMT(map[string]methodSpec{
+		"observeRoom": {vm.observerObserveRoom, 2},
+		"isActive":    {vm.structureIsActive, 1},
+		"destroy":     {vm.structureDestroy, 1},
+	})
+
 	vm.powerSpawnMT = makeMT(map[string]methodSpec{
 		"processPower": {vm.powerSpawnProcess, 1},
 		"isActive":     {vm.structureIsActive, 1},
@@ -861,6 +869,12 @@ func collectVisibleRooms(world *engine.World, vm *BotVM, visibleRooms []string) 
 			}
 		}
 		if hasOwned {
+			visibleRooms = append(visibleRooms, name)
+		}
+	}
+	// data.js: an observer adds the room it was told to watch last tick.
+	for _, name := range world.ObservedRoomsLocked(vm.UserID) {
+		if world.Rooms[name] != nil && !slices.Contains(visibleRooms, name) {
 			visibleRooms = append(visibleRooms, name)
 		}
 	}
@@ -3118,6 +3132,19 @@ func (vm *BotVM) factoryProduce(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	res, _ := argAt(c, 1).TryString()
 	vm.charge(chargeIntent)
 	code := vm.world.QueueProduce(vm.UserID, engine.ProduceRequest{FactoryID: id, ResourceType: res})
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
+}
+
+// observerObserveRoom is StructureObserver.observeRoom(roomName). A name that is not a string
+// is ERR_INVALID_ARGS, as in the reference.
+func (vm *BotVM) observerObserveRoom(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, ok := extractTargetID(argAt(c, 0))
+	if !ok || vm.world == nil {
+		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+	}
+	name, _ := argAt(c, 1).TryString()
+	vm.charge(chargeIntent)
+	code := vm.world.QueueObserveRoom(vm.UserID, engine.ObserveRoomRequest{ObserverID: id, RoomName: name})
 	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 

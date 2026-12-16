@@ -366,6 +366,7 @@ function Game.getObjectById(id) end
 ---@field FACTORY StructureType
 ---@field POWER_BANK StructureType
 ---@field POWER_SPAWN StructureType
+---@field OBSERVER StructureType
 
 ---@class ScreepsColor
 ---@field RED integer
@@ -515,6 +516,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field INVADER_CORE { HITS: integer }
 ---@field POWER_SPAWN { HITS: integer, ENERGY_CAPACITY: integer, POWER_CAPACITY: integer, ENERGY_RATIO: integer } processPower takes 1 power and ENERGY_RATIO energy
 ---@field POWER_LEVEL { MULTIPLY: integer, POW: integer }
+---@field OBSERVER { HITS: integer, RANGE: integer } observeRoom reaches RANGE rooms along each axis
 ---@field POWER_BANK { HITS: integer, CAPACITY_MAX: integer, CAPACITY_MIN: integer, CAPACITY_CRIT: number, DECAY: integer, HIT_BACK: number, RESPAWN_TIME: integer } a bank holds CAPACITY_MIN to CAPACITY_MAX power, CAPACITY_MAX more in CAPACITY_CRIT of banks, and strikes back with HIT_BACK of the damage it takes
 ---@field TERMINAL ScreepsTerminalConst
 ---@field FACTORY { CAPACITY: integer, HITS: integer }
