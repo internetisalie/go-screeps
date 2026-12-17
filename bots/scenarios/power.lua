@@ -5,13 +5,18 @@
 local sim = require("sim")
 
 ---An RCL 8 colony in W9N7 with a storage holding store (and 300,000 energy unless given), a
----terminal and a power spawn beside it, and its hub creep.
-local function colony(store)
+---terminal holding 20,000 energy and term beside it (none for false), a power spawn, and its hub
+---creep.
+local function colony(store, term)
     sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } }, controller = { 25, 8 } })
     sim.bot("Starter", "starter", "W9N7", { level = 8, spawn = { 25, 25 } })
     store.energy = store.energy or 300000
     sim.structure { user = "Starter", room = "W9N7", x = 25, y = 21, type = "storage", store = store }
-    sim.structure { user = "Starter", room = "W9N7", x = 26, y = 21, type = "terminal", store = { energy = 20000 } }
+    if term ~= false then
+        term = term or {}
+        term.energy = 20000
+        sim.structure { user = "Starter", room = "W9N7", x = 26, y = 21, type = "terminal", store = term }
+    end
     sim.structure { user = "Starter", room = "W9N7", x = 24, y = 21, type = "powerSpawn" }
     sim.creep { user = "Starter", room = "W9N7", x = 25, y = 22, name = "hub_test", body = { "carry", "carry", "move" },
         memory = { role = "hub", room = "W9N7" } }
@@ -125,6 +130,62 @@ function test_starter_operates_its_factory()
         end
     end
     error("the factory was not operated in 600 ticks; " .. storageHolds("ops") .. " ops in the storage")
+end
+
+---Whether a structure in W9N7 holds a switch.
+local function switchMade()
+    for _, s in ipairs(sim.structures("W9N7")) do
+        if (s.store.switch or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+-- With raw silicon, utrium and oxygen in the storage and the market paying well for switches, the
+-- colony plans a switch, a level-1 commodity: it makes oxidant, utrium bars and wire, keeping the
+-- wire from trade (the silicon makes no more than the switch takes), and once it holds a switch's
+-- components its operator operates the factory and the factory makes one.
+function test_starter_makes_a_level_1_commodity()
+    colony({ silicon = 200, U = 1000, O = 1000, ops = 100 })
+    sim.order { type = "buy", resource = "switch", price = 2000, amount = 100, room = "W10N10" }
+    sim.order { type = "buy", resource = "wire", price = 30, amount = 10000, room = "W10N10" }
+    sim.structure { user = "Starter", room = "W9N7", x = 24, y = 20, type = "factory" }
+    sim.power("Starter", 9000)
+    for _ = 1, 3000 do
+        sim.tick()
+        if switchMade() then
+            return
+        end
+    end
+    local mem = sim.memory("Starter")
+    local chain = mem.rooms and mem.rooms.W9N7 and mem.rooms.W9N7.chain
+    error("no switch in 3,000 ticks; target " .. tostring(chain and chain.target))
+end
+
+-- Trade keeps the chain's pieces: once the operator is in the world, 100 wire in the terminal,
+-- which a buyer would take, waits there for the switch.
+function test_starter_keeps_its_chain_from_trade()
+    colony({ U = 1000, O = 1000, ops = 100 }, false)
+    sim.order { type = "buy", resource = "switch", price = 2000, amount = 100, room = "W10N10" }
+    sim.order { type = "buy", resource = "wire", price = 30, amount = 10000, room = "W10N10" }
+    sim.structure { user = "Starter", room = "W9N7", x = 24, y = 20, type = "factory" }
+    sim.power("Starter", 9000)
+    for _ = 1, 300 do
+        sim.tick()
+        if sim.get("operator_W9N7") then
+            break
+        end
+    end
+    assert(sim.get("operator_W9N7"), "no operator in 300 ticks")
+    sim.structure { user = "Starter", room = "W9N7", x = 26, y = 21, type = "terminal", store = { energy = 20000, wire = 100 } }
+    for _ = 1, 1500 do
+        sim.tick()
+        if switchMade() then
+            return
+        end
+    end
+    error("no switch in 1,500 ticks")
 end
 
 -- At GPL 1 the colony creates its operator, but a level-0 operator has no power to use: it stays

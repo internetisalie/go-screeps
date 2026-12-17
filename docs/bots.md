@@ -314,17 +314,27 @@ available now; others size the body to capacity and wait. Every idle spawn is fi
 hub creep carries between them: terminal energy back to 15,000–25,000 (from storage above 20,000), then the
 storage's minerals in, up to 60,000. Every 5 ticks, when the terminal is off cooldown, the colony makes at most
 one deal: the room's mineral beyond 3,000 to the buy order with the best price net of transfer energy (unless
-the factory is compressing it), else a factory product beyond what it keeps (no commodities, 200 of each bar),
+the factory is compressing it), else a factory product beyond what it keeps (no commodities, 200 of each bar; all of each product and bar in
+the recipes below the factory's target),
 else each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal
 energy above 5,000 and credits above 2,000.
 
 **Factory** (`bots/shared/factory.lua`), from RCL 7 with a factory, while the storage and terminal hold 10,000 energy between them. The
-colony picks one product (`Memory.rooms[r].factory`): for each deposit resource it holds 100 of, in the order
-silicon, biomass, metal, mist, its first commodity (wire, cell, alloy, condensate) when it holds the bar and the
-energy for a run, else that bar from its base mineral; otherwise its own mineral's bar from what it holds
-beyond 3,000, while the best buy price of 100 bars beats that of 500 of the mineral plus 200 energy at 0.05
-(asked every 500 ticks; while no one buys either, no verdict is kept). The factory produces whenever it is off
-cooldown and holds a run's components. The hub's factory jobs come after the labs': anything the product does
+colony plans a target (`Memory.rooms[r].chain`): of the deposit resources' first commodities (wire, cell,
+alloy, condensate), and the commodities of the factory's level (level 1 for one never operated) while a power
+creep of the colony knows `OPERATE_FACTORY` at that level or the factory is operated at it, the one whose run
+the best buy prices pay most for over its components (energy at 0.05; the higher level, then the name, on a
+tie) among those it can make from what its storage, terminal and factory hold, energy above the 10,000
+included. A chain may run recipes of no level and of the factory's level, but never one turning a bar back
+into its mineral; making a component's bar or intermediate counts what a run makes beyond the need toward
+the next use. The target is planned again every 500 ticks, once the colony can no longer make it or gains or
+loses the means to operate the factory, and every run while it has none. The product (`Memory.rooms[r].factory`)
+is the target once the colony holds a run's components, else the first component short of a run, in name
+order, that the chain may make, followed down the same way. With no target the product is its own
+mineral's bar from what it holds beyond 3,000, while the best buy price of 100 bars beats that of 500 of the
+mineral plus 200 energy at 0.05 (asked every 500 ticks; while no one buys either, no verdict is kept). The
+factory produces whenever it is off cooldown and holds a run's components, and a levelled product only while
+the factory is operated. The hub's factory jobs come after the labs': anything the product does
 not take goes to the terminal (the storage when the terminal is full), then each component the factory has
 under one run of is loaded up to five runs, from the terminal then the storage; energy from whichever of the
 two holds more, never taking them under 10,000 together.
@@ -609,7 +619,9 @@ scouting and combat), `orders_test.go`, `cpu_policy_test.go`, `deposits_test.go`
 round them, deposit bodies and yield), `powerbanks_test.go` (bank party bodies, the plan, the last blow
 held, and watching the highways by observer or scout), `power_test.go` (the power spawn's hub jobs,
 processing, free GPL levels, the operator and its operating the factory) and `factory_test.go` (the factory's product, its hub jobs, and
-trade holding the mineral back and selling products). `bots/scenarios/factory.lua` places the factory at
+trade holding the mineral back and selling products; the chain planner, the target, its next step and the
+pieces trade keeps). `bots/scenarios/power.lua` makes a switch from raw silicon, utrium and oxygen, and keeps
+wire in the terminal from a buyer until the switch takes it. `bots/scenarios/factory.lua` places the factory at
 RCL 7, makes and sells wire from silicon and utrium, compresses oxygen when oxidant pays and sells it raw
 when that pays more. `market_test.go` covers the merchant's prices, orders, held stock and
 mineral-first claims, and trade leaving held stock alone; `bots/scenarios/merchant.lua` has the merchant

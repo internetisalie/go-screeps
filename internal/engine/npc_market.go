@@ -28,9 +28,8 @@ const (
 )
 
 // npcBasePrice is each resource's base price in credits. Ghodium and the lab compounds are
-// priced from their reagents (withCompoundPrices), and the bars and the commodities a factory
-// makes with no level from their components (withCommodityPrices); above those, each commodity
-// level is worth about five of the one below. NPCs buy power but do not sell it, so GPL is had
+// priced from their reagents (withCompoundPrices), and the bars and the commodities from their
+// components (withCommodityPrices), so each step of a chain pays. NPCs buy power but do not sell it, so GPL is had
 // only by cracking banks. Ops, which a power creep makes from nothing, buy cheap.
 var npcBasePrice = withCommodityPrices(withCompoundPrices(map[string]float64{
 	ResourceHydrogen: 1, ResourceOxygen: 1,
@@ -41,20 +40,17 @@ var npcBasePrice = withCommodityPrices(withCompoundPrices(map[string]float64{
 
 	ResourcePower: 10, ResourceOps: 2,
 
-	ResourceBattery:   8,
-	ResourceComposite: 50, ResourceCrystal: 50, ResourceLiquid: 50,
-
-	ResourceSwitch: 400, ResourcePhlegm: 400, ResourceTube: 400, ResourceConcentrate: 400,
-	ResourceTransistor: 2000, ResourceTissue: 2000, ResourceFixtures: 2000, ResourceExtract: 2000,
-	ResourceMicrochip: 10000, ResourceMuscle: 10000, ResourceFrame: 10000, ResourceSpirit: 10000,
-	ResourceCircuit: 40000, ResourceOrganoid: 40000, ResourceHydraulics: 40000, ResourceEmanation: 40000,
-	ResourceDevice: 150000, ResourceOrganism: 150000, ResourceMachine: 150000, ResourceEssence: 150000,
+	ResourceBattery: 8,
 }))
 
 // compoundMarkup is what a reaction adds to its reagents' worth: one unit of each makes one of
 // the product, so a colony that reacts its own minerals sells for a fifth more than raw, while
 // reacting minerals bought from the NPCs (at 1.25) to sell them back (at 0.8) still loses.
 const compoundMarkup = 1.2
+
+// levelMarkup is what a levelled commodity adds to its components' worth: more than a recipe of
+// no level, for the operated factory it takes.
+const levelMarkup = 1.5
 
 // withCompoundPrices adds to prices every product of REACTIONS, priced at its two reagents'
 // prices times compoundMarkup, reagents first.
@@ -78,10 +74,11 @@ func withCompoundPrices(prices map[string]float64) map[string]float64 {
 	return prices
 }
 
-// withCommodityPrices adds to prices every product of a COMMODITIES recipe with no level not
-// priced already: its components' worth for one unit, times compoundMarkup, components first.
-// Energy counts for nothing, as NPCs do not trade it; the battery, made of energy alone, keeps
-// its own price.
+// withCommodityPrices adds to prices every product of a COMMODITIES recipe not priced already:
+// its components' worth for one unit, times compoundMarkup for a recipe of no level and
+// levelMarkup for a levelled one, components first. Energy counts for nothing, as NPCs do not
+// trade it; the battery, made of energy alone, keeps its own price. A recipe turning a bar back
+// into its mineral is never reached, the mineral being priced.
 func withCommodityPrices(prices map[string]float64) map[string]float64 {
 	var price func(res string) float64
 	price = func(res string) float64 {
@@ -89,21 +86,23 @@ func withCommodityPrices(prices map[string]float64) map[string]float64 {
 			return p
 		}
 		recipe, ok := Commodities[res]
-		if !ok || recipe.Level != 0 {
+		if !ok {
 			return 0
 		}
 		worth := 0.0
 		for c, n := range recipe.Components {
 			worth += price(c) * float64(n)
 		}
-		p := worth / float64(recipe.Amount) * compoundMarkup
+		markup := compoundMarkup
+		if recipe.Level != 0 {
+			markup = levelMarkup
+		}
+		p := worth / float64(recipe.Amount) * markup
 		prices[res] = p
 		return p
 	}
-	for product, recipe := range Commodities {
-		if recipe.Level == 0 {
-			price(product)
-		}
+	for product := range Commodities {
+		price(product)
 	}
 	return prices
 }

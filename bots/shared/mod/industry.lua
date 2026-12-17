@@ -75,7 +75,7 @@ function M.run(c)
     if room.terminal and room.terminal.my then
         runProcess(c.memory, room.name, "trade", 5, false, screeps.Game, function()
             local compress = c.memory.compress
-            Trade.run(room, { holdOwn = level >= 7 and compress ~= nil and compress.pays, sell = Factory.PRODUCTS,
+            Trade.run(room, { holdOwn = level >= 7 and compress ~= nil and compress.pays, sell = Factory.sellable(c.memory),
                 reserve = c.facts.reserve })
         end)
     end

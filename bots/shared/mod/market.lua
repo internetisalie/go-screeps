@@ -27,10 +27,10 @@ function M.run(c)
     local room = c.room
     if room.terminal and room.terminal.my then
         runProcess(c.memory, room.name, "market", PERIOD, false, screeps.Game, function()
-            Market.run(room, c.memory, Factory.PRODUCTS)
+            Market.run(room, c.memory, Factory.sellable(c.memory))
         end)
     end
-    c.facts.reserve = Market.reserved(room, c.memory, Factory.PRODUCTS)
+    c.facts.reserve = Market.reserved(room, c.memory, Factory.sellable(c.memory))
 end
 
 return M

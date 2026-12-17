@@ -248,7 +248,8 @@ rooms and can go in either order; Phase 5 needs both.
    with `game/structures.js`'s codes and order and `factories/produce.js`'s effect and cooldown
    (`internal/engine/factory.go`). A recipe with a level gets `ERR_INVALID_TARGET` from a
    level-0 factory, as in the reference. NPCs buy the bars and the commodities with no level at
-   their components' worth times 1.2, as compounds are priced, energy counting for nothing
+   their components' worth times 1.2, as compounds are priced, and levelled commodities at their
+   components' worth times 1.5, so each step of a chain pays, energy counting for nothing
    (`withCommodityPrices`; the battery keeps its own price). `ColonyOutput` and `sim-bench` count
    the units factories make.
 5. **Cross-room hauling parity.** Done: `moveTo` keeps its path in `creep.memory._move` as
@@ -420,11 +421,14 @@ rooms and can go in either order; Phase 5 needs both.
    makes 2 ops in 100 ticks, so its own ops pay for one operation in 5,000 ticks. Rules in
    [bots.md](bots.md#starter) (`bots/power_test.go`, `test_starter_operates_its_factory` in
    `bots/scenarios/power.lua`).
-2. **Commodity chains.** `Factory.choose` plans from the factory's level: the commodity of that
-   level, or of level 0, that the market pays most for over its components, and the first component
-   of it the colony lacks and can make, down to bars from minerals. The hub stocks the factory for
-   it as now; trade sells levelled products. Tested in `bots/factory_test.go` with a scene in
-   `bots/scenarios/factory.lua`.
+2. **Commodity chains.** Done (`bots/shared/factory.lua`): `Factory.target` plans, from the
+   factory's level, the commodity the market pays most for over its components that the colony can
+   make from what it holds, levelled ones while it can operate the factory; `Factory.choose` makes the
+   first piece of it the colony lacks, down to bars from minerals; the factory waits for the operator
+   before a levelled run; trade sells levelled products and keeps every piece of the chain. NPCs price
+   levelled commodities from their components (times 1.5), so a chain pays at each step. Rules in
+   [bots.md](bots.md#starter) (`TestFactoryChains`, `test_starter_makes_a_level_1_commodity` and
+   `test_starter_keeps_its_chain_from_trade` in `bots/scenarios/power.lua`).
 3. **Done when.** `TestFactoryLevelDoneWhen` (`cmd/sim-bench`): the industry preset developed to
    RCL 8 at GPL 3 with deposits beside home; `starter` against `merchant` until the starter sells a
    level-1 commodity; `ColonyOutput` counts levelled commodities made.

@@ -1,8 +1,10 @@
--- factory.lua: a colony's factory (RCL 7). It turns deposit resources into their first commodity
--- with the bar that goes with it, makes that bar from its base mineral when the colony is short,
--- and compresses the room's own mineral beyond Trade.MINERAL_KEEP into its bar while the market
--- pays more for the bar. The hub creep (hub.lua) stocks the factory for the product chosen and
--- takes everything else out to the terminal, from which trade.lua sells the products.
+-- factory.lua: a colony's factory (RCL 7). It plans a commodity chain: of the commodities of the
+-- factory's level and the deposit resources' first commodities, the one the market pays most for
+-- over its components that the colony can make from what it holds, and makes the first piece of
+-- it the colony lacks, down to bars from their minerals. With nothing to plan it compresses the
+-- room's own mineral beyond Trade.MINERAL_KEEP into its bar while the market pays more for the
+-- bar. The hub creep (hub.lua) stocks the factory for the product chosen and takes everything else
+-- out to the terminal, from which trade.lua sells the products.
 
 local screeps <const> = require("screeps")
 local Trade <const> = require("trade")
@@ -35,14 +37,22 @@ Factory.BAR = {
     O = "oxidant", H = "reductant", X = "purifier", G = "ghodium_melt",
 }
 
--- What trade sells out of the terminal, and how much of each it keeps.
+-- What trade sells out of the terminal, and how much of each it keeps: the first commodities and
+-- every levelled one, and the bars beyond BAR_KEEP.
 Factory.PRODUCTS = {}
 for _, f in pairs(Factory.FIRST) do
     Factory.PRODUCTS[f.product] = 0
 end
+for product, recipe in pairs(screeps.COMMODITIES or {}) do
+    if (recipe.level or 0) > 0 then
+        Factory.PRODUCTS[product] = 0
+    end
+end
 for _, bar in pairs(Factory.BAR) do
     Factory.PRODUCTS[bar] = Factory.BAR_KEEP
 end
+-- How deep a chain the planner follows: device, the deepest, is five levels over its bars.
+local MAX_DEPTH <const> = 8
 
 ---The room's factory, if it has one of its own.
 ---@param room Room
@@ -183,10 +193,205 @@ function Factory.energyFrom(room)
     return storage
 end
 
----What the factory should make next: a deposit resource's first commodity when the colony
----holds its components; else the bar it lacks for one, when it holds the mineral; else its own
----mineral beyond Trade.MINERAL_KEEP compressed, while that pays. nil for nothing, or while the
----storage and terminal hold under ENERGY_FLOOR energy between them.
+---A table's keys in order, so plans and the hub's jobs come out the same every run.
+local function sortedKeys(t)
+    local keys = {}
+    for k in pairs(t) do
+        keys[#keys + 1] = k
+    end
+    table.sort(keys)
+    return keys
+end
+
+---Whether a chain at level may run product's recipe: one of no level or of that level, and not one
+---turning a bar back into its mineral or a battery into energy.
+---@param product string
+---@param level integer
+---@return boolean
+function Factory.makes(product, level)
+    local recipe = screeps.COMMODITIES[product]
+    if not recipe or Factory.BAR[product] or product == screeps.RESOURCE.ENERGY then
+        return false
+    end
+    local l = recipe.level or 0
+    return l == 0 or l == level
+end
+
+---Whether the colony can make n of res at level from what it holds, taking what it uses from
+---pool (resource to amount, filled from have(res) as it is first asked for) and leaving there
+---what a run makes beyond n.
+local function obtain(pool, have, res, n, level, depth)
+    if pool[res] == nil then
+        pool[res] = have(res)
+    end
+    local held = pool[res]
+    if held >= n then
+        pool[res] = held - n
+        return true
+    end
+    if depth > MAX_DEPTH or not Factory.makes(res, level) then
+        return false
+    end
+    local recipe = screeps.COMMODITIES[res]
+    local runs = math.ceil((n - held) / recipe.amount)
+    pool[res] = 0
+    for _, c in ipairs(sortedKeys(recipe.components)) do
+        if not obtain(pool, have, c, recipe.components[c] * runs, level, depth + 1) then
+            return false
+        end
+    end
+    pool[res] = pool[res] + runs * recipe.amount - (n - held)
+    return true
+end
+
+---Whether the colony can make a run of product at the factory's level from what it holds, energy
+---over ENERGY_FLOOR included.
+---@param room Room
+---@param factory StructureFactory
+---@param product string
+---@return boolean
+function Factory.feasible(room, factory, product)
+    local recipe = screeps.COMMODITIES[product]
+    local level = Factory.levelOf(factory)
+    local function have(res)
+        if res == screeps.RESOURCE.ENERGY then
+            return Factory.energyHeld(room) - Factory.ENERGY_FLOOR + (factory.store[res] or 0)
+        end
+        return Factory.held(room, factory, res)
+    end
+    return obtain({}, have, product, recipe.amount, level, 0)
+end
+
+---What a run of product is worth on the market over its components, energy at Trade.ENERGY_VALUE.
+---@param product string
+---@return number
+function Factory.profit(product)
+    local recipe = screeps.COMMODITIES[product]
+    local worth = bestBuy(product) * recipe.amount
+    for c, n in pairs(recipe.components) do
+        worth = worth - n * (c == screeps.RESOURCE.ENERGY and Trade.ENERGY_VALUE or bestBuy(c))
+    end
+    return worth
+end
+
+---Whether a power creep of the colony knows OPERATE_FACTORY at level, or the factory is operated
+---at it now: what a levelled recipe needs.
+---@param room Room
+---@param factory StructureFactory
+---@param level integer
+---@return boolean
+function Factory.canOperate(room, factory, level)
+    if Factory.operatedFor(factory) > 0 and factory.level == level then
+        return true
+    end
+    local homes = (screeps.Memory and screeps.Memory.powerCreeps) or {}
+    for name, pc in pairs(screeps.Game.powerCreeps or {}) do
+        local pw = pc.powers and pc.powers[screeps.PWR.OPERATE_FACTORY]
+        if pw and pw.level == level and homes[name] and homes[name].room == room.name then
+            return true
+        end
+    end
+    return false
+end
+
+---The commodity the colony's chain makes, kept in rmem.chain and planned again every PRICE_TICKS,
+---once the colony can no longer make it or gains or loses the means to operate the factory, and
+---every run while it has none: of the deposit resources' first commodities, and the
+---commodities of the factory's level while the colony can operate it, the one with the most profit
+---a run (the higher level, then the name, on a tie) that the colony can make from what it holds.
+---nil for none.
+---@param room Room
+---@param factory StructureFactory
+---@param rmem table
+---@return string|nil
+function Factory.target(room, factory, rmem)
+    local now = screeps.Game.time or 0
+    local level = Factory.levelOf(factory)
+    local operable = Factory.canOperate(room, factory, level)
+    local chain = rmem.chain
+    if chain and chain.target and now - chain.at < Factory.PRICE_TICKS and chain.operable == operable
+        and Factory.feasible(room, factory, chain.target) then
+        return chain.target
+    end
+    local candidates = {}
+    for _, res in ipairs(DEPOSIT_ORDER) do
+        candidates[#candidates + 1] = Factory.FIRST[res].product
+    end
+    if operable then
+        for _, product in ipairs(sortedKeys(screeps.COMMODITIES)) do
+            if screeps.COMMODITIES[product].level == level then
+                candidates[#candidates + 1] = product
+            end
+        end
+    end
+    local best, bestProfit, bestLevel
+    local market = screeps.Game.market
+    for _, product in ipairs(candidates) do
+        if Factory.feasible(room, factory, product) then
+            local profit = market and Factory.profit(product) or 0
+            local l = screeps.COMMODITIES[product].level or 0
+            if not best or profit > bestProfit or (profit == bestProfit and l > bestLevel) then
+                best, bestProfit, bestLevel = product, profit, l
+            end
+        end
+    end
+    rmem.chain = { target = best, at = now, operable = operable }
+    return best
+end
+
+---What trade may sell (Factory.PRODUCTS, resource to the amount kept back), less every product and
+---bar in the recipes below the chain's target (rmem.chain), which the colony keeps all of.
+---@param rmem table
+---@return table<string, integer>
+function Factory.sellable(rmem)
+    local target = rmem.chain and rmem.chain.target
+    if not target then
+        return Factory.PRODUCTS
+    end
+    local sell = {}
+    for res, keep in pairs(Factory.PRODUCTS) do
+        sell[res] = keep
+    end
+    local function hold(product, depth)
+        local recipe = screeps.COMMODITIES[product]
+        if depth > MAX_DEPTH or not recipe then
+            return
+        end
+        for c in pairs(recipe.components) do
+            if sell[c] then
+                sell[c] = nil
+                hold(c, depth + 1)
+            end
+        end
+    end
+    hold(target, 0)
+    return sell
+end
+
+---The first piece of product's chain to make: product itself once the colony holds a run's
+---components, else the first component short of a run that its level may make, in name order.
+local function nextStep(room, factory, product, level, depth)
+    if canMake(room, factory, product) then
+        return product
+    end
+    if depth > MAX_DEPTH then
+        return nil
+    end
+    local components = screeps.COMMODITIES[product].components
+    for _, c in ipairs(sortedKeys(components)) do
+        if Factory.held(room, factory, c) < components[c] and Factory.makes(c, level) then
+            local step = nextStep(room, factory, c, level, depth + 1)
+            if step then
+                return step
+            end
+        end
+    end
+    return nil
+end
+
+---What the factory should make next: the next step of the chain's target (Factory.target); else
+---its own mineral beyond Trade.MINERAL_KEEP compressed, while that pays. nil for nothing, or while
+---the storage and terminal hold under ENERGY_FLOOR energy between them.
 ---@param room Room
 ---@param factory StructureFactory
 ---@param rmem table
@@ -195,16 +400,10 @@ function Factory.choose(room, factory, rmem)
     if not room.storage or Factory.energyHeld(room) < Factory.ENERGY_FLOOR then
         return nil
     end
-    for _, res in ipairs(DEPOSIT_ORDER) do
-        local first = Factory.FIRST[res]
-        if Factory.held(room, factory, res) >= screeps.COMMODITIES[first.product].components[res] then
-            if canMake(room, factory, first.product) then
-                return first.product
-            end
-            if canMake(room, factory, first.bar) then
-                return first.bar
-            end
-        end
+    local target = Factory.target(room, factory, rmem)
+    local step = target and nextStep(room, factory, target, Factory.levelOf(factory), 0)
+    if step then
+        return step
     end
     local mineral = room:find(screeps.FIND.MINERALS)[1]
     local own = mineral and mineral.mineralType
@@ -232,22 +431,15 @@ function Factory.run(room, rmem)
     if not product or (factory.cooldown or 0) > 0 then
         return nil
     end
+    if (screeps.COMMODITIES[product].level or 0) > 0 and Factory.operatedFor(factory) == 0 then
+        return nil -- the operator operates it once the components are in hand
+    end
     for res, amount in pairs(screeps.COMMODITIES[product].components) do
         if (factory.store[res] or 0) < amount then
             return nil
         end
     end
     return factory:produce(product)
-end
-
----A table's keys in order, so the hub's jobs come in the same order every run.
-local function sortedKeys(t)
-    local keys = {}
-    for k in pairs(t) do
-        keys[#keys + 1] = k
-    end
-    table.sort(keys)
-    return keys
 end
 
 ---The hub's next factory job, as Labs.hubJob gives them: take out what the product chosen
