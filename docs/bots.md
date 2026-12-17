@@ -603,6 +603,7 @@ runs first, and a scene may run `sim.tick` to warm the world up. `cmd/scenario` 
 |---|---|---|
 | Power bank and operator | `power.lua` | An RCL 8 colony at GPL 2 with 3,000 power stocked; its power spawn processes it and it spawns an operator that generates ops. A 3,000-power bank with a scout beside it waits in the highway room to the west. |
 | Running factory | `factory.lua` | An RCL 7 colony with stocked silicon and utrium; it makes wire within 150 ticks. |
+| Levelled factory | `factory.lua` | An RCL 8 colony at GPL 3 with stocked ops, silicon, utrium and oxygen; its operator operates the factory at level 1 and it makes oxidant, utrium bars and wire toward switches, which it sells. |
 | Deposit in reach | `deposits.lua` | An RCL 6 colony with its mineral mined out and a scout beside a fresh deposit next door; its deposit harvester sets out about 600 ticks in. |
 | Labs reacting | `labs.lua` | An RCL 6 colony with three labs and stocked potassium and hydrogen; KH from the first ticks. |
 | Fresh colony | `economy.lua` | A starter at RCL 1 with a spawn in a generated room. |

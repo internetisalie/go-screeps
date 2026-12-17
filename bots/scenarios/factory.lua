@@ -120,3 +120,19 @@ function scene_running_factory()
     sim.develop { rcl = 7 }
     sim.stock("W9N7", { silicon = 2000, U = 2000 })
 end
+
+-- Scene: Levelled factory
+-- Topic: Industry
+-- Icon: factory
+-- Camera: W9N7 factory
+-- RCL 8 colony at GPL 3 making switches in a level-1 factory.
+-- The starter's base at RCL 8, built out by its planner, at GPL 3 with ops, silicon, utrium and
+-- oxygen in its storage. Its operator operates the factory at level 1, and the factory makes
+-- oxidant, utrium bars and wire, then switches, which it sells.
+function scene_levelled_factory()
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    sim.develop { rcl = 8 }
+    sim.stock("W9N7", { silicon = 2000, U = 3000, O = 3000, ops = 1000 })
+    sim.power("Starter", 9000)
+end
