@@ -84,8 +84,22 @@ func TestDrawPower(t *testing.T) {
 		{"nearly faded", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{"lastObserved": "W3N1", "lastObservedAgo": 18.0}}, observerScanColor, true},
 		{"observed long ago", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{"lastObserved": "W3N1", "lastObservedAgo": 400.0}}, observerScanColor, false},
 	}
+	recent := func(action string, tick float64) map[string]any {
+		return map[string]any{"recentActions": map[string]any{"tick": tick, "log": map[string]any{action: map[string]any{}}}}
+	}
+	cases = append(cases, []struct {
+		name  string
+		obj   screeps.RoomObject
+		color geom.Color
+		draws bool
+	}{
+		{"spawn processed the tick before", screeps.RoomObject{Type: "powerSpawn", X: 20, Y: 20, Raw: recent("processPower", 99)}, powerColor, true},
+		{"spawn processed long ago", screeps.RoomObject{Type: "powerSpawn", X: 20, Y: 20, Raw: recent("processPower", 60)}, powerColor, false},
+		{"creep used a power the tick before", screeps.RoomObject{Type: "powerCreep", X: 20, Y: 20, Raw: recent("power", 99)}, opsSparkColor, true},
+		{"creep used a power long ago", screeps.RoomObject{Type: "powerCreep", X: 20, Y: 20, Raw: recent("power", 60)}, opsSparkColor, false},
+	}...)
 	for _, c := range cases {
-		f, cv := powerFrame(&screeps.RoomSnapshot{Room: "W1N1", Objects: []screeps.RoomObject{c.obj}})
+		f, cv := powerFrame(&screeps.RoomSnapshot{Room: "W1N1", GameTime: 100, Objects: []screeps.RoomObject{c.obj}})
 		f.drawPower()
 		if got := opsIn(cv, c.color) > 0; got != c.draws {
 			t.Errorf("%s: drew %v, want %v", c.name, got, c.draws)
@@ -120,5 +134,24 @@ func TestObserverScan(t *testing.T) {
 		if room, fade := observerScan(obs(c.raw)); room != c.room || fade != c.fade {
 			t.Errorf("case %d: %q at %v, want %q at %v", i, room, fade, c.room, c.fade)
 		}
+	}
+}
+
+// freshActions takes this tick's actions, or the tick before's from the recent actions, with
+// the tick they were logged; nothing older.
+func TestFreshActions(t *testing.T) {
+	log := map[string]any{"produce": map[string]any{}}
+	obj := func(raw map[string]any) screeps.RoomObject { return screeps.RoomObject{Raw: raw} }
+	if al, tick := freshActions(obj(map[string]any{"actionLog": log}), 100); al == nil || tick != 100 {
+		t.Errorf("this tick's: %v at %d", al, tick)
+	}
+	for recentTick, want := range map[float64]bool{100: true, 99: true, 98: false} {
+		al, tick := freshActions(obj(map[string]any{"recentActions": map[string]any{"tick": recentTick, "log": log}}), 100)
+		if (al != nil) != want || (want && tick != int64(recentTick)) {
+			t.Errorf("recent actions of tick %v at 100: %v at %d, want found %v", recentTick, al, tick, want)
+		}
+	}
+	if al, _ := freshActions(obj(nil), 100); al != nil {
+		t.Errorf("no actions: %v", al)
 	}
 }

@@ -68,6 +68,33 @@ func TestFactoryRuns(t *testing.T) {
 	}
 }
 
+// A run the viewer sees only on the tick after, from the factory's recent actions, starts its
+// puff once; recent actions from older ticks, which the engine keeps until the factory next
+// produces, start none.
+func TestFactoryRunsFromRecentActions(t *testing.T) {
+	fac := func(logTick int64, cooldown float64) screeps.RoomObject {
+		return screeps.RoomObject{ID: "f1", Type: "factory", X: 20, Y: 20, Raw: map[string]any{
+			"product": "wire", "cooldown": cooldown,
+			"recentActions": map[string]any{"tick": float64(logTick), "log": map[string]any{"produce": map[string]any{}}},
+		}}
+	}
+	p := &Painter{}
+	step := func(tick int64, now float32, obj screeps.RoomObject) []factoryRun {
+		return p.liveRuns(&screeps.RoomSnapshot{Room: "W1N1", GameTime: tick, Objects: []screeps.RoomObject{obj}}, now)
+	}
+	runs := step(101, 1, fac(100, 7))
+	if len(runs) != 1 || runs[0].tick != 100 || runs[0].until != 108 {
+		t.Fatalf("a run logged the tick before: %+v, want one of tick 100 until 108", runs)
+	}
+	if runs := step(102, 2, fac(100, 6)); len(runs) != 1 || runs[0].began != 1 {
+		t.Errorf("the puff began again from the same recent actions: %+v", runs)
+	}
+	p = &Painter{}
+	if runs := step(150, 3, fac(100, 0)); len(runs) != 0 {
+		t.Errorf("a run from actions 50 ticks old: %+v", runs)
+	}
+}
+
 // Without the page's colours a resource takes MineralColor's; with them, the page's.
 func TestPainterResourceColor(t *testing.T) {
 	p := &Painter{}

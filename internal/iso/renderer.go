@@ -1875,6 +1875,22 @@ func actionsSince(obj screeps.RoomObject, since int64) map[string]any {
 	return nil
 }
 
+// freshActions returns obj's actions this tick, at tick now, or, as the viewer may not have
+// drawn the tick before, the actions it logged then; with the tick they were logged. Older
+// actions, which the engine keeps until the actor next acts, are none.
+func freshActions(obj screeps.RoomObject, now int64) (map[string]any, int64) {
+	if al, ok := obj.Raw["actionLog"].(map[string]any); ok && len(al) > 0 {
+		return al, now
+	}
+	if ra, ok := obj.Raw["recentActions"].(map[string]any); ok {
+		if tick := int64(rawFloat(ra["tick"])); tick >= now-1 {
+			al, _ := ra["log"].(map[string]any)
+			return al, tick
+		}
+	}
+	return nil, 0
+}
+
 // dropHeldBeams forgets the actions of actors not drawn at now: gone, or held past beamHold.
 func (p *Painter) dropHeldBeams(now time.Time) {
 	for k, h := range p.heldBeams {

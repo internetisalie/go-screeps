@@ -62,11 +62,11 @@ func (f *renderFrame) drawPower() {
 	for _, o := range f.snap.Objects {
 		switch o.Type {
 		case "powerSpawn":
-			if _, ok := actionsSince(o, -1)["processPower"]; ok {
+			if al, _ := freshActions(o, f.snap.GameTime); al["processPower"] != nil {
 				f.drawProcessBeam(o)
 			}
 		case "powerCreep":
-			if _, ok := actionsSince(o, -1)["power"]; ok {
+			if al, _ := freshActions(o, f.snap.GameTime); al["power"] != nil {
 				f.drawOpsSparks(o)
 			}
 			f.drawPowerCreepLevel(o)

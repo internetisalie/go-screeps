@@ -56,15 +56,15 @@ func (p *Painter) liveRuns(snap *screeps.RoomSnapshot, now float32) []factoryRun
 			continue
 		}
 		seen[o.ID] = true
-		if _, ok := actionsSince(o, -1)["produce"]; !ok {
+		al, tick := freshActions(o, snap.GameTime)
+		if al["produce"] == nil {
 			continue
 		}
 		product, _ := o.Raw["product"].(string)
-		tick := snap.GameTime
 		if prev, ok := p.factoryRuns[o.ID]; ok && prev.tick == tick {
 			continue
 		}
-		until := tick + int64(rawFloat(o.Raw["cooldown"]))
+		until := snap.GameTime + int64(rawFloat(o.Raw["cooldown"]))
 		p.factoryRuns[o.ID] = factoryRun{room: snap.Room, x: o.X, y: o.Y, product: product, tick: tick, until: until, began: now}
 	}
 	var live []factoryRun
