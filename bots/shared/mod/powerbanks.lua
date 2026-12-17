@@ -1,0 +1,66 @@
+-- Power banks: cracking a bank in a highway room near the colony with attackers and healers, and
+-- bringing its power home (bots/shared/powerbanks.lua). The highway scout and the observer that
+-- find banks are the deposits module's.
+local screeps <const> = require("screeps")
+local PowerBanks <const> = require("powerbanks")
+local Deposits <const> = require("deposits")
+local Hive <const> = require("hive")
+local Compose <const> = require("compose")
+
+local function sent(c)
+    return { bank = c.memory.powerBank, travel = c.memory.powerBankTravel }
+end
+
+-- Party creeps go out one generation ahead: a replacement is spawned this long before one dies.
+local PRESPAWN <const> = 200
+
+local M = {
+    name = "powerbanks",
+    roles = {
+        bankHealer = { priority = 308, minCost = 3000, prespawn = PRESPAWN, deferrable = true,
+            body = PowerBanks.healerBody, run = PowerBanks.runHealer, spawnMemory = sent },
+        bankAttacker = { priority = 309, minCost = 1040, prespawn = PRESPAWN, deferrable = true,
+            body = PowerBanks.attackerBody, run = PowerBanks.runAttacker, spawnMemory = sent },
+        bankHauler = { priority = 310, minCost = 400, deferrable = true,
+            body = Deposits.haulerBody, run = PowerBanks.runHauler, spawnMemory = sent },
+    },
+}
+
+---Tells the deposits module, which scouts and observes the highways, to look for banks too.
+function M.sense(c)
+    c.facts.powerBanks = true
+end
+
+---A healer for each pair the colony's bank needs and an attacker for each healer alive, and its
+---haulers as it nears breaking (PowerBanks.choose, PowerBanks.party).
+function M.wants(c)
+    if not PowerBanks.choose(c) then
+        return nil
+    end
+    local duos, haulers = PowerBanks.party(c)
+    -- An attacker without a healer cannot strike, so each follows a healer out.
+    return { bankHealer = duos, bankAttacker = math.min(duos, c.counts.bankHealer or 0), bankHauler = haulers }
+end
+
+---Wants: each party creep earns its share of the bank's worth by the energy it costs, so the
+---whole party scores the power's worth over its cost.
+function M.requests(c)
+    local out, ratio, travel = {}, c.memory.powerBankValue or 0, c.memory.powerBankTravel or 0
+    local value = function(body) return ratio * PowerBanks.cost(body) / 1500 end
+    for _, role in ipairs({ "bankHealer", "bankAttacker", "bankHauler" }) do
+        Compose.add(out, Compose.short(c, role), function()
+            return Compose.want(role, value, "power bank", { travel = travel })
+        end)
+    end
+    return out
+end
+
+function M.report(c)
+    local name, id = c.room.name, c.memory.powerBank
+    local e = id and (screeps.Memory.powerBanks or {})[id]
+    Hive.notice(screeps.Memory, 'powerBank:' .. name, id,
+        e and string.format('%s: cracking the power bank in %s (%d power, %d duos)', name, e.room, e.power or 0,
+            c.memory.powerBankDuos or 0))
+end
+
+return M

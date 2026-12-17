@@ -95,7 +95,7 @@ sets a tenth of the usual Screeps thresholds because the bucket holds at most 1,
 | Bucket | Effect |
 |---|---|
 | below 200 (`bucketSave`) | `Hive.maintain` is not called and no site sweep runs: no background room planning. |
-| below 50 (`bucketCritical`) | Roles marked `deferrable` also skip their turn: `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester`, `depositScout`, `depositHarvester`, `depositHauler`. |
+| below 50 (`bucketCritical`) | Roles marked `deferrable` also skip their turn: `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester`, `depositScout`, `depositHarvester`, `depositHauler`, `bankHealer`, `bankAttacker`, `bankHauler`. |
 
 Each change of state is logged once (a `WARN:` notice while shedding). The raider has no bucket policy.
 
@@ -227,16 +227,17 @@ progress as energy on the tile, and the planner places the site again if the lay
 
 ## Starter
 
-An economy bot, built from seven strategy modules in `bots/shared/mod/` run by `bots/shared/compose.lua`
-([strategy.md](strategy.md)): `defense`, `economy`, `remotes`, `expansion`, `industry`, `deposits` and
-`assault`, in that order. Per owned room it counts roles, assesses threat, activates safe mode, runs towers and links (the
+An economy bot, built from eight strategy modules in `bots/shared/mod/` run by `bots/shared/compose.lua`
+([strategy.md](strategy.md)): `defense`, `economy`, `remotes`, `expansion`, `industry`, `deposits`,
+`powerbanks` and `assault`, in that order. Per owned room it counts roles, assesses threat, activates safe mode, runs towers and links (the
 modules' `sense`), spawns, runs labs and trade, and logs decisions. `bots/shared/colony.lua` is the room
 context the modules share: body builders, links, and the choice of remote, expansion and attack rooms.
 
 **Roles** (`bots/shared/roles.lua`): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
-`pioneer`, `assault`, `dismantler`, `healer`, `hub` (`bots/shared/hub.lua`), and `depositScout`,
-`depositHarvester` and `depositHauler` (`bots/shared/deposits.lua`).
+`pioneer`, `assault`, `dismantler`, `healer`, `hub` (`bots/shared/hub.lua`), `depositScout`,
+`depositHarvester` and `depositHauler` (`bots/shared/deposits.lua`), and `bankHealer`, `bankAttacker` and
+`bankHauler` (`bots/shared/powerbanks.lua`).
 
 **Energy staffing** (`bots/shared/energy_plan.lua`): once energy has to be carried (RCL 2+, or energy on the
 floor) and capacity is at least 300, every source gets stationary miners, with or without a container, and
@@ -275,6 +276,27 @@ the storage, or the terminal when the storage is full, setting off home once the
 plus 50 ticks of life left. Deposit creeps travel by `Game.map.findRoute` round
 source keeper rooms and rooms other players own (`Deposits.route`, kept in `creep.memory._route`), turn home
 from a room with armed hostiles, and go home to be recycled once the colony stops working their deposit.
+A colony with an observer looks at the stalest of those highway rooms with it, one a tick, and sends no
+scout.
+
+**Power banks** (`bots/shared/powerbanks.lua`, `mod/powerbanks.lua`): from RCL 7 with a storage, no threat
+and 3,000 energy capacity (a healer of 10 HEAL), the colony looks at its highway rooms every 1,000 ticks
+rather than 5,000. Every bank seen is recorded (`PowerBanks.record` in `everyRoom`) in `Memory.powerBanks`
+with its power, hits, decay tick and open tiles; a bank gone with power left in its room is kept as broken
+until the power is gone. A healer is 10–25 HEAL/MOVE pairs (300 energy each); an attacker as many
+ATTACK/MOVE pairs as its healer keeps up with against the half of its damage the bank returns (12 HEAL a
+15 ATTACK, at most 20), 600 damage a tick for a full pair. The colony goes after the bank with the most
+power, within 10 rooms by route, that the fewest pairs (at most 3, and no more than the bank has open
+tiles) crack before it decays with a fifth to spare after travel and spawning, and whose power at 50
+energy a unit is worth more than the generations of pairs and the haulers (enough `Deposits.haulerBody`s
+for the power, at most 6) it takes. Banks another colony claimed in the last 100 ticks or with armed
+hostiles in the last 300 are skipped; it keeps its bank while its pairs could still crack it in time. A
+healer goes first and each attacker follows one, which keeps beside it and heals it; the attacker hits the
+bank only with its healer beside it and half its hits. Haulers set out once an attacker is out and the
+bank is within their trip, spawning and 50 ticks of breaking; the attackers hold the last blow until the
+haulers within 3 of the bank can carry all its power, since its ruin lasts 10 ticks. Haulers take the power
+from the ruin or the ground to the storage; every party creep is recycled once the colony is done with the
+bank.
 
 **Spawn order** (the scoring arbiter in `compose.lua`; [strategy.md](strategy.md#the-scoring-arbiter-needs-and-wants)):
 needs before wants. Needs, by the energy a tick lost while unmet: a harvester or hauler when the economy has
@@ -559,7 +581,8 @@ starter builder outside its room going home.
 
 Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
 scouting and combat), `orders_test.go`, `cpu_policy_test.go`, `deposits_test.go` (keeper rooms, the route
-round them, deposit bodies and yield) and `factory_test.go` (the factory's product, its hub jobs, and
+round them, deposit bodies and yield), `powerbanks_test.go` (bank party bodies, the plan, the last blow
+held, and watching the highways by observer or scout) and `factory_test.go` (the factory's product, its hub jobs, and
 trade holding the mineral back and selling products). `bots/scenarios/factory.lua` places the factory at
 RCL 7, makes and sells wire from silicon and utrium, compresses oxygen when oxidant pays and sells it raw
 when that pays more. `market_test.go` covers the merchant's prices, orders, held stock and
@@ -629,7 +652,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), factory placement, production, compression and sales (`factory.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), cracking a power bank, holding the last blow for the haulers, leaving one not worth its party and finding one by observer (`powerbanks.lua`), factory placement, production, compression and sales (`factory.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

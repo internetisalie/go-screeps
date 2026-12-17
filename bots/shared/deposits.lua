@@ -11,8 +11,12 @@ local Deposits = {}
 -- that close; whether one that far pays is the yield rule's call.
 local MAX_ROUTE_ROOMS <const> = 10
 -- A highway room's deposits are looked at again after this long: a deposit lasts 50,000 ticks
--- unworked, and a sector gets a new one at most every 300.
-local HIGHWAY_TTL <const> = 5000
+-- unworked, and a sector gets a new one at most every 300. A colony after power banks looks
+-- sooner (powerbanks.lua).
+Deposits.HIGHWAY_TTL = 5000
+local HIGHWAY_TTL <const> = Deposits.HIGHWAY_TTL
+-- An observer reaches rooms this far away.
+local OBSERVER_RANGE <const> = 10
 -- Route searches one scouting choice may start, to bound its CPU.
 local ROUTES_PER_PICK <const> = 3
 -- Ticks a creep takes to cross a room, for the trip's length.
@@ -195,9 +199,13 @@ function Deposits.homeBound(mem, ticksToLive)
     return ticksToLive < math.max(mem.outbound or 0, mem.travel or 0) + ROOM_TICKS
 end
 
----Rooms from home to room around keeper rooms, kept on the deposit's entry; nil when there is
----no route.
-local function routeRooms(e, home, room)
+---Rooms from home to room around keeper rooms, kept on the entry (a deposit's or a power
+---bank's); nil when there is no route.
+---@param e table
+---@param home string
+---@param room string
+---@return integer|nil
+function Deposits.routeRooms(e, home, room)
     e.routes = e.routes or {}
     local n = e.routes[home]
     if n == nil then
@@ -282,12 +290,14 @@ local function highwaysNear(home)
 end
 
 ---The highway room within MAX_ROUTE_ROOMS of home by route whose deposits were last looked at
----over HIGHWAY_TTL ago, nearest to from (home by default), for a deposit scout; nil when every
----one is fresh.
+---over ttl (HIGHWAY_TTL by default) ago, nearest to from (home by default), for a highway scout;
+---nil when every one is fresh.
 ---@param home string
 ---@param from? string the room the scout is in
+---@param ttl? integer
 ---@return string|nil
-function Deposits.scoutTarget(home, from)
+function Deposits.scoutTarget(home, from, ttl)
+    local HIGHWAY_TTL = ttl or HIGHWAY_TTL
     local now, seen, searched = screeps.Game.time or 0, screeps.Memory.highways or {}, 0
     local fx, fy = roomXY(from or home)
     local stale = {}
@@ -371,7 +381,7 @@ function Deposits.choose(c)
     for id, e in pairs(screeps.Memory.deposits or {}) do
         local claimed = e.colony and e.colony ~= home and now - (e.claimed or 0) < CLAIM_TICKS
         if (e.decays or 0) > now and not claimed and not hostileRecently(e.room, now, contest) then
-            local rooms = routeRooms(e, home, e.room)
+            local rooms = Deposits.routeRooms(e, home, e.room)
             if rooms and rooms <= MAX_ROUTE_ROOMS then
                 local travel = Deposits.travelTicks(e, home, rooms)
                 local yield = Deposits.lifeYield(work, e.lastCooldown or 0, travel)
@@ -415,7 +425,7 @@ local function stillWorked(creep)
 end
 
 ---Go home and give the body back at a spawn.
-local function recycle(agent)
+function Deposits.recycle(agent)
     local creep, home = agent.creep, agent.memory.room
     if agent.room.name ~= home then
         Deposits.travel(agent, home)
@@ -452,8 +462,26 @@ local function reachDepositRoom(agent, e)
     return false
 end
 
----depositScout: visits the highway rooms near home whose deposits were not looked at lately,
----the nearest first; parks at home when every one is fresh.
+---The highway room in an observer's range of home looked at longest ago, and over ttl ago, other
+---than skip (the room observed last tick, which is seen only now); nil when every one is fresh.
+---@param home string
+---@param ttl integer
+---@param skip? string
+---@return string|nil
+function Deposits.observeTarget(home, ttl, skip)
+    local now, seen = screeps.Game.time or 0, screeps.Memory.highways or {}
+    local best, bestSeen = nil, now - ttl
+    for _, h in ipairs(highwaysNear(home)) do
+        local at = seen[h.name] or -math.huge
+        if h.dist <= OBSERVER_RANGE and h.name ~= skip and at < bestSeen then
+            best, bestSeen = h.name, at
+        end
+    end
+    return best
+end
+
+---depositScout: visits the highway rooms near home not looked at for its memory's ttl (or
+---HIGHWAY_TTL), the nearest first; parks at home when every one is fresh.
 ---@param creep Creep
 function Deposits.runScout(creep)
     if not creep or creep.spawning or not creep.memory then
@@ -461,8 +489,8 @@ function Deposits.runScout(creep)
     end
     local agent, mem = CreepAgent.new(creep), creep.memory
     local seen = (screeps.Memory.highways or {})[mem.targetRoom or ""]
-    if not mem.targetRoom or (seen and (screeps.Game.time or 0) - seen <= HIGHWAY_TTL) then
-        mem.targetRoom = Deposits.scoutTarget(mem.room, agent.room.name)
+    if not mem.targetRoom or (seen and (screeps.Game.time or 0) - seen <= (mem.ttl or HIGHWAY_TTL)) then
+        mem.targetRoom = Deposits.scoutTarget(mem.room, agent.room.name, mem.ttl)
     end
     if not mem.targetRoom then
         if agent.room.name ~= mem.room then
@@ -494,7 +522,7 @@ function Deposits.runHarvester(creep)
     local agent = CreepAgent.new(creep)
     local e = (screeps.Memory.deposits or {})[creep.memory.deposit or ""]
     if not e or not stillWorked(creep) then
-        recycle(agent)
+        Deposits.recycle(agent)
         return
     end
     if reachDepositRoom(agent, e) then
@@ -524,7 +552,7 @@ end
 
 ---Carry everything held to the home storage, or the terminal when the storage is full; true
 ---while it has anything to deliver.
-local function deliver(agent)
+function Deposits.deliver(agent)
     local creep, home = agent.creep, agent.memory.room
     if (creep.store:getUsedCapacity() or 0) == 0 then
         return false
@@ -567,14 +595,14 @@ function Deposits.runHauler(creep)
         mem.working = true
     end
     if mem.working then
-        if deliver(agent) then
+        if Deposits.deliver(agent) then
             return
         end
         mem.working = false
     end
     if not e or not stillWorked(creep) or homeBound then
-        if not deliver(agent) then
-            recycle(agent)
+        if not Deposits.deliver(agent) then
+            Deposits.recycle(agent)
         end
         return
     end

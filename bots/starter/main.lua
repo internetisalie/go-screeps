@@ -11,6 +11,7 @@ local CpuBudget <const> = require("cpu_budget")
 local SiteSweep <const> = require("site_sweep")
 local runProcess <const> = require("process")
 local Deposits <const> = require("deposits")
+local PowerBanks <const> = require("powerbanks")
 
 return Compose.bot {
     modules = {
@@ -20,6 +21,7 @@ return Compose.bot {
         require("mod.expansion"),
         require("mod.industry"),
         require("mod.deposits"),
+        require("mod.powerbanks"),
         require("mod.assault"),
     },
     defaultRole = "harvester",
@@ -46,6 +48,7 @@ return Compose.bot {
     everyRoom = function(room)
         CreepAgent.recordRoomIntel(room)
         Deposits.record(room)
+        PowerBanks.record(room)
     end,
     plan = function(c) return c:plan() end,
     planPeriod = 25,

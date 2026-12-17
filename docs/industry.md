@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 6 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-17):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 7 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -362,9 +362,14 @@ rooms and can go in either order; Phase 5 needs both.
    `isPowerEnabled`; `RESOURCE.OPS` (NPCs buy it); effects with `power` and `level`;
    `screeps.POWER_INFO` for every power. The other powers get `ERR_INVALID_ARGS`
    (`internal/engine/powers_test.go`, `TestPowersAPI`).
-7. **`starter` bank party.** Observer or scout finds banks; the colony sends attackers and healers
-   to one it can crack before it decays, then haulers for the power. Scenarios and rules tests.
-   Depends on 1, 2 and 4.
+7. **`starter` bank party.** Done (`bots/shared/powerbanks.lua`, `mod/powerbanks.lua`): every
+   creep's and observer's highway room is recorded in `Memory.powerBanks`; a colony ready for banks
+   looks at the highways every 1,000 ticks, by observer when it has one, else by scout. It goes after
+   the bank with the most power that the fewest attacker and healer pairs it can build crack before it
+   decays, worth more at 50 energy a unit than the party; haulers follow once an attacker is out and
+   the bank is near breaking, and the attackers hold the last blow until the haulers can carry the
+   power. [bots.md](bots.md#starter) has the rules (`bots/powerbanks_test.go`,
+   `bots/scenarios/powerbanks.lua`).
 8. **`starter` power.** Builds the power spawn and observer at RCL 8, processes power, and keeps a
    power creep that generates ops. Depends on 3, 5 and 6.
 9. **Benchmarks and Done when.** `ColonyOutput` counts power harvested and processed; a test runs

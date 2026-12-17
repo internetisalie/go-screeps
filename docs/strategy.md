@@ -14,8 +14,8 @@ compositions, named or listed as modules.
 
 ## Where the bots stand
 
-- **The starter is a composition.** `bots/starter/main.lua` lists seven modules: `defense`, `economy`,
-  `remotes`, `expansion`, `industry`, `deposits` and `assault`. `bots/shared/colony.lua` is the room context they share
+- **The starter is a composition.** `bots/starter/main.lua` lists eight modules: `defense`, `economy`,
+  `remotes`, `expansion`, `industry`, `deposits`, `powerbanks` and `assault`. `bots/shared/colony.lua` is the room context they share
   (body builders, links, the choice of remote, expansion and attack rooms), and each role's creeps run through
   `CreepAgent.runner(role)` (`bots/shared/roles.lua`).
 - **The raider is a mix.** `bots/raider/main.lua` lists four modules: the starter's `defense` and
@@ -178,6 +178,7 @@ per tick, set as named constants and tuned against the measure):
 | expansion | — | claimer (10), pioneers (5) |
 | industry | — | hub (5), mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
+| powerbanks | — | bank healers, attackers and haulers (each its energy cost ÷ 1,500 × the bank's power worth over the party's cost) |
 | assault | — | each wave member (3) |
 | market | — | — (it spawns nothing: it keeps sell orders and sets facts the others read) |
 
@@ -269,7 +270,7 @@ module sets in `run`, before industry's deals.
 
 | Composition | Modules |
 |---|---|
-| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, factory, trade), deposits, assault |
+| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, factory, trade), deposits, powerbanks, assault |
 | `raider` | defense, economy, raid, scouting |
 | `merchant` | defense, economy, remotes, expansion, market, industry, deposits |
 | a mix, e.g. `economy+defense` | the modules listed, in that order, with the starter's settings (`bots/shared/mix.lua`) |
