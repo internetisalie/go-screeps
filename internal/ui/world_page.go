@@ -88,19 +88,14 @@ func (s *worldPaneState) Build(ctx core.BuildContext) core.Widget {
 	return s.shortcuts(s.buildSB1(th))
 }
 
-// shortcuts wires the keys the page's tooltips name: H for zen mode, Space
-// to play or pause, period to step a paused simulation, and Tab to cycle the
-// entities on the selected tile. Tab is taken only while there is more than
+// shortcuts wires the keys the page's tooltips name: H for zen mode, period
+// to step a paused simulation, and Tab to cycle the entities on the selected
+// tile. Space to play or pause works on every page (viewerShortcuts). Tab is taken only while there is more than
 // one to cycle, so that otherwise it moves the focus.
 func (s *worldPaneState) shortcuts(child core.Widget) core.Widget {
 	actions := []interact.Action{{Label: "Zen mode", Shortcut: interact.Shortcut{Key: input.KeyH}, OnInvoke: s.toggleZen}}
 	if runner := s.session.localRunner; runner != nil {
-		actions = append(actions,
-			interact.Action{Label: "Play or pause", Shortcut: interact.Shortcut{Key: input.KeySpace}, OnInvoke: func() {
-				s.update(func() { runner.SetPaused(!runner.Paused()) })
-			}},
-			interact.Action{Label: "Step", Shortcut: interact.Shortcut{Key: input.KeyPeriod}, OnInvoke: s.stepTick},
-		)
+		actions = append(actions, interact.Action{Label: "Step", Shortcut: interact.Shortcut{Key: input.KeyPeriod}, OnInvoke: s.stepTick})
 	}
 	if s.cam.SelectedX >= 0 && s.cam.SelectedY >= 0 {
 		if n := len(selectionStack(s)); n > 1 {

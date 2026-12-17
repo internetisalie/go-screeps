@@ -189,7 +189,7 @@ in a bot's VM, like the Screeps console. It runs between ticks under the step lo
 first, and exposes `Game` and `Memory` as globals in a console environment that persists between
 commands and falls through to the bot's globals. Intents it queues apply next tick and Memory changes
 persist. It has a 1,000 CPU cap (`consoleCPU`) and is not charged to the bucket; a capped command loses its Memory changes.
-The viewer's Console page (F6) uses it.
+The viewer's Console page (Ctrl+8) uses it.
 
 ## CPU model
 

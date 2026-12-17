@@ -18,7 +18,7 @@ the design of each page is in [ui.md](ui.md).
 ---
 
 ## 1. Simulation & Server Control
-- **UC-1.1 Pause / Play** **`[Must]`** `[Done]` — Pause and Play in the World control strip, or `Space` on the World page, without losing camera or selection.
+- **UC-1.1 Pause / Play** **`[Must]`** `[Done]` — Pause and Play in the World control strip, or `Space` on any page, without losing camera or selection.
 - **UC-1.2 Single-Step Tick** **`[Must]`** `[Done]` — Step (or `.`) advances a paused simulation by one tick; the button is disabled while playing.
 - **UC-1.3 Tick Speed Control** **`[Must]`** `[Done]` — Speed presets `1x`, `2x`, `5x`, `10x`, `25x`, `Max`; the top bar shows the measured ticks per second, the Profiler's Engine Timing the measured against the requested rate.
 - **UC-1.4 Reset Simulation** **`[Must]`** `[Done]` — New world… in the Snapshots dialog starts a fresh world from the New World dialog, which warns what is lost.
@@ -50,9 +50,9 @@ the design of each page is in [ui.md](ui.md).
 ## 4. Colony & Empire Observability
 - **UC-4.1 Colony Dashboard Cards** **`[Must]`** `[Done]` — Per-colony cards on the Colonies page: RCL, energy / capacity, spawn HP, roles actual / desired, next spawn and saving, threat, remote / raid target. See [ui.md](ui.md#colonies).
 - **UC-4.2 Empire & GCL Header** **`[Should]`** `[Done]` — The top bar shows GCL level and progress, colonies, rooms and creeps, and energy harvested and spent per tick over the last 100 ticks with the net.
-- **UC-4.3 Bot CPU & Memory Profiler** **`[Should]`** `[Done]` — Profiler page (F3): per bot and NPC script, metered CPU per tick (mean, peak, min, share of the limit, interrupted turns, wall time), bucket, the bot's `Memory` size as saved, bytes allocated per turn against the turn's memory limit, charts over 60 / 300 / 1,000 ticks, and Engine Timing (where a tick's wall time goes). A live Lua heap figure is out of scope: golua does not report one, and only a fork could estimate it.
+- **UC-4.3 Bot CPU & Memory Profiler** **`[Should]`** `[Done]` — Profiler page (Ctrl+6): per bot and NPC script, metered CPU per tick (mean, peak, min, share of the limit, interrupted turns, wall time), bucket, the bot's `Memory` size as saved, bytes allocated per turn against the turn's memory limit, charts over 60 / 300 / 1,000 ticks, and Engine Timing (where a tick's wall time goes). A live Lua heap figure is out of scope: golua does not report one, and only a fork could estimate it.
 - **UC-4.4 Colony Event Feed with Filters** **`[Must]`** `[Done]` — The Colonies page's event list and the World sidebar's event feed filter by category (`All`, `Combat`, `Raid`, `RCL`, `Build`, `Danger`, `Spawn`; icons on World).
-- **UC-4.5 Per-Bot Console & Interactive Lua REPL** **`[Should]`** `[Done]` — Logs page (F4) with the Bots rail, level filters (`All`, `Info`, `Warn`, `Error`), search, Clear and error tracebacks, for bots and NPC scripts; Console page (F6) with a Lua prompt in the bot's VM.
+- **UC-4.5 Per-Bot Console & Interactive Lua REPL** **`[Should]`** `[Done]` — Logs page (Ctrl+7) with the Bots rail, level filters (`All`, `Info`, `Warn`, `Error`), search, Clear and error tracebacks, for bots and NPC scripts; Console page (Ctrl+8) with a Lua prompt in the bot's VM.
 
 ---
 
@@ -104,7 +104,7 @@ phases named here, are in [industry.md](industry.md). Each item waits for the ph
 ---
 
 ## Out of Scope for Now (`[Won't]`)
-- **UC-8.1 Keyboard Shortcuts & Cheat Sheet (`?`)** **`[Won't]`** `[Planned]` — Dropped. The keys that exist stay (`Space`, `.`, `Tab`, `H` on the World page; `F1`–`F4` and `F6` for pages; `F5` / `F9`); no further hotkeys or `?` overlay.
+- **UC-8.1 Keyboard Shortcuts & Cheat Sheet (`?`)** **`[Won't]`** `[Planned]` — The cheat sheet is dropped. The keys are Ctrl+1–8 for the toolbar's pages by position, `Space` to play or pause and Alt+1–6 for the speed on every page, `.`, `Tab` and `H` on the World page, and `F5` / `F9`; there is no `?` overlay.
 - **UC-8.3 In-App Screenshot Capture** **`[Won't]`** `[Planned]` — Dropped. Captures are taken outside the app (`make snapshot` is a goreleaser snapshot build, not a screen capture).
 - **UC-9.1 In-App Lua Code Editor / IDE** **`[Won't]`** `[Planned]` — Keep code editing in external editors (with `bots/types/` LuaLS/Lunar support + hot-reload).
 - **UC-9.2 MMO Market, Shards & Power Creep UI** **`[Won't]`** `[Planned]` — Not applicable to the local simulation engine.

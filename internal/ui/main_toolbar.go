@@ -26,20 +26,19 @@ const (
 	consolePage
 )
 
-// pageInfo names a page, its icon and its shortcut; Finances, Manufacturing and Market have none
-// (UC-8.1 adds no keys).
+// pageInfo names a page and its icon; its shortcut is its toolbar position (pageShortcut).
 var pageInfo = map[viewerPage]struct {
-	name, key string
-	icon      *paint.Path
+	name string
+	icon *paint.Path
 }{
-	worldPage:         {"World", "F1", icons.Glyph("world")},
-	coloniesPage:      {"Colonies", "F2", icons.Glyph("colonies")},
-	financesPage:      {"Finances", "", icons.Glyph("wallet")},
-	manufacturingPage: {"Manufacturing", "", icons.Glyph("factory")},
-	marketPage:        {"Market", "", icons.Glyph("market")},
-	profilerPage:      {"Profiler", "F3", icons.Glyph("profiler")},
-	logsPage:          {"Logs", "F4", icons.Glyph("logs")},
-	consolePage:       {"Console", "F6", icons.Glyph("console")},
+	worldPage:         {"World", icons.Glyph("world")},
+	coloniesPage:      {"Colonies", icons.Glyph("colonies")},
+	financesPage:      {"Finances", icons.Glyph("wallet")},
+	manufacturingPage: {"Manufacturing", icons.Glyph("factory")},
+	marketPage:        {"Market", icons.Glyph("market")},
+	profilerPage:      {"Profiler", icons.Glyph("profiler")},
+	logsPage:          {"Logs", icons.Glyph("logs")},
+	consolePage:       {"Console", icons.Glyph("console")},
 }
 
 // devPage reports the bot development pages, which share the Bots rail.
@@ -60,10 +59,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		if local || p == worldPage {
 			press = func() { s.showPage(p) }
 		}
-		tip := info.name
-		if info.key != "" {
-			tip += " (" + info.key + ")"
-		}
+		tip := info.name + " (" + pageShortcut(p).String() + ")"
 		return widgets.IconButton(info.name, tip, info.icon, s.page == p, press)
 	}
 	var snapshots, debug func()
@@ -74,7 +70,7 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 		debugging = s.session.localRunner.DebugStatus().Active
 	}
 	world := pageInfo[worldPage]
-	worldButton := widgets.SplitIconButton(world.name, world.name+" ("+world.key+")", world.icon, s.page == worldPage,
+	worldButton := widgets.SplitIconButton(world.name, world.name+" ("+pageShortcut(worldPage).String()+")", world.icon, s.page == worldPage,
 		func() { s.showPage(worldPage) }, "View", func() []overlay.MenuItem {
 			return s.viewMenu(func() {
 				if s.page != worldPage {

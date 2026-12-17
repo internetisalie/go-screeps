@@ -9,7 +9,6 @@ import (
 	"github.com/bankai-tensei/gowaku"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/collection"
@@ -21,21 +20,6 @@ import (
 	"go-screeps/internal/lua"
 	"go-screeps/internal/ui/widgets"
 )
-
-func (s *viewerState) snapshotShortcuts(child core.Widget) core.Widget {
-	if s.session.localRunner == nil {
-		return child
-	}
-	return interact.Actions{Child: child, Actions: []interact.Action{
-		{Label: "World", Shortcut: interact.Shortcut{Key: input.KeyF1}, OnInvoke: func() { s.showPage(worldPage) }},
-		{Label: "Colonies", Shortcut: interact.Shortcut{Key: input.KeyF2}, OnInvoke: func() { s.showPage(coloniesPage) }},
-		{Label: "Profiler", Shortcut: interact.Shortcut{Key: input.KeyF3}, OnInvoke: func() { s.showPage(profilerPage) }},
-		{Label: "Logs", Shortcut: interact.Shortcut{Key: input.KeyF4}, OnInvoke: func() { s.showPage(logsPage) }},
-		{Label: "Console", Shortcut: interact.Shortcut{Key: input.KeyF6}, OnInvoke: func() { s.showPage(consolePage) }},
-		{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { s.quickSnapshot(false) }},
-		{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: func() { s.quickSnapshot(true) }},
-	}}
-}
 
 func (s *viewerState) quickSnapshot(load bool) {
 	store, err := lua.DefaultSnapshotStore()

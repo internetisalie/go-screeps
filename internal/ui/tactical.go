@@ -164,21 +164,25 @@ func (s *worldPaneState) controlStrip(th *theme.Theme, compact bool) core.Widget
 	return widgets.Bar(th, children...)
 }
 
+// setSpeed requests localSpeeds[i] of the local simulation.
+func (s *worldScene) setSpeed(i int) {
+	sp := localSpeeds[i]
+	s.update(func() {
+		s.speedIdx = i
+		s.session.localRunner.SetTickPeriod(sp.period)
+		s.motion.tickPeriod = sp.period
+	})
+}
+
 // speedMenu is the requested speed, 1x..Max, as a pill that opens a menu of them.
 func (s *worldScene) speedMenu(th *theme.Theme) core.Widget {
 	return basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
 		items := make([]overlay.MenuItem, 0, len(localSpeeds))
 		for i, sp := range localSpeeds {
-			items = append(items, overlay.MenuItem{Action: interact.Action{Label: sp.label, Checked: s.speedIdx == i, OnInvoke: func() {
-				s.update(func() {
-					s.speedIdx = i
-					s.session.localRunner.SetTickPeriod(sp.period)
-					s.motion.tickPeriod = sp.period
-				})
-			}}})
+			items = append(items, overlay.MenuItem{Action: interact.Action{Label: sp.label, Shortcut: speedShortcut(i), Checked: s.speedIdx == i, OnInvoke: func() { s.setSpeed(i) }}})
 		}
 		open := func() { overlay.ShowMenuBelow(ctx, ctx.RenderObject(), items, false) }
-		return overlay.Tooltip{Message: "Game speed", Child: widgets.Pill(th, nil, localSpeeds[s.speedIdx].label+" ▾", false, open)}
+		return overlay.Tooltip{Message: "Game speed (" + speedShortcut(0).String() + "–" + speedShortcut(len(localSpeeds)-1).String() + ")", Child: widgets.Pill(th, nil, localSpeeds[s.speedIdx].label+" ▾", false, open)}
 	}}
 }
 

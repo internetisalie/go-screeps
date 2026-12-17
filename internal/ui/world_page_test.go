@@ -51,11 +51,6 @@ func TestWorldPane(t *testing.T) {
 
 	checkWorldZenKeys(t, tt, &m)
 
-	paused := runner.Paused()
-	tt.Key(input.KeySpace, 0)
-	if runner.Paused() == paused {
-		t.Errorf("Space left paused at %v", paused)
-	}
 	runner.SetPaused(true)
 	tick := sc.snap.GameTime
 	tt.Key(input.KeyPeriod, 0)

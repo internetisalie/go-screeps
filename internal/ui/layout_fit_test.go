@@ -8,7 +8,6 @@ import (
 
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/gowakutest"
-	"github.com/bankai-tensei/gowaku/input"
 )
 
 // viewerSizes are the window sizes every page must fit: the smallest the
@@ -21,10 +20,7 @@ func TestViewerPagesFitEverySize(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts a local simulation per size")
 	}
-	pages := []struct {
-		name string
-		key  input.KeyCode
-	}{{"World", input.KeyF1}, {"Colonies", input.KeyF2}, {"Finances", 0}, {"Manufacturing", 0}, {"Market", 0}, {"Profiler", input.KeyF3}, {"Logs", input.KeyF4}, {"Console", input.KeyF6}}
+	pages := toolbarPages
 	for _, size := range viewerSizes {
 		t.Run(fmt.Sprintf("%.0fx%.0f", size.W, size.H), func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -40,20 +36,17 @@ func TestViewerPagesFitEverySize(t *testing.T) {
 			tt.WaitUntil(func() bool { _, ok := tt.Find("Profiler"); return ok }, 10*time.Second)
 			time.Sleep(time.Second)
 			for _, p := range pages {
-				if p.key == 0 {
-					tt.Tap(p.name) // a page or tab without a shortcut
-				} else {
-					tt.Key(p.key, 0)
-				}
+				sc := pageShortcut(p)
+				tt.Key(sc.Key, sc.Modifiers)
 				tt.Settle()
 				for _, w := range tt.Warnings() {
 					if w.Kind == gowakutest.WarnOverflow {
-						t.Errorf("%s page: %v (%q, %.0f px)", p.name, w, w.Text, w.Amount)
+						t.Errorf("%s page: %v (%q, %.0f px)", pageInfo[p].name, w, w.Text, w.Amount)
 					}
 				}
 				// Playback runs the game on every page, so the top bar has it on every page.
 				if _, ok := tt.Find("Pause (Space)"); !ok {
-					t.Errorf("%s page: no Pause in the top bar", p.name)
+					t.Errorf("%s page: no Pause in the top bar", pageInfo[p].name)
 				}
 			}
 		})

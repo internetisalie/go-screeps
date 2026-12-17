@@ -319,7 +319,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	if runner := s.session.localRunner; runner != nil {
 		debugStop = debugStopBanner(th, runner.DebugStatus(), func() { go runner.DisconnectDebugger() })
 	}
-	return s.snapshotShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), debugStop, banners, basic.Expanded{Child: body}}})
+	return s.viewerShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), debugStop, banners, basic.Expanded{Child: body}}})
 }
 
 // openLogs shows bot's log on the Logs page.

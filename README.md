@@ -39,11 +39,17 @@ local simulation.
 
 | Page | Key | What it shows |
 | --- | --- | --- |
-| World | F1 | The isometric map of the current room and its neighbours, playback and layer controls, the bots' colonies, a live event feed, the empire minimap, and cards for the tile under the pointer and the selected tile. |
-| Colonies | F2 | Every colony in the world, a sector map, bookmarks, a room directory, and each colony's recent events. |
-| Profiler | F3 | A bot's CPU per tick and the spans that make it up. |
-| Logs | F4 | A bot's console output. |
-| Console | F6 | A Lua prompt in a bot's VM and a browser for its `Memory`. |
+| World | Ctrl+1 | The isometric map of the current room and its neighbours, playback and layer controls, the bots' colonies, a live event feed, the empire minimap, and cards for the tile under the pointer and the selected tile. |
+| Colonies | Ctrl+2 | Every colony in the world, a sector map, bookmarks, a room directory, and each colony's recent events. |
+| Finances | Ctrl+3 | A player's credits and their trend, what it bought and sold and at what prices, its recent deals, and its inventory. |
+| Manufacturing | Ctrl+4 | What a player's factories, labs and deposit harvesting made, and how busy they were. |
+| Market | Ctrl+5 | The whole market: each resource's prices and volume, and its order book. |
+| Profiler | Ctrl+6 | A bot's CPU per tick and the spans that make it up. |
+| Logs | Ctrl+7 | A bot's console output. |
+| Console | Ctrl+8 | A Lua prompt in a bot's VM and a browser for its `Memory`. |
+
+On every page, **Space** plays or pauses and **Alt+1** to **Alt+6** pick the speed, from 1× (4 ticks a
+second) to Max. On macOS, Ctrl is Command.
 
 F5 quicksaves and F9 quickloads; **Snapshots** in the top bar keeps named
 saves. See [Snapshots](docs/ui.md#snapshots).
@@ -52,8 +58,7 @@ On the World page:
 
 - **Drag** pans, **right-drag** orbits, the **wheel** zooms, and a **click**
   selects a tile. Clicking a creep follows it.
-- **Space** plays or pauses, **.** steps one tick while paused, and the speed
-  buttons run from 1× (4 ticks a second) to Max.
+- **.** steps one tick while paused.
 - **H** toggles zen mode, which hides everything but the map and the top bar.
 - **Tab** cycles the entities on the selected tile when there is more than one.
 

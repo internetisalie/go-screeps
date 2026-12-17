@@ -7,7 +7,7 @@ build next. How the code is organised (models, panes, the scene, styling, tests)
 [ui-use-cases.md](ui-use-cases.md). How the viewer uses gowaku, and its traps, is in
 [gowaku-tips.md](gowaku-tips.md).
 
-**Status (2026-12-13):** Six pages (World, Colonies, Market, Profiler, Logs, Console), the Snapshots dialog and
+**Status (2026-12-17):** Eight pages (World, Colonies, Finances, Manufacturing, Market, Profiler, Logs, Console), the Snapshots dialog and
 the failure banner are built for local simulations; a remote session shows World only. The Remote
 Server dialog switches between the two. Not built from the storyboards: the scripts tree of SB-4. The
 SB-6 shortcuts overlay was dropped.
@@ -20,14 +20,14 @@ and the failure banner (below).
 
 | Page | Key | Storyboard | Capture (2026-12-03) | Code |
 |---|---|---|---|---|
-| World | F1 | [SB-1](mockups/SB-1.jpg), [SB-2](mockups/SB-2.jpg) | [ui-world](captures/ui-world.png) | `world_page.go`, `tactical.go`, `inspector.go` |
-| Colonies | F2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go` |
-| Finances | — | UC-10.10 (local only) | — | `finances.go` |
-| Manufacturing | — | mockup A (local only) | — | `manufacturing.go`, `manufacturing_data.go` |
-| Market | — | UC-10.4 mockup (local only) | — | `market.go` |
-| Profiler | F3 | [SB-4](mockups/SB-4.jpg) | [ui-profiler](captures/ui-profiler.png), [NPC script](captures/ui-profiler-npc.png) | `workbench.go` |
-| Logs | F4 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
-| Console | F6 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
+| World | Ctrl+1 | [SB-1](mockups/SB-1.jpg), [SB-2](mockups/SB-2.jpg) | [ui-world](captures/ui-world.png) | `world_page.go`, `tactical.go`, `inspector.go` |
+| Colonies | Ctrl+2 | [SB-3](mockups/SB-3.jpg) | [ui-colonies](captures/ui-colonies.png) | `dashboard*.go` |
+| Finances | Ctrl+3 | UC-10.10 (local only) | — | `finances.go` |
+| Manufacturing | Ctrl+4 | mockup A (local only) | — | `manufacturing.go`, `manufacturing_data.go` |
+| Market | Ctrl+5 | UC-10.4 mockup (local only) | — | `market.go` |
+| Profiler | Ctrl+6 | [SB-4](mockups/SB-4.jpg) | [ui-profiler](captures/ui-profiler.png), [NPC script](captures/ui-profiler-npc.png) | `workbench.go` |
+| Logs | Ctrl+7 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
+| Console | Ctrl+8 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
 | Remote Server (dialog) | — | SB-5, left panel | — | `remote_dialog.go`, `recent_servers.go` |
 | Snapshots (dialog) | F5 save, F9 load | [SB-5](mockups/SB-5.jpg), centre panel | [ui-snapshots](captures/ui-snapshots.png) | `snapshot_dialog.go`, `snapshot_widgets.go` |
 | Debugger (dialog) | — | — | — | `debug_dialog.go` |
@@ -45,7 +45,7 @@ repairing, upgrading and tower actions), then its credits and their change per t
 then the energy figures, are the parts that give way, cut short, when the window is too narrow. The
 badge shows the *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in
 its tooltip; a paused game has none, as the Pause button says so. A remote session shows the
-requested rate. Step is disabled while playing; Space and `.` work on the World page. The tick and badge have minimum widths, and the GCL and GPL gauges a fixed one,
+requested rate. Step is disabled while playing; Space works on every page and `.` on the World page. The tick and badge have minimum widths, and the GCL and GPL gauges a fixed one,
 so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
 pill.
 
@@ -71,10 +71,13 @@ over in a frame or two. The viewer samples the world once a frame, so each objec
 last actions it logged, with their tick and its tile, as `recentActions`, and a beam from a tick
 between frames still draws.
 
-**Keys.** F1–F4 and F6 switch pages, F5 quicksaves and F9 quickloads (`snapshot_dialog.go`
-`snapshotShortcuts`); they are bound only in a local simulation. Market has no key. The World page adds H (zen), Space
-(play/pause), `.` (step while paused) and Tab (next entity on the selected tile). No other keys are
-planned (UC-8.1).
+**Keys.** Ctrl+1 to Ctrl+8 open the toolbar's pages by position (Command on macOS), Space plays or
+pauses, Alt+1 to Alt+6 pick the speed from 1x to Max, F5 quicksaves and F9 quickloads, on every page
+(`shortcuts.go` `viewerShortcuts`); they are bound only in a local simulation. A focused text field
+keeps Space. The toolbar and top-bar buttons give up the keyboard after a click (`widgets`
+`clickAndRelease`), so Space after a click plays or pauses rather than pressing the button again. The
+World page adds H (zen), `.` (step while paused) and Tab (next entity on the selected tile). There is
+no `?` overlay (UC-8.1).
 
 **Remote sessions.** Without a local runner the Colonies, Market, Profiler, Logs, Console, Snapshots and Debugger buttons
 are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
@@ -367,7 +370,7 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
 
 ## Finances
 
-UC-10.10, on the toolbar beside Colonies; local simulations only, no key. One player at a time.
+UC-10.10, on the toolbar beside Colonies; local simulations only, Ctrl+3. One player at a time.
 A 240 px Players rail on the left has a card per bot in runner order: its map colour, name, rooms,
 credits and their rate per tick; picking a card shows that player (the first bot by default). The
 rest splits 55 / 45: Finances, with the player's credits, their change per tick, a
@@ -380,7 +383,7 @@ older ones drop out; samples start when the world is loaded.
 
 ## Manufacturing
 
-Beside Finances on the toolbar; local simulations only, no key. It shares Finances' Players rail.
+Beside Finances on the toolbar; local simulations only, Ctrl+4. It shares Finances' Players rail.
 The panel, "Manufacturing · player", picks a window of the last 1,000 or 10,000 ticks and shows:
 
 - tiles: commodities made, compounds reacted, deposit commodities harvested, each with its change
@@ -405,7 +408,7 @@ ticks; it starts over when the world goes back in time, and drops a producer gon
 ## Market
 
 UC-10.4, the market as a whole; a player's own finances are on the Finances page. Local simulations
-only, no key. Three columns at 19 / 48 / 33.
+only, Ctrl+5. Three columns at 19 / 48 / 33.
 
 | Region | Contents |
 |---|---|

@@ -84,7 +84,9 @@ func IconButton(label, tip string, icon *paint.Path, active bool, press func()) 
 	if tip == "" {
 		tip = label
 	}
-	return overlay.Tooltip{Message: tip, Child: control.Button{Label: label, HideLabel: true, Icon: icon, Style: look, Size: control.ButtonSmall, OnPress: press}}
+	return overlay.Tooltip{Message: tip, Child: clickAndRelease(press, func(press func()) core.Widget {
+		return control.Button{Label: label, HideLabel: true, Icon: icon, Style: look, Size: control.ButtonSmall, OnPress: press}
+	})}
 }
 
 // Tag is a short label on a badge, such as a room name or an RCL, in ink

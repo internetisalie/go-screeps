@@ -105,7 +105,9 @@ func pill(th *theme.Theme, label string, active bool, onTap func(), leading func
 	if active {
 		state = semantics.Checked
 	}
-	return interact.Pressable{Label: label, State: state, OnPress: onTap, Build: face}
+	return clickAndRelease(onTap, func(press func()) core.Widget {
+		return interact.Pressable{Label: label, State: state, OnPress: press, Build: face}
+	})
 }
 
 // SegmentGroup sets segments in one recessed track, so they read as a choice
@@ -154,10 +156,28 @@ func segment(th *theme.Theme, label string, active bool, onTap func(), pad geom.
 	if active {
 		state = semantics.Selected
 	}
-	return interact.Pressable{Label: label, State: state, OnPress: onTap, Build: func(s interact.PressState) core.Widget {
-		return interact.FocusRing{Visible: s.FocusVisible, Radius: sty.Metrics.SegmentRadius, Child: Eased{
-			Color: PressFill(p.Surface, p.Ink, s), Padding: pad, Radius: sty.Metrics.SegmentRadius, Child: content(p.Ink),
-		}.Widget()}
+	return clickAndRelease(onTap, func(press func()) core.Widget {
+		return interact.Pressable{Label: label, State: state, OnPress: press, Build: func(s interact.PressState) core.Widget {
+			return interact.FocusRing{Visible: s.FocusVisible, Radius: sty.Metrics.SegmentRadius, Child: Eased{
+				Color: PressFill(p.Surface, p.Ink, s), Padding: pad, Radius: sty.Metrics.SegmentRadius, Child: content(p.Ink),
+			}.Widget()}
+		}}
+	})
+}
+
+// clickAndRelease builds a control whose press runs onTap and then takes the keyboard off it, as
+// buttons on macOS never take it from a click: a control left focused keeps Space and Enter, so
+// Space after a click would press it again instead of playing or pausing (the viewer's shortcuts).
+// A nil onTap builds the control disabled.
+func clickAndRelease(onTap func(), build func(press func()) core.Widget) core.Widget {
+	if onTap == nil {
+		return build(nil)
+	}
+	return basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
+		return build(func() {
+			onTap()
+			interact.Unfocus(ctx)
+		})
 	}}
 }
 
