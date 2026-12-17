@@ -31,7 +31,7 @@ decisions are in the document named; `CQ-` items are in [quality.md](quality.md#
 
 | # | Step | Why here | Document | Waits for |
 | --- | --- | --- | --- | --- |
-| 1 | Structure kinds in one table (CQ-25), then Industry Phase 5: factory levels 1–5 and the full commodity chains | Phase 5 touches the same switches on type; its Lua bindings go in their own file (CQ-13) | [quality.md](quality.md#composability), [industry.md](industry.md) | — |
+| 1 | Industry Phase 5: factory levels 1–5 and the full commodity chains; its Lua bindings in a file of their own (CQ-13) | Completes industry | [industry.md](industry.md) | — |
 | 2 | Shipments on the Colonies sector map, which finishes UC-10.5 | The one partial use case | [ui-use-cases.md](ui-use-cases.md) | A Colonies sector map |
 
 Work that fits between steps, since nothing waits on it, most important first:

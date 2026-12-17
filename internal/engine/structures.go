@@ -21,14 +21,6 @@ const (
 
 // IsStructure reports whether this entity is a built structure (including controller).
 func (e *Entity) IsStructure() bool {
-	switch e.Type {
-	case StructureSpawn, StructureExtension, StructureRoad, StructureWall,
-		StructureRampart, StructureLink, StructureStorage, StructureTower,
-		StructureContainer, StructureController, StructureExtractor, StructureKeeperLair,
-		StructureInvaderCore, StructureTerminal, StructureLab, StructureFactory, StructurePowerBank,
-		StructurePowerSpawn, StructureObserver:
-		return true
-	default:
-		return false
-	}
+	_, ok := StructureKinds[e.Type]
+	return ok
 }

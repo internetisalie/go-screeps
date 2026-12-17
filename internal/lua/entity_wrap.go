@@ -239,10 +239,6 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.rampartMT)
 	case engine.TypeConstructionSite:
 		w.tbl.SetMetatable(vm.siteMT)
-	case engine.StructureExtension, engine.StructureRoad, engine.StructureWall,
-		engine.StructureStorage, engine.StructureContainer, engine.StructureExtractor, engine.StructureKeeperLair,
-		engine.StructureInvaderCore, engine.StructurePowerBank:
-		w.tbl.SetMetatable(vm.structMT)
 	case engine.StructurePowerSpawn:
 		w.tbl.SetMetatable(vm.powerSpawnMT)
 	case engine.StructureObserver:
@@ -253,6 +249,10 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 		w.tbl.SetMetatable(vm.labMT)
 	case engine.StructureTerminal:
 		w.tbl.SetMetatable(vm.terminalMT)
+	default:
+		if _, ok := engine.StructureKinds[typ]; ok {
+			w.tbl.SetMetatable(vm.structMT) // a structure with no methods of its own
+		}
 	}
 	return w
 }

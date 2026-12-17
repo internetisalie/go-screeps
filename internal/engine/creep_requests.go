@@ -397,19 +397,11 @@ func hostileRampartAt(room *Room, x, y int, user string) bool {
 	return false
 }
 
-// obstacleTypes is OBSTACLE_OBJECT_TYPES, limited to the object types go-screeps has.
-var obstacleTypes = map[string]bool{
-	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
-	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
-	StructureInvaderCore: true, StructureTerminal: true, StructureLab: true, StructureFactory: true, TypeDeposit: true,
-	StructurePowerBank: true, StructurePowerSpawn: true, StructureObserver: true, TypePowerCreep: true,
-}
-
 // buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type
 // site makes no progress while an obstacle or a creep stands on it. Under the builder's own
 // safe mode only the builder's own creeps block.
 func buildBlocked(w *World, room *Room, site *Entity, user string) bool {
-	if !obstacleTypes[site.StructureType] {
+	if !IsObstacleType(site.StructureType) {
 		return false
 	}
 	ctrl := room.FindController()
@@ -422,7 +414,7 @@ func buildBlocked(w *World, room *Room, site *Entity, user string) bool {
 			if !mySafeMode || e.User == user {
 				return true
 			}
-		} else if obstacleTypes[e.Type] {
+		} else if IsObstacleType(e.Type) {
 			return true
 		}
 	}

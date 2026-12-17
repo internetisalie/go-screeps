@@ -141,8 +141,7 @@ func (e *Entity) SubStore(resource string, amount int) int {
 }
 
 func (e *Entity) syncEnergyField() {
-	switch e.Type {
-	case StructureSpawn, StructureExtension, StructureTower, StructureLink:
+	if StructureKinds[e.Type].HoldsEnergyOnly() {
 		e.Energy = e.Store[ResourceEnergy]
 	}
 }

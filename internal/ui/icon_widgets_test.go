@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"go-screeps/internal/engine"
 	"go-screeps/internal/ui/icons"
 )
 
@@ -84,5 +85,15 @@ func TestGlyphNamesExist(t *testing.T) {
 	}
 	if calls == 0 {
 		t.Fatal("found no icons.Glyph calls")
+	}
+}
+
+// Every structure type has an icon and its colour.
+func TestStructureKindsHaveIcons(t *testing.T) {
+	th := viewerTheme().Dark
+	for typ := range engine.StructureKinds {
+		if spec, ok := entityIcon(th, typ); !ok || spec.color.A == 0 {
+			t.Errorf("%s: icon %v, colour %v", typ, ok, spec.color)
+		}
 	}
 }

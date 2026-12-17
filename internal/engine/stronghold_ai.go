@@ -333,7 +333,7 @@ func (ctx *strongholdContext) safeMatrix(cm *CostMatrix) {
 		cm.Set(r.X, r.Y, 1)
 	}
 	for _, o := range ctx.v.Objects() {
-		if !o.IsCreepLike() && obstacleTypes[o.Type] && InBounds(o.X, o.Y) {
+		if !o.IsCreepLike() && IsObstacleType(o.Type) && InBounds(o.X, o.Y) {
 			cm.Set(o.X, o.Y, 255)
 		}
 	}

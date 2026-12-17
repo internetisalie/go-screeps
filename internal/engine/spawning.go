@@ -280,7 +280,7 @@ func bornTileBlocked(room *Room, x, y int, roadOverWall bool) bool {
 		if e.X != x || e.Y != y {
 			continue
 		}
-		if obstacleTypes[e.Type] || (e.Type == TypeConstructionSite && obstacleTypes[e.StructureType]) {
+		if IsObstacleType(e.Type) || (e.Type == TypeConstructionSite && IsObstacleType(e.StructureType)) {
 			return true
 		}
 		if e.Type == StructureRoad {

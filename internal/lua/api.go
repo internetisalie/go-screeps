@@ -397,27 +397,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	tblSet(mod, "RESOURCE", rt.TableValue(makeStrTable(engine.ResourceConstants)))
 
 	// STRUCTURE.* structure type constants
-	tblSet(mod, "STRUCTURE", rt.TableValue(makeStrTable(map[string]string{
-		"SPAWN":        engine.StructureSpawn,
-		"EXTENSION":    engine.StructureExtension,
-		"ROAD":         engine.StructureRoad,
-		"WALL":         engine.StructureWall,
-		"RAMPART":      engine.StructureRampart,
-		"LINK":         engine.StructureLink,
-		"STORAGE":      engine.StructureStorage,
-		"TOWER":        engine.StructureTower,
-		"CONTAINER":    engine.StructureContainer,
-		"CONTROLLER":   engine.StructureController,
-		"EXTRACTOR":    engine.StructureExtractor,
-		"TERMINAL":     engine.StructureTerminal,
-		"LAB":          engine.StructureLab,
-		"FACTORY":      engine.StructureFactory,
-		"KEEPER_LAIR":  engine.StructureKeeperLair,
-		"INVADER_CORE": engine.StructureInvaderCore,
-		"POWER_BANK":   engine.StructurePowerBank,
-		"POWER_SPAWN":  engine.StructurePowerSpawn,
-		"OBSERVER":     engine.StructureObserver,
-	})))
+	tblSet(mod, "STRUCTURE", rt.TableValue(makeStrTable(structureConstants())))
 
 	// EFFECT.*: the ids in an object's effects list.
 	tblSet(mod, "EFFECT", rt.TableValue(makeIntTable(map[string]int{
@@ -990,12 +970,21 @@ func (vm *BotVM) newRoomTerrain(roomName string) rt.Value {
 	return rt.UserDataValue(rt.NewUserData(grid, vm.terrainMT))
 }
 
+// structureConstants are the STRUCTURE_ constants, by name less the prefix.
+func structureConstants() map[string]string {
+	m := make(map[string]string, len(engine.StructureKinds))
+	for typ, k := range engine.StructureKinds {
+		m[k.Const] = typ
+	}
+	return m
+}
+
 func entityHasStore(e *engine.Entity, typ string) bool {
-	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
-		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
-		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
-		typ == engine.StructureStorage || typ == engine.StructureTerminal || typ == engine.StructureLab || typ == engine.TypeTombstone || typ == engine.TypeRuin || typ == engine.TypePowerCreep
-	return hasStore
+	switch typ {
+	case engine.TypeCreep, engine.TypePowerCreep, engine.TypeTombstone, engine.TypeRuin:
+		return true
+	}
+	return engine.StructureKinds[typ].HasStore() || e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0
 }
 
 // --- Coordinate extraction helpers ---

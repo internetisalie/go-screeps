@@ -232,7 +232,7 @@ func TestPowerBankImportRoundTrip(t *testing.T) {
 
 // A bank is an obstacle, and one NPC paths may go through when told to ignore what can be destroyed.
 func TestPowerBankIsObstacle(t *testing.T) {
-	if !obstacleTypes[StructurePowerBank] || !npcObstacles[StructurePowerBank].destructible {
+	if !IsObstacleType(StructurePowerBank) || !npcDestructible(StructurePowerBank) {
 		t.Error("a power bank is not an obstacle, destructible for NPC paths")
 	}
 }

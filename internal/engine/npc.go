@@ -241,16 +241,6 @@ type NPCPathOpts struct {
 	CostCallback func(cm *CostMatrix)
 }
 
-// npcObstacles are OBSTACLE_OBJECT_TYPES with the portal, as fake-runtime defaultCostMatrix
-// has them, for the types this engine has; destructible says which ignoreDestructibleStructures
-// lets through.
-var npcObstacles = map[string]struct{ destructible bool }{
-	TypeCreep: {}, TypeSource: {}, TypeMineral: {}, StructureController: {}, StructureInvaderCore: {},
-	StructureSpawn: {true}, StructureWall: {true}, StructureExtension: {true}, StructureLink: {true},
-	StructureStorage: {true}, StructureTower: {true}, StructureTerminal: {true}, StructureLab: {true}, StructureFactory: {true},
-	TypeDeposit: {}, StructurePowerBank: {true}, StructurePowerSpawn: {true}, StructureObserver: {true}, TypePowerCreep: {},
-}
-
 // npcCostMatrix is fake-runtime defaultCostMatrix for a creep of user: obstacles, another
 // user's rampart and the user's own obstacle construction sites block, and roads cost 1.
 func npcCostMatrix(room *Room, user string, opts NPCPathOpts) *CostMatrix {
@@ -270,10 +260,16 @@ func npcCostMatrix(room *Room, user string, opts NPCPathOpts) *CostMatrix {
 	return cm
 }
 
+// npcDestructible reports whether ignoreDestructibleStructures lets an NPC path through an
+// obstacle of typ: a structure players can destroy.
+func npcDestructible(typ string) bool {
+	return StructureKinds[typ].Buildable() || typ == StructurePowerBank
+}
+
 // npcBlocks is whether e is impassable in npcCostMatrix.
 func npcBlocks(e *Entity, user string, opts NPCPathOpts) bool {
-	if ob, ok := npcObstacles[e.Type]; ok {
-		return (!opts.IgnoreDestructibleStructures || !ob.destructible) && (!opts.IgnoreCreeps || !e.IsCreepLike())
+	if IsObstacleType(e.Type) { // fake-runtime defaultCostMatrix's, the portal aside, which this engine has not
+		return (!opts.IgnoreDestructibleStructures || !npcDestructible(e.Type)) && (!opts.IgnoreCreeps || !e.IsCreepLike())
 	}
 	switch {
 	case opts.IgnoreDestructibleStructures:
@@ -281,8 +277,7 @@ func npcBlocks(e *Entity, user string, opts NPCPathOpts) bool {
 	case e.Type == StructureRampart:
 		return !e.IsPublic && e.User != user
 	case e.Type == TypeConstructionSite && e.User == user:
-		_, ob := npcObstacles[e.StructureType]
-		return ob && e.StructureType != TypeCreep
+		return IsObstacleType(e.StructureType) && e.StructureType != TypeCreep
 	}
 	return false
 }

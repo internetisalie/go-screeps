@@ -1316,31 +1316,14 @@ func importRoomSpawn(doc *dbObject, r *Room, id string) {
 // defaultStoreCapacity is the capacity a db.json structure that records none
 // has: per energy for energy structures, a single limit for bulk stores.
 func defaultStoreCapacity(doc *dbObject) (storeCap int, capRes map[string]int) {
-	switch doc.Type {
-	case StructureExtension:
-		capVal := doc.EnergyCapacity
-		if capVal <= 0 {
-			capVal = 50
-		}
-		capRes = map[string]int{ResourceEnergy: capVal}
-	case StructureTower:
-		capRes = map[string]int{ResourceEnergy: TowerCapacity}
-	case StructureLink:
-		capRes = map[string]int{ResourceEnergy: LinkCapacity}
-	case StructureContainer:
-		storeCap = ContainerCapacity
-	case StructureStorage:
-		storeCap = StorageCapacity
-	case StructureTerminal:
-		storeCap = TerminalCapacity
-	case StructureFactory:
-		storeCap = FactoryCapacity
-	case StructurePowerSpawn:
-		capRes = map[string]int{ResourceEnergy: PowerSpawnEnergyCapacity, ResourcePower: PowerSpawnPowerCapacity}
-	case StructureLab:
-		storeCap, capRes = LabEnergyCapacity+LabMineralCapacity, map[string]int{ResourceEnergy: LabEnergyCapacity}
+	kind := StructureKinds[doc.Type]
+	if len(kind.StoreEach) > 0 {
+		capRes = copyIntMap(kind.StoreEach)
 	}
-	return storeCap, capRes
+	if doc.Type == StructureExtension && doc.EnergyCapacity > 0 {
+		capRes[ResourceEnergy] = doc.EnergyCapacity
+	}
+	return kind.StoreTotal, capRes
 }
 
 // finishImportedStructure sets what an imported structure takes from its own type.
@@ -1539,24 +1522,24 @@ func importRoomNatural(doc *dbObject, r *Room, id string) {
 }
 
 func (doc *dbObject) install(r *Room, id string) {
-	switch doc.Type {
-	case StructureController:
-		importRoomController(doc, r, id)
-	case TypeSource, TypeMineral, TypeDeposit, StructurePowerBank, StructureKeeperLair:
+	switch {
+	case isNatural(doc.Type):
 		importRoomNatural(doc, r, id)
-	case StructureSpawn:
+	case doc.Type == StructureController:
+		importRoomController(doc, r, id)
+	case doc.Type == StructureSpawn:
 		importRoomSpawn(doc, r, id)
-	case StructureExtension, StructureTower, StructureStorage, StructureContainer, StructureLink, StructureRoad, StructureRampart, StructureWall, StructureExtractor, StructureTerminal, StructureLab, StructureFactory, StructurePowerSpawn, StructureObserver:
+	case StructureKinds[doc.Type].Buildable():
 		importRoomStructure(doc, r, id)
-	case TypeConstructionSite:
+	case doc.Type == TypeConstructionSite:
 		importRoomConstructionSite(doc, r, id)
-	case TypeCreep:
+	case doc.Type == TypeCreep:
 		importRoomCreep(doc, r, id)
-	case "energy", TypeResource:
+	case doc.Type == "energy", doc.Type == TypeResource:
 		importRoomEnergy(doc, r, id)
-	case TypeTombstone:
+	case doc.Type == TypeTombstone:
 		importRoomTombstone(doc, r, id)
-	case TypeRuin, StructureInvaderCore:
+	case doc.Type == TypeRuin, doc.Type == StructureInvaderCore:
 		importRoomStronghold(doc, r, id)
 	}
 	// Effects other than power effects (which have no effect id) come along with any object.

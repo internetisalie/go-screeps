@@ -195,7 +195,7 @@ func (w *World) spawnStronghold(room *Room, template string, deployDelay int64, 
 func findStrongholdSpots(room *Room, names []string) ([]string, map[string][][2]int) {
 	blocked := map[[2]int]bool{}
 	for _, e := range room.Entities {
-		if e.Type == StructureRampart || obstacleTypes[e.Type] {
+		if e.Type == StructureRampart || IsObstacleType(e.Type) {
 			blocked[[2]int{e.X, e.Y}] = true
 		}
 	}

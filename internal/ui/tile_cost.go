@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 
+	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
 )
 
@@ -18,20 +19,6 @@ type tileCost struct {
 	owner, ownerWhy string
 	ownerPath       int
 	creep           bool // a creep stands here, which blocks a search that does not ignore creeps
-}
-
-// walkableTypes are the objects a creep can stand on (movement.js checkObstacleAtXY); every
-// other object is an obstacle, a rampart and a construction site aside.
-var walkableTypes = map[string]bool{
-	"road": true, "container": true, "resource": true, "tombstone": true, "ruin": true,
-	"flag": true, "portal": true, "creep": true, "powerCreep": true,
-}
-
-// obstacleSiteTypes are the structures whose construction sites block their owner's creeps.
-var obstacleSiteTypes = map[string]bool{
-	"spawn": true, "constructedWall": true, "extension": true, "link": true, "storage": true,
-	"tower": true, "observer": true, "powerSpawn": true, "lab": true, "terminal": true,
-	"nuker": true, "factory": true, "invaderCore": true,
 }
 
 func tileCostOf(terrain string, objs []screeps.RoomObject, users map[string]string) tileCost {
@@ -72,17 +59,16 @@ func (c *tileCost) add(o screeps.RoomObject, name func(string) string) bool {
 	switch {
 	case o.Type == "creep" || o.Type == "powerCreep":
 		c.creep = true
-	case walkableTypes[o.Type]:
 	case o.Type == "rampart":
 		if public, _ := o.Raw["isPublic"].(bool); !public && o.User != "" {
 			c.owner, c.ownerPath, c.ownerWhy = name(o.User), c.path, c.why
 			c.path, c.why = 255, "rampart"
 		}
 	case o.Type == "constructionSite":
-		if st, _ := o.Raw["structureType"].(string); obstacleSiteTypes[st] && o.User != "" {
+		if st, _ := o.Raw["structureType"].(string); engine.IsObstacleType(st) && o.User != "" {
 			c.owner, c.ownerPath, c.ownerWhy = name(o.User), 255, st+" site"
 		}
-	default:
+	case engine.IsObstacleType(o.Type): // movement.js checkObstacleAtXY
 		c.path, c.why, c.fatigue, c.owner = 255, o.Type, 0, ""
 		return false
 	}

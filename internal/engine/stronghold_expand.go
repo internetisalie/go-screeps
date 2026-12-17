@@ -148,7 +148,7 @@ func roomHasInvaderCore(room *Room) bool {
 func findFreePosNear(room *Room, cx, cy, radius int, rnd *strongholdRandom) (int, int, bool) {
 	blocked := map[[2]int]bool{}
 	for _, e := range room.Entities {
-		if e.Type == StructureRampart || obstacleTypes[e.Type] {
+		if e.Type == StructureRampart || IsObstacleType(e.Type) {
 			blocked[[2]int{e.X, e.Y}] = true
 		}
 	}

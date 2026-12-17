@@ -497,20 +497,15 @@ func DirectionTo(fx, fy, tx, ty int) int {
 // IsObstacle reports whether this entity blocks creep movement.
 func (e *Entity) IsObstacle(moverUser string) bool {
 	switch e.Type {
-	case StructureRoad, StructureContainer, TypeResource, TypeTombstone, TypeRuin:
-		return false
 	case TypeConstructionSite:
 		// movement.js checkObstacleAtXY: a mover's own site of an obstacle type blocks it.
-		return moverUser != "" && e.User == moverUser && obstacleTypes[e.StructureType]
+		return moverUser != "" && e.User == moverUser && IsObstacleType(e.StructureType)
 	case StructureRampart:
 		return !e.IsPublic && moverUser != "" && e.User != "" && e.User != moverUser
 	case TypeCreep:
 		return !e.Spawning
-	case TypePowerCreep:
-		return true
 	default:
-		// spawn, extension, wall, tower, storage, link, controller, source, mineral, extractor
-		return true
+		return IsObstacleType(e.Type)
 	}
 }
 

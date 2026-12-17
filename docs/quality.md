@@ -5,8 +5,7 @@ renderer, tooling and tests: known defects with their reproductions, the coverag
 baseline, and where the code should be separated to compose. The [Roadmap](README.md#roadmap) orders
 the work in [Open](#open) with the features.
 
-**Status (2026-12-17):** no reproduced defect is open. Lint and vet are clean and no function exceeds the complexity limit, but 81 sit at 14 or 15,
-most of them switches on an object's type that every new structure must extend (CQ-25). Go statement
+**Status (2026-12-17):** no reproduced defect is open. Lint and vet are clean and no function exceeds the complexity limit, but 78 sit at 14 or 15. Go statement
 coverage was 72.8% on 2026-12-14; the renderer is the largest gap.
 
 ## Baseline
@@ -132,15 +131,17 @@ snapshots, render preparation and spawn arbitration have none.
 - **Renderer.** Camera, picking, visibility, terrain, ordered draw lists, objects, animation, overlays
   and effects separate, with frame orchestration left in the renderer and the engine and HTN still
   independent of the desktop framework.
-- **Object types.** A new structure means editing 47 switches on an object's type (24 in the engine,
-  9 in the viewer's cards, 8 in the renderer, 6 in the Lua API), and the lists have drifted:
-  `entityHasStore` (`internal/lua/api.go`) names labs and terminals but finds factories and power
-  spawns only through their capacity, and `dbObject.install` (`world.go`) keeps a list of its own. The
-  type constants are spread over seven files. One table of structure kinds in the engine (store setup,
-  has-store, look type, import class, Lua prototype) for the switches to read keeps them in step
-  (CQ-25). The viewer repeats `"creep" || "powerCreep"` 20 times where the engine has
-  `Entity.IsCreepLike`, and compares types to string literals 54 times beside 44 uses of the engine's
-  constants.
+- **Object types.** Each structure type is a row of `StructureKinds` (`internal/engine/structure_kinds.go`):
+  its STRUCTURE_ constant, cost, hits, controller limits, store, decay, whether the world places it,
+  whether it is an obstacle and whether building or losing it is logged. The engine's cost, hits and
+  limit maps, store set-up on building and import, obstacle checks, imports and the energy field read
+  it, as do the Lua API's `STRUCTURE` constants, has-store check and default prototype, and the viewer's
+  tile costs. Tests check the table against the reference's obstacle list, that each type has a Lua
+  prototype, a model and an icon, and that building and importing give the same store. What a type
+  does each tick, its snapshot fields, its Lua fields and its card are still switches on its type,
+  since each is behaviour of its own. The viewer repeats `"creep" || "powerCreep"` 20 times where the
+  engine has `Entity.IsCreepLike`, and compares types to string literals beside the engine's
+  constants (CQ-27).
 - **Viewer reads of the snapshot.** 59 `Raw[...]` reads and 28 `float64` assertions in `internal/ui` and
   `internal/iso` decode fields by hand; capacities the engine owns are repeated (`iso/power.go` the power
   spawn's 100 and a bank's 5,000-tick decay, `iso/labs.go` a lab's 3,000, `ui/entity_card.go` 50 a CARRY
@@ -197,6 +198,5 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-22 | Should | M | Scheduled benchmark comparisons on the CQ-10 fixtures. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
 | CQ-24 | Should | M | Lua static analysis, once CQ-06 aligns the annotations. |
-| CQ-25 | Should | M | One table of structure kinds that the engine's, API's and viewer's switches on type read; a test that each kind is in every list it needs. |
 | CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |
 | CQ-27 | Should | M | Typed snapshot accessors on `screeps.RoomObject`, capacities from the snapshot, and the engine's type constants and creep-like check in the viewer. |
