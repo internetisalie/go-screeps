@@ -57,7 +57,8 @@ into `coverage.out`, and writes `coverage.txt`, a line a package and the total; 
 counts at 0%. In CI each test job uploads its files, and the `coverage` job, after all three, merges
 them, keeps `coverage.out` and `coverage.txt` as an artifact, and sends every job's results and the
 coverage to UniTrack (`unitrack.internetisalie.net`, project `internetisalie/go-screeps`), failed runs
-included. Coverage of embedding and shader-support Go does not measure Lua or HLSL execution.
+included. Coverage of embedding and shader-support Go does not measure Lua or HLSL execution; Lua coverage is
+CQ-28.
 
 | Package | Coverage | Package | Coverage |
 | --- | ---: | --- | ---: |
@@ -219,4 +220,5 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
 | CQ-24 | Should | M | Lua static analysis, once CQ-06 aligns the annotations. |
 | CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |
+| CQ-28 | Should | M | Lua line coverage of the bots (`bots/**/*.lua`) by the Lua scenario tests and the Go tests that run bots, the integration tests not counted: a golua line hook attached only under test, executable lines from the compiled chunks, reported to UniTrack beside the Go coverage. |
 | CQ-27 | Should | M | Typed snapshot accessors on `screeps.RoomObject`, capacities from the snapshot, and the engine's type constants and creep-like check in the viewer. |
