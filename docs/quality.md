@@ -104,11 +104,13 @@ and the projection's zoom limits and terrain cache invalidation have no tests.
 ### Bot behaviour and performance
 
 `cmd/sim-bench/behaviour_test.go` `TestIntegrationBotBehaviour` covers five generated matches and ten late-game
-saves with oscillation, idle and wandering checks. It has no check for unexpected Lua errors and does
-not compare work per 1,000 ticks (harvest, delivery, build progress, completions, upgrades, spawns),
-missing essential roles, defensive response or survival. HTN calls and budget stops are not recorded
-apart from VM failures. Comparable runs pin the save or seed, bot composition and ownership, tick count
-and autosave interval; thresholds come from the spread of repeated runs.
+saves. Besides the oscillation, idle and wandering checks, it fails on any turn that ends in a Lua
+error or is cut short for CPU, and on a player whose energy harvested or spent per 1,000 ticks falls
+under 80% of `cmd/sim-bench/testdata/behaviour-baseline.json`. The replays repeat exactly, so the 80% is
+the regression allowed, not a spread of runs; a change meant to trade output away rewrites the baseline
+with `-update-behaviour`. Skipping a third of creep turns drops every replay to 30–70% of its baseline;
+one Lua error or one runaway turn in 3,000 fails it. Missing essential roles, defensive response and
+survival are not checked, and HTN calls are not recorded.
 
 Where a local tick's time goes (`sim-bench -preset industry -ticks 3000 -tick-timings 1000`, 20 cores,
 2026-12-17): 2.7–3.5 ms a tick, of which the bots take 2.0–2.7 ms, the engine (`world`, `World.Step`)
@@ -205,7 +207,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | ID | Priority | Effort | Work, and how it is checked |
 | --- | --- | --- | --- |
 | CQ-06 | Should | S | Lua annotations and examples match both arbiters. |
-| CQ-09 | Should | M | Productivity and Lua-error checks in the controlled replays. |
 | CQ-12 | Could | M | Fuzzing of save and Memory round trips, coordinates, paths and composition parsing; failing inputs kept. |
 | CQ-13 | Should | M | Lua API bindings split by capability, with one error-return helper; API behaviour and benchmarks unchanged. |
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |

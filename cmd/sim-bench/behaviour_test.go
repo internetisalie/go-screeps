@@ -30,13 +30,18 @@ const (
 // TestIntegrationBotBehaviour plays the starter against the raider for behaviourTicks from a new world
 // on each of several seeds, and for snapshotTicks from each committed late-game snapshot
 // (testdata/lines, grown with sim-bench -grow), and fails on a creep that keeps moving among a few tiles without
-// acting or a worker that goes a long time without working.
+// acting or a worker that goes a long time without working, on a bot's turn that fails, and on a
+// player whose energy harvested or spent falls under productivityFloor of its baseline.
 func TestIntegrationBotBehaviour(t *testing.T) {
 	t.Parallel()
+	baseline := loadBehaviourBaseline(t)
+	if *updateBehaviour {
+		t.Cleanup(func() { baseline.save(t) })
+	}
 	for _, seed := range []int64{1, 2, 3, 4, 5} {
 		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
 			t.Parallel()
-			playBehaviour(t, seed, "", behaviourTicks)
+			playBehaviour(t, baseline, seed, "", behaviourTicks)
 		})
 	}
 	snaps, err := filepath.Glob(filepath.Join("testdata", "lines", "*", "tick-*.json"))
@@ -47,14 +52,14 @@ func TestIntegrationBotBehaviour(t *testing.T) {
 		name := filepath.Base(filepath.Dir(path)) + "/" + strings.TrimSuffix(filepath.Base(path), ".json")
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			playBehaviour(t, 0, path, snapshotTicks)
+			playBehaviour(t, baseline, 0, path, snapshotTicks)
 		})
 	}
 }
 
 // playBehaviour plays ticks from a new world for seed, or from the save at state, and checks
-// what the creeps did.
-func playBehaviour(t *testing.T, seed int64, state string, ticks int) {
+// what the creeps and bots did.
+func playBehaviour(t *testing.T, baseline *behaviourBaseline, seed int64, state string, ticks int) {
 	world := engine.NewWorld()
 	saved := loadMatch(world, state, "", "W9N7", seed, presets.WorldShape{})
 	runner := lua.NewLocalRunner(world, "W9N7")
@@ -67,12 +72,16 @@ func playBehaviour(t *testing.T, seed int64, state string, ticks int) {
 	}
 	osc := startOscillation(runner, true)
 	idle := startIdle(runner, true)
+	turns := newTurnErrors()
 	for range ticks {
 		runner.StepTick()
 		osc.Observe(world)
 		idle.Observe(world)
+		turns.observe(runner.Bots())
 	}
 	checkBehaviour(t, osc.Episodes(), idle.Episodes())
+	turns.check(t)
+	baseline.check(t, strings.TrimPrefix(t.Name(), "TestIntegrationBotBehaviour/"), replayOutput(world, runner.Bots(), ticks))
 }
 
 func checkBehaviour(t *testing.T, osc []behave.Episode, idle []behave.IdleEpisode) {

@@ -1,0 +1,112 @@
+{
+  "seed1": {
+    "Hivemind": {
+      "harvested": 14322,
+      "spent": 10323
+    },
+    "RaiderBot": {
+      "harvested": 14600,
+      "spent": 10641
+    }
+  },
+  "seed1/tick-100000": {
+    "Hivemind": {
+      "harvested": 132448,
+      "spent": 118352
+    }
+  },
+  "seed1/tick-50000": {
+    "Hivemind": {
+      "harvested": 82666,
+      "spent": 60809
+    }
+  },
+  "seed2": {
+    "Hivemind": {
+      "harvested": 16512,
+      "spent": 12642
+    },
+    "RaiderBot": {
+      "harvested": 14140,
+      "spent": 9393
+    }
+  },
+  "seed2/tick-100000": {
+    "Hivemind": {
+      "harvested": 148536,
+      "spent": 124198
+    }
+  },
+  "seed2/tick-50000": {
+    "Hivemind": {
+      "harvested": 86924,
+      "spent": 77722
+    }
+  },
+  "seed3": {
+    "Hivemind": {
+      "harvested": 14202,
+      "spent": 9504
+    },
+    "RaiderBot": {
+      "harvested": 14260,
+      "spent": 9849
+    }
+  },
+  "seed3/tick-100000": {
+    "Hivemind": {
+      "harvested": 125129,
+      "spent": 102090
+    }
+  },
+  "seed3/tick-50000": {
+    "Hivemind": {
+      "harvested": 61324,
+      "spent": 56171
+    }
+  },
+  "seed4": {
+    "Hivemind": {
+      "harvested": 15509,
+      "spent": 10430
+    },
+    "RaiderBot": {
+      "harvested": 14712,
+      "spent": 10498
+    }
+  },
+  "seed4/tick-100000": {
+    "Hivemind": {
+      "harvested": 144385,
+      "spent": 123706
+    }
+  },
+  "seed4/tick-50000": {
+    "Hivemind": {
+      "harvested": 91230,
+      "spent": 71732
+    }
+  },
+  "seed5": {
+    "Hivemind": {
+      "harvested": 14300,
+      "spent": 10179
+    },
+    "RaiderBot": {
+      "harvested": 15108,
+      "spent": 11337
+    }
+  },
+  "seed5/tick-100000": {
+    "Hivemind": {
+      "harvested": 120649,
+      "spent": 96420
+    }
+  },
+  "seed5/tick-50000": {
+    "Hivemind": {
+      "harvested": 55397,
+      "spent": 51432
+    }
+  }
+}
