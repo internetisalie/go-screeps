@@ -26,6 +26,8 @@ func TestPowerFlags(t *testing.T) {
 		{obj("powerSpawn", map[string]any{"store": map[string]any{"energy": 5000.0}}), 0},
 		{obj("observer", map[string]any{"observeRoom": "W3N3"}), 1},
 		{obj("observer", map[string]any{"observeRoom": ""}), 0},
+		{obj("observer", map[string]any{"lastObserved": "W3N3", "lastObservedAgo": 19.0}), 1},
+		{obj("observer", map[string]any{"lastObserved": "W3N3", "lastObservedAgo": 20.0}), 0},
 		{obj("tower", map[string]any{"observeRoom": "W3N3"}), 0},
 	}
 	for i, c := range cases {
@@ -78,6 +80,9 @@ func TestDrawPower(t *testing.T) {
 		{"observing", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{"observeRoom": "W3N1"}}, observerScanColor, true},
 		{"observing its own room", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{"observeRoom": "W1N1"}}, observerScanColor, false},
 		{"idle observer", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{}}, observerScanColor, false},
+		{"just observed", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{"lastObserved": "W3N1", "lastObservedAgo": 5.0}}, observerScanColor, true},
+		{"nearly faded", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{"lastObserved": "W3N1", "lastObservedAgo": 18.0}}, observerScanColor, true},
+		{"observed long ago", screeps.RoomObject{Type: "observer", X: 20, Y: 20, Raw: map[string]any{"lastObserved": "W3N1", "lastObservedAgo": 400.0}}, observerScanColor, false},
 	}
 	for _, c := range cases {
 		f, cv := powerFrame(&screeps.RoomSnapshot{Room: "W1N1", Objects: []screeps.RoomObject{c.obj}})
@@ -92,5 +97,28 @@ func TestDrawPower(t *testing.T) {
 	f.drawPower()
 	if n := opsIn(cv, opsSparkColor); n != opsSparks {
 		t.Errorf("%d sparks, want %d", n, opsSparks)
+	}
+}
+
+// An observer's scan is drawn fully while it observes and toward the room it observes, then
+// toward its last room, fading over observerScanHold ticks.
+func TestObserverScan(t *testing.T) {
+	obs := func(raw map[string]any) screeps.RoomObject { return screeps.RoomObject{Type: "observer", Raw: raw} }
+	cases := []struct {
+		raw  map[string]any
+		room string
+		fade float32
+	}{
+		{map[string]any{"observeRoom": "W4N4", "lastObserved": "W3N3", "lastObservedAgo": 1.0}, "W4N4", 1},
+		{map[string]any{"lastObserved": "W3N3", "lastObservedAgo": 0.0}, "W3N3", 1},
+		{map[string]any{"lastObserved": "W3N3", "lastObservedAgo": 5.0}, "W3N3", 0.75},
+		{map[string]any{"lastObserved": "W3N3", "lastObservedAgo": 20.0}, "", 0},
+		{map[string]any{"lastObserved": "W3N3"}, "", 0},
+		{nil, "", 0},
+	}
+	for i, c := range cases {
+		if room, fade := observerScan(obs(c.raw)); room != c.room || fade != c.fade {
+			t.Errorf("case %d: %q at %v, want %q at %v", i, room, fade, c.room, c.fade)
+		}
 	}
 }

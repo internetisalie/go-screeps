@@ -167,7 +167,7 @@ func (c entityCard) industryRows() []core.Widget {
 	case d.powerCreep != nil:
 		return powerCreepSection{d: d.powerCreep, th: th}.rows()
 	case d.observer != nil:
-		return observerSection{room: *d.observer, th: th}.rows()
+		return observerSection{d: d.observer, th: th}.rows()
 	}
 	return nil
 }

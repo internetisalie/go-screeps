@@ -34,8 +34,7 @@ func describeIndustryObject(d *entityDetails, obj screeps.RoomObject, tick int64
 	case "powerCreep": // its hero row and Ops gauge stand for its life and store
 		d.powerCreep, d.creep, d.store = describePowerCreep(obj, tick), nil, nil
 	case "observer":
-		room, _ := obj.Raw["observeRoom"].(string)
-		d.observer = &room
+		d.observer = describeObserver(obj)
 	}
 }
 
@@ -294,23 +293,41 @@ func powerRow(th *theme.Theme, p powerDetail, ink geom.Color) core.Widget {
 	}
 }
 
-// observerSection is an observer's card body: the room it observes this tick and its range.
+// observerDetails is the room an observer observes this tick, and the room it last observed
+// and how many ticks ago.
+type observerDetails struct {
+	room, last string
+	ago        int
+}
+
+func describeObserver(obj screeps.RoomObject) *observerDetails {
+	d := &observerDetails{}
+	d.room, _ = obj.Raw["observeRoom"].(string)
+	d.last, _ = obj.Raw["lastObserved"].(string)
+	d.ago, _ = intField(obj.Raw, "lastObservedAgo")
+	return d
+}
+
+// observerSection is an observer's card body: the room it observes this tick, or the room it
+// last observed and when, and its range.
 type observerSection struct {
-	room string
-	th   *theme.Theme
+	d  *observerDetails
+	th *theme.Theme
 }
 
 func (s observerSection) rows() []core.Widget {
-	th := s.th
+	d, th := s.d, s.th
 	ink := styleOf(th).Icon.Entity["observer"]
 	icon := icons.Glyph("eye")
-	title := "Idle"
-	if s.room != "" {
-		title = "Observing " + s.room
+	title, sub := "Idle", fmt.Sprintf("Range %d rooms", engine.ObserverRange)
+	switch {
+	case d.room != "":
+		title = "Observing " + d.room
+	case d.last != "":
+		title = "Observed " + d.last
+		sub = plural(d.ago, "tick") + " ago · " + sub
 	}
-	return []core.Widget{
-		heroRowDial(th, ink, icon, title, fmt.Sprintf("Range %d rooms", engine.ObserverRange), nil),
-	}
+	return []core.Widget{heroRowDial(th, ink, icon, title, sub, nil)}
 }
 
 // powerCreepLine is one of a bot's power creeps in its card: its icon, name and level, and its

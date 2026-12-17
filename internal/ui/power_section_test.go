@@ -116,13 +116,18 @@ func TestSelectionCardPowerCreep(t *testing.T) {
 	wantDump(t, pc(false), []string{"Room powers not enabled"}, nil)
 }
 
-// An observer's card names the room it observes this tick, or says it is idle.
+// An observer's card names the room it observes this tick, or the room it last observed and how
+// long ago, or says it is idle.
 func TestSelectionCardObserver(t *testing.T) {
 	obs := func(raw map[string]any) screeps.RoomObject {
 		return screeps.RoomObject{ID: "ob", Type: "observer", User: "u1", X: 5, Y: 5, Hits: 500, HitsMax: 500, Raw: raw}
 	}
 	wantDump(t, selectedCard(t, obs(map[string]any{"observeRoom": "W10N7"})), []string{"Observing W10N7", "Range 10 rooms"}, []string{"Idle"})
-	wantDump(t, selectedCard(t, obs(nil)), []string{"Idle", "Range 10 rooms"}, []string{"Observing"})
+	wantDump(t, selectedCard(t, obs(map[string]any{"lastObserved": "W8N7", "lastObservedAgo": 240.0})),
+		[]string{"Observed W8N7", "240 ticks ago", "Range 10 rooms"}, []string{"Idle", "Observing"})
+	wantDump(t, selectedCard(t, obs(map[string]any{"observeRoom": "W10N7", "lastObserved": "W10N7", "lastObservedAgo": 1.0})),
+		[]string{"Observing W10N7"}, []string{"ago"})
+	wantDump(t, selectedCard(t, obs(nil)), []string{"Idle", "Range 10 rooms"}, []string{"Observ"})
 }
 
 // The Bots rail lists a bot's power creeps: level, and life and ops once spawned.

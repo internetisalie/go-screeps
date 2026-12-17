@@ -20,7 +20,7 @@ const (
 var powerColor = geom.Hex(0xff2a3d)
 
 // powerFlags is a power model's flags: a power bank's decay left, a power spawn's power, of its
-// full store, and 1 while an observer observes a room.
+// full store, and 1 while an observer's scan is drawn.
 func powerFlags(obj screeps.RoomObject) float32 {
 	switch obj.Type {
 	case "powerBank":
@@ -29,17 +29,35 @@ func powerFlags(obj screeps.RoomObject) float32 {
 		st, _ := obj.Raw["store"].(map[string]any)
 		return geom.Clamp32(float32(rawFloat(st["power"])/powerSpawnPowerCapacity), 0, 1)
 	case "observer":
-		if room, _ := obj.Raw["observeRoom"].(string); room != "" {
+		if _, fade := observerScan(obj); fade > 0 {
 			return 1
 		}
 	}
 	return 0
 }
 
+// observerScanHold is how many ticks an observer's scan stays drawn after it observed a room,
+// fading out, so a scan of one tick is seen.
+const observerScanHold = 20
+
+// observerScan is the room an observer's scan runs toward and how strongly it is drawn: fully
+// while it observes the room, then fading over observerScanHold ticks after its last observation.
+func observerScan(obj screeps.RoomObject) (string, float32) {
+	if room, _ := obj.Raw["observeRoom"].(string); room != "" {
+		return room, 1
+	}
+	last, _ := obj.Raw["lastObserved"].(string)
+	ago, ok := obj.Raw["lastObservedAgo"].(float64)
+	if last == "" || !ok || ago >= observerScanHold {
+		return "", 0
+	}
+	return last, 1 - float32(ago)/observerScanHold
+}
+
 // drawPower draws the power objects' effects in the room in view: a beam rising from a power
 // spawn's core with pulses running up while it processes power, golden sparks spiralling up from
 // a power creep that used a power this tick and its level on a badge beside it, and pulses
-// running from an observer toward the room it observes.
+// running from an observer toward the room it observes, fading out after it observed.
 func (f *renderFrame) drawPower() {
 	for _, o := range f.snap.Objects {
 		switch o.Type {
@@ -53,8 +71,8 @@ func (f *renderFrame) drawPower() {
 			}
 			f.drawPowerCreepLevel(o)
 		case "observer":
-			if room, _ := o.Raw["observeRoom"].(string); room != "" {
-				f.drawObserverScan(o, room)
+			if room, fade := observerScan(o); fade > 0 {
+				f.drawObserverScan(o, room, fade)
 			}
 		}
 	}
@@ -143,8 +161,8 @@ func (f *renderFrame) drawPowerCreepLevel(o screeps.RoomObject) {
 var observerScanColor = geom.Hex(0x4fe3ff)
 
 // drawObserverScan draws pulses running from an observer's dish toward the room it observes,
-// to the edge of its own room on that bearing.
-func (f *renderFrame) drawObserverScan(o screeps.RoomObject, room string) {
+// to the edge of its own room on that bearing, at fade of its full strength.
+func (f *renderFrame) drawObserverScan(o screeps.RoomObject, room string, fade float32) {
 	hx, hy, ok1 := ParseRoomCoords(f.snap.Room)
 	tx, ty, ok2 := ParseRoomCoords(room)
 	if !ok1 || !ok2 {
@@ -180,9 +198,9 @@ func (f *renderFrame) drawObserverScan(o screeps.RoomObject, room string) {
 	p.MoveTo(x1, y1)
 	p.LineTo(x2, y2)
 	glow := observerScanColor
-	glow.A = 0.14
+	glow.A = 0.14 * fade
 	f.cv.DrawPath(p, paint.Paint{Stroke: &paint.Stroke{Width: max(float32(1.5), 2.0*z), Color: glow}})
 	core := observerScanColor
-	core.A = 0.8
+	core.A = 0.8 * fade
 	drawBeamPulses(f.cv, p, x1, y1, x2, y2, z, f.flowPhase, core)
 }

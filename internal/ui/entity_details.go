@@ -30,7 +30,7 @@ type entityDetails struct {
 	powerSpawn                  *powerSpawnDetails
 	powerBank                   *powerBankDetails
 	powerCreep                  *powerCreepDetails
-	observer                    *string          // the room an observer observes this tick, "" when none
+	observer                    *observerDetails
 	assignment                  *creepAssignment // from the creep's bot Memory; only the selection card reads it
 }
 

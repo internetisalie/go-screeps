@@ -332,7 +332,9 @@ same tick is the same intent. Global Power Level is floor(√(power/1000)), as `
 **Observers.** An observer (`internal/engine/observer.go`), one at RCL 8, takes `observeRoom` for a
 room up to 10 rooms away along each axis, counted as the reference's `roomNameToXY` counts them (W1 to
 E8 is 10). Its owner sees that room on the next turn only: every tick starts by clearing what each
-observer watches, and the last call in a tick wins.
+observer watches, and the last call in a tick wins. For the viewer the observer also keeps the room
+it last observed and the tick (`LastObserved`, `LastObservedTime`, saved), which the snapshot gives
+as `lastObserved` and `lastObservedAgo`.
 
 **Power creeps.** A player's power creeps (`internal/engine/powercreeps.go`) are records that
 outlive their bodies: one GPL level creates one, at level 0, and each further level goes to an

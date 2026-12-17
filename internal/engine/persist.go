@@ -76,6 +76,9 @@ type EntityState struct {
 	HalfHit bool `json:"halfHit,omitempty"`
 	// ObserveRoom is the room an observer's owner sees this turn.
 	ObserveRoom string `json:"observeRoom,omitempty"`
+	// LastObserved is the room an observer last observed, at LastObservedTime.
+	LastObserved     string `json:"lastObserved,omitempty"`
+	LastObservedTime int64  `json:"lastObservedTime,omitempty"`
 
 	Store                 map[string]int `json:"store,omitempty"`
 	StoreCapacity         int            `json:"storeCapacity,omitempty"`
@@ -223,6 +226,8 @@ func entityToState(e *Entity) EntityState {
 		HitsMax:               e.HitsMax,
 		HalfHit:               e.HalfHit,
 		ObserveRoom:           e.ObserveRoom,
+		LastObserved:          e.LastObserved,
+		LastObservedTime:      e.LastObservedTime,
 		Store:                 cloneIntMap(e.Store),
 		StoreCapacity:         e.StoreCapacity,
 		StoreCapacityResource: cloneIntMap(e.StoreCapacityResource),
@@ -296,6 +301,8 @@ func stateToEntity(es EntityState) *Entity {
 		HitsMax:               es.HitsMax,
 		HalfHit:               es.HalfHit,
 		ObserveRoom:           es.ObserveRoom,
+		LastObserved:          es.LastObserved,
+		LastObservedTime:      es.LastObservedTime,
 		Store:                 cloneIntMap(es.Store),
 		StoreCapacity:         es.StoreCapacity,
 		StoreCapacityResource: cloneIntMap(es.StoreCapacityResource),

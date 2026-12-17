@@ -70,7 +70,8 @@ func TestUserPowerCreeps(t *testing.T) {
 }
 
 // A power spawn's snapshot carries what it has processed and its owner's power total; an
-// observer's the room it observes; a power bank's the ticks to its decay.
+// observer's the room it observes, and the room it last observed and how long ago, through a
+// save; a power bank's the ticks to its decay.
 func TestSnapshotPowerStructures(t *testing.T) {
 	w, room, owner, s := powerSpawnRoom(t, map[string]int{ResourceEnergy: 120, ResourcePower: 2})
 	w.UserPower[owner] = 500
@@ -90,6 +91,21 @@ func TestSnapshotPowerStructures(t *testing.T) {
 	w.Step()
 	if got := snapshotObject(t, w, o.ID).Raw["observeRoom"]; got != "W3N3" {
 		t.Errorf("observeRoom %v, want W3N3", got)
+	}
+	for range 3 {
+		w.Step()
+	}
+	raw = snapshotObject(t, w, o.ID).Raw
+	if _, ok := raw["observeRoom"]; ok || raw["lastObserved"] != "W3N3" || raw["lastObservedAgo"] != 3.0 {
+		t.Errorf("three ticks on: observeRoom %v, lastObserved %v, %v ticks ago; want none, W3N3, 3",
+			raw["observeRoom"], raw["lastObserved"], raw["lastObservedAgo"])
+	}
+	w2 := NewWorld()
+	if err := w2.ImportState(w.ExportState()); err != nil {
+		t.Fatal(err)
+	}
+	if e := w2.getEntityLocked(o.ID); e.LastObserved != "W3N3" || e.LastObservedTime != o.LastObservedTime {
+		t.Errorf("after a load: last observed %q at %d, want W3N3 at %d", e.LastObserved, e.LastObservedTime, o.LastObservedTime)
 	}
 
 	id := w.addPowerBank(room, 40, 40, 3000, w.GameTime+1200)

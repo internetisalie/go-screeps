@@ -273,7 +273,8 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   each player whose creeps beside it attack it with their ATTACK parts' hits a tick, when it breaks at
   that rate, and that it returns half its damage; a power creep's hero row (level, class, a TTL dial),
   its ops, each power with its level, effect and a cooldown dial, and whether its room has powers
-  enabled; an observer's room this tick and its range (`power_section.go`,
+  enabled; an observer's room this tick, or the room it last observed and how many ticks ago, and
+  its range (`power_section.go`,
   [UC-10.3 mockup](mockups/UC-10.3-power-A.png)); decay. Resources take their own colour and,
   where one is drawn, their icon (`icons/resources`). A creep adds fatigue, its body as lettered part
   tiles with TTL, `Role:` and `Task:` lines, and an `Action:` line from the engine's action log (last

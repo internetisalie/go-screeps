@@ -54,11 +54,13 @@ func withinObserverRange(from, target string) bool {
 
 // applyObserves is processor.js's observer intent: the observer records the room, which its
 // owner sees on the next turn. The tick's start has cleared every observer's last room, so one
-// not told again sees nothing more.
+// not told again sees nothing more. The observer keeps the room and tick as its last
+// observation, which the viewer shows until the next.
 func applyObserves(w *World, requests []ObserveRoomRequest) {
 	for _, r := range requests {
 		if o := w.getEntityLocked(r.ObserverID); o != nil && o.Type == StructureObserver {
 			o.ObserveRoom = r.RoomName
+			o.LastObserved, o.LastObservedTime = r.RoomName, w.GameTime
 		}
 	}
 }

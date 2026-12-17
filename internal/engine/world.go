@@ -51,6 +51,9 @@ type Entity struct {
 	SayText  string
 	// ObserveRoom is the room an observer's owner sees this turn (observer.go).
 	ObserveRoom string
+	// LastObserved is the room an observer last observed, at LastObservedTime, for the viewer.
+	LastObserved     string
+	LastObservedTime int64
 
 	// Spawn fields
 	SpawningInfo *SpawningInfo
@@ -1161,6 +1164,10 @@ func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
 	case StructureObserver:
 		if e.ObserveRoom != "" {
 			raw["observeRoom"] = e.ObserveRoom
+		}
+		if e.LastObserved != "" {
+			raw["lastObserved"] = e.LastObserved
+			raw["lastObservedAgo"] = float64(max(now-e.LastObservedTime, 0))
 		}
 	case TypeDeposit:
 		raw["cooldown"] = float64(max(e.CooldownTime-now, 0))
