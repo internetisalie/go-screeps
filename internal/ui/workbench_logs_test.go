@@ -99,7 +99,7 @@ func TestLogsPane(t *testing.T) {
 		{Seq: 1, Tick: 10, Level: lua.LogInfo, Message: "spawning upgrader", Room: "W9N7"},
 		{Seq: 2, Tick: 11, Level: lua.LogError, Message: "attempt to index nil"},
 	}
-	tt := gowakutest.New(t, logsPane{model: &m, bot: "Bot", live: live}, gowakutest.Options{Width: 900, Height: 500, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, logsPane{model: &m, bot: "Bot", live: live}, gowakutest.Options{Fonts: testFonts, Width: 900, Height: 500, Theme: viewerTheme(), Dark: true})
 	shows := func(label string) bool { _, ok := tt.Find(label); return ok }
 	if !shows("spawning upgrader") || !shows("attempt to index nil") || !shows("Logs · Bot") {
 		t.Fatalf("pane:\n%s", tt.Dump())
@@ -116,7 +116,7 @@ func TestLogsPane(t *testing.T) {
 	}
 	// A page switch takes the pane out of the tree; built again, the box
 	// shows the search it still applies.
-	tt2 := gowakutest.New(t, logsPane{model: &m, bot: "Bot", live: live}, gowakutest.Options{Width: 900, Height: 500, Theme: viewerTheme(), Dark: true})
+	tt2 := gowakutest.New(t, logsPane{model: &m, bot: "Bot", live: live}, gowakutest.Options{Fonts: testFonts, Width: 900, Height: 500, Theme: viewerTheme(), Dark: true})
 	if n, ok := tt2.FindRole(semantics.RoleTextField, "Search logs"); !ok || n.Value != "upgrader" {
 		t.Errorf("search box after a rebuild: %+v\n%s", n, tt2.Dump())
 	}

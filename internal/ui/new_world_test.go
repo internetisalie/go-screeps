@@ -21,7 +21,7 @@ func viewerTester(t *testing.T) (tt *gowakutest.Tester, tick func() int, shows f
 		source: generatedWorld{}, bots: embeddedBots{}, statePath: filepath.Join(t.TempDir(), "world.json"),
 		tickPeriod: 20 * time.Millisecond, seed: 1,
 	}
-	tt = gowakutest.New(t, viewerApp{room: "W9N7", launch: local, local: local}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt = gowakutest.New(t, viewerApp{room: "W9N7", launch: local, local: local}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	tick = func() int {
 		n, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return strings.HasPrefix(n.Label, "Tick ") })
 		if !ok {

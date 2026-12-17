@@ -59,7 +59,7 @@ func newBotsRail(t *testing.T) *botsRail {
 	}
 	runner.StepTick()
 	r := &botsRail{t: t, w: w, runner: runner, m: &workbenchModel{recent: recentDirs{filepath.Join(t.TempDir(), "recent.json")}}}
-	opts := gowakutest.Options{Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
 	r.tt = gowakutest.New(t, workbenchPane{model: r.m, runner: runner, page: profilerPage}, opts)
 	return r
 }

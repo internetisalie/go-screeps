@@ -24,7 +24,7 @@ func TestSandboxMenu(t *testing.T) {
 	sc.cam.SelectedX, sc.cam.SelectedY = 25, 25
 
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	pick := func(items ...string) {
 		t.Helper()
 		tt.Tap("Sandbox")
@@ -150,7 +150,7 @@ func TestControllerSandbox(t *testing.T) {
 		}
 	}
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	for _, it := range []string{"Sandbox", "Set RCL", "RCL 5"} {
 		if _, ok := tt.Find(it); !ok {
 			t.Fatalf("no %q:\n%s", it, tt.Dump())

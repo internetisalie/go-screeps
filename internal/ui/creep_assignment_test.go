@@ -60,7 +60,7 @@ func TestSelectionCardCreepAssignment(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := worldModel{creepMem: creepMemoryRead{who: "Alpha\x00x", tick: sc.snap.GameTime, mem: mem}}
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
 	for _, want := range []string{"Role:", "miner", "Task:", "harvest → source (6, 5)"} {
 		if !strings.Contains(dump, want) {

@@ -114,16 +114,23 @@ a server.
 ## Development
 
 ```bash
-make test      # go vet and go test
-make lint      # golangci-lint v2.15.0 and the type-spacing check
-make fmt       # format Go files and group imports
+make test              # vet, then the three kinds of test below
+make test-unit         # every package but internal/ui, without the integration tests
+make test-ui           # internal/ui, set in the Go fonts: no fonts need to be installed
+make test-integration  # TestIntegration*: whole matches and presets, about 2 minutes
+make vet               # go vet
+make lint              # golangci-lint v2.15.0 and the type-spacing check
+make fmt               # format Go files and group imports
+make fmt-check         # fail, printing the diff, if a file is not formatted
+make vulnerability     # govulncheck
 make bench     # sim-bench: 4000 ticks, a report every 1000
 make shaders   # rebuild the SPIR-V and Metal shaders from HLSL
 ```
 
 `make lint` builds the pinned linter with the project's Go toolchain. To use
 an installed v2.15.0 binary built with the same toolchain instead, run
-`make lint GOLANGCI_LINT=golangci-lint`. CI runs the same configuration.
+`make lint GOLANGCI_LINT=golangci-lint`. CI (`.gitea/workflows/build.yml`) calls these targets, one
+job each: build with vet, lint and fmt-check; test-unit; test-ui; test-integration; vulnerability.
 
 `make shaders` needs `dxc` and `spirv-cross`. The shaders are written once in
 HLSL (`internal/iso/shaders/`), compiled to SPIR-V for Vulkan on Linux and to

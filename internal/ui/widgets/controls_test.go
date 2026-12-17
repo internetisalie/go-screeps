@@ -45,7 +45,7 @@ func has(t *testing.T, tt *gowakutest.Tester, label string, state semantics.Stat
 // change colour, and that setting stops movement, not fades.
 func TestControlsEaseAndAnswerTheKeyboard(t *testing.T) {
 	for _, reduce := range []bool{false, true} {
-		tt := gowakutest.New(t, choice{}, gowakutest.Options{Width: 400, Height: 200, ReduceMotion: reduce})
+		tt := gowakutest.New(t, choice{}, gowakutest.Options{Fonts: testFonts, Width: 400, Height: 200, ReduceMotion: reduce})
 		tt.Settle()
 		if !has(t, tt, "Slow", semantics.Selected) || has(t, tt, "Fast", semantics.Selected) {
 			t.Fatal("Slow should start chosen")
@@ -91,7 +91,7 @@ func (card) Build(ctx core.BuildContext) core.Widget {
 
 // A pressable card lightens under the pointer, as the pills do.
 func TestPressableCardTintsOnHover(t *testing.T) {
-	tt := gowakutest.New(t, card{}, gowakutest.Options{Width: 300, Height: 120})
+	tt := gowakutest.New(t, card{}, gowakutest.Options{Fonts: testFonts, Width: 300, Height: 120})
 	tt.Settle()
 	luma := func() int {
 		c := tt.Screenshot().NRGBAAt(100, 40)

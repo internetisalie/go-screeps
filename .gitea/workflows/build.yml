@@ -15,6 +15,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   GOFLAGS: -mod=readonly
 
@@ -23,8 +26,9 @@ defaults:
     shell: bash
 
 jobs:
-  test:
+  build:
     runs-on: act-ci
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -32,17 +36,67 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Lint and check formatting
-        run: make lint
+      - name: Build, vet, lint and check formatting
+        run: make build vet lint fmt-check
 
-      - name: Test
-        # TestBotBehaviour plays 15 matches: about 45 s on 4 cores.
-        run: go test -count=1 -timeout 180s ./...
+  test-unit:
+    runs-on: act-ci
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Unit tests
+        run: make test-unit
+
+  test-ui:
+    runs-on: act-ci
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: UI tests
+        run: make test-ui
+
+  test-integration:
+    runs-on: act-ci
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Whole matches and presets played for thousands of ticks.
+      - name: Integration tests
+        run: make test-integration
+
+  vulnerability:
+    runs-on: act-ci
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Vulnerability scan
+        run: make vulnerability
 
   snapshot:
-    needs: test
+    needs: [build, test-unit, test-ui, test-integration, vulnerability]
     if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: act-ci
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,12 +107,13 @@ jobs:
           go-version-file: go.mod
 
       - name: Run GoReleaser (snapshot)
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           version: "~> v2"
           args: release --snapshot --clean
 
       - name: Upload snapshot artifacts
+        # Gitea's runner has no artifact service for v4; this node20 build of v3 is the fleet's pin.
         uses: actions/upload-artifact@v3.2.2-node20
         with:
           name: go-screeps-snapshot-${{ github.sha }}
@@ -69,9 +124,12 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: test
+    needs: [build, test-unit, test-ui, test-integration, vulnerability]
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     runs-on: act-ci
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,7 +149,7 @@ jobs:
           fi
 
       - name: Run GoReleaser (release)
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           version: "~> v2"
           args: release --clean

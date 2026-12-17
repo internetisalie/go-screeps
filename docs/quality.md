@@ -71,8 +71,8 @@ The most uncovered statements are in `internal/iso/renderer.go` (1,243),
 The factory and deposit cards' rows and the shared `heroRow` and `resourceTable` have no coverage; the
 power cards beside them are covered.
 
-The UI tests need fonts: on a machine with none installed, font discovery fails and text layout panics
-(CQ-05). Copying the Go TrueType fonts into `$XDG_DATA_HOME/fonts` is enough.
+The UI tests set text in the Go fonts (`testFonts` in `internal/ui/main_test.go` and
+`internal/ui/widgets/fonts_test.go`), so they pass on a machine with no fonts installed.
 
 ### Renderer
 
@@ -92,7 +92,7 @@ and the projection's zoom limits and terrain cache invalidation have no tests.
 
 ### Bot behaviour and performance
 
-`cmd/sim-bench/behaviour_test.go` `TestBotBehaviour` covers five generated matches and ten late-game
+`cmd/sim-bench/behaviour_test.go` `TestIntegrationBotBehaviour` covers five generated matches and ten late-game
 saves with oscillation, idle and wandering checks. It has no check for unexpected Lua errors and does
 not compare work per 1,000 ticks (harvest, delivery, build progress, completions, upgrades, spawns),
 missing essential roles, defensive response or survival. HTN calls and budget stops are not recorded
@@ -160,7 +160,7 @@ snapshots, render preparation and spawn arbitration have none.
 
 ## Measuring
 
-From the repository root, with fonts available:
+From the repository root:
 
 ```sh
 go vet ./...
@@ -179,7 +179,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 
 | ID | Priority | Effort | Work, and how it is checked |
 | --- | --- | --- | --- |
-| CQ-05 | Must | S | Deterministic test fonts: UI tests pass on a machine with no system fonts. |
 | CQ-06 | Should | S | Lua annotations and examples match both arbiters. |
 | CQ-07 | Should | S | Package and aggregate Go coverage published in CI with one denominator. |
 | CQ-08 | Should | S | Engine and monitoring timed apart; the phases account for the elapsed time. |

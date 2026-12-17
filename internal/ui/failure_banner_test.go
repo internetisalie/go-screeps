@@ -48,7 +48,7 @@ func TestFailureBanners(t *testing.T) {
 	var refresh func()
 	var opened string
 	tt := gowakutest.New(t, bannerHost{failures: &failures, refresh: &refresh, openLogs: func(bot string) { opened = bot }},
-		gowakutest.Options{Width: 1100, Height: 400, Theme: viewerTheme(), Dark: true})
+		gowakutest.Options{Fonts: testFonts, Width: 1100, Height: 400, Theme: viewerTheme(), Dark: true})
 	shows := func(label string) bool { _, ok := tt.Find(label); return ok }
 
 	for _, want := range []string{

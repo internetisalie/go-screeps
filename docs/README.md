@@ -30,7 +30,6 @@ The remaining work, most important first. Each item's detail and open decisions 
 named; `CQ-` items are in [quality.md](quality.md#open). No planned feature is left unbuilt; this is
 the work that improves what is there:
 
-- **Test fonts** (CQ-05), with CI running the UI tests: they panic on a machine without fonts.
 - **Measurement** (CQ-07 to CQ-10): coverage in CI, engine and monitoring timed apart, productivity and
   Lua-error checks in the replays, hot-path benchmarks. Before tuning bots or chasing TPS.
 - **Strategy contracts** (CQ-06, CQ-16, CQ-17): annotations that match both arbiters, arbiters tested

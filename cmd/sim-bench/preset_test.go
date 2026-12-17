@@ -48,10 +48,8 @@ const tradeEnergyFloor = 5000
 // On the industry preset each starter colony sells its mineral surplus for credits (and
 // ColonyOutput counts the sales), and once
 // its hub has stocked the terminal, the terminal never runs below the energy deals leave it.
-func TestStarterTrades(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays whole matches")
-	}
+func TestIntegrationStarterTrades(t *testing.T) {
+	t.Parallel()
 	for _, seed := range []int64{1, 2, 42} {
 		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
 			t.Parallel()
@@ -144,10 +142,8 @@ func checkPresetLabs(t *testing.T, w *engine.World, rooms ...string) {
 
 // On the industry preset each starter colony buys the base minerals it lacks and reacts them
 // in its three RCL 6 labs: some compound stands in its storage, terminal or labs by the end.
-func TestStarterReacts(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays a whole match")
-	}
+func TestIntegrationStarterReacts(t *testing.T) {
+	t.Parallel()
 	world := engine.NewWorld()
 	rival := "W9N8"
 	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
@@ -187,10 +183,8 @@ func compoundsHeld(w *engine.World, room string) map[string]int {
 // Phase 2's Done when, on the industry preset: each starter colony reacts KH from what it
 // buys and boosts its haulers' CARRY with it, and every step a boosted hauler takes costs the
 // fatigue the reference's movement.js gives it.
-func TestStarterBoosts(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays a whole match")
-	}
+func TestIntegrationStarterBoosts(t *testing.T) {
+	t.Parallel()
 	world := engine.NewWorld()
 	rival := "W9N8"
 	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
@@ -348,7 +342,7 @@ func checkLabOutput(t *testing.T, w *engine.World, rooms []string) {
 	}
 }
 
-// doneWhenTicks is how long TestIndustryDoneWhen plays: both colonies have worked a deposit,
+// doneWhenTicks is how long TestIntegrationIndustryDoneWhen plays: both colonies have worked a deposit,
 // made commodities and sold some by then on its seeds.
 const doneWhenTicks = 15000
 
@@ -356,10 +350,8 @@ const doneWhenTicks = 15000
 // deposit and turns what it brings home into a level-0 commodity it sells, and a merchant rival
 // contests the same deposits and orders: its harvesters work a deposit the starter's have
 // worked, and the starter buys from its sell orders.
-func TestIndustryDoneWhen(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays a whole match")
-	}
+func TestIntegrationIndustryDoneWhen(t *testing.T) {
+	t.Parallel()
 	world := engine.NewWorld()
 	loadMatch(world, "", "", "W9N7", 42, presets.WorldShape{}) // the whole sector, so it has deposits
 	rival := "W9N8"
@@ -387,7 +379,7 @@ func TestIndustryDoneWhen(t *testing.T) {
 	checkDoneWhen(t, world, starter, merchant, workers)
 }
 
-// checkDoneWhen checks what TestIndustryDoneWhen's match left: the starter's deposit harvest,
+// checkDoneWhen checks what TestIntegrationIndustryDoneWhen's match left: the starter's deposit harvest,
 // commodities made and sold, the merchant's harvest, a deposit both worked (workers, deposit
 // id to the users whose creeps stood by it), and the starter's purchases from the merchant.
 func checkDoneWhen(t *testing.T, world *engine.World, starter, merchant string, workers map[string]map[string]bool) {
@@ -450,7 +442,7 @@ func abs(v int) int {
 	return v
 }
 
-// powerDoneWhenTicks caps TestPowerDoneWhen: one pair cracks the bank in about 3,300 ticks and
+// powerDoneWhenTicks caps TestIntegrationPowerDoneWhen: one pair cracks the bank in about 3,300 ticks and
 // GPL 2 takes 4,000 units processed, a unit a tick.
 const powerDoneWhenTicks = 12000
 
@@ -458,10 +450,8 @@ const powerDoneWhenTicks = 12000
 // power bank, brings its power home, processes it to GPL 2 and keeps a power creep generating
 // ops. A highway room's first bank comes 37,500 ticks or more into a world, so the test places
 // one of 4,500 power in the highway room beside home at the start.
-func TestPowerDoneWhen(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays a whole match")
-	}
+func TestIntegrationPowerDoneWhen(t *testing.T) {
+	t.Parallel()
 	world := engine.NewWorld()
 	loadMatch(world, "", "", "W9N7", 42, presets.WorldShape{})
 	rcl8 := presets.Industry
@@ -547,7 +537,7 @@ func openTile(t *testing.T, w *engine.World, room string) (x, y int) {
 	return 0, 0
 }
 
-// factoryLevelDoneWhenTicks caps TestFactoryLevelDoneWhen: on seed 42 the starter sells its first
+// factoryLevelDoneWhenTicks caps TestIntegrationFactoryLevelDoneWhen: on seed 42 the starter sells its first
 // phlegm, made from biomass it harvested, at about tick 9,800.
 const factoryLevelDoneWhenTicks = 15000
 
@@ -556,10 +546,8 @@ const factoryLevelDoneWhenTicks = 15000
 // harvested. GPL 3 takes 9,000 power processed, so the test gives the starter that total at the
 // start, and 1,000 ops in its storage: an operator generating ops at level 1 makes enough for one
 // operation in 5,000 ticks.
-func TestFactoryLevelDoneWhen(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays a whole match")
-	}
+func TestIntegrationFactoryLevelDoneWhen(t *testing.T) {
+	t.Parallel()
 	world := engine.NewWorld()
 	loadMatch(world, "", "", "W9N7", 42, presets.WorldShape{}) // the whole sector, so it has deposits
 	rcl8 := presets.Industry

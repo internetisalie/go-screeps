@@ -27,14 +27,12 @@ const (
 	maxIdleCreepTicks = 4000 // per match; now under 2000
 )
 
-// TestBotBehaviour plays the starter against the raider for behaviourTicks from a new world
+// TestIntegrationBotBehaviour plays the starter against the raider for behaviourTicks from a new world
 // on each of several seeds, and for snapshotTicks from each committed late-game snapshot
 // (testdata/lines, grown with sim-bench -grow), and fails on a creep that keeps moving among a few tiles without
 // acting or a worker that goes a long time without working.
-func TestBotBehaviour(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays whole matches")
-	}
+func TestIntegrationBotBehaviour(t *testing.T) {
+	t.Parallel()
 	for _, seed := range []int64{1, 2, 3, 4, 5} {
 		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
 			t.Parallel()

@@ -34,7 +34,7 @@ func TestWorldEventFeedFilterAndTile(t *testing.T) {
 	}
 	sc.applySnapshot(runner.Snapshot())
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	row := "Show " + spawned.Message + " in " + spawned.Room
 	if _, ok := tt.Find(row); !ok {
 		t.Fatalf("feed lacks %q:\n%s", row, tt.Dump())
@@ -56,7 +56,7 @@ func TestWorldEventFeedFilterAndTile(t *testing.T) {
 func TestViewMenu(t *testing.T) {
 	sc, _, _ := testScene(t)
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	if _, ok := tt.Find("Visuals"); ok {
 		t.Error("the layers strip still has Visuals")
 	}
@@ -108,7 +108,7 @@ func TestWorldBookmarks(t *testing.T) {
 	sc, _, _ := testScene(t)
 	var m worldModel
 	bookmarks, saves := []string{"W2N1"}, 0
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc, bookmarks: &bookmarks, saved: func() { saves++ }}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc, bookmarks: &bookmarks, saved: func() { saves++ }}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	tt.Tap("Bookmark W1N1")
 	if !slices.Equal(bookmarks, []string{"W1N1", "W2N1"}) || saves != 1 {
 		t.Fatalf("after the star: %v, %d saves", bookmarks, saves)

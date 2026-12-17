@@ -57,7 +57,7 @@ func checkConsoleKeepsRecent(t *testing.T, log []consoleEntry) {
 func TestConsolePane(t *testing.T) {
 	m := &consoleModel{entries: []consoleEntry{{bot: "Bot", cmd: "Game.time", out: "42"}}}
 	m.memory.reset("Bot") // as the pane does after its first build
-	opts := gowakutest.Options{Width: 1100, Height: 500, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1100, Height: 500, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, consolePane{model: m, bot: "Bot"}, opts)
 	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
 	if !shows(tt, "Bot> Game.time") || !shows(tt, "42") || !shows(tt, "Console · Bot") || !shows(tt, "Memory · Bot") {

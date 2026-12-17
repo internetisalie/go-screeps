@@ -60,7 +60,7 @@ func TestWorkbenchPane(t *testing.T) {
 		}
 	}
 	var m workbenchModel
-	opts := gowakutest.Options{Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
 	pane := func(page viewerPage) workbenchPane {
 		return workbenchPane{model: &m, runner: runner, page: page}
 	}
@@ -103,7 +103,7 @@ func TestWorkbenchNPCScript(t *testing.T) {
 	}
 	runner.StepTick()
 	var m workbenchModel
-	opts := gowakutest.Options{Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
 	pane := func(page viewerPage) workbenchPane { return workbenchPane{model: &m, runner: runner, page: page} }
 	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
 
@@ -139,7 +139,7 @@ func TestWorkbenchReloadRow(t *testing.T) {
 	}
 	runner.StepTick()
 	var m workbenchModel
-	opts := gowakutest.Options{Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1200, Height: 700, Theme: viewerTheme(), Dark: true}
 	pane := workbenchPane{model: &m, runner: runner, page: profilerPage}
 	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
 
@@ -183,7 +183,7 @@ func TestProfilerMemory(t *testing.T) {
 	runner.StepTick()
 	runner.StepTick()
 	var m workbenchModel
-	tt := gowakutest.New(t, workbenchPane{model: &m, runner: runner, page: profilerPage}, gowakutest.Options{Width: 1200, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, workbenchPane{model: &m, runner: runner, page: profilerPage}, gowakutest.Options{Fonts: testFonts, Width: 1200, Height: 800, Theme: viewerTheme(), Dark: true})
 	st := lua.SummarizeTurns(runner.Metrics(lua.MetricsCapacity).Bots[0].Turns)
 	for _, label := range []string{
 		"Memory", formatBytes(float64(st.Memory)), "Allocated per turn",

@@ -28,7 +28,7 @@ func TestColoniesPane(t *testing.T) {
 			open: func(room string) { opened = room }, openTile: func(string, int, int) {}, saved: func() { saves++ },
 		}
 	}
-	opts := gowakutest.Options{Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, pane(), opts)
 	if m.selectedColony != "W1N1" {
 		t.Fatalf("first colony %q:\n%s", m.selectedColony, tt.Dump())
@@ -100,7 +100,7 @@ func TestColoniesSectorShipments(t *testing.T) {
 	w.Unlock()
 	var m coloniesModel
 	on, saves := false, 0
-	opts := gowakutest.Options{Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, room: "W1N1", saved: func() { saves++ }, shipments: &on}, opts)
 	if strings.Contains(tt.Dump(), "O 500") {
 		t.Fatal("shipments drawn with the layer off")

@@ -86,7 +86,7 @@ func TestEnergyLayer(t *testing.T) {
 	}
 	sc.applySnapshot(runner.Snapshot())
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	tt.Tap("Resources")
 	if !sc.layers.energy || sc.layers.energyData.Span == 0 {
 		t.Fatalf("layer %v, span %d", sc.layers.energy, sc.layers.energyData.Span)

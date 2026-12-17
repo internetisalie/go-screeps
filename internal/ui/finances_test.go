@@ -43,7 +43,7 @@ func TestFinancesPage(t *testing.T) {
 		runner.StepTick()
 	}
 	var m coloniesModel
-	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, finances: true}, gowakutest.Options{Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, finances: true}, gowakutest.Options{Fonts: testFonts, Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
 	for _, want := range []string{"Players", "Beta", "Finances · Alpha", "vs day before", "Empire Inventory · Alpha", "sold", "500", "Energy spent on deals"} {
 		if !strings.Contains(dump, want) {
@@ -62,7 +62,7 @@ func TestColonyCardStockpiles(t *testing.T) {
 	runner := marketRunner(t)
 	defer runner.Close()
 	var m coloniesModel
-	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner}, gowakutest.Options{Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner}, gowakutest.Options{Fonts: testFonts, Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
 	for _, want := range []string{"Stockpiles", "4,500", "Terminal · cooldown"} {
 		if !strings.Contains(dump, want) {

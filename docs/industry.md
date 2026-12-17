@@ -95,7 +95,7 @@ waiting for production chains.
     `bots/shared/trade.lua` sells the room's mineral beyond 3,000 to the best buy order net of
     transfer energy, and buys each other base mineral up to 1,000, spending only terminal energy
     above 5,000 and credits above 2,000. The mineralHarvester spawns ahead of remote and expansion
-    creeps. `TestStarterTrades` (`cmd/sim-bench`) checks both colonies earn credits on the industry
+    creeps. `TestIntegrationStarterTrades` (`cmd/sim-bench`) checks both colonies earn credits on the industry
     preset, mine at least 500 of their mineral in 2,000 ticks, and keep their terminals at 5,000
     energy or more once stocked. Over 20,000 ticks (`sim-bench -preset industry -outcomes`, seed
     42) each colony mines 10,000–10,700 of its mineral; one ends with 5,100 credits, the other at
@@ -177,18 +177,18 @@ deals; the parity rows above are marked implemented in [engine-parity.md](engine
    the first boost compound the colony is short of, working back through `REACTIONS` to
    reagents it holds; trading's stock of every base mineral supplies the rest; the hub creep
    loads the input labs and empties the outputs, and every free output lab reacts
-   (`bots/scenarios/labs.lua`, `TestStarterReacts` on the industry preset). Market prices
+   (`bots/scenarios/labs.lua`, `TestIntegrationStarterReacts` on the industry preset). Market prices
    play no part in the choice: NPCs price every compound above its reagents, so any reaction
    pays.
 9. **`starter` boosts.** Done: haulers are boosted with `KH` and upgraders with `XGH2O`, `GH2O` or
    `GH` when the compound is in stock and the creep has 1,200 ticks ahead, at the boost lab the hub
-   loads (`bots/scenarios/labs.lua`). `TestStarterBoosts` (`cmd/sim-bench`) checks Phase 2's Done
+   loads (`bots/scenarios/labs.lua`). `TestIntegrationStarterBoosts` (`cmd/sim-bench`) checks Phase 2's Done
    when on the industry preset: both colonies react KH and boost their haulers within 5,000 ticks,
    and every loaded step of a boosted hauler costs the fatigue `movement.js` gives. The reaction
    chain past KH (UL and ZK, ghodium, GH) is checked by scenario.
 10. **Benchmarks.** Done: `ColonyOutput` counts the compound units each player's labs react
     (`CompoundsReacted`) and the creep parts they boost (`PartsBoosted`); `sim-bench -outcomes`
-    reports them as a `labs` line, and `TestStarterBoosts` checks them against what each colony
+    reports them as a `labs` line, and `TestIntegrationStarterBoosts` checks them against what each colony
     holds.
 11. **Viewer.** Done: the lab's selection card (UC-10.3), the lab model and reaction visuals (UC-10.8),
     lab pipelines (the Labs card, UC-10.7), reaction and boost events (the lab event kind,
@@ -272,7 +272,7 @@ rooms and can go in either order; Phase 5 needs both.
    bar first from its base mineral), compresses its own mineral beyond 3,000 while the bar sells for
    more, and the terminal sells products beyond what it keeps. Scenarios in
    `bots/scenarios/factory.lua` (with `sim.order` for fixed-price buyers), rules in
-   `bots/factory_test.go`; `TestIndustryDoneWhen` runs it on the preset. The factory works while
+   `bots/factory_test.go`; `TestIntegrationIndustryDoneWhen` runs it on the preset. The factory works while
    the storage and terminal hold 10,000 energy between them, as the colony's workers spend the
    storage down. [bots.md](bots.md#starter) has the rules.
 8. **`merchant`.** Done (`bots/merchant/main.lua`, `bots/shared/mod/market.lua`,
@@ -287,7 +287,7 @@ rooms and can go in either order; Phase 5 needs both.
    from deposits (`DepositsHarvested`) and the deposit commodities its deals sell (`CommoditiesSold`,
    `engine.IsDepositCommodity`: wire, cell, alloy, condensate and everything made from them), beside
    `CommoditiesProduced`; `sim-bench -outcomes` reports them as a `deposits` line. The industry
-   preset is at RCL 7, so its colonies have their factory. `TestIndustryDoneWhen` (`cmd/sim-bench`)
+   preset is at RCL 7, so its colonies have their factory. `TestIntegrationIndustryDoneWhen` (`cmd/sim-bench`)
    checks Phase 3's Done when there, starter against merchant (seed 42, 15,000 ticks). The starter
    harvests 5,520 units from deposits, makes 1,400 commodity units and sells 700 deposit
    commodities. The merchant harvests 4,920 from a deposit the starter also worked, and the starter
@@ -380,7 +380,7 @@ rooms and can go in either order; Phase 5 needs both.
 9. **Benchmarks and Done when.** Done: `ColonyOutput` counts the power a player's creeps take from
    a bank's ruin or pick up in a highway room (`PowerHarvested`) and the units its power spawns
    process (`PowerProcessed`); `sim-bench -outcomes` prints both with the GPL. The preset stays at
-   RCL 7, so `TestPowerDoneWhen` (`cmd/sim-bench`) develops it to RCL 8 with 500,000 energy in the
+   RCL 7, so `TestIntegrationPowerDoneWhen` (`cmd/sim-bench`) develops it to RCL 8 with 500,000 energy in the
    storage, places a 4,500-power bank in the highway room beside home, and runs starter against
    merchant (seed 42) until the starter has harvested power, reached GPL 2 and holds ops, within
    12,000 ticks (about 8,800). For it the planner builds the second and third spawns near the
@@ -429,7 +429,7 @@ rooms and can go in either order; Phase 5 needs both.
    levelled commodities from their components (times 1.5), so a chain pays at each step. Rules in
    [bots.md](bots.md#starter) (`TestFactoryChains`, `test_starter_makes_a_level_1_commodity` and
    `test_starter_keeps_its_chain_from_trade` in `bots/scenarios/power.lua`).
-3. **Done when.** Done: `TestFactoryLevelDoneWhen` (`cmd/sim-bench`) develops the industry preset
+3. **Done when.** Done: `TestIntegrationFactoryLevelDoneWhen` (`cmd/sim-bench`) develops the industry preset
    to RCL 8 with 500,000 energy in the storage, gives the starter 9,000 power processed (GPL 3) and
    1,000 ops in its storage, and runs starter against merchant (seed 42) over the whole sector until
    the starter has harvested from deposits and sold a level-1 deposit commodity, within 15,000 ticks

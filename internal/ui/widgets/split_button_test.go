@@ -32,7 +32,7 @@ func (s *splitState) Build(core.BuildContext) core.Widget {
 // The button does its own thing; the caret opens the menu, whose item runs.
 func TestSplitIconButton(t *testing.T) {
 	presses, grid := 0, false
-	tt := gowakutest.New(t, split{presses: &presses, grid: &grid}, gowakutest.Options{Width: 400, Height: 300})
+	tt := gowakutest.New(t, split{presses: &presses, grid: &grid}, gowakutest.Options{Fonts: testFonts, Width: 400, Height: 300})
 	if _, ok := tt.Find("Grid"); ok {
 		t.Fatal("the menu is open before the caret is pressed")
 	}

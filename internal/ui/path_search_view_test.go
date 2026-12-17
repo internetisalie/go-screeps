@@ -70,7 +70,7 @@ func TestPathSearchCard(t *testing.T) {
 	sc.cam.SelectedX, sc.cam.SelectedY = 5, 5
 	m := worldModel{creepMem: creepMemoryRead{who: "Alpha\x00x", tick: sc.snap.GameTime, mem: map[string]any{}, search: testSearch(sc.snap.GameTime), searchOK: true}}
 	m.creepMem.search.Room = sc.snap.Room
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	if sc.painter.PathCosts != nil {
 		t.Fatal("the map tints costs before the search is open")
 	}

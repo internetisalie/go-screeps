@@ -12,7 +12,7 @@ CREEP_ROLES := 00 01 02 03 04 05 06 07 08 09 10 11
 SHADER_FILES := $(SHADER_DIR)/terrain $(foreach k,$(OBJECT_KINDS),$(SHADER_DIR)/objects_k$(k)) \
 	$(foreach r,$(CREEP_ROLES),$(SHADER_DIR)/objects_k09_r$(r))
 
-.PHONY: all build test bench shaders snapshot clean run scenario
+.PHONY: all build test test-unit test-ui test-integration vet vulnerability bench shaders snapshot clean run scenario
 
 all: build
 
@@ -23,13 +23,34 @@ build:
 	go build -o go-screeps ./cmd/go-screeps
 	go build -o sim-bench ./cmd/sim-bench
 
-test:
+# The tests come in three kinds, each its own CI job. Integration tests are named TestIntegration*:
+# they play whole matches or presets for thousands of ticks. The UI tests (internal/ui) set text in
+# the Go fonts, so they need no fonts installed.
+UI_PKGS := ./internal/ui/...
+UNIT_PKGS = $(shell go list ./... | grep -v '/internal/ui')
+INTEGRATION := ^TestIntegration
+
+test: vet test-unit test-ui test-integration
+
+test-unit:
+	go test -count=1 -skip '$(INTEGRATION)' $(UNIT_PKGS)
+
+test-ui:
+	go test -count=1 -skip '$(INTEGRATION)' $(UI_PKGS)
+
+test-integration:
+	go test -count=1 -timeout 30m -run '$(INTEGRATION)' ./...
+
+vet:
 	go vet ./...
-	go test -count=1 ./...
+
+GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+vulnerability:
+	$(GOVULNCHECK) ./...
 
 # Build the pinned linter with the project's Go toolchain (export-data compatibility).
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-.PHONY: lint fmt
+.PHONY: lint fmt fmt-check
 lint:
 	$(GOLANGCI_LINT) run ./...
 	go run ./cmd/type-spacing
@@ -37,6 +58,11 @@ lint:
 fmt:
 	$(GOLANGCI_LINT) fmt ./...
 	go run ./cmd/type-spacing -w
+
+# Fails, printing the diff, when a file is not formatted.
+fmt-check:
+	$(GOLANGCI_LINT) fmt --diff ./...
+	go run ./cmd/type-spacing
 
 bench:
 	go run ./cmd/sim-bench -ticks 4000 -report 1000

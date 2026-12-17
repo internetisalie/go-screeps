@@ -132,7 +132,7 @@ func TestManufacturingPage(t *testing.T) {
 		runner.StepTick()
 	}
 	var m coloniesModel
-	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, manufacturing: true}, gowakutest.Options{Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, manufacturing: true}, gowakutest.Options{Fonts: testFonts, Width: 1400, Height: 900, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
 	for _, want := range []string{"Manufacturing · Starter", "Compounds reacted", "Labs ×3", "KH", "Labs ×3 · W9N7", "Working"} {
 		if !strings.Contains(dump, want) {

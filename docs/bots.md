@@ -456,7 +456,7 @@ and deposits modules with no assault, plus `market` (`bots/shared/mod/market.lua
   harvesters, where the starter leaves it.
 
 On the industry preset (seed 42, 15,000 ticks, `-rival-bot merchant`) the starter bought 1,300 units
-from the merchant's orders, and both worked the same deposit (`TestIndustryDoneWhen`). Both bots ran
+from the merchant's orders, and both worked the same deposit (`TestIntegrationIndustryDoneWhen`). Both bots ran
 with no errors; the merchant's mean CPU was 2.43.
 
 ## Raider
@@ -679,7 +679,7 @@ bot only to a room it still owns: once the starter has taken the raider's room, 
 
 ### The behaviour test
 
-`TestBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, skipped with `-short`) plays the starter against the
+`TestIntegrationBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, run by `make test-integration`) plays the starter against the
 raider for 3000 ticks from a new world on seeds 1–5 and for 1500 ticks from every save in
 `cmd/sim-bench/testdata/lines` (the 50,000- and 100,000-tick saves of the lines for seeds 1–5), and fails on an oscillation over 60 ticks, an idle episode over 1200 ticks (600 if wandering; a travelling creep has the 1200), or over 4000
 idle creep-ticks in a match. The cases run in parallel.

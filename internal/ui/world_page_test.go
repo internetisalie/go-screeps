@@ -42,7 +42,7 @@ func TestWorldPane(t *testing.T) {
 	sc, updates, _ := testScene(t)
 	runner := sc.session.localRunner
 	var m worldModel
-	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
 	shows := func(tt *gowakutest.Tester, label string) bool { _, ok := tt.Find(label); return ok }
 	if !shows(tt, "Reset") {

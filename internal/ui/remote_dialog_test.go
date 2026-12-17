@@ -30,7 +30,7 @@ func newRemoteViewer(t *testing.T, password string) *remoteViewer {
 		tickPeriod: 250 * time.Millisecond, seed: 1,
 	}
 	app := viewerApp{room: "W1N1", launch: remote, remote: remote, local: local}
-	tt := gowakutest.New(t, app, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, app, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	return &remoteViewer{t: t, tt: tt, server: srv.URL}
 }
 

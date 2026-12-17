@@ -25,7 +25,7 @@ func selectedIn(t *testing.T, sc *worldScene, obj screeps.RoomObject, extra ...s
 	sc.snap.Objects = append(append(sc.snap.Objects, obj), extra...)
 	sc.cam.SelectedX, sc.cam.SelectedY = obj.X, obj.Y
 	var m worldModel
-	return gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}).Dump()
+	return gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}).Dump()
 }
 
 func wantDump(t *testing.T, dump string, want, unwanted []string) {
@@ -136,7 +136,7 @@ func TestColonyCardPowerCreeps(t *testing.T) {
 		{Name: "op_a", Level: 3, Spawned: true, Room: "W9N7", TTL: 4894, Ops: 2},
 		{Name: "op_b", Level: 1},
 	}}
-	dump := gowakutest.New(t, colonyCard{summary: bs, th: viewerTheme().Dark}, gowakutest.Options{Width: 280, Height: 200, Theme: viewerTheme(), Dark: true}).Dump()
+	dump := gowakutest.New(t, colonyCard{summary: bs, th: viewerTheme().Dark}, gowakutest.Options{Fonts: testFonts, Width: 280, Height: 200, Theme: viewerTheme(), Dark: true}).Dump()
 	wantDump(t, dump, []string{"op_a", "Op 3", "TTL 4,894", "2 ops", "op_b", "Op 1", "not spawned"}, nil)
 }
 
@@ -149,7 +149,7 @@ func TestGPLGauge(t *testing.T) {
 	if g == nil {
 		t.Fatal("no GPL gauge at GPL 2")
 	}
-	dump := gowakutest.New(t, g, gowakutest.Options{Width: 200, Height: 40, Theme: viewerTheme(), Dark: true}).Dump()
+	dump := gowakutest.New(t, g, gowakutest.Options{Fonts: testFonts, Width: 200, Height: 40, Theme: viewerTheme(), Dark: true}).Dump()
 	wantDump(t, dump, []string{"GPL 2"}, nil)
 }
 

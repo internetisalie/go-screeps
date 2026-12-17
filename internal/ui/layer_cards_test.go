@@ -16,7 +16,7 @@ func TestLayerCardsAccordion(t *testing.T) {
 	sc, _, _ := testScene(t)
 	room := reachRoom()
 	sc.snap.Room, sc.snap.Terrain, sc.snap.Objects = room.Room, room.Terrain, room.Objects
-	tt := gowakutest.New(t, worldHost{model: &worldModel{}, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &worldModel{}, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	has := func(want ...string) {
 		t.Helper()
 		dump := tt.Dump()
@@ -91,7 +91,7 @@ func TestLabsCard(t *testing.T) {
 		pipeLab("out", 10, 11, map[string]any{"KH": 445.0}, map[string]any{"actionLog": reactionLog(), "cooldownTime": 107.0}),
 		boostedCreep("hauler_1", "KH", "KH"),
 	)
-	tt := gowakutest.New(t, worldHost{model: &worldModel{}, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &worldModel{}, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	tt.Tap("Labs")
 	tt.Settle()
 	dump := tt.Dump()

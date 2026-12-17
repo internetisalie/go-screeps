@@ -50,7 +50,7 @@ func TestRestoreSavedWorldMovesBadSaveAside(t *testing.T) {
 func TestLaunchWarningBanner(t *testing.T) {
 	msg := `could not read save "w.json": boom; moved it to "w.json.bad-1" and started a new world`
 	tt := gowakutest.New(t, failureBanners{warnings: []string{msg}},
-		gowakutest.Options{Width: 1100, Height: 300, Theme: viewerTheme(), Dark: true})
+		gowakutest.Options{Fonts: testFonts, Width: 1100, Height: 300, Theme: viewerTheme(), Dark: true})
 	if _, ok := tt.Find(msg); !ok {
 		t.Fatalf("warning not shown:\n%s", tt.Dump())
 	}

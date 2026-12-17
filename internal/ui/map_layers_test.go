@@ -37,7 +37,7 @@ func TestNewEventsPing(t *testing.T) {
 func TestTrafficLayer(t *testing.T) {
 	sc, _, saves := testScene(t)
 	var m worldModel
-	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
 	if _, ok := tt.Find("1,000 ticks"); ok {
 		t.Fatal("legend shown with the layer off")
@@ -90,7 +90,7 @@ func TestOpenEventPingsAgain(t *testing.T) {
 func TestLayersStripOneRow(t *testing.T) {
 	sc, _, _ := testScene(t)
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	first, ok := tt.Find("Tower DPS")
 	if !ok {
 		t.Fatal("no Tower DPS pill")

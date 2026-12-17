@@ -30,7 +30,7 @@ func TestSelectionCardConsole(t *testing.T) {
 	var m worldModel
 	var opened []string
 	host := worldHost{model: &m, scene: sc, openConsole: func(bot string, path lua.MemoryPath) { opened = append(opened, bot, path.Lua()) }}
-	tt := gowakutest.New(t, host, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, host, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	console, ok := tt.Find("Open Memory.creeps.x in the Console")
 	if !ok {
 		t.Fatalf("no Console button:\n%s", tt.Dump())
@@ -61,7 +61,7 @@ func TestConsoleShowMemory(t *testing.T) {
 	path := lua.MemoryPath{{Name: "creeps"}, {Name: "x"}}
 	c.showMemory("Alpha", path)
 
-	tt := gowakutest.New(t, consolePane{model: c, runner: runner, bot: "Alpha"}, gowakutest.Options{Width: 1100, Height: 500, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, consolePane{model: c, runner: runner, bot: "Alpha"}, gowakutest.Options{Fonts: testFonts, Width: 1100, Height: 500, Theme: viewerTheme(), Dark: true})
 	if n, ok := tt.Find("Go to a Memory path"); !ok || n.Value != "Memory.creeps.x" {
 		t.Errorf("search box: %v %+v", ok, n)
 	}
@@ -95,7 +95,7 @@ func TestSelectionCardTerminal(t *testing.T) {
 	})
 	sc.cam.SelectedX, sc.cam.SelectedY = 5, 5
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
 	for _, want := range []string{"15,404", "1,000", "250", "Cooldown", "4 ticks"} {
 		if !strings.Contains(dump, want) {
@@ -122,7 +122,7 @@ func TestSelectionCardLab(t *testing.T) {
 	)
 	sc.cam.SelectedX, sc.cam.SelectedY = 5, 5
 	var m worldModel
-	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
 	for _, want := range []string{"KH 415 / 3000", "0 / 2000", "6 ticks", "Reaction", "(6, 6)", "(6, 7)", "carry capacity ×2", "30 KH + 20 energy per part"} {
 		if !strings.Contains(dump, want) {
@@ -137,13 +137,13 @@ func TestSelectionCardLab(t *testing.T) {
 	}
 
 	sc.cam.SelectedX, sc.cam.SelectedY = 20, 20
-	tt = gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt = gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	if dump = tt.Dump(); strings.Contains(dump, "Reaction") {
 		t.Errorf("a lab fed by one reagent lab shows a reaction:\n%s", dump)
 	}
 
 	sc.cam.SelectedX, sc.cam.SelectedY = 6, 6
-	tt = gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt = gowakutest.New(t, worldHost{model: &m, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	dump = tt.Dump()
 	for _, want := range []string{"K 100 / 3000", "40 / 2000"} {
 		if !strings.Contains(dump, want) {

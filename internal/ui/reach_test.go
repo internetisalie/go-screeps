@@ -147,7 +147,7 @@ func TestReachLayer(t *testing.T) {
 	sc, _, saves := testScene(t)
 	room := reachRoom()
 	sc.snap.Room, sc.snap.Terrain, sc.snap.Objects = room.Room, room.Terrain, room.Objects
-	tt := gowakutest.New(t, worldHost{model: &worldModel{}, scene: sc}, gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, worldHost{model: &worldModel{}, scene: sc}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
 	before := *saves
 	tt.Tap("Reach")
 	tt.Settle()

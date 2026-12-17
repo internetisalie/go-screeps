@@ -58,7 +58,7 @@ func TestMarketPane(t *testing.T) {
 	runner := marketRunner(t)
 	defer runner.Close()
 	var m marketModel
-	tt := gowakutest.New(t, marketPane{model: &m, runner: runner}, gowakutest.Options{Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true})
+	tt := gowakutest.New(t, marketPane{model: &m, runner: runner}, gowakutest.Options{Fonts: testFonts, Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true})
 	dump := tt.Dump()
 	for _, want := range []string{"Order Book · O", "Price History · O", "Alpha → NPC", "BUY", "SELL", "NPC"} {
 		if !strings.Contains(dump, want) {

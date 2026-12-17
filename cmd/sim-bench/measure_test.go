@@ -81,12 +81,10 @@ func TestMeasureSummary(t *testing.T) {
 	}
 }
 
-// TestPlayMeasure plays a short match: both bots harvest, and the late window counts only
+// TestIntegrationPlayMeasure plays a short match: both bots harvest, and the late window counts only
 // its own ticks.
-func TestPlayMeasure(t *testing.T) {
-	if testing.Short() {
-		t.Skip("plays a match")
-	}
+func TestIntegrationPlayMeasure(t *testing.T) {
+	t.Parallel()
 	m, err := playMeasure(1, 1500, "W9N7", "W9N8", "starter", "raider")
 	if err != nil {
 		t.Fatal(err)

@@ -21,7 +21,7 @@ func TestWorldLoadingNotice(t *testing.T) {
 	sc, _, _ := testScene(t)
 	sc.openedAt = time.Now()
 	var m worldModel
-	opts := gowakutest.Options{Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true}
 	tt := gowakutest.New(t, worldHost{model: &m, scene: sc}, opts)
 	// Each test frame draws the world, which warms the next models, so the count moves on.
 	notice := func() bool { return strings.Contains(tt.Dump(), "Loading 3D models") }
