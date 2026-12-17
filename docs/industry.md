@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-17):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 7 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-17):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 8 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -317,7 +317,8 @@ rooms and can go in either order; Phase 5 needs both.
 - **Parity fixes it brings.** The power creep movement and road wear rows, `EVENT_POWER`, and
   the powers' effects on sources, minerals and storage as each power is built.
 - **Done when** `starter` on the industry preset at RCL 8 cracks a power bank, brings its power
-  home, processes it to GPL 1, and keeps a power creep generating ops.
+  home, processes it to GPL 2, and keeps a power creep generating ops (GPL 1 pays only for the
+  power creep; its first power takes the second level).
 
 **Tasks, in order.** Each lists what it depends on and how it is tested.
 
@@ -370,8 +371,12 @@ rooms and can go in either order; Phase 5 needs both.
    the bank is near breaking, and the attackers hold the last blow until the haulers can carry the
    power. [bots.md](bots.md#starter) has the rules (`bots/powerbanks_test.go`,
    `bots/scenarios/powerbanks.lua`).
-8. **`starter` power.** Builds the power spawn and observer at RCL 8, processes power, and keeps a
-   power creep that generates ops. Depends on 3, 5 and 6.
+8. **`starter` power.** Done (`bots/shared/power.lua`): the planner puts the power spawn beside the
+   storage and the observer near it at RCL 8; the hub stocks the power spawn while the colony holds
+   50,000 energy, and it processes a unit a tick; free GPL levels make an operator and teach it
+   `GENERATE_OPS`, and it enables powers in its room, generates ops into the storage and renews at
+   the power spawn. `sim.power` sets a bot's GPL in scenarios. [bots.md](bots.md#starter) has the
+   rules (`bots/power_test.go`, `bots/scenarios/power.lua`).
 9. **Benchmarks and Done when.** `ColonyOutput` counts power harvested and processed; a test runs
    Phase 4's Done when on the industry preset.
 10. **Viewer.** Power bank, power spawn, observer and power creep models and cards; power creeps in

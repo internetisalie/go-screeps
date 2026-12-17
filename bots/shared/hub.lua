@@ -1,12 +1,14 @@
 -- hub.lua: the hub creep, which carries between a colony's storage and terminal so the terminal
 -- holds the energy and minerals Trade (trade.lua) deals with, and loads and empties the labs for
--- the colony's reactions (labs.lua), and stocks and empties the factory (factory.lua).
+-- the colony's reactions (labs.lua), stocks and empties the factory (factory.lua), and stocks the
+-- power spawn (power.lua).
 
 local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
 local Trade <const> = require("trade")
 local Labs <const> = require("labs")
 local Factory <const> = require("factory")
+local Power <const> = require("power")
 
 local Hub = {}
 
@@ -40,6 +42,7 @@ function Hub.run(creep)
     local rmem = (rooms and rooms[room.name]) or {}
     local job = Labs.hubJob(room, rmem, creep.store:getCapacity())
         or Factory.hubJob(room, rmem, creep.store:getCapacity())
+        or Power.hubJob(room, creep.store:getCapacity())
     if job then
         m.hubTo = (job.to == storage and "storage") or (job.to == terminal and "terminal") or job.to.id
         reach(creep, creep:withdraw(job.from, job.res, job.amount), job.from)
@@ -57,9 +60,9 @@ function Hub.run(creep)
     reach(creep, creep:withdraw(from, res, amount), from)
 end
 
----Where the hub takes res: the store or lab it set out for (hubTo, "storage", "terminal" or a
----lab's id), unless that cannot take it now; then the terminal, or the storage when the
----terminal is full.
+---Where the hub takes res: the store, lab, factory or power spawn it set out for (hubTo,
+---"storage", "terminal" or its id), unless that cannot take it now; then the terminal, or the
+---storage when the terminal is full.
 ---@param hubTo string|nil
 ---@param res string
 ---@param storage StructureStorage

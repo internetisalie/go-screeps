@@ -270,7 +270,7 @@ module sets in `run`, before industry's deals.
 
 | Composition | Modules |
 |---|---|
-| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, factory, trade), deposits, powerbanks, assault |
+| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, factory, power, trade), deposits, powerbanks, assault |
 | `raider` | defense, economy, raid, scouting |
 | `merchant` | defense, economy, remotes, expansion, market, industry, deposits |
 | a mix, e.g. `economy+defense` | the modules listed, in that order, with the starter's settings (`bots/shared/mix.lua`) |

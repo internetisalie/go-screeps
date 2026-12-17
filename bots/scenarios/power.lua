@@ -1,0 +1,93 @@
+-- Power at RCL 8: the starter places the power spawn beside its storage and an observer near it,
+-- its hub stocks the power spawn, which processes power into GPL while the colony has energy to
+-- spare, and an operator power creep generates ops into the storage (bots/shared/power.lua).
+
+local sim = require("sim")
+
+---An RCL 8 colony in W9N7 with a storage holding store (and 300,000 energy unless given), a
+---terminal and a power spawn beside it, and its hub creep.
+local function colony(store)
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } }, controller = { 25, 8 } })
+    sim.bot("Starter", "starter", "W9N7", { level = 8, spawn = { 25, 25 } })
+    store.energy = store.energy or 300000
+    sim.structure { user = "Starter", room = "W9N7", x = 25, y = 21, type = "storage", store = store }
+    sim.structure { user = "Starter", room = "W9N7", x = 26, y = 21, type = "terminal", store = { energy = 20000 } }
+    sim.structure { user = "Starter", room = "W9N7", x = 24, y = 21, type = "powerSpawn" }
+    sim.creep { user = "Starter", room = "W9N7", x = 25, y = 22, name = "hub_test", body = { "carry", "carry", "move" },
+        memory = { role = "hub", room = "W9N7" } }
+end
+
+local function storageHolds(res)
+    for _, s in ipairs(sim.structures("W9N7")) do
+        if s.type == "storage" then
+            return s.store[res] or 0
+        end
+    end
+    return 0
+end
+
+-- At RCL 8 the planner puts the power spawn beside the storage, where the hub reaches it, and
+-- the observer near it.
+function test_starter_places_power_spawn_and_observer()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } }, controller = { 25, 8 } })
+    sim.bot("Starter", "starter", "W9N7", { level = 8, spawn = { 25, 25 } })
+    sim.structure { user = "Starter", room = "W9N7", x = 25, y = 21, type = "storage" }
+    local found = {}
+    for _ = 1, 300 do
+        sim.tick()
+        for _, s in ipairs(sim.structures("W9N7")) do
+            if s.type == "powerSpawn" or s.type == "observer" then
+                found[s.type] = math.max(math.abs(s.x - 25), math.abs(s.y - 21))
+            end
+        end
+        if found.powerSpawn and found.observer then
+            assert(found.powerSpawn <= 2, "power spawn " .. found.powerSpawn .. " from the storage")
+            assert(found.observer >= 3, "observer " .. found.observer .. " from the storage, among the hub's tiles")
+            return
+        end
+    end
+    error("power spawn " .. tostring(found.powerSpawn) .. ", observer " .. tostring(found.observer) .. " after 300 ticks")
+end
+
+-- With power in the storage and energy to spare, the hub stocks the power spawn and it processes
+-- a unit a tick.
+function test_starter_processes_power()
+    colony({ power = 300 })
+    sim.tick(200)
+    local done = sim.power("Starter")
+    assert(done >= 100, done .. " power processed in 200 ticks")
+end
+
+-- Short of energy, the colony keeps its power: the hub brings no energy to the power spawn.
+function test_starter_keeps_power_short_of_energy()
+    colony({ power = 300, energy = 20000 })
+    sim.tick(200)
+    assert(sim.power("Starter") == 0, sim.power("Starter") .. " power processed with 40,000 energy held")
+end
+
+-- At GPL 2 the colony creates an operator with one level, has it learn GENERATE_OPS with the
+-- other, spawns it at the power spawn, enables powers in its room and generates ops, which it
+-- takes to the storage.
+function test_starter_keeps_an_operator_generating_ops()
+    colony({})
+    sim.power("Starter", 4000)
+    for _ = 1, 800 do
+        sim.tick()
+        if storageHolds("ops") >= 10 then
+            assert(sim.get("operator_W9N7"), "ops without the operator in the world")
+            return
+        end
+    end
+    error(storageHolds("ops") .. " ops in the storage after 800 ticks")
+end
+
+-- At GPL 1 the colony creates its operator, but a level-0 operator has no power to use: it stays
+-- out of the world.
+function test_starter_waits_for_a_level_to_spawn_its_operator()
+    colony({ energy = 20000 })
+    sim.power("Starter", 1000)
+    sim.tick(100)
+    local mem = sim.memory("Starter")
+    assert(mem.powerCreeps and mem.powerCreeps.operator_W9N7, "no operator created")
+    assert(sim.get("operator_W9N7") == nil, "the operator was spawned")
+end

@@ -1,4 +1,4 @@
--- Industry: the hub creep, minerals, labs and boosts, and trade.
+-- Industry: the hub creep, minerals, labs and boosts, the factory, power, and trade.
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
 local structuresOf <const> = require("structures")
@@ -9,6 +9,7 @@ local Hub <const> = require("hub")
 local Labs <const> = require("labs")
 local Trade <const> = require("trade")
 local Factory <const> = require("factory")
+local Power <const> = require("power")
 local Compose <const> = require("compose")
 
 -- Values for the arbiter: the hub keeps the terminal, labs and storage working.
@@ -55,8 +56,9 @@ function M.decorate(c, role, body, memory)
     memory.boost = Labs.pickBoost(c.room, role, body)
 end
 
----Reactions at RCL 6+ (labs.lua); the factory at RCL 7+ (factory.lua); market deals every few
----ticks (trade.lua), holding the room's mineral back while the factory compresses it.
+---Reactions at RCL 6+ (labs.lua); the factory at RCL 7+ (factory.lua); power processing and an
+---operator at RCL 8 (power.lua); market deals every few ticks (trade.lua), holding the room's
+---mineral back while the factory compresses it.
 function M.run(c)
     local room = c.room
     local level = room.controller and room.controller.level or 0
@@ -65,6 +67,10 @@ function M.run(c)
     end
     if level >= 7 then
         Factory.run(room, c.memory)
+    end
+    if level >= 8 then
+        Power.run(room)
+        Power.operate(room)
     end
     if room.terminal and room.terminal.my then
         runProcess(c.memory, room.name, "trade", 5, false, screeps.Game, function()

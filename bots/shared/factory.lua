@@ -119,7 +119,7 @@ end
 ---Energy the room's storage and its own terminal hold between them.
 ---@param room Room
 ---@return integer
-local function energyHeld(room)
+function Factory.energyHeld(room)
     local E, n = screeps.RESOURCE.ENERGY, 0
     if room.storage then
         n = n + (room.storage.store[E] or 0)
@@ -133,7 +133,7 @@ end
 ---Whichever of the storage and the room's own terminal holds more energy.
 ---@param room Room
 ---@return Structure|nil
-local function energyFrom(room)
+function Factory.energyFrom(room)
     local E, storage, terminal = screeps.RESOURCE.ENERGY, room.storage, room.terminal
     if terminal and terminal.my and (terminal.store[E] or 0) > ((storage and storage.store[E]) or 0) then
         return terminal
@@ -150,7 +150,7 @@ end
 ---@param rmem table
 ---@return string|nil
 function Factory.choose(room, factory, rmem)
-    if not room.storage or energyHeld(room) < Factory.ENERGY_FLOOR then
+    if not room.storage or Factory.energyHeld(room) < Factory.ENERGY_FLOOR then
         return nil
     end
     for _, res in ipairs(DEPOSIT_ORDER) do
@@ -242,12 +242,12 @@ function Factory.hubJob(room, rmem, capacity)
             local energy = res == screeps.RESOURCE.ENERGY
             local sources = { terminal, storage }
             if energy then
-                sources = { energyFrom(room) }
+                sources = { Factory.energyFrom(room) }
             end
             for _, src in ipairs(sources) do
                 local n = (src and src.store[res]) or 0
                 if energy then
-                    n = math.min(n, energyHeld(room) - Factory.ENERGY_FLOOR)
+                    n = math.min(n, Factory.energyHeld(room) - Factory.ENERGY_FLOOR)
                 end
                 if n > 0 then
                     return { from = src, to = factory, res = res,

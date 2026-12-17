@@ -39,8 +39,9 @@ import (
 //	sim.creep{user=, room=, x=, y=, body={...}, name=, memory={...}} -> name
 //	sim.structure{user=, room=, x=, y=, type=} -> id of a finished structure
 //	sim.resource{room=, x=, y=, amount=} -> id of a dropped energy pile
+//	sim.power(user[, add])           power processed added to the user's total (its GPL); returns the total
 //	sim.tick([n])                    run n ticks (default 1): bots, then the engine
-//	sim.get(name) -> {room, x, y, fatigue, hits, user} | nil
+//	sim.get(name) -> {room, x, y, fatigue, hits, user} | nil (a creep or a power creep in the world)
 //	sim.memory(user[, patch]) -> copy of the bot's Memory, after merging patch's top-level keys
 //	sim.time() -> Game.time as the bots see it
 //
@@ -215,6 +216,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("powerBank", 1, h.powerBank)
 	def("order", 1, h.order)
 	def("credits", 2, h.credits)
+	def("power", 2, h.power)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
 	def("structures", 1, h.structures)
@@ -655,6 +657,26 @@ func (h *scenarioHost) credits(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.FloatValue(float64(h.world.Credits(vm.UserID))/1000)), nil
 }
 
+// power is sim.power(user, add): adds add to the power a bot's user has processed (none when nil),
+// which sets its GPL, and returns the total.
+func (h *scenarioHost) power(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	user, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	vm := h.botVM(user)
+	if vm == nil {
+		return nil, fmt.Errorf("%s has no bot", user)
+	}
+	if add, ok := rt.ToInt(argAt(c, 1)); ok {
+		if h.world.UserPower == nil {
+			h.world.UserPower = make(map[string]int)
+		}
+		h.world.UserPower[vm.UserID] += int(add)
+	}
+	return c.PushingNext1(t.Runtime, rt.IntValue(int64(h.world.UserPower[vm.UserID]))), nil
+}
+
 // bodyParts reads spec.body, a list of part names.
 func bodyParts(spec *rt.Table) []string {
 	var parts []string
@@ -718,7 +740,7 @@ func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			continue
 		}
 		for _, e := range room.Entities {
-			if e.Type != engine.TypeCreep || e.Name != name {
+			if (e.Type != engine.TypeCreep && e.Type != engine.TypePowerCreep) || e.Name != name {
 				continue
 			}
 			out := rt.NewTable()

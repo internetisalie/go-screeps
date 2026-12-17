@@ -511,12 +511,15 @@ function RoomPlanner:planStorage()
     end
 end
 
----Place the terminal beside the storage, where the hub creep can reach both: the open tile one
----step from the storage nearest the spawn, off roads built or planned; else two steps out.
+---Place one structure of type near the storage: the open tile within each of rings (a list of
+---{min, max} ranges from the storage, tried in order) nearest the spawn, off roads and links
+---built or planned. Nothing when the room has one.
 ---@param plan? table
-function RoomPlanner:planTerminal(plan)
+---@param type string
+---@param rings integer[][]
+function RoomPlanner:planNearStorage(plan, type, rings)
     local state, spawn = self.state, self.spawn
-    if not state or not state.storagePos or not spawn or (state.counts[screeps.STRUCTURE.TERMINAL] or 0) >= 1 then
+    if not state or not state.storagePos or not spawn or (state.counts[type] or 0) >= 1 then
         return
     end
     local avoid = { solid = {} }
@@ -533,47 +536,40 @@ function RoomPlanner:planTerminal(plan)
     for _, pt in ipairs((plan and plan.links) or {}) do
         avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
     end
-    local x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 1, 1)
-    if not x then
-        x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 2, 2)
+    local x, y
+    for _, ring in ipairs(rings) do
+        x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, ring[1], ring[2])
+        if x then break end
     end
-    if x and self.room:createConstructionSite(x, y, screeps.STRUCTURE.TERMINAL) == screeps.OK then
-        state.solid[RoomPlanner.tileKey(x, y)] = screeps.STRUCTURE.TERMINAL
-        state.counts[screeps.STRUCTURE.TERMINAL] = 1
+    if x and self.room:createConstructionSite(x, y, type) == screeps.OK then
+        state.solid[RoomPlanner.tileKey(x, y)] = type
+        state.counts[type] = 1
     end
 end
 
----Place the factory beside the storage at RCL 7, where the hub creep fills and empties it: the
----open tile one step from the storage nearest the spawn, off roads built or planned; else two
----steps out.
+-- Beside the storage, where the hub creep reaches it, else two steps out.
+local BESIDE_STORAGE <const> = { { 1, 1 }, { 2, 2 } }
+-- Clear of the tiles beside the storage the hub needs; an observer is never visited.
+local NEAR_STORAGE <const> = { { 3, 3 }, { 4, 5 } }
+
+---Place the terminal beside the storage at RCL 6, where the hub creep can reach both.
+---@param plan? table
+function RoomPlanner:planTerminal(plan)
+    self:planNearStorage(plan, screeps.STRUCTURE.TERMINAL, BESIDE_STORAGE)
+end
+
+---Place the factory beside the storage at RCL 7, where the hub creep fills and empties it.
 ---@param plan? table
 function RoomPlanner:planFactory(plan)
-    local state, spawn = self.state, self.spawn
-    if not state or not state.storagePos or not spawn or (state.counts[screeps.STRUCTURE.FACTORY] or 0) >= 1 then
-        return
-    end
-    local avoid = { solid = {} }
-    for key, v in pairs(state.solid) do
-        avoid.solid[key] = v
-    end
-    for key in pairs(state.hasRoad) do
-        avoid.solid[key] = true
-    end
-    for _, pt in ipairs((plan and plan.roads) or {}) do
-        avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
-    end
-    -- Nor a planned link's tile: a colony raised several levels at once places this before them.
-    for _, pt in ipairs((plan and plan.links) or {}) do
-        avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
-    end
-    local x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 1, 1)
-    if not x then
-        x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, 2, 2)
-    end
-    if x and self.room:createConstructionSite(x, y, screeps.STRUCTURE.FACTORY) == screeps.OK then
-        state.solid[RoomPlanner.tileKey(x, y)] = screeps.STRUCTURE.FACTORY
-        state.counts[screeps.STRUCTURE.FACTORY] = 1
-    end
+    self:planNearStorage(plan, screeps.STRUCTURE.FACTORY, BESIDE_STORAGE)
+end
+
+---Place the power spawn beside the storage and the observer near it at RCL 8: the hub creep fills
+---the power spawn.
+---@param plan? table
+function RoomPlanner:planPower(plan)
+    self:planNearStorage(plan, screeps.STRUCTURE.POWER_SPAWN, BESIDE_STORAGE)
+    self:planNearStorage(plan, screeps.STRUCTURE.OBSERVER, NEAR_STORAGE)
 end
 
 ---Plan Links at RCL >= 5 (hub link near storage/spawn, controller link, source links).
@@ -1708,6 +1704,11 @@ function RoomPlanner:plan(rcl)
     -- 4b'. Factory beside the storage at RCL >= 7.
     if rcl >= 7 then
         self:planFactory(plan)
+    end
+
+    -- 4b''. Power spawn beside the storage and observer near it at RCL 8.
+    if rcl >= 8 then
+        self:planPower(plan)
     end
 
     -- 4c. Labs on the lab stamp at RCL >= 6.
