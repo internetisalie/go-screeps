@@ -25,33 +25,39 @@ build:
 
 # The tests come in three kinds, each its own CI job. Integration tests are named TestIntegration*:
 # they play whole matches or presets for thousands of ticks. The UI tests (internal/ui) set text in
-# the Go fonts, so they need no fonts installed.
+# the Go fonts, so they need no fonts installed. Each kind writes its results as go test -json to
+# test-<kind>.json (cmd/test-output prints them as usual); the unit and UI tests run with coverage
+# into coverage-unit.out and coverage-ui.out, which make coverage merges.
 UI_PKGS := ./internal/ui/...
 UNIT_PKGS = $(shell go list ./... | grep -v '/internal/ui')
 INTEGRATION := ^TestIntegration
+TEST_OUTPUT := go run ./cmd/test-output
 
 test: vet test-unit test-ui test-integration
 
 # Each benchmark runs once with the unit tests, so a broken benchmark fails here, not in make bench.
 test-unit:
-	go test -count=1 -skip '$(INTEGRATION)' -bench . -benchtime 1x $(UNIT_PKGS)
+	set -o pipefail; go test -json -count=1 -skip '$(INTEGRATION)' -bench . -benchtime 1x \
+		-coverprofile=coverage-unit.out $(UNIT_PKGS) | $(TEST_OUTPUT) test-unit.json
 
 test-ui:
-	go test -count=1 -skip '$(INTEGRATION)' $(UI_PKGS)
+	set -o pipefail; go test -json -count=1 -skip '$(INTEGRATION)' -coverprofile=coverage-ui.out $(UI_PKGS) \
+		| $(TEST_OUTPUT) test-ui.json
 
 test-integration:
-	go test -count=1 -timeout 30m -run '$(INTEGRATION)' ./...
+	set -o pipefail; go test -json -count=1 -timeout 30m -run '$(INTEGRATION)' ./... | $(TEST_OUTPUT) test-integration.json
 
-# Coverage of every package by all three kinds of test in one run, so each statement is counted
-# once and a package with no tests counts at 0%: coverage.out, test-results.json (go test -json,
-# what UniTrack ingests with it), and coverage.txt with a line a package and the total.
+# Coverage by the unit and UI tests, from the profiles their runs left; it runs no tests, and the
+# integration tests are not counted. The two cover disjoint packages, so their profiles join
+# without double counting, and a package with no tests counts at 0%. Writes coverage.out and
+# coverage.txt, a line a package and the total.
 coverage:
-	go test -json -count=1 -timeout 30m -coverprofile=coverage.out ./... > test-results.json; \
-		status=$$?; \
-		grep -o '"Package":"[^"]*","Output":"\(ok  \)\?\\t[^"]*coverage: [0-9.]*%' test-results.json \
-		| sed 's/"Package":"\([^"]*\)".*coverage: \([0-9.]*%\)/\1 \2/' | sort -k2 -rn > coverage.txt; \
-		exit $$status
-	go tool cover -func=coverage.out | awk '/^total:/ {print "total " $$NF}' | tee -a coverage.txt
+	@test -f coverage-unit.out -a -f coverage-ui.out || { echo "no coverage-unit.out or coverage-ui.out: run make test-unit test-ui first"; exit 1; }
+	{ cat coverage-unit.out; tail -n +2 coverage-ui.out; } > coverage.out
+	awk 'NR > 1 { split($$1, f, ":"); pkg = f[1]; sub(/\/[^\/]*$$/, "", pkg); n[pkg] += $$(NF-1); if ($$NF > 0) hit[pkg] += $$(NF-1) } \
+		END { for (p in n) printf "%s %.1f%%\n", p, 100 * hit[p] / n[p] }' coverage.out | sort -k2 -rn > coverage.txt
+	go tool cover -func=coverage.out | awk '/^total:/ {print "total " $$NF}' >> coverage.txt
+	cat coverage.txt
 
 vet:
 	go vet ./...

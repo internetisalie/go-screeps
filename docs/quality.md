@@ -6,7 +6,7 @@ baseline, and where the code should be separated to compose. The [Roadmap](READM
 the work in [Open](#open) with the features.
 
 **Status (2026-12-17):** no reproduced defect is open. Lint and vet are clean and no function exceeds the complexity limit, but 78 sit at 14 or 15. Go statement
-coverage is 74.5% (`make coverage`, run by CI on every push); the renderer is the largest gap.
+coverage is 74.4% by the unit and UI tests (`make coverage`, run by CI on every push); the renderer is the largest gap.
 
 ## Baseline
 
@@ -48,31 +48,35 @@ coverage of at least 80% overall and 90% each in the engine and runtime, and two
 
 ## Coverage
 
-**Go statement coverage is 74.5% (2026-12-17)**, from `make coverage`: every package by the unit, UI
-and integration tests in one run, so each statement is counted once and a package with no tests counts at
-0%. CI's `coverage` job runs it on every push, keeps `coverage.out`, `coverage.txt` (a line a package and
-the total) and `test-results.json` (`go test -json`) as an artifact, and sends the results and coverage
-to UniTrack (`unitrack.internetisalie.net`, project `internetisalie/go-screeps`) once the repository has
-the `UNITRACK_TOKEN` secret. Coverage of embedding and shader-support Go does not measure Lua
-or HLSL execution.
+**Go statement coverage is 74.4% (2026-12-17)** by the unit and UI tests; the integration tests are not
+counted. `make test-unit` and `make test-ui` always run with coverage, into `coverage-unit.out` and
+`coverage-ui.out`, and write their results as `go test -json` to `test-unit.json` and `test-ui.json`
+(`make test-integration` writes `test-integration.json`); `cmd/test-output` prints them as plain
+`go test` would. `make coverage` runs no tests: it joins the two profiles, which cover disjoint packages,
+into `coverage.out`, and writes `coverage.txt`, a line a package and the total; a package with no tests
+counts at 0%. In CI each test job uploads its files, and the `coverage` job, after all three, merges
+them, keeps `coverage.out` and `coverage.txt` as an artifact, and sends every job's results and the
+coverage to UniTrack (`unitrack.internetisalie.net`, project `internetisalie/go-screeps`), failed runs
+included. Coverage of embedding and shader-support Go does not measure Lua or HLSL execution.
 
 | Package | Coverage | Package | Coverage |
 | --- | ---: | --- | ---: |
 | `bots` | 96.4% | `internal/screeps` | 51.7% |
-| `internal/iso/shaders` | 96.3% | `cmd/sim-bench` | 36.3% |
-| `internal/ui/icons` | 94.2% | `internal/ui/widgets` | 32.3% |
-| `internal/htn` | 93.3% | `internal/iso` | 31.1% |
+| `internal/iso/shaders` | 96.3% | `internal/ui/widgets` | 35.4% |
+| `internal/ui/icons` | 94.2% | `internal/iso` | 31.1% |
+| `internal/htn` | 93.3% | `cmd/sim-bench` | 29.9% |
 | `internal/behave` | 93.3% | `internal/ui/style` | 0.0% |
 | `internal/presets` | 92.2% | `internal/screeps/screepstest` | 0.0% |
 | `internal/desktop` | 88.5% | `cmd/type-spacing` | 0.0% |
 | `internal/engine` | 85.5% | `cmd/scenario` | 0.0% |
-| `internal/lua` | 82.8% | `cmd/go-screeps` | 0.0% |
-| `internal/ui` | 75.1% | `bots/shared` | 0.0% |
+| `internal/lua` | 83.0% | `cmd/go-screeps` | 0.0% |
+| `internal/ui` | 75.2% | `bots/shared` | 0.0% |
+| `cmd/test-output` | 72.3% | | |
 
 The most uncovered statements are in `internal/iso/renderer.go` (1,243),
-`internal/lua/api.go` (271), `cmd/sim-bench/main.go` (233), `internal/screeps/client.go` (175),
+`internal/lua/api.go` (268), `cmd/sim-bench/main.go` (235), `internal/screeps/client.go` (175),
 `internal/engine/world.go` (174), `internal/ui/app.go` (152) and `internal/ui/snapshot_dialog.go`
-(149).
+(147).
 
 The factory and deposit cards' rows and the shared `heroRow` and `resourceTable` have no coverage; the
 power cards beside them are covered.
@@ -186,8 +190,8 @@ From the repository root, as CI runs them:
 
 ```sh
 make vet lint fmt-check
-make test-unit test-ui test-integration
-make coverage   # coverage.out, and coverage.txt by package
+make test-unit test-ui test-integration   # each writes test-<kind>.json; unit and UI also coverage
+make coverage   # after test-unit and test-ui: coverage.out, and coverage.txt by package
 ```
 
 Not yet measured: a race-detector run, the picking check by mouse, and a sustained performance run.

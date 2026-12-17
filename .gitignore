@@ -22,7 +22,9 @@ world_state.json.tmp
 
 # Coverage (make coverage)
 /coverage.out
+/coverage-unit.out
+/coverage-ui.out
 /coverage.txt
-/test-results.json
+/test-*.json
 # Benchmarks (make bench)
 /bench.txt

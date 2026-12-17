@@ -52,6 +52,17 @@ jobs:
       - name: Unit tests
         run: make test-unit
 
+      # Results (and coverage) for the coverage job, which reports them; uploaded when tests fail too.
+      - name: Upload results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v3.2.2-node20
+        with:
+          name: go-screeps-test-unit-${{ github.sha }}
+          path: |
+            test-unit.json
+            coverage-unit.out
+          if-no-files-found: error
+
   test-ui:
     runs-on: act-ci
     timeout-minutes: 15
@@ -64,6 +75,17 @@ jobs:
 
       - name: UI tests
         run: make test-ui
+
+      # Results (and coverage) for the coverage job, which reports them; uploaded when tests fail too.
+      - name: Upload results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v3.2.2-node20
+        with:
+          name: go-screeps-test-ui-${{ github.sha }}
+          path: |
+            test-ui.json
+            coverage-ui.out
+          if-no-files-found: error
 
   test-integration:
     runs-on: act-ci
@@ -79,9 +101,23 @@ jobs:
       - name: Integration tests
         run: make test-integration
 
+      # Results (and coverage) for the coverage job, which reports them; uploaded when tests fail too.
+      - name: Upload results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v3.2.2-node20
+        with:
+          name: go-screeps-test-integration-${{ github.sha }}
+          path: |
+            test-integration.json
+          if-no-files-found: error
+
+  # Runs no tests: merges the coverage the unit and UI test jobs measured (integration tests are not
+  # counted) and sends every job's results to UniTrack, failed runs included.
   coverage:
+    needs: [test-unit, test-ui, test-integration]
+    if: ${{ !cancelled() }}
     runs-on: act-ci
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -89,9 +125,18 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # Every package by all three kinds of test in one run: one denominator.
+      - name: Download results
+        uses: actions/download-artifact@v3
+        with:
+          path: results
+
       - name: Coverage
-        run: make coverage
+        run: |
+          for kind in unit ui integration; do
+            cp results/go-screeps-test-$kind-${GITHUB_SHA}/* . || echo "no test-$kind results"
+          done
+          cat test-*.json > test-results.json
+          make coverage
 
       - name: Coverage by package
         if: ${{ always() }}
@@ -129,7 +174,6 @@ jobs:
           path: |
             coverage.out
             coverage.txt
-            test-results.json
           if-no-files-found: error
 
   vulnerability:
