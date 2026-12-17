@@ -246,8 +246,8 @@ func (s *worldScene) playbackControls(th *theme.Theme) []core.Widget {
 
 // layerPills are the layers that answer a question: Tower DPS, Reach, and locally Traffic,
 // Event Pings, Energy and Labs; compact, their icons alone. The display settings (Visuals, Grid and the like) are in the View
-// menu on the World button (viewMenu). Shipments draw on the minimap, so their toggle is in
-// its header (minimapTrailing).
+// menu on the World button (viewMenu). Shipments draw on the minimap and the Colonies sector
+// map, so their toggle is in each map's header (minimapTrailing, shipmentsToggle).
 func (s *worldPaneState) layerPills(th *theme.Theme, compact bool) []core.Widget {
 	pill := widgets.Pill
 	if compact {
@@ -647,7 +647,7 @@ func energyRates(emp lua.EmpireStats, th *theme.Theme) core.Widget {
 }
 
 // minimapTrailing is the Minimap header's right side: locally the Shipments toggle, as the
-// minimap is where shipments draw, then the room jump.
+// minimap is one of the maps shipments draw on, then the room jump.
 func (s *worldPaneState) minimapTrailing() core.Widget {
 	jump := s.roomJump()
 	if s.session.localRunner == nil {

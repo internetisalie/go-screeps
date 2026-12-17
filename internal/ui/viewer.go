@@ -301,6 +301,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 			model: &s.colonies, runner: s.session.localRunner, room: s.snap.Room, finances: s.page == financesPage,
 			manufacturing: s.page == manufacturingPage,
 			open:          s.openWorldRoom, openTile: s.openWorldTile, saved: s.syncViewerState,
+			shipments: &s.layers.shipments,
 		}
 	case s.page == marketPage && s.session.localRunner != nil:
 		body = marketPane{model: &s.market, runner: s.session.localRunner}

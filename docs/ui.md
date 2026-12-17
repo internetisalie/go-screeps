@@ -250,10 +250,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   or "no factory". Mockup:
   `docs/mockups/UC-10.7-factory-B.png`, levelled `docs/mockups/UC-10.7-factory-chain-A.png`.
 - **Shipments** (`shipments.go`; its toggle is in the Minimap header, not this bar, as only the
-  minimap draws it): draws on the minimap the terminal transfers, sends and deals, of the
-  last 300 ticks with an end in its 5×5 rooms: an arc per route and resource in the resource's colour,
-  from a dot to a ring, tagged with the resource and amount at its middle
-  (`World.TransactionsSince`).
+  maps draw it, and the Colonies sector map's header has the same toggle, sharing the setting):
+  draws on the minimap, and on the Colonies sector map over its tiles, the terminal transfers,
+  sends and deals, of the last 300 ticks with an end in the 5×5 rooms: an arc per route and
+  resource in the resource's colour, from a dot to a ring at the rooms' tile centres, tagged with
+  the resource and amount at its middle (`World.TransactionsSince`).
 - Reach, Traffic, its window, Event Pings, Energy and its window, Labs, Factory, and Shipments are saved with the view, like Visuals.
 - Where the strip is narrower than 780 px, the layer pills show their icons alone, each naming its
   layer in a tooltip.
@@ -339,7 +340,7 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
 |---|---|---|
 | Left: room directory | Jump to Room field and Go; Bookmarked Rooms; the selected colony owner's rooms with RCL; Scouted / Nearby rooms (within two rooms of the selected colony, or in a bot's scouting reports). A star on any row toggles a bookmark. | The field stays at the top; the lists scroll. |
 | Centre: colony cards | One card per owned room, sorted by name. Compact: name, owner, tag (`Owned`, `Threat` when hostiles are in the room, `Expansion` for an owner's later colonies), RCL, energy meter, creep count, threat, target. Expanded: 80 px art (click opens the room in World), energy, spawn HP, creeps against desired, the roles grid (actual / desired), Next Spawn, Saving, Threat, Targets. A room with a terminal, or stock other than energy, shows its stockpiles (storage, terminal and containers) in place of threat and target: the two largest and a count of the rest when compact, all of them two to a row and the terminal's energy and cooldown when expanded. | Cards keep their natural height; the list takes the space above the sector map and scrolls. |
-| Centre: sector map | Fixed 5×5 grid centred on the selected colony (or the focused room), one labelled tile per room marked Owned, Remote, Hostiles / raid, Neutral, with ★ for bookmarks, and a legend. | Its 212 px height is reserved before the cards are laid out, so adding colonies or expanding a card never moves it. |
+| Centre: sector map | Fixed 5×5 grid centred on the selected colony (or the focused room), one labelled tile per room marked Owned, Remote, Hostiles / raid, Neutral, with ★ for bookmarks, and a legend. Its header has the Shipments toggle, shared with the minimap's: on, the sector's shipments are drawn over the tiles (see Shipments under World). | Its 212 px height is reserved before the cards are laid out, so adding colonies or expanding a card never moves it. |
 | Right: colony events | The World feed's filters (All, then an icon per kind, trade, extract and lab included) above the selected colony's events, newest first: tick, room tag, icon, message, jump icon. Event Detail below. | Filters and Event Detail stay visible while the list scrolls. |
 
 ### Behaviour
@@ -702,8 +703,7 @@ The SB-5 storyboard's left panel, as a dialog from the toolbar's server button (
 - Selection card: a creep's role and task are read only from the bundled bots' Memory conventions;
   another bot's creep shows none. Speech bubbles of creeps on one tile overlap.
 - Top bar: energy and credits are the first bot's alone.
-- Shipments are not drawn on the Colonies sector map, and the terminal card has no last send line
-  (both in the UC-10.5 and UC-10.3 mockups).
+- The terminal card has no last send line (in the UC-10.3 mockup).
 - The SB-4 scripts tree in the table above.
 - Colonies: not checked at the smallest supported window size (an expanded card taller than its
   viewport must stay reachable by scrolling), and Max-speed behaviour not compared with World on the same

@@ -26,14 +26,9 @@ building and running; read these when changing the code.
 
 ## Roadmap
 
-The remaining work, fixes and features together, in order of importance. Each step's detail and open
-decisions are in the document named; `CQ-` items are in [quality.md](quality.md#open).
-
-| # | Step | Why here | Document | Waits for |
-| --- | --- | --- | --- | --- |
-| 1 | Shipments on the Colonies sector map, which finishes UC-10.5 | The one partial use case | [ui-use-cases.md](ui-use-cases.md) | A Colonies sector map |
-
-Work that fits between steps, since nothing waits on it, most important first:
+The remaining work, most important first. Each item's detail and open decisions are in the document
+named; `CQ-` items are in [quality.md](quality.md#open). No planned feature is left unbuilt; this is
+the work that improves what is there:
 
 - **Test fonts** (CQ-05), with CI running the UI tests: they panic on a machine without fonts.
 - **Measurement** (CQ-07 to CQ-10): coverage in CI, engine and monitoring timed apart, productivity and
@@ -53,7 +48,7 @@ Work that fits between steps, since nothing waits on it, most important first:
 Open decisions, each recommended in its document: the default launch preset ([industry.md](industry.md#open))
 and where the world sits ([world.md](world.md#open)).
 
-The [HTN planner](htn.md) waits for a bot that plans operations (expansion, a siege); no step above
+The [HTN planner](htn.md) waits for a bot that plans operations (expansion, a siege); no item above
 needs one.
 
 ## Images

@@ -12,6 +12,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/ui/icons"
 	"go-screeps/internal/ui/widgets"
 )
 
@@ -74,7 +75,32 @@ func (s *coloniesPaneState) dashboardSector(th *theme.Theme, center string, room
 		lines = append(lines, basic.Row{Spacing: gap, Children: cells})
 	}
 	box := widgets.Box(th, sty.Surface.Background, sty.Surface.Border, widgets.Column(append([]core.Widget{basic.Text{Content: "Legend", Style: th.Text.Body.WithWeight(600)}}, legend...)...))
-	return basic.SizedBox{Height: side*tileHeight + (side-1)*gap, Child: basic.Row{Cross: layout.CrossStretch, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 2, Child: basic.Column{Cross: layout.CrossStretch, Spacing: gap, Children: lines}}, basic.Expanded{Child: box}}}}
+	var grid core.Widget = basic.Column{Cross: layout.CrossStretch, Spacing: gap, Children: lines}
+	if on := s.Widget().shipments; on != nil && *on {
+		w := s.Widget().runner.World()
+		w.RLock()
+		now := w.GameTime
+		w.RUnlock()
+		shipments := sectorShipments(w.TransactionsSince(now-shipmentWindow), center)
+		grid = basic.Stack{Fit: layout.StackExpand, Children: []core.Widget{grid, basic.IgnorePointer{Child: shipmentOverlay(th, shipments, gap)}}}
+	}
+	return basic.SizedBox{Height: side*tileHeight + (side-1)*gap, Child: basic.Row{Cross: layout.CrossStretch, Spacing: 8, Children: []core.Widget{basic.Expanded{Flex: 2, Child: grid}, basic.Expanded{Child: box}}}}
+}
+
+// shipmentsToggle is the sector map header's Shipments switch, the one World's Minimap header
+// has: turning it either place turns it in both.
+func (s *coloniesPaneState) shipmentsToggle() core.Widget {
+	on := s.Widget().shipments
+	if on == nil {
+		return nil
+	}
+	return widgets.IconButton("Shipments", "Shipments: terminal sends and deals of the last 300 ticks",
+		icons.Glyph("shipments"), *on, func() {
+			s.SetState(func() { *on = !*on })
+			if saved := s.Widget().saved; saved != nil {
+				saved()
+			}
+		})
 }
 
 func (s *coloniesPaneState) focusSectorRoom(name string, rooms []dashboardRoom) {

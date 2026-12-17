@@ -121,3 +121,20 @@ func TestDealComparison(t *testing.T) {
 		}
 	}
 }
+
+// A shipment's ends sit on its rooms' tile centres, allowing for the gap between tiles, and its
+// arc bows to the left of its direction.
+func TestShipmentPoints(t *testing.T) {
+	s := shipment{from: [2]int{-2, 0}, to: [2]int{2, 0}}
+	from, ctrl, to := shipmentPoints(s, geom.Size{W: 112, H: 112}, 3)
+	// Tiles 20 wide, 3 apart: the first centred at 10, the last at 4×23+10.
+	if from != (geom.Offset{X: 10, Y: 56}) || to != (geom.Offset{X: 102, Y: 56}) {
+		t.Errorf("ends %v → %v, want (10,56) → (102,56)", from, to)
+	}
+	if ctrl.X != 56 || ctrl.Y >= 56 {
+		t.Errorf("control point %v, want above the middle", ctrl)
+	}
+	if f, _, _ := shipmentPoints(s, geom.Size{W: 100, H: 100}, 0); f != (geom.Offset{X: 10, Y: 50}) {
+		t.Errorf("no gap: from %v, want (10,50)", f)
+	}
+}

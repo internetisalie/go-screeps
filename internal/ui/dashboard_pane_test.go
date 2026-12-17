@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -86,4 +87,33 @@ func newColoniesRunner(t *testing.T) *lua.LocalRunner {
 		}
 	}
 	return runner
+}
+
+// The sector map has the Shipments switch World's minimap has, sharing its setting: on, it draws
+// the sector's shipments with their tags; off, none; and it saves the view when turned.
+func TestColoniesSectorShipments(t *testing.T) {
+	runner := newColoniesRunner(t)
+	defer runner.Close()
+	w := runner.World()
+	w.Lock()
+	w.Transactions = append(w.Transactions, engine.Transaction{Time: w.GameTime, From: "W2N1", To: "W1N1", ResourceType: "O", Amount: 500})
+	w.Unlock()
+	var m coloniesModel
+	on, saves := false, 0
+	opts := gowakutest.Options{Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true}
+	tt := gowakutest.New(t, coloniesPane{model: &m, runner: runner, room: "W1N1", saved: func() { saves++ }, shipments: &on}, opts)
+	if strings.Contains(tt.Dump(), "O 500") {
+		t.Fatal("shipments drawn with the layer off")
+	}
+	tt.Tap("Shipments")
+	if !on || saves != 1 {
+		t.Fatalf("after the switch: on %v, saves %d; want true, 1", on, saves)
+	}
+	if !strings.Contains(tt.Dump(), "O 500") {
+		t.Errorf("no O 500 tag with the layer on:\n%s", tt.Dump())
+	}
+	bare := gowakutest.New(t, coloniesPane{model: &m, runner: runner, room: "W1N1"}, opts)
+	if _, ok := bare.Find("Shipments"); ok {
+		t.Error("a sector map without the setting has a Shipments switch")
+	}
 }

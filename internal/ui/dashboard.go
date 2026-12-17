@@ -169,7 +169,7 @@ func (s *coloniesPaneState) coloniesOverview(th *theme.Theme) core.Widget {
 		centerName = s.sectorFocus
 	}
 	cardsPanel := widgets.Panel(th, icons.Glyph("colonies"), "Colony Dashboard", nil, basic.Expanded{Child: basic.Scroll{Controller: &s.cardScroll, Child: widgets.Column(cards...)}})
-	center := widgets.Column(basic.Expanded{Child: cardsPanel}, widgets.Panel(th, icons.Glyph("sector"), "5×5 Sector Minimap   ·   "+centerName, nil, s.dashboardSector(th, centerName, rooms)))
+	center := widgets.Column(basic.Expanded{Child: cardsPanel}, widgets.Panel(th, icons.Glyph("sector"), "5×5 Sector Minimap   ·   "+centerName, s.shipmentsToggle(), s.dashboardSector(th, centerName, rooms)))
 	return widgets.Page(th, basic.Expanded{Flex: 16, Child: s.roomDirectory(th, rooms, strategies)}, basic.Expanded{Flex: 46, Child: center}, basic.Expanded{Flex: 38, Child: s.dashboardEvents(th)})
 }
 
@@ -262,6 +262,9 @@ type coloniesPane struct {
 	open          func(room string)
 	openTile      func(room string, x, y int)
 	saved         func()
+	// shipments is the Shipments layer's switch, which the sector map shares with World's
+	// minimap; nil leaves the sector map without it.
+	shipments *bool
 }
 
 func (coloniesPane) CreateState() core.State { return &coloniesPaneState{} }

@@ -318,7 +318,7 @@ func (m sectorMinimap) Build(ctx core.BuildContext) core.Widget {
 					Child: basic.Stack{Children: append([]core.Widget{basic.SizedBox{Width: mmW, Height: mmH, Child: control.CustomPaint{
 						Painter: &m.sector,
 						Repaint: m.repaint,
-					}}}, shipmentLabels(basic.ThemeOf(ctx), m.sector.shipments, geom.Size{W: mmW, H: mmH})...)},
+					}}}, shipmentLabels(basic.ThemeOf(ctx), m.sector.shipments, geom.Size{W: mmW, H: mmH}, 0)...)},
 				},
 			},
 		},
