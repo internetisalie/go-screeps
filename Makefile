@@ -12,7 +12,7 @@ CREEP_ROLES := 00 01 02 03 04 05 06 07 08 09 10 11
 SHADER_FILES := $(SHADER_DIR)/terrain $(foreach k,$(OBJECT_KINDS),$(SHADER_DIR)/objects_k$(k)) \
 	$(foreach r,$(CREEP_ROLES),$(SHADER_DIR)/objects_k09_r$(r))
 
-.PHONY: all build test test-unit test-ui test-integration coverage vet vulnerability bench shaders snapshot clean run scenario
+.PHONY: all build test test-unit test-ui test-integration coverage vet vulnerability bench sim-bench shaders snapshot clean run scenario
 
 all: build
 
@@ -32,8 +32,9 @@ INTEGRATION := ^TestIntegration
 
 test: vet test-unit test-ui test-integration
 
+# Each benchmark runs once with the unit tests, so a broken benchmark fails here, not in make bench.
 test-unit:
-	go test -count=1 -skip '$(INTEGRATION)' $(UNIT_PKGS)
+	go test -count=1 -skip '$(INTEGRATION)' -bench . -benchtime 1x $(UNIT_PKGS)
 
 test-ui:
 	go test -count=1 -skip '$(INTEGRATION)' $(UI_PKGS)
@@ -75,7 +76,14 @@ fmt-check:
 	$(GOLANGCI_LINT) fmt --diff ./...
 	go run ./cmd/type-spacing
 
+# Go benchmarks, six runs each, into bench.txt; benchstat prints each one's median and spread.
+# To compare two commits, keep one bench.txt and run $(BENCHSTAT) old.txt bench.txt.
+BENCHSTAT ?= go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce
 bench:
+	go test -run '^$$' -bench . -benchmem -count 6 -timeout 30m ./... > bench.txt || { cat bench.txt; exit 1; }
+	$(BENCHSTAT) bench.txt
+
+sim-bench:
 	go run ./cmd/sim-bench -ticks 4000 -report 1000
 
 # Lua scenario tests (bots/scenarios). bin/scenario is also the "interpreter" for a Lunar

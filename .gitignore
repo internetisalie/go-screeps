@@ -24,3 +24,5 @@ world_state.json.tmp
 /coverage.out
 /coverage.txt
 /test-results.json
+# Benchmarks (make bench)
+/bench.txt

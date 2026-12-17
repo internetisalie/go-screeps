@@ -20,7 +20,7 @@ Line counts include comments and blank lines; test counts are function declarati
 | Lua scenarios | 16 | 2,525 |
 | **Total** | **520** | **108,546** |
 
-There are 746 Go tests, 72 Lua scenario tests, three Go benchmarks and no Go fuzz tests. Over 2,689
+There are 746 Go tests, 72 Lua scenario tests, eight Go benchmarks and no Go fuzz tests. Over 2,689
 non-test Go functions and methods, counting branches, cases and short-circuit operators, the median
 complexity is 4, the 95th percentile 12 and the maximum 15 (44 functions, 81 at 14 or 15), the
 `gocyclo` limit in `.golangci.yml`.
@@ -114,9 +114,21 @@ fifth of the engine's time, most of it manufacturing. Inside `World.Step`, the o
 room event log are under 1% of the engine. The 300 TPS goal at World Max is not confirmed by a sustained runner measurement; a
 headless result alone does not establish it.
 
-The three Go benchmarks cover intent queuing, world stepping and generation. A bot turn,
-`refreshGame`, entity wrapping, `room:find`, path search, cached movement, save capture, room
-snapshots, render preparation and spawn arbitration have none.
+`make bench` runs the Go benchmarks six times each into `bench.txt` and prints benchstat's median and
+spread; two commits compare with `benchstat old.txt bench.txt`. Over repeated runs on one machine the
+times vary by 1–9% and the allocation counts not at all. Intent queuing, world stepping and generation
+run on generated worlds; the hot paths (`internal/lua/hot_path_bench_test.go`) start from a committed
+late-game save, seed 1's starter 50,000 ticks in, with its bots and Memory:
+
+| Benchmark | What one op is | Median (20 cores) | Allocations |
+|---|---|---|---|
+| `Ticks` | 100 local ticks, with each phase's time per tick as a metric | 374 ms: bots 2.9 ms, engine 0.53 ms, monitoring 0.15 ms a tick | 639k |
+| `EngineSteps` | 100 engine steps with no bots | 33 ms | 56k |
+| `RefreshGame` | the starter's Game table, built at the start of each turn | 391 µs | 1,389 |
+| `SearchPath` | a path in the home room from the spawn to the controller or a source | 10–39 µs | 3–6 |
+| `RoomFind` | 5,000 `room:find` calls from Lua through the console | 380–1,500 ns a call | 2.5–4.6 a call |
+
+Cached movement, save capture, room snapshots, render preparation and spawn arbitration have none.
 
 ## Composability
 
@@ -189,7 +201,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | --- | --- | --- | --- |
 | CQ-06 | Should | S | Lua annotations and examples match both arbiters. |
 | CQ-09 | Should | M | Productivity and Lua-error checks in the controlled replays. |
-| CQ-10 | Should | M | Repeatable hot-path benchmarks with allocation counts. |
 | CQ-12 | Could | M | Fuzzing of save and Memory round trips, coordinates, paths and composition parsing; failing inputs kept. |
 | CQ-13 | Should | M | Lua API bindings split by capability, with one error-return helper; API behaviour and benchmarks unchanged. |
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |
@@ -200,7 +211,7 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |
 | CQ-20 | Should | S | Coverage regression checks against the `make coverage` baseline, once it is stable over a few weeks of pushes. |
 | CQ-21 | Should | S | Scheduled race-detector runs with failure logs kept. |
-| CQ-22 | Should | M | Scheduled benchmark comparisons on the CQ-10 fixtures. |
+| CQ-22 | Should | M | Scheduled benchmark comparisons (`make bench`) against a kept baseline. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
 | CQ-24 | Should | M | Lua static analysis, once CQ-06 aligns the annotations. |
 | CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |

@@ -430,7 +430,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | `-legacy-raid`, `-known-raid-target` | Raider policy switches for comparisons. |
 | `-preset industry` | Start from the viewer's Industry preset: starter colonies in `-home` and a room diagonal to it (replacing `-rival` and the raider), developed to RCL 7 with stocked storages. |
 
-`make bench` runs 4,000 ticks with a report every 1,000.
+`make sim-bench` runs 4,000 ticks with a report every 1,000.
 
 On an i7-1280P the default match runs about 700 t/s on one sector, 400 t/s on 2 × 2 and 310 t/s on
 3 × 3; a tick of an empty world costs about 1.2 µs a room (`BenchmarkWorldStep`,

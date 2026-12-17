@@ -128,7 +128,8 @@ make lint              # golangci-lint v2.15.0 and the type-spacing check
 make fmt               # format Go files and group imports
 make fmt-check         # fail, printing the diff, if a file is not formatted
 make vulnerability     # govulncheck
-make bench     # sim-bench: 4000 ticks, a report every 1000
+make bench     # Go benchmarks, six runs each, into bench.txt, summarised by benchstat
+make sim-bench # sim-bench: 4000 ticks, a report every 1000
 make shaders   # rebuild the SPIR-V and Metal shaders from HLSL
 ```
 
