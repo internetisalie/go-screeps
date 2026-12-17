@@ -106,11 +106,12 @@ apart from VM failures. Comparable runs pin the save or seed, bot composition an
 and autosave interval; thresholds come from the spread of repeated runs.
 
 Where a local tick's time goes (`sim-bench -preset industry -ticks 3000 -tick-timings 1000`, 20 cores,
-2026-12-17): 2.8–3.5 ms a tick, of which the bots take 2.0–2.7 ms, `World.Step` 0.66–0.76 ms, the
-viewer summaries 80–90 µs, and 3–5 µs is unaccounted (`between`), so the runner's phases account for the
-elapsed time. The monitoring inside `World` (the `note*` recorders, `recordEventLocked` and
-`Room.logEvent`) drew 0.01 s of the run's 18.75 s of CPU samples against 1.70 s for `World.Step`: under
-1% of the engine, so the `world` phase is the engine's own time. The 300 TPS goal at World Max is not confirmed by a sustained runner measurement; a
+2026-12-17): 2.7–3.5 ms a tick, of which the bots take 2.0–2.7 ms, the engine (`world`, `World.Step`)
+0.54–0.63 ms, the runner's monitoring (`monitor`: world events into the bot logs, energy, finance,
+manufacturing, traffic and flows) 110–145 µs, the viewer summaries 77–91 µs, and 3–5 µs is unaccounted
+(`between`). The runner's phases sum to each tick's elapsed time (`TickSample`). Monitoring is about a
+fifth of the engine's time, most of it manufacturing. Inside `World.Step`, the outcome recorders and the
+room event log are under 1% of the engine. The 300 TPS goal at World Max is not confirmed by a sustained runner measurement; a
 headless result alone does not establish it.
 
 The three Go benchmarks cover intent queuing, world stepping and generation. A bot turn,

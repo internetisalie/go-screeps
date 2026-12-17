@@ -20,10 +20,11 @@ func (r *LocalRunner) SetTickTimingWindow(n int) {
 }
 
 type tickWindow struct {
-	perBot                                                           []botSample
-	size, count, saves                                               int
-	start                                                            time.Time
-	lock, bots, world, summaries, saveChecks, saveTotal, slowestSave time.Duration
+	perBot                                []botSample
+	size, count, saves                    int
+	start                                 time.Time
+	lock, bots, world, monitor, summaries time.Duration
+	saveChecks, saveTotal, slowestSave    time.Duration
 }
 
 // botSample accumulates one bot's turns over a window: wall time, and the
@@ -99,6 +100,7 @@ func (w *tickWindow) add(t TickSample, saved bool) {
 	w.lock += t.Lock
 	w.bots += t.Bots
 	w.world += t.World
+	w.monitor += t.Monitor
 	w.summaries += t.Summaries
 	w.saveChecks += t.Autosave
 	if saved {
@@ -115,8 +117,8 @@ func (w *tickWindow) add(t TickSample, saved bool) {
 func (w *tickWindow) report(end time.Time) {
 	n := time.Duration(w.count)
 	elapsed := end.Sub(w.start)
-	busy := w.lock + w.bots + w.world + w.summaries + w.saveChecks
-	log.Printf("ticks=%d tps=%.1f wall/tick=%v lock=%v bots=%v world=%v summaries=%v autosave=%v between=%v saves=%d save_total=%v save_max=%v", w.count, float64(w.count)/elapsed.Seconds(), elapsed/n, w.lock/n, w.bots/n, w.world/n, w.summaries/n, w.saveChecks/n, (elapsed-busy)/n, w.saves, w.saveTotal, w.slowestSave)
+	busy := w.lock + w.bots + w.world + w.monitor + w.summaries + w.saveChecks
+	log.Printf("ticks=%d tps=%.1f wall/tick=%v lock=%v bots=%v world=%v monitor=%v summaries=%v autosave=%v between=%v saves=%d save_total=%v save_max=%v", w.count, float64(w.count)/elapsed.Seconds(), elapsed/n, w.lock/n, w.bots/n, w.world/n, w.monitor/n, w.summaries/n, w.saveChecks/n, (elapsed-busy)/n, w.saves, w.saveTotal, w.slowestSave)
 	for _, b := range w.perBot {
 		log.Print(b.line())
 	}

@@ -55,12 +55,16 @@ end
 }
 
 // checkTicksMatchTurns checks that each tick sample lines up with the bot's
-// turn for that tick, ends no earlier than it starts and spent time on bots.
+// turn for that tick, spent time on bots, the engine and monitoring apart, and
+// that its phases account for all of it.
 func checkTicksMatchTurns(t *testing.T, m Metrics) {
 	t.Helper()
 	for i, tk := range m.Ticks {
-		if tk.Tick != m.Bots[0].Turns[i].Tick || tk.End.Before(tk.Start) || tk.Bots <= 0 {
+		if tk.Tick != m.Bots[0].Turns[i].Tick || tk.Bots <= 0 || tk.World <= 0 || tk.Monitor <= 0 {
 			t.Fatalf("tick %d = %+v, turn %+v", i, tk, m.Bots[0].Turns[i])
+		}
+		if sum := tk.Lock + tk.Bots + tk.World + tk.Monitor + tk.Summaries + tk.Autosave; sum != tk.End.Sub(tk.Start) {
+			t.Fatalf("tick %d phases sum to %v, elapsed %v", i, sum, tk.End.Sub(tk.Start))
 		}
 	}
 }
@@ -107,10 +111,10 @@ func TestSummarizeTicks(t *testing.T) {
 	var ticks []TickSample
 	for i := range 3 {
 		end := t0.Add(time.Duration(i) * 4 * ms)
-		ticks = append(ticks, TickSample{Tick: int64(i), Start: end.Add(-3 * ms), End: end, Bots: 2 * ms, World: ms})
+		ticks = append(ticks, TickSample{Tick: int64(i), Start: end.Add(-3 * ms), End: end, Bots: ms, World: ms / 2, Monitor: ms / 2})
 	}
 	s := SummarizeTicks(ticks)
-	if s.Ticks != 2 || s.Wall != 4*ms || s.Between != ms || s.Bots != 2*ms || s.World != ms || s.TPS != 250 {
+	if s.Ticks != 2 || s.Wall != 4*ms || s.Between != ms || s.Bots != ms || s.World != ms/2 || s.Monitor != ms/2 || s.TPS != 250 {
 		t.Fatalf("summary = %+v", s)
 	}
 	if got := TicksPerSecond(ticks, t0.Add(8*ms)); got != 250 {

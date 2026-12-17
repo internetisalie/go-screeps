@@ -258,18 +258,19 @@ func (r *LocalRunner) step(background bool) bool {
 	r.runBotsLocked(samples)
 	botsDone := time.Now()
 	r.world.Step()
+	stepped := time.Now()
 	r.logWorldEventsLocked()
 	r.recordEnergyLocked()
 	r.recordFinanceLocked()
 	r.recordManufacturingLocked()
 	r.recordTrafficLocked()
 	r.recordFlowsLocked()
-	worldDone := time.Now()
+	monitored := time.Now()
 	r.refreshSummariesLocked()
 	summariesDone := time.Now()
 	saved := r.autosaveLocked()
 	end := time.Now()
-	sample := TickSample{Tick: tick, Start: start, End: end, Lock: locked.Sub(start), Bots: botsDone.Sub(locked), World: worldDone.Sub(botsDone), Summaries: summariesDone.Sub(worldDone), Autosave: end.Sub(summariesDone)}
+	sample := TickSample{Tick: tick, Start: start, End: end, Lock: locked.Sub(start), Bots: botsDone.Sub(locked), World: stepped.Sub(botsDone), Monitor: monitored.Sub(stepped), Summaries: summariesDone.Sub(monitored), Autosave: end.Sub(summariesDone)}
 	r.metrics.record(sample, r.bots, r.npcs)
 	if window != nil {
 		window.add(sample, saved)

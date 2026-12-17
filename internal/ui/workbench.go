@@ -478,6 +478,7 @@ func (s *workbenchPaneState) workbenchEngine(th *theme.Theme, ticks []lua.TickSa
 	}{
 		{"bots (slowest)", st.Bots, sty.Chart.Bots},
 		{"world step", st.World, sty.Chart.World},
+		{"monitoring", st.Monitor, sty.Chart.Monitor},
 		{"summaries", st.Summaries, sty.Chart.Summaries},
 		{"autosave", st.Autosave, sty.Chart.Autosave},
 		{"lock + between", st.Lock + st.Between, sty.Chart.Between},

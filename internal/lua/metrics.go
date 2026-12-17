@@ -17,8 +17,10 @@ type TickSample struct {
 	Tick int64
 	// Start is when the step began waiting for the step lock; End is when it
 	// finished. The gap from one End to the next Start is time between ticks.
-	Start, End                             time.Time
-	Lock, Bots, World, Summaries, Autosave time.Duration
+	Start, End time.Time
+	// World is the engine's step; Monitor is the runner's recording of what the step did (the
+	// bot logs' world events, energy, finance, manufacturing, traffic and flows) for the viewer.
+	Lock, Bots, World, Monitor, Summaries, Autosave time.Duration
 }
 
 // TurnSample is one bot turn as metered by the engine.
@@ -244,10 +246,10 @@ func SummarizeTurns(turns []TurnSample) TurnStats {
 
 // TickStats is the mean wall time per tick and where it went.
 type TickStats struct {
-	Ticks                                        int
-	TPS                                          float64
-	Wall, Lock, Bots, World, Summaries, Autosave time.Duration
-	Between                                      time.Duration // outside the step: tick pacing, the UI, a pause
+	Ticks                                                 int
+	TPS                                                   float64
+	Wall, Lock, Bots, World, Monitor, Summaries, Autosave time.Duration
+	Between                                               time.Duration // outside the step: tick pacing, the UI, a pause
 }
 
 // SummarizeTicks averages ticks (oldest first). Wall time per tick is the
@@ -270,11 +272,13 @@ func SummarizeTicks(ticks []TickSample) TickStats {
 		s.Lock += t.Lock
 		s.Bots += t.Bots
 		s.World += t.World
+		s.Monitor += t.Monitor
 		s.Summaries += t.Summaries
 		s.Autosave += t.Autosave
 		busy += t.End.Sub(t.Start)
 	}
-	s.Lock, s.Bots, s.World, s.Summaries, s.Autosave = s.Lock/n, s.Bots/n, s.World/n, s.Summaries/n, s.Autosave/n
+	s.Lock, s.Bots, s.World, s.Monitor = s.Lock/n, s.Bots/n, s.World/n, s.Monitor/n
+	s.Summaries, s.Autosave = s.Summaries/n, s.Autosave/n
 	s.Between = max(span-busy, 0) / n
 	return s
 }

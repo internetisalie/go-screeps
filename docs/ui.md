@@ -476,8 +476,8 @@ time appears only in Engine Timing, where it decides throughput.
   script, CPU scaled to its peak, since its limit is far above what it uses, and allocation;
   it has no bucket and no Memory. The figures scroll when the panel is shorter than they are.
 - **Engine Timing** (all bots, same window): measured t/s against the requested rate (or "paused"), wall
-  time per tick, and a stacked bar of where a tick goes: bots (the slowest bot), world step, summaries,
-  autosave, lock + between; then wall time per tick as a chart. These are the `-tick-timings` log fields.
+  time per tick, and a stacked bar of where a tick goes: bots (the slowest bot), world step, monitoring,
+  summaries, autosave, lock + between; then wall time per tick as a chart. These are the `-tick-timings` log fields.
 - Data: a 1,000-tick ring on the runner (`internal/lua/metrics.go`, `MetricsCapacity`), copied when the
   page rebuilds, never once per tick.
 - Allocation is what golua counts against the turn's memory limit (`CPUTurn.Alloc`). It never counts
