@@ -7,7 +7,7 @@ import (
 	"github.com/bankai-tensei/gowaku/paint"
 )
 
-// ObjectKinds is the number of object models, numbered from 1 (iso sdfModels).
+// ObjectKinds is the number of object models, numbered from 1 (iso objectModels).
 const ObjectKinds = 24
 
 const (

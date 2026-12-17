@@ -5,26 +5,9 @@ renderer, tooling and tests: known defects with their reproductions, the coverag
 baseline, and where the code should be separated to compose. The [Roadmap](README.md#roadmap) orders
 the work in [Open](#open) with the features.
 
-**Status (2026-12-17):** no reproduced defect is open; one suspected mismatch in picking is unchecked
-(CQ-11). Lint and vet are clean and no function exceeds the complexity limit, but 81 sit at 14 or 15,
+**Status (2026-12-17):** no reproduced defect is open. Lint and vet are clean and no function exceeds the complexity limit, but 81 sit at 14 or 15,
 most of them switches on an object's type that every new structure must extend (CQ-25). Go statement
 coverage was 72.8% on 2026-12-14; the renderer is the largest gap.
-
-## Suspected defects
-
-### Picking against drawing on a stack (CQ-11)
-
-`internal/iso/renderer.go` `pickExtrusionBounds` adds each object's full height to a tile's stack;
-`drawItems` and `drawRaisedCreep` raise the next object by 65% of each height, a factor each repeats.
-Picking also takes the wall height without the per-tile variation `wallTopPx` (`internal/iso/wall_lift.go`)
-draws, at most 0.45 px per unit of zoom. Whether either is a visible selection error is not checked: click
-the top and sides of a stack on a wall tile in the running viewer before changing it.
-
-Each type's height is set twice: `objectBoxMetrics` (picking, stacking and HP bars) and `sdfModels` (the
-model drawn), and the two do not follow one scale (a spawn drawn 1.95 tall stands 10.5 per unit of zoom, a
-tower drawn 1.90 tall 14.5). The power bank, power spawn, observer, deposit, link, extractor and keeper
-lair are missing from `objectBoxMetrics` and take its 5.5 default, though drawn about as tall as the
-controller, which it gives 17. One table for both, with a test that they agree, is part of CQ-11.
 
 ## Baseline
 
@@ -78,10 +61,10 @@ measured on 2026-12-17. Coverage of embedding and shader-support Go does not mea
 | `internal/desktop` | 88.5% | `internal/engine` | 85.3% |
 | `internal/lua` | 82.8% | `internal/ui` | 75.0% |
 | `internal/screeps` | 51.7% | `cmd/sim-bench` | 36.5% |
-| `internal/ui/widgets` | 32.3% | `internal/iso` | 22.3% |
+| `internal/ui/widgets` | 32.3% | `internal/iso` | 29.8% |
 | `cmd/go-screeps` | 0% | `cmd/scenario` | 0% |
 
-The most uncovered statements are in `internal/iso/renderer.go` (1,420, a fifth of all),
+The most uncovered statements are in `internal/iso/renderer.go` (1,243),
 `internal/lua/api.go` (271), `cmd/sim-bench/main.go` (233), `internal/engine/world.go` (183),
 `internal/screeps/client.go` (175), `internal/ui/snapshot_dialog.go` (149) and `internal/ui/app.go`
 (141).
@@ -94,12 +77,19 @@ The UI tests need fonts: on a machine with none installed, font discovery fails 
 
 ### Renderer
 
-`ScreenToWorldTile` is at 86.3% and `pickExtrusionBounds` at 46.2%; `drawGround`, `drawItems` and
-`drawRaisedCreep` have no direct coverage. Separating the calculation of a frame's visible objects,
-positions and order from the calls that draw them makes it testable: projection round trips at each
-yaw, the zoom limits, neighbouring rooms, occlusion, terrain cache invalidation and movement across
-wall heights, building on `internal/iso/wall_lift_test.go`. Visible behaviour is confirmed with
-deterministic reference scenes and by mouse in the running viewer.
+A frame is prepared before it is drawn (`renderFrame.prepare`): the rooms in view, each tile's objects
+and the objects standing up from the ground in drawing order, with each creep raised onto the stack it
+stands on. Tests check that order at three yaws, which neighbouring rooms are prepared, and where their
+objects go (`internal/iso/frame_test.go`). Each type's model and box are one row of `objectModels`
+(`internal/iso/models.go`): the quad the shader draws in, and the model's drawn height and width,
+measured in the viewer. Picking, stacking and the bars over objects read the box through one stack
+calculation (`internal/iso/stack.go`), and picking takes a wall's drawn top, so a click is on a tile up to
+its drawn top and not above (`internal/iso/pick_test.go`, and by mouse on a creep on a container).
+
+The measured heights are checked only against the quad they are drawn in; a change to a model in
+`objects.hlsl` needs its row measured again. A moving creep is drawn between tiles but picked on the tile
+its snapshot gives. Drawing itself (`drawGround`, `drawItems`, the shaders) is still checked only by eye,
+and the projection's zoom limits and terrain cache invalidation have no tests.
 
 ### Bot behaviour and performance
 
@@ -194,7 +184,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-08 | Should | S | Engine and monitoring timed apart; the phases account for the elapsed time. |
 | CQ-09 | Should | M | Productivity and Lua-error checks in the controlled replays. |
 | CQ-10 | Should | M | Repeatable hot-path benchmarks with allocation counts. |
-| CQ-11 | Must | M | Renderer geometry, depth order, picking (the stack mismatch above) and cross-room visibility tested; one table of object heights for picking and drawing. |
 | CQ-12 | Could | M | Fuzzing of save and Memory round trips, coordinates, paths and composition parsing; failing inputs kept. |
 | CQ-13 | Should | M | Lua API bindings split by capability, with one error-return helper; API behaviour and benchmarks unchanged. |
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |

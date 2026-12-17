@@ -27,10 +27,9 @@ minerals or commodities, and the default match setup centres on fighting `raider
   `CalcBodyEffectiveness`, `workBoostBonus`) implements every industrial and combat boost multiplier.
   `internal/engine/commodities.go` defines the four deposit types, bars and all four commodity
   chains (used only as stronghold ruin loot).
-- **Renderer head start.** `internal/iso/renderer.go` (`sdfModels`) and
+- **Renderer head start.** `internal/iso/models.go` (`objectModels`) and
   `internal/iso/shaders/objects.go` (`kindNames`) include SDF models for `mineral`, `extractor`,
-  `storage`, `terminal` (kind `15`) and `lab` (kind `18`), with `factory` aliased to `storage`
-  (kind `7`).
+  `storage`, `terminal` (kind `15`), `lab` (kind `18`) and `factory` (kind `19`).
 - **Energy telemetry.** `EnergyLedger` (`internal/engine/outcomes.go`) and `EnergyFlows`
   (`internal/engine/energy_flows.go`) track each room's flows of every resource, drawn by the
   Resources layer (`internal/ui/energy_layer.go`, `resource_layer.go`).

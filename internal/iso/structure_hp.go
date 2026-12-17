@@ -223,7 +223,7 @@ func (f *renderFrame) drawStructureHP() {
 			col = hpHitColor
 		}
 		cx, cy := f.tilePoint(float32(o.X), float32(o.Y))
-		top := cy - f.halfH - tops[[2]int{o.X, o.Y}] - 5*f.cam.Zoom
+		top := cy - tops[[2]int{o.X, o.Y}] - 5*f.cam.Zoom
 		if isHitsFigure(o.Type) && f.p.HPLabels != nil && f.p.HPLabels.Shaper != nil {
 			f.drawHitsFigure(o.Hits, m.hit, cx, top, col, fade)
 			continue
@@ -242,8 +242,8 @@ func (f *renderFrame) drawStructureHP() {
 	f.drawHitNumbers(now, tops)
 }
 
-// tileTops are how tall the tallest object stands on each tile of the room in
-// view with a bar, figure or number, for those to clear it.
+// tileTops are how far above its centre each tile of the room in view with a bar, figure or
+// number reaches as drawn, the stack of objects on it or the tile itself, for those to clear it.
 func (f *renderFrame) tileTops() map[[2]int]float32 {
 	tops := map[[2]int]float32{}
 	for _, o := range f.snap.Objects {
@@ -254,12 +254,9 @@ func (f *renderFrame) tileTops() map[[2]int]float32 {
 	for _, n := range f.p.hp.numbers {
 		tops[[2]int{n.x, n.y}] = 0
 	}
-	for _, o := range f.snap.Objects {
-		t := [2]int{o.X, o.Y}
-		if top, ok := tops[t]; ok {
-			h, _ := objectBoxMetrics(o.Type, f.cam.Zoom)
-			tops[t] = max(top, h)
-		}
+	for t := range tops {
+		top, _ := stackTop(tileObjects(f.snap, t[0], t[1]), f.cam.Zoom)
+		tops[t] = max(top, f.halfH) // over a rampart or road, clear of the tile
 	}
 	return tops
 }
@@ -307,7 +304,7 @@ func (f *renderFrame) drawHitNumbers(now time.Time, tops map[[2]int]float32) {
 		col := hpHitColor
 		col.A = min(1, 2*(1-t))
 		cx, cy := f.tilePoint(float32(n.x), float32(n.y))
-		y := cy - f.halfH - tops[[2]int{n.x, n.y}] - 12*f.cam.Zoom - 6 - hitRise*t
+		y := cy - tops[[2]int{n.x, n.y}] - 12*f.cam.Zoom - 6 - hitRise*t
 		f.cv.DrawText(f.p.HPLabels.Get("−"+hitsFigure(n.amount)), geom.Offset{X: cx, Y: y}, paint.TextAnchor{X: 0.5, Y: 1}, col)
 	}
 }

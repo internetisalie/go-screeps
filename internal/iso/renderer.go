@@ -359,26 +359,22 @@ func (cam Camera) ScreenToWorldTile(pos geom.Offset, sz geom.Size, center *scree
 	return "", 0, 0, false
 }
 
+// pickExtrusionBounds is how high the tile (lx, ly) stands as drawn, its wall's top and the
+// stack of objects on it, and the widest box among them.
 func pickExtrusionBounds(r *worldRoom, ly int, lx int, cam Camera) (float32, float32) {
-	var maxH, sc float32
+	var wall, sc float32
 	if r.hasTerr {
-		t := r.snap.Terrain[ly*GridSize+lx]
-		if t == '1' || t == '3' {
-			maxH = wallHeightFromDepth(wallDepth(r.snap.Terrain, lx, ly), cam.Zoom)
+		if wall = wallTopPx(r.snap.Terrain, lx, ly, cam.Zoom); wall > 0 {
 			sc = 1.0
 		}
 	}
-	for _, obj := range r.snap.Objects {
-		if obj.X == lx && obj.Y == ly && !isSpawningCreep(obj) {
-			if oh, osc := objectBoxMetrics(obj.Type, cam.Zoom); oh > 0 {
-				maxH += oh
-				if osc > sc {
-					sc = osc
-				}
-			}
-		}
+	top, osc := stackTop(tileObjects(r.snap, lx, ly), cam.Zoom)
+	if top == 0 {
+		return wall, sc
 	}
-	return maxH, sc
+	// The box's diamond is the widest in the stack; its top, the stack's.
+	sc = max(sc, osc)
+	return wall + max(top-sc*(BaseH/2)*cam.Zoom, 0), sc
 }
 
 // ScreenToTile maps a logical pixel position inside the canvas to a room tile (0..49),
@@ -414,41 +410,6 @@ func hitIsoBox(px, py, cx, cy, hw, hh, h float32) bool {
 		}
 	}
 	return false
-}
-
-func objectBoxMetrics(typ string, z float32) (height, scale float32) {
-	switch typ {
-	case "constructedWall":
-		return 9.5 * z, 0.9
-	case "source":
-		return 9.5 * z, 0.6
-	case "mineral":
-		return 8.5 * z, 0.55
-	case "controller":
-		return 17 * z, 0.65
-	case "spawn":
-		return 10.5 * z, 0.8
-	case "invaderCore":
-		return 12.5 * z, 0.85
-	case "extension":
-		return 5.5 * z, 0.5
-	case "tower":
-		return 14.5 * z, 0.62
-	case "storage", "terminal", "factory", "lab":
-		return 11 * z, 0.8
-	case "container":
-		return 4 * z, 0.48
-	case "resource":
-		return 3 * z, 0.35
-	case "tombstone", "ruin":
-		return 3.5 * z, 0.4
-	case "creep", "powerCreep":
-		return 6 * z, 0.46
-	case "road", "rampart", "constructionSite":
-		return 0, 1.0
-	default:
-		return 5.5 * z, 0.45
-	}
 }
 
 type worldRoom struct {
@@ -835,30 +796,10 @@ func (f *renderFrame) draw() {
 	// Background
 	f.cv.DrawRect(geom.Rect{W: f.sz.W, H: f.sz.H}, paint.Paint{Color: geom.Hex(0x0f1216)})
 	models.warm(f.cv, time.Now())
-
-	f.snap = f.p.Snap
-	f.cam = f.p.Cam
-	if f.snap == nil || f.cam == nil {
+	if !f.prepare() {
 		f.cv.Restore()
 		return
 	}
-
-	f.halfW = (BaseW / 2) * f.cam.Zoom
-	f.halfH = (BaseH / 2) * f.cam.Zoom
-	f.originX = f.sz.W/2 + f.cam.PanX
-	f.originY = f.sz.H/2 + f.cam.PanY
-
-	f.rooms = buildWorldRooms(f.snap, f.p.Neighbors, f.cam.Rot)
-	if len(f.rooms) == 0 {
-		f.cv.Restore()
-		return
-	}
-	f.multiRoom = len(f.rooms) > 1
-
-	f.pruneFacing()
-	f.prepareRooms()
-	f.indexObjects()
-	f.clipBounds()
 	f.prepareAnimation()
 	f.drawGround()
 	f.drawTraffic()
@@ -870,8 +811,6 @@ func (f *renderFrame) draw() {
 	f.collectRoads()
 	f.drawRoads()
 	f.drawGroundMarks() // above roads, which would hide a path along them; below objects
-	f.collectStructures()
-	f.collectCreeps()
 	f.drawItems()
 	f.drawTileOutlines()
 	f.drawEnergy()
@@ -886,6 +825,32 @@ func (f *renderFrame) draw() {
 	f.drawRuler()
 	f.drawPings()
 	f.cv.Restore()
+}
+
+// prepare works out what the frame draws before any of it is drawn: the rooms in view, each
+// tile's objects, and the objects standing up from the ground in the order they are drawn, back
+// to front. False when there is nothing to draw.
+func (f *renderFrame) prepare() bool {
+	f.snap, f.cam = f.p.Snap, f.p.Cam
+	if f.snap == nil || f.cam == nil {
+		return false
+	}
+	f.halfW = (BaseW / 2) * f.cam.Zoom
+	f.halfH = (BaseH / 2) * f.cam.Zoom
+	f.originX = f.sz.W/2 + f.cam.PanX
+	f.originY = f.sz.H/2 + f.cam.PanY
+	f.rooms = buildWorldRooms(f.snap, f.p.Neighbors, f.cam.Rot)
+	if len(f.rooms) == 0 {
+		return false
+	}
+	f.multiRoom = len(f.rooms) > 1
+	f.pruneFacing()
+	f.prepareRooms()
+	f.indexObjects()
+	f.clipBounds()
+	f.collectStructures()
+	f.collectCreeps()
+	return true
 }
 
 // fitCamera fits a camera that has not been fitted yet. A fitted camera keeps
@@ -1660,6 +1625,10 @@ func (f *renderFrame) collectCreeps() {
 		if ocx+f.halfW < -20 || ocx-f.halfW > f.sz.W+20 || ocy+f.halfH*4 < -40 || ocy-f.extMargin > f.sz.H+40 {
 			continue
 		}
+		// A creep stands on the stack of the tile it is nearest.
+		if tx, ty := int(math.Round(float64(c.fx))), int(math.Round(float64(c.fy))); tx >= 0 && tx < GridSize && ty >= 0 && ty < GridSize {
+			ocy -= stackLift(c.room.byTile[ty*GridSize+tx], f.cam.Zoom)
+		}
 		f.items = append(f.items, drawItem{
 			depth:   c.depth,
 			tieKey:  c.obj.ID,
@@ -1686,43 +1655,27 @@ func (f *renderFrame) drawItems() {
 			drawRaisedCreep(it, f)
 			continue
 		}
-		if objs, ok := it.r.byTile[it.y*GridSize+it.x]; ok {
-			var stackH float32
-			for _, obj := range objs {
-				if obj.Type == "road" || obj.Type == "rampart" || obj.Type == "constructionSite" {
-					continue
-				}
-				oCos, oSin := f.objCos, f.objSin
-				if obj.Type == "tower" {
-					if ang, ok := f.p.resolveTowerFacing(obj); ok {
-						tYaw := f.objYaw + ang
-						oCos, oSin = float32(math.Cos(tYaw)), float32(math.Sin(tYaw))
-					}
-				}
-				drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, oCos, oSin, f.animDur, f.animSec, obj, !f.p.HideHPBars, f.p.resourceColor)
-				if h, _ := objectBoxMetrics(obj.Type, f.cam.Zoom); h > 0 {
-					stackH += h * 0.65
+		stackLifts(it.r.byTile[it.y*GridSize+it.x], f.cam.Zoom, func(obj screeps.RoomObject, lift, _, _ float32) {
+			if obj.Type == "road" || obj.Type == "rampart" || obj.Type == "constructionSite" {
+				return
+			}
+			oCos, oSin := f.objCos, f.objSin
+			if obj.Type == "tower" {
+				if ang, ok := f.p.resolveTowerFacing(obj); ok {
+					tYaw := f.objYaw + ang
+					oCos, oSin = float32(math.Cos(tYaw)), float32(math.Sin(tYaw))
 				}
 			}
-		}
+			drawObject(f.cv, &f.path, it.cx, it.cy-lift, f.halfW, f.halfH, f.cam.Zoom, oCos, oSin, f.animDur, f.animSec, obj, !f.p.HideHPBars, f.p.resourceColor)
+		})
 	}
 }
 
 func drawRaisedCreep(it drawItem, f *renderFrame) {
 	c := it.creep
-	var stackH float32
-	tx := int(math.Round(float64(c.fx)))
-	ty := int(math.Round(float64(c.fy)))
-	if tx >= 0 && tx < GridSize && ty >= 0 && ty < GridSize {
-		for _, st := range c.room.byTile[ty*GridSize+tx] {
-			if h, _ := objectBoxMetrics(st.Type, f.cam.Zoom); h > 0 {
-				stackH += h * 0.65
-			}
-		}
-	}
 	facing := f.p.resolveUnitFacing(c.obj, c.fx, c.fy, c.gfx, c.gfy)
 	cYaw := f.objYaw + facing
-	drawObject(f.cv, &f.path, it.cx, it.cy-stackH, f.halfW, f.halfH, f.cam.Zoom, float32(math.Cos(cYaw)), float32(math.Sin(cYaw)), f.animDur, f.animSec, c.obj, !f.p.HideHPBars, f.p.resourceColor)
+	drawObject(f.cv, &f.path, it.cx, it.cy, f.halfW, f.halfH, f.cam.Zoom, float32(math.Cos(cYaw)), float32(math.Sin(cYaw)), f.animDur, f.animSec, c.obj, !f.p.HideHPBars, f.p.resourceColor)
 }
 
 func (f *renderFrame) drawBorders() {
@@ -2231,14 +2184,6 @@ func (p *Painter) resolveTowerFacing(obj screeps.RoomObject) (float64, bool) {
 	return 0, false
 }
 
-func sdfObjectKind(obj screeps.RoomObject) (kind float32, padX, padTop, padBot float32, ok bool) {
-	m, ok := sdfModels[obj.Type]
-	if obj.Type == "ruin" && ruinStructureType(obj) == "tower" {
-		m = ruinedTowerSDF
-	}
-	return m.kind, m.x, m.top, m.bottom, ok
-}
-
 // ruinStructureType returns the type of the structure a ruin was left by. The server stores it as
 // structure.type; the game API names it structureType.
 func ruinStructureType(obj screeps.RoomObject) string {
@@ -2708,39 +2653,6 @@ func darken(c geom.Color, factor float32) geom.Color {
 func (f *renderFrame) isoCorner(frx, fry float32) (float32, float32) {
 	return f.originX + (frx-fry)*f.halfW, f.originY + (frx+fry)*f.halfH
 }
-
-type sdfDimensions struct{ kind, x, top, bottom float32 }
-
-var sdfModels = map[string]sdfDimensions{
-	"spawn":           {1, 1.65, 1.95, 0.85},
-	"controller":      {2, 1.65, 2.55, 0.85},
-	"source":          {3, 1.50, 1.75, 0.80},
-	"mineral":         {4, 1.50, 1.75, 0.80},
-	"extension":       {5, 1.30, 1.45, 0.75},
-	"tower":           {6, 1.60, 1.90, 0.85},
-	"storage":         {7, 1.60, 1.85, 0.85},
-	"factory":         {19, 1.60, 2.05, 0.85},
-	"container":       {8, 1.25, 1.35, 0.72},
-	"creep":           {9, 1.45, 1.72, 0.76},
-	"powerCreep":      {24, 1.45, 2.40, 0.76},
-	"resource":        {10, 1.10, 1.20, 0.65},
-	"constructedWall": {11, 1.35, 1.40, 0.72},
-	"tombstone":       {12, 1.30, 1.65, 0.72},
-	"ruin":            {12, 1.30, 1.65, 0.72},
-	"extractor":       {13, 1.55, 1.95, 0.82},
-	"keeperLair":      {1, 1.65, 1.95, 0.85}, // the spawn's model, coloured by the theme
-	"link":            {14, 1.32, 1.35, 0.72},
-	"terminal":        {15, 1.50, 1.95, 0.80},
-	"lab":             {18, 1.40, 1.85, 0.80},
-	"invaderCore":     {17, 1.55, 2.05, 0.85},
-	"deposit":         {20, 1.55, 2.70, 0.85},
-	"powerBank":       {21, 1.60, 2.30, 0.85},
-	"powerSpawn":      {22, 1.60, 2.20, 0.85},
-	"observer":        {23, 1.45, 2.30, 0.82},
-}
-
-// ruinedTowerSDF is the model for a ruin left by a tower, in place of the generic ruin headstone.
-var ruinedTowerSDF = sdfDimensions{16, 1.60, 1.90, 0.85}
 
 func inferBodyRole(obj screeps.RoomObject) float32 {
 	// Fallback: infer from body parts.
