@@ -443,9 +443,3 @@ rooms and can go in either order; Phase 5 needs both.
    input held against a run of it and the one being made now marked. The snapshot gives a power
    effect's power, level and length, and what a factory has made of each product (`madeOf`). See
    [ui.md](ui.md#world) and UC-10.3, UC-10.7 and UC-10.8; scene `scene_levelled_factory`.
-
-## Open
-
-- **Default launch.** Whether `./go-screeps -local` starts an industrial preset or keeps
-  `Hivemind vs Raider` beside the industrial presets in the New World dialog. Recommended: keep it
-  until `starter` runs an industrial economy.

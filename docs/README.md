@@ -44,8 +44,7 @@ the work that improves what is there:
 - **Continuous checks** (CQ-20 to CQ-24) once the measurement above gives baselines; fuzzing (CQ-12)
   and graphical comparison (CQ-23) last.
 
-Open decisions, each recommended in its document: the default launch preset ([industry.md](industry.md#open))
-and where the world sits ([world.md](world.md#open)).
+Open decision, recommended in its document: where the world sits ([world.md](world.md#open)).
 
 The [HTN planner](htn.md) waits for a bot that plans operations (expansion, a siege); no item above
 needs one.

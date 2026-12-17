@@ -131,8 +131,14 @@ func (s *coloniesPaneState) coloniesOverview(th *theme.Theme) core.Widget {
 	active := s.selectedColony
 	if len(rooms) == 0 {
 		active = ""
-	} else if !slices.ContainsFunc(rooms, func(c dashboardRoom) bool { return c.name == active }) {
+	} else if owned := func(name string) bool {
+		return slices.ContainsFunc(rooms, func(c dashboardRoom) bool { return c.name == name })
+	}; !owned(active) {
+		// The room World shows, when it is a colony; else the first.
 		active = rooms[0].name
+		if owned(s.Widget().room) {
+			active = s.Widget().room
+		}
 	}
 	s.selectedColony = active
 	var cards []core.Widget

@@ -133,6 +133,9 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	}
 
 	world, loadedSave := restoreSavedWorld(ignoreSaved, statePath, s.warn)
+	if p, ok := newWorldPreset(v, loadedSave); ok {
+		return s.openMatch(v, buildMatch(p, roomName, v.seed, v.strongholds, v.shape)), nil
+	}
 
 	loadWorldSource(loadedSave, v, world, s.warn)
 	if loadedSave == nil {
@@ -146,27 +149,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	attachExisting := migrated || loadedSave != nil
 	switch roster := v.bots.(type) {
 	case embeddedBots:
-		if attachSavedBots(runner, loadedSave, s.warn) {
-			break
-		}
-		primaryOwner := "LuaBot"
-		if attachExisting {
-			_, ownerName := world.RoomOwner(roomName)
-			if ownerName != "" {
-				primaryOwner = ownerName
-			}
-			if err := runner.AttachEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-				s.warn("failed to attach embedded starter bot for %q in %s: %v", primaryOwner, roomName, err)
-			}
-		} else {
-			if err := runner.AddEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-				s.warn("failed to spawn embedded starter bot: %v", err)
-			}
-		}
-
-		// Optional competing Raider Lua bot in an adjacent connected room (default: "auto").
-		attachRival(roster.rival, world, roomName, primaryOwner, v.seed, runner, s.warn)
-
+		s.attachEmbedded(roster, runner, world, loadedSave, roomName, v.seed, attachExisting)
 	case directoryBots:
 		attachDirectories(roster, runner, world, roomName, v.seed, attachExisting, s.warn)
 	}
@@ -185,6 +168,42 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	return runner, nil
 }
 
+// attachEmbedded starts the built-in bots of a launch that names no preset: the saved bots, or
+// the starter at home (its owner's, for a save or migrated database) and the raider beside it.
+func (s *viewerSession) attachEmbedded(roster embeddedBots, runner *lua.LocalRunner, world *engine.World, loadedSave *lua.SaveFile, roomName string, seed int64, attachExisting bool) {
+	if attachSavedBots(runner, loadedSave, s.warn) {
+		return
+	}
+	primaryOwner := "LuaBot"
+	if attachExisting {
+		_, ownerName := world.RoomOwner(roomName)
+		if ownerName != "" {
+			primaryOwner = ownerName
+		}
+		if err := runner.AttachEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
+			s.warn("failed to attach embedded starter bot for %q in %s: %v", primaryOwner, roomName, err)
+		}
+	} else {
+		if err := runner.AddEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
+			s.warn("failed to spawn embedded starter bot: %v", err)
+		}
+	}
+
+	// Optional competing Raider Lua bot in an adjacent connected room (default: "auto").
+	attachRival(roster.rival, world, roomName, primaryOwner, seed, runner, s.warn)
+}
+
+// newWorldPreset is the preset a launch starts a new world as: the one its built-in bots name,
+// when there is no save and the world is generated rather than read from a database.
+func newWorldPreset(v localLaunch, save *lua.SaveFile) (matchPreset, bool) {
+	roster, embedded := v.bots.(embeddedBots)
+	_, generated := v.source.(generatedWorld)
+	if save != nil || !embedded || !generated || roster.preset == "" {
+		return matchPreset{}, false
+	}
+	return presetNamed(roster.preset)
+}
+
 // newRunner is a runner for world as the launch v sets it up: the built-in
 // scripts, the timing window and the NPC scripts.
 func (s *viewerSession) newRunner(v localLaunch, world *engine.World, room string) *lua.LocalRunner {
@@ -199,6 +218,7 @@ func (s *viewerSession) newRunner(v localLaunch, world *engine.World, room strin
 // openMatch drops the local simulation and its autosave and runs m's world,
 // its bots on their scripts.
 func (s *viewerSession) openMatch(v localLaunch, m builtMatch) *lua.LocalRunner {
+	m.developColonies()
 	s.stopRemote()
 	s.stopLocal(true)
 	s.warnings = nil

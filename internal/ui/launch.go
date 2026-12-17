@@ -83,8 +83,10 @@ func (roomDatabase) worldSource()     {}
 func (migratedDatabase) worldSource() {}
 
 type (
-	botRoster     interface{ botRoster() }
-	embeddedBots  struct{ rival string }
+	botRoster interface{ botRoster() }
+	// embeddedBots are the built-in bots. A new generated world starts as preset (a matchPresets
+	// key); with none, it is the starter at home and the raider in rival.
+	embeddedBots  struct{ preset, rival string }
 	directoryBots string
 )
 

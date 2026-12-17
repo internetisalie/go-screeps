@@ -78,21 +78,21 @@ func ownAll(t *testing.T, what string, m builtMatch) {
 // invaders and strongholds as it says.
 func TestMatchPresetPlacement(t *testing.T) {
 	for seed := int64(1); seed <= 20; seed++ {
-		duel := buildMatch(matchPresets[0], "W9N7", seed, true, presets.WorldShape{})
+		duel := buildMatch(mustPreset(t, "duel"), "W9N7", seed, true, presets.WorldShape{})
 		if len(duel.bots) != 2 || duel.bots[0].room != "W9N7" || duel.bots[1].script != "raider" || cheb(duel.bots[1].room, "W9N7") != 1 || !duel.world.Invaders || !duel.world.Strongholds {
 			t.Errorf("seed %d duel: %v, invaders %v, strongholds %v", seed, duel.bots, duel.world.Invaders, duel.world.Strongholds)
 		}
-		solo := buildMatch(matchPresets[1], "W9N7", seed, true, presets.WorldShape{})
+		solo := buildMatch(mustPreset(t, "solo"), "W9N7", seed, true, presets.WorldShape{})
 		if len(solo.bots) != 1 || solo.bots[0].room != "W9N7" || solo.world.Invaders || solo.world.Strongholds {
 			t.Errorf("seed %d solo: %v, invaders %v, strongholds %v", seed, solo.bots, solo.world.Invaders, solo.world.Strongholds)
 		}
-		ffa := buildMatch(matchPresets[2], "W9N7", seed, true, presets.WorldShape{})
+		ffa := buildMatch(mustPreset(t, "ffa"), "W9N7", seed, true, presets.WorldShape{})
 		checkFFA(t, fmt.Sprintf("seed %d FFA", seed), ffa)
 		for _, m := range []builtMatch{duel, solo, ffa} {
 			ownAll(t, fmt.Sprintf("seed %d", seed), m)
 		}
 	}
-	if buildMatch(matchPresets[0], "W9N7", 1, false, presets.WorldShape{}).world.Strongholds {
+	if buildMatch(mustPreset(t, "duel"), "W9N7", 1, false, presets.WorldShape{}).world.Strongholds {
 		t.Error("a launch without strongholds got them")
 	}
 }
@@ -115,7 +115,7 @@ func checkFFA(t *testing.T, what string, m builtMatch) {
 // W5N7's diagonal rooms to the north are source keeper rooms, with no
 // controller: those corners of a 4-Way FFA take the next room out.
 func TestMatchFFABesideKeeperRooms(t *testing.T) {
-	ffa := buildMatch(matchPresets[2], "W5N7", 1, true, presets.WorldShape{})
+	ffa := buildMatch(mustPreset(t, "ffa"), "W5N7", 1, true, presets.WorldShape{})
 	checkFFA(t, "FFA beside keeper rooms", ffa)
 	ownAll(t, "FFA beside keeper rooms", ffa)
 }
@@ -128,7 +128,7 @@ func TestOpenMatchRunsBuiltWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	var s viewerSession
-	m := buildMatch(matchPresets[2], "W9N7", 3, true, presets.WorldShape{})
+	m := buildMatch(mustPreset(t, "ffa"), "W9N7", 3, true, presets.WorldShape{})
 	runner := s.openMatch(localLaunch{statePath: statePath}, m)
 	t.Cleanup(runner.Close)
 	if runner.World() != m.world {
@@ -157,11 +157,15 @@ func TestOpenMatchRunsBuiltWorld(t *testing.T) {
 // The Industry preset starts two hiveminds at RCL 7 with stocked storages, and no invaders or
 // strongholds.
 func TestMatchIndustry(t *testing.T) {
-	p := matchPresets[3]
+	p := mustPreset(t, "industry")
 	if p.title != "Industry" {
-		t.Fatalf("preset 3 is %q", p.title)
+		t.Fatalf("preset industry is %q", p.title)
 	}
 	m := buildMatch(p, "W9N7", 5, true, presets.WorldShape{})
+	if r := m.world.GetRoom("W9N7"); r.FindController().Level == presets.Industry.RCL {
+		t.Fatal("the dialog's build developed the colonies; Start should")
+	}
+	m.developColonies()
 	ownAll(t, "industry", m)
 	if len(m.bots) != 2 || m.bots[0].room != "W9N7" || m.bots[1].script != "starter" || m.world.Invaders || m.world.Strongholds {
 		t.Fatalf("industry: %v, invaders %v, strongholds %v", m.bots, m.world.Invaders, m.world.Strongholds)
@@ -181,7 +185,7 @@ func TestMatchIndustry(t *testing.T) {
 // A match starts its bots on any composition, and a save brings a mix back by its modules.
 func TestOpenMatchRunsCompositionsAndSavesThem(t *testing.T) {
 	var s viewerSession
-	m := buildMatch(matchPresets[0], "W9N7", 3, true, presets.WorldShape{})
+	m := buildMatch(mustPreset(t, "duel"), "W9N7", 3, true, presets.WorldShape{})
 	m.bots[0].script = "defense+economy+scouting"
 	runner := s.openMatch(localLaunch{}, m)
 	t.Cleanup(runner.Close)
@@ -216,7 +220,7 @@ func TestOpenMatchRunsCompositionsAndSavesThem(t *testing.T) {
 // another seed, leaving out a bot whose room has no controller there.
 func TestCurrentBotsStartAgain(t *testing.T) {
 	var s viewerSession
-	m := buildMatch(matchPresets[2], "W9N7", 3, true, presets.WorldShape{})
+	m := buildMatch(mustPreset(t, "ffa"), "W9N7", 3, true, presets.WorldShape{})
 	m.bots[1].script = "economy+raid"
 	runner := s.openMatch(localLaunch{}, m)
 	t.Cleanup(runner.Close)
@@ -280,7 +284,7 @@ func TestCompositionPicks(t *testing.T) {
 // preset's bots stay in the launch room's sector.
 func TestBuildMatchWorldShape(t *testing.T) {
 	shape := presets.WorldShape{Size: presets.WorldSize{Across: 3, Down: 3}}
-	m := buildMatch(matchPresets[2], "W9N7", 3, true, shape)
+	m := buildMatch(mustPreset(t, "ffa"), "W9N7", 3, true, shape)
 	if n := len(m.world.RoomNames()); n != 961 || m.world.Bounds.String() != "W30N30–W0N0" {
 		t.Fatalf("a 3x3 match has %d rooms in %s, want 961 in W30N30–W0N0", n, m.world.Bounds)
 	}
@@ -293,4 +297,14 @@ func TestBuildMatchWorldShape(t *testing.T) {
 	if len(m.bots) != 4 {
 		t.Errorf("%d bots, want 4", len(m.bots))
 	}
+}
+
+// mustPreset is the preset named key.
+func mustPreset(t *testing.T, key string) matchPreset {
+	t.Helper()
+	p, ok := presetNamed(key)
+	if !ok {
+		t.Fatalf("no preset %q", key)
+	}
+	return p
 }

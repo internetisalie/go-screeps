@@ -2,6 +2,7 @@ package ui
 
 import (
 	"log"
+	"strings"
 
 	"github.com/bankai-tensei/gowaku/paint"
 
@@ -20,6 +21,7 @@ type matchBot struct {
 // matchPreset is a world the New World dialog starts: who plays where, and
 // whether invaders raid and strongholds grow.
 type matchPreset struct {
+	key          string // the -preset flag's name for it
 	title, blurb string
 	icon         *paint.Path
 	invaders     bool
@@ -30,24 +32,46 @@ type matchPreset struct {
 }
 
 // matchPresets are the presets the New World dialog offers, the first chosen
-// when it opens.
+// when it opens: Industry, which is also what a new -local world starts as (defaultPreset).
 var matchPresets = []matchPreset{
 	{
-		title: "Hivemind vs Raider", blurb: "Your hivemind against a raider in the room next door.",
+		key: "industry", title: "Industry", blurb: "Two hiveminds at RCL 7 with stocked storages, trading minerals and commodities; no invaders or strongholds.",
+		icon: icons.Glyph("colonies"), place: placeIndustry, develop: &presets.Industry,
+	},
+	{
+		key: "duel", title: "Hivemind vs Raider", blurb: "Your hivemind against a raider in the room next door.",
 		icon: icons.Glyph("target"), invaders: true, strongholds: true, place: placeDuel,
 	},
 	{
-		title: "Sandbox Solo", blurb: "A hivemind alone: no rivals, invaders or strongholds.",
+		key: "solo", title: "Sandbox Solo", blurb: "A hivemind alone: no rivals, invaders or strongholds.",
 		icon: icons.Glyph("flask"), place: placeSolo,
 	},
 	{
-		title: "4-Way FFA", blurb: "Two hiveminds and two raiders, one in each corner around the middle room.",
+		key: "ffa", title: "4-Way FFA", blurb: "Two hiveminds and two raiders, one in each corner around the middle room.",
 		icon: icons.Glyph("bots"), invaders: true, strongholds: true, place: placeFFA,
 	},
-	{
-		title: "Industry", blurb: "Two hiveminds at RCL 7 with stocked storages, trading minerals and commodities; no invaders or strongholds.",
-		icon: icons.Glyph("colonies"), place: placeIndustry, develop: &presets.Industry,
-	},
+}
+
+// defaultPreset is the preset a new -local world starts as when the launch names none.
+const defaultPreset = "industry"
+
+// presetNamed is the preset whose key is name, ignoring case.
+func presetNamed(name string) (matchPreset, bool) {
+	for _, p := range matchPresets {
+		if strings.EqualFold(p.key, strings.TrimSpace(name)) {
+			return p, true
+		}
+	}
+	return matchPreset{}, false
+}
+
+// presetKeys lists the presets' keys, for the -preset flag's help and errors.
+func presetKeys() string {
+	keys := make([]string, len(matchPresets))
+	for i, p := range matchPresets {
+		keys[i] = p.key
+	}
+	return strings.Join(keys, ", ")
 }
 
 // ffaMiddle is the room the 4-Way FFA's corners are around: the room nearest home
@@ -127,9 +151,13 @@ type builtMatch struct {
 	bots  []matchBot
 	// preview is the world as the New World dialog's map draws it.
 	preview worldPreview
+	// title and develop are the preset's: develop, if set, is the level the starter colonies are
+	// taken to when the match starts (developColonies), not when the dialog builds it.
+	title   string
+	develop *presets.Development
 }
 
-// buildMatch makes p's world from seed: the world of shape holding home, as the
+// buildMatch makes p's world from seed, undeveloped (developColonies): the world of shape holding home, as the
 // launch generates it, with p's bots claiming their rooms in home's sector.
 // strongholds is whether the launch allows strongholds at all.
 func buildMatch(p matchPreset, home string, seed int64, strongholds bool, shape presets.WorldShape) builtMatch {
@@ -137,22 +165,29 @@ func buildMatch(p matchPreset, home string, seed int64, strongholds bool, shape 
 	_ = shape.Generate(w, seed, home) // a home that is no room name generates nothing
 	w.SetInvaders(p.invaders)
 	w.SetStrongholds(p.strongholds && strongholds)
-	m := builtMatch{world: w, home: home, seed: seed, preview: previewOf(w)}
+	m := builtMatch{world: w, home: home, seed: seed, preview: previewOf(w), title: p.title, develop: p.develop}
 	for _, b := range p.place(w, home) {
 		if _, err := w.SpawnBot(b.name, b.room); err == nil {
 			m.bots = append(m.bots, b)
 		}
 	}
-	if p.develop != nil {
-		var colonies []presets.Colony
-		for _, b := range m.bots {
-			if b.script == "starter" {
-				colonies = append(colonies, presets.Colony{Name: b.name, Room: b.room})
-			}
-		}
-		if err := presets.Develop(w, colonies, *p.develop); err != nil {
-			log.Printf("%s preset: %v", p.title, err)
+	return m
+}
+
+// developColonies takes m's starter colonies to the preset's level, once. It takes most of a
+// second for Industry, so the New World dialog leaves it to Start.
+func (m *builtMatch) developColonies() {
+	if m.develop == nil {
+		return
+	}
+	var colonies []presets.Colony
+	for _, b := range m.bots {
+		if b.script == "starter" {
+			colonies = append(colonies, presets.Colony{Name: b.name, Room: b.room})
 		}
 	}
-	return m
+	if err := presets.Develop(m.world, colonies, *m.develop); err != nil {
+		log.Printf("%s preset: %v", m.title, err)
+	}
+	m.develop = nil
 }

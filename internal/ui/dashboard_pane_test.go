@@ -117,3 +117,17 @@ func TestColoniesSectorShipments(t *testing.T) {
 		t.Error("a sector map without the setting has a Shipments switch")
 	}
 }
+
+// The Colonies page starts on the colony World shows, or on the first when World shows none.
+func TestColoniesStartOnTheViewedColony(t *testing.T) {
+	runner := newColoniesRunner(t)
+	defer runner.Close()
+	opts := gowakutest.Options{Fonts: testFonts, Width: 1400, Height: 800, Theme: viewerTheme(), Dark: true}
+	for room, want := range map[string]string{"W2N1": "W2N1", "W5N5": "W1N1"} {
+		var m coloniesModel
+		gowakutest.New(t, coloniesPane{model: &m, runner: runner, room: room}, opts)
+		if m.selectedColony != want {
+			t.Errorf("World on %s: the page starts on %q, want %q", room, m.selectedColony, want)
+		}
+	}
+}

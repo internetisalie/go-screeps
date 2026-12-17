@@ -17,8 +17,11 @@ make build
 ./go-screeps -local -room W9N7
 ```
 
-This generates a world around W9N7, starts the starter bot there and a Raider
-bot in a connected neighbour, and opens the viewer. The world and the bots'
+This generates the sector around W9N7 as the Industry preset: two starter
+colonies, in W9N7 and the room diagonal to it, developed to RCL 7 with stocked
+storages, trading and refining with no invaders. `-preset duel` starts the
+starter in W9N7 against a Raider bot in a connected neighbour instead. The viewer
+then opens. The world and the bots'
 `Memory` are saved every 100 ticks and on exit, to `world_state.json` in the
 working directory if one exists there, otherwise under the user config
 directory (`go-screeps/world_state.json`); the next launch resumes from it.
@@ -60,10 +63,11 @@ On the World page:
 | --- | --- | --- |
 | `-local` | off | Run the embedded engine and Lua bots. |
 | `-room` | `W9N7` | The room to open, and the starter bot's home in a new world. |
+| `-preset` | `industry` | What a new world starts as, as the New World dialog's presets: `industry`, `duel` (Hivemind vs Raider), `solo` or `ffa`. A save, `-db` or `-bot` keeps its own world. |
 | `-state` | see above | Save file for the world and bot memories; empty disables saving. |
 | `-seed` | `42` | Seed for a generated world. |
 | `-tick` | `250ms` | Initial tick period. |
-| `-rival` | `auto` | Room for the Raider bot; `auto` picks a connected neighbour, empty disables it. |
+| `-rival` | `auto` | Room for the duel's Raider bot; `auto` picks a connected neighbour, empty disables it. Given without `-preset`, it starts the duel. |
 | `-bot` | | Comma-separated `Name=Dir@Room` bots loaded from directories, in place of the embedded pair. |
 | `-db` | | Import rooms from a Screeps `db.json`. |
 | `-migrate` | off | With `-db`, import the full live state: structures, creeps and game time. |

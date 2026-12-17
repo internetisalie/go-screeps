@@ -141,6 +141,7 @@ func Run() error {
 	dbPath := flag.String("db", "", "Optional path to Screeps db.json to import rooms from in -local mode")
 	statePath := flag.String("state", defaultStatePath(), "Path to auto-save/load local world + Lua Memory state (empty disables persistence)")
 	botSpec := flag.String("bot", "", "Optional comma-separated Name=Dir@Room bots for -local mode")
+	preset := flag.String("preset", defaultPreset, "World a new -local world starts as: "+presetKeys()+" (as the New World dialog's presets)")
 	rival := flag.String("rival", "auto", "Rival room for competing embedded raider Lua bot in -local mode ('auto' picks a connected neighbor, '' disables)")
 	tick := flag.Duration("tick", 250*time.Millisecond, "Tick period in -local mode")
 	timings := flag.Int("tick-timings", 0, "Log elapsed time by tick phase every N completed local ticks (0 disables)")
@@ -190,9 +191,9 @@ func Run() error {
 	} else if path != "" {
 		source = roomDatabase(path)
 	}
-	var roster botRoster = embeddedBots{rival: *rival}
-	if spec := strings.TrimSpace(*botSpec); spec != "" {
-		roster = directoryBots(spec)
+	roster, err := launchRoster(*preset, *rival, *botSpec)
+	if err != nil {
+		return err
 	}
 	localSim := localLaunch{
 		source: source, bots: roster, statePath: *statePath, tickPeriod: *tick, timingWindow: *timings, seed: *seed, npcKeeper: *npcKeeper, npcInvader: *npcInvader, strongholds: *strongholds,
@@ -222,6 +223,46 @@ func Run() error {
 	return gowaku.Run(app)
 }
 
+// launchPreset is the preset key a new -local world starts as. -rival places the raider of the
+// Hivemind vs Raider world, so naming it without -preset starts that world.
+// set holds the flags given on the command line (setFlags).
+func launchPreset(name string, set map[string]bool) (string, error) {
+	if set["rival"] && !set["preset"] {
+		return "", nil
+	}
+	if strings.EqualFold(strings.TrimSpace(name), "duel") {
+		return "", nil // the duel as -rival sets it up
+	}
+	p, ok := presetNamed(name)
+	if !ok {
+		return "", fmt.Errorf("-preset %q: want one of %s", name, presetKeys())
+	}
+	if set["rival"] {
+		return "", fmt.Errorf("-rival places the duel's raider and cannot be combined with -preset %s", p.key)
+	}
+	return p.key, nil
+}
+
+// launchRoster is the launch's bots: the -bot directories, or the built-in bots in the world
+// -preset names.
+func launchRoster(preset, rival, botSpec string) (botRoster, error) {
+	if spec := strings.TrimSpace(botSpec); spec != "" {
+		return directoryBots(spec), nil
+	}
+	chosen, err := launchPreset(preset, setFlags())
+	if err != nil {
+		return nil, err
+	}
+	return embeddedBots{preset: chosen, rival: rival}, nil
+}
+
+// setFlags are the names of the flags given on the command line.
+func setFlags() map[string]bool {
+	set := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	return set
+}
+
 // chooseLaunch is how the viewer starts: the scene -scene names, the local world, or the server.
 func chooseLaunch(local bool, scene string, remote remoteLaunch, localSim localLaunch) (launchMode, error) {
 	if name := strings.TrimSpace(scene); name != "" {
@@ -248,13 +289,13 @@ func checkLaunchModeFlags(local bool, botSpec string) error {
 			if local {
 				conflict = fmt.Errorf("-%s is only valid for a remote session", f.Name)
 			}
-		case "migrate", "db", "state", "bot", "rival", "tick", "tick-timings", "seed", "strongholds", "world-size", "highways":
+		case "migrate", "db", "state", "bot", "rival", "preset", "tick", "tick-timings", "seed", "strongholds", "world-size", "highways":
 			if !local {
 				conflict = fmt.Errorf("-%s requires -local", f.Name)
 			}
 		}
-		if f.Name == "rival" && strings.TrimSpace(botSpec) != "" {
-			conflict = fmt.Errorf("-rival configures embedded bots and cannot be combined with -bot")
+		if (f.Name == "rival" || f.Name == "preset") && strings.TrimSpace(botSpec) != "" {
+			conflict = fmt.Errorf("-%s configures embedded bots and cannot be combined with -bot", f.Name)
 		}
 	})
 	if conflict != nil {

@@ -573,7 +573,13 @@ the format is in [engine.md](engine.md#persistence).
   worlds** and **Scenes**. **Preset worlds** is three steps under a stepper (**World**, **Players**, **Start**),
   each with **Back** and **Next**. Every step's page is the same height (`newWorldBodyHeight`, the World
   step's), so the dialog and its stepper stay put; a longer list of players scrolls. **World**: on the
-  left, a choice of world and a **Seed** field (a random seed when it opens, **Random** for another):
+  left, a choice of world and a **Seed** field (a random seed when it opens, **Random** for another).
+  The presets are `matchPresets`, Industry first and chosen when the dialog opens; a new `-local` world
+  starts as the one `-preset` names (`industry` by default):
+  - **Industry**: `Hivemind` in the launch room and `Hivemind 2` in the room diagonal to it toward
+    the south-east (or the next one out with a controller), developed to RCL 7 by the starter's own
+    planner with stocked storages (`presets.Develop`) when the world starts, not while the dialog
+    shows it; invaders and strongholds off.
   - **Hivemind vs Raider**: `Hivemind` (the starter scripts) in the launch room and `Raider` in the room
     the launch's automatic rival would take; invaders on, strongholds as the launch allows.
   - **Sandbox Solo**: `Hivemind` alone; invaders and strongholds off.
@@ -582,9 +588,6 @@ the format is in [engine.md](engine.md#persistence).
     strongholds as the launch allows. The middle room (`ffaMiddle`) is the room nearest the launch
     room whose corners all miss the highways and the keeper rooms: room 2 or 8 of the sector on each
     axis, so W8N8 for W9N7.
-  - **Industry**: `Hivemind` in the launch room and `Hivemind 2` in the room diagonal to it toward
-    the south-east (or the next one out with a controller), developed to RCL 6 by the starter's own
-    planner with stocked storages (`presets.Develop`); invaders and strongholds off.
   - **Current bots**: the bots playing now, each in its home room (the one the Bots rail names) on its
     script or folder, invaders on and strongholds as the launch allows; a bot whose room has no
     controller in the new rooms is left out, and the summary counts it. For an imported world (`-db`,
