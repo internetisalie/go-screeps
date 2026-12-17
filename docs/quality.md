@@ -6,7 +6,7 @@ baseline, and where the code should be separated to compose. The [Roadmap](READM
 the work in [Open](#open) with the features.
 
 **Status (2026-12-17):** no reproduced defect is open. Lint and vet are clean and no function exceeds the complexity limit, but 78 sit at 14 or 15. Go statement
-coverage was 72.8% on 2026-12-14; the renderer is the largest gap.
+coverage is 74.5% (`make coverage`, run by CI on every push); the renderer is the largest gap.
 
 ## Baseline
 
@@ -48,25 +48,31 @@ coverage of at least 80% overall and 90% each in the engine and runtime, and two
 
 ## Coverage
 
-**Go statement coverage was 18,930 of 26,006 statements (72.8%) on 2026-12-14**, each package counted
-once from its own profile; `internal/engine`, `internal/lua`, `internal/iso` and `internal/ui` are as
-measured on 2026-12-17. Coverage of embedding and shader-support Go does not measure Lua or HLSL execution.
+**Go statement coverage is 74.5% (2026-12-17)**, from `make coverage`: every package by the unit, UI
+and integration tests in one run, so each statement is counted once and a package with no tests counts at
+0%. CI's `coverage` job runs it on every push, keeps `coverage.out`, `coverage.txt` (a line a package and
+the total) and `test-results.json` (`go test -json`) as an artifact, and sends the results and coverage
+to UniTrack (`unitrack.internetisalie.net`, project `internetisalie/go-screeps`) once the repository has
+the `UNITRACK_TOKEN` secret. Coverage of embedding and shader-support Go does not measure Lua
+or HLSL execution.
 
 | Package | Coverage | Package | Coverage |
 | --- | ---: | --- | ---: |
-| `bots` | 96.4% | `internal/iso/shaders` | 96.3% |
-| `internal/ui/icons` | 94.2% | `internal/htn` | 93.3% |
-| `internal/behave` | 93.3% | `internal/presets` | 92.2% |
-| `internal/desktop` | 88.5% | `internal/engine` | 85.3% |
-| `internal/lua` | 82.8% | `internal/ui` | 75.0% |
-| `internal/screeps` | 51.7% | `cmd/sim-bench` | 36.5% |
-| `internal/ui/widgets` | 32.3% | `internal/iso` | 29.8% |
-| `cmd/go-screeps` | 0% | `cmd/scenario` | 0% |
+| `bots` | 96.4% | `internal/screeps` | 51.7% |
+| `internal/iso/shaders` | 96.3% | `cmd/sim-bench` | 36.3% |
+| `internal/ui/icons` | 94.2% | `internal/ui/widgets` | 32.3% |
+| `internal/htn` | 93.3% | `internal/iso` | 31.1% |
+| `internal/behave` | 93.3% | `internal/ui/style` | 0.0% |
+| `internal/presets` | 92.2% | `internal/screeps/screepstest` | 0.0% |
+| `internal/desktop` | 88.5% | `cmd/type-spacing` | 0.0% |
+| `internal/engine` | 85.5% | `cmd/scenario` | 0.0% |
+| `internal/lua` | 82.8% | `cmd/go-screeps` | 0.0% |
+| `internal/ui` | 75.1% | `bots/shared` | 0.0% |
 
 The most uncovered statements are in `internal/iso/renderer.go` (1,243),
-`internal/lua/api.go` (271), `cmd/sim-bench/main.go` (233), `internal/engine/world.go` (183),
-`internal/screeps/client.go` (175), `internal/ui/snapshot_dialog.go` (149) and `internal/ui/app.go`
-(141).
+`internal/lua/api.go` (271), `cmd/sim-bench/main.go` (233), `internal/screeps/client.go` (175),
+`internal/engine/world.go` (174), `internal/ui/app.go` (152) and `internal/ui/snapshot_dialog.go`
+(149).
 
 The factory and deposit cards' rows and the shared `heroRow` and `resourceTable` have no coverage; the
 power cards beside them are covered.
@@ -160,14 +166,12 @@ snapshots, render preparation and spawn arbitration have none.
 
 ## Measuring
 
-From the repository root:
+From the repository root, as CI runs them:
 
 ```sh
-go vet ./...
-make lint
-go run ./cmd/type-spacing
-go test -count=1 -timeout 10m -coverprofile=coverage.out ./...
-go tool cover -func=coverage.out
+make vet lint fmt-check
+make test-unit test-ui test-integration
+make coverage   # coverage.out, and coverage.txt by package
 ```
 
 Not yet measured: a race-detector run, the picking check by mouse, and a sustained performance run.
@@ -180,7 +184,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | ID | Priority | Effort | Work, and how it is checked |
 | --- | --- | --- | --- |
 | CQ-06 | Should | S | Lua annotations and examples match both arbiters. |
-| CQ-07 | Should | S | Package and aggregate Go coverage published in CI with one denominator. |
 | CQ-08 | Should | S | Engine and monitoring timed apart; the phases account for the elapsed time. |
 | CQ-09 | Should | M | Productivity and Lua-error checks in the controlled replays. |
 | CQ-10 | Should | M | Repeatable hot-path benchmarks with allocation counts. |
@@ -192,7 +195,7 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-17 | Should | M | Strategy dependencies validated at load; stock, custom and invalid mixes tested. |
 | CQ-18 | Should | L | One simulation setup policy: viewer and benchmark agree on ownership and scripts for each restore mode. |
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |
-| CQ-20 | Should | S | Coverage regression checks, once CQ-07 gives a stable baseline. |
+| CQ-20 | Should | S | Coverage regression checks against the `make coverage` baseline, once it is stable over a few weeks of pushes. |
 | CQ-21 | Should | S | Scheduled race-detector runs with failure logs kept. |
 | CQ-22 | Should | M | Scheduled benchmark comparisons on the CQ-10 fixtures. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |

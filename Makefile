@@ -12,7 +12,7 @@ CREEP_ROLES := 00 01 02 03 04 05 06 07 08 09 10 11
 SHADER_FILES := $(SHADER_DIR)/terrain $(foreach k,$(OBJECT_KINDS),$(SHADER_DIR)/objects_k$(k)) \
 	$(foreach r,$(CREEP_ROLES),$(SHADER_DIR)/objects_k09_r$(r))
 
-.PHONY: all build test test-unit test-ui test-integration vet vulnerability bench shaders snapshot clean run scenario
+.PHONY: all build test test-unit test-ui test-integration coverage vet vulnerability bench shaders snapshot clean run scenario
 
 all: build
 
@@ -40,6 +40,17 @@ test-ui:
 
 test-integration:
 	go test -count=1 -timeout 30m -run '$(INTEGRATION)' ./...
+
+# Coverage of every package by all three kinds of test in one run, so each statement is counted
+# once and a package with no tests counts at 0%: coverage.out, test-results.json (go test -json,
+# what UniTrack ingests with it), and coverage.txt with a line a package and the total.
+coverage:
+	go test -json -count=1 -timeout 30m -coverprofile=coverage.out ./... > test-results.json; \
+		status=$$?; \
+		grep -o '"Package":"[^"]*","Output":"\(ok  \)\?\\t[^"]*coverage: [0-9.]*%' test-results.json \
+		| sed 's/"Package":"\([^"]*\)".*coverage: \([0-9.]*%\)/\1 \2/' | sort -k2 -rn > coverage.txt; \
+		exit $$status
+	go tool cover -func=coverage.out | awk '/^total:/ {print "total " $$NF}' | tee -a coverage.txt
 
 vet:
 	go vet ./...

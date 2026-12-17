@@ -19,3 +19,8 @@ world_state.json.tmp
 # docs and the UI use (docs/mockups/*.jpg, internal/ui/art/*.png).
 /docs/mockups/*.png
 /docs/art/
+
+# Coverage (make coverage)
+/coverage.out
+/coverage.txt
+/test-results.json

@@ -79,6 +79,59 @@ jobs:
       - name: Integration tests
         run: make test-integration
 
+  coverage:
+    runs-on: act-ci
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Every package by all three kinds of test in one run: one denominator.
+      - name: Coverage
+        run: make coverage
+
+      - name: Coverage by package
+        if: ${{ always() }}
+        run: cat coverage.txt
+
+      # Test results and coverage to UniTrack (tier2), for trends and flaky tests. It is skipped
+      # until the repository has the UNITRACK_TOKEN secret, an INGEST token minted in UniTrack.
+      # The header goes to curl on stdin, so the token is never on a command line.
+      - name: Ingest into UniTrack
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          UNITRACK_TOKEN: ${{ secrets.UNITRACK_TOKEN }}
+          UNITRACK_URL: ${{ vars.UNITRACK_URL || 'https://unitrack.internetisalie.net' }}
+        run: |
+          if [ -z "$UNITRACK_TOKEN" ]; then echo "no UNITRACK_TOKEN secret: not ingested"; exit 0; fi
+          git ls-files > sources.txt
+          printf 'Authorization: Bearer %s\n' "$UNITRACK_TOKEN" | curl -fsS --retry 3 --retry-connrefused \
+            -X POST "${UNITRACK_URL}/api/v1/ingest" -H @- \
+            -F "project=internetisalie/go-screeps" \
+            -F "branch=${GITHUB_REF_NAME}" \
+            -F "commit=${GITHUB_SHA}" \
+            -F "ciProvider=gitea" \
+            -F "buildName=${GITHUB_WORKFLOW} #${GITHUB_RUN_NUMBER}" \
+            -F "buildUrl=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            -F "junit=@test-results.json" \
+            -F "jacoco=@coverage.out" \
+            -F "sourceManifest=@sources.txt"
+
+      # Gitea's runner has no artifact service for v4; this node20 build of v3 is the fleet's pin.
+      - name: Upload coverage
+        uses: actions/upload-artifact@v3.2.2-node20
+        with:
+          name: go-screeps-coverage-${{ github.sha }}
+          path: |
+            coverage.out
+            coverage.txt
+            test-results.json
+          if-no-files-found: error
+
   vulnerability:
     runs-on: act-ci
     timeout-minutes: 10
