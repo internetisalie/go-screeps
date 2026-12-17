@@ -117,6 +117,19 @@ func factoryRoom(t *testing.T, store map[string]int) (*World, *Room, string, *En
 
 // produce makes a recipe's amount from its components, and the factory cools down for the
 // recipe's cooldown from the tick the bot saw (factories/produce.js). A second call the same
+// A levelled commodity made counts in LevelledProduced as well as CommoditiesProduced.
+func TestFactoryLevelledProduced(t *testing.T) {
+	w, _, owner, f := factoryRoom(t, nil)
+	w.TrackOutput()
+	w.Lock()
+	w.noteProduced(w.Rooms[f.Room], f, ResourceComposite, 20)
+	w.noteProduced(w.Rooms[f.Room], f, ResourceWire, 5)
+	w.Unlock()
+	if out := w.ColonyOutput(owner); out.CommoditiesProduced != 25 || out.LevelledProduced != 20 {
+		t.Errorf("CommoditiesProduced %d, LevelledProduced %d, want 25 and 20", out.CommoditiesProduced, out.LevelledProduced)
+	}
+}
+
 // tick replaces the first.
 func TestFactoryProduce(t *testing.T) {
 	w, _, owner, f := factoryRoom(t, map[string]int{ResourceUtrium: 600, ResourceEnergy: 250})
@@ -140,12 +153,6 @@ func TestFactoryProduce(t *testing.T) {
 	}
 	if out := w.ColonyOutput(owner); out.CommoditiesProduced != 100 || out.LevelledProduced != 0 {
 		t.Errorf("CommoditiesProduced %d, LevelledProduced %d, want 100 and 0", out.CommoditiesProduced, out.LevelledProduced)
-	}
-	w.Lock()
-	w.noteProduced(w.Rooms[f.Room], f, ResourceComposite, 20)
-	w.Unlock()
-	if out := w.ColonyOutput(owner); out.CommoditiesProduced != 120 || out.LevelledProduced != 20 {
-		t.Errorf("after 20 composite: CommoditiesProduced %d, LevelledProduced %d", out.CommoditiesProduced, out.LevelledProduced)
 	}
 	if f.ActionLog["produce"] == (ActionTarget{}) {
 		t.Error("no produce action logged")

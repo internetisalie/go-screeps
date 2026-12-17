@@ -573,22 +573,7 @@ func TestFactoryLevelDoneWhen(t *testing.T) {
 		t.Fatal(err)
 	}
 	starter := world.UserByName[home]
-	world.Lock()
-	if world.UserPower == nil {
-		world.UserPower = map[string]int{}
-	}
-	world.UserPower[starter] = 9000
-	stocked := false
-	for _, e := range world.Rooms["W9N7"].Entities {
-		if e.Type == engine.StructureStorage && e.User == starter {
-			e.AddStore(engine.ResourceOps, 1000)
-			stocked = true
-		}
-	}
-	world.Unlock()
-	if !stocked {
-		t.Fatal("the starter has no storage in W9N7")
-	}
+	giveGPL3AndOps(t, world, starter, "W9N7")
 	world.TrackOutput()
 	for i := 1; i <= factoryLevelDoneWhenTicks; i++ {
 		runner.StepTick()
@@ -602,11 +587,35 @@ func TestFactoryLevelDoneWhen(t *testing.T) {
 			return
 		}
 	}
+	t.Errorf("after %d ticks: %+v; holds %v", factoryLevelDoneWhenTicks, world.ColonyOutput(starter), commoditiesHeld(world, starter))
+}
+
+// giveGPL3AndOps sets user's power processed to 9,000 (GPL 3) and puts 1,000 ops in its storage in
+// room.
+func giveGPL3AndOps(t *testing.T, world *engine.World, user, room string) {
+	t.Helper()
+	world.Lock()
+	defer world.Unlock()
+	if world.UserPower == nil {
+		world.UserPower = map[string]int{}
+	}
+	world.UserPower[user] = 9000
+	for _, e := range world.Rooms[room].Entities {
+		if e.Type == engine.StructureStorage && e.User == user {
+			e.AddStore(engine.ResourceOps, 1000)
+			return
+		}
+	}
+	t.Fatalf("the starter has no storage in %s", room)
+}
+
+// commoditiesHeld is what user holds of factory products and components.
+func commoditiesHeld(world *engine.World, user string) map[string]int {
 	held := map[string]int{}
-	for res, n := range world.UserStock(starter) {
+	for res, n := range world.UserStock(user) {
 		if _, ok := engine.Commodities[res]; ok && n > 0 {
 			held[res] = n
 		}
 	}
-	t.Errorf("after %d ticks: %+v; holds %v", factoryLevelDoneWhenTicks, world.ColonyOutput(starter), held)
+	return held
 }
