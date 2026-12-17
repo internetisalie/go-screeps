@@ -5,19 +5,26 @@ renderer, tooling and tests: known defects with their reproductions, the coverag
 baseline, and where the code should be separated to compose. The [Roadmap](README.md#roadmap) orders
 the work in [Open](#open) with the features.
 
-**Status (2026-12-14):** no reproduced defect is open; one suspected mismatch in picking is unchecked
-(CQ-11). Lint and vet are clean and no function exceeds the complexity limit. Go statement coverage is
-72.8%; the renderer is the largest gap.
+**Status (2026-12-17):** no reproduced defect is open; one suspected mismatch in picking is unchecked
+(CQ-11). Lint and vet are clean and no function exceeds the complexity limit, but 81 sit at 14 or 15,
+most of them switches on an object's type that every new structure must extend (CQ-25). Go statement
+coverage was 72.8% on 2026-12-14; the renderer is the largest gap.
 
 ## Suspected defects
 
 ### Picking against drawing on a stack (CQ-11)
 
 `internal/iso/renderer.go` `pickExtrusionBounds` adds each object's full height to a tile's stack;
-`drawItems` and `drawRaisedCreep` raise the next object by 65% of each height. Picking also takes the
-wall height without the per-tile variation `wallTopPx` (`internal/iso/wall_lift.go`) draws, at most
-0.45 px per unit of zoom. Whether either is a visible selection error is not checked: click the top and
-sides of a stack on a wall tile in the running viewer before changing it.
+`drawItems` and `drawRaisedCreep` raise the next object by 65% of each height, a factor each repeats.
+Picking also takes the wall height without the per-tile variation `wallTopPx` (`internal/iso/wall_lift.go`)
+draws, at most 0.45 px per unit of zoom. Whether either is a visible selection error is not checked: click
+the top and sides of a stack on a wall tile in the running viewer before changing it.
+
+Each type's height is set twice: `objectBoxMetrics` (picking, stacking and HP bars) and `sdfModels` (the
+model drawn), and the two do not follow one scale (a spawn drawn 1.95 tall stands 10.5 per unit of zoom, a
+tower drawn 1.90 tall 14.5). The power bank, power spawn, observer, deposit, link, extractor and keeper
+lair are missing from `objectBoxMetrics` and take its 5.5 default, though drawn about as tall as the
+controller, which it gives 17. One table for both, with a test that they agree, is part of CQ-11.
 
 ## Baseline
 
@@ -25,29 +32,32 @@ Line counts include comments and blank lines; test counts are function declarati
 
 | Source | Files | Lines |
 | --- | ---: | ---: |
-| Go excluding `_test.go` | 238 | 58,571 |
-| Go tests | 192 | 27,517 |
-| Lua outside scenarios | 46 | 13,412 |
-| Lua scenarios | 14 | 2,252 |
-| **Total** | **490** | **101,752** |
+| Go excluding `_test.go` | 247 | 61,249 |
+| Go tests | 208 | 30,212 |
+| Lua outside scenarios | 49 | 14,560 |
+| Lua scenarios | 16 | 2,525 |
+| **Total** | **520** | **108,546** |
 
-There are 677 Go tests, 62 Lua scenario tests, three Go benchmarks and no Go fuzz tests. Over 2,564
+There are 746 Go tests, 72 Lua scenario tests, three Go benchmarks and no Go fuzz tests. Over 2,689
 non-test Go functions and methods, counting branches, cases and short-circuit operators, the median
-complexity is 4, the 95th percentile 12 and the maximum 15 (41 functions), the `gocyclo` limit in
-`.golangci.yml`.
+complexity is 4, the 95th percentile 12 and the maximum 15 (44 functions, 81 at 14 or 15), the
+`gocyclo` limit in `.golangci.yml`.
 
 | Largest files | Lines | Responsibilities to separate |
 | --- | ---: | --- |
-| `internal/lua/api.go` | 3,129 | Values, API registration, game state, rooms, actions and pathfinding |
-| `internal/iso/renderer.go` | 3,113 | Projection, picking, visibility, animation and drawing |
-| `bots/shared/roles.lua` | 2,506 | Creep roles, navigation and intelligence |
-| `bots/shared/planner.lua` | 1,992 | Layout, road planning and construction placement |
-| `internal/engine/world.go` | 1,705 | World lifecycle, players and entities |
+| `internal/lua/api.go` | 3,229 | Values, API registration, game state, rooms, actions and pathfinding |
+| `internal/iso/renderer.go` | 3,141 | Projection, picking, visibility, animation and drawing |
+| `bots/shared/roles.lua` | 2,520 | Creep roles, navigation and intelligence |
+| `bots/shared/planner.lua` | 2,031 | Layout, road planning and construction placement |
+| `internal/engine/world.go` | 1,790 | World lifecycle, players, entities and snapshots |
 | `bots/shared/combat.lua` | 1,288 | Coordination and individual execution |
-| `internal/engine/creep_requests.go` | 1,133 | Validation and application by intent family |
+| `internal/engine/creep_requests.go` | 1,145 | Validation and application by intent family |
 | `internal/lua/api_portability.go` | 948 | Compatibility bindings |
 
-These eight hold about 22% of non-test, non-scenario Go and Lua lines. Size points at mixed
+These eight hold about 21% of non-test, non-scenario Go and Lua lines. Phase 4's power spawn and
+observer bindings went into `api.go`; only the power creep's have a file of their own
+(`internal/lua/powercreeps.go`, with its own `pushCode` return helper where the rest of the API repeats
+`PushingNext1` 95 times). Size points at mixed
 responsibilities; moving code between files alone does not make it compose.
 
 **Targets:** lint and vet clean and complexity at most 15 (enforced); a 95th percentile of 10, Go
@@ -56,24 +66,28 @@ coverage of at least 80% overall and 90% each in the engine and runtime, and two
 
 ## Coverage
 
-**Go statement coverage is 18,930 of 26,006 statements (72.8%)**, each package counted once from its
-own profile. Coverage of embedding and shader-support Go does not measure Lua or HLSL execution.
+**Go statement coverage was 18,930 of 26,006 statements (72.8%) on 2026-12-14**, each package counted
+once from its own profile; `internal/engine`, `internal/lua`, `internal/iso` and `internal/ui` are as
+measured on 2026-12-17. Coverage of embedding and shader-support Go does not measure Lua or HLSL execution.
 
 | Package | Coverage | Package | Coverage |
 | --- | ---: | --- | ---: |
 | `bots` | 96.4% | `internal/iso/shaders` | 96.3% |
 | `internal/ui/icons` | 94.2% | `internal/htn` | 93.3% |
 | `internal/behave` | 93.3% | `internal/presets` | 92.2% |
-| `internal/desktop` | 88.5% | `internal/engine` | 84.7% |
-| `internal/lua` | 82.0% | `internal/ui` | 74.3% |
+| `internal/desktop` | 88.5% | `internal/engine` | 85.3% |
+| `internal/lua` | 82.8% | `internal/ui` | 75.0% |
 | `internal/screeps` | 51.7% | `cmd/sim-bench` | 36.5% |
-| `internal/ui/widgets` | 32.3% | `internal/iso` | 19.0% |
+| `internal/ui/widgets` | 32.3% | `internal/iso` | 22.3% |
 | `cmd/go-screeps` | 0% | `cmd/scenario` | 0% |
 
-The most uncovered statements are in `internal/iso/renderer.go` (1,433, a fifth of all),
-`internal/lua/api.go` (268), `cmd/sim-bench/main.go` (233), `internal/engine/world.go` (185),
+The most uncovered statements are in `internal/iso/renderer.go` (1,420, a fifth of all),
+`internal/lua/api.go` (271), `cmd/sim-bench/main.go` (233), `internal/engine/world.go` (183),
 `internal/screeps/client.go` (175), `internal/ui/snapshot_dialog.go` (149) and `internal/ui/app.go`
 (141).
+
+The factory and deposit cards' rows and the shared `heroRow` and `resourceTable` have no coverage; the
+power cards beside them are covered.
 
 The UI tests need fonts: on a machine with none installed, font discovery fails and text layout panics
 (CQ-05). Copying the Go TrueType fonts into `$XDG_DATA_HOME/fonts` is enough.
@@ -128,6 +142,30 @@ snapshots, render preparation and spawn arbitration have none.
 - **Renderer.** Camera, picking, visibility, terrain, ordered draw lists, objects, animation, overlays
   and effects separate, with frame orchestration left in the renderer and the engine and HTN still
   independent of the desktop framework.
+- **Object types.** A new structure means editing 47 switches on an object's type (24 in the engine,
+  9 in the viewer's cards, 8 in the renderer, 6 in the Lua API), and the lists have drifted:
+  `entityHasStore` (`internal/lua/api.go`) names labs and terminals but finds factories and power
+  spawns only through their capacity, and `dbObject.install` (`world.go`) keeps a list of its own. The
+  type constants are spread over seven files. One table of structure kinds in the engine (store setup,
+  has-store, look type, import class, Lua prototype) for the switches to read keeps them in step
+  (CQ-25). The viewer repeats `"creep" || "powerCreep"` 20 times where the engine has
+  `Entity.IsCreepLike`, and compares types to string literals 54 times beside 44 uses of the engine's
+  constants.
+- **Viewer reads of the snapshot.** 59 `Raw[...]` reads and 28 `float64` assertions in `internal/ui` and
+  `internal/iso` decode fields by hand; capacities the engine owns are repeated (`iso/power.go` the power
+  spawn's 100 and a bank's 5,000-tick decay, `iso/labs.go` a lab's 3,000, `ui/entity_card.go` 50 a CARRY
+  part); store capacity is read in two places and the iso one reads `Raw["store"]` though
+  `RoomObject.Store` holds it. Typed accessors on `screeps.RoomObject`, with capacities in the
+  snapshot, give one reading (CQ-27). A switch on type in `entityDetails` adds a pointer field per
+  card; labs are described apart from the other industry cards (`describeIndustryObject`).
+- **Highway expeditions.** `bots/shared/powerbanks.lua` repeats `deposits.lua`: `reachBankRoom` is
+  `reachDepositRoom` with a flee flag, and both have `stillWorked`, `HOSTILE_TICKS` and the recent-hostile
+  check; the two `mod/` files require each other. A creep body is costed three ways: `Colony.bodyCost`,
+  a local `bodyCost` in `compose.lua`, and `PowerBanks.cost` from a table of its own rather than
+  `screeps.COST`. One expedition module and one body cost (CQ-26).
+- **Kept code.** `internal/ui/bot_brain_card.go` and the inspector's `buildInspector` and
+  `selectAndCenter` are kept for the dashboard storyboard, unused and excluded from the `unused` linter
+  by path in `.golangci.yml`; they are built or deleted with that storyboard.
 
 ## Measuring
 
@@ -156,9 +194,9 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-08 | Should | S | Engine and monitoring timed apart; the phases account for the elapsed time. |
 | CQ-09 | Should | M | Productivity and Lua-error checks in the controlled replays. |
 | CQ-10 | Should | M | Repeatable hot-path benchmarks with allocation counts. |
-| CQ-11 | Should | M | Renderer geometry, depth order, picking (the stack mismatch above) and cross-room visibility tested. |
+| CQ-11 | Must | M | Renderer geometry, depth order, picking (the stack mismatch above) and cross-room visibility tested; one table of object heights for picking and drawing. |
 | CQ-12 | Could | M | Fuzzing of save and Memory round trips, coordinates, paths and composition parsing; failing inputs kept. |
-| CQ-13 | Should | M | Lua API bindings split by capability; API behaviour and benchmarks unchanged. |
+| CQ-13 | Should | M | Lua API bindings split by capability, with one error-return helper; API behaviour and benchmarks unchanged. |
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |
 | CQ-15 | Should | L | Creep roles extracted, with scenario tests for their state transitions. |
 | CQ-16 | Should | M | Both arbiters extracted; decisions compared on identical room facts and requests. |
@@ -170,3 +208,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-22 | Should | M | Scheduled benchmark comparisons on the CQ-10 fixtures. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
 | CQ-24 | Should | M | Lua static analysis, once CQ-06 aligns the annotations. |
+| CQ-25 | Should | M | One table of structure kinds that the engine's, API's and viewer's switches on type read; a test that each kind is in every list it needs. |
+| CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |
+| CQ-27 | Should | M | Typed snapshot accessors on `screeps.RoomObject`, capacities from the snapshot, and the engine's type constants and creep-like check in the viewer. |

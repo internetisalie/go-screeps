@@ -31,8 +31,8 @@ decisions are in the document named; `CQ-` items are in [quality.md](quality.md#
 
 | # | Step | Why here | Document | Waits for |
 | --- | --- | --- | --- | --- |
-| 1 | Industry Phase 4: power banks, power spawn and GPL, observer, power creeps with the powers needed first; renderer tests (CQ-11) for the code its models touch, starting with the picking against drawing mismatch on stacks | The next feature; the renderer is the least tested code | [industry.md](industry.md), [quality.md](quality.md#renderer) | — |
-| 2 | Industry Phase 5: factory levels 1–5 and the full commodity chains | Completes industry | [industry.md](industry.md) | Step 1 |
+| 1 | Renderer tests (CQ-11), starting with the picking against drawing mismatch on stacks and one table of object heights | The renderer is the least tested code, and the power models' picking heights are a default | [quality.md](quality.md#renderer) | — |
+| 2 | Structure kinds in one table (CQ-25), then Industry Phase 5: factory levels 1–5 and the full commodity chains | Phase 5 touches the same switches on type; its Lua bindings go in their own file (CQ-13) | [quality.md](quality.md#composability), [industry.md](industry.md) | — |
 | 3 | Shipments on the Colonies sector map, which finishes UC-10.5 | The one partial use case | [ui-use-cases.md](ui-use-cases.md) | A Colonies sector map |
 
 Work that fits between steps, since nothing waits on it, most important first:
@@ -46,7 +46,9 @@ Work that fits between steps, since nothing waits on it, most important first:
   safe mode, starvation of wants, a stored-energy budget.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
 - **Splitting large files** (CQ-13 to CQ-15, CQ-18, CQ-19) when work next goes into them: CQ-14 with a
-  large renderer change, CQ-13 with a large API change, CQ-15 with role work.
+  large renderer change, CQ-13 with a large API change (new bindings go in a file of their own from now
+  on), CQ-15 with role work, CQ-26 with the next highway work.
+- **Snapshot accessors** (CQ-27) with the next viewer card or model.
 - **Continuous checks** (CQ-20 to CQ-24) once the measurement above gives baselines; fuzzing (CQ-12)
   and graphical comparison (CQ-23) last.
 
