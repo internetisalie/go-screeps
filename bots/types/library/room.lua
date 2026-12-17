@@ -6,8 +6,15 @@
 ---@field y integer
 ---@field roomName? string
 
+---@class RoomEffect
+---@field effect integer an EFFECT number, or a power's PWR number
+---@field power? integer the PWR number of a power's effect
+---@field level? integer the level the power was used at
+---@field ticksRemaining integer
+
 ---@class RoomObject
 ---@field id string
+---@field effects? RoomEffect[]
 ---@field pos RoomPosition
 ---@field room Room
 ---@field hits? integer

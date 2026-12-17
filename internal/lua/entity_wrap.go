@@ -426,6 +426,10 @@ func (vm *BotVM) fillEffects(t *rt.Table, e *engine.Entity, gameTime int64) {
 			n++
 			ft := rt.NewTableWithCapacity(0, 2)
 			tblSet(ft, "effect", rt.IntValue(int64(f.Effect)))
+			if f.Power != 0 {
+				tblSet(ft, "power", rt.IntValue(int64(f.Power)))
+				tblSet(ft, "level", rt.IntValue(int64(f.Level)))
+			}
 			tblSet(ft, "ticksRemaining", rt.IntValue(left))
 			list.Set(rt.IntValue(n), rt.TableValue(ft))
 		}
@@ -578,6 +582,7 @@ func (vm *BotVM) fillController(w *entWrap, e *engine.Entity, gameTime int64) {
 	tblSet(t, "safeModeAvailable", rt.IntValue(int64(e.SafeModeAvailable)))
 	setOpt(t, "safeMode", e.SafeMode > gameTime, rt.IntValue(e.SafeMode-gameTime))
 	setOpt(t, "safeModeCooldown", e.SafeModeCooldown > gameTime, rt.IntValue(e.SafeModeCooldown-gameTime))
+	tblSet(t, "isPowerEnabled", rt.BoolValue(e.IsPowerEnabled))
 	if e.ReservationUser != "" && e.ReservationEndTime > gameTime {
 		resOwner := vm.world.Users[e.ReservationUser]
 		if resOwner == "" {

@@ -353,6 +353,7 @@ function Game.getObjectById(id) end
 ---@field EMANATION ResourceType
 ---@field ESSENCE ResourceType
 ---@field POWER ResourceType
+---@field OPS ResourceType
 
 ---@class ScreepsStructure
 ---@field SPAWN StructureType
@@ -525,6 +526,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field POWER_CREEP { LIFE_TIME: integer, MAX_LEVEL: integer, SPAWN_COOLDOWN: integer, DELETE_COOLDOWN: integer } cooldowns in ticks (the reference's 8 and 24 hours, at 1,500 ticks a day)
 ---@field PWR table<string, integer> the PWR_* numbers by name: PWR.GENERATE_OPS is 1
 ---@field POWER_CLASS { OPERATOR: string }
+---@field POWER_INFO table<integer, PowerInfo> by PWR number
 ---@field PowerCreep PowerCreepStatics
 ---@field OBSERVER { HITS: integer, RANGE: integer } observeRoom reaches RANGE rooms along each axis
 ---@field POWER_BANK { HITS: integer, CAPACITY_MAX: integer, CAPACITY_MIN: integer, CAPACITY_CRIT: number, DECAY: integer, HIT_BACK: number, RESPAWN_TIME: integer } a bank holds CAPACITY_MIN to CAPACITY_MAX power, CAPACITY_MAX more in CAPACITY_CRIT of banks, and strikes back with HIT_BACK of the damage it takes
@@ -570,3 +572,16 @@ function screeps.RoomPosition(x, y, roomName) end
 function screeps.log(...) end
 
 return screeps
+
+---One power's POWER_INFO entry. ops and duration are one number for every level or a list, one a
+---level; effect is one a level.
+---@class PowerInfo
+---@field className string
+---@field level integer[] the creep level each of the five power levels needs
+---@field cooldown integer
+---@field duration? integer|integer[]
+---@field range? integer
+---@field ops? integer|integer[]
+---@field effect? number[]
+---@field period? integer
+---@field energy? integer

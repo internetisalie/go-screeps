@@ -81,13 +81,15 @@ type Entity struct {
 	extracted bool // an extractor harvested through this tick (minerals.go)
 
 	// Controller / ConstructionSite fields
-	Level              int
-	Progress           int
-	ProgressTotal      int
-	DowngradeTime      int64
-	SafeMode           int64
-	SafeModeAvailable  int
-	SafeModeCooldown   int64
+	Level             int
+	Progress          int
+	ProgressTotal     int
+	DowngradeTime     int64
+	SafeMode          int64
+	SafeModeAvailable int
+	SafeModeCooldown  int64
+	// IsPowerEnabled is a controller a power creep has enabled for powers (enableRoom).
+	IsPowerEnabled     bool
 	ReservationUser    string
 	ReservationEndTime int64
 	UpgradeBlocked     int64
@@ -853,6 +855,7 @@ type dbObject struct {
 	SafeMode              int64          `json:"safeMode"`
 	SafeModeAvailable     int            `json:"safeModeAvailable"`
 	SafeModeCooldown      int64          `json:"safeModeCooldown"`
+	IsPowerEnabled        bool           `json:"isPowerEnabled"`
 	StructureType         string         `json:"structureType"`
 	Body                  []struct {
 		Type  string `json:"type"`
@@ -1003,6 +1006,9 @@ func snapshotController(e *Entity, raw map[string]any) {
 	raw["safeModeAvailable"] = float64(e.SafeModeAvailable)
 	if e.SafeModeCooldown > 0 {
 		raw["safeModeCooldown"] = float64(e.SafeModeCooldown)
+	}
+	if e.IsPowerEnabled {
+		raw["isPowerEnabled"] = true
 	}
 	if e.ReservationUser != "" && e.ReservationEndTime > 0 {
 		raw["reservationUser"] = e.ReservationUser
@@ -1165,6 +1171,7 @@ func importRoomController(doc *dbObject, r *Room, id string) {
 		SafeMode:          doc.SafeMode,
 		SafeModeAvailable: smAvail,
 		SafeModeCooldown:  doc.SafeModeCooldown,
+		IsPowerEnabled:    doc.IsPowerEnabled,
 	}
 }
 

@@ -2,7 +2,7 @@ package engine
 
 import "slices"
 
-// Effect kinds (EFFECT_*). Power effects are not modelled.
+// Effect kinds (EFFECT_*). A power's effect has the power's PWR_* number for its kind.
 const (
 	EffectInvulnerability = 1001
 	EffectCollapseTimer   = 1002
@@ -11,7 +11,10 @@ const (
 // Effect is one of an object's effects: kind until EndTime, a reference tick (the
 // reference's gameTime, GameTime-1 while Go processes a turn).
 type Effect struct {
-	Effect   int   `json:"effect"`
+	Effect int `json:"effect"`
+	// Power and Level are a power effect's PWR_* number and the level it was used at.
+	Power    int   `json:"power,omitempty"`
+	Level    int   `json:"level,omitempty"`
 	EndTime  int64 `json:"endTime"`
 	Duration int64 `json:"duration,omitempty"`
 }
@@ -30,6 +33,16 @@ func (e *Entity) EffectEnd(kind int) int64 {
 func (e *Entity) SetEffect(kind int, endTime, duration int64) {
 	e.Effects = slices.DeleteFunc(e.Effects, func(f Effect) bool { return f.Effect == kind })
 	e.Effects = append(e.Effects, Effect{Effect: kind, EndTime: endTime, Duration: duration})
+}
+
+// powerEffect is e's effect from power, or nil.
+func (e *Entity) powerEffect(power int) *Effect {
+	for i := range e.Effects {
+		if e.Effects[i].Power == power {
+			return &e.Effects[i]
+		}
+	}
+	return nil
 }
 
 // invulnerableFor is what the game API checks: an invulnerability effect with ticks

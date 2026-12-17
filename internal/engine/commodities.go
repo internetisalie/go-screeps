@@ -137,6 +137,7 @@ var ResourceConstants = map[string]string{
 	"EMANATION":                    ResourceEmanation,
 	"ESSENCE":                      ResourceEssence,
 	"POWER":                        ResourcePower,
+	"OPS":                          ResourceOps,
 }
 
 var resourceSet = func() map[string]bool {

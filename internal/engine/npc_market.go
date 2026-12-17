@@ -31,7 +31,7 @@ const (
 // priced from their reagents (withCompoundPrices), and the bars and the commodities a factory
 // makes with no level from their components (withCommodityPrices); above those, each commodity
 // level is worth about five of the one below. NPCs buy power but do not sell it, so GPL is had
-// only by cracking banks.
+// only by cracking banks. Ops, which a power creep makes from nothing, buy cheap.
 var npcBasePrice = withCommodityPrices(withCompoundPrices(map[string]float64{
 	ResourceHydrogen: 1, ResourceOxygen: 1,
 	ResourceUtrium: 1.5, ResourceLemergium: 1.5, ResourceKeanium: 1.5, ResourceZynthium: 1.5,
@@ -39,7 +39,7 @@ var npcBasePrice = withCommodityPrices(withCompoundPrices(map[string]float64{
 
 	ResourceSilicon: 5, ResourceMetal: 5, ResourceBiomass: 5, ResourceMist: 5,
 
-	ResourcePower: 10,
+	ResourcePower: 10, ResourceOps: 2,
 
 	ResourceBattery:   8,
 	ResourceComposite: 50, ResourceCrystal: 50, ResourceLiquid: 50,

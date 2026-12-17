@@ -97,3 +97,105 @@ end
 		w.Step()
 	}
 }
+
+// powersWorld is W2N2 at RCL 8 for Carol at GPL 3, with a power spawn beside the controller and
+// a factory within 3 of it.
+func powersWorld(t *testing.T) (*engine.World, string) {
+	t.Helper()
+	w := engine.NewWorld()
+	room := w.GenerateRoom("W2N2", 7)
+	if _, err := w.SpawnBot("Carol", "W2N2"); err != nil {
+		t.Fatal(err)
+	}
+	owner := w.EnsureUser("Carol")
+	ctrl := room.FindController()
+	ctrl.Level = 8
+	w.UserPower[owner] = 9000 // GPL 3
+	// A power spawn beside the controller, and a factory within 3 of it.
+	place := func(typ string, x0, y0, r int) {
+		t.Helper()
+		for dy := -r; dy <= r; dy++ {
+			for dx := -r; dx <= r; dx++ {
+				if (dx != 0 || dy != 0) && (dx == r || dx == -r || dy == r || dy == -r) {
+					if _, err := w.AddFixtureStructure("Carol", "W2N2", typ, x0+dx, y0+dy); err == nil {
+						return
+					}
+				}
+			}
+		}
+		t.Fatalf("no room for a %s", typ)
+	}
+	place(engine.StructurePowerSpawn, ctrl.X, ctrl.Y, 1)
+	var ps *engine.Entity
+	for _, e := range room.Entities {
+		if e.Type == engine.StructurePowerSpawn {
+			ps = e
+		}
+	}
+	place(engine.StructureFactory, ps.X, ps.Y, 2)
+	return w, owner
+}
+
+// Powers from Lua: POWER_INFO, enableRoom, GENERATE_OPS with its event, and OPERATE_FACTORY
+// giving a factory its level and the effect.
+func TestPowersAPI(t *testing.T) {
+	w, owner := powersWorld(t)
+	src := `
+local screeps <const> = require("screeps")
+local FIND, STRUCTURE, ERR, OK, PWR, INFO = screeps.FIND, screeps.STRUCTURE, screeps.ERR, screeps.OK, screeps.PWR, screeps.POWER_INFO
+local function check(cond, msg) if not cond then error(msg, 2) end end
+return function(Game)
+    local room = Game.rooms.W2N2
+    local function mine(typ) return room:find(FIND.MY_STRUCTURES, { filter = function(s) return s.structureType == typ end })[1] end
+    local ps, f, ctrl = mine(STRUCTURE.POWER_SPAWN), mine(STRUCTURE.FACTORY), room.controller
+    local pc = Game.powerCreeps.Op
+    if Game.time == 1 then
+        local g, s, o = INFO[PWR.GENERATE_OPS], INFO[PWR.OPERATE_SPAWN], INFO[PWR.OPERATE_OBSERVER]
+        check(g.className == "operator" and g.cooldown == 50 and g.level[3] == 7 and g.effect[2] == 2 and g.ops == nil and g.range == nil, "GENERATE_OPS info")
+        check(s.ops == 100 and s.range == 3 and s.duration == 1000 and s.effect[4] == 0.35, "OPERATE_SPAWN info")
+        check(o.duration[1] == 200 and INFO[PWR.DISRUPT_TERMINAL].ops[5] == 10 and INFO[PWR.REGEN_SOURCE].period == 15, "per-level info")
+        check(screeps.RESOURCE.OPS == "ops" and screeps.EVENT.POWER == 11, "OPS, EVENT.POWER")
+        check(screeps.PowerCreep.create("Op", screeps.POWER_CLASS.OPERATOR) == OK, "create")
+    elseif Game.time == 2 then
+        check(pc:upgrade(PWR.GENERATE_OPS) == OK and pc:spawn(ps) == OK, "upgrade, spawn")
+    elseif Game.time == 3 then
+        check(pc:upgrade(PWR.OPERATE_FACTORY) == OK, "upgrade OPERATE_FACTORY")
+        check(ctrl.isPowerEnabled == false and pc:usePower(PWR.GENERATE_OPS) == ERR.INVALID_ARGS, "not enabled")
+        check(pc:enableRoom(ps) == ERR.INVALID_TARGET and pc:enableRoom(ctrl) == OK, "enableRoom")
+    elseif Game.time == 4 then
+        check(ctrl.isPowerEnabled == true, "enabled")
+        check(pc:usePower(PWR.OPERATE_SPAWN) == ERR.NO_BODYPART, "not learnt")
+        check(pc:usePower(PWR.GENERATE_OPS) == OK, "GENERATE_OPS")
+    elseif Game.time == 5 then
+        check(pc.store[screeps.RESOURCE.OPS] == 1 and pc.powers[PWR.GENERATE_OPS].cooldown == 49, "an op made")
+        local ev = room:getEventLog()
+        check(#ev == 1 and ev[1].event == screeps.EVENT.POWER and ev[1].objectId == pc.id and ev[1].data.power == PWR.GENERATE_OPS, "EVENT_POWER")
+        check(pc:usePower(PWR.GENERATE_OPS) == ERR.TIRED, "cooling down")
+        check(pc:usePower(PWR.OPERATE_FACTORY, f) == ERR.NOT_ENOUGH_RESOURCES, "short of ops")
+    elseif Game.time == 6 then
+        check(f.level == nil and f.effects == nil, "a factory with no level")
+        check(pc:usePower(PWR.OPERATE_FACTORY) == ERR.INVALID_TARGET, "no target")
+        check(pc:usePower(PWR.OPERATE_FACTORY, f) == OK, "OPERATE_FACTORY")
+    else
+        local e = f.effects and f.effects[1]
+        check(f.level == 1 and e and e.effect == PWR.OPERATE_FACTORY and e.power == PWR.OPERATE_FACTORY and e.level == 1 and e.ticksRemaining == 999, "operated")
+        check(pc.store[screeps.RESOURCE.OPS] == 0, "ops spent")
+    end
+end
+`
+	vm := NewBotVM("Carol", owner)
+	t.Cleanup(vm.Close)
+	if err := vm.LoadFS(fstest.MapFS{"bot/main.lua": &fstest.MapFile{Data: []byte(src)}}, "bot"); err != nil {
+		t.Fatalf("LoadFS: %v", err)
+	}
+	for tick := 1; tick <= 7; tick++ {
+		if err := vm.RunTick(w); err != nil {
+			t.Fatalf("turn %d: %v", tick, err)
+		}
+		w.Step()
+		if tick == 5 {
+			pcs := w.PowerCreepsOfLocked(owner)
+			w.GetEntity(pcs[0].ID).Store[engine.ResourceOps] = 100
+		}
+	}
+}

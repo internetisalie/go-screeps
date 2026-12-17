@@ -21,6 +21,8 @@ func (vm *BotVM) initPowerCreepMT(makeMT func(map[string]methodSpec) *rt.Table) 
 		"say":                {vm.inWorld(vm.creepSay), 2},
 		"cancelOrder":        {vm.inWorld(vm.creepCancelOrder), 2},
 		"renew":              {vm.inWorld(targetAction(vm, queueCreepTarget[engine.RenewRequest])), 2},
+		"enableRoom":         {vm.inWorld(targetAction(vm, queueCreepTarget[engine.EnableRoomRequest])), 2},
+		"usePower":           {vm.inWorld(vm.powerCreepUsePower), 3},
 		"notifyWhenAttacked": {vm.inWorld(vm.powerCreepNotify), 2},
 		"spawn":              {vm.powerCreepSpawn, 2},
 		"suicide":            {vm.powerCreepSuicide, 1},
@@ -127,6 +129,21 @@ func (vm *BotVM) powerCreepUpgrade(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) 
 	return pushCode(t, c, vm.world.QueueUpgradePowerCreep(vm.UserID, id, power))
 }
 
+// powerCreepUsePower is usePower(power, target); the target matters only to powers with a range.
+func (vm *BotVM) powerCreepUsePower(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	id, _, ok := vm.powerCreepRecord(c)
+	if !ok {
+		return pushCode(t, c, engine.ErrInvalidTarget)
+	}
+	power, isNum := asInt(argAt(c, 1))
+	if !isNum {
+		power = 0 // POWER_INFO[power] is undefined: ERR_NO_BODYPART
+	}
+	targetID, _ := extractTargetID(argAt(c, 2))
+	vm.charge(chargeIntent)
+	return pushCode(t, c, vm.world.QueueCreepAction(vm.UserID, engine.UsePowerRequest{ActorID: id, Power: power, TargetID: targetID}))
+}
+
 func (vm *BotVM) powerCreepRename(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	id, _, ok := vm.powerCreepRecord(c)
 	if !ok {
@@ -146,6 +163,42 @@ func (vm *BotVM) powerCreepCreate(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	class, _ := argAt(c, 1).TryString()
 	vm.charge(chargeIntent)
 	return pushCode(t, c, vm.world.QueueCreatePowerCreep(vm.UserID, name, class))
+}
+
+// powerInfoTable is POWER_INFO: each power's entry by PWR_* number, its per-level lists as
+// arrays and its single values as numbers, as constants.js has them.
+func powerInfoTable() *rt.Table {
+	t := rt.NewTable()
+	ints := func(xs []int) rt.Value {
+		if len(xs) == 1 {
+			return rt.IntValue(int64(xs[0]))
+		}
+		a := rt.NewTable()
+		for i, x := range xs {
+			a.Set(rt.IntValue(int64(i+1)), rt.IntValue(int64(x)))
+		}
+		return rt.TableValue(a)
+	}
+	for id, info := range engine.PowerInfoTable {
+		e := rt.NewTable()
+		tblSet(e, "className", rt.StringValue(info.ClassName))
+		tblSet(e, "level", ints(info.Level[:]))
+		tblSet(e, "cooldown", rt.IntValue(int64(info.Cooldown)))
+		setOpt(e, "duration", info.Duration != nil, ints(info.Duration))
+		setOpt(e, "range", info.Range > 0, rt.IntValue(int64(info.Range)))
+		setOpt(e, "ops", info.Ops != nil, ints(info.Ops))
+		setOpt(e, "period", info.Period > 0, rt.IntValue(int64(info.Period)))
+		setOpt(e, "energy", info.Energy > 0, rt.IntValue(int64(info.Energy)))
+		if info.Effect != nil {
+			a := rt.NewTable()
+			for i, x := range info.Effect {
+				a.Set(rt.IntValue(int64(i+1)), numberValue(x))
+			}
+			tblSet(e, "effect", rt.TableValue(a))
+		}
+		t.Set(rt.IntValue(int64(id)), rt.TableValue(e))
+	}
+	return t
 }
 
 // buildPowerCreepModule is screeps.PowerCreep: create, and POWER_CLASS's classes.
@@ -227,4 +280,12 @@ func (vm *BotVM) bindPowerCreeps(world *engine.World) *rt.Table {
 		tblSet(out, pc.Name, rt.TableValue(t))
 	}
 	return out
+}
+
+// numberValue is x as a Lua integer when it is whole, else as a float.
+func numberValue(x float64) rt.Value {
+	if x == float64(int64(x)) {
+		return rt.IntValue(int64(x))
+	}
+	return rt.FloatValue(x)
 }

@@ -156,7 +156,7 @@ func factoryState(room *Room, f *Entity, now int64) ProducerState {
 	if !ok {
 		return ProducerNotRun
 	}
-	switch produceStoreCode(f, recipe) {
+	switch produceStoreCode(f, recipe, now) {
 	case ErrNotEnoughResources:
 		for res, n := range recipe.Components {
 			if res != ResourceEnergy && f.Store[res] < n {

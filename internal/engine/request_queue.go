@@ -173,7 +173,9 @@ const (
 	kindReserveController
 	kindAttackController
 	kindPull
-	kindRenew // a power creep's renew (powercreeps.go)
+	kindRenew      // a power creep's renew (powercreeps.go)
+	kindUsePower   // a power creep's usePower (powers.go)
+	kindEnableRoom // a power creep's enableRoom (powers.go)
 	// kindLinkTransfer is a link's transferEnergy, which the reference runs in the same
 	// per-object loop as creep intents.
 	kindLinkTransfer
@@ -205,7 +207,7 @@ func (w *World) QueueCreepAction(user string, action CreepAction) int {
 	kind := action.key().kind
 	validate := func(v actorContext) int {
 		// A power creep has only its own actions, and renew is only a power creep's.
-		if v.actor.Type == TypePowerCreep && !slices.Contains(powerCreepKinds, kind) || v.actor.Type == TypeCreep && kind == kindRenew {
+		if v.actor.Type == TypePowerCreep && !slices.Contains(powerCreepKinds, kind) || v.actor.Type == TypeCreep && powerCreepOnly(kind) {
 			return ErrInvalidTarget
 		}
 		return action.validate(v)
@@ -235,6 +237,7 @@ var creepActionNames = map[string]actionKind{
 	"rangedAttack": kindRangedAttack, "say": kindSay, "suicide": kindSuicide, "claimController": kindClaimController,
 	"upgradeController": kindUpgradeController, "reserveController": kindReserveController,
 	"attackController": kindAttackController, "pull": kindPull, "renew": kindRenew,
+	"usePower": kindUsePower, "enableRoom": kindEnableRoom,
 }
 
 // CancelCreepOrder is Creep.cancelOrder: it removes the intent of that name (an action, or

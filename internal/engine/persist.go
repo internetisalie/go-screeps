@@ -115,6 +115,7 @@ type EntityState struct {
 	SafeMode           int64  `json:"safeMode,omitempty"`
 	SafeModeAvailable  int    `json:"safeModeAvailable,omitempty"`
 	SafeModeCooldown   int64  `json:"safeModeCooldown,omitempty"`
+	IsPowerEnabled     bool   `json:"isPowerEnabled,omitempty"`
 	ReservationUser    string `json:"reservationUser,omitempty"`
 	ReservationEndTime int64  `json:"reservationEndTime,omitempty"`
 	UpgradeBlocked     int64  `json:"upgradeBlocked,omitempty"`
@@ -248,6 +249,7 @@ func entityToState(e *Entity) EntityState {
 		SafeMode:              e.SafeMode,
 		SafeModeAvailable:     e.SafeModeAvailable,
 		SafeModeCooldown:      e.SafeModeCooldown,
+		IsPowerEnabled:        e.IsPowerEnabled,
 		ReservationUser:       e.ReservationUser,
 		ReservationEndTime:    e.ReservationEndTime,
 		UpgradeBlocked:        e.UpgradeBlocked,
@@ -320,6 +322,7 @@ func stateToEntity(es EntityState) *Entity {
 		SafeMode:              es.SafeMode,
 		SafeModeAvailable:     es.SafeModeAvailable,
 		SafeModeCooldown:      es.SafeModeCooldown,
+		IsPowerEnabled:        es.IsPowerEnabled,
 		ReservationUser:       es.ReservationUser,
 		ReservationEndTime:    es.ReservationEndTime,
 		UpgradeBlocked:        es.UpgradeBlocked,

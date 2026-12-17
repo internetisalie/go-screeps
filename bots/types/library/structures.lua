@@ -57,6 +57,7 @@ function StructureSpawn:recycleCreep(target) end
 ---@field safeMode? integer
 ---@field safeModeAvailable integer
 ---@field safeModeCooldown? integer
+---@field isPowerEnabled boolean whether power creeps may use powers in the room (enableRoom)
 ---@field ticksToDowngrade? integer
 ---@field reservation? ControllerReservation
 ---@field upgradeBlocked? integer

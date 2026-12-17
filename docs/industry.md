@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 5 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 6 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -207,7 +207,7 @@ rooms and can go in either order; Phase 5 needs both.
   cooldown `ceil(0.001 * harvested^1.2)` and decay; `StructureFactory` (1 at RCL 7–8, 50,000
   store, `level`, `cooldown`), the `COMMODITIES` table and `produce` for the recipes with no level:
   bars, the compressed and decompressed minerals, and the first step of each deposit chain. A
-  factory stays at level 0 until Phase 5.
+  factory stays at level 0 until a power creep operates it (Phase 4).
 - **Lua API.** `Deposit`, `StructureFactory`, `FIND_DEPOSITS`, `LOOK_DEPOSITS`, `DEPOSIT_*`,
   `COMMODITIES`.
 - **Bots.** `starter` harvests highway deposits, with scouts to find them, and runs level-0
@@ -241,7 +241,7 @@ rooms and can go in either order; Phase 5 needs both.
 3. **Factory structure.** Done: `StructureFactory`, 1 at RCL 7–8 for 100,000 energy, 1,000 hits
    and a 50,000 store that is 0 below RCL 7 or out of its owner's hands, as `common/constants.js`
    and `factories/tick.js` have them. In Lua, `cooldown`, and `level` undefined until a power
-   creep sets it (Phase 5), as in `game/structures.js`; `STRUCTURE.FACTORY` and `screeps.FACTORY`
+   creep sets it, as in `game/structures.js`; `STRUCTURE.FACTORY` and `screeps.FACTORY`
    (`CAPACITY`, `HITS`). Buildable, saved, imported, on the minimap and in the sandbox's Place menu
    (`internal/engine/factory_test.go`, `internal/lua/factory_test.go`).
 4. **Commodities and `produce`.** Done: `screeps.COMMODITIES` is the reference table, checked
@@ -356,8 +356,12 @@ rooms and can go in either order; Phase 5 needs both.
    `Memory.powerCreeps`, `FIND.*POWER_CREEPS`, `LOOK.POWER_CREEPS`, `screeps.PWR`,
    `POWER_CLASS`; tombstones; NPCs attack them (`internal/engine/powercreeps_test.go`,
    `internal/lua/powercreeps_test.go`).
-6. **First powers.** `usePower` with `GENERATE_OPS` and `OPERATE_FACTORY`, `enableRoom`,
-   `EVENT_POWER` and the `POWER_INFO` table (`screeps.PWR` and `POWER_CLASS` exist). Depends on 5.
+6. **First powers.** Done (`internal/engine/powers.go`): `usePower` with the API's codes,
+   ops, cooldowns and `EVENT_POWER`; `GENERATE_OPS`; `OPERATE_FACTORY`, which sets a factory's
+   level once and lets it make that level's commodities while the effect lasts; `enableRoom` and
+   `isPowerEnabled`; `RESOURCE.OPS` (NPCs buy it); effects with `power` and `level`;
+   `screeps.POWER_INFO` for every power. The other powers get `ERR_INVALID_ARGS`
+   (`internal/engine/powers_test.go`, `TestPowersAPI`).
 7. **`starter` bank party.** Observer or scout finds banks; the colony sends attackers and healers
    to one it can crack before it decays, then haulers for the power. Scenarios and rules tests.
    Depends on 1, 2 and 4.
@@ -370,8 +374,8 @@ rooms and can go in either order; Phase 5 needs both.
 
 ## Phase 5 — Factory levels and full commodity chains
 
-- **Engine.** A factory takes its level from the first `OPERATE_FACTORY` on it and keeps it; a
-  recipe with a level needs a factory of that level under the power's effect.
+- **Engine.** Nothing further: factories take their level from `OPERATE_FACTORY`, and the
+  effect gates their level's recipes (Phase 4, task 6).
 - **Bots.** `starter` and `merchant` run the chains past their first step: a power creep keeps
   the factory operated, and the bot plans which commodities to make from what it harvests and
   what the market pays.

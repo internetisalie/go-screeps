@@ -54,12 +54,30 @@ const (
 	PwrOperateFactory
 )
 
-// PowerInfo is the part of POWER_INFO that creating and upgrading need: the class that has the
-// power, and the creep level each of its five levels needs.
+// PowerInfo is one power's POWER_INFO entry. Ops and Duration hold one value for every level or
+// five, one a level, as the reference's do; Effect, when set, is one a level.
 type PowerInfo struct {
 	Name      string
 	ClassName string
-	Level     [5]int
+	Level     [5]int // the creep level each of the power's five levels needs
+	Cooldown  int
+	Duration  []int
+	Range     int
+	Ops       []int
+	Effect    []float64
+	Period    int
+	Energy    int
+}
+
+// perLevel is a POWER_INFO value at a power level (1 to 5): the one value, or that level's.
+func perLevel(xs []int, level int) int {
+	switch len(xs) {
+	case 0:
+		return 0
+	case 1:
+		return xs[0]
+	}
+	return xs[level-1]
 }
 
 var (
@@ -68,27 +86,86 @@ var (
 	powerLevelsTwenty = [5]int{20, 21, 22, 23, 24}
 )
 
+func one(n int) []int { return []int{n} }
+
 // PowerInfoTable is POWER_INFO by PWR_* number.
 var PowerInfoTable = map[int]PowerInfo{
-	PwrGenerateOps:       {"GENERATE_OPS", PowerClassOperator, powerLevelsCommon},
-	PwrOperateSpawn:      {"OPERATE_SPAWN", PowerClassOperator, powerLevelsCommon},
-	PwrOperateTower:      {"OPERATE_TOWER", PowerClassOperator, powerLevelsCommon},
-	PwrOperateStorage:    {"OPERATE_STORAGE", PowerClassOperator, powerLevelsCommon},
-	PwrOperateLab:        {"OPERATE_LAB", PowerClassOperator, powerLevelsCommon},
-	PwrOperateExtension:  {"OPERATE_EXTENSION", PowerClassOperator, powerLevelsCommon},
-	PwrOperateObserver:   {"OPERATE_OBSERVER", PowerClassOperator, powerLevelsCommon},
-	PwrOperateTerminal:   {"OPERATE_TERMINAL", PowerClassOperator, powerLevelsCommon},
-	PwrDisruptSpawn:      {"DISRUPT_SPAWN", PowerClassOperator, powerLevelsCommon},
-	PwrDisruptTower:      {"DISRUPT_TOWER", PowerClassOperator, powerLevelsCommon},
-	PwrDisruptSource:     {"DISRUPT_SOURCE", PowerClassOperator, powerLevelsCommon},
-	PwrShield:            {"SHIELD", PowerClassOperator, powerLevelsCommon},
-	PwrRegenSource:       {"REGEN_SOURCE", PowerClassOperator, powerLevelsTen},
-	PwrRegenMineral:      {"REGEN_MINERAL", PowerClassOperator, powerLevelsTen},
-	PwrDisruptTerminal:   {"DISRUPT_TERMINAL", PowerClassOperator, powerLevelsTwenty},
-	PwrOperatePower:      {"OPERATE_POWER", PowerClassOperator, powerLevelsTen},
-	PwrFortify:           {"FORTIFY", PowerClassOperator, powerLevelsCommon},
-	PwrOperateController: {"OPERATE_CONTROLLER", PowerClassOperator, powerLevelsTwenty},
-	PwrOperateFactory:    {"OPERATE_FACTORY", PowerClassOperator, powerLevelsCommon},
+	PwrGenerateOps: {
+		Name: "GENERATE_OPS", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 50,
+		Effect: []float64{1, 2, 4, 6, 8},
+	},
+	PwrOperateSpawn: {
+		Name: "OPERATE_SPAWN", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 300,
+		Duration: one(1000), Range: 3, Ops: one(100), Effect: []float64{0.9, 0.7, 0.5, 0.35, 0.2},
+	},
+	PwrOperateTower: {
+		Name: "OPERATE_TOWER", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 10,
+		Duration: one(100), Range: 3, Ops: one(10), Effect: []float64{1.1, 1.2, 1.3, 1.4, 1.5},
+	},
+	PwrOperateStorage: {
+		Name: "OPERATE_STORAGE", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 800,
+		Duration: one(1000), Range: 3, Ops: one(100), Effect: []float64{500000, 1000000, 2000000, 4000000, 7000000},
+	},
+	PwrOperateLab: {
+		Name: "OPERATE_LAB", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 50,
+		Duration: one(1000), Range: 3, Ops: one(10), Effect: []float64{2, 4, 6, 8, 10},
+	},
+	PwrOperateExtension: {
+		Name: "OPERATE_EXTENSION", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 50,
+		Range: 3, Ops: one(2), Effect: []float64{0.2, 0.4, 0.6, 0.8, 1.0},
+	},
+	PwrOperateObserver: {
+		Name: "OPERATE_OBSERVER", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 400,
+		Duration: []int{200, 400, 600, 800, 1000}, Range: 3, Ops: one(10),
+	},
+	PwrOperateTerminal: {
+		Name: "OPERATE_TERMINAL", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 500,
+		Duration: one(1000), Range: 3, Ops: one(100), Effect: []float64{0.9, 0.8, 0.7, 0.6, 0.5},
+	},
+	PwrDisruptSpawn: {
+		Name: "DISRUPT_SPAWN", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 5,
+		Range: 20, Ops: one(10), Duration: []int{1, 2, 3, 4, 5},
+	},
+	PwrDisruptTower: {
+		Name: "DISRUPT_TOWER", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 0,
+		Duration: one(5), Range: 50, Ops: one(10), Effect: []float64{0.9, 0.8, 0.7, 0.6, 0.5},
+	},
+	PwrDisruptSource: {
+		Name: "DISRUPT_SOURCE", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 100,
+		Range: 3, Ops: one(100), Duration: []int{100, 200, 300, 400, 500},
+	},
+	PwrShield: {
+		Name: "SHIELD", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 20,
+		Effect: []float64{5000, 10000, 15000, 20000, 25000}, Duration: one(50), Energy: 100,
+	},
+	PwrRegenSource: {
+		Name: "REGEN_SOURCE", ClassName: PowerClassOperator, Level: powerLevelsTen, Cooldown: 100,
+		Duration: one(300), Range: 3, Effect: []float64{50, 100, 150, 200, 250}, Period: 15,
+	},
+	PwrRegenMineral: {
+		Name: "REGEN_MINERAL", ClassName: PowerClassOperator, Level: powerLevelsTen, Cooldown: 100,
+		Duration: one(100), Range: 3, Effect: []float64{2, 4, 6, 8, 10}, Period: 10,
+	},
+	PwrDisruptTerminal: {
+		Name: "DISRUPT_TERMINAL", ClassName: PowerClassOperator, Level: powerLevelsTwenty, Cooldown: 8,
+		Duration: one(10), Range: 50, Ops: []int{50, 40, 30, 20, 10},
+	},
+	PwrOperatePower: {
+		Name: "OPERATE_POWER", ClassName: PowerClassOperator, Level: powerLevelsTen, Cooldown: 800,
+		Range: 3, Duration: one(1000), Ops: one(200), Effect: []float64{1, 2, 3, 4, 5},
+	},
+	PwrFortify: {
+		Name: "FORTIFY", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 5,
+		Range: 3, Ops: one(5), Duration: []int{1, 2, 3, 4, 5},
+	},
+	PwrOperateController: {
+		Name: "OPERATE_CONTROLLER", ClassName: PowerClassOperator, Level: powerLevelsTwenty, Cooldown: 800,
+		Range: 3, Duration: one(1000), Ops: one(200), Effect: []float64{10, 20, 30, 40, 50},
+	},
+	PwrOperateFactory: {
+		Name: "OPERATE_FACTORY", ClassName: PowerClassOperator, Level: powerLevelsCommon, Cooldown: 800,
+		Range: 3, Duration: one(1000), Ops: one(100),
+	},
 }
 
 // PowerCreepPower is one power a power creep has learnt.
@@ -625,9 +702,8 @@ func (r RenewRequest) apply(a creepContext) {
 	a.actor.SetAction("healed", a.actor.X, a.actor.Y)
 }
 
-// powerCreepKinds is power-creeps/intents.js's creepActions, in its order, less move (movement)
-// and the powers.
-var powerCreepKinds = []actionKind{kindWithdraw, kindTransfer, kindSay, kindDrop, kindPickup, kindRenew}
+// powerCreepKinds is power-creeps/intents.js's creepActions, in its order, less move (movement).
+var powerCreepKinds = []actionKind{kindUsePower, kindWithdraw, kindTransfer, kindSay, kindDrop, kindPickup, kindEnableRoom, kindRenew}
 
 // applyPowerCreep runs a power creep's actions in power-creeps/intents.js's order; nothing
 // blocks another.

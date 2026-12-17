@@ -345,6 +345,13 @@ reference's 8- and 24-hour cooldowns are counted in ticks at the market's 1,500 
 (`internal/lua/powercreeps.go`) is `screeps.PowerCreep.create`, `Game.powerCreeps` and
 `Memory.powerCreeps`.
 
+**Powers.** A power creep uses powers (`internal/engine/powers.go`) in a room whose controller it
+has enabled with `enableRoom` from beside it, and not under another player's safe mode. Each use
+spends the power's ops, starts its cooldown and logs `EVENT_POWER`. `GENERATE_OPS` makes 1 to 8
+ops by level, dropping what will not fit. `OPERATE_FACTORY` gives a factory with no level the
+creep's power level for good, and the factory makes that level's commodities for the 1,000 ticks
+the effect lasts. The other powers return `ERR_INVALID_ARGS`; `screeps.POWER_INFO` has them all.
+
 **Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
 a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it
 places built at once (`World.SandboxCompleteSites`) until it places nothing but walls and ramparts
@@ -434,4 +441,5 @@ On an i7-1280P the default match runs about 700 t/s on one sector, 400 t/s on 2 
   (`internal/engine/highway_rooms_test.go` logs ours). Highway rooms match.
 - No test checks that a whole run reproduces.
 - The fixed charges were calibrated before intents were charged and have not been re-measured since.
-- Not modelled, among others (full list in engine-parity.md): portals, the powers of power creeps; an empty bucket never skips a turn (parity C4).
+- Not modelled, among others (full list in engine-parity.md): portals, powers other than
+  GENERATE_OPS and OPERATE_FACTORY; an empty bucket never skips a turn (parity C4).

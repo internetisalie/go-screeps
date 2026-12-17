@@ -530,7 +530,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 	// PathFinder namespace
 	tblSet(mod, "PathFinder", rt.TableValue(vm.buildPathFinder()))
 
-	// PowerCreep.create, POWER_CLASS and the PWR_* numbers.
+	// PowerCreep.create, POWER_CLASS, the PWR_* numbers and POWER_INFO.
 	tblSet(mod, "PowerCreep", rt.TableValue(vm.buildPowerCreepModule()))
 	tblSet(mod, "POWER_CLASS", rt.TableValue(makeStrTable(map[string]string{"OPERATOR": engine.PowerClassOperator})))
 	pwr := make(map[string]int, len(engine.PowerInfoTable))
@@ -538,6 +538,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		pwr[info.Name] = id
 	}
 	tblSet(mod, "PWR", rt.TableValue(makeIntTable(pwr)))
+	tblSet(mod, "POWER_INFO", rt.TableValue(powerInfoTable()))
 
 	// log(...) console logger
 	tblSet(mod, "log", rt.FunctionValue(vm.newGoFunc("screeps.log", vm.luaPrint, 0, true)))

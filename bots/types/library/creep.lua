@@ -216,6 +216,23 @@ function PowerCreep:upgrade(power) end
 ---@return ScreepsReturnCode
 function PowerCreep:renew(target) end
 
+---Uses a power, spending its ops: GENERATE_OPS (makes ops, dropping what will not fit) and
+---OPERATE_FACTORY (sets a factory's level, if it has none, and lets it make that level's
+---commodities for 1,000 ticks) work; the others give ERR_INVALID_ARGS. ERR_INVALID_ARGS also in a
+---room whose controller has not been enabled or is under another player's safe mode,
+---ERR_NO_BODYPART for a power it has not learnt, ERR_TIRED during its cooldown,
+---ERR_NOT_ENOUGH_RESOURCES short of ops, ERR_FULL when the target has the effect at a higher level.
+---@param power integer a PWR number
+---@param target? RoomObject for a power with a range
+---@return ScreepsReturnCode
+function PowerCreep:usePower(power, target) end
+
+---Lets powers be used in an adjacent controller's room, for good. ERR_INVALID_TARGET for
+---anything but a controller, or one under another player's safe mode.
+---@param controller StructureController
+---@return ScreepsReturnCode
+function PowerCreep:enableRoom(controller) end
+
 ---Leaves the world, leaving a tombstone for 500 ticks; it may spawn again after the cooldown.
 ---@return ScreepsReturnCode
 function PowerCreep:suicide() end

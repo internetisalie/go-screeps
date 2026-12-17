@@ -39,14 +39,17 @@ func (r ProduceRequest) validate(v actorContext) int {
 	if !structureActive(v.room, f) {
 		return ErrRCLNotEnough
 	}
-	return produceStoreCode(f, recipe)
+	return produceStoreCode(f, recipe, v.w.GameTime)
 }
 
-// produceStoreCode is produce's last checks, on the factory's level effect and its store.
-// PWR_OPERATE_FACTORY effects are not modelled yet, so a levelled factory never has one.
-func produceStoreCode(f *Entity, recipe Commodity) int {
+// produceStoreCode is produce's last checks at time (Game.time in the API, gameTime when it runs):
+// a recipe with a level needs the factory operated at that level until at least then, and the
+// store must hold the components and room for the product.
+func produceStoreCode(f *Entity, recipe Commodity, time int64) int {
 	if recipe.Level != 0 && f.Level > 0 {
-		return ErrBusy
+		if eff := f.powerEffect(PwrOperateFactory); eff == nil || eff.Level != recipe.Level || eff.EndTime < time {
+			return ErrBusy
+		}
 	}
 	used := 0
 	for res, n := range recipe.Components {
@@ -75,7 +78,7 @@ func processProduces(w *World, requests []ProduceRequest) {
 		room := w.Rooms[f.Room]
 		recipe, ok := Commodities[r.ResourceType]
 		if !ok || room == nil || recipe.Level != 0 && recipe.Level != f.Level || f.CooldownTime > now ||
-			!structureActive(room, f) || produceStoreCode(f, recipe) != OK {
+			!structureActive(room, f) || produceStoreCode(f, recipe, now) != OK {
 			continue
 		}
 		for res, n := range recipe.Components {
