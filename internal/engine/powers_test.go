@@ -223,3 +223,23 @@ func TestPowersRoundTrip(t *testing.T) {
 		t.Errorf("after a round trip: factory %+v", f2)
 	}
 }
+
+// A power creep saved with nothing in its store loads with no store map; GENERATE_OPS gives it
+// one rather than writing to a nil map.
+func TestGenerateOpsAfterLoadWithEmptyStore(t *testing.T) {
+	w, _, owner, _, e := operator(t, true, PwrGenerateOps)
+	clear(e.Store)
+	w2 := NewWorld()
+	if err := w2.ImportState(w.ExportState()); err != nil {
+		t.Fatal(err)
+	}
+	e2 := w2.getEntityLocked(e.ID)
+	if e2.Store != nil {
+		t.Fatalf("the loaded power creep has store %v; the test needs a nil one", e2.Store)
+	}
+	mustQueue(t, usePower(w2, owner, e2, PwrGenerateOps, nil), "usePower after a load")
+	w2.Step()
+	if e2.Store[ResourceOps] != 1 {
+		t.Errorf("ops %d after GENERATE_OPS, want 1", e2.Store[ResourceOps])
+	}
+}

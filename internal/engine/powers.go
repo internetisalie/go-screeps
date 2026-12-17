@@ -92,6 +92,9 @@ func (r UsePowerRequest) apply(a creepContext) {
 	}
 	switch r.Power {
 	case PwrGenerateOps:
+		if actor.Store == nil { // a creep saved with an empty store loads with none
+			actor.Store = map[string]int{}
+		}
 		actor.Store[ResourceOps] += int(info.Effect[pw.Level-1])
 		if over := actor.UsedCapacity("") - actor.StoreCapacity; over > 0 {
 			dropped := actor.SubStore(ResourceOps, over)
