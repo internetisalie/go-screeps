@@ -105,9 +105,12 @@ missing essential roles, defensive response or survival. HTN calls and budget st
 apart from VM failures. Comparable runs pin the save or seed, bot composition and ownership, tick count
 and autosave interval; thresholds come from the spread of repeated runs.
 
-The runner's step timing (`internal/lua/runner.go`) includes event logging, energy, finance,
-manufacturing, traffic and flow recording inside `World`, so engine and monitoring costs cannot be
-told apart. The 300 TPS goal at World Max is not confirmed by a sustained runner measurement; a
+Where a local tick's time goes (`sim-bench -preset industry -ticks 3000 -tick-timings 1000`, 20 cores,
+2026-12-17): 2.8–3.5 ms a tick, of which the bots take 2.0–2.7 ms, `World.Step` 0.66–0.76 ms, the
+viewer summaries 80–90 µs, and 3–5 µs is unaccounted (`between`), so the runner's phases account for the
+elapsed time. The monitoring inside `World` (the `note*` recorders, `recordEventLocked` and
+`Room.logEvent`) drew 0.01 s of the run's 18.75 s of CPU samples against 1.70 s for `World.Step`: under
+1% of the engine, so the `world` phase is the engine's own time. The 300 TPS goal at World Max is not confirmed by a sustained runner measurement; a
 headless result alone does not establish it.
 
 The three Go benchmarks cover intent queuing, world stepping and generation. A bot turn,
@@ -184,7 +187,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | ID | Priority | Effort | Work, and how it is checked |
 | --- | --- | --- | --- |
 | CQ-06 | Should | S | Lua annotations and examples match both arbiters. |
-| CQ-08 | Should | S | Engine and monitoring timed apart; the phases account for the elapsed time. |
 | CQ-09 | Should | M | Productivity and Lua-error checks in the controlled replays. |
 | CQ-10 | Should | M | Repeatable hot-path benchmarks with allocation counts. |
 | CQ-12 | Could | M | Fuzzing of save and Memory round trips, coordinates, paths and composition parsing; failing inputs kept. |

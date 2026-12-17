@@ -30,8 +30,7 @@ The remaining work, most important first. Each item's detail and open decisions 
 named; `CQ-` items are in [quality.md](quality.md#open). No planned feature is left unbuilt; this is
 the work that improves what is there:
 
-- **Measurement** (CQ-08 to CQ-10): engine and monitoring timed apart, productivity and Lua-error checks
-  in the replays, hot-path benchmarks. Before tuning bots or chasing TPS.
+- **Measurement** (CQ-09, CQ-10): productivity and Lua-error checks in the replays, hot-path benchmarks. Before tuning bots or chasing TPS.
 - **Strategy contracts** (CQ-06, CQ-16, CQ-17): annotations that match both arbiters, arbiters tested
   apart, mixes validated at load. Before the bot tuning below.
 - **Bot tuning** from [strategy.md](strategy.md) Open: far sources under-hauled, early defence without
