@@ -103,6 +103,9 @@ const EventFactory = "factory"
 func (w *World) noteProduced(room *Room, f *Entity, product string, amount int) {
 	if o := w.output[f.User]; o != nil {
 		o.CommoditiesProduced += int64(amount)
+		if Commodities[product].Level > 0 {
+			o.LevelledProduced += int64(amount)
+		}
 	}
 	addCount(&f.Made, product, amount)
 	if product == f.LabProduct {

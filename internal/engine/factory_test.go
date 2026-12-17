@@ -138,8 +138,14 @@ func TestFactoryProduce(t *testing.T) {
 	if f.CooldownTime != seen+20 {
 		t.Errorf("cooldownTime %d, want %d", f.CooldownTime, seen+20)
 	}
-	if out := w.ColonyOutput(owner); out.CommoditiesProduced != 100 {
-		t.Errorf("CommoditiesProduced %d, want 100", out.CommoditiesProduced)
+	if out := w.ColonyOutput(owner); out.CommoditiesProduced != 100 || out.LevelledProduced != 0 {
+		t.Errorf("CommoditiesProduced %d, LevelledProduced %d, want 100 and 0", out.CommoditiesProduced, out.LevelledProduced)
+	}
+	w.Lock()
+	w.noteProduced(w.Rooms[f.Room], f, ResourceComposite, 20)
+	w.Unlock()
+	if out := w.ColonyOutput(owner); out.CommoditiesProduced != 120 || out.LevelledProduced != 20 {
+		t.Errorf("after 20 composite: CommoditiesProduced %d, LevelledProduced %d", out.CommoditiesProduced, out.LevelledProduced)
 	}
 	if f.ActionLog["produce"] == (ActionTarget{}) {
 		t.Error("no produce action logged")

@@ -314,9 +314,13 @@ func TestTradeSellsProducts(t *testing.T) {
 	loadStarterModules(t, r, "trade")
 	err := doLuaString(r, "products", tradeMocks+`
 local T=require('trade')
-local deals={}
+local deals, asked = {}, {}
 sc.Game.market={credits=0,
-  getAllOrders=function(f) return {{id='buy'..f.resourceType,type='buy',resourceType=f.resourceType,price=5,amount=50000,roomName='NEAR'}} end,
+  getAllOrders=function(f)
+    asked[#asked+1]=f.resourceType
+    local price = f.resourceType == 'phlegm' and 600 or 5
+    return {{id='buy'..f.resourceType,type='buy',resourceType=f.resourceType,price=price,amount=50000,roomName='NEAR'}}
+  end,
   deal=function(id,amount) deals[#deals+1]=id..amount; return sc.OK end}
 local base={energy=T.ENERGY_FLOOR+5000,O=T.MINERAL_KEEP+2000,wire=150,utrium_bar=300}
 for _,m in ipairs({'H','U','L','K','Z','X'}) do base[m]=T.BASE_STOCK end
@@ -332,6 +336,17 @@ room.terminal.store.wire=99
 assert(T.run(room, {holdOwn=true, sell=sell})==nil, 'nothing worth a deal')
 T.run(room, {sell=sell})
 assert(deals[3]=='buyO2000', 'not held: the mineral first')
+
+-- A levelled commodity sells in lots worth DEAL_CREDITS; others wait for DEAL_MIN units.
+sc.COMMODITIES={phlegm={level=1,amount=2,components={}}, wire={amount=20,components={}}}
+sell.phlegm=0
+room.terminal.store.phlegm=1
+asked={}
+assert(T.run(room, {holdOwn=true, sell=sell})==nil, 'one phlegm pays 600')
+assert(table.concat(asked, ',')=='phlegm', 'the market asked about phlegm alone, not 99 wire: '..table.concat(asked, ','))
+room.terminal.store.phlegm=2
+T.run(room, {holdOwn=true, sell=sell})
+assert(deals[4]=='buyphlegm2', 'two pay 1,200: '..tostring(deals[4]))
 `)
 	if err != nil {
 		t.Fatal(err)

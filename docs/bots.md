@@ -313,7 +313,8 @@ available now; others size the body to capacity and wait. Every idle spawn is fi
 **Trading** (`bots/shared/trade.lua`): the planner places the terminal beside the storage at RCL 6. The
 hub creep carries between them: terminal energy back to 15,000–25,000 (from storage above 20,000), then the
 storage's minerals in, up to 60,000. Every 5 ticks, when the terminal is off cooldown, the colony makes at most
-one deal: the room's mineral beyond 3,000 to the buy order with the best price net of transfer energy (unless
+one deal of 100 units or more, or of fewer paying 1,000 credits (asked about only for levelled commodities):
+the room's mineral beyond 3,000 to the buy order with the best price net of transfer energy (unless
 the factory is compressing it), else a factory product beyond what it keeps (no commodities, 200 of each bar; all of each product and bar in
 the recipes below the factory's target),
 else each other base mineral it holds under 1,000 from the cheapest sell order. A deal spends only terminal

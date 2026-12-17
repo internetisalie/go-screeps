@@ -11,13 +11,15 @@ package engine
 // harvested from deposits, and CommoditiesSold the units of deposit commodities (IsDepositCommodity)
 // its deals sold, also counted in MineralsSold. PowerHarvested is the power its creeps took from
 // power banks' ruins or picked up in highway rooms, and PowerProcessed the units its power spawns
-// processed.
+// processed. LevelledProduced and LevelledSold count, within CommoditiesProduced and
+// CommoditiesSold, the commodities of a factory level.
 type ColonyOutput struct {
 	EnergyDelivered, BuildProgress, StructuresCompleted, UpgradeProgress, CreepsSpawned int64
 	MineralsExtracted, MineralsSold, MineralsBought, MarketVolume                       int64
 	CompoundsReacted, PartsBoosted, CommoditiesProduced                                 int64
 	DepositsHarvested, CommoditiesSold                                                  int64
 	PowerHarvested, PowerProcessed                                                      int64
+	LevelledProduced, LevelledSold                                                      int64
 }
 
 // depositCommodities are the factory products made, at some step, from a deposit resource.
@@ -80,6 +82,9 @@ func (w *World) noteTrade(user, res string, amount int, cost int64, sold bool) {
 		o.MineralsSold += int64(amount)
 		if IsDepositCommodity(res) {
 			o.CommoditiesSold += int64(amount)
+			if Commodities[res].Level > 0 {
+				o.LevelledSold += int64(amount)
+			}
 		}
 	default:
 		o.MineralsBought += int64(amount)

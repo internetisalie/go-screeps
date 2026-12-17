@@ -44,7 +44,8 @@ local function cost(a,d) return math.ceil(a*(1-math.exp(-d/30))) end
 `
 
 // Trade.affordable is the largest amount whose send cost fits the budget; Trade.pick takes the
-// best price net of transfer energy, within energy and credits, and nothing under DEAL_MIN.
+// best price net of transfer energy, within energy and credits, and nothing under DEAL_MIN unless
+// it pays DEAL_CREDITS.
 func TestTradePick(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	loadStarterModules(t, r, "trade")
@@ -69,6 +70,13 @@ o,a=T.pick({near,far},'W1N1',2000,100000,true,600)
 assert(o==near and a==600,'buying: the cheaper order, capped by credits, got '..tostring(o and o.id)..' '..tostring(a))
 o=T.pick({near,far},'W1N1',T.DEAL_MIN-1,100000,false,0)
 assert(o==nil,'nothing under DEAL_MIN')
+local dear={id='dear',price=T.DEAL_CREDITS/2,amount=10,roomName='NEAR'}
+o,a=T.pick({dear},'W1N1',2,100000,false,0)
+assert(o==dear and a==2,'two paying DEAL_CREDITS')
+o=T.pick({dear},'W1N1',1,100000,false,0)
+assert(o==nil,'one paying half of it')
+o=T.pick({dear},'W1N1',0,100000,false,0)
+assert(o==nil,'none')
 `)
 	if err != nil {
 		t.Fatal(err)

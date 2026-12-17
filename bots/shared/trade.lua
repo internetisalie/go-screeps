@@ -24,8 +24,9 @@ Trade.MINERAL_KEEP = 3000
 Trade.BASE_STOCK = 1000
 -- Credits no purchase spends.
 Trade.CREDIT_RESERVE = 2000
--- Smallest deal worth a terminal cooldown.
+-- Smallest deal worth a terminal cooldown: DEAL_MIN units, or fewer paying DEAL_CREDITS.
 Trade.DEAL_MIN = 100
+Trade.DEAL_CREDITS = 1000
 -- Credits an energy unit is worth when weighing an order's transfer cost against its price.
 Trade.ENERGY_VALUE = 0.05
 
@@ -54,7 +55,7 @@ end
 
 ---The order to deal with for up to want of a resource from room: the best price net of the
 ---energy each unit costs to move, and the amount to deal, within budget energy and, when
----buying, credits.
+---buying, credits; a deal of DEAL_MIN units or of DEAL_CREDITS.
 ---@param orders MarketOrder[]
 ---@param room string
 ---@param want integer
@@ -71,7 +72,7 @@ function Trade.pick(orders, room, want, budget, buying, credits)
         if buying then
             amount = math.min(amount, math.floor(credits / o.price))
         end
-        if amount >= Trade.DEAL_MIN then
+        if amount >= Trade.DEAL_MIN or amount * o.price >= Trade.DEAL_CREDITS then
             local perUnit = sendCost(amount, distance) / amount * Trade.ENERGY_VALUE
             local value = buying and -(o.price + perUnit) or (o.price - perUnit)
             if not bestValue or value > bestValue then
@@ -83,9 +84,11 @@ function Trade.pick(orders, room, want, budget, buying, credits)
 end
 
 ---Sell up to amount of res from room to the best buy order, within budget energy. Returns the
----deal's code, or nil for no order worth it.
+---deal's code, or nil for no order worth it. Under DEAL_MIN units the market is asked only about a
+---levelled commodity, which a factory makes a few at a time and which may pay DEAL_CREDITS.
 local function sell(market, room, res, amount, budget)
-    if amount < Trade.DEAL_MIN then
+    local recipe = screeps.COMMODITIES and screeps.COMMODITIES[res]
+    if amount <= 0 or amount < Trade.DEAL_MIN and not (recipe and (recipe.level or 0) > 0) then
         return nil
     end
     local orders = market.getAllOrders({ type = screeps.ORDER.BUY, resourceType = res })

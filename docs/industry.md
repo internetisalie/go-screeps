@@ -429,9 +429,13 @@ rooms and can go in either order; Phase 5 needs both.
    levelled commodities from their components (times 1.5), so a chain pays at each step. Rules in
    [bots.md](bots.md#starter) (`TestFactoryChains`, `test_starter_makes_a_level_1_commodity` and
    `test_starter_keeps_its_chain_from_trade` in `bots/scenarios/power.lua`).
-3. **Done when.** `TestFactoryLevelDoneWhen` (`cmd/sim-bench`): the industry preset developed to
-   RCL 8 at GPL 3 with deposits beside home; `starter` against `merchant` until the starter sells a
-   level-1 commodity; `ColonyOutput` counts levelled commodities made.
+3. **Done when.** Done: `TestFactoryLevelDoneWhen` (`cmd/sim-bench`) develops the industry preset
+   to RCL 8 with 500,000 energy in the storage, gives the starter 9,000 power processed (GPL 3) and
+   1,000 ops in its storage, and runs starter against merchant (seed 42) over the whole sector until
+   the starter has harvested from deposits and sold a level-1 deposit commodity, within 15,000 ticks
+   (about 9,800: phlegm from biomass). `ColonyOutput` counts levelled commodities made
+   (`LevelledProduced`) and levelled deposit commodities sold (`LevelledSold`). Trade sells a
+   levelled commodity in lots paying 1,000 credits, since a factory makes them a few at a time.
 4. **Viewer.** Mockups first. The factory card shows its level and the operated effect's ticks
    left; the model shows its level and glows while operated; UC-10.7's factory pipeline shows the
    levelled recipes.

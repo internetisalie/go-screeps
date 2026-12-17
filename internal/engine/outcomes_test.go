@@ -130,7 +130,7 @@ func TestColonyOutputDepositsHarvested(t *testing.T) {
 }
 
 // The deposit commodities are the products made, at some step, from a deposit resource; a sale
-// of one counts in CommoditiesSold as well as MineralsSold.
+// of one counts in CommoditiesSold as well as MineralsSold, and of a levelled one in LevelledSold.
 func TestDepositCommodities(t *testing.T) {
 	for res, want := range map[string]bool{
 		ResourceWire: true, ResourceCell: true, ResourceAlloy: true, ResourceCondensate: true,
@@ -148,5 +148,7 @@ func TestDepositCommodities(t *testing.T) {
 	w.noteTrade(user, ResourceWire, 20, 1000, true)
 	w.noteTrade(user, ResourceUtriumBar, 100, 1000, true)
 	w.noteTrade(user, ResourceWire, 5, 100, false)
-	checkOutput(t, w, user, ColonyOutput{MineralsSold: 120, MineralsBought: 5, CommoditiesSold: 20, MarketVolume: 2100})
+	w.noteTrade(user, ResourceSwitch, 3, 100, true)
+	w.noteTrade(user, ResourceComposite, 7, 100, true)
+	checkOutput(t, w, user, ColonyOutput{MineralsSold: 130, MineralsBought: 5, CommoditiesSold: 23, LevelledSold: 3, MarketVolume: 2300})
 }

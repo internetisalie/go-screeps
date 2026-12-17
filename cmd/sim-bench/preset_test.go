@@ -546,3 +546,67 @@ func openTile(t *testing.T, w *engine.World, room string) (x, y int) {
 	t.Fatalf("no open tile in %s", room)
 	return 0, 0
 }
+
+// factoryLevelDoneWhenTicks caps TestFactoryLevelDoneWhen: on seed 42 the starter sells its first
+// phlegm, made from biomass it harvested, at about tick 9,800.
+const factoryLevelDoneWhenTicks = 15000
+
+// Phase 5's Done when (docs/industry.md): the starter on the industry preset at RCL 8 and GPL 3
+// operates its factory at level 1 and sells a level-1 commodity made from deposit resources it
+// harvested. GPL 3 takes 9,000 power processed, so the test gives the starter that total at the
+// start, and 1,000 ops in its storage: an operator generating ops at level 1 makes enough for one
+// operation in 5,000 ticks.
+func TestFactoryLevelDoneWhen(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays a whole match")
+	}
+	world := engine.NewWorld()
+	loadMatch(world, "", "", "W9N7", 42, presets.WorldShape{}) // the whole sector, so it has deposits
+	rcl8 := presets.Industry
+	rcl8.RCL = 8
+	rcl8.StorageEnergy = 500000
+	rival := developIndustry(world, "W9N7", 42, rcl8)
+	runner := lua.NewLocalRunner(world, "W9N7")
+	defer runner.Close()
+	home, _, err := attachBots(world, runner, "W9N7", rival, "starter", "merchant", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	starter := world.UserByName[home]
+	world.Lock()
+	if world.UserPower == nil {
+		world.UserPower = map[string]int{}
+	}
+	world.UserPower[starter] = 9000
+	stocked := false
+	for _, e := range world.Rooms["W9N7"].Entities {
+		if e.Type == engine.StructureStorage && e.User == starter {
+			e.AddStore(engine.ResourceOps, 1000)
+			stocked = true
+		}
+	}
+	world.Unlock()
+	if !stocked {
+		t.Fatal("the starter has no storage in W9N7")
+	}
+	world.TrackOutput()
+	for i := 1; i <= factoryLevelDoneWhenTicks; i++ {
+		runner.StepTick()
+		for _, vm := range runner.Bots() {
+			if vm.LastError != "" {
+				t.Fatalf("tick %d: %s: %s", i, vm.Username, vm.LastError)
+			}
+		}
+		if out := world.ColonyOutput(starter); i%100 == 0 && out.DepositsHarvested > 0 && out.LevelledSold > 0 {
+			t.Logf("done at tick %d: %+v", i, out)
+			return
+		}
+	}
+	held := map[string]int{}
+	for res, n := range world.UserStock(starter) {
+		if _, ok := engine.Commodities[res]; ok && n > 0 {
+			held[res] = n
+		}
+	}
+	t.Errorf("after %d ticks: %+v; holds %v", factoryLevelDoneWhenTicks, world.ColonyOutput(starter), held)
+}
