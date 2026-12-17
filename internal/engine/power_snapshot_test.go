@@ -113,3 +113,25 @@ func TestSnapshotPowerStructures(t *testing.T) {
 		t.Errorf("ticksToDecay %v, want 1200", got)
 	}
 }
+
+// An operated factory's snapshot names the power on its effect, the level it was used at and
+// how long it lasts; and counts what it has made of each product.
+func TestSnapshotOperatedFactory(t *testing.T) {
+	w, _, owner, _, e, f := factoryOperator(t)
+	mustQueue(t, usePower(w, owner, e, PwrOperateFactory, f), "operate")
+	w.Step()
+	f.Made = map[string]int{ResourceComposite: 40, ResourceUtriumBar: 100}
+	raw := snapshotObject(t, w, f.ID).Raw
+	list, _ := raw["effects"].([]any)
+	if len(list) != 1 {
+		t.Fatalf("effects %v, want one", raw["effects"])
+	}
+	eff, _ := list[0].(map[string]any)
+	if eff["power"] != float64(PwrOperateFactory) || eff["level"] != 1.0 || eff["duration"] != 1000.0 || eff["endTime"] != float64(f.Effects[0].EndTime) {
+		t.Errorf("effect %v, want OPERATE_FACTORY at level 1 for 1000 ticks to %d", eff, f.Effects[0].EndTime)
+	}
+	madeOf, _ := raw["madeOf"].(map[string]any)
+	if madeOf[ResourceComposite] != 40.0 || madeOf[ResourceUtriumBar] != 100.0 {
+		t.Errorf("madeOf %v, want composite 40, utrium_bar 100", raw["madeOf"])
+	}
+}

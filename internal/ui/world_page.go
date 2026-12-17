@@ -24,6 +24,7 @@ type worldModel struct {
 	selectedStackIdx int             // the entity picked among those on the selected tile
 	roomText         string          // what is typed in the minimap header's room field
 	creepMem         creepMemoryRead // the selected creep's Memory, for its role and task
+	chainMem         chainRead       // the room owner's factory chain target, from its Memory
 	eventFilter      string          // the Event Feed's kind filter; "" keeps all
 	speech           text.Labels     // the layouts of what creeps say, for the painter
 	hpLabels         text.Labels     // structures' hits figures and damage numbers, for the painter

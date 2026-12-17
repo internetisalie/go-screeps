@@ -39,7 +39,7 @@ type (
 	Control  struct{ Idle, IdleBorder, Selected, SelectedBorder, SelectedInk, Track geom.Color }
 	Danger   struct{ Border, High, Low, Medium, Safe, Surface, Text geom.Color }
 	Emblem   struct{ Highlight, HomeAccent, HomeBg, HomeBorder, HomeLeft, HomeRight, HomeTop, RivalAccent, RivalBg, RivalBorder, RivalLeft, RivalRight, RivalTop geom.Color }
-	Gauge    struct{ Cooldown, Decay, Downgrade, Energy, Fatigue, Health, Mineral, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
+	Gauge    struct{ Cooldown, Decay, Downgrade, Energy, Fatigue, Health, Mineral, Operated, Progress, Regen, Reservation, SafeMode, Spawn, Store, Track geom.Color }
 	Icon     struct{ Event, Entity map[string]geom.Color }
 	Map      struct{ Background, CenterTick, CenterWash, ClosedRoom, Deposit, Highway, HomeBuilding, HomeStructure, HomeUnit, HomeWash, Hover, Keeper, NeutralBuilding, NeutralStructure, OpenRoom, Plain, PowerBank, RivalBuilding, RivalStructure, RivalUnit, RivalWash, RoomGrid, Source, SubGrid, Swamp, SwampDense, Void, Wall, WorldEdge geom.Color }
 	Owner    struct{ Border, Surface, Text geom.Color }
@@ -153,6 +153,7 @@ var Default = &Style{
 		Fatigue:     geom.Hex(0xffa726),
 		Health:      geom.Hex(0x4ade80),
 		Mineral:     geom.Hex(0x4dd0e1),
+		Operated:    geom.Hex(0xffc94a),
 		Progress:    geom.Hex(0x26a69a),
 		Regen:       geom.Hex(0xffa726),
 		Reservation: geom.Hex(0x26c6da),

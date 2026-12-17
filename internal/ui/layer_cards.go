@@ -63,7 +63,13 @@ func (s *worldPaneState) layerCards(th *theme.Theme, reach *roomReach) []layerCa
 		if runner := s.session.localRunner; runner != nil {
 			deals = runner.World().MarketDeals(engine.TransactionHistoryMax)
 		}
-		p := factoryPipelineOf(s.snap.Objects, s.snap.GameTime, deals)
+		target := ""
+		for _, o := range s.snap.Objects {
+			if o.Type == "factory" {
+				target = s.factoryChain(o)
+			}
+		}
+		p := factoryPipelineOf(s.snap.Objects, s.snap.GameTime, target, deals)
 		cards = append(cards, layerCard{key: cardFactory, icon: icons.Glyph("factory"), title: "Factory · " + s.snap.Room, summary: factorySummary(p), body: factoryPipelineCard{room: s.snap.Room, p: p, th: th}})
 	}
 	return cards

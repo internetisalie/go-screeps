@@ -258,6 +258,9 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		if d.powerCreep != nil {
 			d.powerCreep.roomsEnabled = powersEnabledIn(s.snap.Objects)
 		}
+		if d.factory != nil {
+			d.factory.target = s.factoryChain(selObj)
+		}
 		d.assignment = s.creepAssignment(selObj)
 		rows = append(rows, entityCard{details: d, users: s.snap.Users, trailing: controls, th: th})
 	} else {

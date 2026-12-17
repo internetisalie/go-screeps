@@ -230,16 +230,25 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   `docs/mockups/UC-10.7-labs-B.png`.
 - **Cooldowns** count down everywhere (`cooldownText`): the ticks left ("5 ticks") or Ready, and a
   dial or stopwatch of the share left, emptying as it runs.
-- **Factory** (UC-10.7; `factory_pipeline.go`): a card only, for the room in view, top to bottom: a
-  column per component other than energy with what the room holds of it (storage, terminal and
-  factory) — a bar under its mineral's node with the bar's own recipe ("500 U → 100 in 20 ticks") — joined into the factory's node: its product, what a run
-  makes and the energy it takes, a stopwatch for the cooldown left, emptying, with the ticks left or Ready, and how much of the product it has
-  made since it was built (`Entity.Made`, saved); then the market: the product in stock and, in a
-  local simulation, how much its terminal sold in the deals history. Nodes and joins take each
-  resource's colour (`resource_ink.go`: a deposit commodity its deposit's, a bar its mineral's).
-  Folded, the card shows the product and its cooldown run ("wire · 3/8", or "wire · ready"), "idle"
+- **Factory** (UC-10.7; `factory_pipeline.go`): a card only, for the room in view, leading to the
+  chain's target, which the bundled bots keep in `Memory.rooms[room].chain.target`
+  (`factory_chain.go`, read once a tick in a local simulation) while the factory makes it or a
+  commodity in its recipes, else to what the factory makes. Top to bottom: a column per component
+  other than energy, with what the room holds of it (storage, terminal and factory) against a run
+  of the target ("75 / 35 ✓" once there is enough), the one the factory is making now ringed in blue
+  with "making now" and its cooldown — a bar under its mineral's node with the bar's own recipe ("500
+  U → 100 in 20 ticks"), another commodity under a node of its own components and what the room
+  holds of them — joined into the target's node: its name, a gold diamond with its level and "Level
+  N" for a levelled commodity, what a run makes and the energy it takes, a stopwatch for the cooldown
+  left, emptying, with the ticks left or Ready, for a levelled one a gold bar of the operated
+  effect's ticks left (or "Not operated"), and how much of it the factory has made since it was
+  built (`Entity.Made`, saved, in the snapshot's `madeOf`); then the market: the target in stock
+  and, in a local simulation, how much its terminal sold in the deals history. Nodes and joins take
+  each resource's colour (`resource_ink.go`: a deposit commodity its deposit's, a bar its
+  mineral's). Folded, the card shows the product and its cooldown run ("wire · 3/8", or "wire ·
+  ready"), "idle"
   or "no factory". Mockup:
-  `docs/mockups/UC-10.7-factory-B.png`.
+  `docs/mockups/UC-10.7-factory-B.png`, levelled `docs/mockups/UC-10.7-factory-chain-A.png`.
 - **Shipments** (`shipments.go`; its toggle is in the Minimap header, not this bar, as only the
   minimap draws it): draws on the minimap the terminal transfers, sends and deals, of the
   last 300 ticks with an end in its 5×5 rooms: an arc per route and resource in the resource's colour,
@@ -263,9 +272,11 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   (`lab_section.go`: reagent chips with their labs' tiles, then the product in a dial that fills with
   what the lab holds of it out of 3,000; shown only when both
   stand), and what its compound boosts at 30 of it and 20 energy a part
-  ([UC-10.3 mockup](mockups/UC-10.3-lab-AB.png)); a factory's hero row (its product's icon and name,
-  what a run makes, its level, a cooldown dial), its components held against a run's and the runs it
-  holds; a deposit's hero row (its resource, last cooldown, a cooldown dial), what was harvested and
+  ([UC-10.3 mockup](mockups/UC-10.3-lab-AB.png)); a factory's product block (its product's icon, "Making
+  wire", what a run makes, a cooldown dial; once it has a level, a gold diamond with it and a gold bar
+  of the operated effect's ticks left of its length, or "Not operated"; and the chain's target when
+  that is another commodity, with what a run of it makes and its level), its components held against
+  a run's and the runs it holds ([mockup](mockups/UC-10.3-factory-level-A.png)); a deposit's hero row (its resource, last cooldown, a cooldown dial), what was harvested and
   when it decays, and chips for the players whose creeps stand beside it
   ([UC-10.3 mockup](mockups/UC-10.3-factory-B.png)); a power spawn's hero row (Processing or Idle,
   "1 power + 50 energy a tick"), its energy of 5,000 and power of 100, its owner's GPL with the power

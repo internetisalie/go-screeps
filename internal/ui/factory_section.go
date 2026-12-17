@@ -26,6 +26,10 @@ type factoryDetails struct {
 	cooldown, full int                // ticks left, and the product's COMMODITIES cooldown
 	components     []factoryComponent // the product's, by name
 	runs           int                // runs the factory holds every component for
+	// operated and operatedFull are the OPERATE_FACTORY effect's ticks left and length, 0 when
+	// it is not operated.
+	operated, operatedFull int
+	target                 string // the commodity its owner's chain makes, when its bot keeps one
 }
 
 // factoryComponent is one of the product's components: what the factory holds and what a run
@@ -39,6 +43,7 @@ func describeFactory(obj screeps.RoomObject, tick int64) *factoryDetails {
 	f := &factoryDetails{}
 	f.product, _ = obj.Raw["product"].(string)
 	f.level, _ = intField(obj.Raw, "level")
+	f.operated, f.operatedFull = iso.FactoryOperated(obj, tick)
 	if end, ok := intField(obj.Raw, "cooldownTime"); ok && int64(end) > tick {
 		f.cooldown = end - int(tick)
 	}
@@ -123,12 +128,7 @@ type factorySection struct {
 
 func (s factorySection) rows() []core.Widget {
 	f, th := s.f, s.th
-	title, sub := "No product yet", fmt.Sprintf("Level %d", f.level)
-	if f.product != "" {
-		title = f.product
-		sub = fmt.Sprintf("%d per run · Level %d", engine.Commodities[f.product].Amount, f.level)
-	}
-	rows := []core.Widget{heroRow(th, f.product, title, sub, f.cooldown, f.full, "cooldown")}
+	rows := []core.Widget{s.product()}
 	if len(f.components) == 0 {
 		return rows
 	}
@@ -142,6 +142,110 @@ func (s factorySection) rows() []core.Widget {
 		foot = basic.Text{Content: "Short of a run", Style: widgets.MutedStyle(th)}
 	}
 	return append(rows, widgets.Muted(th, "Components"), resourceTable(th, table, foot))
+}
+
+// product is the factory's lead block: what it is making with its cooldown dial, then its level
+// and the operated effect's time left once it has a level, then the chain's target when that is
+// another commodity.
+func (s factorySection) product() core.Widget {
+	f, th := s.f, s.th
+	sty := styleOf(th)
+	title, sub := "No product yet", ""
+	if f.product != "" {
+		title, sub = "Making "+f.product, fmt.Sprintf("%d per run", engine.Commodities[f.product].Amount)
+	}
+	ink := resourceInk(th, f.product)
+	if f.product == "" {
+		ink = sty.Text.Secondary
+	}
+	fraction := float32(0)
+	if f.full > 0 {
+		fraction = float32(f.cooldown) / float32(f.full)
+	}
+	icon, _ := resourceIcon(f.product)
+	lines := []core.Widget{heroLead(th, ink, icon, title, sub, heroDial(th, ink, cooldownText(f.cooldown), "cooldown", fraction))}
+	divider := basic.SizedBox{Height: 1, Child: basic.Container{Color: sty.Surface.Border}}
+	if f.level > 0 {
+		lines = append(lines, divider, s.levelRow())
+	}
+	if f.target != "" && f.target != f.product {
+		lines = append(lines, divider, s.targetRow())
+	}
+	return basic.Container{
+		Radius: 6, Padding: geom.All(8),
+		Color:  theme.Over(sty.Surface.Card, ink, .06),
+		Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
+		Child:  basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 8, Children: lines},
+	}
+}
+
+// levelRow is the factory's level on a gold diamond, and a bar of the operated effect's ticks
+// left.
+func (s factorySection) levelRow() core.Widget {
+	f, th := s.f, s.th
+	sty := styleOf(th)
+	label := "Not operated"
+	if f.operated > 0 {
+		label = fmt.Sprintf("Operated · %s / %s ticks left", groupThousands(f.operated), groupThousands(f.operatedFull))
+	}
+	bar := stacked.gauge(label, "", f.operated, f.operatedFull, sty.Gauge.Operated, th)
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: []core.Widget{
+		levelBadge(th, f.level),
+		basic.Text{Content: fmt.Sprintf("Level %d", f.level), Style: th.Text.Caption.WithWeight(700)},
+		basic.Expanded{Child: bar},
+	}}
+}
+
+// targetRow is the commodity the factory's chain makes: what a run of it makes, and its level.
+func (s factorySection) targetRow() core.Widget {
+	f, th := s.f, s.th
+	sty := styleOf(th)
+	ink := resourceInk(th, f.target)
+	recipe := engine.Commodities[f.target]
+	sub := fmt.Sprintf("%d per run", recipe.Amount)
+	if recipe.Level > 0 {
+		sub += fmt.Sprintf(" · Level %d", recipe.Level)
+	}
+	lead := []core.Widget{basic.Text{Content: "↳", Style: th.Text.Body.WithColor(sty.Text.Secondary)}}
+	if icon, ok := resourceIcon(f.target); ok {
+		lead = append(lead, basic.Icon{Path: icon, Size: 18, Color: ink})
+	}
+	lead = append(lead, basic.Expanded{Child: basic.Column{Size: layout.MainMin, Spacing: 2, Children: []core.Widget{
+		basic.Row{Size: layout.MainMin, Spacing: 4, Children: []core.Widget{
+			basic.Text{Content: "Chain target:", Style: th.Text.Caption},
+			basic.Text{Content: f.target, Style: th.Text.Caption.WithWeight(700).WithColor(ink)},
+		}},
+		basic.Text{Content: sub, Style: widgets.MutedStyle(th).WithMaxLines(1)},
+	}}})
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: lead}
+}
+
+// levelBadgeSize is the side in pixels of a level's diamond.
+const levelBadgeSize = 22
+
+// levelBadge is level on a gold diamond outline.
+func levelBadge(th *theme.Theme, level int) core.Widget {
+	gold := styleOf(th).Gauge.Operated
+	return basic.SizedBox{Width: levelBadgeSize, Height: levelBadgeSize, Child: basic.Stack{
+		Alignment: layout.AlignCenter, Fit: layout.StackExpand,
+		Children: []core.Widget{
+			control.CustomPaint{Painter: diamondOutline{color: gold}},
+			basic.Center{Child: basic.Text{Content: fmt.Sprint(level), Style: th.Text.Caption.WithWeight(700).WithColor(gold)}},
+		},
+	}}
+}
+
+// diamondOutline strokes a diamond touching the middle of each side.
+type diamondOutline struct{ color geom.Color }
+
+func (d diamondOutline) Paint(cv *paint.Canvas, sz geom.Size) {
+	var p paint.Path
+	p.MoveTo(sz.W/2, 1)
+	p.LineTo(sz.W-1, sz.H/2)
+	p.LineTo(sz.W/2, sz.H-1)
+	p.LineTo(1, sz.H/2)
+	p.Close()
+	cv.DrawPath(&p, paint.Paint{Stroke: &paint.Stroke{Width: 1.5, Color: d.color}})
 }
 
 // depositSection is a deposit's card body: its resource and cooldown, its harvest and decay,
@@ -212,6 +316,16 @@ func heroRow(th *theme.Theme, res, title, sub string, left, full int, caption st
 // at the end when not nil.
 func heroRowDial(th *theme.Theme, ink geom.Color, icon *paint.Path, title, sub string, dial core.Widget) core.Widget {
 	sty := styleOf(th)
+	return basic.Container{
+		Radius: 6, Padding: geom.All(8),
+		Color:  theme.Over(sty.Surface.Card, ink, .06),
+		Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
+		Child:  heroLead(th, ink, icon, title, sub, dial),
+	}
+}
+
+// heroLead is a hero row's content without its box.
+func heroLead(th *theme.Theme, ink geom.Color, icon *paint.Path, title, sub string, dial core.Widget) core.Widget {
 	lead := []core.Widget{}
 	if icon != nil {
 		lead = append(lead, basic.Icon{Path: icon, Size: 28, Color: ink})
@@ -223,12 +337,7 @@ func heroRowDial(th *theme.Theme, ink geom.Color, icon *paint.Path, title, sub s
 	if dial != nil {
 		lead = append(lead, dial)
 	}
-	return basic.Container{
-		Radius: 6, Padding: geom.All(8),
-		Color:  theme.Over(sty.Surface.Card, ink, .06),
-		Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child:  basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: lead},
-	}
+	return basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: lead}
 }
 
 // heroDial is a hero row's dial: a ring filled fraction of the way round in ink, with count and

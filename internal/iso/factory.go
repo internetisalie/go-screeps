@@ -120,3 +120,24 @@ func (f *renderFrame) drawPuff(r factoryRun, col geom.Color) {
 	ring.A = 0.8 * (1 - age)
 	drawIsoEllipse(f.cv, &f.path, cx, cy, rad, rad*0.8, geom.Color{}, &paint.Stroke{Width: max(float32(1), 0.9*f.cam.Zoom), Color: ring})
 }
+
+// pwrOperateFactory is PWR_OPERATE_FACTORY, the power whose effect a factory shows.
+const pwrOperateFactory = 19
+
+// FactoryOperated is the OPERATE_FACTORY effect on a factory at tick now: the ticks it has
+// left and the ticks it lasts, both 0 when it is not operated.
+func FactoryOperated(obj screeps.RoomObject, now int64) (left, full int) {
+	list, _ := obj.Raw["effects"].([]any)
+	for _, e := range list {
+		m, _ := e.(map[string]any)
+		if rawFloat(m["power"]) != pwrOperateFactory {
+			continue
+		}
+		end, dur := int64(rawFloat(m["endTime"])), int(rawFloat(m["duration"]))
+		if end <= now || dur <= 0 {
+			return 0, 0
+		}
+		return int(min(end-now, int64(dur))), dur
+	}
+	return 0, 0
+}

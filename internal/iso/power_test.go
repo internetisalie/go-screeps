@@ -6,6 +6,7 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/paint"
 
+	"go-screeps/internal/engine"
 	"go-screeps/internal/screeps"
 )
 
@@ -153,5 +154,58 @@ func TestFreshActions(t *testing.T) {
 	}
 	if al, _ := freshActions(obj(nil), 100); al != nil {
 		t.Errorf("no actions: %v", al)
+	}
+}
+
+// An operated factory shows the OPERATE_FACTORY effect's ticks left of its length, none once it
+// has run out; another power's effect is not its.
+func TestFactoryOperated(t *testing.T) {
+	eff := func(power, end, dur float64) screeps.RoomObject {
+		return screeps.RoomObject{Type: "factory", Raw: map[string]any{"effects": []any{
+			map[string]any{"effect": power, "power": power, "endTime": end, "duration": dur},
+		}}}
+	}
+	cases := []struct {
+		obj        screeps.RoomObject
+		left, full int
+	}{
+		{eff(pwrOperateFactory, 850, 1000), 750, 1000},
+		{eff(pwrOperateFactory, 1300, 1000), 1000, 1000},
+		{eff(pwrOperateFactory, 100, 1000), 0, 0},
+		{eff(pwrOperateFactory, 90, 1000), 0, 0},
+		{eff(1, 850, 1000), 0, 0},
+		{screeps.RoomObject{Type: "factory", Raw: map[string]any{}}, 0, 0},
+	}
+	for i, c := range cases {
+		if left, full := FactoryOperated(c.obj, 100); left != c.left || full != c.full {
+			t.Errorf("case %d: %d of %d, want %d of %d", i, left, full, c.left, c.full)
+		}
+	}
+	if pwrOperateFactory != engine.PwrOperateFactory {
+		t.Errorf("pwrOperateFactory %d, engine's %d", pwrOperateFactory, engine.PwrOperateFactory)
+	}
+}
+
+// A factory is ringed in gold while operated, its ring as far round as the effect has left; an
+// idle one draws none.
+func TestFactoryOperatedRing(t *testing.T) {
+	ring := func(end float64) int {
+		obj := screeps.RoomObject{Type: "factory", X: 20, Y: 20, Raw: map[string]any{"level": 1.0, "effects": []any{
+			map[string]any{"power": float64(pwrOperateFactory), "endTime": end, "duration": 1000.0},
+		}}}
+		f, cv := powerFrame(&screeps.RoomSnapshot{Room: "W1N1", GameTime: 100, Objects: []screeps.RoomObject{obj}})
+		f.drawPower()
+		return opsIn(cv, factoryOperatedColor)
+	}
+	if none, some := ring(100), ring(350); none != 0 || some == 0 {
+		t.Errorf("idle factory drew %d ops, operated one %d; want none, some", none, some)
+	}
+	for _, c := range []struct {
+		fraction float32
+		want     int
+	}{{1, operatedRingSteps}, {0.25, operatedRingSteps / 4}, {0.001, 1}} {
+		if got := arcSteps(c.fraction); got != c.want {
+			t.Errorf("%v of the way round: %d segments, want %d", c.fraction, got, c.want)
+		}
 	}
 }

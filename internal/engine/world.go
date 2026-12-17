@@ -1112,7 +1112,13 @@ func snapshotEffects(e *Entity, raw map[string]any) {
 	}
 	list := make([]any, 0, len(e.Effects))
 	for _, f := range e.Effects {
-		list = append(list, map[string]any{"effect": float64(f.Effect), "endTime": float64(f.EndTime), "duration": float64(f.Duration)})
+		m := map[string]any{"effect": float64(f.Effect), "endTime": float64(f.EndTime), "duration": float64(f.Duration)}
+		if info, ok := PowerInfoTable[f.Power]; ok && f.Power != 0 && f.Level > 0 {
+			// A power's effect: its level, and how long the power lasts at that level.
+			m["power"], m["level"] = float64(f.Power), float64(f.Level)
+			m["duration"] = float64(perLevel(info.Duration, f.Level))
+		}
+		list = append(list, m)
 	}
 	raw["effects"] = list
 }
@@ -1185,6 +1191,13 @@ func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
 			raw["product"] = e.LabProduct
 			raw["made"] = float64(e.Made[e.LabProduct])
 			raw["productCooldown"] = float64(Commodities[e.LabProduct].Cooldown)
+		}
+		if len(e.Made) > 0 {
+			madeOf := make(map[string]any, len(e.Made))
+			for res, n := range e.Made {
+				madeOf[res] = float64(n)
+			}
+			raw["madeOf"] = madeOf
 		}
 	}
 }

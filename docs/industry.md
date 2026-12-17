@@ -436,9 +436,13 @@ rooms and can go in either order; Phase 5 needs both.
    (about 9,800: phlegm from biomass). `ColonyOutput` counts levelled commodities made
    (`LevelledProduced`) and levelled deposit commodities sold (`LevelledSold`). Trade sells a
    levelled commodity in lots paying 1,000 credits, since a factory makes them a few at a time.
-4. **Viewer.** Mockups first. The factory card shows its level and the operated effect's ticks
-   left; the model shows its level and glows while operated; UC-10.7's factory pipeline shows the
-   levelled recipes.
+4. **Viewer.** Done: the factory's selection card shows its level and a gold bar of the operated
+   effect's ticks left, and the chain's target; the model shows its level on a diamond over its roof
+   and a gold ring round its base emptying as the operation runs out; the Factory layer's card leads
+   to the chain's target (`Memory.rooms[room].chain.target`) with its level and operated time, each
+   input held against a run of it and the one being made now marked. The snapshot gives a power
+   effect's power, level and length, and what a factory has made of each product (`madeOf`). See
+   [ui.md](ui.md#world) and UC-10.3, UC-10.7 and UC-10.8; scene `scene_levelled_factory`.
 
 ## Open
 
