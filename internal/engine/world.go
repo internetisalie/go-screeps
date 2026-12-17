@@ -723,7 +723,15 @@ func (w *World) Snapshot(roomName string) screeps.RoomSnapshot {
 	objs := make([]screeps.RoomObject, 0, len(ids))
 	for _, id := range ids {
 		e := room.Entities[id]
-		objs = append(objs, entityToRoomObject(e, w.GameTime))
+		obj := entityToRoomObject(e, w.GameTime)
+		if pc := w.PowerCreeps[e.ID]; pc != nil && e.Type == TypePowerCreep {
+			snapshotPowerCreep(pc, obj.Raw, w.GameTime)
+		}
+		if e.Type == StructurePowerSpawn {
+			obj.Raw["processed"] = float64(e.Made[ResourcePower])
+			obj.Raw["ownerPower"] = float64(w.UserPower[e.User])
+		}
+		objs = append(objs, obj)
 	}
 
 	visuals := make([]screeps.VisualOp, len(room.Visuals))
@@ -951,6 +959,29 @@ func snapshotCreep(e *Entity, raw map[string]any) {
 	}
 }
 
+// snapshotPowerCreep puts a power creep's record in raw: its class, level, and each power's
+// level, cooldown left at now, full cooldown and effect at its level, by the power's name.
+func snapshotPowerCreep(pc *PowerCreep, raw map[string]any, now int64) {
+	raw["className"] = pc.ClassName
+	raw["level"] = float64(pc.Level)
+	powers := make(map[string]any, len(pc.Powers))
+	for id, p := range pc.Powers {
+		info, ok := PowerInfoTable[id]
+		if !ok {
+			continue
+		}
+		m := map[string]any{
+			"level": float64(p.Level), "cooldown": float64(max(p.CooldownTime-now, 0)),
+			"cooldownMax": float64(info.Cooldown),
+		}
+		if p.Level >= 1 && p.Level <= len(info.Effect) {
+			m["effect"] = info.Effect[p.Level-1]
+		}
+		powers[info.Name] = m
+	}
+	raw["powers"] = powers
+}
+
 func snapshotSpawn(e *Entity, raw map[string]any, obj *screeps.RoomObject) {
 	obj.Energy = e.UsedCapacity(ResourceEnergy)
 	raw["energy"] = float64(obj.Energy)
@@ -1119,10 +1150,18 @@ func snapshotEntityFields(e *Entity, raw map[string]any, obj *screeps.RoomObject
 	snapshotIndustryFields(e, raw, now)
 }
 
-// snapshotIndustryFields puts a deposit's, power bank's or factory's fields in raw, with the cooldown left at
-// now for the viewer's press and arc.
+// snapshotIndustryFields puts a deposit's, power bank's, factory's, power creep's or observer's
+// fields in raw, with the cooldown left at now for the viewer's press and arc.
 func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
 	switch e.Type {
+	case TypePowerCreep:
+		if e.AgeTime > 0 {
+			raw["ageTime"] = float64(e.AgeTime)
+		}
+	case StructureObserver:
+		if e.ObserveRoom != "" {
+			raw["observeRoom"] = e.ObserveRoom
+		}
 	case TypeDeposit:
 		raw["cooldown"] = float64(max(e.CooldownTime-now, 0))
 		raw["depositType"] = e.DepositType
@@ -1131,6 +1170,7 @@ func snapshotIndustryFields(e *Entity, raw map[string]any, now int64) {
 		raw["decayTime"] = float64(e.DecayTime)
 	case StructurePowerBank:
 		raw["decayTime"] = float64(e.DecayTime)
+		raw["ticksToDecay"] = float64(max(e.DecayTime-now, 0))
 	case StructureFactory:
 		raw["cooldown"] = float64(max(e.CooldownTime-now, 0))
 		raw["level"] = float64(e.Level)

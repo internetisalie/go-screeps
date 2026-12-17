@@ -23,6 +23,8 @@ type EmpireStats struct {
 	GCLLevel    int
 	GCLProgress int
 	GCLTotal    int
+	// GPLLevel, GPLProgress and GPLTotal are the primary bot's Game.gpl.
+	GPLLevel, GPLProgress, GPLTotal int
 	// EnergyIn and EnergyOut are the primary bot's energy harvested and spent per tick,
 	// averaged over the last EnergyTicks ticks (at most energyWindow; 0 before two ticks).
 	EnergyIn, EnergyOut float64
@@ -466,6 +468,7 @@ func (r *LocalRunner) EmpireStats() EmpireStats {
 	}
 	if primaryUser != "" {
 		st.GCLLevel, st.GCLProgress, st.GCLTotal = r.world.UserGCLInfoLocked(primaryUser)
+		st.GPLLevel, st.GPLProgress, st.GPLTotal = r.world.UserGPLInfoLocked(primaryUser)
 	}
 	r.stateMu.RLock()
 	if n := len(r.energy); n >= 2 {

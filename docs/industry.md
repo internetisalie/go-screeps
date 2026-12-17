@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-17):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 9 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-17):** Phases 1 to 4 are done. The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -386,8 +386,11 @@ rooms and can go in either order; Phase 5 needs both.
    12,000 ticks (about 8,800). For it the planner builds the second and third spawns near the
    storage at RCL 8, a colony goes after banks from RCL 8, and once its bank is hit the party's
    replacements are needs.
-10. **Viewer.** Power bank, power spawn, observer and power creep models and cards; power creeps in
-    the Bots rail; GPL beside GCL.
+10. **Viewer.** Done: power bank, power spawn, observer and power creep cards (UC-10.3), their
+    models with a processing beam, ops sparks, a power creep's level badge and an observer's scan
+    (UC-10.8, `objects.hlsl` kinds 21 to 24, `iso/power.go`), power creeps in the Bots rail and GPL
+    beside GCL. `bots/scenarios/power.lua`'s "Power bank and operator" scene shows them. See
+    [ui.md](ui.md).
 
 ## Phase 5 — Factory levels and full commodity chains
 

@@ -541,7 +541,7 @@ see:
 | `sim.credits(user, add)` | Give a bot's user `add` credits (none when `nil`); returns what it holds. |
 | `sim.power(user, add)` | Add `add` to the power a bot's user has processed (none when `nil`), which sets its GPL; returns the total. |
 | `sim.deposit{room, x, y, harvested}` | Place the highway room's deposit type on a tile (with no `x` and `y`, the open tile nearest the middle), already harvested `harvested` times over (its `lastCooldown` follows); returns its id, x and y. A room that is not a highway is an error. |
-| `sim.powerBank{room, x, y, power, hits}` | Place a power bank on a tile, holding `power` (1,000 if not given) with `hits` (`POWER_BANK.HITS` if not given); returns its id. |
+| `sim.powerBank{room, x, y, power, hits}` | Place a power bank on a tile (an open tile nearest the room's centre if `x` and `y` are not given), holding `power` (1,000 if not given) with `hits` (`POWER_BANK.HITS` if not given); returns its id, x and y. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep or a power creep in the world, `boosts` (boosted parts by compound) and `store` (what it carries), or `nil`. |
 | `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |
@@ -587,6 +587,7 @@ runs first, and a scene may run `sim.tick` to warm the world up. `cmd/scenario` 
 
 | Scene | File | Opens on |
 |---|---|---|
+| Power bank and operator | `power.lua` | An RCL 8 colony at GPL 2 with 3,000 power stocked; its power spawn processes it and it spawns an operator that generates ops. A 3,000-power bank with a scout beside it waits in the highway room to the west. |
 | Running factory | `factory.lua` | An RCL 7 colony with stocked silicon and utrium; it makes wire within 150 ticks. |
 | Deposit in reach | `deposits.lua` | An RCL 6 colony with its mineral mined out and a scout beside a fresh deposit next door; its deposit harvester sets out about 600 ticks in. |
 | Labs reacting | `labs.lua` | An RCL 6 colony with three labs and stocked potassium and hydrogen; KH from the first ticks. |

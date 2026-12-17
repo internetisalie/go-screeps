@@ -70,6 +70,7 @@ func processPowerSpawns(w *World, ids []string) {
 			w.UserPower = make(map[string]int)
 		}
 		w.UserPower[s.User]++
+		addCount(&s.Made, ResourcePower, 1)
 		if o := w.output[s.User]; o != nil {
 			o.PowerProcessed++
 		}

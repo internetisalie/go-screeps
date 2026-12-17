@@ -57,7 +57,8 @@ func (s *worldPaneState) buildSB1(th *theme.Theme) core.Widget {
 	}
 }
 
-// Row 1: Empire Telemetry Bar (playback and speed, Tick, live t/s, GCL progress bar,
+// Row 1: Empire Telemetry Bar (playback and speed, Tick, live t/s, GCL progress bar, GPL
+// progress bar once the bot has processed power,
 // Colonies/Rooms/Creeps, page toolbar). The room is the World page's (buildControlStrip).
 // Minimum widths of the empire bar's changing labels: "Tick 9999999", and "999 t/s" in its
 // badge.
@@ -86,8 +87,11 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 		emp := s.session.localRunner.EmpireStats()
 		gcl := compact.gauge(fmt.Sprintf("GCL %d", emp.GCLLevel), "", emp.GCLProgress, emp.GCLTotal, sty.Status.Accent, th)
 		gclTip := fmt.Sprintf("%d / %d control points to GCL %d", emp.GCLProgress, emp.GCLTotal, emp.GCLLevel+1)
+		children = append(children, overlay.Tooltip{Message: gclTip, Child: basic.SizedBox{Width: gclGaugeWidth, Child: gcl}})
+		if gpl := gplGauge(emp, th); gpl != nil {
+			children = append(children, gpl)
+		}
 		children = append(children,
-			overlay.Tooltip{Message: gclTip, Child: basic.SizedBox{Width: gclGaugeWidth, Child: gcl}},
 			// The counts give way first when the window is narrow.
 			basic.Flexible{Child: basic.Text{
 				Content: fmt.Sprintf("•  Colonies %d  Rooms %d  Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps),
@@ -655,4 +659,15 @@ func (s *worldPaneState) minimapTrailing() core.Widget {
 			s.persist()
 		})
 	return basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 4, Children: []core.Widget{toggle, jump}}
+}
+
+// gplGauge is the top bar's GPL gauge, with the figures in its tooltip, or nil before the bot
+// has processed any power.
+func gplGauge(emp lua.EmpireStats, th *theme.Theme) core.Widget {
+	if emp.GPLLevel == 0 && emp.GPLProgress == 0 {
+		return nil
+	}
+	gpl := compact.gauge(fmt.Sprintf("GPL %d", emp.GPLLevel), "", emp.GPLProgress, emp.GPLTotal, resourceInk(th, engine.ResourcePower), th)
+	tip := fmt.Sprintf("%s / %s power processed to GPL %d", groupThousands(emp.GPLProgress), groupThousands(emp.GPLTotal), emp.GPLLevel+1)
+	return overlay.Tooltip{Message: tip, Child: basic.SizedBox{Width: gclGaugeWidth, Child: gpl}}
 }

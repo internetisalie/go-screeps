@@ -85,6 +85,7 @@ float2 rot2(float2 p, float a) {
 //   9 = glowing mineral in the object colour (lab contents and rim, mineral crystals)
 //  10 = pale crystal in the object colour, lighter at its core (deposit crystals)
 //  11 = lit strip in the object colour (deposit ring)
+//  12 = glowing crimson power (power bank crystal, power spawn core, their lit arcs)
 //
 // mapScene returns float4(minDist, matID, dYellowEmissive, dCyanEmissive)
 void addMat(inout float4 res, float d, float matID) {
@@ -94,7 +95,7 @@ void addMat(inout float4 res, float d, float matID) {
     }
     if (matID > 1.5 && matID < 2.5) {
         res.z = min(res.z, d);
-    } else if ((matID > 2.5 && matID < 3.5) || (matID > 9.5 && matID < 10.5)) {
+    } else if ((matID > 2.5 && matID < 3.5) || (matID > 9.5 && matID < 10.5) || matID > 11.5) {
         res.w = min(res.w, d);
     }
 }
@@ -889,7 +890,7 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
     // colour, pale: material 10) splaying out of a round dark plinth. flags is the cooldown left,
     // of its last: the segmented ring round the plinth (material 11) is lit in that colour where the
     // cooldown has run, so a deposit ready to harvest is ringed all round.
-    {
+    if (kind < 20.5) {
         float cd = saturate(flags);
         float2 pd = float2(length(p.xz) - 0.5, abs(p.y - 0.09) - 0.09);
         float plinth = min(max(pd.x, pd.y), 0.0) + length(max(pd, 0.0)) - 0.025;
@@ -942,6 +943,115 @@ float4 mapScene(float3 p, float kind, float energy, float flags, float t) {
         addMat(res, plinth, 0.0);
         addMat(res, k, 10.0);
         addMat(res, ring, (turn >= cd) ? 11.0 : 4.0);
+        return res;
+    }
+
+    // 21. POWER BANK: a blocky crimson crystal (material 12) set in a square frame of dark stone on
+    // a slab. energy is its hits left, of its full: cracks open across the crystal as it is hit
+    // (and its glow dims, in shade). flags is its decay left: a strip along the top of the frame
+    // is lit red that far round.
+    if (kind < 21.5) {
+        float hp = saturate(energy);
+        float left = saturate(flags);
+        float slab = sdRoundBox(p - float3(0.0, 0.07, 0.0), float3(0.58, 0.07, 0.58), 0.03);
+        float frameOut = sdRoundBox(p - float3(0.0, 0.25, 0.0), float3(0.50, 0.12, 0.50), 0.02);
+        float frame = max(frameOut, -sdRoundBox(p - float3(0.0, 0.25, 0.0), float3(0.38, 0.3, 0.38), 0.01));
+        // Notches in the frame's top edge, as of stone broken away.
+        float notch = sdRoundBox(p - float3(0.50, 0.36, 0.18), float3(0.06, 0.05, 0.07), 0.01);
+        notch = min(notch, sdRoundBox(p - float3(-0.24, 0.37, -0.50), float3(0.08, 0.04, 0.05), 0.01));
+        frame = max(frame, -notch);
+
+        float3 q = p - float3(0.0, 0.12, 0.0);
+        q.xz = rot2(q.xz, 0.7853982);
+        float k = sdCrystal(q, 0.26, 0.86, 0.26);
+        float3 s1 = p - float3(0.22, 0.12, 0.20);
+        s1.xy = rot2(s1.xy, 0.45);
+        k = min(k, sdCrystal(s1, 0.09, 0.36, 0.12));
+        float3 s2 = p - float3(-0.24, 0.12, 0.14);
+        s2.xy = rot2(s2.xy, -0.5);
+        k = min(k, sdCrystal(s2, 0.08, 0.30, 0.10));
+        // Cracks: grooves cut across the crystal, one more at each quarter of its hits lost.
+        float crack = 1e5;
+        if (hp < 0.75) crack = abs(dot(p - float3(0.0, 0.55, 0.0), normalize(float3(0.8, 1.0, 0.3)))) - 0.012;
+        if (hp < 0.5) crack = min(crack, abs(dot(p - float3(0.0, 0.40, 0.0), normalize(float3(-0.6, 1.0, 0.5)))) - 0.012);
+        if (hp < 0.25) crack = min(crack, abs(dot(p - float3(0.05, 0.70, 0.0), normalize(float3(0.2, 0.4, -1.0)))) - 0.010);
+        k = max(k, -crack);
+
+        // The decay strip, a square inlaid along the top of the frame.
+        float turn = frac(atan2(p.z, p.x) / 6.2831853 + 0.5);
+        float ring = max(abs(max(abs(p.x), abs(p.z)) - 0.44) - 0.022, abs(p.y - 0.37) - 0.014);
+
+        addMat(res, min(slab, frame), 0.0);
+        addMat(res, k, 12.0);
+        addMat(res, ring, (turn < left) ? 12.0 : 4.0);
+        return res;
+    }
+
+    // 22. POWER SPAWN: an octagonal base with a ring standing on it round a crimson core
+    // (material 12). energy is its energy, of its 5,000: an arc on the left of the base's rim is
+    // lit yellow that far; flags is its power, of its 100: an arc on the right is lit red.
+    if (kind < 22.5) {
+        float oct = max(max(abs(p.x), abs(p.z)), (abs(p.x) + abs(p.z)) * 0.7071068) - 0.54;
+        float base = max(oct, abs(p.y - 0.08) - 0.08) - 0.015;
+        float deck = max(oct + 0.12, abs(p.y - 0.19) - 0.03) - 0.01;
+        float pedestal = sdRoundBox(p - float3(0.0, 0.27, 0.0), float3(0.13, 0.07, 0.10), 0.02);
+        float3 q = p - float3(0.0, 0.68, 0.0);
+        float ring = length(float2(length(q.xy) - 0.36, q.z)) - 0.06;
+        float ringBand = length(float2(length(q.xy) - 0.36, q.z)) - 0.067;
+        ringBand = max(ringBand, abs(q.z) - 0.012);
+        float core = length(q) - (0.19 + 0.012 * sin(t * 3.0));
+
+        float turn = frac(atan2(p.z, p.x) / 6.2831853 + 0.5);
+        float rim = sdTorus(p - float3(0.0, 0.17, 0.0), float2(0.50, 0.022));
+        float half1 = turn * 2.0;
+        float lit = (turn < 0.5) ? ((half1 < saturate(energy)) ? 2.0 : 4.0)
+                                 : ((half1 - 1.0 < saturate(flags)) ? 12.0 : 4.0);
+
+        addMat(res, min(base, pedestal), 0.0);
+        addMat(res, min(deck, ring), 4.0);
+        addMat(res, min(core, ringBand), 12.0);
+        addMat(res, rim, lit);
+        return res;
+    }
+
+    // 23. OBSERVER: a dish on a slim mast over a square plinth, with a cyan feed at its focus.
+    // flags is 1 while it observes a room: the dish turns, scanning.
+    if (kind < 23.5) {
+        float plinth = sdRoundBox(p - float3(0.0, 0.06, 0.0), float3(0.30, 0.06, 0.30), 0.02);
+        float collar = sdRoundBox(p - float3(0.0, 0.15, 0.0), float3(0.12, 0.03, 0.12), 0.015);
+        float mast = sdCapsule(p, float3(0.0, 0.12, 0.0), float3(0.0, 0.66, 0.0), 0.035);
+        float az = 0.8 + ((flags > 0.5) ? t * 0.7 : 0.0);
+        float3 q = p - float3(0.0, 0.74, 0.0);
+        q.xz = rot2(q.xz, az);
+        q.xy = rot2(q.xy, 0.85);
+        float R = 0.34;
+        float shell = abs(length(q - float3(0.0, R, 0.0)) - R) - 0.016;
+        float dish = max(shell, q.y - 0.14);
+        float hub = sdRoundBox(q - float3(0.0, -0.02, 0.0), float3(0.05, 0.04, 0.05), 0.01);
+        float strut = sdCapsule(q, float3(0.0, 0.0, 0.0), float3(0.0, 0.22, 0.0), 0.010);
+        float feed = length(q - float3(0.0, 0.24, 0.0)) - 0.035;
+
+        addMat(res, min(plinth, collar), 0.0);
+        addMat(res, min(min(mast, dish), min(hub, strut)), 4.0);
+        addMat(res, feed, 3.0);
+        return res;
+    }
+
+    // 24. POWER CREEP: a tall capsule in its owner's colour (material 1) hovering over a cyan pad,
+    // with a cyan visor band and a golden halo floating over it.
+    {
+        float bob = 0.025 * sin(t * 2.2);
+        float3 q = p - float3(0.0, bob, 0.0);
+        float body = sdCapsule(q, float3(0.0, 0.40, 0.0), float3(0.0, 0.80, 0.0), 0.21);
+        float visor = max(abs(length(q.xz) - 0.208) - 0.014, abs(q.y - 0.78) - 0.034);
+        float collar = sdTorus(q - float3(0.0, 0.30, 0.0), float2(0.16, 0.032));
+        float halo = sdTorus(q - float3(0.0, 1.17, 0.0), float2(0.17, 0.026));
+        float pad = sdEllipsoid(p - float3(0.0, 0.10, 0.0), float3(0.21, 0.03, 0.21));
+
+        addMat(res, body, 1.0);
+        addMat(res, collar, 4.0);
+        addMat(res, min(visor, pad), 3.0);
+        addMat(res, halo, 2.0);
         return res;
     }
 }
@@ -1102,8 +1212,10 @@ float4 shade(ShaderInput i) {
     // Tight, subtle additive volumetric glow (gowaku uses premultiplied alpha: rgb adds, a occludes).
     // A deposit's crystals (not its ring, whose glow on the ground would lift it off it) glow
     // wider, in its resource's colour, where the rest glow cyan.
-    bool isDeposit = kind > 19.5;
-    float3 glowCol = isDeposit ? saturate(factionCol * 0.8 + 0.25) : float3(0.14, 0.92, 1.0);
+    bool isDeposit = kind > 19.5 && kind < 20.5;
+    bool isPower = kind > 20.5 && kind < 22.5;
+    float3 glowCol = isDeposit ? saturate(factionCol * 0.8 + 0.25)
+                   : (isPower ? float3(1.0, 0.16, 0.20) : float3(0.14, 0.92, 1.0));
     float glowFall = isDeposit ? 11.0 : 22.0;
     float glowAmt = isDeposit ? 0.4 : 0.18;
     float3 haloCol = float3(1.0, 0.80, 0.22) * (exp(-max(minYel, 0.0) * 24.0) * 0.16) +
@@ -1260,12 +1372,21 @@ float4 shade(ShaderInput i) {
         roughness = 0.16;
         metallic = 0.04;
         emissiveCol = albedo * 0.6;
-    } else {
+    } else if (hit.y < 11.5) {
         // 11: Lit strip in the object colour (a deposit's ring)
         albedo = factionCol * 0.5;
         roughness = 0.3;
         metallic = 0.0;
         emissiveCol = factionCol * 0.5;
+    } else {
+        // 12: Glowing crimson power (deep red facets -> hot pink-white core); a power bank's
+        // dims as it loses hits (energy)
+        float core = pow(ndv, 2.2) * (0.5 + 0.5 * ndl);
+        albedo = lerp(float3(0.42, 0.01, 0.05), float3(0.95, 0.16, 0.20), core);
+        roughness = 0.18;
+        metallic = 0.05;
+        float dim = (kind > 20.5 && kind < 21.5) ? (0.45 + 0.55 * saturate(energy)) : 1.0;
+        emissiveCol = lerp(float3(0.55, 0.01, 0.05), float3(1.15, 0.18, 0.22), core) * (0.8 * dim);
     }
 
     float specPow = lerp(80.0, 12.0, roughness);
@@ -1281,7 +1402,7 @@ float4 shade(ShaderInput i) {
     float3 bounce = float3(0.0, 0.0, 0.0);
     if (hit.y < 1.5 || (hit.y > 3.5 && hit.y < 4.5) || hit.y > 7.5) {
         bounce = float3(1.0, 0.74, 0.14) * (exp(-max(hit.z, 0.0) * 11.5) * 0.16) +
-                 float3(0.08, 0.86, 1.0) * (exp(-max(hit.w, 0.0) * 11.5) * 0.16);
+                 (isPower ? float3(1.0, 0.12, 0.16) : float3(0.08, 0.86, 1.0)) * (exp(-max(hit.w, 0.0) * 11.5) * 0.16);
     }
 
     // Subtle 1-pixel anti-aliasing on internal glowing cyan/yellow trim seams
@@ -1289,7 +1410,7 @@ float4 shade(ShaderInput i) {
         float aaYel = smoothstep(px * 1.1, 0.0, max(hit.z, 0.0));
         float aaCyn = smoothstep(px * 1.1, 0.0, max(hit.w, 0.0));
         emissiveCol += float3(1.0, 0.84, 0.28) * (aaYel * 0.55) +
-                       float3(0.20, 0.94, 1.0) * (aaCyn * 0.60);
+                       (isPower ? float3(1.0, 0.2, 0.25) : float3(0.20, 0.94, 1.0)) * (aaCyn * 0.60);
     }
 
     float rim = pow(max(1.0 - ndv, 0.0), 3.2) * (0.28 * (1.0 - roughness * 0.45)) * (0.45 + 0.55 * max(N.y, 0.0));

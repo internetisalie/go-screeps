@@ -196,25 +196,46 @@ func cooldownText(left int) string {
 // heroRow is a card's lead: res's icon, a title and a line under it in res's colour, and a
 // dial of the cooldown left out of full, emptying as it runs, with caption under the count.
 func heroRow(th *theme.Theme, res, title, sub string, left, full int, caption string) core.Widget {
-	sty := styleOf(th)
 	ink := resourceInk(th, res)
 	if res == "" {
-		ink = sty.Text.Secondary
+		ink = styleOf(th).Text.Secondary
 	}
+	fraction := float32(0)
+	if full > 0 {
+		fraction = float32(left) / float32(full)
+	}
+	icon, _ := resourceIcon(res)
+	return heroRowDial(th, ink, icon, title, sub, heroDial(th, ink, cooldownText(left), caption, fraction))
+}
+
+// heroRowDial is a card's lead in ink: icon when not nil, a title and a line under it, and dial
+// at the end when not nil.
+func heroRowDial(th *theme.Theme, ink geom.Color, icon *paint.Path, title, sub string, dial core.Widget) core.Widget {
+	sty := styleOf(th)
 	lead := []core.Widget{}
-	if p, ok := resourceIcon(res); ok {
-		lead = append(lead, basic.Icon{Path: p, Size: 28, Color: ink})
+	if icon != nil {
+		lead = append(lead, basic.Icon{Path: icon, Size: 28, Color: ink})
 	}
 	lead = append(lead, basic.Expanded{Child: basic.Column{Size: layout.MainMin, Spacing: 2, Children: []core.Widget{
 		basic.Text{Content: title, Style: th.Text.Title.WithWeight(700).WithColor(ink).WithMaxLines(1)},
 		basic.Text{Content: sub, Style: widgets.MutedStyle(th).WithMaxLines(1)},
 	}}})
-	count := cooldownText(left)
-	fraction := float32(0)
-	if full > 0 {
-		fraction = float32(left) / float32(full)
+	if dial != nil {
+		lead = append(lead, dial)
 	}
-	dial := basic.SizedBox{Width: factoryHeroDial, Height: factoryHeroDial, Child: basic.Stack{
+	return basic.Container{
+		Radius: 6, Padding: geom.All(8),
+		Color:  theme.Over(sty.Surface.Card, ink, .06),
+		Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
+		Child:  basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: lead},
+	}
+}
+
+// heroDial is a hero row's dial: a ring filled fraction of the way round in ink, with count and
+// caption under it inside.
+func heroDial(th *theme.Theme, ink geom.Color, count, caption string, fraction float32) core.Widget {
+	sty := styleOf(th)
+	return basic.SizedBox{Width: factoryHeroDial, Height: factoryHeroDial, Child: basic.Stack{
 		Alignment: layout.AlignCenter, Fit: layout.StackExpand,
 		Children: []core.Widget{
 			control.CustomPaint{Painter: ringGauge{fraction: fraction, track: theme.Over(sty.Surface.Card, sty.Text.Secondary, .15), fill: ink}},
@@ -224,12 +245,6 @@ func heroRow(th *theme.Theme, res, title, sub string, left, full int, caption st
 			}}},
 		},
 	}}
-	return basic.Container{
-		Radius: 6, Padding: geom.All(8),
-		Color:  theme.Over(sty.Surface.Card, ink, .06),
-		Border: paint.Stroke{Width: 1, Color: sty.Surface.Border},
-		Child:  basic.Row{Cross: layout.CrossCenter, Spacing: 8, Children: append(lead, dial)},
-	}
 }
 
 // resourceTable is a bordered table of rows, the first cell of each a resource in its colour

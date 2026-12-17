@@ -36,7 +36,8 @@ and the failure banner (below).
 **Top bar.** Left to right: in a local simulation Pause / Play / Step and the speed
 (`1x 2x 5x 10x 25x Max`, a pill that opens a menu of them), as they run the game on every page; the
 tick they advance and a rate badge; then for a local simulation GCL
-level with a progress bar (control points in its tooltip), colony, room and creep counts, and the first bot's energy:
+level with a progress bar (control points in its tooltip), the GPL beside it in power's crimson once
+the first bot has processed power (the power to the next level in its tooltip), colony, room and creep counts, and the first bot's energy:
 harvested and spent per tick over the last 100 ticks, then the net in green or red
 (`LocalRunner.EmpireStats`, from `World.EnergyLedger`; spending counts spawning, renewing, building,
 repairing, upgrading and tower actions), then its credits and their change per tick over the last
@@ -44,7 +45,7 @@ repairing, upgrading and tower actions), then its credits and their change per t
 then the energy figures, are the parts that give way, cut short, when the window is too narrow. The
 badge shows the *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in
 its tooltip; a paused game has none, as the Pause button says so. A remote session shows the
-requested rate. Step is disabled while playing; Space and `.` work on the World page. The tick and badge have minimum widths, and the GCL gauge a fixed one,
+requested rate. Step is disabled while playing; Space and `.` work on the World page. The tick and badge have minimum widths, and the GCL and GPL gauges a fixed one,
 so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
 pill.
 
@@ -90,7 +91,7 @@ and [SB-2](mockups/SB-2.jpg) (hover and selection cards). Capture:
 | Region | Contents | What stays put |
 |---|---|---|
 | Control strip | The layers: Tower DPS and Reach; in a local simulation also Traffic, Event Pings, Resources, Labs and Factory; icons alone below 780 px (Shipments is in the Minimap header). At the right Yaw (click turns 90°), Zoom readout, Reset (the camera), Zen. The room in view is the viewport's watermark and the Minimap header's field. The display settings are in the View menu on the World button. HP Bars (View menu) covers damaged creeps and, for 2 s after a repair or hit, structures: a bar, green when repaired and red when hit, or for a wall or rampart its hits ("3.9M ▼"); each hit floats its damage up ("−90"). | — |
-| Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
+| Left sidebar, 288 px | Heading "Bots" ("Room" when remote); a two-line card per bot: emblem, name, home room and RCL; then creep count, a 48 px energy pill with the battery icon inside (figures in its tooltip) and the status (threat, raid target, next spawn, or "Economy stable"), cut to the line with the whole of it in a tooltip; a next-spawn goal sits on a pill tinted to its progress (energy saved toward the body, or ticks of it spawning, from the bot's `nextSpawnHave`/`nextSpawnNeed` room memory); click opens the bot's home room. Under them a line per power creep the bot has (`BotSummary.PowerCreeps`): its icon, name, an "Op N" level chip, and its ticks to live and ops once spawned, "not spawned" otherwise. Then Events, its kind filter on the header line, and Minimap with the bookmark star and room field in its header, each collapsible to its header. | Bot cards take their natural height; the feed fills what is left and scrolls inside itself; the minimap is pinned to the bottom, and a collapsed feed leaves its space empty so the minimap stays there. |
 | Viewport | Room-name watermark (top left); hover card (bottom left); the right column (`layer_cards.go` `rightColumn`): a card for each lit layer with one (Tower DPS, Reach, Traffic, Resources, Labs, Factory) from the top, and the selection card at the bottom. One layer card is open at a time; the others fold to a header with the layer's one-line summary ("Basin 1 · 1,935 tiles", "in 20.0/t · out 34.7/t"). A layer turned on opens its card; a header opens its card or folds the open one; the open card is saved with the view. The selection card is always shown whole; when the column is short of room, the open card's body scrolls under its header (`fit_scroll.go`, a Scroll no taller than its content). All are 312 px wide (`viewportCardWidth`), so their edges line up. | Mockup: `docs/mockups/right-column-A.png`. |
 | Hint bar | Mouse help (including Right-Click: Menu and Shift+Click: Measure) and the session status text. | — |
 
@@ -266,7 +267,14 @@ Zen mode (H, or the Zen button) hides both strips, the sidebar and the hint bar.
   what a run makes, its level, a cooldown dial), its components held against a run's and the runs it
   holds; a deposit's hero row (its resource, last cooldown, a cooldown dial), what was harvested and
   when it decays, and chips for the players whose creeps stand beside it
-  ([UC-10.3 mockup](mockups/UC-10.3-factory-B.png)); decay. Resources take their own colour and,
+  ([UC-10.3 mockup](mockups/UC-10.3-factory-B.png)); a power spawn's hero row (Processing or Idle,
+  "1 power + 50 energy a tick"), its energy of 5,000 and power of 100, its owner's GPL with the power
+  to the next level, and what it has processed; a power bank's hero row (its power, a decay dial),
+  each player whose creeps beside it attack it with their ATTACK parts' hits a tick, when it breaks at
+  that rate, and that it returns half its damage; a power creep's hero row (level, class, a TTL dial),
+  its ops, each power with its level, effect and a cooldown dial, and whether its room has powers
+  enabled; an observer's room this tick and its range (`power_section.go`,
+  [UC-10.3 mockup](mockups/UC-10.3-power-A.png)); decay. Resources take their own colour and,
   where one is drawn, their icon (`icons/resources`). A creep adds fatigue, its body as lettered part
   tiles with TTL, `Role:` and `Task:` lines, and an `Action:` line from the engine's action log (last
   tick's action and target tile, or Idle). Role and task come from `Memory.creeps[name]`, read off the

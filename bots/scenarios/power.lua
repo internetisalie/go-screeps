@@ -118,3 +118,27 @@ function test_starter_waits_for_a_level_to_spawn_its_operator()
     assert(mem.powerCreeps and mem.powerCreeps.operator_W9N7, "no operator created")
     assert(sim.get("operator_W9N7") == nil, "the operator was spawned")
 end
+
+-- Scene: Power bank and operator
+-- Topic: Industry
+-- Icon: bolt
+-- Camera: W9N7 powerSpawn
+-- An RCL 8 colony at GPL 2 with a power bank in the highway next door.
+-- The starter's base at RCL 8, built out by its planner with its power spawn, observer and three
+-- spawns, 3,000 power in the storage and 4,000 already processed, so its operator spawns and
+-- generates ops. A 3,000-power bank stands in the highway room to its west, with a scout beside
+-- it; the colony sends a healer and an attacker to it once its economy's creeps are spawned.
+function scene_power_bank_and_operator()
+    sim.world { room = "W9N7" }
+    sim.bot("Starter", "starter", "W9N7")
+    sim.develop { rcl = 8 }
+    sim.stock("W9N7", { power = 3000 })
+    sim.power("Starter", 4000)
+    local _, x, y = sim.powerBank { room = "W10N7", power = 3000 }
+    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } }) do
+        if pcall(sim.creep, { user = "Starter", room = "W10N7", x = x + d[1], y = y + d[2], name = "scout_bank",
+                body = { "move" }, memory = { role = "scout", room = "W9N7", targetRoom = "W10N7" } }) then
+            break
+        end
+    end
+end

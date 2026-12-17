@@ -591,7 +591,8 @@ func (h *scenarioHost) deposit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 // powerBank is sim.powerBank{room, x, y, power, hits}: a power bank holding power (1,000 if
-// not given) with hits (POWER_BANK_HITS if not given) on (x, y); returns its id.
+// not given) with hits (POWER_BANK_HITS if not given) on (x, y), else on the open tile nearest
+// the room's middle; returns its id, x and y.
 func (h *scenarioHost) powerBank(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	spec, err := c.TableArg(0)
 	if err != nil {
@@ -600,8 +601,14 @@ func (h *scenarioHost) powerBank(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	room, _ := tblGet(spec, "room").TryString()
 	x, okx := fieldInt(spec, "x")
 	y, oky := fieldInt(spec, "y")
-	if room == "" || !okx || !oky {
+	if room == "" {
 		return nil, errors.New("want {room=, x=, y=, power=, hits=}")
+	}
+	if !okx || !oky {
+		var ok bool
+		if x, y, ok = h.openTileNear(room, 25, 25); !ok {
+			return nil, fmt.Errorf("%s has no open tile", room)
+		}
 	}
 	power, ok := fieldInt(spec, "power")
 	if !ok {
@@ -615,7 +622,7 @@ func (h *scenarioHost) powerBank(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.PushingNext1(t.Runtime, rt.StringValue(id)), nil
+	return c.PushingNext(t.Runtime, rt.StringValue(id), rt.IntValue(int64(x)), rt.IntValue(int64(y))), nil
 }
 
 // order is sim.order{type, resource, price, amount, room}: an NPC order at a fixed price in

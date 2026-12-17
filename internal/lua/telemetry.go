@@ -39,6 +39,8 @@ type BotSummary struct {
 	// Failure is the bot's latest run of failed turns (TurnFailure.ID zero
 	// when it has never failed).
 	Failure TurnFailure
+	// PowerCreeps are the bot's power creeps by name.
+	PowerCreeps []engine.PowerCreepStatus
 }
 
 // BotSummaries returns the most recently computed strategy summaries for all running bots.
@@ -111,6 +113,7 @@ func buildBotSummary(world *engine.World, vm *BotVM) BotSummary {
 		bestRoom, bestRCL, spawningLabel = rName, roomRCL, roomSpawn
 		sum.EnergyAvail, sum.EnergyCap, sum.Hostiles = roomAvail, roomCap, roomHostiles
 	}
+	sum.PowerCreeps = world.UserPowerCreepsLocked(vm.UserID)
 	world.RUnlock()
 
 	sum.HomeRoom = bestRoom

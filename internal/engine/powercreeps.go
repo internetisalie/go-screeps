@@ -718,3 +718,31 @@ func (o *objectIntents) applyPowerCreep(ctx creepContext) {
 // IsCreepLike reports whether e is a creep or a power creep: what moves, blocks as a creep and
 // is healed.
 func (e *Entity) IsCreepLike() bool { return e.Type == TypeCreep || e.Type == TypePowerCreep }
+
+// PowerCreepStatus is one of a player's power creeps as the viewer lists it: its name and level,
+// and, when it is in the world, its room, ticks to live and ops.
+type PowerCreepStatus struct {
+	Name, Room string
+	Level      int
+	Spawned    bool
+	TTL, Ops   int
+}
+
+// UserPowerCreepsLocked is userID's power creeps by name. The caller holds the world's lock.
+func (w *World) UserPowerCreepsLocked(userID string) []PowerCreepStatus {
+	var out []PowerCreepStatus
+	for _, pc := range w.PowerCreeps {
+		if pc.User != userID {
+			continue
+		}
+		st := PowerCreepStatus{Name: pc.Name, Level: pc.Level}
+		if e := w.getEntityLocked(pc.ID); pc.Spawned && e != nil {
+			st.Spawned, st.Room = true, e.Room
+			st.TTL = max(int(e.AgeTime-w.GameTime), 0)
+			st.Ops = e.Store[ResourceOps]
+		}
+		out = append(out, st)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}

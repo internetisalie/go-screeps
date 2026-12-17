@@ -1818,6 +1818,7 @@ func (f *renderFrame) drawBeams() {
 		}
 		f.drawReactions()
 		f.drawProduction()
+		f.drawPower()
 		f.p.dropHeldBeams(f.now)
 	}
 }
@@ -2705,7 +2706,7 @@ var sdfModels = map[string]sdfDimensions{
 	"factory":         {19, 1.60, 2.05, 0.85},
 	"container":       {8, 1.25, 1.35, 0.72},
 	"creep":           {9, 1.45, 1.72, 0.76},
-	"powerCreep":      {9, 1.45, 1.72, 0.76},
+	"powerCreep":      {24, 1.45, 2.40, 0.76},
 	"resource":        {10, 1.10, 1.20, 0.65},
 	"constructedWall": {11, 1.35, 1.40, 0.72},
 	"tombstone":       {12, 1.30, 1.65, 0.72},
@@ -2717,6 +2718,9 @@ var sdfModels = map[string]sdfDimensions{
 	"lab":             {18, 1.40, 1.85, 0.80},
 	"invaderCore":     {17, 1.55, 2.05, 0.85},
 	"deposit":         {20, 1.55, 2.70, 0.85},
+	"powerBank":       {21, 1.60, 2.30, 0.85},
+	"powerSpawn":      {22, 1.60, 2.20, 0.85},
+	"observer":        {23, 1.45, 2.30, 0.82},
 }
 
 // ruinedTowerSDF is the model for a ruin left by a tower, in place of the generic ruin headstone.
@@ -2978,28 +2982,32 @@ func drawFallbackObject(cv *paint.Canvas, p *paint.Path, cx, cy, hw, hh, z, anim
 }
 
 // objectShaderFlags is the model's flags: a spawn spawning, an invader core deploying, a creep's
-// role, a lab's fill, and a factory's or deposit's cooldown left.
+// role, a lab's fill, a factory's or deposit's cooldown left, a power bank's decay left, a power
+// spawn's power, and an observer observing.
 func objectShaderFlags(obj screeps.RoomObject) float32 {
-	var flags float32
-	switch {
-	case obj.Type == "spawn" && len(obj.Spawning) > 0:
-		flags = 4
-	case obj.Type == "invaderCore" && obj.Raw != nil:
-		if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
-			flags = 1
+	switch obj.Type {
+	case "spawn":
+		if len(obj.Spawning) > 0 {
+			return 4
 		}
-	case obj.Type == "creep" || obj.Type == "powerCreep":
-		flags = creepRoleFlag(obj)
-	case obj.Type == "lab":
-		flags = labFill(obj)
-	case obj.Type == "factory" || obj.Type == "deposit":
-		flags = cooldownLeft(obj)
-	case obj.Type == "mineral":
+	case "invaderCore":
+		if dt, ok := obj.Raw["deployTime"].(float64); ok && dt > 0 {
+			return 1
+		}
+	case "creep", "powerCreep":
+		return creepRoleFlag(obj)
+	case "lab":
+		return labFill(obj)
+	case "factory", "deposit":
+		return cooldownLeft(obj)
+	case "powerBank", "powerSpawn", "observer":
+		return powerFlags(obj)
+	case "mineral":
 		if _, full := mineralOf(obj); full {
-			flags = 1
+			return 1
 		}
 	}
-	return flags
+	return 0
 }
 
 func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, animDur time.Duration, obj screeps.RoomObject, showHP bool, ink func(string) geom.Color) bool {
@@ -3018,6 +3026,10 @@ func drawObjectShader(cv *paint.Canvas, cx, cy, hw, hh, z, cosY, sinY float32, a
 				enRatio = geom.Clamp32(float32(en)/float32(capVal), 0, 1)
 			} else if en > 0 {
 				enRatio = 1
+			}
+
+			if obj.Type == "powerBank" && obj.HitsMax > 0 {
+				enRatio = geom.Clamp32(float32(obj.Hits)/float32(obj.HitsMax), 0, 1)
 			}
 
 			rx := hw * pX

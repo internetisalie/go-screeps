@@ -150,7 +150,7 @@ func intField(raw map[string]any, key string) (int, bool) {
 }
 
 // telemetryRows composes the capabilities in their stable display order.
-// industryRows are a lab's, factory's or deposit's own sections.
+// industryRows are a lab's, factory's, deposit's or power object's own sections.
 func (c entityCard) industryRows() []core.Widget {
 	d, th := c.details, c.th
 	switch {
@@ -160,6 +160,14 @@ func (c entityCard) industryRows() []core.Widget {
 		return factorySection{f: d.factory, th: th}.rows()
 	case d.deposit != nil:
 		return depositSection{d: d.deposit, users: c.users, th: th}.rows()
+	case d.powerSpawn != nil:
+		return powerSpawnSection{d: d.powerSpawn, th: th}.rows()
+	case d.powerBank != nil:
+		return powerBankSection{d: d.powerBank, users: c.users, th: th}.rows()
+	case d.powerCreep != nil:
+		return powerCreepSection{d: d.powerCreep, th: th}.rows()
+	case d.observer != nil:
+		return observerSection{room: *d.observer, th: th}.rows()
 	}
 	return nil
 }

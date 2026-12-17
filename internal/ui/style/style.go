@@ -210,6 +210,10 @@ var Default = &Style{
 			"resource":         geom.Hex(0xfde047),
 			"factory":          geom.Hex(0xab47bc),
 			"deposit":          geom.Hex(0x7dd3fc),
+			"powerBank":        geom.Hex(0xf43f5e),
+			"powerSpawn":       geom.Hex(0xf43f5e),
+			"observer":         geom.Hex(0x22d3ee),
+			"powerCreep":       geom.Hex(0x60a5fa),
 		},
 	},
 	Map: Map{
@@ -328,6 +332,7 @@ var Default = &Style{
 			"L": geom.Hex(0x00f4a2), "K": geom.Hex(0x9370ff), "Z": geom.Hex(0xf2d28b), "X": geom.Hex(0xff7b7b),
 			"G":       geom.Hex(0xf5f5f5),
 			"silicon": geom.Hex(0x4d8fd1), "metal": geom.Hex(0x956f5c), "biomass": geom.Hex(0x84b012), "mist": geom.Hex(0xda6bf5),
+			"power": geom.Hex(0xf43f5e), "ops": geom.Hex(0xc084fc),
 		},
 	},
 }

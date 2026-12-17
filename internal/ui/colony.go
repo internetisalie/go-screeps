@@ -126,8 +126,17 @@ func (c colonyCard) Build(core.BuildContext) core.Widget {
 		Size:     layout.MainMin,
 		Cross:    layout.CrossStretch,
 		Spacing:  5,
-		Children: []core.Widget{c.title(), c.stats(statusLine, statusCol, progress)},
+		Children: append([]core.Widget{c.title(), c.stats(statusLine, statusCol, progress)}, c.powerCreeps()...),
 	})
+}
+
+// powerCreeps are a line for each of the bot's power creeps.
+func (c colonyCard) powerCreeps() []core.Widget {
+	var rows []core.Widget
+	for _, pc := range c.summary.PowerCreeps {
+		rows = append(rows, powerCreepLine(c.th, pc))
+	}
+	return rows
 }
 
 // cardEnergyBarWidth is the card's energy pill, the battery icon inside it: a

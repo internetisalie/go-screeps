@@ -252,6 +252,12 @@ func (s *worldPaneState) buildFloatingSelectionCard(th *theme.Theme) core.Widget
 		if d.lab != nil {
 			d.lab.reaction = labReactionOf(selObj, d.lab, s.snap.Objects)
 		}
+		if d.powerBank != nil {
+			d.powerBank.attackers = bankAttackersOf(selObj, s.snap.Objects)
+		}
+		if d.powerCreep != nil {
+			d.powerCreep.roomsEnabled = powersEnabledIn(s.snap.Objects)
+		}
 		d.assignment = s.creepAssignment(selObj)
 		rows = append(rows, entityCard{details: d, users: s.snap.Users, trailing: controls, th: th})
 	} else {

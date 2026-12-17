@@ -41,7 +41,7 @@ func entityIcon(th *theme.Theme, key string) (iconSpec, bool) {
 
 // entityIconKey resolves a RoomObject to its icons.Entity key (supporting creep role detection).
 func entityIconKey(obj screeps.RoomObject) string {
-	if obj.Type == "creep" || obj.Type == "powerCreep" {
+	if obj.Type == "creep" {
 		low := strings.ToLower(obj.Name)
 		for _, role := range creepIconNames {
 			for _, alias := range role.aliases {
