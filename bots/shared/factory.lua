@@ -79,6 +79,48 @@ local function canMake(room, factory, product)
     return true
 end
 
+-- An operator operates the factory again once its effect has fewer ticks than this left.
+Factory.OPERATE_AHEAD = 50
+
+---The level the factory's chains work at: its own, or 1 for a factory never operated, which takes
+---its level from the first OPERATE_FACTORY on it.
+---@param factory StructureFactory
+---@return integer
+function Factory.levelOf(factory)
+    local level = factory.level or 0
+    return level > 0 and level or 1
+end
+
+---Ticks left of the factory's OPERATE_FACTORY effect, 0 for none.
+---@param factory StructureFactory
+---@return integer
+function Factory.operatedFor(factory)
+    for _, e in ipairs(factory.effects or {}) do
+        if e.effect == screeps.PWR.OPERATE_FACTORY then
+            return e.ticksRemaining or 0
+        end
+    end
+    return 0
+end
+
+---Whether the factory wants an operator: its effect has under OPERATE_AHEAD ticks left and the
+---colony holds one run's components of a recipe of the factory's level.
+---@param room Room
+---@param factory StructureFactory
+---@return boolean
+function Factory.wantsOperating(room, factory)
+    if Factory.operatedFor(factory) >= Factory.OPERATE_AHEAD then
+        return false
+    end
+    local level = Factory.levelOf(factory)
+    for product, recipe in pairs(screeps.COMMODITIES) do
+        if recipe.level == level and canMake(room, factory, product) then
+            return true
+        end
+    end
+    return false
+end
+
 ---The best price of res's buy orders, 0 for none.
 local function bestBuy(res)
     local best = 0

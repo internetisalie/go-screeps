@@ -108,6 +108,25 @@ function test_starter_keeps_an_operator_generating_ops()
     error(storageHolds("ops") .. " ops in the storage after 800 ticks")
 end
 
+-- At GPL 3 the operator learns OPERATE_FACTORY with its second level. The colony holds a
+-- composite's components, a level-1 recipe, so the operator takes the storage's 100 ops and
+-- operates the factory, which takes level 1 from it.
+function test_starter_operates_its_factory()
+    colony({ utrium_bar = 20, zynthium_bar = 20, ops = 100 })
+    sim.structure { user = "Starter", room = "W9N7", x = 24, y = 20, type = "factory" }
+    sim.power("Starter", 9000)
+    for _ = 1, 600 do
+        sim.tick()
+        for _, s in ipairs(sim.structures("W9N7")) do
+            if s.type == "factory" and s.level then
+                assert(s.level == 1, "factory at level " .. s.level)
+                return
+            end
+        end
+    end
+    error("the factory was not operated in 600 ticks; " .. storageHolds("ops") .. " ops in the storage")
+end
+
 -- At GPL 1 the colony creates its operator, but a level-0 operator has no power to use: it stays
 -- out of the world.
 function test_starter_waits_for_a_level_to_spawn_its_operator()

@@ -400,6 +400,37 @@ rooms and can go in either order; Phase 5 needs both.
   what the market pays.
 - **Viewer.** The factory's level and operated effect in its card and model; UC-10.7 shows the
   levelled recipes.
+- **Factory level.** A factory takes its level from the first `OPERATE_FACTORY` on it and keeps
+  it, and makes only the levelled recipes of that level (`common/constants.js` COMMODITIES). Raising
+  `OPERATE_FACTORY` to level 2 needs an operator at level 2 and the power at level 2, so GPL 4 and a
+  factory never yet operated; level 5 needs GPL 24. `starter` operates its factory at level 1 as soon
+  as it has the levels for it (GPL 3), so its colonies make level 0 and level 1 commodities. The
+  chain planner works from a factory's level, so a factory of a higher level, placed in a scenario,
+  runs its own chains.
+- **Done when** `starter` on the industry preset at RCL 8 and GPL 3 operates its factory at level 1
+  and sells a level-1 commodity made from deposit resources it harvested.
+
+**Tasks, in order.**
+
+1. **Operator operates the factory.** Done (`bots/shared/power.lua`, `Factory.wantsOperating`):
+   `starter`'s operator learns `OPERATE_FACTORY` with its second level (GPL 3), then puts further
+   levels into `GENERATE_OPS`. It keeps 100 ops, taking them from the storage or terminal when its
+   own fall short, and operates the factory when the colony holds the components of a recipe of the
+   factory's level and the effect has under 50 ticks left. At `GENERATE_OPS` level 1 an operator
+   makes 2 ops in 100 ticks, so its own ops pay for one operation in 5,000 ticks. Rules in
+   [bots.md](bots.md#starter) (`bots/power_test.go`, `test_starter_operates_its_factory` in
+   `bots/scenarios/power.lua`).
+2. **Commodity chains.** `Factory.choose` plans from the factory's level: the commodity of that
+   level, or of level 0, that the market pays most for over its components, and the first component
+   of it the colony lacks and can make, down to bars from minerals. The hub stocks the factory for
+   it as now; trade sells levelled products. Tested in `bots/factory_test.go` with a scene in
+   `bots/scenarios/factory.lua`.
+3. **Done when.** `TestFactoryLevelDoneWhen` (`cmd/sim-bench`): the industry preset developed to
+   RCL 8 at GPL 3 with deposits beside home; `starter` against `merchant` until the starter sells a
+   level-1 commodity; `ColonyOutput` counts levelled commodities made.
+4. **Viewer.** Mockups first. The factory card shows its level and the operated effect's ticks
+   left; the model shows its level and glows while operated; UC-10.7's factory pipeline shows the
+   levelled recipes.
 
 ## Open
 

@@ -110,11 +110,15 @@ check(#calls, 0, "level 0, no free level: nothing")
 sc.Game.gpl.level = 2
 P.operate(room)
 check(table.concat(calls, ","), "upgrade", "upgraded; level 0 is not spawned")
-calls = {}
-pc.upgrade = function(_, power) calls[#calls + 1] = "upgrade" .. power return power == 1 and sc.ERR.FULL or sc.OK end
-P.operate(room)
-check(table.concat(calls, ","), "upgrade1,upgrade19", "GENERATE_OPS waits: OPERATE_FACTORY")
-calls = {}
+pc.upgrade = function(_, power) calls[#calls + 1] = "upgrade" .. power return sc.OK end
+for _, c in ipairs({ { {}, "upgrade1", "GENERATE_OPS first" },
+    { { [1] = {} }, "upgrade19", "OPERATE_FACTORY second" },
+    { { [1] = {}, [19] = {} }, "upgrade1", "then GENERATE_OPS" } }) do
+    calls, pc.powers = {}, c[1]
+    P.operate(room)
+    check(table.concat(calls, ","), c[2], c[3])
+end
+calls, pc.powers = {}, nil
 pc.level, sc.Game.gpl.level = 1, 2
 P.operate(room)
 check(table.concat(calls, ","), "spawn", "spawned with a level")
@@ -155,5 +159,70 @@ calls = {}
 pc.room, near = { name = "W1N1" }, true
 P.runOperator(pc, room, ps)
 check(table.concat(calls, ","), "moveTo", "away from home")
+`)
+}
+
+// TestOperatorOperatesFactory: an operator that knows OPERATE_FACTORY operates the factory when it
+// has a levelled recipe to make and its effect is ending, takes ops from the storage for it, and
+// keeps 100 ops back from the storage.
+func TestOperatorOperatesFactory(t *testing.T) {
+	powerRules(t, "operator_factory", `
+sc.STRUCTURE.FACTORY = "factory"
+sc.COMMODITIES = {
+    wire = { components = { silicon = 100, energy = 40 } },
+    composite = { level = 1, components = { utrium_bar = 20, energy = 20 } },
+    crystal = { level = 2, components = { keanium_bar = 6, energy = 45 } },
+}
+local calls = {}
+local function rec(name, code)
+    return function(_, ...)
+        local parts = { name }
+        for _, v in ipairs({ ... }) do parts[#parts + 1] = type(v) ~= "table" and tostring(v) or v.range and "range" .. v.range or "T" end
+        calls[#calls + 1] = table.concat(parts, " ")
+        return code or sc.OK
+    end
+end
+local ps = { my = true, id = "ps", store = {} }
+local factory = { my = true, store = { utrium_bar = 0, energy = 0 } }
+built.powerSpawn, built.factory = { ps }, { factory }
+local storage = { my = true, store = { utrium_bar = 20, energy = 20, ops = 0 } }
+local room = { name = "W9N7", storage = storage, controller = { isPowerEnabled = true } }
+local pc = { level = 2, room = room, ticksToLive = 4000, store = store({ ops = 100 }),
+    pos = { isNearTo = function() return true end },
+    powers = { [1] = { cooldown = 3 }, [19] = { cooldown = 0 } } }
+pc.moveTo, pc.usePower, pc.withdraw, pc.transfer = rec("moveTo"), rec("usePower"), rec("withdraw"), rec("transfer")
+local function run(msg, want)
+    calls = {}
+    P.runOperator(pc, room, ps)
+    check(table.concat(calls, ","), want, msg)
+end
+run("components for composite at level 1: operate", "usePower 19 T")
+factory.effects = { { effect = 19, power = 19, level = 1, ticksRemaining = 50 } }
+run("50 ticks left: not yet", "")
+factory.effects[1].ticksRemaining = 49
+run("49 ticks left: again", "usePower 19 T")
+factory.effects, factory.level = nil, 2
+run("a level-2 factory has no crystal components", "")
+storage.store.keanium_bar, storage.store.energy = 6, 45
+run("it has now", "usePower 19 T")
+pc.powers[19].cooldown = 1
+run("power cooling down", "")
+pc.powers[19].cooldown, pc.store.ops = 0, 40
+run("40 ops, none stored: keeps them", "")
+storage.store.ops = 59
+run("59 stored: still short", "")
+storage.store.ops = 60
+run("60 stored: takes them", "withdraw T ops 60")
+pc.usePower = rec("usePower", sc.ERR.NOT_IN_RANGE)
+pc.store.ops = 100
+run("out of range: moves within 3", "usePower 19 T,moveTo T range3")
+factory.effects = { { effect = 19, power = 19, level = 2, ticksRemaining = 500 } }
+pc.store.ops = 109
+run("operated: 9 spare ops stay", "")
+pc.store.ops = 110
+run("10 spare: to the storage", "transfer T ops 10")
+pc.powers[19] = nil
+pc.store.ops = 10
+run("no OPERATE_FACTORY: all of them", "transfer T ops 10")
 `)
 }

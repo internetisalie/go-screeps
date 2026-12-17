@@ -815,6 +815,7 @@ func (h *scenarioHost) structures(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		tblSet(row, "x", rt.IntValue(int64(e.X)))
 		tblSet(row, "y", rt.IntValue(int64(e.Y)))
 		tblSet(row, "site", rt.BoolValue(site))
+		setOpt(row, "level", e.Level > 0, rt.IntValue(int64(e.Level)))
 		store := rt.NewTable()
 		for res, n := range e.Store {
 			if n > 0 {

@@ -1,6 +1,7 @@
 -- power.lua: a colony's power at RCL 8. The hub creep keeps the power spawn stocked with power and
 -- energy, the power spawn processes power into GPL while the colony has energy to spare, and an
--- operator power creep, spawned at the power spawn, generates ops into the storage.
+-- operator power creep, spawned at the power spawn, generates ops into the storage and operates the
+-- factory (factory.lua) when it has a levelled recipe to make.
 
 local screeps <const> = require("screeps")
 local structuresOf <const> = require("structures")
@@ -17,6 +18,8 @@ local ENERGY_TOP_UP <const> = 2500
 -- An operator renews below this much life, and takes its ops to the storage at this much.
 local RENEW_BELOW <const> = 1000
 local OPS_DELIVER <const> = 10
+-- Ops an operator that knows OPERATE_FACTORY keeps for it: one use at level 1.
+local OPS_KEEP <const> = 100
 local MOVE <const> = { range = 1, reusePath = 20 }
 
 ---The colony's own power spawn, or nil.
@@ -93,8 +96,9 @@ function Power.freeLevels()
     return ((screeps.Game.gpl and screeps.Game.gpl.level) or 0) - used
 end
 
----Create the colony's operator when a GPL level is free; spend free levels on GENERATE_OPS, else
----OPERATE_FACTORY when GENERATE_OPS waits on the operator's level.
+---Create the colony's operator when a GPL level is free, and spend free levels on its powers:
+---GENERATE_OPS first, OPERATE_FACTORY second, then GENERATE_OPS again. OPERATE_FACTORY stays at
+---level 1: a factory keeps the level the first operation gives it, so a higher one would only fail.
 ---@param home string
 ---@return PowerCreep|nil the operator
 local function keepOperator(home)
@@ -109,14 +113,51 @@ local function keepOperator(home)
         end
         return nil
     end
-    if free >= 1 and pc:upgrade(screeps.PWR.GENERATE_OPS) ~= screeps.OK then
-        pc:upgrade(screeps.PWR.OPERATE_FACTORY)
+    if free >= 1 then
+        local powers = pc.powers or {}
+        if powers[screeps.PWR.GENERATE_OPS] and not powers[screeps.PWR.OPERATE_FACTORY] then
+            pc:upgrade(screeps.PWR.OPERATE_FACTORY)
+        else
+            pc:upgrade(screeps.PWR.GENERATE_OPS)
+        end
     end
     return pc
 end
 
+---Operate the factory when it wants it (Factory.wantsOperating) and the power is ready: with
+---OPS_KEEP ops in hand, else after taking them from the storage or terminal. False when there is
+---nothing to do, or no ops to do it with.
+---@param pc PowerCreep
+---@param room Room
+---@return boolean
+local function operateFactory(pc, room)
+    local pw = pc.powers and pc.powers[screeps.PWR.OPERATE_FACTORY]
+    local factory = Factory.of(room)
+    if not pw or (pw.cooldown or 0) > 0 or not factory or not Factory.wantsOperating(room, factory) then
+        return false
+    end
+    local OPS = screeps.RESOURCE.OPS
+    local ops = (pc.store and pc.store[OPS]) or 0
+    if ops >= OPS_KEEP then
+        if pc:usePower(screeps.PWR.OPERATE_FACTORY, factory) == screeps.ERR.NOT_IN_RANGE then
+            pc:moveTo(factory, { range = 3, reusePath = 20 })
+        end
+        return true
+    end
+    for _, src in ipairs({ room.storage, room.terminal }) do
+        if src and src.my ~= false and (src.store[OPS] or 0) >= OPS_KEEP - ops then
+            if pc:withdraw(src, OPS, OPS_KEEP - ops) == screeps.ERR.NOT_IN_RANGE then
+                pc:moveTo(src, MOVE)
+            end
+            return true
+        end
+    end
+    return false
+end
+
 ---One tick of an operator in the world: enable powers in its room, renew at the power spawn when
----its life runs low, generate ops, and take them to the storage.
+---its life runs low, generate ops, operate the factory, and take the ops beyond what it keeps for
+---that to the storage.
 ---@param pc PowerCreep
 ---@param room Room its home
 ---@param ps StructurePowerSpawn
@@ -142,9 +183,13 @@ function Power.runOperator(pc, room, ps)
         end
         return
     end
-    local ops = pc.store and pc.store[screeps.RESOURCE.OPS] or 0
-    if ops >= OPS_DELIVER or (pc.store and (pc.store:getFreeCapacity() or 0) == 0 and ops > 0) then
-        if pc:transfer(room.storage, screeps.RESOURCE.OPS) == screeps.ERR.NOT_IN_RANGE then
+    if operateFactory(pc, room) then
+        return
+    end
+    local keep = (pc.powers and pc.powers[screeps.PWR.OPERATE_FACTORY]) and OPS_KEEP or 0
+    local spare = (pc.store and pc.store[screeps.RESOURCE.OPS] or 0) - keep
+    if spare >= OPS_DELIVER or (pc.store and (pc.store:getFreeCapacity() or 0) == 0 and spare > 0) then
+        if pc:transfer(room.storage, screeps.RESOURCE.OPS, spare) == screeps.ERR.NOT_IN_RANGE then
             pc:moveTo(room.storage, MOVE)
         end
         return

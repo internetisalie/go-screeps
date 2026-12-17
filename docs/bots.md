@@ -334,11 +334,14 @@ factory's: power from the terminal, then the storage, once the power spawn holds
 whichever holds more once it holds 2,500 or less, while the storage and terminal hold 50,000 energy between
 them. The power spawn processes a unit whenever it holds one and 50 energy. With a free GPL level the colony
 creates its operator (`operator_<room>`, its home in `Memory.powerCreeps`) and spends further free levels on
-`GENERATE_OPS`, else on `OPERATE_FACTORY` while `GENERATE_OPS` waits on the operator's level; so it takes GPL 2
-(a level for the operator, one for its first power). Once it has a level it is spawned at the power spawn;
-there it enables powers in the room, generates ops whenever the power is off cooldown, renews at the power
-spawn under 1,000 ticks of life, takes its ops to the storage at 10, and otherwise waits beside the power
-spawn.
+`GENERATE_OPS`, then `OPERATE_FACTORY`, then `GENERATE_OPS` again; so it generates ops at GPL 2 and operates
+the factory at GPL 3. `OPERATE_FACTORY` stays at level 1, since a factory keeps the level its first operation
+gives it. Once it has a level the operator is spawned at the power spawn; there it enables powers in the room,
+generates ops whenever the power is off cooldown, and renews at the power spawn under 1,000 ticks of life.
+When the factory's effect has under 50 ticks left and the colony holds a run's components of a recipe of the
+factory's level (level 1 for a factory never operated), it operates the factory, taking ops from the storage
+or terminal first if it holds under 100. It keeps 100 ops for that once it knows `OPERATE_FACTORY`, takes
+those beyond it to the storage at 10, and otherwise waits beside the power spawn.
 
 **Reactions** (`bots/shared/labs.lua`), from RCL 6 with at least three labs. The colony keeps 1,000 KH (the
 haulers' boost), 3,000 XGH2O and 1,000 each of GH2O and GH (the upgraders'), the first short one made first;
@@ -544,7 +547,7 @@ see:
 | `sim.powerBank{room, x, y, power, hits}` | Place a power bank on a tile (an open tile nearest the room's centre if `x` and `y` are not given), holding `power` (1,000 if not given) with `hits` (`POWER_BANK.HITS` if not given); returns its id, x and y. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep or a power creep in the world, `boosts` (boosted parts by compound) and `store` (what it carries), or `nil`. |
-| `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store}`; a site's type is the structure it will be, `store` what the structure holds. |
+| `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store, level}`; a site's type is the structure it will be, `store` what the structure holds, `level` a factory's level once it has one. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
 | `sim.time()` | `Game.time` as the bots see it. |
 
@@ -605,7 +608,7 @@ Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run c
 scouting and combat), `orders_test.go`, `cpu_policy_test.go`, `deposits_test.go` (keeper rooms, the route
 round them, deposit bodies and yield), `powerbanks_test.go` (bank party bodies, the plan, the last blow
 held, and watching the highways by observer or scout), `power_test.go` (the power spawn's hub jobs,
-processing, free GPL levels and the operator) and `factory_test.go` (the factory's product, its hub jobs, and
+processing, free GPL levels, the operator and its operating the factory) and `factory_test.go` (the factory's product, its hub jobs, and
 trade holding the mineral back and selling products). `bots/scenarios/factory.lua` places the factory at
 RCL 7, makes and sells wire from silicon and utrium, compresses oxygen when oxidant pays and sells it raw
 when that pays more. `market_test.go` covers the merchant's prices, orders, held stock and
@@ -675,7 +678,7 @@ idle creep-ticks in a match. The cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), cracking a power bank, holding the last blow for the haulers, leaving one not worth its party and finding one by observer (`powerbanks.lua`), factory placement, production, compression and sales (`factory.lua`), power spawn and observer placement, power processing and holding it short of energy, and the operator waiting for its level and generating ops (`power.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), cracking a power bank, holding the last blow for the haulers, leaving one not worth its party and finding one by observer (`powerbanks.lua`), factory placement, production, compression and sales (`factory.lua`), power spawn and observer placement, power processing and holding it short of energy, and the operator waiting for its level, generating ops and operating the factory (`power.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the
