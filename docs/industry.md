@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-17):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 8 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-17):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 9 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -377,8 +377,15 @@ rooms and can go in either order; Phase 5 needs both.
    `GENERATE_OPS`, and it enables powers in its room, generates ops into the storage and renews at
    the power spawn. `sim.power` sets a bot's GPL in scenarios. [bots.md](bots.md#starter) has the
    rules (`bots/power_test.go`, `bots/scenarios/power.lua`).
-9. **Benchmarks and Done when.** `ColonyOutput` counts power harvested and processed; a test runs
-   Phase 4's Done when on the industry preset.
+9. **Benchmarks and Done when.** Done: `ColonyOutput` counts the power a player's creeps take from
+   a bank's ruin or pick up in a highway room (`PowerHarvested`) and the units its power spawns
+   process (`PowerProcessed`); `sim-bench -outcomes` prints both with the GPL. The preset stays at
+   RCL 7, so `TestPowerDoneWhen` (`cmd/sim-bench`) develops it to RCL 8 with 500,000 energy in the
+   storage, places a 4,500-power bank in the highway room beside home, and runs starter against
+   merchant (seed 42) until the starter has harvested power, reached GPL 2 and holds ops, within
+   12,000 ticks (about 8,800). For it the planner builds the second and third spawns near the
+   storage at RCL 8, a colony goes after banks from RCL 8, and once its bank is hit the party's
+   replacements are needs.
 10. **Viewer.** Power bank, power spawn, observer and power creep models and cards; power creeps in
     the Bots rail; GPL beside GCL.
 

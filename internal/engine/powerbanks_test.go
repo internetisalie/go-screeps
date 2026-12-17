@@ -236,3 +236,53 @@ func TestPowerBankIsObstacle(t *testing.T) {
 		t.Error("a power bank is not an obstacle, destructible for NPC paths")
 	}
 }
+
+// ColonyOutput's PowerHarvested counts the power a player's creeps take from a power bank's
+// ruin or pick up in a highway room, and nothing else: not other ruins, other rooms or other
+// resources.
+func TestPowerHarvestedOutput(t *testing.T) {
+	w, room, b, user := bankRoom(t, 30)
+	other := &Room{Name: "W9N5", Entities: map[string]*Entity{}}
+	w.Rooms[other.Name] = other
+	w.TrackOutput()
+	c := addTestCreep(w, room, user, "M", 21, 20, []string{PartAttack, PartCarry, PartMove})
+	mustQueue(t, w.QueueCreepAction(user, AttackRequest{ActorID: c.ID, TargetID: b.ID}), "attack")
+	w.Step()
+	var ruin *Entity
+	for _, e := range room.Entities {
+		if e.Type == TypeRuin {
+			ruin = e
+		}
+	}
+	mustQueue(t, w.QueueCreepAction(user, WithdrawRequest{ActorID: c.ID, TargetID: ruin.ID, ResourceType: ResourcePower, Amount: 30}), "withdraw")
+	w.Step()
+	if got := w.ColonyOutput(user).PowerHarvested; got != 30 {
+		t.Fatalf("from the bank's ruin: %d, want 30", got)
+	}
+	// Another ruin holding power, and power on the ground outside a highway, are not a bank's.
+	room.Entities["r2"] = &Entity{
+		ID: "r2", Type: TypeRuin, Room: room.Name, X: 22, Y: 21, DecayTime: w.GameTime + 100,
+		Ruin: &RuinInfo{Type: StructureStorage}, Store: map[string]int{ResourcePower: 5},
+	}
+	mustQueue(t, w.QueueCreepAction(user, WithdrawRequest{ActorID: c.ID, TargetID: "r2", ResourceType: ResourcePower, Amount: 5}), "withdraw r2")
+	d := addTestCreep(w, other, user, "D", 20, 20, []string{PartCarry, PartMove})
+	other.Entities["p"] = &Entity{ID: "p", Type: TypeResource, Room: other.Name, X: 20, Y: 21, ResourceType: ResourcePower, Amount: 7}
+	mustQueue(t, w.QueueCreepAction(user, PickupRequest{ActorID: d.ID, TargetID: "p"}), "pickup outside")
+	w.Step()
+	if got := w.ColonyOutput(user).PowerHarvested; got != 30 {
+		t.Fatalf("after another ruin and a pickup outside a highway: %d, want 30", got)
+	}
+	h := addTestCreep(w, room, user, "H", 25, 25, []string{PartCarry, PartMove})
+	room.Entities["e"] = &Entity{ID: "e", Type: TypeResource, Room: room.Name, X: 24, Y: 26, ResourceType: ResourceEnergy, Amount: 11}
+	mustQueue(t, w.QueueCreepAction(user, PickupRequest{ActorID: h.ID, TargetID: "e"}), "pickup energy")
+	w.Step()
+	if got := w.ColonyOutput(user).PowerHarvested; got != 30 {
+		t.Fatalf("after picking up energy in the highway: %d, want 30", got)
+	}
+	room.Entities["q"] = &Entity{ID: "q", Type: TypeResource, Room: room.Name, X: 25, Y: 26, ResourceType: ResourcePower, Amount: 9}
+	mustQueue(t, w.QueueCreepAction(user, PickupRequest{ActorID: h.ID, TargetID: "q"}), "pickup")
+	w.Step()
+	if got := w.ColonyOutput(user).PowerHarvested; got != 39 {
+		t.Errorf("after picking up 9 in the highway: %d, want 39", got)
+	}
+}

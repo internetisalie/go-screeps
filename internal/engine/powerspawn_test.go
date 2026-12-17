@@ -54,6 +54,7 @@ func powerSpawnRoom(t *testing.T, store map[string]int) (*World, *Room, string, 
 // one short of either resource.
 func TestProcessPower(t *testing.T) {
 	w, room, owner, s := powerSpawnRoom(t, map[string]int{ResourceEnergy: 120, ResourcePower: 2})
+	w.TrackOutput()
 	if code := w.QueueProcessPower(w.EnsureUser("Other"), ProcessPowerRequest{SpawnID: s.ID}); code != ErrNotOwner {
 		t.Errorf("another player's processPower: %d, want ERR_NOT_OWNER", code)
 	}
@@ -78,8 +79,8 @@ func TestProcessPower(t *testing.T) {
 	if code := w.QueueProcessPower(owner, ProcessPowerRequest{SpawnID: s.ID}); code != ErrRCLNotEnough {
 		t.Errorf("at RCL 7: %d, want ERR_RCL_NOT_ENOUGH", code)
 	}
-	if w.UserPower[owner] != 2 {
-		t.Errorf("power total %d, want 2", w.UserPower[owner])
+	if w.UserPower[owner] != 2 || w.ColonyOutput(owner).PowerProcessed != 2 {
+		t.Errorf("power total %d, PowerProcessed %d; want 2", w.UserPower[owner], w.ColonyOutput(owner).PowerProcessed)
 	}
 }
 

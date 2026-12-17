@@ -4,7 +4,8 @@ import "testing"
 
 // TestPowerBankRules covers the starter's power bank rules that the scenarios (bots/scenarios/
 // powerbanks.lua) do not pin: the bodies, the party plan's limits, the attackers' hold on the
-// last blow, and when the haulers set out.
+// last blow, when the haulers set out, what a stalled party loses once the bank is hit, and that a
+// threat at home does not end a party under way.
 func TestPowerBankRules(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
@@ -61,6 +62,44 @@ check(P.hold(room, { id = "b", hits = 600, power = 1000 }), true, "a hauler stil
 here[3].pos = nil
 here[3].memory.bank = "other"
 check(P.hold(room, { id = "b", hits = 600, power = 1000 }), true, "a hauler of another bank")
+
+-- The party: pairs while the bank stands, haulers instead once the pairs there are near enough to
+-- breaking it that a hauler sent now (32 parts, 50 travel: 196 ticks) arrives as it does. Two
+-- pairs of 20 ATTACK take 1,200 a tick, so 235,200 hits is the turn. Once the bank has been hit,
+-- the party's absence loses the power's share its pairs take a tick.
+sc.POWER_BANK = sc.POWER_BANK or { HITS = 2000000 }
+local bank = { hits = 2000000, power = 3000 }
+sc.Memory.powerBanks = { b = bank }
+local col = { room = { energyCapacityAvailable = 12900 }, counts = {},
+    memory = { powerBank = "b", powerBankDuos = 2, powerBankHaulers = 6, powerBankTravel = 50 } }
+local function party() local d, h = P.party(col) return d .. "/" .. h end
+check(party(), "2/0", "an untouched bank: the pairs")
+check(P.loss(col), nil, "an untouched bank: wants")
+bank.hits = 1000000
+check(math.floor(P.loss(col) + 0.5), 180, "hit: the power's share a tick")
+bank.hits = 235200
+check(party(), "2/0", "near breaking, no attacker out: still the pairs")
+col.counts.bankAttacker = 1
+check(party(), "0/6", "near breaking, an attacker out: the haulers")
+bank.hits = 235201
+check(party(), "2/0", "one hit more: still the pairs")
+bank.hits = 600
+check(P.loss(col), 3000 * 50, "one blow left: all of it")
+bank.broken, bank.loot = true, 2000
+check(party(), "0/6", "broken: the haulers")
+check(P.loss(col), 2000 * 50, "broken: the power left")
+col.memory.powerBank = nil
+check(party(), "0/0", "no bank")
+check(P.loss(col), nil, "no bank: no loss")
+
+-- A threat at home keeps a colony from starting on a bank, not from finishing one.
+sc.Game.time = 1000
+sc.Memory.powerBanks = { k = { room = "W10N7", hits = 1000000, power = 3000, decays = 6000 } }
+local home = { room = { name = "W9N7", storage = {}, energyCapacityAvailable = 12900 }, rcl = 8,
+    facts = { threatLevel = 1 }, counts = {}, memory = { powerBank = "k", powerBankDuos = 2 } }
+check(P.choose(home), "k", "under way: kept through a threat at home")
+home.memory = {}
+check(P.choose(home), nil, "not started: none under a threat")
 `)
 	if err != nil {
 		t.Fatal(err)
@@ -90,13 +129,14 @@ local function colony(o)
     local room = { name = "W9N7", storage = {}, energyCapacityAvailable = o.cap or 12900,
         built = { observer = o.observer and { observer } or {} },
         find = function() return {} end }
-    return { rcl = 8, room = room, facts = { threatLevel = 0, powerBanks = o.banks }, counts = {}, memory = {} }
+    return { rcl = o.rcl or 8, room = room, facts = { threatLevel = 0, powerBanks = o.banks }, counts = {}, memory = {} }
 end
 -- Seen 1,500 ticks ago: stale for banks (1,000), fresh for deposits alone (5,000).
 check(M.wants(colony({ banks = true })).depositScout, 1, "after banks: a scout")
 check(M.roles.depositScout.spawnMemory(colony({ banks = true })).ttl, 1000, "after banks: the scout's ttl")
 check(M.wants(colony({})).depositScout, nil, "no powerbanks module: the room is fresh")
 check(M.wants(colony({ banks = true, cap = 2999 })).depositScout, nil, "no healer at this capacity")
+check(M.wants(colony({ banks = true, rcl = 7 })).depositScout, nil, "RCL 7: not after banks")
 check(M.wants(colony({ banks = true, observer = true })).depositScout, nil, "an observer looks instead")
 local c = colony({ banks = true, observer = true })
 M.run(c)

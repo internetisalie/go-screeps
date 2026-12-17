@@ -449,3 +449,100 @@ func abs(v int) int {
 	}
 	return v
 }
+
+// powerDoneWhenTicks caps TestPowerDoneWhen: one pair cracks the bank in about 3,300 ticks and
+// GPL 2 takes 4,000 units processed, a unit a tick.
+const powerDoneWhenTicks = 12000
+
+// Phase 4's Done when (docs/industry.md): the starter on the industry preset at RCL 8 cracks a
+// power bank, brings its power home, processes it to GPL 2 and keeps a power creep generating
+// ops. A highway room's first bank comes 37,500 ticks or more into a world, so the test places
+// one of 4,500 power in the highway room beside home at the start.
+func TestPowerDoneWhen(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays a whole match")
+	}
+	world := engine.NewWorld()
+	loadMatch(world, "", "", "W9N7", 42, presets.WorldShape{})
+	rcl8 := presets.Industry
+	rcl8.RCL = 8
+	// Processing 4,000 power for GPL 2 takes 200,000 energy, beyond what one room's sources
+	// bring in over the test besides the bank party.
+	rcl8.StorageEnergy = 500000
+	rival := developIndustry(world, "W9N7", 42, rcl8)
+	x, y := openTile(t, world, "W10N7")
+	if _, err := world.AddFixturePowerBank("W10N7", x, y, 4500, engine.PowerBankHits); err != nil {
+		t.Fatal(err)
+	}
+	runner := lua.NewLocalRunner(world, "W9N7")
+	defer runner.Close()
+	home, _, err := attachBots(world, runner, "W9N7", rival, "starter", "merchant", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world.TrackOutput()
+	starter := world.UserByName[home]
+	for i := 1; i <= powerDoneWhenTicks; i++ {
+		runner.StepTick()
+		for _, vm := range runner.Bots() {
+			if vm.LastError != "" {
+				t.Fatalf("tick %d: %s: %s", i, vm.Username, vm.LastError)
+			}
+		}
+		if i%100 == 0 && powerDone(world, starter) {
+			t.Logf("done at tick %d: %+v", i, world.ColonyOutput(starter))
+			return
+		}
+	}
+	world.RLock()
+	gpl, _, _ := world.UserGPLInfoLocked(starter)
+	world.RUnlock()
+	t.Errorf("after %d ticks: harvested %d power, processed %d, GPL %d, %d ops held", powerDoneWhenTicks,
+		world.ColonyOutput(starter).PowerHarvested, world.ColonyOutput(starter).PowerProcessed, gpl,
+		world.UserStock(starter)[engine.ResourceOps])
+}
+
+// powerDone is whether user has met Phase 4's Done when: power harvested from a bank, processed
+// to GPL 2, and ops made by a power creep.
+func powerDone(w *engine.World, user string) bool {
+	out := w.ColonyOutput(user)
+	w.RLock()
+	gpl, _, _ := w.UserGPLInfoLocked(user)
+	w.RUnlock()
+	return out.PowerHarvested > 0 && gpl >= 2 && w.UserStock(user)[engine.ResourceOps] > 0
+}
+
+// openTile is the tile nearest the middle of room with no wall on or around it and nothing on it.
+func openTile(t *testing.T, w *engine.World, room string) (x, y int) {
+	t.Helper()
+	r := w.GetRoom(room)
+	if r == nil {
+		t.Fatalf("no room %s", room)
+	}
+	open := func(x, y int) bool {
+		for dy := -1; dy <= 1; dy++ {
+			for dx := -1; dx <= 1; dx++ {
+				if r.TerrainAt(x+dx, y+dy) == engine.TerrainMaskWall {
+					return false
+				}
+			}
+		}
+		for _, e := range r.Entities {
+			if e.X == x && e.Y == y {
+				return false
+			}
+		}
+		return true
+	}
+	for d := 0; d < 20; d++ {
+		for y := 25 - d; y <= 25+d; y++ {
+			for x := 25 - d; x <= 25+d; x++ {
+				if max(abs(x-25), abs(y-25)) == d && open(x, y) {
+					return x, y
+				}
+			}
+		}
+	}
+	t.Fatalf("no open tile in %s", room)
+	return 0, 0
+}

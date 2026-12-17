@@ -137,6 +137,7 @@ func (r PickupRequest) apply(a creepContext) {
 		delete(room.Entities, target.ID)
 	}
 	if taken > 0 {
+		a.w.notePowerTaken(actor, target, target.ResourceType, taken)
 		noteCarried(actor, target.ResourceType, endOf(target))
 		actor.SetAction("pickup", target.X, target.Y)
 	}
@@ -353,6 +354,7 @@ func (r WithdrawRequest) apply(a creepContext) {
 	taken := target.SubStore(res, amt)
 	if taken > 0 {
 		actor.AddStore(res, taken)
+		a.w.notePowerTaken(actor, target, res, taken)
 		noteCarried(actor, res, endOf(target))
 		actor.SetAction("withdraw", target.X, target.Y)
 		room.logTransfer(target, actor, res, taken)

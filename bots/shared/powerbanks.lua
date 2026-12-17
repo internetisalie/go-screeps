@@ -184,12 +184,12 @@ end
 
 -- The colony's choice ------------------------------------------------------------------------
 
----Whether a colony may go after banks: RCL 7 with a storage, no threat, and the energy for a
----healer of MIN_HEAL.
+---Whether a colony may go after banks: RCL 8, with the spawns to keep a party going, a storage,
+---no threat, and the energy for a healer of MIN_HEAL.
 ---@param c table
 ---@return boolean
 function PowerBanks.ready(c)
-    return c.rcl >= 7 and c.room.storage ~= nil and (c.facts.threatLevel or 0) == 0
+    return c.rcl >= 8 and c.room.storage ~= nil and (c.facts.threatLevel or 0) == 0
         and PowerBanks.healParts(c.room.energyCapacityAvailable or 0) > 0
 end
 
@@ -215,11 +215,12 @@ local function planFor(c, e, now)
     return plan
 end
 
----Whether colony c keeps going after the bank it chose: it is still ready; the bank is broken
----with power left, or the party it planned would still crack it before it decays, with no armed
----hostiles seen there lately.
+---Whether colony c keeps going after the bank it chose: the bank is broken with power left, or
+---the party it planned would still crack it before it decays, with no armed hostiles seen there
+---lately. A threat at home, which keeps a colony from starting on a bank (ready), does not make it
+---give up one under way.
 local function keep(c, e, now)
-    if not e or not PowerBanks.ready(c) or armedRecently(e.room, now) then
+    if not e or not c.room.storage or armedRecently(e.room, now) then
         return false
     end
     if e.broken then
@@ -277,8 +278,8 @@ function PowerBanks.choose(c)
 end
 
 ---How many of each party role the colony wants now: the pairs while the bank stands, and the
----haulers once it is broken, or once an attacker is out and it is near enough to breaking that
----they would arrive as it does.
+---haulers instead once it is broken, or once an attacker is out and it is near enough to breaking
+---that they would arrive as it does.
 ---@param c table
 ---@return integer duos, integer haulers
 function PowerBanks.party(c)
@@ -295,8 +296,30 @@ function PowerBanks.party(c)
     local hauler = Deposits.haulerBody(cap) or {}
     local lead = (mem.powerBankTravel or 0) + 3 * #hauler + HAULER_LEAD
     local attacking = (c.counts.bankAttacker or 0) > 0
-    local haulers = attacking and (e.hits or 0) <= dps * lead and (mem.powerBankHaulers or 0) or 0
-    return mem.powerBankDuos or 0, haulers
+    if attacking and (e.hits or 0) <= dps * lead then
+        -- The pairs there finish it: no more of them, only haulers.
+        return 0, mem.powerBankHaulers or 0
+    end
+    return mem.powerBankDuos or 0, 0
+end
+
+---What the colony's party makes of its bank a tick once the bank has been hit: the power's worth
+---at POWER_VALUE times the share of the hits left its pairs take a tick (all of it once the bank
+---is broken). Nil before the first blow, or with no bank.
+---@param c table
+---@return number|nil
+function PowerBanks.loss(c)
+    local mem = c.memory
+    local e = mem.powerBank and (screeps.Memory.powerBanks or {})[mem.powerBank]
+    if not e or not e.broken and (e.hits or 0) >= screeps.POWER_BANK.HITS then
+        return nil
+    end
+    local worth = (e.broken and e.loot or e.power or 0) * PowerBanks.POWER_VALUE
+    if e.broken then
+        return worth
+    end
+    local dps = (mem.powerBankDuos or 0) * 30 * PowerBanks.attackParts(c.room.energyCapacityAvailable or 0)
+    return worth * math.min(1, dps / math.max(1, e.hits or 0))
 end
 
 -- Roles --------------------------------------------------------------------------------------

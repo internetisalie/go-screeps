@@ -410,6 +410,12 @@ func developPreset(world *engine.World, preset, home string, seed int64) string 
 	if preset != "industry" {
 		log.Fatalf("unknown -preset %q (want industry)", preset)
 	}
+	return developIndustry(world, home, seed, presets.Industry)
+}
+
+// developIndustry lays out the industry preset's colonies near home and develops them as d says,
+// returning the second colony's room.
+func developIndustry(world *engine.World, home string, seed int64, d presets.Development) string {
 	presets.EnsureNeighborhood(world, home, seed, 2)
 	colonies := presets.IndustryColonies(world, home)
 	if len(colonies) < 2 {
@@ -420,7 +426,7 @@ func developPreset(world *engine.World, preset, home string, seed int64) string 
 			log.Fatal(err)
 		}
 	}
-	if err := presets.Develop(world, colonies, presets.Industry); err != nil {
+	if err := presets.Develop(world, colonies, d); err != nil {
 		log.Fatal(err)
 	}
 	return colonies[1].Room

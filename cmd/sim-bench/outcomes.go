@@ -89,6 +89,10 @@ func (p *outcomeProbe) report() {
 			formatCredits(p.world.Credits(vm.UserID)), out.MineralsExtracted, out.MineralsSold, out.MineralsBought, formatCredits(out.MarketVolume))
 		fmt.Printf("bot=%q labs reacted=%d boosted_parts=%d factories produced=%d\n", name, out.CompoundsReacted, out.PartsBoosted, out.CommoditiesProduced)
 		fmt.Printf("bot=%q deposits harvested=%d commodities sold=%d\n", name, out.DepositsHarvested, out.CommoditiesSold)
+		p.world.RLock()
+		gpl, _, _ := p.world.UserGPLInfoLocked(vm.UserID)
+		p.world.RUnlock()
+		fmt.Printf("bot=%q power harvested=%d processed=%d gpl=%d\n", name, out.PowerHarvested, out.PowerProcessed, gpl)
 		percentile := func(n int) time.Duration { return d[(len(d)*n+99)/100-1] }
 		fmt.Printf("bot=%q turns=%d errors=%d p50=%v p95=%v p99=%v applied_actions=%v\n", name, len(d), p.errors[name], percentile(50), percentile(95), percentile(99), p.actions[name])
 		c := p.cpu[name]

@@ -511,15 +511,18 @@ function RoomPlanner:planStorage()
     end
 end
 
----Place one structure of type near the storage: the open tile within each of rings (a list of
----{min, max} ranges from the storage, tried in order) nearest the spawn, off roads and links
----built or planned. Nothing when the room has one.
+---Place a structure of type near the storage while the room has fewer than limit (1 if not
+---given): the open tile within each of rings (a list of {min, max} ranges from the storage,
+---tried in order) nearest the spawn, off roads and links built or planned. With roomy, only a
+---tile with at least 4 open tiles round it, where a spawn has room to put out its creeps.
 ---@param plan? table
 ---@param type string
 ---@param rings integer[][]
-function RoomPlanner:planNearStorage(plan, type, rings)
+---@param limit? integer
+---@param roomy? boolean
+function RoomPlanner:planNearStorage(plan, type, rings, limit, roomy)
     local state, spawn = self.state, self.spawn
-    if not state or not state.storagePos or not spawn or (state.counts[type] or 0) >= 1 then
+    if not state or not state.storagePos or not spawn or (state.counts[type] or 0) >= (limit or 1) then
         return
     end
     local avoid = { solid = {} }
@@ -536,6 +539,25 @@ function RoomPlanner:planNearStorage(plan, type, rings)
     for _, pt in ipairs((plan and plan.links) or {}) do
         avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
     end
+    if roomy and self.terrain then
+        local sp = state.storagePos
+        for dy = -5, 5 do
+            for dx = -5, 5 do
+                local tx, ty, open = sp.x + dx, sp.y + dy, 0
+                for ny = ty - 1, ty + 1 do
+                    for nx = tx - 1, tx + 1 do
+                        if (nx ~= tx or ny ~= ty) and self.terrain:get(nx, ny) ~= 1
+                            and not state.solid[RoomPlanner.tileKey(nx, ny)] then
+                            open = open + 1
+                        end
+                    end
+                end
+                if open < 4 then
+                    avoid.solid[RoomPlanner.tileKey(tx, ty)] = true
+                end
+            end
+        end
+    end
     local x, y
     for _, ring in ipairs(rings) do
         x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, ring[1], ring[2])
@@ -543,7 +565,7 @@ function RoomPlanner:planNearStorage(plan, type, rings)
     end
     if x and self.room:createConstructionSite(x, y, type) == screeps.OK then
         state.solid[RoomPlanner.tileKey(x, y)] = type
-        state.counts[type] = 1
+        state.counts[type] = (state.counts[type] or 0) + 1
     end
 end
 
@@ -551,6 +573,10 @@ end
 local BESIDE_STORAGE <const> = { { 1, 1 }, { 2, 2 } }
 -- Clear of the tiles beside the storage the hub needs; an observer is never visited.
 local NEAR_STORAGE <const> = { { 3, 3 }, { 4, 5 } }
+-- Spawns beyond the first: near the storage, where the haulers refill them, clear of the hub.
+local SPAWN_RINGS <const> = { { 2, 3 }, { 4, 5 } }
+-- Spawns the planner builds at RCL 8, all CONTROLLER_STRUCTURES allows.
+local SPAWN_LIMIT <const> = 3
 
 ---Place the terminal beside the storage at RCL 6, where the hub creep can reach both.
 ---@param plan? table
@@ -562,6 +588,13 @@ end
 ---@param plan? table
 function RoomPlanner:planFactory(plan)
     self:planNearStorage(plan, screeps.STRUCTURE.FACTORY, BESIDE_STORAGE)
+end
+
+---Place the second and third spawns at RCL 8 near the storage, each with room round it to put out
+---its creeps.
+---@param plan? table
+function RoomPlanner:planSpawns(plan)
+    self:planNearStorage(plan, screeps.STRUCTURE.SPAWN, SPAWN_RINGS, SPAWN_LIMIT, true)
 end
 
 ---Place the power spawn beside the storage and the observer near it at RCL 8: the hub creep fills
@@ -1706,7 +1739,12 @@ function RoomPlanner:plan(rcl)
         self:planFactory(plan)
     end
 
-    -- 4b''. Power spawn beside the storage and observer near it at RCL 8.
+    -- 4b''. The second and third spawns near the storage at RCL 8.
+    if rcl >= 8 then
+        self:planSpawns(plan)
+    end
+
+    -- 4b'''. Power spawn beside the storage and observer near it at RCL 8.
     if rcl >= 8 then
         self:planPower(plan)
     end

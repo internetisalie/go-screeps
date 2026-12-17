@@ -26,9 +26,9 @@ local function storageHolds(res)
     return 0
 end
 
--- At RCL 8 the planner puts the power spawn beside the storage, where the hub reaches it, and
--- the observer near it.
-function test_starter_places_power_spawn_and_observer()
+-- At RCL 8 the planner puts the power spawn beside the storage, where the hub reaches it, the
+-- observer near it, and the second and third spawns near it, each with open tiles round it.
+function test_starter_places_power_spawn_observer_and_spawns()
     sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } }, controller = { 25, 8 } })
     sim.bot("Starter", "starter", "W9N7", { level = 8, spawn = { 25, 25 } })
     sim.structure { user = "Starter", room = "W9N7", x = 25, y = 21, type = "storage" }
@@ -40,13 +40,40 @@ function test_starter_places_power_spawn_and_observer()
                 found[s.type] = math.max(math.abs(s.x - 25), math.abs(s.y - 21))
             end
         end
-        if found.powerSpawn and found.observer then
+        local spawns = 0
+        for _, s in ipairs(sim.structures("W9N7")) do
+            if s.type == "spawn" then
+                spawns = spawns + 1
+                local range = math.max(math.abs(s.x - 25), math.abs(s.y - 21))
+                assert(s.x == 25 and s.y == 25 or range >= 2 and range <= 3,
+                    "spawn at " .. s.x .. "," .. s.y .. ", " .. range .. " from the storage")
+            end
+        end
+        if found.powerSpawn and found.observer and spawns == 3 then
             assert(found.powerSpawn <= 2, "power spawn " .. found.powerSpawn .. " from the storage")
             assert(found.observer >= 3, "observer " .. found.observer .. " from the storage, among the hub's tiles")
             return
         end
     end
-    error("power spawn " .. tostring(found.powerSpawn) .. ", observer " .. tostring(found.observer) .. " after 300 ticks")
+    error("power spawn " .. tostring(found.powerSpawn) .. ", observer " .. tostring(found.observer) .. ", or fewer than 3 spawns after 300 ticks")
+end
+
+-- At RCL 7 the colony keeps its one spawn: the factory goes beside the storage, no spawn near it.
+function test_starter_keeps_one_spawn_at_rcl7()
+    sim.room("W9N7", { sources = { { 10, 10 }, { 40, 40 } }, controller = { 25, 8 } })
+    sim.bot("Starter", "starter", "W9N7", { level = 7, spawn = { 25, 25 } })
+    sim.structure { user = "Starter", room = "W9N7", x = 25, y = 21, type = "storage" }
+    for _ = 1, 300 do
+        sim.tick()
+        local spawns, factory = 0, false
+        for _, s in ipairs(sim.structures("W9N7")) do
+            if s.type == "spawn" then spawns = spawns + 1 end
+            if s.type == "factory" then factory = true end
+        end
+        assert(spawns == 1, spawns .. " spawns at RCL 7")
+        if factory then return end
+    end
+    error("no factory after 300 ticks")
 end
 
 -- With power in the storage and energy to spare, the hub stocks the power spawn and it processes

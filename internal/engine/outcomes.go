@@ -9,12 +9,15 @@ package engine
 // runReaction made, PartsBoosted the creep parts its labs' boostCreep boosted, and
 // CommoditiesProduced the units its factories made. DepositsHarvested is the units its creeps
 // harvested from deposits, and CommoditiesSold the units of deposit commodities (IsDepositCommodity)
-// its deals sold, also counted in MineralsSold.
+// its deals sold, also counted in MineralsSold. PowerHarvested is the power its creeps took from
+// power banks' ruins or picked up in highway rooms, and PowerProcessed the units its power spawns
+// processed.
 type ColonyOutput struct {
 	EnergyDelivered, BuildProgress, StructuresCompleted, UpgradeProgress, CreepsSpawned int64
 	MineralsExtracted, MineralsSold, MineralsBought, MarketVolume                       int64
 	CompoundsReacted, PartsBoosted, CommoditiesProduced                                 int64
 	DepositsHarvested, CommoditiesSold                                                  int64
+	PowerHarvested, PowerProcessed                                                      int64
 }
 
 // depositCommodities are the factory products made, at some step, from a deposit resource.
@@ -80,6 +83,19 @@ func (w *World) noteTrade(user, res string, amount int, cost int64, sold bool) {
 		}
 	default:
 		o.MineralsBought += int64(amount)
+	}
+}
+
+// notePowerTaken counts power actor took from target, a ruin or a dropped resource: a power
+// bank's ruin, or power on the ground in a highway room. Caller holds the write lock.
+func (w *World) notePowerTaken(actor, target *Entity, res string, n int) {
+	o := w.output[actor.User]
+	if o == nil || res != ResourcePower || n <= 0 {
+		return
+	}
+	bankRuin := target.Type == TypeRuin && target.Ruin != nil && target.Ruin.Type == StructurePowerBank
+	if bankRuin || target.Type == TypeResource && IsHighwayRoom(target.Room) {
+		o.PowerHarvested += int64(n)
 	}
 }
 

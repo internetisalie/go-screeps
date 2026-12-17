@@ -197,7 +197,7 @@ places construction sites from it as RCL allows. The layout is planned in the ba
 | | Planner |
 |---|---|
 | Stored as | `Memory.rooms[r].plan` (packed strings) |
-| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, the terminal beside the storage and a 10-lab stamp (RCL 6), the factory beside the storage (RCL 7), the power spawn beside the storage and the observer 3–5 tiles from it (RCL 8), 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, roads; a bay or extension that would cut its neighbouring free tiles off from each other is skipped, and no extension, bay or tower goes within 3 tiles of the controller (upgrade range; plans saved before this skip such tiles when building). From RCL 4, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward); a wall that would cut off ground reachable from the spawn becomes a rampart |
+| Layout | RCL 1–8: source and controller containers, storage, up to 6 towers, links (hub, controller, sources), extractor and mineral container, the terminal beside the storage and a 10-lab stamp (RCL 6), the factory beside the storage (RCL 7), the power spawn beside the storage, the observer 3–5 tiles from it, and the second and third spawns 2–5 tiles from it, each with at least 4 open tiles round it (RCL 8), 3×3 extension bays around a hauler tile, then checkerboard extensions up to 60, ramparts over key structures, roads; a bay or extension that would cut its neighbouring free tiles off from each other is skipped, and no extension, bay or tower goes within 3 tiles of the controller (upgrade range; plans saved before this skip such tiles when building). From RCL 4, walls and rampart gates two tiles in from exits (each gate on the tile nearest the exit run's middle with open ground inward and outward); a wall that would cut off ground reachable from the spawn becomes a rampart |
 | Site placement limit | 5 extensions and 6 roads per run |
 
 **Resumable roads.** The layout geometry is computed in one slice. Roads are not: the planner writes a
@@ -279,8 +279,8 @@ from a room with armed hostiles, and go home to be recycled once the colony stop
 A colony with an observer looks at the stalest of those highway rooms with it, one a tick, and sends no
 scout.
 
-**Power banks** (`bots/shared/powerbanks.lua`, `mod/powerbanks.lua`): from RCL 7 with a storage, no threat
-and 3,000 energy capacity (a healer of 10 HEAL), the colony looks at its highway rooms every 1,000 ticks
+**Power banks** (`bots/shared/powerbanks.lua`, `mod/powerbanks.lua`): from RCL 8 (its three spawns keep a
+party going beside the economy) with a storage, no threat and 3,000 energy capacity (a healer of 10 HEAL), the colony looks at its highway rooms every 1,000 ticks
 rather than 5,000. Every bank seen is recorded (`PowerBanks.record` in `everyRoom`) in `Memory.powerBanks`
 with its power, hits, decay tick and open tiles; a bank gone with power left in its room is kept as broken
 until the power is gone. A healer is 10–25 HEAL/MOVE pairs (300 energy each); an attacker as many
@@ -290,10 +290,14 @@ power, within 10 rooms by route, that the fewest pairs (at most 3, and no more t
 tiles) crack before it decays with a fifth to spare after travel and spawning, and whose power at 50
 energy a unit is worth more than the generations of pairs and the haulers (enough `Deposits.haulerBody`s
 for the power, at most 6) it takes. Banks another colony claimed in the last 100 ticks or with armed
-hostiles in the last 300 are skipped; it keeps its bank while its pairs could still crack it in time. A
+hostiles in the last 300 are skipped; it keeps its bank while its pairs could still crack it in time, through
+a threat at home too. Party creeps are wants (each its energy cost ÷ 1,500 × the power's worth over the
+party's cost) until the bank is first hit; from then the colony's shortfalls are needs, each losing the
+power's worth times the share of the bank's hits its pairs take a tick (all of it once it is broken), so
+dead pairs are replaced before the economy's wants. A
 healer goes first and each attacker follows one, which keeps beside it and heals it; the attacker hits the
-bank only with its healer beside it and half its hits. Haulers set out once an attacker is out and the
-bank is within their trip, spawning and 50 ticks of breaking; the attackers hold the last blow until the
+bank only with its healer beside it and half its hits. Haulers set out instead of more pairs once an attacker is out
+and the bank is within their trip, spawning and 50 ticks of breaking; the attackers hold the last blow until the
 haulers within 3 of the bank can carry all its power, since its ruin lasts 10 ticks. Haulers take the power
 from the ruin or the ground to the storage; every party creep is recycled once the colony is done with the
 bank.
@@ -356,6 +360,11 @@ mineral from that lab and loading the compound and 20 energy per part, and the l
 **Worker energy** (`CreepAgent:acquireWorkerEnergy`): upgraders try the controller's link and container first;
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
 extension if spawn energy is full and nothing is waiting to spawn, and only then harvest a source themselves.
+
+**Hauler energy** (`CreepAgent:hauler`): dropped energy, then tombstones; then, while spawns, extensions or
+towers need energy and the storage holds 10,000, the storage, which refills them at once where the source
+containers refill them only at the sources' rate; then source containers, scraps, the storage and any
+container while they need energy.
 
 **Dropped energy** (`CreepAgent:findDroppedEnergy`): the nearest pile of at least 25 by range, smaller piles
 only when there is no larger one. A creep keeps the pile it chose until it is full, so a pile behind it that

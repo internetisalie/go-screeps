@@ -42,13 +42,19 @@ function M.wants(c)
     return { bankHealer = duos, bankAttacker = math.min(duos, c.counts.bankHealer or 0), bankHauler = haulers }
 end
 
----Wants: each party creep earns its share of the bank's worth by the energy it costs, so the
----whole party scores the power's worth over its cost.
+---Wants while the colony has not started on its bank: each party creep earns its share of the
+---bank's worth by the energy it costs, so the whole party scores the power's worth over its cost.
+---Once the bank has been hit, a party that stalls loses all of it: its shortfalls are needs, each
+---losing what the whole party makes of the power a tick (PowerBanks.loss).
 function M.requests(c)
     local out, ratio, travel = {}, c.memory.powerBankValue or 0, c.memory.powerBankTravel or 0
     local value = function(body) return ratio * PowerBanks.cost(body) / 1500 end
+    local loss = PowerBanks.loss(c)
     for _, role in ipairs({ "bankHealer", "bankAttacker", "bankHauler" }) do
         Compose.add(out, Compose.short(c, role), function()
+            if loss then
+                return Compose.need(role, loss, "power bank under attack", { travel = travel })
+            end
             return Compose.want(role, value, "power bank", { travel = travel })
         end)
     end

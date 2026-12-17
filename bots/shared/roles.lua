@@ -1195,6 +1195,9 @@ function CreepAgent:miner()
     Hive.act(creep, "harvest", source)
 end
 
+-- A storage holding this much energy refills spawns and extensions before the source containers.
+local STOCKED_STORAGE <const> = 10000
+
 ---3. Hauler: collects dropped energy, loots tombstones, withdraws from source containers/storage,
 ---and delivers to spawns, extensions, towers, controller container, and storage.
 function CreepAgent:hauler()
@@ -1218,7 +1221,18 @@ function CreepAgent:hauler()
             return
         end
 
-        -- 3. Source containers with energy.
+        -- 3. A stocked storage first when spawns, extensions or towers need energy: it refills them
+        -- at once, where the source containers refill them at the sources' rate.
+        if CreepAgent.roomNeedsCriticalEnergy(room) then
+            local storage = CreepAgent.findRoomStorage(room)
+            if storage and CreepAgent.getUsedEnergy(storage.store) >= STOCKED_STORAGE then
+                self.memory.fromStorage = true
+                Hive.act(creep, "withdraw", storage)
+                return
+            end
+        end
+
+        -- 3a. Source containers with energy.
         local srcContainers = CreepAgent.findSourceContainers(room, 50)
         if #srcContainers == 0 then
             srcContainers = CreepAgent.findSourceContainers(room, 1)

@@ -178,7 +178,7 @@ per tick, set as named constants and tuned against the measure):
 | expansion | — | claimer (10), pioneers (5) |
 | industry | — | hub (5), mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
-| powerbanks | — | bank healers, attackers and haulers (each its energy cost ÷ 1,500 × the bank's power worth over the party's cost) |
+| powerbanks | bank healers, attackers and haulers once the bank is hit (the power's worth × the share of its hits the pairs take a tick) | bank healers, attackers and haulers before that (each its energy cost ÷ 1,500 × the bank's power worth over the party's cost) |
 | assault | — | each wave member (3) |
 | market | — | — (it spawns nothing: it keeps sell orders and sets facts the others read) |
 
