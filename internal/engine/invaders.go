@@ -32,7 +32,7 @@ func (invaderAI) Tick(v *NPCView) {
 	ctx := invaderContext{v: v}
 	for _, o := range v.Objects() {
 		switch o.Type {
-		case TypeCreep:
+		case TypeCreep, TypePowerCreep: // invaders/pretick.js counts power creeps among the hostiles
 			if o.Spawning {
 				continue
 			}

@@ -15,6 +15,7 @@ type pendingRequests struct {
 	produces      []ProduceRequest
 	processPowers []string
 	observes      []ObserveRoomRequest
+	powerCreeps   []authorized[PowerCreepIntent]
 	sends         []TerminalSendRequest
 	market        []authorized[MarketIntent]
 	spawns        []authorized[SpawnAction]
@@ -66,7 +67,7 @@ func (w *World) queueActorLocked(user, id string, requiresCreep bool, validate f
 		return ErrInvalidTarget
 	}
 	if requiresCreep {
-		if actor.Type != TypeCreep {
+		if !actor.IsCreepLike() {
 			return ErrInvalidTarget
 		}
 		if actor.Spawning {
@@ -119,6 +120,7 @@ func (w *World) takePendingLocked() pendingRequests {
 		out.produces = append(out.produces, p.produces...)
 		out.processPowers = append(out.processPowers, p.processPowers...)
 		out.observes = append(out.observes, p.observes...)
+		out.powerCreeps = append(out.powerCreeps, p.powerCreeps...)
 		out.sends = append(out.sends, p.sends...)
 		out.market = append(out.market, p.market...)
 		out.spawns = append(out.spawns, p.spawns...)
@@ -171,6 +173,7 @@ const (
 	kindReserveController
 	kindAttackController
 	kindPull
+	kindRenew // a power creep's renew (powercreeps.go)
 	// kindLinkTransfer is a link's transferEnergy, which the reference runs in the same
 	// per-object loop as creep intents.
 	kindLinkTransfer
@@ -199,7 +202,15 @@ type creepActionKey struct {
 }
 
 func (w *World) QueueCreepAction(user string, action CreepAction) int {
-	return w.queueActor(user, action.key().actorID, true, action.validate, func(p *pendingRequests) { p.creeps = append(p.creeps, action) })
+	kind := action.key().kind
+	validate := func(v actorContext) int {
+		// A power creep has only its own actions, and renew is only a power creep's.
+		if v.actor.Type == TypePowerCreep && !slices.Contains(powerCreepKinds, kind) || v.actor.Type == TypeCreep && kind == kindRenew {
+			return ErrInvalidTarget
+		}
+		return action.validate(v)
+	}
+	return w.queueActor(user, action.key().actorID, true, validate, func(p *pendingRequests) { p.creeps = append(p.creeps, action) })
 }
 
 type TowerAction interface {
@@ -223,7 +234,7 @@ var creepActionNames = map[string]actionKind{
 	"harvest": kindHarvest, "repair": kindRepair, "build": kindBuild, "rangedMassAttack": kindRangedMassAttack,
 	"rangedAttack": kindRangedAttack, "say": kindSay, "suicide": kindSuicide, "claimController": kindClaimController,
 	"upgradeController": kindUpgradeController, "reserveController": kindReserveController,
-	"attackController": kindAttackController, "pull": kindPull,
+	"attackController": kindAttackController, "pull": kindPull, "renew": kindRenew,
 }
 
 // CancelCreepOrder is Creep.cancelOrder: it removes the intent of that name (an action, or

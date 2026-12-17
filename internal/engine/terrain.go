@@ -75,7 +75,7 @@ func (r *Room) IsWalkableFor(x, y int, moverUser string, ignoreCreeps bool) bool
 		if e.X != x || e.Y != y {
 			continue
 		}
-		if e.Type == TypeCreep && ignoreCreeps {
+		if e.IsCreepLike() && ignoreCreeps {
 			continue
 		}
 		if e.IsObstacle(moverUser) {

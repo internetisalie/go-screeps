@@ -248,6 +248,12 @@ func tuningTables() map[string]map[string]rt.Value {
 		},
 		"OBSERVER":    {"HITS": i(engine.ObserverHits), "RANGE": i(engine.ObserverRange)},
 		"POWER_LEVEL": {"MULTIPLY": i(engine.PowerLevelMultiply), "POW": i(engine.PowerLevelPow)},
+		"POWER_CREEP": {
+			"LIFE_TIME":       i(engine.PowerCreepLifeTime),
+			"MAX_LEVEL":       i(engine.PowerCreepMaxLevel),
+			"SPAWN_COOLDOWN":  i(engine.PowerCreepSpawnCooldown),
+			"DELETE_COOLDOWN": i(engine.PowerCreepDeleteCooldown),
+		},
 		"POWER_BANK": {
 			"HITS":          i(engine.PowerBankHits),
 			"CAPACITY_MAX":  i(engine.PowerBankCapacityMax),
@@ -367,6 +373,9 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"TOMBSTONES":                 engine.FindTombstones,
 		"RUINS":                      engine.FindRuins,
 		"DEPOSITS":                   engine.FindDeposits,
+		"POWER_CREEPS":               engine.FindPowerCreeps,
+		"MY_POWER_CREEPS":            engine.FindMyPowerCreeps,
+		"HOSTILE_POWER_CREEPS":       engine.FindHostilePowerCreeps,
 	})))
 
 	// PART.* body part constants
@@ -476,6 +485,7 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 		"TOMBSTONES":         "tombstone",
 		"RUINS":              "ruin",
 		"DEPOSITS":           "deposit",
+		"POWER_CREEPS":       "powerCreep",
 	})))
 
 	setTuningTables(mod)
@@ -519,6 +529,15 @@ func (vm *BotVM) buildScreepsModule() *rt.Table {
 
 	// PathFinder namespace
 	tblSet(mod, "PathFinder", rt.TableValue(vm.buildPathFinder()))
+
+	// PowerCreep.create, POWER_CLASS and the PWR_* numbers.
+	tblSet(mod, "PowerCreep", rt.TableValue(vm.buildPowerCreepModule()))
+	tblSet(mod, "POWER_CLASS", rt.TableValue(makeStrTable(map[string]string{"OPERATOR": engine.PowerClassOperator})))
+	pwr := make(map[string]int, len(engine.PowerInfoTable))
+	for id, info := range engine.PowerInfoTable {
+		pwr[info.Name] = id
+	}
+	tblSet(mod, "PWR", rt.TableValue(makeIntTable(pwr)))
 
 	// log(...) console logger
 	tblSet(mod, "log", rt.FunctionValue(vm.newGoFunc("screeps.log", vm.luaPrint, 0, true)))
@@ -683,6 +702,8 @@ func (vm *BotVM) initMetatables() {
 		"destroy":         {vm.structureDestroy, 1},
 	})
 
+	vm.initPowerCreepMT(makeMT)
+
 	vm.observerMT = makeMT(map[string]methodSpec{
 		"observeRoom": {vm.observerObserveRoom, 2},
 		"isActive":    {vm.structureIsActive, 1},
@@ -796,6 +817,7 @@ func (vm *BotVM) refreshGame(world *engine.World) {
 	tblSet(game, "spawns", rt.TableValue(spawnsTbl))
 	tblSet(game, "structures", rt.TableValue(structsTbl))
 	tblSet(game, "constructionSites", rt.TableValue(sitesTbl))
+	tblSet(game, "powerCreeps", rt.TableValue(vm.bindPowerCreeps(world)))
 
 	tblSet(game, "getObjectById", rt.FunctionValue(vm.newGoFunc("Game.getObjectById", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		id := optString(c, 0)
@@ -971,7 +993,7 @@ func entityHasStore(e *engine.Entity, typ string) bool {
 	hasStore := e.StoreCapacity > 0 || len(e.StoreCapacityResource) > 0 || len(e.Store) > 0 ||
 		typ == engine.TypeCreep || typ == engine.StructureSpawn || typ == engine.StructureExtension ||
 		typ == engine.StructureTower || typ == engine.StructureLink || typ == engine.StructureContainer ||
-		typ == engine.StructureStorage || typ == engine.StructureTerminal || typ == engine.StructureLab || typ == engine.TypeTombstone || typ == engine.TypeRuin
+		typ == engine.StructureStorage || typ == engine.StructureTerminal || typ == engine.StructureLab || typ == engine.TypeTombstone || typ == engine.TypeRuin || typ == engine.TypePowerCreep
 	return hasStore
 }
 
@@ -1823,6 +1845,8 @@ func collectLookMatches(room *engine.Room, x int, y int, lookType string, ids []
 				match = e.Type == engine.TypeRuin
 			case "deposit":
 				match = e.Type == engine.TypeDeposit
+			case "powerCreep":
+				match = e.Type == engine.TypePowerCreep
 			}
 			if match {
 				ids = append(ids, e.ID)
@@ -2937,6 +2961,13 @@ var roomQueries = map[int]func(*engine.Entity, string) bool{
 	engine.FindTombstones:    func(e *engine.Entity, user string) bool { return e.Type == engine.TypeTombstone },
 	engine.FindRuins:         func(e *engine.Entity, user string) bool { return e.Type == engine.TypeRuin },
 	engine.FindDeposits:      func(e *engine.Entity, user string) bool { return e.Type == engine.TypeDeposit },
+	engine.FindPowerCreeps:   func(e *engine.Entity, user string) bool { return e.Type == engine.TypePowerCreep },
+	engine.FindMyPowerCreeps: func(e *engine.Entity, user string) bool {
+		return e.Type == engine.TypePowerCreep && e.User == user
+	},
+	engine.FindHostilePowerCreeps: func(e *engine.Entity, user string) bool {
+		return e.Type == engine.TypePowerCreep && e.User != user
+	},
 }
 
 func (vm *BotVM) ownedEntitiesLocked(world *engine.World, visibleRooms []string) []entitySnap {
@@ -3086,7 +3117,7 @@ func checkMoveActor(actor *engine.Entity, room *engine.Room, user string) int {
 	if actor.Spawning {
 		return engine.ErrBusy
 	}
-	if actor.CountActiveParts(engine.PartMove) == 0 {
+	if actor.Type == engine.TypeCreep && actor.CountActiveParts(engine.PartMove) == 0 {
 		return engine.ErrNoBodyPart
 	}
 	if actor.Fatigue > 0 {

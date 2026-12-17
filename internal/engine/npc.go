@@ -248,7 +248,7 @@ var npcObstacles = map[string]struct{ destructible bool }{
 	TypeCreep: {}, TypeSource: {}, TypeMineral: {}, StructureController: {}, StructureInvaderCore: {},
 	StructureSpawn: {true}, StructureWall: {true}, StructureExtension: {true}, StructureLink: {true},
 	StructureStorage: {true}, StructureTower: {true}, StructureTerminal: {true}, StructureLab: {true}, StructureFactory: {true},
-	TypeDeposit: {}, StructurePowerBank: {true}, StructurePowerSpawn: {true}, StructureObserver: {true},
+	TypeDeposit: {}, StructurePowerBank: {true}, StructurePowerSpawn: {true}, StructureObserver: {true}, TypePowerCreep: {},
 }
 
 // npcCostMatrix is fake-runtime defaultCostMatrix for a creep of user: obstacles, another
@@ -273,7 +273,7 @@ func npcCostMatrix(room *Room, user string, opts NPCPathOpts) *CostMatrix {
 // npcBlocks is whether e is impassable in npcCostMatrix.
 func npcBlocks(e *Entity, user string, opts NPCPathOpts) bool {
 	if ob, ok := npcObstacles[e.Type]; ok {
-		return (!opts.IgnoreDestructibleStructures || !ob.destructible) && (!opts.IgnoreCreeps || e.Type != TypeCreep)
+		return (!opts.IgnoreDestructibleStructures || !ob.destructible) && (!opts.IgnoreCreeps || !e.IsCreepLike())
 	}
 	switch {
 	case opts.IgnoreDestructibleStructures:

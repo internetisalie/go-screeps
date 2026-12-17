@@ -170,6 +170,7 @@ function GameMarket.extendOrder(orderId, addAmount) end
 ---@field cpu GameCPU
 ---@field gcl GameGCL
 ---@field gpl GameGPL
+---@field powerCreeps table<string, PowerCreep> Your power creeps, in the world or not, keyed by name
 ---@field map GameMap
 ---@field market GameMarket
 local Game = {}
@@ -181,6 +182,7 @@ function Game.getObjectById(id) end
 
 ---@class Memory
 ---@field creeps table<string, table<string, any>>
+---@field powerCreeps? table<string, table<string, any>>
 ---@field rooms table<string, table<string, any>>
 ---@field [string] any
 
@@ -242,6 +244,9 @@ function Game.getObjectById(id) end
 ---@field TOMBSTONES FindConstant
 ---@field RUINS FindConstant
 ---@field DEPOSITS FindConstant
+---@field POWER_CREEPS FindConstant
+---@field MY_POWER_CREEPS FindConstant
+---@field HOSTILE_POWER_CREEPS FindConstant
 
 ---@class ScreepsPart
 ---@field MOVE BodyPartType
@@ -434,6 +439,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field TOMBSTONES LookType
 ---@field RUINS LookType
 ---@field DEPOSITS LookType
+---@field POWER_CREEPS LookType
 
 ---@class ScreepsCreepConst
 ---@field MAX_SIZE integer MAX_CREEP_SIZE
@@ -516,6 +522,10 @@ function RawMemory.setActiveSegments(ids) end
 ---@field INVADER_CORE { HITS: integer }
 ---@field POWER_SPAWN { HITS: integer, ENERGY_CAPACITY: integer, POWER_CAPACITY: integer, ENERGY_RATIO: integer } processPower takes 1 power and ENERGY_RATIO energy
 ---@field POWER_LEVEL { MULTIPLY: integer, POW: integer }
+---@field POWER_CREEP { LIFE_TIME: integer, MAX_LEVEL: integer, SPAWN_COOLDOWN: integer, DELETE_COOLDOWN: integer } cooldowns in ticks (the reference's 8 and 24 hours, at 1,500 ticks a day)
+---@field PWR table<string, integer> the PWR_* numbers by name: PWR.GENERATE_OPS is 1
+---@field POWER_CLASS { OPERATOR: string }
+---@field PowerCreep PowerCreepStatics
 ---@field OBSERVER { HITS: integer, RANGE: integer } observeRoom reaches RANGE rooms along each axis
 ---@field POWER_BANK { HITS: integer, CAPACITY_MAX: integer, CAPACITY_MIN: integer, CAPACITY_CRIT: number, DECAY: integer, HIT_BACK: number, RESPAWN_TIME: integer } a bank holds CAPACITY_MIN to CAPACITY_MAX power, CAPACITY_MAX more in CAPACITY_CRIT of banks, and strikes back with HIT_BACK of the damage it takes
 ---@field TERMINAL ScreepsTerminalConst

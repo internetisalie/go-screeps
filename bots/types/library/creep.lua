@@ -163,3 +163,119 @@ function Creep:moveByPath(path) end
 ---@param partType string
 ---@return integer
 function Creep:getActiveBodyparts(partType) end
+
+---@class PowerCreepPower
+---@field level integer
+---@field cooldown integer ticks until it can be used again
+
+---A power creep: yours, in the world or not (then with no pos or room). One GPL level makes one,
+---and each further level gives one of them a level.
+---@class PowerCreep : RoomObject
+---@field id string
+---@field name string
+---@field my boolean
+---@field className string POWER_CLASS.OPERATOR
+---@field level integer
+---@field hits? integer
+---@field hitsMax integer 1,000 a level, from 1,000
+---@field carryCapacity integer 100 a level, from 100
+---@field store? Store
+---@field ticksToLive? integer
+---@field powers table<integer, PowerCreepPower> by PWR number
+---@field spawnCooldownTime? integer the tick it may spawn again, while it cannot
+---@field deleteTime? integer the tick its deletion takes effect
+---@field memory table<string, any> Memory.powerCreeps[name]
+local PowerCreep = {}
+
+---@class PowerCreepStatics
+local PowerCreepStatics = {}
+
+---Makes a power creep, at level 0 and out of the world, the next tick. ERR_INVALID_ARGS for a
+---name that is empty or over 100 characters or a class that is not POWER_CLASS's,
+---ERR_NOT_ENOUGH_RESOURCES with no free GPL level, ERR_NAME_EXISTS.
+---@param name string
+---@param className string
+---@return ScreepsReturnCode
+function PowerCreepStatics.create(name, className) end
+
+---Puts it on an active power spawn of yours, with 5,000 ticks to live. ERR_BUSY in the world,
+---ERR_TIRED during the cooldown after a death.
+---@param powerSpawn StructurePowerSpawn
+---@return ScreepsReturnCode
+function PowerCreep:spawn(powerSpawn) end
+
+---A level, and a level of power: ERR_NOT_ENOUGH_RESOURCES with no free GPL level, ERR_FULL at
+---level 25 or when power is at level 5 or needs a higher creep level, ERR_INVALID_ARGS for
+---another class's power.
+---@param power integer a PWR number
+---@return ScreepsReturnCode
+function PowerCreep:upgrade(power) end
+
+---Full life again from an adjacent power bank or active power spawn.
+---@param target StructurePowerBank|StructurePowerSpawn
+---@return ScreepsReturnCode
+function PowerCreep:renew(target) end
+
+---Leaves the world, leaving a tombstone for 500 ticks; it may spawn again after the cooldown.
+---@return ScreepsReturnCode
+function PowerCreep:suicide() end
+
+---Deletes it after POWER_CREEP.DELETE_COOLDOWN ticks, taking power from your total; with
+---cancel, stops a pending deletion. ERR_BUSY in the world.
+---@param cancel? boolean
+---@return ScreepsReturnCode
+function PowerCreep:delete(cancel) end
+
+---ERR_BUSY in the world, ERR_NAME_EXISTS.
+---@param name string
+---@return ScreepsReturnCode
+function PowerCreep:rename(name) end
+
+---As Creep's; ERR_BUSY out of the world. A power creep has no fatigue.
+---@param direction ScreepsDirection
+---@return ScreepsReturnCode
+function PowerCreep:move(direction) end
+
+---@overload fun(self: PowerCreep, x: integer, y: integer, opts?: MoveToOpts): ScreepsReturnCode
+---@param target RoomObject|RoomPosition|PosLike
+---@param opts? MoveToOpts
+---@return ScreepsReturnCode
+function PowerCreep:moveTo(target, opts) end
+
+---@param path PathStep[]|RoomPosition[]|string
+---@return ScreepsReturnCode
+function PowerCreep:moveByPath(path) end
+
+---@param target Creep|PowerCreep|Structure
+---@param resourceType ResourceType
+---@param amount? integer
+---@return ScreepsReturnCode
+function PowerCreep:transfer(target, resourceType, amount) end
+
+---@param target Structure|Tombstone|Ruin
+---@param resourceType ResourceType
+---@param amount? integer
+---@return ScreepsReturnCode
+function PowerCreep:withdraw(target, resourceType, amount) end
+
+---@param resourceType ResourceType
+---@param amount? integer
+---@return ScreepsReturnCode
+function PowerCreep:drop(resourceType, amount) end
+
+---@param target Resource
+---@return ScreepsReturnCode
+function PowerCreep:pickup(target) end
+
+---@param message string
+---@param public? boolean
+---@return ScreepsReturnCode
+function PowerCreep:say(message, public) end
+
+---@param name string
+---@return ScreepsReturnCode
+function PowerCreep:cancelOrder(name) end
+
+---@param enabled boolean
+---@return ScreepsReturnCode
+function PowerCreep:notifyWhenAttacked(enabled) end

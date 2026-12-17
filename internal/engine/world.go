@@ -100,8 +100,10 @@ type Entity struct {
 	// Tombstone fields
 	CreepID   string
 	CreepName string
-	DeathTime int64
-	DecayTime int64 // tombstones and ruins
+	// PowerCreepTomb marks a power creep's tombstone.
+	PowerCreepTomb bool
+	DeathTime      int64
+	DecayTime      int64 // tombstones and ruins
 
 	// Ruin fields (ruins.go)
 	Ruin        *RuinInfo
@@ -208,7 +210,9 @@ type World struct {
 	UserByName map[string]string // username -> userID
 	UserGCL    map[string]int    // userID -> total upgrade energy contributed to GCL
 	UserPower  map[string]int    // userID -> power processed, which sets GPL
-	Status     string
+	// PowerCreeps is every player's power creeps, in the world or not, by ID (powercreeps.go).
+	PowerCreeps map[string]*PowerCreep
+	Status      string
 
 	nextID uint64
 	// roomOrder is the rooms' names in order, and npcMarket the NPC market's rooms, both kept
@@ -345,10 +349,11 @@ func NewWorld() *World {
 			"Invader":       "2",
 			"Source Keeper": "3",
 		},
-		UserGCL:   make(map[string]int),
-		UserPower: make(map[string]int),
-		Status:    "Local Simulation",
-		npcs:      map[string]NPCController{InvaderUserID: invaderAI{}, KeeperUserID: keeperAI{}},
+		UserGCL:     make(map[string]int),
+		UserPower:   make(map[string]int),
+		PowerCreeps: make(map[string]*PowerCreep),
+		Status:      "Local Simulation",
+		npcs:        map[string]NPCController{InvaderUserID: invaderAI{}, KeeperUserID: keeperAI{}},
 
 		KeeperRooms:  true,
 		HighwayRooms: true,

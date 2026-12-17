@@ -334,6 +334,17 @@ room up to 10 rooms away along each axis, counted as the reference's `roomNameTo
 E8 is 10). Its owner sees that room on the next turn only: every tick starts by clearing what each
 observer watches, and the last call in a tick wins.
 
+**Power creeps.** A player's power creeps (`internal/engine/powercreeps.go`) are records that
+outlive their bodies: one GPL level creates one, at level 0, and each further level goes to an
+upgrade, which adds 1,000 hits and 100 carry. `spawn` puts one on an active power spawn's tile
+with 5,000 ticks to live; `renew` beside a power spawn or power bank restores them. In the world it
+moves with no fatigue (taking 100 off a road per step), carries, transfers, withdraws, picks up,
+drops and says; NPCs attack it. Death leaves a 500-tick tombstone and a 500-tick wait before it
+spawns again; `delete` takes it away 1,500 ticks later along with the power its level cost. The
+reference's 8- and 24-hour cooldowns are counted in ticks at the market's 1,500 a day. The Lua side
+(`internal/lua/powercreeps.go`) is `screeps.PowerCreep.create`, `Game.powerCreeps` and
+`Memory.powerCreeps`.
+
 **Developed colonies.** `presets.Develop` (`internal/presets/presets.go`) takes starter colonies to
 a mid-game level: it sets their RCL and GCL, runs the starter bot with every construction site it
 places built at once (`World.SandboxCompleteSites`) until it places nothing but walls and ramparts
@@ -423,5 +434,4 @@ On an i7-1280P the default match runs about 700 t/s on one sector, 400 t/s on 2 
   (`internal/engine/highway_rooms_test.go` logs ours). Highway rooms match.
 - No test checks that a whole run reproduces.
 - The fixed charges were calibrated before intents were charged and have not been re-measured since.
-- Not modelled, among others (full list in engine-parity.md): power banks, portals, power creeps,
-  the Lua side of deposits; an empty bucket never skips a turn (parity C4).
+- Not modelled, among others (full list in engine-parity.md): portals, the powers of power creeps; an empty bucket never skips a turn (parity C4).

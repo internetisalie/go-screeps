@@ -43,7 +43,7 @@ func (d *combatDeltas) addDamage(e *Entity, amt int) {
 	if e == nil || amt <= 0 {
 		return
 	}
-	if e.Type != TypeCreep {
+	if !e.IsCreepLike() {
 		d.damageStructure(e, amt)
 		return
 	}
@@ -70,7 +70,7 @@ func (d *combatDeltas) addHeal(e *Entity, amt int) {
 	if e == nil || amt <= 0 {
 		return
 	}
-	if e.Type != TypeCreep {
+	if !e.IsCreepLike() {
 		if e.Hits > 0 {
 			e.HealDamage(amt)
 		}
@@ -120,7 +120,8 @@ func (d *combatDeltas) apply(w *World) {
 		}
 		old := e.Hits
 		e.Hits = max(min(e.Hits-dmg+heal, e.HitsMax), 0)
-		if e.Hits == old {
+		// power-creeps/tick.js: a power creep has no body, and dies in the global phase.
+		if e.Hits == old || e.Type == TypePowerCreep {
 			continue
 		}
 		e.recalcBody()

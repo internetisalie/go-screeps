@@ -32,7 +32,7 @@ func (r MoveRequest) validate(v actorContext) int {
 	if r.Direction < Top || r.Direction > TopLeft {
 		return ErrInvalidArgs
 	}
-	if v.actor.CountActiveParts(PartMove) == 0 {
+	if v.actor.Type == TypeCreep && v.actor.CountActiveParts(PartMove) == 0 {
 		return ErrNoBodyPart
 	}
 	if v.actor.Fatigue > 0 {
@@ -400,7 +400,7 @@ var obstacleTypes = map[string]bool{
 	StructureSpawn: true, TypeCreep: true, TypeSource: true, TypeMineral: true, StructureController: true,
 	StructureWall: true, StructureExtension: true, StructureLink: true, StructureStorage: true, StructureTower: true,
 	StructureInvaderCore: true, StructureTerminal: true, StructureLab: true, StructureFactory: true, TypeDeposit: true,
-	StructurePowerBank: true, StructurePowerSpawn: true, StructureObserver: true,
+	StructurePowerBank: true, StructurePowerSpawn: true, StructureObserver: true, TypePowerCreep: true,
 }
 
 // buildBlocked follows creeps/build.js (and the API check in game/creeps.js): an obstacle-type
@@ -416,7 +416,7 @@ func buildBlocked(w *World, room *Room, site *Entity, user string) bool {
 		if e.X != site.X || e.Y != site.Y || e == site {
 			continue
 		}
-		if e.Type == TypeCreep {
+		if e.IsCreepLike() {
 			if !mySafeMode || e.User == user {
 				return true
 			}
@@ -951,7 +951,7 @@ func (r HealRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || target.Type != TypeCreep || target.Spawning {
+	if target == nil || !target.IsCreepLike() || target.Spawning {
 		return ErrInvalidTarget
 	}
 	if ChebyshevDist(v.actor.X, v.actor.Y, target.X, target.Y) > 1 {
@@ -966,7 +966,7 @@ func (r HealRequest) validate(v actorContext) int {
 func (r HealRequest) apply(a creepContext) {
 	room, actor, deltas := a.room, a.actor, a.deltas
 	target := room.Entities[r.TargetID]
-	if target == nil || target.Type != TypeCreep || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
+	if target == nil || !target.IsCreepLike() || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 1 {
 		return
 	}
 	heal := bodyPower(actor.Body, PartHeal, "heal", HealPower)
@@ -989,7 +989,7 @@ func (r RangedHealRequest) validate(v actorContext) int {
 		return ErrNoBodyPart
 	}
 	target := v.room.Entities[r.TargetID]
-	if target == nil || target.Type != TypeCreep || target.Spawning {
+	if target == nil || !target.IsCreepLike() || target.Spawning {
 		return ErrInvalidTarget
 	}
 	if safeModeBlocks(v.w, v.room, v.userID) {
@@ -1004,7 +1004,7 @@ func (r RangedHealRequest) validate(v actorContext) int {
 func (r RangedHealRequest) apply(a creepContext) {
 	room, actor, deltas := a.room, a.actor, a.deltas
 	target := room.Entities[r.TargetID]
-	if target == nil || target.Type != TypeCreep || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
+	if target == nil || !target.IsCreepLike() || target.Spawning || target.Hits <= 0 || ChebyshevDist(actor.X, actor.Y, target.X, target.Y) > 3 {
 		return
 	}
 	heal := bodyPower(actor.Body, PartHeal, "rangedHeal", RangedHealPower)

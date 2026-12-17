@@ -43,6 +43,11 @@ func (w *World) RemoveUser(username string) (int, error) {
 		}
 	}
 	delete(w.flags, userID)
+	for id, pc := range w.PowerCreeps {
+		if pc.User == userID {
+			delete(w.PowerCreeps, id)
+		}
+	}
 	return rooms, nil
 }
 
@@ -65,7 +70,7 @@ func removeUserEntity(w *World, room *Room, id string, e *Entity, userID string)
 			spawnTombstone(w, room, e, CreepCorpseRate)
 		}
 		delete(room.Entities, id)
-	case e.Type == TypeConstructionSite:
+	case e.Type == TypeConstructionSite, e.Type == TypePowerCreep:
 		delete(room.Entities, id)
 	default: // an owned structure
 		leaveRuin(w, room, e)

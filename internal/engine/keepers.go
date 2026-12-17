@@ -35,7 +35,7 @@ func keeperTick(v *NPCView, c Entity) {
 		switch {
 		case o.Type == TypeSource || o.Type == TypeMineral:
 			resources = append(resources, o)
-		case o.Type == TypeCreep && !IsNPC(o.User):
+		case o.IsCreepLike() && !IsNPC(o.User):
 			if d := dist(c, o); d <= 1 {
 				melee = append(melee, o)
 			}

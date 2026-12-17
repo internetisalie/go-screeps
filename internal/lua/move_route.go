@@ -42,7 +42,11 @@ func (vm *BotVM) creepMemory(name string) (*rt.Table, bool) {
 	if !ok {
 		return nil, false
 	}
-	creeps, ok := tableField(mem, "creeps")
+	section := vm.routeSection
+	if section == "" {
+		section = "creeps"
+	}
+	creeps, ok := tableField(mem, section)
 	if !ok {
 		return nil, false
 	}

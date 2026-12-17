@@ -107,6 +107,7 @@ func (w *World) Step() {
 	// terminal sends, then the market's intents, deals and order upkeep.
 	byRoom, senders := terminalsByRoom(w, active)
 	processTerminalSends(w, byRoom, senders)
+	processPowerCreepIntents(w, pending.powerCreeps)
 	processMarket(w, byRoom, pending.market)
 
 	// 6. Invader raids (cronjobs.js genInvaders) enter for the next tick, and strongholds
@@ -158,6 +159,8 @@ func processCreepActions(w *World, intents []CreepAction, deltas *combatDeltas) 
 			}
 		case actor.Type == TypeCreep && !actor.Spawning && actor.Hits > 0:
 			o.applyCreep(ctx)
+		case actor.Type == TypePowerCreep:
+			o.applyPowerCreep(ctx)
 		}
 	}
 }

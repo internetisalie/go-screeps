@@ -7,7 +7,7 @@ the [engine parity](engine-parity.md) fixes its features are the first to exerci
 that show it works. Phase 1 is broken down into ordered tasks; later phases are broken down when they
 start.
 
-**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 4 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
+**Status (2026-12-16):** Phases 1, 2 and 3 are done; Phase 4 is under way (tasks 1 to 5 done). The viewer's part is use cases UC-10.1 to UC-10.10 in [ui-use-cases.md](ui-use-cases.md).
 One decision is open (see Open).
 
 ## What already exists
@@ -349,12 +349,15 @@ rooms and can go in either order; Phase 5 needs both.
    obstacle, saved, imported, on the minimap and in the Place menu
    (`internal/engine/observer_test.go`, `internal/lua/observer_test.go`).
    [engine.md](engine.md#power) has the rules.
-5. **Power creeps.** Created against free GPL levels, spawned at a power spawn, renewed at one or
-   at a power bank, 5,000 ticks of life; moving (road wear 100), carrying, `transfer`, `withdraw`,
-   `pickup`, `drop`, `say`, `suicide`, `upgrade`; `Game.powerCreeps`, `FIND_*POWER_CREEPS`,
-   `LOOK_POWER_CREEPS`; tombstones. Depends on 3. Engine and Lua tests.
+5. **Power creeps.** Done (`internal/engine/powercreeps.go`, `internal/lua/powercreeps.go`):
+   `PowerCreep.create` against free GPL levels, `upgrade`, `spawn` at a power spawn, `renew` at one
+   or at a power bank, 5,000 ticks of life, `suicide`, `delete`, `rename`; moving (road wear 100),
+   carrying, `transfer`, `withdraw`, `pickup`, `drop`, `say`; `Game.powerCreeps`,
+   `Memory.powerCreeps`, `FIND.*POWER_CREEPS`, `LOOK.POWER_CREEPS`, `screeps.PWR`,
+   `POWER_CLASS`; tombstones; NPCs attack them (`internal/engine/powercreeps_test.go`,
+   `internal/lua/powercreeps_test.go`).
 6. **First powers.** `usePower` with `GENERATE_OPS` and `OPERATE_FACTORY`, `enableRoom`,
-   `EVENT_POWER`, `POWER_INFO` and the `PWR_*` constants. Depends on 5.
+   `EVENT_POWER` and the `POWER_INFO` table (`screeps.PWR` and `POWER_CLASS` exist). Depends on 5.
 7. **`starter` bank party.** Observer or scout finds banks; the colony sends attackers and healers
    to one it can crack before it decays, then haulers for the power. Scenarios and rules tests.
    Depends on 1, 2 and 4.

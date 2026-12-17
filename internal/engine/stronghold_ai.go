@@ -145,7 +145,7 @@ func (w *World) strongholdPretick(room *Room, core *Entity) {
 func (ctx *strongholdContext) collectObjects() {
 	for _, o := range ctx.v.Objects() {
 		switch {
-		case o.Type == TypeCreep:
+		case o.IsCreepLike(): // invader-core/pretick.js: power creeps are hostiles too
 			if o.Spawning {
 				continue
 			}
@@ -333,7 +333,7 @@ func (ctx *strongholdContext) safeMatrix(cm *CostMatrix) {
 		cm.Set(r.X, r.Y, 1)
 	}
 	for _, o := range ctx.v.Objects() {
-		if o.Type != TypeCreep && obstacleTypes[o.Type] && InBounds(o.X, o.Y) {
+		if !o.IsCreepLike() && obstacleTypes[o.Type] && InBounds(o.X, o.Y) {
 			cm.Set(o.X, o.Y, 255)
 		}
 	}
@@ -466,6 +466,10 @@ func clearStrongholdTile(w *World, room *Room, x, y int) {
 			continue
 		}
 		switch {
+		case o.Type == TypePowerCreep:
+			// stronghold.js runs creeps/_die on it, which leaves its record spawned for good;
+			// it dies as a power creep does instead.
+			w.killPowerCreep(o, w.GameTime-1)
 		case o.Type == TypeCreep:
 			w.recordEventLocked(room.Name, "combat", fmt.Sprintf("%s %s killed", w.userNameLocked(o.User), o.Name), o)
 			spawnTombstone(w, room, o, CreepCorpseRate)

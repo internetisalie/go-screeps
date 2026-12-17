@@ -54,7 +54,7 @@ func (r TowerHealRequest) validate(v actorContext) int {
 	if target == nil {
 		return ErrInvalidTarget
 	}
-	if target.Type != TypeCreep || target.Spawning {
+	if !target.IsCreepLike() || target.Spawning {
 		return ErrInvalidTarget
 	}
 	if !structureActive(v.room, v.actor) {
@@ -65,7 +65,7 @@ func (r TowerHealRequest) validate(v actorContext) int {
 
 func (r TowerHealRequest) applyTower(w *World, room *Room, tower, target *Entity, deltas *combatDeltas) {
 	dist := ChebyshevDist(tower.X, tower.Y, target.X, target.Y)
-	if target.Type != TypeCreep || target.Spawning || target.Hits <= 0 {
+	if !target.IsCreepLike() || target.Spawning || target.Hits <= 0 {
 		return
 	}
 	tower.SubStore(ResourceEnergy, TowerEnergyCost)

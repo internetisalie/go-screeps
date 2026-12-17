@@ -90,7 +90,7 @@ type PathOpts struct {
 
 // blocks reports whether object e is an obstacle for this search.
 func (o PathOpts) blocks(room *Room, e *Entity) bool {
-	if e.Type == TypeCreep {
+	if e.IsCreepLike() {
 		return o.creepBlocks(room, e)
 	}
 	return e.IsObstacle(o.MoverUser)

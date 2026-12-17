@@ -26,6 +26,9 @@ const (
 	FindHostileConstructionSites = 115
 	FindMinerals                 = 116
 	FindTombstones               = 118
+	FindPowerCreeps              = 119
+	FindMyPowerCreeps            = 120
+	FindHostilePowerCreeps       = 121
 	FindDeposits                 = 122
 	FindRuins                    = 123
 )

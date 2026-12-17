@@ -123,6 +123,9 @@ type BotVM struct {
 	factoryMT    *rt.Table
 	powerSpawnMT *rt.Table
 	observerMT   *rt.Table
+	powerCreepMT *rt.Table
+	// routeSection is the Memory table moveTo keeps a path in: "creeps" unless set.
+	routeSection string
 	marketMT     *rt.Table
 	structMT     *rt.Table // every other structure: isActive, destroy
 	rampartMT    *rt.Table // ramparts: isActive, destroy, setPublic

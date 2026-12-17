@@ -16,9 +16,11 @@ type WorldState struct {
 	UserByName map[string]string `json:"userByName"`
 	UserGCL    map[string]int    `json:"userGcl,omitempty"`
 	UserPower  map[string]int    `json:"userPower,omitempty"`
-	NextID     uint64            `json:"nextId"`
-	Status     string            `json:"status,omitempty"`
-	Rooms      []RoomState       `json:"rooms"`
+	// PowerCreeps is every player's power creeps, in the world or not.
+	PowerCreeps map[string]*PowerCreep `json:"powerCreeps,omitempty"`
+	NextID      uint64                 `json:"nextId"`
+	Status      string                 `json:"status,omitempty"`
+	Rooms       []RoomState            `json:"rooms"`
 	// Flags are each user's flags, sorted by name.
 	Flags map[string][]Flag `json:"flags,omitempty"`
 	// Transactions are the terminal sends and deals that landed, oldest first.
@@ -125,8 +127,10 @@ type EntityState struct {
 	// Tombstone fields
 	CreepID   string `json:"creepId,omitempty"`
 	CreepName string `json:"creepName,omitempty"`
-	DeathTime int64  `json:"deathTime,omitempty"`
-	DecayTime int64  `json:"decayTime,omitempty"`
+	// PowerCreepTomb marks a power creep's tombstone.
+	PowerCreepTomb bool  `json:"powerCreepTomb,omitempty"`
+	DeathTime      int64 `json:"deathTime,omitempty"`
+	DecayTime      int64 `json:"decayTime,omitempty"`
 
 	Ruin        *RuinInfo `json:"ruin,omitempty"`
 	DestroyTime int64     `json:"destroyTime,omitempty"`
@@ -252,6 +256,7 @@ func entityToState(e *Entity) EntityState {
 		Amount:                e.Amount,
 		CreepID:               e.CreepID,
 		CreepName:             e.CreepName,
+		PowerCreepTomb:        e.PowerCreepTomb,
 		DeathTime:             e.DeathTime,
 		DecayTime:             e.DecayTime,
 		Ruin:                  cloneRuinInfo(e.Ruin),
@@ -323,6 +328,7 @@ func stateToEntity(es EntityState) *Entity {
 		Amount:                es.Amount,
 		CreepID:               es.CreepID,
 		CreepName:             es.CreepName,
+		PowerCreepTomb:        es.PowerCreepTomb,
 		DeathTime:             es.DeathTime,
 		DecayTime:             es.DecayTime,
 		Ruin:                  cloneRuinInfo(es.Ruin),
@@ -389,6 +395,7 @@ func (w *World) ExportState() WorldState {
 		UserByName:   cloneStringMap(w.UserByName),
 		UserGCL:      cloneIntMap(w.UserGCL),
 		UserPower:    cloneIntMap(w.UserPower),
+		PowerCreeps:  clonePowerCreeps(w.PowerCreeps),
 		NextID:       w.nextID,
 		Status:       w.Status,
 		Rooms:        rooms,
@@ -490,6 +497,7 @@ func (w *World) ImportState(st WorldState) error {
 	w.UserByName = userByName
 	w.UserGCL = cloneIntMap(st.UserGCL)
 	w.UserPower = cloneIntMap(st.UserPower)
+	w.PowerCreeps = clonePowerCreeps(st.PowerCreeps)
 	if w.UserGCL == nil {
 		w.UserGCL = make(map[string]int)
 	}

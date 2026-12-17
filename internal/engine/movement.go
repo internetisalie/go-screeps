@@ -117,7 +117,7 @@ func resolveMovement(w *World, moveIntents []MoveRequest, roomNames []string) {
 		// Collect all live non-spawning creeps in the room.
 		creepIDs := make([]string, 0)
 		for id, e := range room.Entities {
-			if e.Type == TypeCreep && !e.Spawning {
+			if e.IsCreepLike() && !e.Spawning {
 				creepIDs = append(creepIDs, id)
 			}
 		}
@@ -164,7 +164,7 @@ func desiredDestinations(creepIDs []string, byCreep map[string]MoveRequest, room
 		puller := pulls.pulledBy[id]
 		if p := room.Entities[puller]; p != nil && pulls.pull[puller] == id && p.X == nx && p.Y == ny {
 			towed[id] = puller
-		} else if c.Fatigue > 0 || c.CountActiveParts(PartMove) == 0 {
+		} else if c.Type == TypeCreep && (c.Fatigue > 0 || c.CountActiveParts(PartMove) == 0) {
 			continue
 		}
 		desired[id] = ny*RoomSize + nx
@@ -342,7 +342,11 @@ func commitRoomMoves(w *World, creepIDs []string, desired map[string]int, towed 
 		// ROAD_WEAROUT per body part. A worn timer stays positive: 0 would read as unset,
 		// and any value up to the current tick decays on the next road tick either way.
 		if road := room.RoadAt(nx, ny); road != nil && road.NextDecayTime > 0 {
-			road.NextDecayTime = max(road.NextDecayTime-int64(RoadWearout*len(c.Body)), 1)
+			wear := RoadWearout * len(c.Body)
+			if c.Type == TypePowerCreep {
+				wear = RoadWearoutPowerCreep
+			}
+			road.NextDecayTime = max(road.NextDecayTime-int64(wear), 1)
 		}
 
 		// movement.js execute: stepping onto another user's construction site destroys it
@@ -502,6 +506,8 @@ func (e *Entity) IsObstacle(moverUser string) bool {
 		return !e.IsPublic && moverUser != "" && e.User != "" && e.User != moverUser
 	case TypeCreep:
 		return !e.Spawning
+	case TypePowerCreep:
+		return true
 	default:
 		// spawn, extension, wall, tower, storage, link, controller, source, mineral, extractor
 		return true
@@ -543,7 +549,7 @@ func collectExitTransfers(w *World, roomNames []string) []transfer {
 		creepIDs := make([]string, 0)
 		for id, e := range room.Entities {
 			// creeps/tick.js: NPC creeps never leave their room.
-			if e.Type == TypeCreep && !e.Spawning && isAtEdge(e.X, e.Y) && !IsNPC(e.User) {
+			if e.IsCreepLike() && !e.Spawning && isAtEdge(e.X, e.Y) && !IsNPC(e.User) {
 				creepIDs = append(creepIDs, id)
 			}
 		}

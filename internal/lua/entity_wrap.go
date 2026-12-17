@@ -224,6 +224,8 @@ func (vm *BotVM) newEntWrap(id, typ string) *entWrap {
 	switch typ {
 	case engine.TypeCreep:
 		w.tbl.SetMetatable(vm.creepMT)
+	case engine.TypePowerCreep:
+		w.tbl.SetMetatable(vm.powerCreepMT)
 	case engine.StructureSpawn:
 		w.tbl.SetMetatable(vm.spawnMT)
 	case engine.StructureTower:
@@ -313,8 +315,8 @@ func (vm *BotVM) fillEntity(w *entWrap, e *engine.Entity, rTbl *rt.Table, gameTi
 func (vm *BotVM) fillTypeFields(w *entWrap, e *engine.Entity, gameTime int64) {
 	t := w.tbl
 	switch e.Type {
-	case engine.TypeCreep:
-		vm.fillCreep(w, e, gameTime)
+	case engine.TypeCreep, engine.TypePowerCreep:
+		vm.fillMover(w, e, gameTime)
 	case engine.StructureSpawn:
 		vm.fillSpawn(w, e, gameTime)
 	case engine.StructureLink, engine.StructureExtractor:
@@ -443,7 +445,9 @@ func (vm *BotVM) fillTombstoneCreep(t *rt.Table, e *engine.Entity) {
 	cr := rt.NewTableWithCapacity(0, 5)
 	tblSet(cr, "id", rt.StringValue(e.CreepID))
 	tblSet(cr, "name", rt.StringValue(e.CreepName))
-	tblSet(cr, "spawning", rt.BoolValue(false))
+	if !e.PowerCreepTomb {
+		tblSet(cr, "spawning", rt.BoolValue(false))
+	}
 	tblSet(cr, "my", rt.BoolValue(e.User != "" && e.User == vm.UserID))
 	if name := vm.world.Users[e.User]; e.User != "" && name != "" {
 		tblSet(cr, "owner", rt.TableValue(vm.ownerTable(name)))
