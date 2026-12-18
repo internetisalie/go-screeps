@@ -143,7 +143,11 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, src := range map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose, "compose_check": check} {
+	arbiter, err := fs.ReadFile(shared.Lib, "arbiter.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose, "compose_check": check, "arbiter": arbiter} {
 		fn, err := r.CompileAndLoadLuaChunk(name+".lua", src, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)

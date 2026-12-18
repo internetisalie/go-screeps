@@ -128,8 +128,17 @@ Per owned room, each tick, `compose.lua`:
    `decorate` adds to the new creep's memory;
 5. runs every module's `run`, then every module's `report`.
 
-Then every creep runs its role's `run`, and planning and the bucket policy follow (below). The starter's
-priorities, in bands:
+Then every creep runs its role's `run`, and planning and the bucket policy follow (below).
+
+Both arbiters are in `bots/shared/arbiter.lua`, `Arbiter.fixed` and `Arbiter.scoring`. Each takes the
+room's situation (`ArbiterSituation`: roles, counts, roster, spawns, energy, capacity, income, and the
+modules' urgent requests or requests, gathered only when the arbiter asks) and returns a decision
+(`ArbiterDecision`: the creeps to spawn, each on a spawn, and why it spawns no more). They spawn nothing
+and write no memory: `compose.lua` builds the situation, spawns the picks in order, stopping at the
+first refused, and keeps the status for the viewer. `bots/arbiter_test.go` gives both the same
+situations and checks each decision.
+
+The starter's priorities, in bands:
 
 | Band | Priorities | Starter roles |
 |---|---|---|
@@ -159,7 +168,7 @@ The fixed order reproduces the starter's old `if … elseif` chain, which nobody
 cannot be: the best next creep depends on the room's state. It also has hazards of its own: the order is
 the sum of numbers set in separate modules, so no file states it, and mixing modules interleaves them by
 accident; any module's `urgent` request can hold every spawn for good; bands are a convention nothing
-enforces; equal priorities fall back to role names. The scoring arbiter (`spawnScored` in `compose.lua`)
+enforces; equal priorities fall back to role names. The scoring arbiter (`Arbiter.scoring` in `arbiter.lua`)
 ranks what modules ask for instead.
 
 **Two tiers.** Each module's `requests` returns spawn requests, each a *need* or a *want*

@@ -619,7 +619,8 @@ starter builder outside its room going home.
 
 Go tests in `bots/` cover the rest: `embed_test.go` (both bots compile and run cleanly for 200 ticks, raider
 scouting and combat), `orders_test.go`, `cpu_policy_test.go`, `deposits_test.go` (keeper rooms, the route
-round them, deposit bodies and yield), `powerbanks_test.go` (bank party bodies, the plan, the last blow
+round them, deposit bodies and yield), `arbiter_test.go` (both arbiters' decisions on the same
+situations), `powerbanks_test.go` (bank party bodies, the plan, the last blow
 held, and watching the highways by observer or scout), `power_test.go` (the power spawn's hub jobs,
 processing, free GPL levels, the operator and its operating the factory) and `factory_test.go` (the factory's product, its hub jobs, and
 trade holding the mineral back and selling products; the chain planner, the target, its next step and the

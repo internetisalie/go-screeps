@@ -30,7 +30,6 @@ The remaining work, most important first. Each item's detail and open decisions 
 named; `CQ-` items are in [quality.md](quality.md#open). No planned feature is left unbuilt; this is
 the work that improves what is there:
 
-- **Strategy contracts** (CQ-16): arbiters tested apart. Before the bot tuning below.
 - **Bot tuning** from [strategy.md](strategy.md) Open: far sources under-hauled, early defence without
   safe mode, starvation of wants, a stored-energy budget.
 - **Snapshot dialog refinement** ([ui.md](ui.md#snapshots), UC-1.6): the Simulation Snapshots dialog

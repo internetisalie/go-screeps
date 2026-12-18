@@ -153,8 +153,10 @@ Cached movement, save capture, room snapshots, render preparation and spawn arbi
   body and run (and priority under the fixed order), the arbiter's name, a default role some module
   owns, one owner per role and one provider per fact, and every fact or role a module `needs` in the
   mix. All problems come in one error when the bot loads (`bots/compose_check_test.go`).
-- **Strategy execution.** Role registry, population counts, arbitration, spawn execution and scheduling
-  are one piece; the fixed and scoring arbiters cannot be tested apart from a whole tick. Each creep
+- **Strategy execution.** The fixed and scoring arbiters decide apart from the bot
+  (`bots/shared/arbiter.lua`): each takes a room's situation and returns its spawns and status, and
+  `bots/arbiter_test.go` compares their decisions on the same situations; `compose.lua` keeps the
+  role registry, population counts, spawn execution and scheduling. Each creep
   role's transitions belong in their own module, sharing navigation, logistics, targeting and
   intelligence, keeping per-tick state checks and reuse of valid assignments.
 - **Lua API.** Bindings split by capability inside `internal/lua`: values, game, rooms, positions,
@@ -213,7 +215,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-13 | Should | M | Lua API bindings split by capability, with one error-return helper; API behaviour and benchmarks unchanged. |
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |
 | CQ-15 | Should | L | Creep roles extracted, with scenario tests for their state transitions. |
-| CQ-16 | Should | M | Both arbiters extracted; decisions compared on identical room facts and requests. |
 | CQ-18 | Should | L | One simulation setup policy: viewer and benchmark agree on ownership and scripts for each restore mode. |
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |
 | CQ-20 | Should | S | Coverage regression checks against the `make coverage` baseline, once it is stable over a few weeks of pushes. |
