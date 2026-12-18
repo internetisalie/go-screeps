@@ -156,5 +156,7 @@ $(SHADER_DIR)/objects_k%.metal: $(SHADER_DIR)/objects.hlsl
 snapshot:
 	goreleaser release --snapshot --clean
 
+# Removes build, test, coverage and benchmark output; never world_state.json, a saved world.
 clean:
-	rm -rf go-screeps sim-bench dist
+	rm -rf go-screeps sim-bench bin dist
+	rm -f bench.txt coverage.out coverage.txt coverage-unit.out coverage-ui.out test-*.json

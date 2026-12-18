@@ -27,10 +27,14 @@ building and running; read these when changing the code.
 ## Roadmap
 
 The remaining work, most important first. Each item's detail and open decisions are in the document
-named; `CQ-` items are in [quality.md](quality.md#open). No planned feature is left unbuilt; this is
-the work that improves what is there:
+named; `CQ-` items are in [quality.md](quality.md#open):
 
-- **Bot tuning** from [strategy.md](strategy.md) Open: far sources under-hauled, a stored-energy budget.
+- **Bot tuning** from [strategy.md](strategy.md) Open: rooms with far sources late to RCL 3; then a
+  stored-energy budget, first checking on the industry preset that trade or labs ever starve spawning.
+- **Checkpoints** in place of Quicksave ([ui.md](ui.md#snapshots), UC-1.6): each world keeps its own history
+  to go back to, or to open as a new world.
+- **Comparing branches** (candidate, not decided): two bot versions from one checkpoint, side by side in the
+  viewer. Waits for checkpoints to have been used.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
 - **Splitting large files** (CQ-13 to CQ-15, CQ-18, CQ-19) when work next goes into them: CQ-14 with a
   large renderer change, CQ-13 with a large API change (new bindings go in a file of their own from now
