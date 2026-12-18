@@ -17,6 +17,7 @@ local GUARD_VALUE <const> = 2
 ---@type StrategyModule
 local M = {
     name = "defense",
+    provides = { "threatLevel" },
     roles = {
         defender = { priority = 300, minCost = 190, body = DefenseManager.buildDefenderBody, run = CreepAgent.runner("defender") },
     },

@@ -37,6 +37,7 @@ local HELD_BACK <const> = 0.1
 ---@type StrategyModule
 local M = {
     name = "economy",
+    provides = { "income" },
     roles = {
         miner = { priority = 100, minCost = 250, prespawn = 80, body = Colony.buildMinerBody, run = CreepAgent.runner("miner") },
         harvester = { priority = 101, prespawn = 80, body = Colony.buildWorkerBody, run = CreepAgent.runner("harvester") },

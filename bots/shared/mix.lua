@@ -36,7 +36,8 @@ return function(names)
     local raids = has.raid or has.scouting
     return Compose.bot {
         modules = modules,
-        defaultRole = "harvester",
+        -- A mix without the economy has no worker role for a creep without one.
+        defaultRole = has.economy and "harvester" or nil,
         newRoom = Colony.new,
         arbiter = "scoring",
         primarySpawn = RoomPlanner.getPrimarySpawn,

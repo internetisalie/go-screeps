@@ -14,6 +14,7 @@ local PERIOD <const> = 50
 ---@type StrategyModule
 local M = {
     name = "market",
+    provides = { "claimMinerals", "contestDeposits", "reserve" },
     roles = {},
 }
 

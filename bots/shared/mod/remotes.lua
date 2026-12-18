@@ -21,6 +21,7 @@ end
 ---@type StrategyModule
 local M = {
     name = "remotes",
+    needs = { "threatLevel" },
     roles = {
         scout = { priority = 301, minCost = 50, deferrable = true, body = Colony.buildScoutBody, run = CreepAgent.runner("scout"),
             spawnMemory = function(c) return { targetRoom = c.memory.scoutTarget } end },

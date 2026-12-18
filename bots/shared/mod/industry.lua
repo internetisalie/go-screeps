@@ -18,6 +18,7 @@ local HUB_VALUE <const> = 5
 ---@type StrategyModule
 local M = {
     name = "industry",
+    needs = { "threatLevel" },
     roles = {
         hub = { priority = 200, minCost = 150, prespawn = 30, body = Hub.body, run = CreepAgent.runner("hub") },
         -- Ahead of remotes and expansion: one creep, and the only source of what the terminal sells.

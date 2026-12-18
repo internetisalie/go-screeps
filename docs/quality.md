@@ -148,9 +148,11 @@ Cached movement, save capture, room snapshots, render preparation and spawn arbi
   stay. The annotations at the top of `bots/shared/compose.lua` are the contract for both arbiters,
   each module is typed `StrategyModule`, `docs/strategy.md` quotes the annotations verbatim and every
   fact a bot uses is a field of `RoomFacts` (`bots/annotations_test.go`); no Lua checker reads them yet
-  (CQ-24). `bots/shared/mix.lua` picks `harvester` even for a mix without the economy. Fallback
-  roles, required handlers, arbiter names and required against optional facts are not validated at
-  load time; the duplicate-role check is.
+  (CQ-24). `Compose.bot` checks a composition against them before building it
+  (`bots/shared/compose_check.lua`): field types, unknown role and composition fields, each role's
+  body and run (and priority under the fixed order), the arbiter's name, a default role some module
+  owns, one owner per role, and every fact a module `needs` provided by a module in the mix. All
+  problems come in one error when the bot loads (`bots/compose_check_test.go`).
 - **Strategy execution.** Role registry, population counts, arbitration, spawn execution and scheduling
   are one piece; the fixed and scoring arbiters cannot be tested apart from a whole tick. Each creep
   role's transitions belong in their own module, sharing navigation, logistics, targeting and
@@ -212,7 +214,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |
 | CQ-15 | Should | L | Creep roles extracted, with scenario tests for their state transitions. |
 | CQ-16 | Should | M | Both arbiters extracted; decisions compared on identical room facts and requests. |
-| CQ-17 | Should | M | Strategy dependencies validated at load; stock, custom and invalid mixes tested. |
 | CQ-18 | Should | L | One simulation setup policy: viewer and benchmark agree on ownership and scripts for each restore mode. |
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |
 | CQ-20 | Should | S | Coverage regression checks against the `make coverage` baseline, once it is stable over a few weeks of pushes. |

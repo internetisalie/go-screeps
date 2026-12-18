@@ -39,6 +39,8 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@class StrategyModule
 ---@field name string
 ---@field roles? table<string, StrategyRole>          -- the roles it owns
+---@field provides? string[]                         -- the facts it sets (sense, or run before a later module reads it)
+---@field needs? string[]                            -- facts it cannot work without, from a module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
@@ -67,9 +69,16 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 Both arbiters take the roster from `wants`, refreshed when the composition's `roster` says it is due; a
 composition names its arbiter (`arbiter = "fixed"` or `"scoring"`) and, for scoring, its `spawns`.
 
-**One owner per role.** `Compose.bot` refuses two modules that claim the same role name, so `defender`
-means one thing in a bot. A module that needs another's creeps asks through facts, never by spawning that
-role itself.
+**Checked at load.** `Compose.bot` checks a composition against these annotations before it builds the
+bot (`compose_check.lua`) and fails with every problem it finds: a field of the wrong type, an unknown role
+or composition field, a role without `body` or `run` (or `priority` under the fixed order), an arbiter
+other than `fixed` or `scoring`, a default role no module owns, a role two modules claim, and a fact a
+module `needs` that no module in the mix `provides`. A module keeps helpers of its own beside its hooks,
+so unknown module fields are allowed.
+
+**One owner per role**, so `defender` means one thing in a bot. A module that needs another's creeps asks
+through facts, never by spawning that role itself. `remotes` and `scouting` both own `scout`, so a mix
+holds one of them.
 
 **Facts.** The context carries the room, `rcl`, `memory`, `counts` by role and a `facts` table that `sense`
 writes and the rest read:
@@ -93,9 +102,12 @@ writes and the rest read:
 ---@field ttls table<string, integer[]> -- ticks to live of those counted, by role
 ```
 
-The starter's modules share `facts.threatLevel` (defence), which holds back remotes, expansion, minerals
-and the assault, and `facts.raiding` (assault), which holds back the economy's extra upgraders; the
-remote, expansion and attack rooms are in room memory.
+A module lists the facts it sets in `provides` and those it cannot work without in `needs`; a fact it reads
+with a default is optional. `remotes`, `expansion`, `industry` and `assault` need `threatLevel`, so a
+defence module, and `raid` needs `income`, so the economy. The starter's modules share
+`facts.threatLevel` (defence), which holds back remotes, expansion, minerals and the assault, and
+`facts.raiding` (assault), which holds back the economy's extra upgraders; the remote, expansion and
+attack rooms are in room memory.
 
 ## The fixed-order arbiter
 
@@ -299,7 +311,7 @@ module sets in `run`, before industry's deals.
 A mix takes the raider's settings that go with its modules: with `raid`, wave members count for the colony
 that spawned them and the raid target is noticed in the decision log; with `raid` or `scouting`, unowned
 rooms are scouted for a target. It adopts creeps of roles none of its modules own, so it can take over a
-save another composition made.
+save another composition made. Without the economy it has no default role: a creep no module adopts idles.
 
 How aggressive a mix is comes from which modules it holds and the values they put on their wants, not from
 an order between them.

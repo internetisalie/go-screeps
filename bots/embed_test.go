@@ -139,7 +139,11 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 	if !ok {
 		t.Fatalf("package.preload table missing")
 	}
-	for name, src := range map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose} {
+	check, err := fs.ReadFile(shared.Lib, "compose_check.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose, "compose_check": check} {
 		fn, err := r.CompileAndLoadLuaChunk(name+".lua", src, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)

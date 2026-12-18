@@ -17,6 +17,7 @@ local PRESPAWN <const> = 200
 ---@type StrategyModule
 local M = {
     name = "powerbanks",
+    provides = { "powerBanks" },
     roles = {
         bankHealer = { priority = 308, minCost = 3000, prespawn = PRESPAWN, deferrable = true,
             body = PowerBanks.healerBody, run = PowerBanks.runHealer, spawnMemory = sent },

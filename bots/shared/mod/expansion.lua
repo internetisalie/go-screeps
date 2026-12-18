@@ -17,6 +17,7 @@ end
 ---@type StrategyModule
 local M = {
     name = "expansion",
+    needs = { "threatLevel" },
     roles = {
         claimer = { priority = 310, minCost = 650, deferrable = true, body = function(budget) return Colony.buildClaimBody(budget, 1) end,
             run = CreepAgent.runner("claimer"), spawnMemory = expandTarget },

@@ -16,6 +16,8 @@ end
 ---@type StrategyModule
 local M = {
     name = "assault",
+    provides = { "raiding" },
+    needs = { "threatLevel" },
     roles = {
         healer = { priority = 400, minCost = 300, body = DefenseManager.buildHealerBody, run = CreepAgent.runner("healer"), spawnMemory = attackTarget },
         dismantler = { priority = 401, minCost = 300, body = DefenseManager.buildDismantlerBody, run = CreepAgent.runner("dismantler"), spawnMemory = attackTarget },

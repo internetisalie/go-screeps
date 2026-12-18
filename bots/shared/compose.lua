@@ -33,6 +33,8 @@
 ---@class StrategyModule
 ---@field name string
 ---@field roles? table<string, StrategyRole>          -- the roles it owns
+---@field provides? string[]                         -- the facts it sets (sense, or run before a later module reads it)
+---@field needs? string[]                            -- facts it cannot work without, from a module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
@@ -70,7 +72,7 @@
 
 ---@class Composition
 ---@field modules StrategyModule[]
----@field defaultRole string           -- the role of a creep with none that no module adopts
+---@field defaultRole? string          -- the role of a creep with none that no module adopts; none: it idles
 ---@field newRoom fun(room: Room): RoomContext -- room, rcl and memory at least; the composer adds the rest
 ---@field arbiter? "fixed"|"scoring"   -- default fixed
 ---@field primarySpawn fun(room: Room): StructureSpawn|nil -- fixed: the spawn it uses; scoring: the default spawns
@@ -91,6 +93,7 @@
 
 local screeps = require('screeps')
 local Hive = require('hive')
+local check = require('compose_check')
 
 local Compose = {}
 
@@ -139,15 +142,12 @@ function Compose.add(list, n, mk)
     return list
 end
 
----The composition's roles by name, refusing a role two modules claim.
+---The composition's roles by name; compose_check has refused a role two modules claim.
 local function rolesOf(modules)
-    local roles, owner, order = {}, {}, {}
+    local roles, order = {}, {}
     for _, m in ipairs(modules) do
         for name, spec in pairs(m.roles or {}) do
-            if owner[name] then
-                error(string.format("compose: role %s is claimed by %s and %s", name, owner[name], m.name))
-            end
-            roles[name], owner[name] = spec, m.name
+            roles[name] = spec
             order[#order + 1] = name
         end
     end
@@ -632,6 +632,7 @@ end
 ---@param spec Composition
 ---@return { loop: fun(game: Game, memory: Memory), roles: table<string, StrategyRole> }
 function Compose.bot(spec)
+    check(spec)
     local c = setmetatable({}, { __index = spec })
     c.roles, c.order = rolesOf(spec.modules)
     c.bucketSave = spec.bucketSave or -math.huge

@@ -14,6 +14,8 @@ local HEALTHY_INCOME <const> = 10
 ---@type StrategyModule
 local M = {
     name = "raid",
+    provides = { "raiding" },
+    needs = { "income" },
     roles = {
         brawler = { priority = 9, minCost = 260, body = CombatAgent.buildBrawlerBody, run = CombatAgent.run },
         skirmisher = { priority = 10, minCost = 250, body = CombatAgent.buildSkirmisherBody, run = CombatAgent.run },
