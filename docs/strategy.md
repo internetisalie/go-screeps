@@ -223,9 +223,9 @@ per tick, set as named constants and tuned against the measure):
 | scouting | — | scout (1), for a stale neighbour while remotes asks, else to explore while raid asks |
 | remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
 | expansion | — | claimer (10), pioneers (5) |
-| industry | — | hub (5), mineral harvester (WORK) |
+| industry | no hub (5) | mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
-| powerbanks | bank healers, attackers and haulers once the bank is hit (the power's worth × the share of its hits the pairs take a tick) | bank healers, attackers and haulers before that (each its energy cost ÷ 1,500 × the bank's power worth over the party's cost) |
+| powerbanks | bank healers and attackers once the bank is hit (the power's worth × the share of its hits the pairs take a tick); bank haulers once an attacker is out, reserved until due (the same loss) | bank healers and attackers before that (each its energy cost ÷ 1,500 × the bank's power worth over the party's cost) |
 | assault | — | each wave member (3) |
 | market | — | — (it spawns nothing: it keeps sell orders and sets facts the others read) |
 
@@ -246,14 +246,22 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 589 / 9,448 / 34,815 (10 of 10 reach RCL 4) | 545 / 10,542 / 40,425 (RCL 4 on 9 of 10) |
-| Energy per tick, match / last 1,000 | 61.7 / 105.4 | 19.4 / 19.9 |
-| Rooms, spawns at the end | 3–4 rooms, 3–4 spawns (3 on seeds 1 and 6) | 1 room, 1 spawn |
-| Kept its colony | 10 of 10 | 9 of 10: lost at 47,422 on seed 8 |
+| RCL 2 / 3 / 4 | tick 491 / 9,180 / 35,694 (10 of 10 reach RCL 4) | 546 / 10,223 / 35,300 (10 of 10) |
+| Energy per tick, match / last 1,000 | 62.4 / 103.5 | 19.4 / 19.9 |
+| Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
+| Kept its colony | 10 of 10 | 7 of 10: lost at 47,808 on seed 8, and near 59,500 on seeds 3 and 5 |
 
 The raider's economy is the starter's but its room is one: the starter adds remote rooms (`remotes`),
-which the raider's mix leaves out. Where the starter holds 3 rooms it harvests about 54 a tick against 60
-to 73 with 4.
+which the raider's mix leaves out.
+
+**Harmless hostiles.** A creep that can neither attack, heal, dismantle nor claim (a scout) makes no
+threat: towers and any defender alive still shoot it, but it spawns no defender and holds back no raid,
+expansion or industry. Counted as threat level 1, each bot spawned defenders against the other's scouts
+and paused its growth while one stood in the room. Against counting them, seeds 1–10:
+both reach RCL 3 earlier on most seeds (the starter on 9, median 9,448 to 9,180; the raider on 8, 10,542
+to 10,223, its far-source seed 2 by 611 ticks); the starter keeps a fourth room on seeds 1 and 6, where
+it had three (53 and 55 energy a tick to 58 and 62); and it takes the raider's room on seeds 3 and 5 near
+the end.
 
 The comparisons below were measured over 30,000 ticks with starting rooms not in safe mode, the setup in
 which they were decided.
@@ -379,8 +387,9 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Changing a composition during a match** would be bot configuration: the Bots rail's Change script
   dialog offers the starter, the raider and folders, not mixes.
 
-- **Rooms with far sources reach RCL 3 late.** The raider's room reaches RCL 3 at 13,346 on seed 2 and
-  12,096 on seed 4 (median 10,542). Not the hauler cap (`MAX_HAULERS_PER_SOURCE`, 3 a source): at 6 or
+- **Rooms with far sources reach RCL 3 late.** The raider's room reaches RCL 3 at 12,735 on seed 2 and
+  11,922 on seed 4 (median 10,223). It keeps 6 haulers where a near room keeps 3 or 4, so its upgraders
+  come later. Not the hauler cap (`MAX_HAULERS_PER_SOURCE`, 3 a source): at 6 or
   with none, seeds 1–10 reach RCL 3 within 260 ticks of it (13,393 and 12,005), and 6 and none play
   identically, so the plan never asks for more than 6. Building the roads on those routes before other
   sites did not bring RCL 3 sooner either, likely because the roads take RCL 2's energy from extensions
@@ -403,8 +412,10 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   energy value of a spawn at risk, of energy denied a rival). Recommended: start from income figures the
   modules already have, and tune the guesses against the measure one at a time.
 - **Starvation of wants.** Needs above wants are intended to starve wants. The decision log warns when a
-  want waits 3,000 ticks (`starveAfter`); nothing yet acts on it. Recommended: watch for the warning in
-  the measure's runs before deciding whether anything should.
+  want waits 3,000 ticks (`starveAfter`); nothing yet acts on it. A flat-valued want whose body grows with
+  capacity starves at RCL 7–8: the hub (16 CARRY, 1,200 energy) scored about 6 against an upgrader's 10
+  and went thousands of ticks unspawned on the industry preset, which is why it is a need. Recommended:
+  check the other flat-valued wants (claimer, pioneers, reserver, wave members) the same way.
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.

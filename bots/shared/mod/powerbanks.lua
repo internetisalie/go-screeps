@@ -34,7 +34,7 @@ function M.sense(c)
 end
 
 ---A healer for each pair the colony's bank needs and an attacker for each healer alive, and its
----haulers as it nears breaking (PowerBanks.choose, PowerBanks.party).
+---haulers once an attacker is out (PowerBanks.choose, PowerBanks.party).
 function M.wants(c)
     if not PowerBanks.choose(c) then
         return nil
@@ -47,12 +47,14 @@ end
 ---Wants while the colony has not started on its bank: each party creep earns its share of the
 ---bank's worth by the energy it costs, so the whole party scores the power's worth over its cost.
 ---Once the bank has been hit, a party that stalls loses all of it: its shortfalls are needs, each
----losing what the whole party makes of the power a tick (PowerBanks.loss).
+---losing what the whole party makes of the power a tick (PowerBanks.loss). The haulers are needs
+---from when they are due (PowerBanks.haulersDueIn), reserved before then: a room that needs more
+---than its capacity for them saves while the pairs work, rather than starting as the bank breaks.
 function M.requests(c)
     local out, ratio, travel = {}, c.memory.powerBankValue or 0, c.memory.powerBankTravel or 0
     local value = function(body) return ratio * PowerBanks.cost(body) / 1500 end
     local loss = PowerBanks.loss(c)
-    for _, role in ipairs({ "bankHealer", "bankAttacker", "bankHauler" }) do
+    for _, role in ipairs({ "bankHealer", "bankAttacker" }) do
         Compose.add(out, Compose.short(c, role), function()
             if loss then
                 return Compose.need(role, loss, "power bank under attack", { travel = travel })
@@ -60,7 +62,10 @@ function M.requests(c)
             return Compose.want(role, value, "power bank", { travel = travel })
         end)
     end
-    return out
+    local due = PowerBanks.haulersDueIn(c) or 0
+    return Compose.add(out, Compose.short(c, "bankHauler"), function()
+        return Compose.need("bankHauler", loss or 0, "power bank haulers", { travel = travel, from = due })
+    end)
 end
 
 function M.report(c)

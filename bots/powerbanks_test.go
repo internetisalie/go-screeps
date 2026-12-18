@@ -66,10 +66,10 @@ here[3].pos = nil
 here[3].memory.bank = "other"
 check(P.hold(room, { id = "b", hits = 600, power = 1000 }), true, "a hauler of another bank")
 
--- The party: pairs while the bank stands, haulers instead once the pairs there are near enough to
--- breaking it that a hauler sent now (32 parts, 50 travel: 196 ticks) arrives as it does. Two
--- pairs of 20 ATTACK take 1,200 a tick, so 235,200 hits is the turn. Once the bank has been hit,
--- the party's absence loses the power's share its pairs take a tick.
+-- The party: pairs while the bank stands; haulers too once an attacker is out, due when a hauler
+-- sent then (32 parts, 50 travel: 196 ticks) arrives as the bank breaks or decays, and the pairs
+-- no more from then. Two pairs of 20 ATTACK take 1,200 a tick, so 235,200 hits is the turn. Once
+-- the bank has been hit, the party's absence loses the power's share its pairs take a tick.
 sc.POWER_BANK = sc.POWER_BANK or { HITS = 2000000 }
 local bank = { hits = 2000000, power = 3000 }
 sc.Memory.powerBanks = { b = bank }
@@ -82,10 +82,19 @@ bank.hits = 1000000
 check(math.floor(P.loss(col) + 0.5), 180, "hit: the power's share a tick")
 bank.hits = 235200
 check(party(), "2/0", "near breaking, no attacker out: still the pairs")
+check(P.haulersDueIn(col), nil, "no attacker out: no haulers due")
 col.counts.bankAttacker = 1
 check(party(), "0/6", "near breaking, an attacker out: the haulers")
+check(P.haulersDueIn(col), 0, "near breaking: due now")
 bank.hits = 235201
-check(party(), "2/0", "one hit more: still the pairs")
+check(party(), "2/6", "one hit more: the pairs, and the haulers reserved")
+check(P.haulersDueIn(col), 1, "one hit more: due next tick")
+bank.hits = 1200000
+check(P.haulersDueIn(col), 804, "1,000 ticks of hits: due in 804")
+sc.Game.time = 100
+bank.decays = 500
+check(P.haulersDueIn(col), 204, "decaying sooner: due by the decay")
+bank.decays = nil
 bank.hits = 600
 check(P.loss(col), 3000 * 50, "one blow left: all of it")
 bank.broken, bank.loot = true, 2000

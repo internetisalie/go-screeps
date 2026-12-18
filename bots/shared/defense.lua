@@ -5,7 +5,7 @@ local scanRoom <const> = require("room_scan")
 local structuresOf <const> = require("structures")
 
 ---@class ThreatState
----@field level integer 0=none, 1=weak (<=60), 2=normal (<=200), 3=strong (>200)
+---@field level integer 0=none or harmless, 1=weak (<=60), 2=normal (<=200), 3=strong (>200)
 ---@field count integer
 ---@field strength integer
 ---@field lastSeen integer
@@ -202,11 +202,13 @@ function DefenseManager:assessThreat()
         for _, c in ipairs(hostiles) do
             enemyStrength = enemyStrength + DefenseManager.scoreHostileCreep(c)
         end
+        -- A creep that can neither attack, heal, dismantle nor claim (a scout, an empty hauler)
+        -- is no threat: it would draw defenders and hold back the room's raids and growth.
         if enemyStrength > 200 then
             level = 3
         elseif enemyStrength > 60 then
             level = 2
-        else
+        elseif enemyStrength > 0 then
             level = 1
         end
     end

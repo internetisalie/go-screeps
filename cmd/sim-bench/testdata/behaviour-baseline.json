@@ -1,12 +1,12 @@
 {
   "seed1": {
     "Hivemind": {
-      "harvested": 14322,
-      "spent": 10323
+      "harvested": 15010,
+      "spent": 11313
     },
     "RaiderBot": {
-      "harvested": 14600,
-      "spent": 10641
+      "harvested": 14568,
+      "spent": 10553
     }
   },
   "seed1/tick-100000": {
@@ -23,12 +23,12 @@
   },
   "seed2": {
     "Hivemind": {
-      "harvested": 16512,
-      "spent": 12642
+      "harvested": 15664,
+      "spent": 12432
     },
     "RaiderBot": {
-      "harvested": 14140,
-      "spent": 9393
+      "harvested": 13905,
+      "spent": 9221
     }
   },
   "seed2/tick-100000": {
@@ -45,12 +45,12 @@
   },
   "seed3": {
     "Hivemind": {
-      "harvested": 14202,
-      "spent": 9504
+      "harvested": 14854,
+      "spent": 9823
     },
     "RaiderBot": {
-      "harvested": 14260,
-      "spent": 9849
+      "harvested": 14193,
+      "spent": 10062
     }
   },
   "seed3/tick-100000": {
@@ -67,12 +67,12 @@
   },
   "seed4": {
     "Hivemind": {
-      "harvested": 15509,
-      "spent": 10430
+      "harvested": 15372,
+      "spent": 10428
     },
     "RaiderBot": {
-      "harvested": 14712,
-      "spent": 10498
+      "harvested": 14550,
+      "spent": 9607
     }
   },
   "seed4/tick-100000": {
@@ -89,12 +89,12 @@
   },
   "seed5": {
     "Hivemind": {
-      "harvested": 14300,
-      "spent": 10179
+      "harvested": 15128,
+      "spent": 11352
     },
     "RaiderBot": {
-      "harvested": 15108,
-      "spent": 11337
+      "harvested": 15028,
+      "spent": 11226
     }
   },
   "seed5/tick-100000": {

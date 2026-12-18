@@ -280,9 +280,36 @@ function PowerBanks.choose(c)
     return best
 end
 
----How many of each party role the colony wants now: the pairs while the bank stands, and the
----haulers instead once it is broken, or once an attacker is out and it is near enough to breaking
----that they would arrive as it does.
+---The ticks until the colony's haulers must be spawned to reach its bank as it breaks, or as it
+---decays if that is sooner: 0 once it is broken, nil with no bank or no attacker out.
+---@param c table
+---@return integer|nil
+function PowerBanks.haulersDueIn(c)
+    local mem = c.memory
+    local e = mem.powerBank and (screeps.Memory.powerBanks or {})[mem.powerBank]
+    if not e then
+        return nil
+    end
+    if e.broken then
+        return 0
+    end
+    if (c.counts.bankAttacker or 0) == 0 then
+        return nil
+    end
+    local cap = c.room.energyCapacityAvailable or 0
+    local dps = (mem.powerBankDuos or 0) * 30 * PowerBanks.attackParts(cap)
+    local hauler = Deposits.haulerBody(cap) or {}
+    local lead = (mem.powerBankTravel or 0) + 3 * #hauler + HAULER_LEAD
+    local left = math.ceil((e.hits or 0) / math.max(1, dps))
+    if e.decays then
+        left = math.min(left, e.decays - (screeps.Game.time or 0))
+    end
+    return math.max(0, left - lead)
+end
+
+---How many of each party role the colony wants now: the pairs while the bank stands, until the
+---haulers are due; the haulers once an attacker is out, so the arbiter saves for them ahead
+---(PowerBanks.haulersDueIn), or once it is broken.
 ---@param c table
 ---@return integer duos, integer haulers
 function PowerBanks.party(c)
@@ -291,19 +318,15 @@ function PowerBanks.party(c)
     if not e then
         return 0, 0
     end
-    if e.broken then
-        return 0, mem.powerBankHaulers or 0
+    local due = PowerBanks.haulersDueIn(c)
+    if due == nil then
+        return mem.powerBankDuos or 0, 0
     end
-    local cap = c.room.energyCapacityAvailable or 0
-    local dps = (mem.powerBankDuos or 0) * 30 * PowerBanks.attackParts(cap)
-    local hauler = Deposits.haulerBody(cap) or {}
-    local lead = (mem.powerBankTravel or 0) + 3 * #hauler + HAULER_LEAD
-    local attacking = (c.counts.bankAttacker or 0) > 0
-    if attacking and (e.hits or 0) <= dps * lead then
+    if due == 0 then
         -- The pairs there finish it: no more of them, only haulers.
         return 0, mem.powerBankHaulers or 0
     end
-    return mem.powerBankDuos or 0, 0
+    return mem.powerBankDuos or 0, mem.powerBankHaulers or 0
 end
 
 ---What the colony's party makes of its bank a tick once the bank has been hit: the power's worth

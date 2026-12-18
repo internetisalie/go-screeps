@@ -1198,8 +1198,10 @@ end
 -- A storage holding this much energy refills spawns and extensions before the source containers.
 local STOCKED_STORAGE <const> = 10000
 
----3. Hauler: collects dropped energy, loots tombstones, withdraws from source containers/storage,
----and delivers to spawns, extensions, towers, controller container, and storage.
+---3. Hauler: refills spawns and extensions under half full from a stocked storage first; else
+---collects dropped energy, loots tombstones, withdraws from a stocked storage when they need
+---energy, then source containers/storage; and delivers to spawns, extensions, towers,
+---controller container, and storage.
 function CreepAgent:hauler()
     local creep = self.creep
     local room = self.room
@@ -1207,23 +1209,12 @@ function CreepAgent:hauler()
     if Hive.resume(creep, self.memory.working == true) then return end
 
     if not self.memory.working then
-        -- 1. Dropped energy.
-        local dropped = self:findDroppedEnergy()
-        if dropped then
-            Hive.act(creep, "pickup", dropped)
-            return
-        end
-
-        -- 2. Tombstones with energy.
-        local tomb = self:findEnergyTombstone()
-        if tomb then
-            Hive.act(creep, "withdraw", tomb)
-            return
-        end
-
-        -- 3. A stocked storage first when spawns, extensions or towers need energy: it refills them
-        -- at once, where the source containers refill them at the sources' rate.
-        if CreepAgent.roomNeedsCriticalEnergy(room) then
+        -- 1. A stocked storage first while spawns and extensions are under half full: it refills
+        -- them at once with full loads, where dropped piles and the source containers refill them
+        -- a part-load at a time at the sources' rate, and a big creep waits on them. The piles
+        -- wait: they decay slowly.
+        local low = (room.energyAvailable or 0) * 2 < (room.energyCapacityAvailable or 0)
+        if low and CreepAgent.roomNeedsCriticalEnergy(room) then
             local storage = CreepAgent.findRoomStorage(room)
             if storage and CreepAgent.getUsedEnergy(storage.store) >= STOCKED_STORAGE then
                 self.memory.fromStorage = true
@@ -1232,7 +1223,32 @@ function CreepAgent:hauler()
             end
         end
 
-        -- 3a. Source containers with energy.
+        -- 2. Dropped energy.
+        local dropped = self:findDroppedEnergy()
+        if dropped then
+            Hive.act(creep, "pickup", dropped)
+            return
+        end
+
+        -- 2a. Tombstones with energy.
+        local tomb = self:findEnergyTombstone()
+        if tomb then
+            Hive.act(creep, "withdraw", tomb)
+            return
+        end
+
+        -- 2b. A stocked storage when spawns, extensions or towers need energy: it refills them at
+        -- once, where the source containers refill them at the sources' rate.
+        if not low and CreepAgent.roomNeedsCriticalEnergy(room) then
+            local storage = CreepAgent.findRoomStorage(room)
+            if storage and CreepAgent.getUsedEnergy(storage.store) >= STOCKED_STORAGE then
+                self.memory.fromStorage = true
+                Hive.act(creep, "withdraw", storage)
+                return
+            end
+        end
+
+        -- 3. Source containers with energy.
         local srcContainers = CreepAgent.findSourceContainers(room, 50)
         if #srcContainers == 0 then
             srcContainers = CreepAgent.findSourceContainers(room, 1)
@@ -1243,7 +1259,7 @@ function CreepAgent:hauler()
             return
         end
 
-        -- 3b. Small piles, once no container has energy.
+        -- 3a. Small piles, once no container has energy.
         local scraps = self:findDroppedEnergy(true)
         if scraps then
             Hive.act(creep, "pickup", scraps)

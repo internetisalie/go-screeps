@@ -259,7 +259,7 @@ one more each time instead of an upgrader, up to 4; `builders`), defenders by th
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
 expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester
-at RCL 6+ (it takes the mineral to the nearer of the storage and the terminal), a hub creep once the storage and terminal stand (it also loads and empties the labs), the deposit
+at RCL 6+ (it takes the mineral to the nearer of the storage and the terminal), a hub creep once the storage and terminal stand (it also loads and empties the labs; a need, `TestHubIsANeed`), the deposit
 creeps below, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
 
@@ -296,8 +296,10 @@ party's cost) until the bank is first hit; from then the colony's shortfalls are
 power's worth times the share of the bank's hits its pairs take a tick (all of it once it is broken), so
 dead pairs are replaced before the economy's wants. A
 healer goes first and each attacker follows one, which keeps beside it and heals it; the attacker hits the
-bank only with its healer beside it and half its hits. Haulers set out instead of more pairs once an attacker is out
-and the bank is within their trip, spawning and 50 ticks of breaking; the attackers hold the last blow until the
+bank only with its healer beside it and half its hits. Once an attacker is out the haulers are reserved needs
+(`PowerBanks.haulersDueIn`), due when a hauler spawned then would arrive within 50 ticks of the bank breaking or
+decaying, whichever is sooner, so the room saves for them while the pairs work; from then no more pairs are
+sent (`bots/powerbanks_test.go`). The attackers hold the last blow until the
 haulers within 3 of the bank can carry all its power, since its ruin lasts 10 ticks, or until 20 ticks before
 the bank decays, when the haulers there take what they can. Haulers take the power
 from the ruin or the ground to the storage; every party creep is recycled once the colony is done with the
@@ -376,10 +378,11 @@ mineral from that lab and loading the compound and 20 energy per part, and the l
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
 extension if spawn energy is full and nothing is waiting to spawn, and only then harvest a source themselves.
 
-**Hauler energy** (`CreepAgent:hauler`): dropped energy, then tombstones; then, while spawns, extensions or
-towers need energy and the storage holds 10,000, the storage, which refills them at once where the source
-containers refill them only at the sources' rate; then source containers, scraps, the storage and any
-container while they need energy.
+**Hauler energy** (`CreepAgent:hauler`): while spawns and extensions are under half full and the storage holds
+10,000, the storage first, in full loads, where piles and source containers come a part-load at a time at the
+sources' rate (`TestHaulerStockedStorageFirst`); else dropped energy, then tombstones; then, while spawns,
+extensions or towers need energy and the storage holds 10,000, the storage; then source containers, scraps,
+the storage and any container while they need energy.
 
 **Dropped energy** (`CreepAgent:findDroppedEnergy`): the nearest pile of at least 25 by range, smaller piles
 only when there is no larger one. A creep keeps the pile it chose until it is full, so a pile behind it that
@@ -397,7 +400,9 @@ out of the spawn's ring of extensions. These creeps park:
 - haulers with nothing to fetch or deliver;
 - remote creeps held at home by hostiles in their remote room.
 
-**Defense** (`bots/shared/defense.lua`): threat level 0–3 from a part-weighted strength score; towers focus
+**Defense** (`bots/shared/defense.lua`): threat level 0–3 from a part-weighted strength score (ATTACK,
+RANGED_ATTACK, HEAL, WORK and CLAIM count; a creep with none of these, a scout or an empty hauler, makes no
+threat, so it draws no defender and holds back no raid or growth; `bots/defense_test.go`); towers focus
 one hostile (lowest hits, nearest to the anchor), then heal, then repair; safe mode, when available, as soon as
 the spawn is damaged, or when a hostile is within range 4 of it and no defender is alive. The threat in
 `Memory.rooms[room].threat` records the hostiles' healing a tick (12 per live HEAL part) and whether the

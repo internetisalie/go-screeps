@@ -12,8 +12,10 @@ local Factory <const> = require("factory")
 local Power <const> = require("power")
 local Compose <const> = require("compose")
 
--- Values for the arbiter: the hub keeps the terminal, labs and storage working.
-local HUB_VALUE <const> = 5
+-- Loss for the arbiter of a room without its hub: the terminal, labs and factory stand idle.
+-- A need, not a want: a want worth a flat value loses to every upgrader a full room wants, and
+-- waits for an idle spawn that a busy colony may never have.
+local HUB_LOSS <const> = 5
 
 ---@type StrategyModule
 local M = {
@@ -48,7 +50,7 @@ function M.wants(c, energyCap)
 end
 
 function M.requests(c)
-    local out = Compose.add({}, Compose.short(c, "hub"), function() return Compose.want("hub", HUB_VALUE, "hub") end)
+    local out = Compose.add({}, Compose.short(c, "hub"), function() return Compose.need("hub", HUB_LOSS, "no hub") end)
     local work = function(body) return Compose.parts(body, screeps.PART.WORK) end
     return Compose.add(out, Compose.short(c, "mineralHarvester"), function() return Compose.want("mineralHarvester", work, "mining minerals", { travel = 20 }) end)
 end
