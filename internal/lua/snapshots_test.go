@@ -28,14 +28,14 @@ func snapshotFixture(t *testing.T) (*LocalRunner, SnapshotStore, fstest.MapFS) {
 
 func TestSnapshotRoundTrip(t *testing.T) {
 	r, s, _ := snapshotFixture(t)
-	view := ViewerState{Room: "W1N1", Bookmarks: []string{"W1N1", "W2N1"}, Zoom: 2, PanX: 17, SpeedIdx: 4, Paused: true, Document: &WorldDocument{Slot: QuickSlot, Name: "Quicksave", SavedTick: 3}}
+	view := ViewerState{Room: "W1N1", Bookmarks: []string{"W1N1", "W2N1"}, Zoom: 2, PanX: 17, SpeedIdx: 4, Paused: true, Document: &WorldDocument{Slot: quickSlot, Name: "Quicksave", SavedTick: 3}}
 	r.SetViewerState(view)
-	info, err := s.Save(r, QuickSlot, "Quicksave")
+	info, err := s.Save(r, quickSlot, "Quicksave")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.StepTick()
-	sf, err := s.Load(QuickSlot)
+	sf, err := s.Load(quickSlot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	}
 	next.SetStatePath(filepath.Join(t.TempDir(), "autosave.json"), 1)
 	next.StepTick()
-	again, err := s.Load(QuickSlot)
+	again, err := s.Load(quickSlot)
 	if err != nil || again.World.GameTime != info.Tick {
 		t.Fatalf("autosave changed quick slot: %v", err)
 	}

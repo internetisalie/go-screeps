@@ -111,6 +111,7 @@ func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	r.world.RUnlock()
 	vm.world = r.world
 
+	edited := r.beforeEditLocked("Before changing " + username + "'s script")
 	oldFS, oldSubdir, oldDir, oldTimes := vm.fsys, vm.subdir, vm.dirPath, vm.modTimes
 	if err := vm.loadScript(s); err != nil {
 		vm.fsys, vm.subdir, vm.dirPath, vm.modTimes = oldFS, oldSubdir, oldDir, oldTimes
@@ -123,6 +124,7 @@ func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	st.CPU, st.Wall = vm.lastLoad.CPU, vm.lastLoad.Wall
 	vm.noteReload(st)
 	vm.logSystem("", "Script replaced with "+s.Label())
+	edited()
 	return nil
 }
 
@@ -137,9 +139,11 @@ func (r *LocalRunner) RemoveBot(username string) error {
 	if i < 0 {
 		return fmt.Errorf("%w: %q", ErrNoSuchBot, username)
 	}
+	edited := r.beforeEditLocked("Before removing " + username)
 	if _, err := r.world.RemoveUser(username); err != nil {
 		return err
 	}
+	edited()
 	r.bots[i].Close()
 	r.listMu.Lock()
 	r.bots = slices.Delete(r.bots, i, i+1)
@@ -183,6 +187,7 @@ func (r *LocalRunner) PlaceBot(username, roomName string, s BotScript) error {
 		vm.Close()
 		return err
 	}
+	edited := r.beforeEditLocked("Before adding " + username)
 	spawn, err := r.world.SpawnBot(username, roomName)
 	if err != nil {
 		vm.Close()
@@ -191,6 +196,7 @@ func (r *LocalRunner) PlaceBot(username, roomName string, s BotScript) error {
 	vm.UserID = spawn.User
 	r.registerLocked(vm)
 	vm.logSystem(roomName, fmt.Sprintf("Placed in %s with %s", roomName, s.Label()))
+	edited()
 	return nil
 }
 

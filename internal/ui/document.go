@@ -34,26 +34,33 @@ func (s *viewerState) unsavedTicks() int64 {
 	return max(0, s.snap.GameTime-s.doc.SavedTick)
 }
 
+// unsaved is whether the local world differs from its save: it ran since, or went back to a
+// checkpoint.
+func (s *viewerState) unsaved() bool { return s.doc.WentBack || s.unsavedTicks() > 0 }
+
 // savable is whether Save writes the world back without asking for a name.
 func (s *viewerState) savable() bool { return s.doc.Slot != "" || s.doc.File != "" }
 
-// docTitleBar is the top bar's title of the local world, with a dot while it has unsaved ticks.
+// docTitleBar is the top bar's title of the local world, which opens its checkpoints, with a dot while it has unsaved ticks.
 func (s *viewerState) docTitleBar(th *theme.Theme) core.Widget {
 	sty := styleOf(th)
 	var dot core.Widget
-	if n := s.unsavedTicks(); n > 0 {
-		// The dot marks unsaved ticks and its tooltip counts them, leaving the bar's room to the
+	if s.unsaved() {
+		label := ticksUnsaved(s.unsavedTicks())
+		if s.doc.WentBack {
+			label = "Went back to a checkpoint, unsaved"
+		}
+		// The dot marks unsaved ticks and its tooltip says which, leaving the bar's room to the
 		// empire's counts.
 		mark := basic.Container{Width: 7, Height: 7, Radius: 3.5, Color: sty.Status.Warning}
-		dot = overlay.Tooltip{Message: ticksUnsaved(n), Child: interact.Semantics{Label: ticksUnsaved(n), Child: mark}}
+		dot = overlay.Tooltip{Message: label, Child: interact.Semantics{Label: label, Child: mark}}
 	}
 	// The title is capped so the empire's counts keep their room, a long one ending in an
 	// ellipsis, whole in its tooltip; a narrow window shows the dot alone.
 	return basic.Builder{Content: func(ctx core.BuildContext) core.Widget {
 		var row []core.Widget
 		if basic.WindowSizeOf(ctx).W >= docTitleMinWindow {
-			title := basic.Text{Content: s.docTitle(), Style: th.Text.Caption.WithColor(sty.Text.Primary).WithWeight(600).WithMaxLines(1)}
-			row = append(row, overlay.Tooltip{Message: s.docTitle(), Child: basic.ConstrainedBox{MaxWidth: docTitleWidth, Child: title}})
+			row = append(row, widgets.TitleButton(th, s.docTitle(), s.docTitle()+": checkpoints", docTitleWidth, s.openCheckpoints))
 		}
 		if dot != nil {
 			row = append(row, dot)
@@ -69,10 +76,15 @@ const docTitleMinWindow = 1200
 const docTitleWidth = 120
 
 func ticksUnsaved(n int64) string {
+	return ticks(n) + " unsaved"
+}
+
+// ticks is n ticks in words.
+func ticks(n int64) string {
 	if n == 1 {
-		return "1 tick unsaved"
+		return "1 tick"
 	}
-	return groupDigits(float64(n)) + " ticks unsaved"
+	return groupDigits(float64(n)) + " ticks"
 }
 
 // saveDoc is the toolbar's Save: the world back where it came from, or Save As for one never
@@ -108,7 +120,8 @@ func (s *viewerState) saveBack() (string, error) {
 	if err := s.session.localRunner.SaveState(s.doc.File); err != nil {
 		return "", err
 	}
-	s.SetState(func() { s.doc.SavedTick = tick })
+	s.SetState(func() { s.doc.SavedTick, s.doc.WentBack = tick, false })
+	s.syncViewerState()
 	return fmt.Sprintf("Saved %s at tick %d", s.doc.Name, tick), nil
 }
 
@@ -127,7 +140,7 @@ func (s *viewerState) openedFile(path string, tick int64) {
 // startedUntitled makes a world just started a document never saved, which Save As offers to
 // name suggested.
 func (s *viewerState) startedUntitled(suggested string) {
-	s.SetState(func() { s.doc = lua.WorldDocument{SavedTick: s.snap.GameTime, Suggested: suggested} })
+	s.SetState(func() { s.doc = lua.NewUntitled(suggested, s.snap.GameTime) })
 	s.syncViewerState()
 }
 
@@ -135,12 +148,17 @@ func (s *viewerState) startedUntitled(suggested string) {
 // let go: with none, at once; otherwise after asking whether to save them. doing names what
 // replaces it ("opening Low TPS").
 func (s *viewerState) replaceWorld(doing string, then func()) {
-	if s.session.localRunner == nil || s.unsavedTicks() == 0 {
+	replace := func() {
+		old := s.doc
 		then()
+		s.dropUntitled(old)
+	}
+	if s.session.localRunner == nil || !s.unsaved() {
+		replace()
 		return
 	}
 	overlay.ShowDialog(s.Context(), func(dismiss func()) core.Widget {
-		return s.saveChangesAlert(doing, dismiss, then)
+		return s.saveChangesAlert(doing, dismiss, replace)
 	})
 }
 
@@ -159,7 +177,10 @@ func (s *viewerState) saveChangesQuestion(doing string) string {
 func (s *viewerState) saveChangesAlert(doing string, dismiss, then func()) core.Widget {
 	th := basic.ThemeOf(s.Context())
 	sty := styleOf(th)
-	detail := fmt.Sprintf("%s ticks since it was saved.", groupDigits(float64(s.unsavedTicks())))
+	detail := ticks(s.unsavedTicks()) + " since it was saved."
+	if s.doc.WentBack {
+		detail = "It went back to a checkpoint since it was saved."
+	}
 	if !s.savable() {
 		detail = "It has never been saved."
 	}
@@ -205,7 +226,7 @@ func (s *viewerState) saveChangesAlert(doing string, dismiss, then func()) core.
 }
 
 // docGroup is the toolbar's Open and Save: the Open World dialog, and Save with a menu of Save
-// As… and Quicksave. Both work on the local world, so both are off with a server.
+// As…, Add checkpoint and Checkpoints…. Both work on the local world, so both are off with a server.
 func (s *viewerState) docGroup() []core.Widget {
 	var open, save func()
 	if s.session.localRunner != nil {
@@ -216,15 +237,17 @@ func (s *viewerState) docGroup() []core.Widget {
 		tip = "Save As…"
 	}
 	return []core.Widget{
-		widgets.IconButton("Open world", "Open a saved world (F9 quickload)", icons.Glyph("load"), false, open),
+		widgets.IconButton("Open world", "Open a saved world", icons.Glyph("load"), false, open),
 		widgets.SplitIconButton("Save world", tip, icons.Glyph("save"), false, save, "Save options", func() []overlay.MenuItem {
-			var saveAs, quick func()
+			var saveAs, add, list func()
 			if s.session.localRunner != nil {
-				saveAs, quick = func() { s.openSaveAs(nil) }, func() { s.quickSnapshot(false) }
+				saveAs, add, list = func() { s.openSaveAs(nil) }, s.addCheckpoint, s.openCheckpoints
 			}
 			return []overlay.MenuItem{
 				{Action: interact.Action{Label: "Save As…", OnInvoke: saveAs}},
-				{Action: interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: quick}},
+				{Separator: true},
+				{Action: interact.Action{Label: "Add checkpoint", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: add}},
+				{Action: interact.Action{Label: "Checkpoints…", OnInvoke: list}},
 			}
 		}),
 	}

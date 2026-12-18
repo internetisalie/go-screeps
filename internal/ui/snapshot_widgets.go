@@ -8,7 +8,6 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	gicons "github.com/bankai-tensei/gowaku/icons"
-	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/theme"
@@ -46,6 +45,33 @@ func readSavedWorld(store lua.SnapshotStore, id string) savedWorld {
 	return savedWorldOf(sf)
 }
 
+// worldReader reads saved worlds for their map and bots, each once, off the UI goroutine.
+type worldReader struct {
+	worlds  map[string]savedWorld
+	reading map[string]bool
+}
+
+// read reads world id of store unless it is read or being read; change, run by post, takes the
+// result.
+func (r *worldReader) read(store lua.SnapshotStore, id string, post func(func()), change func(func())) {
+	if _, ok := r.worlds[id]; ok || r.reading[id] {
+		return
+	}
+	if r.worlds == nil {
+		r.worlds, r.reading = map[string]savedWorld{}, map[string]bool{}
+	}
+	r.reading[id] = true
+	go func() {
+		w := readSavedWorld(store, id)
+		post(func() {
+			change(func() {
+				r.worlds[id] = w
+				delete(r.reading, id)
+			})
+		})
+	}()
+}
+
 func savedWorldOf(sf *lua.SaveFile) savedWorld {
 	w := engine.NewWorld()
 	if err := w.ImportState(sf.World); err != nil {
@@ -55,7 +81,7 @@ func savedWorldOf(sf *lua.SaveFile) savedWorld {
 	for _, b := range sf.Bots {
 		out.bots = append(out.bots, matchBot{name: b.Name, script: b.Embedded, dir: b.Dir, room: homeRoom(w, w.UserByName[b.Name])})
 	}
-	if len(sf.Bots) == 0 { // a save from before bots could change names none: its players with a room, then
+	if sf.Bots == nil { // a save from before bots could change names none: its players with a room, then
 		for _, id := range slices.Sorted(maps.Keys(w.Users)) {
 			if room := homeRoom(w, id); room != "" && id != engine.InvaderUserID && id != engine.KeeperUserID {
 				out.bots = append(out.bots, matchBot{name: w.Users[id], room: room})
@@ -89,8 +115,6 @@ func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 		icon, title = icons.Glyph("save"), "Save World As"
 		top = []core.Widget{widgets.Note(th, "SAVED WORLDS")}
 		detail = d.saveAsDetail(th)
-	} else {
-		top = []core.Widget{d.quickStrip(th)}
 	}
 	body := []core.Widget{widgets.DialogHeader(th, icon, title, d.dialog.close)}
 	body = append(body, top...)
@@ -103,28 +127,6 @@ func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 	return widgets.WideDialog(th, title, newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: body})
 }
 
-// quickStrip is the quick slot: when it was saved, and Quickload (F9).
-func (d *snapshotDialogState) quickStrip(th *theme.Theme) core.Widget {
-	sty := styleOf(th)
-	var load func()
-	about := "None yet. F5 saves one."
-	switch q := d.quick; {
-	case q.ID == "":
-	case q.Problem != "":
-		about = q.Problem
-	default:
-		about = fmt.Sprintf("tick %s · %s", groupDigits(float64(q.Tick)), q.Created.Local().Format("Jan 02 15:04"))
-		load = d.quickload
-	}
-	action := interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: load}
-	return interact.Actions{Actions: []interact.Action{action}, Child: widgets.Box(th, sty.Surface.Bar, sty.Surface.Border, basic.Row{Spacing: 12, Cross: layout.CrossCenter, Children: []core.Widget{
-		basic.Text{Content: "Quicksave", Style: th.Text.Control.WithWeight(600)},
-		widgets.VDivider(th, 18),
-		basic.Expanded{Child: widgets.Muted(th, about)},
-		basic.SizedBox{Width: 200, Child: widgets.WideButton(th, action, icons.Glyph("load"), false)},
-	}})}
-}
-
 // cards are the saved worlds, newest first: each its name and tick, date and size. In Open
 // World pressing one picks it; in Save As it puts its name in the field, to save over it.
 func (d *snapshotDialogState) cards(th *theme.Theme) []core.Widget {
@@ -135,6 +137,9 @@ func (d *snapshotDialogState) cards(th *theme.Theme) []core.Widget {
 	var out []core.Widget
 	for _, p := range d.slots {
 		about := fmt.Sprintf("t%s · %s · %.0f KiB", groupDigits(float64(p.Tick)), p.Created.Local().Format("Jan 02 15:04"), float64(p.Size)/1024)
+		if n := d.counts[p.ID]; n > 0 {
+			about += " · " + checkpointCount(n)
+		}
 		var line core.Widget = widgets.Muted(th, about)
 		if p.Problem != "" {
 			line = basic.Text{Content: p.Problem, Style: th.Text.Caption.WithColor(sty.Status.Danger).WithMaxLines(1)}
@@ -158,6 +163,14 @@ func (d *snapshotDialogState) cards(th *theme.Theme) []core.Widget {
 			}}))
 	}
 	return out
+}
+
+// checkpointCount is n checkpoints in words.
+func checkpointCount(n int) string {
+	if n == 1 {
+		return "1 checkpoint"
+	}
+	return fmt.Sprintf("%d checkpoints", n)
 }
 
 // openDetail is the saved world picked: its name, with Rename, its tick, date and size, what
@@ -187,8 +200,8 @@ func (d *snapshotDialogState) openDetail(th *theme.Theme) core.Widget {
 		return basic.Column{Cross: layout.CrossStretch, Spacing: 6, Children: append(rows, basic.Text{Content: p.Problem, Style: th.Text.Body.WithColor(sty.Status.Danger)})}
 	}
 	rows = append(rows, widgets.Muted(th, holds(p.Rooms, p.Creeps, p.GCL)))
-	w, read := d.worlds[p.ID]
-	return d.worldDetail(th, rows, w, read)
+	w, read := d.read.worlds[p.ID]
+	return worldDetail(th, rows, w, read)
 }
 
 // saveAsDetail is the world being saved: its name, its tick and what it holds, its map and its
@@ -203,7 +216,7 @@ func (d *snapshotDialogState) saveAsDetail(th *theme.Theme) core.Widget {
 		widgets.Muted(th, fmt.Sprintf("Tick %s · now", groupDigits(float64(p.Tick)))),
 		widgets.Muted(th, holds(p.Rooms, p.Creeps, p.GCL)),
 	}
-	return d.worldDetail(th, rows, d.draftWorld, true)
+	return worldDetail(th, rows, d.draftWorld, true)
 }
 
 func holds(rooms, creeps, gcl int) string {
@@ -224,7 +237,7 @@ func (d *snapshotDialogState) nameField() core.Widget {
 }
 
 // worldDetail is head over a saved world's map and bots; "Reading…" until it is read.
-func (d *snapshotDialogState) worldDetail(th *theme.Theme, head []core.Widget, w savedWorld, read bool) core.Widget {
+func worldDetail(th *theme.Theme, head []core.Widget, w savedWorld, read bool) core.Widget {
 	sty := styleOf(th)
 	rows := slices.Clone(head)
 	switch {
@@ -277,7 +290,13 @@ func (d *snapshotDialogState) notes(th *theme.Theme) []core.Widget {
 	switch d.confirm {
 	case "delete":
 		p, _ := d.slot(d.selected)
-		out = append(out, basic.Text{Content: fmt.Sprintf("Delete %s? This can't be undone.", p.Name), Style: th.Text.Body.WithColor(sty.Status.Danger)})
+		what := p.Name
+		if n := d.counts[p.ID]; n == 1 {
+			what += " and its checkpoint"
+		} else if n > 1 {
+			what += " and its " + checkpointCount(n)
+		}
+		out = append(out, basic.Text{Content: fmt.Sprintf("Delete %s? This can't be undone.", what), Style: th.Text.Body.WithColor(sty.Status.Danger)})
 	case "overwrite":
 		out = append(out, basic.Text{Content: fmt.Sprintf("%s already exists. Save replaces it.", d.nameText), Style: th.Text.Body.WithColor(sty.Status.Warning)})
 	}
@@ -308,17 +327,12 @@ func (d *snapshotDialogState) buttons(th *theme.Theme) core.Widget {
 	case d.browsing:
 		return widgets.DialogButtons(th, control.Button{Label: "Open file", Icon: icons.Glyph("load"), OnPress: func() { d.openPath(d.filePath.Text()) }}, control.Button{Label: "Cancel", OnPress: cancel})
 	case d.confirm == "delete":
-		// Cancel takes the focus, so a stray Enter or Space keeps what is at stake.
-		return basic.Row{Spacing: 12, Children: []core.Widget{
-			basic.Expanded{Child: basic.SizedBox{}},
-			widgets.FocusFirst{Child: basic.SizedBox{Width: 126, Child: widgets.WideButton(th, interact.Action{Label: "Cancel", OnInvoke: cancel}, nil, false)}},
-			d.dangerButton("Delete", true, d.deleteSelected),
-		}}
+		return confirmDelete(th, cancel, d.deleteSelected)
 	}
 	var open, del func()
 	if p, ok := d.slot(d.selected); ok {
 		del = d.deleteSelected
-		if p.Problem == "" && d.worlds[p.ID].err == nil {
+		if p.Problem == "" && d.read.worlds[p.ID].err == nil {
 			open = d.open
 		}
 	}
@@ -329,15 +343,24 @@ func (d *snapshotDialogState) buttons(th *theme.Theme) core.Widget {
 		side("Load file…", icons.Glyph("load"), d.browseFile),
 		side("New world…", icons.Glyph("reset"), d.beginNewWorld),
 		basic.Expanded{Child: basic.SizedBox{}},
-		d.dangerButton("Delete", false, del),
+		dangerButton(th, "Delete", false, del),
 		basic.SizedBox{Width: 236, Child: widgets.WideButton(th, interact.Action{Label: "Open", OnInvoke: open}, icons.Glyph("load"), true)},
 	}}
 }
 
-// dangerButton is the dialog's red button: tinted while pressing it only asks
+// confirmDelete is the foot of a dialog that asks before it deletes: Cancel, which takes the focus
+// so a stray Enter or Space keeps what is at stake, and Delete.
+func confirmDelete(th *theme.Theme, cancel, del func()) core.Widget {
+	return basic.Row{Spacing: 12, Children: []core.Widget{
+		basic.Expanded{Child: basic.SizedBox{}},
+		widgets.FocusFirst{Child: basic.SizedBox{Width: 126, Child: widgets.WideButton(th, interact.Action{Label: "Cancel", OnInvoke: cancel}, nil, false)}},
+		dangerButton(th, "Delete", true, del),
+	}}
+}
+
+// dangerButton is a dialog's red button: tinted while pressing it only asks
 // for confirmation, filled once pressing it acts.
-func (d *snapshotDialogState) dangerButton(label string, armed bool, press func()) core.Widget {
-	th := basic.ThemeOf(d.Context())
+func dangerButton(th *theme.Theme, label string, armed bool, press func()) core.Widget {
 	sty := styleOf(th)
 	border := sty.Danger.Border
 	if press == nil {

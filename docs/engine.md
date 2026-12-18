@@ -377,7 +377,7 @@ viewer's `-db -migrate`, and `sim-bench -db`).
 | `cpuBuckets` | Each bot's bucket; a bot missing here starts full. |
 | `bots` | Each bot's name and script: a directory, or a built-in set (`starter`, `raider`) by name. A launch with the default roster and a snapshot restore bring back these bots, including those placed, replaced or removed in the viewer; `-bot` rosters still win at launch. |
 | `viewer` | Camera, room, speed, pause and bookmarks. |
-| `snapshot` | Name, tick and summary, for named snapshots. |
+| `snapshot` | Name, tick and summary, for named snapshots and checkpoints. |
 
 Writes are atomic (temp file, fsync, rename). The viewer autosaves every 100 ticks and on exit to
 `world_state.json` (see the top-level README for where); the next launch resumes from it and re-attaches
@@ -399,7 +399,8 @@ neutral, and each room they owned records "<name> left the game". The user entry
 logs still name them.
 
 **Snapshots** (`internal/lua/snapshots.go`): named saves in the user config directory under
-`go-screeps/snapshots/<id>.json`, plus a `quick` slot for F5/F9. A load builds a new, stopped runner
+`go-screeps/snapshots/<id>.json`, each world's checkpoints in `checkpoints/<id>/` beside them
+(`checkpoints.go`). A load builds a new, stopped runner
 with the same scripts and restores into it (`PrepareRestore`). The viewer side is in
 [ui.md](ui.md).
 

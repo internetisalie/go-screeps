@@ -5,6 +5,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
+	gicons "github.com/bankai-tensei/gowaku/icons"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/motion"
 	"github.com/bankai-tensei/gowaku/paint"
@@ -179,6 +180,23 @@ func clickAndRelease(onTap func(), build func(press func()) core.Widget) core.Wi
 			interact.Unfocus(ctx)
 		})
 	}}
+}
+
+// TitleButton is a title in the top bar that opens something when pressed: at most width wide,
+// ending in an ellipsis past it, then a chevron.
+func TitleButton(th *theme.Theme, title, tip string, width float32, press func()) core.Widget {
+	sty := style.Of(th)
+	return overlay.Tooltip{Message: tip, Child: clickAndRelease(press, func(press func()) core.Widget {
+		return interact.Pressable{Label: title, OnPress: press, Build: func(s interact.PressState) core.Widget {
+			return interact.FocusRing{Visible: s.FocusVisible, Radius: sty.Metrics.PillRadius, Child: Eased{
+				Height: 24, Radius: sty.Metrics.PillRadius, Color: PressFill(sty.Surface.Bar, sty.Text.Primary, s), Padding: geom.Symmetric(4, 0),
+				Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 2, Children: []core.Widget{
+					basic.ConstrainedBox{MaxWidth: width, Child: basic.Text{Content: title, Style: th.Text.Caption.WithColor(sty.Text.Primary).WithWeight(600).WithMaxLines(1)}},
+					basic.Icon{Path: gicons.ChevronDown(), Size: 12, Color: sty.Text.Secondary},
+				}},
+			}.Widget()}
+		}}
+	})}
 }
 
 // PressableCard is a Card that does something when pressed: it tints on hover

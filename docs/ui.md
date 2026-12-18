@@ -29,26 +29,28 @@ and the failure banner (below).
 | Logs | Ctrl+7 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
 | Console | Ctrl+8 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
 | Remote Server (dialog) | — | SB-5, left panel | — | `remote_dialog.go`, `recent_servers.go` |
-| Open World, Save World As (dialogs) | F5 quicksave, F9 quickload | [SB-5](mockups/SB-5.jpg), centre panel | — | `document.go`, `snapshot_dialog.go`, `snapshot_widgets.go` |
+| Checkpoints (dialog) | F5 add, F9 back to the latest | — | [ui-checkpoints](captures/ui-checkpoints.png) | `checkpoints.go`, `checkpoint_dialog.go` |
+| Open World, Save World As (dialogs) | — | [SB-5](mockups/SB-5.jpg), centre panel | — | `document.go`, `snapshot_dialog.go`, `snapshot_widgets.go` |
 | Debugger (dialog) | — | — | — | `debug_dialog.go` |
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
-**Top bar.** Left to right: in a local simulation Pause / Play / Step and the speed
-(`1x 2x 5x 10x 25x Max`, a pill that opens a menu of them), as they run the game on every page; the
-tick they advance and a rate badge; then for a local simulation the world's title, with an amber dot
-while it has unsaved ticks ([Snapshots](#snapshots)), GCL
-level with a progress bar (control points in its tooltip), the GPL beside it in power's crimson once
-the first bot has processed power (the power to the next level in its tooltip), colony, room and creep counts, and the first bot's energy:
-harvested and spent per tick over the last 100 ticks, then the net in green or red
+**Top bar.** Left to right: in a local simulation Pause / Play / Step and the speed (`1x 2x 5x 10x 25x
+Max`, a pill that opens a menu of them), as they run the game on every page; the tick they advance and
+a rate badge; then for a local simulation the world's title, which opens its checkpoints, with an
+amber dot while it has unsaved changes ([Snapshots](#snapshots)), GCL level with a progress bar
+(control points in its tooltip), the GPL beside it in power's crimson once the first bot has processed
+power (the power to the next level in its tooltip), colony, room and creep counts, and the first bot's
+energy: harvested and spent per tick over the last 100 ticks, then the net in green or red
 (`LocalRunner.EmpireStats`, from `World.EnergyLedger`; spending counts spawning, renewing, building,
 repairing, upgrading and tower actions), then its credits and their change per tick over the last
-1,000 ticks (`LocalRunner.CreditRate`, from the runner's finance samples, `lua/finance.go`). The counts,
-then the energy figures, are the parts that give way, cut short, when the window is too narrow. The
-badge shows the *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in
-its tooltip; a paused game has none, as the Pause button says so. A remote session shows the
-requested rate. Step is disabled while playing; Space works on every page and `.` on the World page. The tick and badge have minimum widths, and the GCL and GPL gauges a fixed one,
-so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
-pill.
+1,000 ticks (`LocalRunner.CreditRate`, from the runner's finance samples, `lua/finance.go`). On a
+window narrower than 1,500 px (`wideBarWindow`) the energy figures are in the counts' tooltip instead
+and the GCL and GPL bars are shorter; the counts are cut short when there is still no room. The badge
+shows the *measured* ticks per second (`LocalRunner.MeasuredTPS`), with the requested speed in its
+tooltip; a paused game has none, as the Pause button says so. A remote session shows the requested
+rate. Step is disabled while playing; Space works on every page and `.` on the World page. The tick
+and badge have minimum widths, and the GCL and GPL gauges a fixed one, so the bar does not shift as
+they change. At the right is the page toolbar, and in zen mode an Exit Zen pill.
 
 **Page toolbar** (`main_toolbar.go` `mainToolbar`). Four groups of icon-only buttons split by thin
 rules: Open and Save of the world ([Snapshots](#snapshots)), map pages (World, Colonies, Market), bot
@@ -73,12 +75,12 @@ last actions it logged, with their tick and its tile, as `recentActions`, and a 
 between frames still draws.
 
 **Keys.** Ctrl+1 to Ctrl+8 open the toolbar's pages by position (Command on macOS), Space plays or
-pauses, Alt+1 to Alt+6 pick the speed from 1x to Max, F5 quicksaves and F9 quickloads, on every page
-(`shortcuts.go` `viewerShortcuts`); they are bound only in a local simulation. A focused text field
-keeps Space. The toolbar and top-bar buttons give up the keyboard after a click (`widgets`
-`clickAndRelease`), so Space after a click plays or pauses rather than pressing the button again. The
-World page adds H (zen), `.` (step while paused) and Tab (next entity on the selected tile). There is
-no `?` overlay (UC-8.1).
+pauses, Alt+1 to Alt+6 pick the speed from 1x to Max, F5 adds a checkpoint and F9 goes back to the
+latest, on every page (`shortcuts.go` `viewerShortcuts`); they are bound only in a local simulation. A
+focused text field keeps Space. The toolbar and top-bar buttons give up the keyboard after a click
+(`widgets` `clickAndRelease`), so Space after a click plays or pauses rather than pressing the button
+again. The World page adds H (zen), `.` (step while paused) and Tab (next entity on the selected
+tile). There is no `?` overlay (UC-8.1).
 
 **Remote sessions.** Without a local runner the Open, Save, Colonies, Market, Profiler, Logs, Console and Debugger buttons
 are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
@@ -356,7 +358,7 @@ Three columns at 16 / 46 / 38 of the width, as in the storyboard.
   Directory rows, the Jump to Room field and sector tiles only refocus the sector map (and select the card
   of an owned room). Only the expanded card's art, an event row's jump icon and Event Detail's jump icon
   open World.
-- **Bookmarks** are kept sorted in the viewer state and saved with the world (autosave, quicksave,
+- **Bookmarks** are kept sorted in the viewer state and saved with the world (autosave, checkpoints,
   named snapshots; `lua.ViewerState.Bookmarks`). Older saves start with none.
 - **Event Detail** keeps its event by ID; it clears when a filter hides the event or the event leaves
   the ring. It shows the event's icon or subject (a destroyed tower gets its own art), title, tick, Room,
@@ -566,40 +568,59 @@ directory under `go-screeps/snapshots/` (`lua.DefaultSnapshotStore`), separate f
 the format is in [engine.md](engine.md#persistence). Local simulations only.
 
 - **The document** (`lua.WorldDocument`, kept in the viewer state, so a restart keeps it) is where the
-  world was opened from or last saved to, a snapshot or a file Load file… opened, and the tick of that.
-  The top bar shows its title, the snapshot's name or the file's, or **Untitled world** for a new world,
-  a scene or a launch world never saved; at most 120 px, the whole title in its tooltip, and left out
-  on a window narrower than 1,200 px. An amber dot
-  follows it while the world has ticks since it was saved, their count in the dot's tooltip. A world
-  resumed from an autosave that names no document has never been saved, so all its ticks are unsaved.
-  Changes made while paused, such as adding a bot, are not counted.
+  world was opened from or last saved to, a snapshot or a file Load file… opened, and the tick of
+  that. The top bar shows its title, the snapshot's name or the file's, or **Untitled world** for a
+  new world, a scene or a launch world never saved; at most 120 px, the whole title in its tooltip,
+  and left out on a window narrower than 1,200 px. Pressing it opens Checkpoints. An amber dot follows
+  it while the world has ticks since it was saved, their count in the dot's tooltip, or has gone back
+  to a checkpoint since. A world resumed from an autosave that names no document has never been saved,
+  so all its ticks are unsaved. Changes made while paused, such as adding a bot, are not counted.
 - **Open and Save**, the toolbar's first group. **Save** writes the world back to its snapshot or
-  file, with a toast; for an Untitled world it opens Save World As. Its caret's menu has **Save As…**
-  and **Quicksave (F5)**. **Open** opens Open World.
-- **Quicksave (F5)** and **Quickload (F9)** use a dedicated slot (`lua.QuickSlot`). Quicksave is a
-  checkpoint: it leaves the document as it is. Quickload opens the quick slot as the document
-  **Quicksave**; F9 with no quicksave says so in a toast and leaves the session running.
-- **Save changes?** Whatever replaces the world (Open, Load file…, Quickload, Start world, Start
-  scene) closes its dialog first and then, if the world has unsaved ticks, asks in a small alert
-  (`viewerState.replaceWorld`): "Save changes to *title* before opening *name*?" (or starting,
-  importing), with how many ticks since it was saved, or "It has never been saved." **Don't Save**
-  goes ahead; **Cancel**, which holds the keyboard, leaves everything as it was, as Escape and a click
-  beside the alert do; **Save** writes the world back and goes ahead. For an Untitled world it is
-  **Save…**, which opens Save World As and goes ahead once the world is saved.
-- **Open World** (folder icon; 960 wide, in the New World dialog's frame): under the title a strip for
-  the quick slot, its tick and date, and **Quickload (F9)**. Below it the saved worlds as cards, newest
-  first, each its name and tick, date and size (a file that cannot be read says why), the newest picked
-  when the dialog opens; beside them the one picked: its name with **Rename** (inline; Enter or Rename
-  keeps it, and a name another saved world has is refused), its tick, date and size, its rooms, creeps
-  and GCL, the New World dialog's map of the world (`worldMap`; a save from before worlds had bounds is
-  drawn in the rectangle its rooms span) and its bots, each with its pin's colour, its home room (its
-  highest controller) and what it runs. The map and bots read the whole file, off the UI goroutine, once
-  per saved world (`readSavedWorld`); the map says **Reading…** meanwhile. Under them **Load file…**
-  (the system file dialog for any save file, or a path field where there is none; a snapshot of the
-  store opens as that snapshot, any other file as a document of its own), **New world…**, **Delete**,
-  which asks first ("Delete *name*? This can't be undone.", Cancel holding the keyboard) and makes the
-  world Untitled if it was the world's own snapshot, and **Open**. Renaming the world's own snapshot
-  renames the world.
+  file, with a toast; for an Untitled world it opens Save World As. Its caret's menu has **Save As…**,
+  **Add checkpoint (F5)** and **Checkpoints…**. **Open** opens Open World.
+- **Checkpoints** (`checkpoints.go`, `lua/checkpoints.go`) are a world's own history: whole saves in
+  `snapshots/checkpoints/<id>/`, the ID its snapshot's, its file's path hashed, or one given to a world
+  never saved (`WorldDocument.HistoryID`). A world keeps its 10 latest checkpoints of the player's and
+  its 10 latest automatic ones (`lua.MaxCheckpoints`). None changes the document: Save still writes
+  where it did.
+  - **F5** adds one. **F9** goes back to the player's latest, so pressing it again tries again from the
+    same tick; with none, a toast says so.
+  - **Automatic** ones are taken before adding or removing a bot, changing a bot's script, going back,
+    and a sandbox edit, only the first of a tick, so a run of edits while paused makes one
+    (`LocalRunner.SetBeforeEdit`; kept only when the edit succeeds). Console commands and script
+    reloads take none.
+  - Those of an Untitled world move to the snapshot it is first saved as, and go when another world
+    replaces it unsaved. Save As of a saved world starts the new one with none. Saving over another
+    world or deleting it deletes its checkpoints; renaming keeps them.
+- **The Checkpoints dialog** (`checkpoint_dialog.go`, 960 wide): on the left a timeline, the world now
+  and then its checkpoints, newest first, each its tick, what it is and when: a blue dot for the
+  player's, a hollow one for an automatic one ("Before removing Hivemind 2"). On the right the one
+  picked, the newest to begin with: its tick, how many ticks ago or ahead, what it holds, its map and
+  its bots. **Add checkpoint (F5)**, **Delete**, which asks first, **Open as new world**, an Untitled
+  world with no checkpoints, and **Go back to *tick***, which first keeps the world as it is as a
+  checkpoint, so going back can be undone. The list is in time order and does not show where the world
+  branched.
+- **Save changes?** Whatever replaces the world (Open, Load file…, Open as new world, Start world,
+  Start scene; not going back to a checkpoint, which keeps the document) closes its dialog first and
+  then, if the world has unsaved changes, asks in a small alert (`viewerState.replaceWorld`): "Save
+  changes to *title* before opening *name*?" (or starting, importing), with how many ticks since it
+  was saved, or "It has never been saved." **Don't Save** goes ahead; **Cancel**, which holds the
+  keyboard, leaves everything as it was, as Escape and a click beside the alert do; **Save** writes
+  the world back and goes ahead. For an Untitled world it is **Save…**, which opens Save World As and
+  goes ahead once the world is saved.
+- **Open World** (folder icon; 960 wide, in the New World dialog's frame): the saved worlds as cards,
+  newest first, each its name and tick, date, size and how many checkpoints it has (a file that cannot
+  be read says why), the newest picked when the dialog opens; beside them the one picked: its name
+  with **Rename** (inline; Enter or Rename keeps it, and a name another saved world has is refused),
+  its tick, date and size, its rooms, creeps and GCL, the New World dialog's map of the world
+  (`worldMap`; a save from before worlds had bounds is drawn in the rectangle its rooms span) and its
+  bots, each with its pin's colour, its home room (its highest controller) and what it runs. The map
+  and bots read the whole file, off the UI goroutine, once per saved world (`readSavedWorld`); the map
+  says **Reading…** meanwhile. Under them **Load file…** (the system file dialog for any save file, or
+  a path field where there is none; a snapshot of the store opens as that snapshot, any other file as
+  a document of its own), **New world…**, **Delete**, which asks first ("Delete *name* and its 5
+  checkpoints? This can't be undone.", Cancel holding the keyboard) and makes the world Untitled if it
+  was the world's own snapshot, and **Open**. Renaming the world's own snapshot renames the world.
 - **Save World As** (disk icon): the same list under **Saved worlds**, where pressing one puts its name
   in the field; beside it the world being saved, captured when the dialog opened (`CaptureSnapshot`):
   the name, filled with the world's title or, for an Untitled world, with how it started ("Industry ·

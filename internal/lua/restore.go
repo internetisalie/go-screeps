@@ -86,7 +86,7 @@ func (r *LocalRunner) restoreBot(src botSource, sf *SaveFile) error {
 // change, this runner's bots.
 func (r *LocalRunner) restoreSources(sf *SaveFile) []botSource {
 	current := r.botSources()
-	if len(sf.Bots) == 0 {
+	if sf.Bots == nil {
 		return current
 	}
 	out := make([]botSource, 0, len(sf.Bots))

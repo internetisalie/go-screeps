@@ -56,6 +56,8 @@ type viewerState struct {
 	// doc is the local world as a document: where it was opened from or last saved to, its
 	// title, and the tick it was saved at (document.go).
 	doc lua.WorldDocument
+	// onTick, when set, runs after each tick shown: the Checkpoints dialog follows the tick.
+	onTick func()
 	// remoteConfig is the server the Remote Server dialog offers, last connected to or from the flags.
 	remoteConfig remoteLaunch
 	servers      recentServers // the servers the Remote Server dialog offers
@@ -109,6 +111,9 @@ func (v viewerApp) CreateState() core.State {
 				s.applySnapshot(s.session.provider.Snapshot())
 			}
 		})
+		if s.onTick != nil {
+			s.onTick()
+		}
 		s.signal.Notify()
 		if len(s.layers.fresh) > 0 && s.wake != nil {
 			s.wake() // the pings fade frame by frame
@@ -211,14 +216,18 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 	snap := runner.Snapshot()
 	// A world new to the viewer has nothing unsaved yet; one resumed from a save that names no
 	// document has never been saved, so all of it is.
-	s.doc = lua.WorldDocument{SavedTick: snap.GameTime}
+	s.doc = lua.NewUntitled("", snap.GameTime)
 	if vs != nil {
-		s.doc = lua.WorldDocument{}
+		s.doc = lua.NewUntitled("", 0)
 		if vs.Document != nil {
 			s.doc = *vs.Document
+			if s.doc.HistoryID() == "" {
+				s.doc.Untitled = lua.NewUntitled("", 0).Untitled
+			}
 		}
 	}
 	s.syncViewerState()
+	runner.SetBeforeEdit(s.keepBeforeEdit)
 	s.applySnapshot(snap)
 	s.simHeld = true
 	s.releaseSim()
@@ -295,6 +304,11 @@ func (s *viewerState) syncViewerState() {
 func (s *viewerState) Dispose() {
 	if s.session.localRunner != nil {
 		s.syncViewerState()
+		if s.localConfig == nil || s.localConfig.statePath == "" {
+			old := s.doc // with no autosave, a world never saved ends here
+			s.doc = lua.WorldDocument{}
+			s.dropUntitled(old)
+		}
 	}
 	s.session.close()
 }
@@ -334,7 +348,7 @@ func (s *viewerState) Build(ctx core.BuildContext) core.Widget {
 	if runner := s.session.localRunner; runner != nil {
 		debugStop = debugStopBanner(th, runner.DebugStatus(), func() { go runner.DisconnectDebugger() })
 	}
-	return s.viewerShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th), debugStop, banners, basic.Expanded{Child: body}}})
+	return s.viewerShortcuts(basic.Column{Cross: layout.CrossStretch, Children: []core.Widget{s.buildEmpireBar(th, basic.WindowSizeOf(ctx).W), debugStop, banners, basic.Expanded{Child: body}}})
 }
 
 // openLogs shows bot's log on the Logs page.

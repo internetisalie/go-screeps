@@ -142,10 +142,10 @@ func TestColonyCardPowerCreeps(t *testing.T) {
 
 // The top bar shows the GPL once the bot has processed power.
 func TestGPLGauge(t *testing.T) {
-	if gplGauge(lua.EmpireStats{GPLTotal: 1000}, viewerTheme().Dark) != nil {
+	if gplGauge(lua.EmpireStats{GPLTotal: 1000}, gclGaugeWidth, viewerTheme().Dark) != nil {
 		t.Error("a GPL gauge before any power is processed")
 	}
-	g := gplGauge(lua.EmpireStats{GPLLevel: 2, GPLProgress: 104, GPLTotal: 5000}, viewerTheme().Dark)
+	g := gplGauge(lua.EmpireStats{GPLLevel: 2, GPLProgress: 104, GPLTotal: 5000}, gclGaugeWidth, viewerTheme().Dark)
 	if g == nil {
 		t.Fatal("no GPL gauge at GPL 2")
 	}

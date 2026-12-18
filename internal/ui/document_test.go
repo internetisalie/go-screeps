@@ -84,8 +84,8 @@ func TestOpenAsksToSave(t *testing.T) {
 	tt.Settle()
 	tt.WaitUntil(func() bool { return !shows("Reading…") }, 10*time.Second)
 	tt.Settle()
-	if !shows("Open World") || !shows("Bots") || !shows("Quicksave") {
-		t.Fatalf("Open World does not show First's map and bots, and the quick slot:\n%s", tt.Dump())
+	if !shows("Open World") || !shows("Bots") {
+		t.Fatalf("Open World does not show First's map and bots:\n%s", tt.Dump())
 	}
 	tt.Tap("Open")
 	tt.Settle()
@@ -151,32 +151,10 @@ func TestOpenWorldDeleteAsksFirst(t *testing.T) {
 	}
 }
 
-// Quickload of an Untitled world with unsaved ticks asks, offering Save…, which names the world
-// first and then quickloads; Save As offers the name already taken to replace.
-func TestQuickloadSavesUntitledFirst(t *testing.T) {
-	tt, tick, shows := viewerTester(t)
-	tt.Key(input.KeyF5, 0)
-	tt.Settle()
-	quick := tick()
-	step(tt, tick, 2)
-	tt.Key(input.KeyF9, 0)
-	tt.Settle()
-	if !shows("Save changes to Untitled world before opening Quicksave?") || !shows("It has never been saved.") || !shows("Save…") {
-		t.Fatalf("F9 did not ask to save the Untitled world:\n%s", tt.Dump())
-	}
-	tt.Tap("Save…")
-	tt.Settle()
-	if !shows("Save World As") {
-		t.Fatalf("Save… did not ask the world's name:\n%s", tt.Dump())
-	}
-	nameAs(tt, "Kept")
-	tt.Tap("Save")
-	tt.WaitUntil(func() bool { return tick() == quick }, 10*time.Second)
-	tt.Settle()
-	if !shows("Quicksave") || unsaved(tt) != "" {
-		t.Fatalf("Save… did not save Kept and then quickload (%q):\n%s", unsaved(tt), tt.Dump())
-	}
-
+// Save As offers the name already taken to replace.
+func TestSaveAsAsksToReplace(t *testing.T) {
+	tt, _, shows := viewerTester(t)
+	saveNewAs(tt, "Kept")
 	tt.Tap("Save options")
 	tt.Settle()
 	tt.Tap("Save As…")
@@ -188,4 +166,13 @@ func TestQuickloadSavesUntitledFirst(t *testing.T) {
 	if !shows("Kept already exists. Save replaces it.") || !shows("Replace") {
 		t.Fatalf("Save As over Kept did not ask to replace it:\n%s", tt.Dump())
 	}
+}
+
+// saveNewAs saves an Untitled world under name.
+func saveNewAs(tt *gowakutest.Tester, name string) {
+	tt.Tap("Save world")
+	tt.Settle()
+	nameAs(tt, name)
+	tt.Tap("Save")
+	tt.Settle()
 }

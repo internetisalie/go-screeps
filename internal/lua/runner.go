@@ -59,6 +59,8 @@ type LocalRunner struct {
 	npcs   []*NPCScript
 	// held are saved bots that are not running, under stepMu (held_bots.go).
 	held map[string]heldBot
+	// sandboxTick is the tick of the last sandbox edit kept for SetBeforeEdit, under stepMu.
+	sandboxTick int64
 
 	// debugMu guards the debugger session (debug.go) and its state.
 	debugMu        sync.Mutex
@@ -87,6 +89,7 @@ type LocalRunner struct {
 	saveEvery   int
 	summaries   []BotSummary
 	viewerState *ViewerState
+	beforeEdit  func(SnapshotDraft, string) // SetBeforeEdit
 	loopCancel  context.CancelFunc
 	onUpdate    func() // Start's, called when the debugger's state changes
 	// embedded holds the built-in script sets by name (SetEmbeddedScripts).

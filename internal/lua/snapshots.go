@@ -17,7 +17,9 @@ import (
 	"go-screeps/internal/engine"
 )
 
-const QuickSlot = "quick"
+// quickSlot is the one slot whose ID is not random, the file of an older quicksave; it lists and
+// opens as any saved world.
+const quickSlot = "quick"
 
 // SnapshotInfo is the first field of a named save, so listing reads only its preview.
 type SnapshotInfo struct {
@@ -25,8 +27,10 @@ type SnapshotInfo struct {
 	Tick               int64
 	Created            time.Time
 	Rooms, Creeps, GCL int
-	Size               int64  `json:"-"`
-	Problem            string `json:"-"`
+	// Auto marks a checkpoint the viewer took by itself.
+	Auto    bool   `json:",omitempty"`
+	Size    int64  `json:"-"`
+	Problem string `json:"-"`
 }
 
 type SnapshotStore struct{ Dir string }
@@ -40,7 +44,7 @@ func DefaultSnapshotStore() (SnapshotStore, error) {
 }
 
 func (s SnapshotStore) path(id string) (string, error) {
-	if id != QuickSlot {
+	if id != quickSlot {
 		if len(id) != 32 {
 			return "", fmt.Errorf("invalid snapshot ID")
 		}
@@ -75,15 +79,19 @@ func snapshotName(name string) (string, error) {
 	return name, nil
 }
 
+func newSnapshotID() string {
+	var b [16]byte
+	rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
 func (s SnapshotStore) SaveDraft(d SnapshotDraft, id, name string) (SnapshotInfo, error) {
 	name, err := snapshotName(name)
 	if err != nil {
 		return SnapshotInfo{}, err
 	}
 	if id == "" {
-		var b [16]byte
-		rand.Read(b[:])
-		id = hex.EncodeToString(b[:])
+		id = newSnapshotID()
 	}
 	path, err := s.path(id)
 	if err != nil {
@@ -124,6 +132,11 @@ func (r *LocalRunner) CaptureSnapshot() (SnapshotDraft, error) {
 		return SnapshotDraft{}, err
 	}
 	defer r.stepMu.Unlock()
+	return r.captureSnapshotLocked(), nil
+}
+
+// captureSnapshotLocked is CaptureSnapshot for a caller that holds stepMu.
+func (r *LocalRunner) captureSnapshotLocked() SnapshotDraft {
 	sf := r.captureStateLocked()
 	info := SnapshotInfo{Tick: sf.World.GameTime, Created: time.Now(), Rooms: len(sf.World.Rooms), GCL: 1}
 	for _, room := range sf.World.Rooms {
@@ -138,7 +151,7 @@ func (r *LocalRunner) CaptureSnapshot() (SnapshotDraft, error) {
 		info.GCL, _, _ = r.world.UserGCLInfoLocked(r.bots[0].UserID)
 		r.world.RUnlock()
 	}
-	return SnapshotDraft{sf, info}, nil
+	return SnapshotDraft{sf, info}
 }
 
 func (s SnapshotStore) Load(id string) (*SaveFile, error) {

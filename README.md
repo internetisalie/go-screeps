@@ -51,8 +51,8 @@ local simulation.
 On every page, **Space** plays or pauses and **Alt+1** to **Alt+6** pick the speed, from 1× (4 ticks a
 second) to Max. On macOS, Ctrl is Command.
 
-F5 quicksaves and F9 quickloads; **Snapshots** in the top bar keeps named
-saves. See [Snapshots](docs/ui.md#snapshots).
+**Open** and **Save** in the top bar keep named worlds. F5 adds a checkpoint to the open world and F9
+goes back to the latest; the world's title lists them. See [Snapshots](docs/ui.md#snapshots).
 
 On the World page:
 

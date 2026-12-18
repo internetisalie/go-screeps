@@ -69,6 +69,11 @@ type WorldDocument struct {
 	SavedTick int64 `json:"savedTick"`
 	// Suggested is the name Save As offers a world never saved: how it started.
 	Suggested string `json:"suggested,omitempty"`
+	// Untitled names the checkpoints of a world never saved (HistoryID).
+	Untitled string `json:"untitled,omitempty"`
+	// WentBack is whether the world went back to a checkpoint since it was saved, so it differs
+	// from its save whatever its tick.
+	WentBack bool `json:"wentBack,omitempty"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,
@@ -80,8 +85,9 @@ type SaveFile struct {
 	// Buckets holds each bot's Game.cpu.bucket. A bot missing here starts full.
 	Buckets map[string]float64 `json:"cpuBuckets,omitempty"`
 	Viewer  *ViewerState       `json:"viewer,omitempty"`
-	// Bots are the bots and their scripts; a save made before bots could change has none.
-	Bots []SavedBot `json:"bots,omitempty"`
+	// Bots are the bots and their scripts, empty for a world without bots and nil in a save made
+	// before bots could change.
+	Bots []SavedBot `json:"bots"`
 }
 
 // luaValueToGo converts a Lua value to a JSON-safe Go value.

@@ -68,9 +68,15 @@ const (
 	// gclGaugeWidth is the top bar's GCL gauge: its label and an 84 px bar,
 	// with the figures in its tooltip.
 	gclGaugeWidth = 44 + 6 + 84
+	// narrowGaugeWidth is its width, and the GPL gauge's, on a window narrower than
+	// wideBarWindow.
+	narrowGaugeWidth = 44 + 6 + 40
+	// wideBarWindow is the narrowest window whose top bar has room for the energy figures
+	// beside the counts.
+	wideBarWindow = 1500
 )
 
-func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
+func (s *viewerState) buildEmpireBar(th *theme.Theme, window float32) core.Widget {
 	sty := styleOf(th)
 	// The controls lead, the clock they run beside them. The tick and rate change every tick;
 	// minimum widths give them room to grow so the rest of the bar holds still.
@@ -86,20 +92,29 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	if s.session.localRunner != nil {
 		children = append(children, s.docTitleBar(th))
 		emp := s.session.localRunner.EmpireStats()
+		gauge := float32(gclGaugeWidth)
+		if window < wideBarWindow {
+			gauge = narrowGaugeWidth
+		}
 		gcl := compact.gauge(fmt.Sprintf("GCL %d", emp.GCLLevel), "", emp.GCLProgress, emp.GCLTotal, sty.Status.Accent, th)
 		gclTip := fmt.Sprintf("%d / %d control points to GCL %d", emp.GCLProgress, emp.GCLTotal, emp.GCLLevel+1)
-		children = append(children, overlay.Tooltip{Message: gclTip, Child: basic.SizedBox{Width: gclGaugeWidth, Child: gcl}})
-		if gpl := gplGauge(emp, th); gpl != nil {
+		children = append(children, overlay.Tooltip{Message: gclTip, Child: basic.SizedBox{Width: gauge, Child: gcl}})
+		if gpl := gplGauge(emp, gauge, th); gpl != nil {
 			children = append(children, gpl)
 		}
-		children = append(children,
-			// The counts give way first when the window is narrow.
-			basic.Flexible{Child: basic.Text{
-				Content: fmt.Sprintf("•  Colonies %d  Rooms %d  Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps),
-				Style:   widgets.MutedStyle(th).WithMaxLines(1),
-			}},
-		)
-		if rates := energyRates(emp, th); rates != nil {
+		// The counts give way, cut short, when the window is narrow. One too narrow for the
+		// energy figures beside them has those in the counts' tooltip.
+		var counts core.Widget = basic.Text{
+			Content: fmt.Sprintf("•  Colonies %d  Rooms %d  Creeps %d", emp.Colonies, emp.Rooms, emp.Creeps),
+			Style:   widgets.MutedStyle(th).WithMaxLines(1),
+		}
+		rates := energyRates(emp, th)
+		if rates != nil && window < wideBarWindow {
+			counts = overlay.Tooltip{Message: fmt.Sprintf("Energy per tick over the last %d ticks: +%.1f  −%.1f  net %+.1f", emp.EnergyTicks, emp.EnergyIn, emp.EnergyOut, emp.EnergyIn-emp.EnergyOut), Child: counts}
+			rates = nil
+		}
+		children = append(children, basic.Flexible{Child: counts})
+		if rates != nil {
 			// The rates take most of what is left, so the net figure keeps its width.
 			children = append(children, basic.Flexible{Flex: 3, Child: rates})
 		}
@@ -668,11 +683,11 @@ func (s *worldPaneState) minimapTrailing() core.Widget {
 
 // gplGauge is the top bar's GPL gauge, with the figures in its tooltip, or nil before the bot
 // has processed any power.
-func gplGauge(emp lua.EmpireStats, th *theme.Theme) core.Widget {
+func gplGauge(emp lua.EmpireStats, width float32, th *theme.Theme) core.Widget {
 	if emp.GPLLevel == 0 && emp.GPLProgress == 0 {
 		return nil
 	}
 	gpl := compact.gauge(fmt.Sprintf("GPL %d", emp.GPLLevel), "", emp.GPLProgress, emp.GPLTotal, resourceInk(th, engine.ResourcePower), th)
 	tip := fmt.Sprintf("%s / %s power processed to GPL %d", groupThousands(emp.GPLProgress), groupThousands(emp.GPLTotal), emp.GPLLevel+1)
-	return overlay.Tooltip{Message: tip, Child: basic.SizedBox{Width: gclGaugeWidth, Child: gpl}}
+	return overlay.Tooltip{Message: tip, Child: basic.SizedBox{Width: width, Child: gpl}}
 }

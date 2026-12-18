@@ -17,26 +17,6 @@ import (
 	"go-screeps/internal/lua"
 )
 
-// quickSnapshot is F5 and F9, and Quicksave and Quickload: the quick slot, a checkpoint that
-// does not change which world the document is. Quickload asks first to save unsaved ticks.
-func (s *viewerState) quickSnapshot(load bool) {
-	store, err := lua.DefaultSnapshotStore()
-	if err != nil {
-		s.toast(err.Error())
-		return
-	}
-	if !load {
-		info, err := s.saveSnapshot(store, lua.QuickSlot, "Quicksave")
-		if err != nil {
-			s.toast(err.Error())
-			return
-		}
-		s.toast(savedMessage(info))
-		return
-	}
-	s.openSlot(store, lua.QuickSlot)
-}
-
 func (s *viewerState) toast(message string) {
 	overlay.ShowToast(s.Context(), overlay.Toast{Message: message})
 }
@@ -55,10 +35,6 @@ func (s *viewerState) saveSnapshot(store lua.SnapshotStore, id, name string) (lu
 // let go.
 func (s *viewerState) openSlot(store lua.SnapshotStore, id string) {
 	sf, err := store.Load(id)
-	if errors.Is(err, os.ErrNotExist) && id == lua.QuickSlot {
-		s.toast("No quicksave yet. Press F5 to save.")
-		return
-	}
 	if err != nil {
 		s.toast(err.Error())
 		return
@@ -225,13 +201,12 @@ func (d snapshotDialog) CreateState() core.State { return &snapshotDialogState{d
 type snapshotDialogState struct {
 	core.StateBase
 	dialog snapshotDialog
-	slots  []lua.SnapshotInfo // the named saved worlds, newest first
-	quick  lua.SnapshotInfo   // the quick slot; its ID is "" when there is none
-	// selected is the saved world picked in Open World; worlds are those read for its map
-	// and bots, reading those being read.
+	slots  []lua.SnapshotInfo // the saved worlds, newest first
+	counts map[string]int     // how many checkpoints each has
+	// selected is the saved world picked in Open World, and read those read for their map and
+	// bots.
 	selected string
-	worlds   map[string]savedWorld
-	reading  map[string]bool
+	read     worldReader
 	// name is the Save As or Rename field.
 	name     field.InputController
 	nameText string
@@ -248,7 +223,6 @@ type snapshotDialogState struct {
 }
 
 func (d *snapshotDialogState) InitState() {
-	d.worlds, d.reading = map[string]savedWorld{}, map[string]bool{}
 	d.refresh()
 	if d.dialog.mode == modeSaveAs {
 		d.beginSaveAs()
@@ -262,13 +236,9 @@ func (d *snapshotDialogState) refresh() {
 		d.message = err.Error()
 		return
 	}
-	d.slots, d.quick = nil, lua.SnapshotInfo{}
+	d.slots, d.counts = slots, map[string]int{}
 	for _, slot := range slots {
-		if slot.ID == lua.QuickSlot {
-			d.quick = slot
-			continue
-		}
-		d.slots = append(d.slots, slot)
+		d.counts[slot.ID] = d.dialog.store.CountCheckpoints(slot.ID)
 	}
 	if _, ok := d.slot(d.selected); !ok {
 		d.selected = ""
@@ -293,34 +263,15 @@ func (d *snapshotDialogState) slot(id string) (lua.SnapshotInfo, bool) {
 func (d *snapshotDialogState) pick(id string) {
 	d.selected, d.confirm, d.message, d.renaming = id, "", "", false
 	info, ok := d.slot(id)
-	if !ok || info.Problem != "" || d.reading[id] {
-		return
+	if ok && info.Problem == "" {
+		d.read.read(d.dialog.store, id, d.Poster(), d.SetState)
 	}
-	if _, ok := d.worlds[id]; ok {
-		return
-	}
-	d.reading[id] = true
-	store, post := d.dialog.store, d.Poster()
-	go func() {
-		w := readSavedWorld(store, id)
-		post(func() {
-			d.SetState(func() {
-				d.worlds[id] = w
-				delete(d.reading, id)
-			})
-		})
-	}()
 }
 
 // open closes the dialog and opens the saved world picked.
 func (d *snapshotDialogState) open() {
 	d.dialog.close()
 	d.dialog.viewer.openSlot(d.dialog.store, d.selected)
-}
-
-func (d *snapshotDialogState) quickload() {
-	d.dialog.close()
-	d.dialog.viewer.quickSnapshot(true)
 }
 
 // beginNewWorld turns this dialog into the New World dialog.
@@ -336,6 +287,7 @@ func (d *snapshotDialogState) deleteSelected() {
 	id := d.selected
 	err := d.dialog.store.Delete(id)
 	if err == nil {
+		err = d.dialog.store.DropCheckpoints(id)
 		d.dialog.viewer.forgetSlot(id)
 	}
 	d.done(err)
@@ -407,9 +359,13 @@ func (d *snapshotDialogState) saveAs() {
 		return
 	}
 	v := d.dialog.viewer
+	message := savedMessage(info)
+	if err := savedAs(d.dialog.store, v.doc, info.ID); err != nil {
+		message = err.Error()
+	}
 	v.openedSlot(info)
 	d.dialog.close()
-	v.toast(savedMessage(info))
+	v.toast(message)
 	if d.dialog.then != nil {
 		d.dialog.then()
 	}
@@ -475,6 +431,6 @@ func (s *viewerState) forgetSlot(id string) {
 	if s.doc.Slot != id {
 		return
 	}
-	s.SetState(func() { s.doc = lua.WorldDocument{Suggested: s.doc.Name} })
+	s.SetState(func() { s.doc = lua.NewUntitled(s.doc.Name, 0) })
 	s.syncViewerState()
 }

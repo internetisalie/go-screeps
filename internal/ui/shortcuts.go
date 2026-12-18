@@ -23,7 +23,7 @@ func speedShortcut(i int) interact.Shortcut {
 }
 
 // viewerShortcuts binds the keys that work on every page of a local simulation: Ctrl+digit for the
-// pages, Space to play or pause, Alt+digit for the speed, F5 to quicksave and F9 to quickload. A
+// pages, Space to play or pause, Alt+digit for the speed, F5 to add a checkpoint and F9 to go back to the latest. A
 // focused text field keeps Space (interact.Actions).
 func (s *viewerState) viewerShortcuts(child core.Widget) core.Widget {
 	runner := s.session.localRunner
@@ -41,8 +41,8 @@ func (s *viewerState) viewerShortcuts(child core.Widget) core.Widget {
 		interact.Action{Label: "Play or pause", Shortcut: interact.Shortcut{Key: input.KeySpace}, OnInvoke: func() {
 			s.update(func() { runner.SetPaused(!runner.Paused()) })
 		}},
-		interact.Action{Label: "Quicksave", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: func() { s.quickSnapshot(false) }},
-		interact.Action{Label: "Quickload", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: func() { s.quickSnapshot(true) }},
+		interact.Action{Label: "Add checkpoint", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: s.addCheckpoint},
+		interact.Action{Label: "Go back to the latest checkpoint", Shortcut: interact.Shortcut{Key: input.KeyF9}, OnInvoke: s.goBackToLatest},
 	)
 	return interact.Actions{Child: child, Actions: actions}
 }
