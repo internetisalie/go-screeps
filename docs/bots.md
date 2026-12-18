@@ -298,7 +298,8 @@ dead pairs are replaced before the economy's wants. A
 healer goes first and each attacker follows one, which keeps beside it and heals it; the attacker hits the
 bank only with its healer beside it and half its hits. Haulers set out instead of more pairs once an attacker is out
 and the bank is within their trip, spawning and 50 ticks of breaking; the attackers hold the last blow until the
-haulers within 3 of the bank can carry all its power, since its ruin lasts 10 ticks. Haulers take the power
+haulers within 3 of the bank can carry all its power, since its ruin lasts 10 ticks, or until 20 ticks before
+the bank decays, when the haulers there take what they can. Haulers take the power
 from the ruin or the ground to the storage; every party creep is recycled once the colony is done with the
 bank.
 

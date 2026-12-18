@@ -33,6 +33,9 @@ local CREEP_LIFE <const> = 1500
 -- Another colony may take a bank whose claim has not been renewed for this long; armed hostiles
 -- seen in a bank's room keep colonies away this long.
 local CLAIM_TICKS <const> = 100
+-- Within this many ticks of the bank decaying, the attackers stop holding the last blow and take
+-- what the haulers there can carry.
+local HOLD_UNTIL <const> = 20
 local HOSTILE_TICKS <const> = 300
 local RANGE1 <const> = { range = 1, reusePath = 20 }
 local RANGE3 <const> = { range = 3, reusePath = 20 }
@@ -380,7 +383,8 @@ end
 
 ---Whether the attackers at bank in room would break it this tick before the haulers waiting
 ---within 3 of it can carry its power: they hold the last blow until enough have come, since the ruin it leaves
----lasts 10 ticks and power on the ground decays.
+---lasts 10 ticks and power on the ground decays; but not once the bank is about to decay with
+---some hauler there, which takes what it can.
 ---@param room Room
 ---@param bank StructurePowerBank
 ---@return boolean
@@ -394,6 +398,7 @@ function PowerBanks.hold(room, bank)
             space = space + (h.store and h.store:getFreeCapacity() or 0)
         end
     end
+    if space > 0 and bank.ticksToDecay and bank.ticksToDecay <= HOLD_UNTIL then return false end
     return (bank.hits or 0) <= dps and space < (bank.power or 0)
 end
 

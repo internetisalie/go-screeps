@@ -53,8 +53,11 @@ local here = { creep("bankAttacker", 20, 0) }
 local room = { find = function() return here end }
 check(P.hold(room, { id = "b", hits = 601, power = 1000 }), false, "one more blow leaves it standing")
 check(P.hold(room, { id = "b", hits = 600, power = 1000 }), true, "the next blow breaks it, no hauler")
+check(P.hold(room, { id = "b", hits = 600, power = 1000, ticksToDecay = 5 }), true, "about to decay, but no hauler to take it")
 here[2] = creep("bankHauler", 0, 800)
 check(P.hold(room, { id = "b", hits = 600, power = 1000 }), true, "800 of room for 1,000 power")
+check(P.hold(room, { id = "b", hits = 600, power = 1000, ticksToDecay = 21 }), true, "21 ticks before the bank decays")
+check(P.hold(room, { id = "b", hits = 600, power = 1000, ticksToDecay = 20 }), false, "20 ticks before: take the 800")
 here[3] = creep("bankHauler", 0, 200)
 check(P.hold(room, { id = "b", hits = 600, power = 1000 }), false, "room for all of it")
 here[3].pos = { getRangeTo = function() return 4 end }

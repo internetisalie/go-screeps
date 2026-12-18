@@ -29,7 +29,7 @@ local M = {
     roles = {
         scout = { priority = 301, minCost = 50, deferrable = true, body = Colony.buildScoutBody, run = runScout,
             spawnMemory = function(c)
-                if c.memory.scoutTarget then return { targetRoom = c.memory.scoutTarget } end
+                if c.facts.scoutNeighbours or not c.facts.explore then return { targetRoom = c.memory.scoutTarget } end
                 return { explore = true }
             end },
     },

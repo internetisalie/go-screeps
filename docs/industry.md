@@ -369,7 +369,7 @@ rooms and can go in either order; Phase 5 needs both.
    the bank with the most power that the fewest attacker and healer pairs it can build crack before it
    decays, worth more at 50 energy a unit than the party; haulers follow once an attacker is out and
    the bank is near breaking, and the attackers hold the last blow until the haulers can carry the
-   power. [bots.md](bots.md#starter) has the rules (`bots/powerbanks_test.go`,
+   power or the bank is about to decay. [bots.md](bots.md#starter) has the rules (`bots/powerbanks_test.go`,
    `bots/scenarios/powerbanks.lua`).
 8. **`starter` power.** Done (`bots/shared/power.lua`): the planner puts the power spawn beside the
    storage and the observer near it at RCL 8; the hub stocks the power spawn while the colony holds
