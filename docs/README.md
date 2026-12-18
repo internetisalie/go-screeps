@@ -31,8 +31,6 @@ named; `CQ-` items are in [quality.md](quality.md#open):
 
 - **Bot tuning** from [strategy.md](strategy.md) Open: rooms with far sources late to RCL 3; then a
   stored-energy budget, first checking on the industry preset that trade or labs ever starve spawning.
-- **Checkpoints** in place of Quicksave ([ui.md](ui.md#snapshots), UC-1.6): each world keeps its own history
-  to go back to, or to open as a new world.
 - **Comparing branches** (candidate, not decided): two bot versions from one checkpoint, side by side in the
   viewer. Waits for checkpoints to have been used.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
