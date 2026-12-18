@@ -241,19 +241,19 @@ Each bot's starting room is in safe mode for its first 20,000 ticks, as a first 
 (`SpawnBot`; engine-parity.md), so neither bot can harm the other before then. Matches run 60,000 ticks
 so that 40,000 follow it.
 
-The baseline, seeds 1–10 over 60,000 ticks (`cmd/sim-bench/testdata/measure-baseline.json`), with the
-raider before and after it took the starter's economy and defence:
+The baseline, seeds 1–10 over 60,000 ticks (`cmd/sim-bench/testdata/measure-baseline.json`), in a world
+of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
-| Median | Starter | Raider, its own economy | Raider, the starter's economy |
-|---|---|---|---|
-| RCL 2 / 3 / 4 | tick 632 / 9,827 / 35,095 (10 of 10 reach RCL 4) | 874 / none / none | 560 / 10,447 / 39,791 (RCL 4 on 8 of 10) |
-| Energy per tick, match / last 1,000 | 66.5 / 116.1 | 5.7 / 0 | 19.4 / 19.9 |
-| Rooms, spawns at the end | 3–4 rooms, 3–4 spawns | none | 1 room, 1 spawn |
-| Kept its colony | 10 of 10 | 0 of 10: lost between ticks 20,059 and 21,972 | 9 of 10: lost at 53,799 |
+| Median | Starter | Raider |
+|---|---|---|
+| RCL 2 / 3 / 4 | tick 589 / 9,448 / 34,815 (10 of 10 reach RCL 4) | 545 / 10,542 / 40,425 (RCL 4 on 9 of 10) |
+| Energy per tick, match / last 1,000 | 61.7 / 105.4 | 19.4 / 19.9 |
+| Rooms, spawns at the end | 3–4 rooms, 3–4 spawns (3 on seeds 1 and 6) | 1 room, 1 spawn |
+| Kept its colony | 10 of 10 | 9 of 10: lost at 47,422 on seed 8 |
 
-Against the raider on its own economy the starter reached RCL 4 at 29,345 and harvested 69.7 a tick: the
-mixed raider slows it, so the measure tests its defence again. The raider's economy is the starter's but
-its room is one: the starter adds remote rooms (`remotes`), which the raider's mix leaves out.
+The raider's economy is the starter's but its room is one: the starter adds remote rooms (`remotes`),
+which the raider's mix leaves out. Where the starter holds 3 rooms it harvests about 54 a tick against 60
+to 73 with 4.
 
 The comparisons below were measured over 30,000 ticks with starting rooms not in safe mode, the setup in
 which they were decided.
@@ -379,12 +379,12 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Changing a composition during a match** would be bot configuration: the Bots rail's Change script
   dialog offers the starter, the raider and folders, not mixes.
 
-- **Far sources are under-hauled at low capacity.** Haulers are capped at 3 a source, for CPU: on seed 1
-  the raider's room has a source 75 tiles from its spawn, mostly through swamp, which wants 24 haulers of
-  200 at 300 capacity and gets 6. The room reaches RCL 3 at 14,342 and seeds 2 and 4 at 17,633 and 16,192
-  (median 10,447). Building the roads on those routes before other sites did not bring RCL 3 sooner
-  (15,024, 17,845 and 17,575), likely because the roads take RCL 2's energy from extensions and
-  upgrading and pay back later. Not yet known what limits these rooms.
+- **Rooms with far sources reach RCL 3 late.** The raider's room reaches RCL 3 at 13,346 on seed 2 and
+  12,096 on seed 4 (median 10,542). Not the hauler cap (`MAX_HAULERS_PER_SOURCE`, 3 a source): at 6 or
+  with none, seeds 1–10 reach RCL 3 within 260 ticks of it (13,393 and 12,005), and 6 and none play
+  identically, so the plan never asks for more than 6. Building the roads on those routes before other
+  sites did not bring RCL 3 sooner either, likely because the roads take RCL 2's energy from extensions
+  and upgrading and pay back later. Not yet known what limits these rooms.
 - **Early defence in a room without safe mode.** A room claimed after the first has none. On the 30,000-tick
   setup without safe mode, the raider took the starter's only spawn on seed 8 at tick 1,804: a 190-energy
   melee defender loses to a skirmisher that kites it and to a 2-ATTACK brawler, and putting the first
