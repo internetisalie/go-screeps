@@ -33,6 +33,8 @@ the work that improves what is there:
 - **Strategy contracts** (CQ-16): arbiters tested apart. Before the bot tuning below.
 - **Bot tuning** from [strategy.md](strategy.md) Open: far sources under-hauled, early defence without
   safe mode, starvation of wants, a stored-energy budget.
+- **Snapshot dialog refinement** ([ui.md](ui.md#snapshots), UC-1.6): the Simulation Snapshots dialog
+  reworked as the New World dialog was; what changes is still to be settled.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
 - **Splitting large files** (CQ-13 to CQ-15, CQ-18, CQ-19) when work next goes into them: CQ-14 with a
   large renderer change, CQ-13 with a large API change (new bindings go in a file of their own from now
