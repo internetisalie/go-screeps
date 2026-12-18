@@ -227,7 +227,7 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 		}
 	}
 	s.syncViewerState()
-	runner.SetBeforeEdit(s.keepBeforeEdit)
+	runner.SetBeforeEdit(func(d lua.SnapshotDraft, what string) { s.keepBeforeEdit(runner, d, what) })
 	s.applySnapshot(snap)
 	s.simHeld = true
 	s.releaseSim()

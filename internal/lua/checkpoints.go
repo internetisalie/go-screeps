@@ -44,15 +44,42 @@ func (s SnapshotStore) Checkpoints(id string) (SnapshotStore, error) {
 	return SnapshotStore{Dir: filepath.Join(s.Dir, "checkpoints", id)}, nil
 }
 
+// Lineage are the checkpoints the world came from, the latest first. Every save keeps them, so a
+// world opened from one, or gone back to a checkpoint, goes on from there.
+func (r *LocalRunner) Lineage() []string {
+	if l := r.lineage.Load(); l != nil {
+		return *l
+	}
+	return nil
+}
+
+// SetLineage says which checkpoints the world came from: Lineage of the one just made of it.
+func (r *LocalRunner) SetLineage(ids []string) { r.lineage.Store(&ids) }
+
+// Lineage is that of the world a checkpoint holds: the checkpoint, then its ancestors.
+func (i SnapshotInfo) Lineage() []string { return append([]string{i.ID}, i.Ancestors...) }
+
 // AddCheckpoint keeps d as a checkpoint of history id, dropping the oldest of its kind past
-// MaxCheckpoints. what describes it.
+// MaxCheckpoints. what describes it. The caller has the runner d was captured from go on
+// from the checkpoint (SetLineage).
 func (s SnapshotStore) AddCheckpoint(id string, d SnapshotDraft, what string, auto bool) (SnapshotInfo, error) {
 	c, err := s.Checkpoints(id)
 	if err != nil {
 		return SnapshotInfo{}, err
 	}
 	d.Info.Auto = auto
-	info, err := c.SaveDraft(d, "", what)
+	d.Info.Ancestors = nil
+	for _, a := range d.state.Lineage {
+		// One deleted, or of another world's history, is nobody's parent again.
+		if p, err := c.path(a); err == nil {
+			if _, err := os.Stat(p); err == nil {
+				d.Info.Ancestors = append(d.Info.Ancestors, a)
+			}
+		}
+	}
+	d.Info.ID = newSnapshotID()
+	d.state.Lineage = d.Info.Lineage()
+	info, err := c.SaveDraft(d, d.Info.ID, what)
 	if err != nil {
 		return SnapshotInfo{}, err
 	}

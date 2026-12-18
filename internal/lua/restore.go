@@ -39,6 +39,7 @@ func (r *LocalRunner) PrepareRestore(sf *SaveFile, home string) (*LocalRunner, e
 		return nil, fmt.Errorf("snapshot has no room %q", home)
 	}
 	next := NewLocalRunner(world, home)
+	next.SetLineage(sf.Lineage)
 	r.stateMu.RLock()
 	next.embedded = r.embedded
 	r.stateMu.RUnlock()

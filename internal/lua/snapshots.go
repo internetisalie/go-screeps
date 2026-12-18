@@ -28,7 +28,11 @@ type SnapshotInfo struct {
 	Created            time.Time
 	Rooms, Creeps, GCL int
 	// Auto marks a checkpoint the viewer took by itself.
-	Auto    bool   `json:",omitempty"`
+	Auto bool `json:",omitempty"`
+	// Ancestors are the checkpoints this one came from, the latest first. They may have been
+	// deleted since, so its parent is the first still there.
+	Ancestors []string `json:",omitempty"`
+
 	Size    int64  `json:"-"`
 	Problem string `json:"-"`
 }

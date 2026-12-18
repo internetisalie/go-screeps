@@ -61,6 +61,7 @@ type LocalRunner struct {
 	held map[string]heldBot
 	// sandboxTick is the tick of the last sandbox edit kept for SetBeforeEdit, under stepMu.
 	sandboxTick int64
+	lineage     atomic.Pointer[[]string] // Lineage
 
 	// debugMu guards the debugger session (debug.go) and its state.
 	debugMu        sync.Mutex

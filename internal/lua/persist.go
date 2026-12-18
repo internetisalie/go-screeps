@@ -88,6 +88,8 @@ type SaveFile struct {
 	// Bots are the bots and their scripts, empty for a world without bots and nil in a save made
 	// before bots could change.
 	Bots []SavedBot `json:"bots"`
+	// Lineage are the checkpoints the world came from, the latest first (LocalRunner.Lineage).
+	Lineage []string `json:"lineage,omitempty"`
 }
 
 // luaValueToGo converts a Lua value to a JSON-safe Go value.
@@ -390,6 +392,7 @@ func (r *LocalRunner) captureStateLocked() SaveFile {
 		Buckets:  buckets,
 		Viewer:   vs,
 		Bots:     r.savedBotsLocked(),
+		Lineage:  r.Lineage(),
 	}
 	r.addHeldLocked(&sf)
 	return sf
@@ -461,6 +464,7 @@ func (r *LocalRunner) ApplySavedBots(sf *SaveFile) {
 	r.stepMu.Lock()
 	defer r.stepMu.Unlock()
 	defer r.holdSavedLocked(sf)
+	r.SetLineage(sf.Lineage)
 	for _, vm := range r.bots {
 		if vm == nil {
 			continue

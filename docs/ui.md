@@ -598,8 +598,12 @@ the format is in [engine.md](engine.md#persistence). Local simulations only.
   picked, the newest to begin with: its tick, how many ticks ago or ahead, what it holds, its map and
   its bots. **Add checkpoint (F5)**, **Delete**, which asks first, **Open as new world**, an Untitled
   world with no checkpoints, and **Go back to *tick***, which first keeps the world as it is as a
-  checkpoint, so going back can be undone. The list is in time order and does not show where the world
-  branched.
+  checkpoint, so going back can be undone. Lines
+  left of the rows join each checkpoint to the one it came from, as `git log --graph` does
+  (`checkpoint_graph.go`): the line to the world now is blue and stays leftmost, the branches it left
+  by going back are grey. Every save keeps the checkpoints its world came from
+  (`lua.LocalRunner.Lineage`), so a world closed without saving and opened again branches from where
+  it was saved. One whose parent is deleted joins the nearest ancestor left.
 - **Save changes?** Whatever replaces the world (Open, Load file…, Open as new world, Start world,
   Start scene; not going back to a checkpoint, which keeps the document) closes its dialog first and
   then, if the world has unsaved changes, asks in a small alert (`viewerState.replaceWorld`): "Save

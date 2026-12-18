@@ -169,3 +169,45 @@ func TestCheckpointAsNewWorld(t *testing.T) {
 		t.Fatalf("%d checkpoints outlive their world", n)
 	}
 }
+
+// Going back branches: what follows comes from the checkpoint gone back to, also after the world
+// is opened again from its save.
+func TestCheckpointsBranch(t *testing.T) {
+	tt, tick, _ := viewerTester(t)
+	saveNewAs(tt, "Mine")
+	tt.Key(input.KeyF5, 0)
+	tt.Settle()
+	kept := tick()
+	step(tt, tick, 2)
+	tt.Key(input.KeyF9, 0)
+	tt.WaitUntil(func() bool { return tick() == kept }, 10*time.Second)
+	tt.Settle()
+	step(tt, tick, 1)
+	tt.Tap("Save world")
+	tt.Settle()
+	tt.Key(input.KeyF5, 0)
+	tt.Settle()
+	tt.Tap("Open world")
+	tt.Settle()
+	tt.Tap("Open")
+	tt.Settle()
+	step(tt, tick, 1)
+	tt.Key(input.KeyF5, 0)
+	tt.Settle()
+
+	store, worlds := savedWorlds(t)
+	c, err := store.Checkpoints(worlds[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := c.List()
+	if err != nil || len(all) != 4 {
+		t.Fatalf("want three checkpoints and the one before going back: %+v, %v", all, err)
+	}
+	first := all[3].ID
+	for i, p := range all[:3] {
+		if len(p.Ancestors) != 1 || p.Ancestors[0] != first {
+			t.Errorf("checkpoint %d at tick %d came from %v, want only %s", i, p.Tick, p.Ancestors, first)
+		}
+	}
+}

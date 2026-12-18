@@ -12,6 +12,7 @@ import (
 	"github.com/bankai-tensei/gowaku/semantics"
 	"github.com/bankai-tensei/gowaku/theme"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
+	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 
 	"go-screeps/internal/lua"
@@ -136,23 +137,21 @@ func (d *checkpointDialogState) Build(ctx core.BuildContext) core.Widget {
 		basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: body})}
 }
 
-// The kinds of dot on the timeline: the world now, a checkpoint of the player's and an automatic
-// one.
-type timelineDot int
-
-const (
-	dotNow timelineDot = iota
-	dotOwn
-	dotAuto
-)
-
 const timelineRow = 42
 
-// rows are the timeline: the world now, then its checkpoints.
+// rows are the timeline: the world now, then its checkpoints, with the graph of which came from
+// which.
 func (d *checkpointDialogState) rows(th *theme.Theme) []core.Widget {
 	sty := styleOf(th)
+	graph, lanes := layOutCheckpoints(d.dialog.viewer.session.localRunner.Lineage(), d.all)
+	part := func(i int, dot timelineDot) checkpointGraph {
+		return checkpointGraph{
+			row: graph[i], lanes: lanes, dot: dot, live: sty.Status.Info, other: sty.Text.Secondary,
+			now: sty.Status.Warning, hollow: th.Color.Raised,
+		}
+	}
 	now := basic.Row{Spacing: 12, Cross: layout.CrossCenter, Children: timelineText(th, d.dialog.viewer.snap.GameTime, "Now", "", sty.Text.Primary)}
-	out := []core.Widget{timelineItem(th, dotNow, true, len(d.all) == 0, basic.Padding{Insets: geom.Symmetric(12, 0), Child: now})}
+	out := []core.Widget{timelineItem(part(0, dotNow), basic.Padding{Insets: geom.Symmetric(12, 0), Child: now})}
 	for i, p := range d.all {
 		dot, ink, what := dotOwn, sty.Text.Primary, p.Name
 		if p.Auto {
@@ -179,7 +178,7 @@ func (d *checkpointDialogState) rows(th *theme.Theme) []core.Widget {
 				}.Widget()}
 			},
 		}
-		out = append(out, timelineItem(th, dot, false, i == len(d.all)-1, card))
+		out = append(out, timelineItem(part(i+1, dot), card))
 	}
 	if len(d.all) == 0 {
 		out = append(out, basic.Padding{Insets: geom.Insets{Left: 44, Top: 8}, Child: widgets.Muted(th, "No checkpoints yet. F5 adds one.")})
@@ -196,26 +195,11 @@ func timelineText(th *theme.Theme, tick int64, what, when string, ink geom.Color
 	}
 }
 
-// timelineItem is a row of the timeline: its dot on the line that joins the rows, then child.
-func timelineItem(th *theme.Theme, dot timelineDot, first, last bool, child core.Widget) core.Widget {
-	sty := styleOf(th)
-	const size = 11
-	mark := basic.Container{Width: size, Height: size, Radius: size / 2., Color: sty.Status.Info}
-	switch dot {
-	case dotNow:
-		mark.Color = sty.Status.Warning
-	case dotAuto:
-		mark.Color, mark.Border = th.Color.Raised, paint.Stroke{Width: 2, Color: sty.Text.Secondary}
-	}
-	line := func(none bool) core.Widget {
-		half := basic.SizedBox{Width: 2, Height: (timelineRow - size) / 2.}
-		if !none {
-			half.Child = basic.Container{Color: sty.Surface.Border}
-		}
-		return half
-	}
+// timelineItem is a row of the timeline: its part of the graph, then child.
+func timelineItem(g checkpointGraph, child core.Widget) core.Widget {
+	width := float32(g.lanes)*graphLane + 6
 	return basic.SizedBox{Height: timelineRow, Child: basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
-		basic.SizedBox{Width: 20, Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossCenter, Children: []core.Widget{line(first), mark, line(last)}}},
+		basic.SizedBox{Width: width, Height: timelineRow, Child: control.CustomPaint{Painter: g}},
 		basic.Expanded{Child: child},
 	}}}
 }

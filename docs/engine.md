@@ -377,6 +377,7 @@ viewer's `-db -migrate`, and `sim-bench -db`).
 | `cpuBuckets` | Each bot's bucket; a bot missing here starts full. |
 | `bots` | Each bot's name and script: a directory, or a built-in set (`starter`, `raider`) by name. A launch with the default roster and a snapshot restore bring back these bots, including those placed, replaced or removed in the viewer; `-bot` rosters still win at launch. |
 | `viewer` | Camera, room, speed, pause and bookmarks. |
+| `lineage` | The checkpoints the world came from, the latest first. |
 | `snapshot` | Name, tick and summary, for named snapshots and checkpoints. |
 
 Writes are atomic (temp file, fsync, rename). The viewer autosaves every 100 ticks and on exit to

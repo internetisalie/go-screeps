@@ -29,16 +29,23 @@ func (s *viewerState) checkpoint(what string, auto bool) (lua.SnapshotInfo, erro
 	if err != nil {
 		return lua.SnapshotInfo{}, err
 	}
-	return store.AddCheckpoint(s.doc.HistoryID(), draft, what, auto)
+	info, err := store.AddCheckpoint(s.doc.HistoryID(), draft, what, auto)
+	if err == nil {
+		s.session.localRunner.SetLineage(info.Lineage())
+	}
+	return info, err
 }
 
-// keepBeforeEdit keeps d, the world before an edit hard to undo, with its checkpoints
+// keepBeforeEdit keeps d, runner's world before an edit hard to undo, with its checkpoints
 // (lua.LocalRunner.SetBeforeEdit). It may run off the UI goroutine, so it takes the world's
 // history from d and not from the viewer.
-func (s *viewerState) keepBeforeEdit(d lua.SnapshotDraft, what string) {
+func (s *viewerState) keepBeforeEdit(runner *lua.LocalRunner, d lua.SnapshotDraft, what string) {
 	store, err := lua.DefaultSnapshotStore()
 	if err == nil {
-		_, err = store.AddCheckpoint(d.Document().HistoryID(), d, what, true)
+		var info lua.SnapshotInfo
+		if info, err = store.AddCheckpoint(d.Document().HistoryID(), d, what, true); err == nil {
+			runner.SetLineage(info.Lineage())
+		}
 	}
 	if err != nil {
 		log.Printf("checkpoint %q: %v", what, err)
