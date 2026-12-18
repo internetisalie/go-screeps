@@ -419,8 +419,15 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Starvation of wants.** Needs above wants are intended to starve wants. The decision log warns when a
   want waits 3,000 ticks (`starveAfter`); nothing yet acts on it. A flat-valued want whose body grows with
   capacity starves at RCL 7–8: the hub (16 CARRY, 1,200 energy) scored about 6 against an upgrader's 10
-  and went thousands of ticks unspawned on the industry preset, which is why it is a need. Recommended:
-  check the other flat-valued wants (claimer, pioneers, reserver, wave members) the same way.
+  and went thousands of ticks unspawned on the industry preset, which is why it is a need. From capacity
+  1,300 the pioneer (5.8), standing guard (4.2), reserver (4.1), wave members (1.4–3.3) and remote builder
+  (2.3) all score below an upgrader (7.1); the claimer (8.4) and scouts do not. Over seeds 1–10 the warning
+  fires 0–5 times a match: mostly the standing guard (the raider's in 5 seeds just after its safe mode
+  ends; the starter's second room in 4), then upgraders and builders while the spawn is simply busy, and
+  rarely the remote builder, reserver and pioneer. Making the guard a need cost the starter 2.5 energy a
+  tick over the match and 6 over its last 1,000, and the raider reached RCL 4 later on 6 seeds, with no
+  colony saved: nothing attacks hard enough in that window to show its worth. Recommended: leave the
+  values; judge the guard with the early-defence setup below.
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.
