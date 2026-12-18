@@ -89,6 +89,9 @@ type newWorldState struct {
 	// picks are what each player of the match runs, by name; a bot on a
 	// directory has none.
 	picks map[string]composition
+	// player is the player whose composition the Players step shows, the first when it names none
+	// of the match's.
+	player string
 	// shape is the world's size and whether it has highway rooms, the launch's to begin with.
 	shape presets.WorldShape
 	// tab is tabPresets or tabScenes. On the Scenes tab, scene is the scene_* function picked,

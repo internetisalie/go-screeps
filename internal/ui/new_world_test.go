@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"go-screeps/bots"
+
 	"github.com/bankai-tensei/gowaku/gowakutest"
 	"github.com/bankai-tensei/gowaku/input"
 	"github.com/bankai-tensei/gowaku/semantics"
@@ -113,12 +115,12 @@ func TestNewWorldDialog(t *testing.T) {
 	}
 }
 
-// On the Players step a player's composition is a stock one or a mix: picking
-// Raider fills in the raider's modules, ticking a module makes a mix, and the
-// world starts with each bot on what was picked for it.
+// On the Players step each player is a card saying what it runs, and the one selected shows its
+// composition: picking Raider fills in the raider's modules, Raiding is one choice of raid or
+// assault, ticking a module ticks what it needs, a module another needs stays on and says why, and
+// the world starts with each bot on what was picked for it.
 func TestNewWorldPlayersPickCompositions(t *testing.T) {
-	tt, tick, shows := viewerTester(t)
-	before := tick()
+	tt, _, shows := viewerTester(t)
 	tt.Tap("Snapshots")
 	tt.Settle()
 	tt.Tap("New world…")
@@ -127,27 +129,41 @@ func TestNewWorldPlayersPickCompositions(t *testing.T) {
 	tt.Settle()
 	tt.Tap("Next: Players")
 	tt.Settle()
-	for _, name := range []string{"Hivemind", "Raider", "Hivemind 2", "Raider 2", "Composition of Raider 2", "expansion"} {
+	for _, name := range []string{"Player Hivemind", "Player Raider", "Player Hivemind 2", "Player Raider 2", "Composition of Hivemind", "expansion for Hivemind", "Raiding of Hivemind", "Starter · Assault", "needed by remotes, expansion, industry, assault"} {
 		if !shows(name) {
 			t.Fatalf("the Players step does not show %q:\n%s", name, tt.Dump())
 		}
 	}
+	tt.Tap("Player Hivemind 2")
+	tt.Settle()
 	tt.Tap("Composition of Hivemind 2")
 	tt.Settle()
 	tt.Tap("Raider")
 	tt.Settle()
-	if !shows("raid for Hivemind 2") || shows("raid for Nobody") {
-		t.Fatalf("no module boxes:\n%s", tt.Dump())
+	if !shows("scouting for Hivemind 2") || shows("expansion for Hivemind") || !shows("needed by raid") || countLabel(tt, "Raider · Raid") < 2 {
+		t.Fatalf("picking Raider for Hivemind 2 did not show its modules, scouting needed by raid, and its card:\n%s", tt.Dump())
 	}
-	tt.Tap("raid for Raider 2")
+
+	tt.Tap("Player Raider 2")
+	tt.Settle()
+	tt.Tap("None")
+	tt.Settle()
+	tt.Tap("scouting for Raider 2") // no longer needed by raid: goes
 	tt.Settle()
 	tt.Tap("expansion for Raider 2")
 	tt.Settle()
-	tt.Tap("economy for Raider 2") // required: stays on
+	tt.Tap("defense for Raider 2") // needed by expansion: stays
+	tt.Settle()
+	tt.Tap("economy for Raider 2") // required: stays
+	tt.Settle()
+	if !shows("Mix · no raiding") || !shows("needed by expansion") {
+		t.Fatalf("Raider 2 is not a mix without raiding, its defense needed by expansion:\n%s", tt.Dump())
+	}
+	tt.Tap("remotes for Raider 2") // brings scouting back
 	tt.Settle()
 	tt.Tap("Next: Start")
 	tt.Settle()
-	for _, want := range []string{"Starter", "Raider", "Mix: defense + economy + scouting + expansion"} {
+	for _, want := range []string{"Starter", "Raider", "Mix: defense + economy + scouting + remotes + expansion"} {
 		if !shows(want) {
 			t.Errorf("the summary does not show %q:\n%s", want, tt.Dump())
 		}
@@ -158,9 +174,8 @@ func TestNewWorldPlayersPickCompositions(t *testing.T) {
 	tt.Tap("Edit players")
 	tt.Settle()
 	if !shows("Composition of Raider 2") {
-		t.Errorf("Edit players did not go back to the Players step:\n%s", tt.Dump())
+		t.Errorf("Edit players did not go back to the Players step, on the player picked:\n%s", tt.Dump())
 	}
-	_ = before
 }
 
 // countLabel is how many nodes on screen are labelled label.
@@ -211,5 +226,27 @@ func TestNewWorldSizeAndHighways(t *testing.T) {
 	tt.Settle()
 	if _, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return strings.Contains(n.Label, "Rooms 441") }); !ok {
 		t.Fatalf("the started world is not 441 rooms:\n%s", tt.Dump())
+	}
+}
+
+// A player's composition keeps to the modules' contracts: one choice per slot, what a module
+// needs ticked with it, and a module that is required or needed staying on.
+func TestCompositionRules(t *testing.T) {
+	raider, _ := compositionOf("raider")
+	assault := raider.withSlot(bots.Slots()[0], "assault")
+	if got := assault.spec(); got != "defense+economy+scouting+assault" {
+		t.Errorf("raider with assault: %s", got)
+	}
+	if got := assault.summary(); got != "Mix · Assault" {
+		t.Errorf("summary %q", got)
+	}
+	if got := raider.withModule("scouting", false).spec(); got != "raider" {
+		t.Errorf("scouting, needed by raid, went: %s", got)
+	}
+	if got := raider.withModule("economy", false).spec(); got != "raider" {
+		t.Errorf("economy, required, went: %s", got)
+	}
+	if got := raider.withSlot(bots.Slots()[0], "").withModule("scouting", false).spec(); got != "defense+economy" {
+		t.Errorf("no raiding, then no scouting: %s", got)
 	}
 }

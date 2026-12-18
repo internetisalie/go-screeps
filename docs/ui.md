@@ -611,12 +611,18 @@ the format is in [engine.md](engine.md#persistence).
   Under both columns the step warns that the current world and its autosave are deleted, before any
   choice is made. Cancel holds the keyboard.
 
-  **Players** is a table, a row for each player: its name and room, a **Composition** dropdown
-  (Starter, Raider, Mix) and a checkbox for each strategy module in `bots.ModuleOrder`. Picking Starter
-  or Raider ticks its modules; ticking or clearing one makes the row a Mix, the modules ticked run in
-  column order by `mix.lua` ([strategy.md](strategy.md#where-the-bots-stand)). Economy is always
-  ticked. A bot on a folder shows the folder instead. A new seed keeps the picks; another choice of
-  world resets them.
+  **Players** lists the players as cards, each with its name, room and what it runs ("Starter ·
+  Assault", "Mix · no raiding"); the card pressed, the first to begin with, shows its composition
+  beside the list. That is a **Composition** dropdown (Starter, Raider, Merchant, Mix), a choice for
+  each slot, a fact more than one module provides (`bots.Slots`: **Raiding** is None, Raid or
+  Assault), and a checkbox for each other strategy module in `bots.ModuleOrder`. Picking a stock
+  composition ticks its modules; any change makes it a Mix, the modules ticked run in list order by
+  `mix.lua` ([strategy.md](strategy.md#where-the-bots-stand)). The dialog keeps to the modules'
+  contracts (`bots.Contracts`, read from their `provides`, `needs` and roles): ticking a module or
+  choosing a slot ticks what it needs (`bots.WithNeeds`), and a module that is required (economy) or
+  that a ticked module needs (`bots.NeededBy`) is grey, locked, and says why ("needed by raid"), so
+  no mix it makes fails `compose_check` at load. A bot on a folder shows the folder instead. A new
+  seed keeps the picks; another choice of world resets them.
 
   **Start** sums up the world and each player's composition beside the map, with **Edit world** and
   **Edit players** to go back, and **Start world** runs that very world (`viewerSession.openMatch`) with the picked compositions, so the same

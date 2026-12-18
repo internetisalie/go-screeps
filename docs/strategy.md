@@ -346,8 +346,10 @@ Without remotes and expansion the starter's economy and defence earn what the ra
 starter's income, all of it from one room. With raid and scouting on top, the raider beat that mix twice and
 lost to it never; the starter beat each once. Every loss came after 53,000 ticks.
 
-The viewer's New World dialog has a Players step, a table of each player's composition: Starter, Raider or
-a mix of the modules ticked, run in `bots.ModuleOrder` ([ui.md](ui.md#snapshots)). A composition is fixed
+The viewer's New World dialog has a Players step for each player's composition: Starter, Raider, Merchant
+or a mix of the modules ticked, run in `bots.ModuleOrder` ([ui.md](ui.md#snapshots)). It reads the
+modules' contracts (`bots.Contracts`), so a slot (raid or assault) is one choice and a module brings what
+it needs. A composition is fixed
 for the match, so the bot card does not name it.
 
 ## Steps
