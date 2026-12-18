@@ -399,8 +399,10 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   identically, so the plan never asks for more than 6. Building the roads on those routes before other
   sites did not bring RCL 3 sooner either, likely because the roads take RCL 2's energy from extensions
   and upgrading and pay back later. Not yet known what limits these rooms.
-- **Early defence in a room without safe mode.** A room claimed after the first has none. On the 30,000-tick
-  setup without safe mode, the raider took the starter's only spawn on seed 8 at tick 1,804: a 190-energy
+- **Early defence in a room without safe mode.** A room claimed after the first has none. `sim-bench
+  -measure 1-10 -ticks 60000 -no-safe-mode` starts both rooms without it: the raider takes the starter's
+  only spawn on seed 2 at tick 1,656, and the starter keeps the other nine (median RCL 4 at 24,195, 51.7
+  energy a tick). On an earlier 30,000-tick setup the raider took seed 8 at tick 1,804: a 190-energy
   melee defender loses to a skirmisher that kites it and to a 2-ATTACK brawler, and putting the first
   defender before the bootstrap harvester made it fall sooner (tick 1,406). Recommended: ranged defenders
   that hold near the spawn, when the measure covers a room claimed under attack.
@@ -426,8 +428,9 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   ends; the starter's second room in 4), then upgraders and builders while the spawn is simply busy, and
   rarely the remote builder, reserver and pioneer. Making the guard a need cost the starter 2.5 energy a
   tick over the match and 6 over its last 1,000, and the raider reached RCL 4 later on 6 seeds, with no
-  colony saved: nothing attacks hard enough in that window to show its worth. Recommended: leave the
-  values; judge the guard with the early-defence setup below.
+  colony saved: nothing attacks hard enough in that window to show its worth. Without safe mode
+  (`-no-safe-mode`) the guard as a need saved nothing either: the starter still lost seed 2 at tick 1,656,
+  before any guard is due, and ended with a room fewer on seeds 1 and 3. Recommended: leave the values.
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.

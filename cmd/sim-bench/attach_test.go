@@ -45,7 +45,7 @@ func TestInWorldRefusesARoomOutsideTheWorld(t *testing.T) {
 	if err := inWorld(world, "W9N7", "W9N8"); err != nil {
 		t.Errorf("W9N7 and W9N8: %v", err)
 	}
-	if _, err := playMeasure(3, 10, "W9N7", "W11N8", "starter", "raider"); err == nil || !strings.Contains(err.Error(), "outside the world (W10N10–W0N0)") {
+	if _, err := playMeasure(3, 10, "W9N7", "W11N8", "starter", "raider", false); err == nil || !strings.Contains(err.Error(), "outside the world (W10N10–W0N0)") {
 		t.Errorf("-measure with a -rival outside the world: %v", err)
 	}
 	err := inWorld(world, "W9N7", "W11N8")

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go-screeps/internal/engine"
+	"go-screeps/internal/presets"
 )
 
 func TestParseSeeds(t *testing.T) {
@@ -85,7 +86,7 @@ func TestMeasureSummary(t *testing.T) {
 // its own ticks.
 func TestIntegrationPlayMeasure(t *testing.T) {
 	t.Parallel()
-	m, err := playMeasure(1, 1500, "W9N7", "W9N8", "starter", "raider")
+	m, err := playMeasure(1, 1500, "W9N7", "W9N8", "starter", "raider", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,6 +96,24 @@ func TestIntegrationPlayMeasure(t *testing.T) {
 	for _, p := range m.Players {
 		if p.Harvested == 0 || p.Late == 0 || p.Late >= p.Harvested || p.Rooms != 1 {
 			t.Errorf("%s: harvested %d late %d rooms %d", p.Name, p.Harvested, p.Late, p.Rooms)
+		}
+	}
+}
+
+// TestEndSafeMode: -no-safe-mode ends the safe mode SpawnBot gives both starting rooms, and
+// leaves other rooms alone.
+func TestEndSafeMode(t *testing.T) {
+	world := engine.NewWorld()
+	loadMatch(world, "", "", "W9N7", 1, presets.WorldShape{})
+	for _, room := range []string{"W9N7", "W9N8", "W8N7"} {
+		if _, err := world.SpawnBot("p"+room, room); err != nil {
+			t.Fatal(err)
+		}
+	}
+	endSafeMode(world, "W9N7", "w9n8")
+	for room, want := range map[string]bool{"W9N7": false, "W9N8": false, "W8N7": true} {
+		if got := world.Rooms[room].FindController().SafeMode > world.GameTime; got != want {
+			t.Errorf("%s in safe mode %v, want %v", room, got, want)
 		}
 	}
 }

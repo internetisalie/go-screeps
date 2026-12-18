@@ -47,9 +47,10 @@ type playerMeasure struct {
 }
 
 type matchMeasure struct {
-	Seed    int64            `json:"seed"`
-	Ticks   int              `json:"ticks"`
-	Players []*playerMeasure `json:"players"`
+	Seed       int64            `json:"seed"`
+	Ticks      int              `json:"ticks"`
+	NoSafeMode bool             `json:"noSafeMode,omitempty"`
+	Players    []*playerMeasure `json:"players"`
 }
 
 // measureObserver keeps a matchMeasure up to date tick by tick.
@@ -119,8 +120,9 @@ func (o *measureObserver) holdings(w *engine.World) (rooms, level, spawns map[st
 }
 
 // playMeasure plays homeBot in home against rivalBot in rival for ticks from a new world on
-// seed.
-func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string) (*matchMeasure, error) {
+// seed; with noSafeMode, both starting rooms begin without safe mode, as a room claimed after
+// the first does.
+func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string, noSafeMode bool) (*matchMeasure, error) {
 	world := engine.NewWorld()
 	loadMatch(world, "", "", home, seed, presets.WorldShape{})
 	if err := inWorld(world, home, rival); err != nil {
@@ -132,7 +134,11 @@ func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string) (
 	if err != nil {
 		return nil, err
 	}
+	if noSafeMode {
+		endSafeMode(world, home, rival)
+	}
 	o := newMeasureObserver(seed, ticks, runner.Bots())
+	o.m.NoSafeMode = noSafeMode
 	for _, p := range o.m.Players {
 		p.Bot = rivalBot
 		if p.Name == homeOwner {
@@ -145,6 +151,19 @@ func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string) (
 		o.observe(world, step)
 	}
 	return o.m, nil
+}
+
+// endSafeMode ends safe mode in rooms, which SpawnBot starts as a first room's.
+func endSafeMode(world *engine.World, rooms ...string) {
+	world.Lock()
+	defer world.Unlock()
+	for _, name := range rooms {
+		if r := world.Rooms[strings.ToUpper(name)]; r != nil {
+			if c := r.FindController(); c != nil {
+				c.SafeMode = 0
+			}
+		}
+	}
 }
 
 // parseSeeds reads "1-5" or "1,3,7" (or a mix, "1-3,9").
@@ -171,7 +190,7 @@ func parseSeeds(s string) ([]int64, error) {
 
 // runMeasure plays a match per seed in parallel, prints the table and, given a path, writes
 // the matches as JSON for comparing one bot version with another.
-func runMeasure(spec string, ticks int, home, rival, homeBot, rivalBot, jsonPath string) {
+func runMeasure(spec string, ticks int, home, rival, homeBot, rivalBot, jsonPath string, noSafeMode bool) {
 	seeds, err := parseSeeds(spec)
 	if err != nil {
 		log.Fatal(err)
@@ -183,7 +202,7 @@ func runMeasure(spec string, ticks int, home, rival, homeBot, rivalBot, jsonPath
 	errs := make([]error, len(seeds))
 	var wg sync.WaitGroup
 	for i, seed := range seeds {
-		wg.Go(func() { matches[i], errs[i] = playMeasure(seed, ticks, home, rival, homeBot, rivalBot) })
+		wg.Go(func() { matches[i], errs[i] = playMeasure(seed, ticks, home, rival, homeBot, rivalBot, noSafeMode) })
 	}
 	wg.Wait()
 	for _, err := range errs {

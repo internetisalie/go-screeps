@@ -57,7 +57,7 @@ func parseBots(list string) ([]string, error) {
 // runRoundRobin plays every pair of the compositions in list in both seats on each seed, at
 // most half the CPUs at a time (the bots run under real CPU limits), prints the standings and
 // the head-to-head table and, given a path, writes the matches as JSON.
-func runRoundRobin(list, seedSpec string, ticks int, home, rival, jsonPath string) {
+func runRoundRobin(list, seedSpec string, ticks int, home, rival, jsonPath string, noSafeMode bool) {
 	names, err := parseBots(list)
 	if err != nil {
 		log.Fatal(err)
@@ -81,7 +81,7 @@ func runRoundRobin(list, seedSpec string, ticks int, home, rival, jsonPath strin
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			matches[i], errs[i] = playMeasure(pl.seed, ticks, home, rival, pl.home, pl.rival)
+			matches[i], errs[i] = playMeasure(pl.seed, ticks, home, rival, pl.home, pl.rival, noSafeMode)
 		})
 	}
 	wg.Wait()

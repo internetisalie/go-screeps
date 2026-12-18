@@ -47,6 +47,7 @@ func main() {
 	preset := flag.String("preset", "", "Start from a preset world instead of a fresh one: \"industry\" develops starter colonies in -home and a room diagonal to it (which replaces -rival) to RCL 7 with stocked storages")
 	measure := flag.String("measure", "", "Play the starter against the raider from a new world on each of these seeds (\"1-5\", \"1,3,7\") in parallel, for -ticks each, and print a table of when each bot reached each controller level, its energy income, and whether it kept its rooms")
 	measureJSON := flag.String("measure-json", "", "With -measure, also write the matches to this file as JSON")
+	noSafeMode := flag.Bool("no-safe-mode", false, "With -measure or -round-robin, start both rooms without safe mode, as a room claimed after the first")
 	homeBot := flag.String("home-bot", "starter", "Bot in -home: a composition (starter, raider, merchant) or strategy modules joined by '+' (economy+defense+raid)")
 	rivalBot := flag.String("rival-bot", "", "Bot in -rival, as -home-bot (default raider, or starter with -preset)")
 	var worldSize presets.WorldSize
@@ -55,11 +56,11 @@ func main() {
 	roundRobin := flag.String("round-robin", "", "Play every pair of these compositions (comma-separated, each as -home-bot) in both seats on each -measure seed, and print a table of their results")
 	flag.Parse()
 	if *roundRobin != "" {
-		runRoundRobin(*roundRobin, *measure, *ticks, *homeRoom, *rivalRoom, *measureJSON)
+		runRoundRobin(*roundRobin, *measure, *ticks, *homeRoom, *rivalRoom, *measureJSON, *noSafeMode)
 		return
 	}
 	if *measure != "" {
-		runMeasure(*measure, *ticks, *homeRoom, *rivalRoom, *homeBot, cmp.Or(*rivalBot, "raider"), *measureJSON)
+		runMeasure(*measure, *ticks, *homeRoom, *rivalRoom, *homeBot, cmp.Or(*rivalBot, "raider"), *measureJSON, *noSafeMode)
 		return
 	}
 	line := snapshotsFor(*grow, *regrow, *snapDir, *ticks, snapEvery, state, seed)
