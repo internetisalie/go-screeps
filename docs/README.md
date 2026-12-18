@@ -30,8 +30,7 @@ The remaining work, most important first. Each item's detail and open decisions 
 named; `CQ-` items are in [quality.md](quality.md#open). No planned feature is left unbuilt; this is
 the work that improves what is there:
 
-- **Bot tuning** from [strategy.md](strategy.md) Open: far sources under-hauled, early defence without
-  safe mode, starvation of wants, a stored-energy budget.
+- **Bot tuning** from [strategy.md](strategy.md) Open: far sources under-hauled, a stored-energy budget.
 - **Snapshot dialog refinement** ([ui.md](ui.md#snapshots), UC-1.6): the Simulation Snapshots dialog
   reworked as the New World dialog was; what changes is still to be settled.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.

@@ -1455,6 +1455,20 @@ function CreepAgent:defender()
                 return
             end
 
+            -- A ranged defender keeps out of melee reach, as a kiter does: standing to trade with a
+            -- brawler loses, stepping back costs nothing while it still shoots.
+            if hasRanged and not hasMelee then
+                local melee = {}
+                for _, h in ipairs(hostiles) do
+                    if h.pos and creep.pos:getRangeTo(h) <= 2 and CreepAgent.hasActivePart(h, screeps.PART.ATTACK) then
+                        melee[#melee + 1] = h
+                    end
+                end
+                if #melee > 0 and self:stepAwayFrom(melee) then
+                    return
+                end
+            end
+
             -- Compute border-safe chase coordinate (never step onto x==0, x==49, y==0, y==49).
             local chaseX = CreepAgent.clamp(target.pos.x, 1, 48)
             local chaseY = CreepAgent.clamp(target.pos.y, 1, 48)
@@ -1490,6 +1504,41 @@ function CreepAgent:defender()
             Hive.moveTo(creep, px, py)
         end
     end
+end
+
+---Step to the walkable neighbouring tile farthest from the nearest of threats, inside the room's
+---border; false when no tile is farther than where the creep stands.
+---@param threats Creep[]
+---@return boolean
+function CreepAgent:stepAwayFrom(threats)
+    local creep = self.creep
+    local terrain = self.room.getTerrain and self.room:getTerrain()
+    local function nearest(x, y)
+        local d = math.huge
+        for _, h in ipairs(threats) do
+            d = math.min(d, math.max(math.abs(x - h.pos.x), math.abs(y - h.pos.y)))
+        end
+        return d
+    end
+    local x, y = creep.pos.x, creep.pos.y
+    local bestX, bestY, best = nil, nil, nearest(x, y)
+    for dx = -1, 1 do
+        for dy = -1, 1 do
+            local nx, ny = x + dx, y + dy
+            if (dx ~= 0 or dy ~= 0) and nx >= 2 and nx <= 47 and ny >= 2 and ny <= 47
+                and not (terrain and terrain:get(nx, ny) == screeps.TERRAIN.WALL) then
+                local d = nearest(nx, ny)
+                if d > best then
+                    bestX, bestY, best = nx, ny, d
+                end
+            end
+        end
+    end
+    if not bestX then
+        return false
+    end
+    Hive.moveTo(creep, bestX, bestY)
+    return true
 end
 
 ---7. Scout: fast 1-MOVE room intel explorer visiting adjacent connected rooms.

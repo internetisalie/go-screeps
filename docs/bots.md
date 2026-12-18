@@ -389,7 +389,12 @@ only when there is no larger one. A creep keeps the pile it chose until it is fu
 refills does not turn it back on a long road.
 
 **Defenders** never step onto an exit tile, and hold where they are for 15 ticks after the last hostile
-leaves the room, so one that hops back across the exit comes back into reach.
+leaves the room, so one that hops back across the exit comes back into reach. While every hostile in the room
+shoots and none has a live ATTACK part, a defender is spawned ranged (`DefenseManager.kitersOnly`,
+`buildRangedDefenderBody`: TOUGH, RANGED_ATTACK and MOVE in pairs, a MOVE to spare): a kiter keeps out of a
+melee defender's reach and shoots it down, but trades shots with a ranged one. A ranged defender steps away
+from any creep with ATTACK within 2 while it shoots (`CreepAgent:stepAwayFrom`), unless no tile is farther
+(`bots/defense_test.go`).
 
 **Parking** (`CreepAgent:park`): creeps with nothing to do wait near the spawn on a tile 3–12 away that blocks
 nobody. That tile has no structure, site or road, and open ground with none of those, and no other creep, on

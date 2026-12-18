@@ -246,13 +246,20 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 9,180 / 22,540 (10 of 10 reach RCL 4) | 546 / 10,181 / 31,041 (10 of 10) |
-| Energy per tick, match / last 1,000 | 70.7 / 117.6 | 19.6 / 19.9 |
+| RCL 2 / 3 / 4 | tick 491 / 9,180 / 22,540 (10 of 10 reach RCL 4) | 545 / 10,180 / 31,580 (10 of 10) |
+| Energy per tick, match / last 1,000 | 69.5 / 111.5 | 19.5 / 19.9 |
 | Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
 | Kept its colony | 10 of 10 | 10 of 10 |
 
 The raider's economy is the starter's but its room is one: the starter adds remote rooms (`remotes`),
 which the raider's mix leaves out.
+
+**Without safe mode** (`-no-safe-mode`, both rooms open from tick 0, as a room claimed after the first
+is), the starter keeps 10 of 10 colonies: median RCL 4 at 23,006, 60.1 energy a tick over the match and
+89.6 over its last 1,000. It held only because of its ranged defenders (bots.md, Defenders). With melee ones
+alone, a single 1-RANGED_ATTACK skirmisher took seed 2 at tick 1,656: it kites any creep with ATTACK, so
+nine defenders in a row chased it to the room edge and died. A ranged defender that stood its ground
+then lost seeds 5 and 9 to a 2-ATTACK brawler arriving behind the skirmisher.
 
 **Harmless hostiles.** A creep that can neither attack, heal, dismantle nor claim (a scout) makes no
 threat: towers and any defender alive still shoot it, but it spawns no defender and holds back no raid,
@@ -399,14 +406,6 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   identically, so the plan never asks for more than 6. Building the roads on those routes before other
   sites did not bring RCL 3 sooner either, likely because the roads take RCL 2's energy from extensions
   and upgrading and pay back later. Not yet known what limits these rooms.
-- **Early defence in a room without safe mode.** A room claimed after the first has none. `sim-bench
-  -measure 1-10 -ticks 60000 -no-safe-mode` starts both rooms without it: the raider takes the starter's
-  only spawn on seed 2 at tick 1,656, and the starter keeps the other nine (median RCL 4 at 24,195, 51.7
-  energy a tick). On an earlier 30,000-tick setup the raider took seed 8 at tick 1,804: a 190-energy
-  melee defender loses to a skirmisher that kites it and to a 2-ATTACK brawler, and putting the first
-  defender before the bootstrap harvester made it fall sooner (tick 1,406). Recommended: ranged defenders
-  that hold near the spawn, when the measure covers a room claimed under attack.
-
 - **Small upgraders linger.** An upgrader spawned at 300 capacity keeps its one WORK for 1,500 ticks
   after extensions allow more. Recycling one at a time, while energy was unspent, the upgrader with at most
   half the WORK of a body at capacity measured the same over seeds 1–10 (RCL 3 earlier on 5 seeds and later
@@ -429,8 +428,8 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   rarely the remote builder, reserver and pioneer. Making the guard a need cost the starter 2.5 energy a
   tick over the match and 6 over its last 1,000, and the raider reached RCL 4 later on 6 seeds, with no
   colony saved: nothing attacks hard enough in that window to show its worth. Without safe mode
-  (`-no-safe-mode`) the guard as a need saved nothing either: the starter still lost seed 2 at tick 1,656,
-  before any guard is due, and ended with a room fewer on seeds 1 and 3. Recommended: leave the values.
+  (`-no-safe-mode`, before ranged defenders) the guard as a need saved nothing either: the one colony lost
+  fell at tick 1,656, before any guard is due, and the starter ended with a room fewer on seeds 1 and 3. Recommended: leave the values.
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.

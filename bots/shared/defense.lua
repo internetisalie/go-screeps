@@ -412,7 +412,13 @@ end
 ---Build a combat defender body scaled to available energy budget.
 ---@param budget integer
 ---@return BodyPartType[]|nil
-function DefenseManager.buildDefenderBody(budget)
+function DefenseManager.buildDefenderBody(budget, c)
+    if c and c.defense and DefenseManager.kitersOnly(c.defense.hostiles) then
+        local ranged = DefenseManager.buildRangedDefenderBody(budget)
+        if ranged then
+            return ranged
+        end
+    end
     if budget < 130 then
         return nil
     end
@@ -476,6 +482,48 @@ function DefenseManager.buildDefenderBody(budget)
     end
 
     return ordered
+end
+
+---True when hostiles shoot and none strikes in melee: a kiter keeps out of a melee defender's reach
+---while it shoots it down, and trades shots with a ranged one.
+---@param hostiles Creep[]|nil
+---@return boolean
+function DefenseManager.kitersOnly(hostiles)
+    local ranged = false
+    for _, h in ipairs(hostiles or {}) do
+        for _, part in ipairs(h.body or {}) do
+            local ptype = (type(part) == "table" and part.type) or part
+            local alive = type(part) ~= "table" or part.hits == nil or part.hits > 0
+            if alive and ptype == screeps.PART.ATTACK then
+                return false
+            elseif alive and ptype == screeps.PART.RANGED_ATTACK then
+                ranged = true
+            end
+        end
+    end
+    return ranged
+end
+
+---A defender for kiters: TOUGH, then RANGED_ATTACK and MOVE in pairs with a MOVE to spare.
+---@param budget integer
+---@return BodyPartType[]|nil
+function DefenseManager.buildRangedDefenderBody(budget)
+    if budget < 250 then
+        return nil
+    end
+    local body, cost = {}, 50
+    if budget >= 260 then
+        body[1], cost = screeps.PART.TOUGH, 60
+    end
+    local pairs_ = 0
+    while cost + 200 <= budget and pairs_ < 10 do
+        body[#body + 1] = screeps.PART.RANGED_ATTACK
+        cost, pairs_ = cost + 200, pairs_ + 1
+    end
+    for _ = 1, pairs_ + 1 do
+        body[#body + 1] = screeps.PART.MOVE
+    end
+    return body
 end
 
 ---Build a heavy offensive assault bruiser body (TOUGH + ATTACK + 1:1 MOVE, up to 24 parts).
