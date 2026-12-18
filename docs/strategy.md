@@ -40,7 +40,7 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@field name string
 ---@field roles? table<string, StrategyRole>          -- the roles it owns
 ---@field provides? string[]                         -- the facts it sets (sense, or run before a later module reads it)
----@field needs? string[]                            -- facts it cannot work without, from a module in the mix
+---@field needs? string[]                            -- facts or roles it cannot work without, from another module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
@@ -77,8 +77,9 @@ module `needs` that no module in the mix `provides`. A module keeps helpers of i
 so unknown module fields are allowed.
 
 **One owner per role**, so `defender` means one thing in a bot. A module that needs another's creeps asks
-through facts, never by spawning that role itself. `remotes` and `scouting` both own `scout`, so a mix
-holds one of them.
+through facts, never by spawning that role itself: `scouting` owns the one `scout`, and `remotes`
+(`facts.scoutNeighbours`) and `raid` (`facts.explore`) ask it for rooms looked at. **One provider per
+fact**, likewise: `raid` and `assault` both set `raiding`, so they are alternatives, the bot's offence.
 
 **Facts.** The context carries the room, `rcl`, `memory`, `counts` by role and a `facts` table that `sense`
 writes and the rest read:
@@ -91,6 +92,8 @@ writes and the rest read:
 ---@field claimMinerals? boolean  -- market: mine and keep minerals
 ---@field contestDeposits? boolean -- market: send deposit harvesters to contested deposits
 ---@field powerBanks? boolean     -- powerbanks: the module is in the mix
+---@field scoutNeighbours? boolean -- remotes: keep the neighbours' intel fresh, for choosing the remote room
+---@field explore? boolean        -- raid: explore unowned rooms for a raid target
 ---@field reserve? table<string, integer> -- market: the stock its sell orders hold, set in run
 
 ---@class RoomContext
@@ -103,8 +106,9 @@ writes and the rest read:
 ```
 
 A module lists the facts it sets in `provides` and those it cannot work without in `needs`; a fact it reads
-with a default is optional. `remotes`, `expansion`, `industry` and `assault` need `threatLevel`, so a
-defence module, and `raid` needs `income`, so the economy. The starter's modules share
+with a default is optional. A need may name a role instead, which some module in the mix must own.
+`remotes`, `expansion`, `industry` and `assault` need `threatLevel`, so a defence module; `remotes` and
+`raid` need a `scout`, so the scouting module; and `raid` needs `income`, so the economy. The starter's modules share
 `facts.threatLevel` (defence), which holds back remotes, expansion, minerals and the assault, and
 `facts.raiding` (assault), which holds back the economy's extra upgraders; the remote, expansion and
 attack rooms are in room memory.
@@ -207,7 +211,8 @@ per tick, set as named constants and tuned against the measure):
 |---|---|---|
 | economy | no harvester or miner (1,000), miners but no hauler (900), each miner, harvester or hauler short (10 × sources ÷ the role's roster; a tenth of that for miners or haulers while the other side is staffed to a smaller part of its roster), the same for one dying within 300 ticks (reservation), the first upgrader near a downgrade (10 × sources) | upgraders (WORK parts), builders (5 × WORK with sites, else WORK) |
 | defense | each defender under threat (800; the first from the energy there is), aid to a neighbour (300) | standing guard (2) |
-| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | scout (1), remote harvesters (half of 2 × WORK, up to 5), remote haulers (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
+| scouting | — | scout (1), for a stale neighbour while remotes asks, else to explore while raid asks |
+| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
 | expansion | — | claimer (10), pioneers (5) |
 | industry | — | hub (5), mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
@@ -297,15 +302,16 @@ thresholds (`bots/starter/main.lua`); optionally a name prefix for new creeps, t
 (`bots/raider/main.lua`).
 
 The modules are in `bots/shared/mod/` and use the library's files. Modules that work together agree on
-facts, set in `sense`: `threatLevel` (defence), `income` (economy), `raiding` (assault or raid), and
-`claimMinerals` and `contestDeposits` (market). `reserve`, the stock its sell orders hold, the market
+facts, set in `sense`: `threatLevel` (defence), `income` (economy), `raiding` (assault or raid),
+`scoutNeighbours` (remotes), `explore` (raid), `powerBanks` (powerbanks), and `claimMinerals` and
+`contestDeposits` (market). `reserve`, the stock its sell orders hold, the market
 module sets in `run`, before industry's deals.
 
 | Composition | Modules |
 |---|---|
-| `starter` | defense, economy, remotes, expansion, industry (hub, minerals, labs, boosts, factory, power, trade), deposits, powerbanks, assault |
+| `starter` | defense, economy, scouting, remotes, expansion, industry (hub, minerals, labs, boosts, factory, power, trade), deposits, powerbanks, assault |
 | `raider` | defense, economy, raid, scouting |
-| `merchant` | defense, economy, remotes, expansion, market, industry, deposits |
+| `merchant` | defense, economy, scouting, remotes, expansion, market, industry, deposits |
 | a mix, e.g. `economy+defense` | the modules listed, in that order, with the starter's settings (`bots/shared/mix.lua`) |
 
 A mix takes the raider's settings that go with its modules: with `raid`, wave members count for the colony

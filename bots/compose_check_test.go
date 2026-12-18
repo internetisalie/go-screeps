@@ -27,14 +27,14 @@ func attach(t *testing.T, spec string) error {
 	return runner.AttachEmbeddedBot("Mix", "W1N1", fsys, sub)
 }
 
-// The stock compositions, modules that stand alone, and every module but scouting together load
-// (scouting and remotes both own the scout role); a mix missing a module another needs a fact from
-// fails when it loads, naming the fact.
+// The stock compositions, modules that stand alone, and every module but raid together load (raid
+// and assault are both the offence, providing facts.raiding); a mix missing a module another needs
+// a fact or role from, or with two providers of a fact, fails when it loads, naming it.
 func TestCompositionsCheckedAtLoad(t *testing.T) {
-	all := slices.DeleteFunc(slices.Clone(ModuleOrder), func(m string) bool { return m == "scouting" })
+	all := slices.DeleteFunc(slices.Clone(ModuleOrder), func(m string) bool { return m == "raid" })
 	valid := []string{
 		"starter", "raider", "merchant", strings.Join(all, "+"),
-		"economy+raid", "defense", "scouting", "market+industry+defense",
+		"economy+raid+scouting", "defense", "scouting", "market+industry+defense", "defense+scouting+remotes",
 	}
 	for _, spec := range valid {
 		if err := attach(t, spec); err != nil {
@@ -42,10 +42,12 @@ func TestCompositionsCheckedAtLoad(t *testing.T) {
 		}
 	}
 	invalid := map[string]string{
-		"remotes":                  "module remotes needs facts.threatLevel, which no module in the mix provides",
-		"economy+assault":          "module assault needs facts.threatLevel",
-		"defense+raid":             "module raid needs facts.income",
-		"remotes+scouting+defense": "role scout is claimed by remotes and scouting",
+		"scouting+remotes":                      "module remotes needs threatLevel, which no module in the mix provides",
+		"defense+remotes":                       "module remotes needs scout",
+		"economy+scouting+assault":              "module assault needs threatLevel",
+		"defense+raid+scouting":                 "module raid needs income",
+		"economy+raid":                          "module raid needs scout",
+		"defense+economy+raid+scouting+assault": "fact raiding is provided by raid and assault",
 	}
 	for _, spec := range slices.Sorted(maps.Keys(invalid)) {
 		err := attach(t, spec)
@@ -68,7 +70,9 @@ func TestComposeCheck(t *testing.T) {
 		{"a hook of the wrong type", `econ.wants = 3`, "module econ: wants is a number, want a function"},
 		{"a default role nobody owns", `spec.defaultRole = "harvester"`, "default role harvester is owned by no module"},
 		{"no default role", `spec.defaultRole = nil`, ""},
-		{"a fact nobody provides", `econ.needs = { "threatLevel" }`, "module econ needs facts.threatLevel, which no module in the mix provides"},
+		{"a fact nobody provides", `econ.needs = { "threatLevel" }`, "module econ needs threatLevel, which no module in the mix provides"},
+		{"a role another module owns", `econ.needs = { "b" }`, ""},
+		{"a fact two modules provide", `econ.provides = { "income" }; grow.provides = { "income" }`, "fact income is provided by econ and grow"},
 		{"a fact provided", `econ.needs = { "threatLevel" }; grow.provides = { "threatLevel" }`, ""},
 		{"a module twice", `spec.modules = { econ, econ }`, "module econ is listed twice"},
 		{"a role claimed twice", `grow.roles.a = econ.roles.a`, "role a is claimed by econ and grow"},
@@ -100,12 +104,24 @@ func TestComposeCheck(t *testing.T) {
 	}
 }
 
-// Each module's provides are the facts it sets, and its needs are facts it reads.
+// Each module's provides are the facts it sets, and its needs are facts it reads or roles a module
+// owns.
 func TestModuleFactsDeclared(t *testing.T) {
 	sets := regexp.MustCompile(`\bfacts\.(\w+) = `)
 	reads := regexp.MustCompile(`\bfacts\.(\w+)`)
 	listed := regexp.MustCompile(`(?m)^    (provides|needs) = \{([^}]*)\}`)
 	quoted := regexp.MustCompile(`"(\w+)"`)
+	owned := regexp.MustCompile(`(?m)^        (\w+) = \{`)
+	roles := map[string]bool{}
+	for _, mod := range Modules() {
+		src, err := fs.ReadFile(shared.Lib, "mod/"+mod+".lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range owned.FindAllStringSubmatch(string(src), -1) {
+			roles[m[1]] = true
+		}
+	}
 	for _, mod := range Modules() {
 		src, err := fs.ReadFile(shared.Lib, "mod/"+mod+".lua")
 		if err != nil {
@@ -131,8 +147,8 @@ func TestModuleFactsDeclared(t *testing.T) {
 			read[m[1]] = true
 		}
 		for _, f := range declared["needs"] {
-			if !read[f] {
-				t.Errorf("%s needs facts.%s but never reads it", mod, f)
+			if !read[f] && !roles[f] {
+				t.Errorf("%s needs %s, which is neither a fact it reads nor a role", mod, f)
 			}
 		}
 	}

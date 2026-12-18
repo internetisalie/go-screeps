@@ -20,6 +20,8 @@
 ---@field claimMinerals? boolean  -- market: mine and keep minerals
 ---@field contestDeposits? boolean -- market: send deposit harvesters to contested deposits
 ---@field powerBanks? boolean     -- powerbanks: the module is in the mix
+---@field scoutNeighbours? boolean -- remotes: keep the neighbours' intel fresh, for choosing the remote room
+---@field explore? boolean        -- raid: explore unowned rooms for a raid target
 ---@field reserve? table<string, integer> -- market: the stock its sell orders hold, set in run
 
 ---@class RoomContext
@@ -34,7 +36,7 @@
 ---@field name string
 ---@field roles? table<string, StrategyRole>          -- the roles it owns
 ---@field provides? string[]                         -- the facts it sets (sense, or run before a later module reads it)
----@field needs? string[]                            -- facts it cannot work without, from a module in the mix
+---@field needs? string[]                            -- facts or roles it cannot work without, from another module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive

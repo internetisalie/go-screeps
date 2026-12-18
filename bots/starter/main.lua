@@ -17,6 +17,7 @@ return Compose.bot {
     modules = {
         require("mod.defense"),
         require("mod.economy"),
+        require("mod.scouting"),
         require("mod.remotes"),
         require("mod.expansion"),
         require("mod.industry"),

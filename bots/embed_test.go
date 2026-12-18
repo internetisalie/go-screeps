@@ -738,6 +738,8 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		{"site_sweep", "site_sweep.lua"},
 		{"mod.defense", "mod/defense.lua"},
 		{"mod.economy", "mod/economy.lua"},
+		{"combat", "combat.lua"},
+		{"mod.scouting", "mod/scouting.lua"},
 		{"mod.remotes", "mod/remotes.lua"},
 		{"mod.expansion", "mod/expansion.lua"},
 		{"mod.industry", "mod/industry.lua"},
@@ -784,7 +786,7 @@ func TestCompositionStockAndUnknown(t *testing.T) {
 // A mix of modules runs from the shared library, and each module it lists has its roles: a
 // mix without the raid module spawns no wave, one with it reads the raider's settings.
 func TestCompositionMixesRunCleanly(t *testing.T) {
-	for _, spec := range []string{"economy+defense", "defense+economy+raid+scouting", "economy+defense+remotes+expansion+industry+assault"} {
+	for _, spec := range []string{"economy+defense", "defense+economy+raid+scouting", "economy+defense+scouting+remotes+expansion+industry+assault"} {
 		t.Run(spec, func(t *testing.T) {
 			w := engine.NewWorld()
 			w.GenerateRoom("W1N1", 42)

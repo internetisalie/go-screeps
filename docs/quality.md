@@ -151,8 +151,8 @@ Cached movement, save capture, room snapshots, render preparation and spawn arbi
   (CQ-24). `Compose.bot` checks a composition against them before building it
   (`bots/shared/compose_check.lua`): field types, unknown role and composition fields, each role's
   body and run (and priority under the fixed order), the arbiter's name, a default role some module
-  owns, one owner per role, and every fact a module `needs` provided by a module in the mix. All
-  problems come in one error when the bot loads (`bots/compose_check_test.go`).
+  owns, one owner per role and one provider per fact, and every fact or role a module `needs` in the
+  mix. All problems come in one error when the bot loads (`bots/compose_check_test.go`).
 - **Strategy execution.** Role registry, population counts, arbitration, spawn execution and scheduling
   are one piece; the fixed and scoring arbiters cannot be tested apart from a whole tick. Each creep
   role's transitions belong in their own module, sharing navigation, logistics, targeting and

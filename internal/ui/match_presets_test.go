@@ -221,7 +221,7 @@ func TestOpenMatchRunsCompositionsAndSavesThem(t *testing.T) {
 func TestCurrentBotsStartAgain(t *testing.T) {
 	var s viewerSession
 	m := buildMatch(mustPreset(t, "ffa"), "W9N7", 3, true, presets.WorldShape{})
-	m.bots[1].script = "economy+raid"
+	m.bots[1].script = "economy+raid+scouting"
 	runner := s.openMatch(localLaunch{}, m)
 	t.Cleanup(runner.Close)
 	current := currentBots(runner)
@@ -251,7 +251,7 @@ func TestCompositionPicks(t *testing.T) {
 		t.Fatalf("raider: %+v %v", c, ok)
 	}
 	mix := c.withModule("raid", false).withModule("remotes", true)
-	if mix.spec() != "defense+economy+remotes+scouting" || mix.pickValue() != mixPick {
+	if mix.spec() != "defense+economy+scouting+remotes" || mix.pickValue() != mixPick {
 		t.Fatalf("mix %q (%s)", mix.spec(), mix.pickValue())
 	}
 	if c.spec() != "raider" {

@@ -147,7 +147,7 @@ func TestNewWorldPlayersPickCompositions(t *testing.T) {
 	tt.Settle()
 	tt.Tap("Next: Start")
 	tt.Settle()
-	for _, want := range []string{"Starter", "Raider", "Mix: defense + economy + expansion + scouting"} {
+	for _, want := range []string{"Starter", "Raider", "Mix: defense + economy + scouting + expansion"} {
 		if !shows(want) {
 			t.Errorf("the summary does not show %q:\n%s", want, tt.Dump())
 		}

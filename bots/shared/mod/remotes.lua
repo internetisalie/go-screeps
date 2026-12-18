@@ -1,4 +1,4 @@
--- Remotes: scouting the neighbours and mining one adjacent room.
+-- Remotes: mining one adjacent room, from the intel the scouting module keeps on the neighbours.
 local screeps <const> = require("screeps")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
@@ -7,7 +7,6 @@ local Compose <const> = require("compose")
 
 -- Values for the arbiter, energy per tick. A remote source yields 10 per tick reserved and 5
 -- unreserved; half of it is spent bringing it home.
-local SCOUT_VALUE <const> = 1
 local REMOTE_SHARE <const> = 0.5
 local BUILDER_VALUE <const> = 2
 local RESERVE_VALUE <const> = 5 -- per source: reserving doubles its yield
@@ -21,10 +20,9 @@ end
 ---@type StrategyModule
 local M = {
     name = "remotes",
-    needs = { "threatLevel" },
+    provides = { "scoutNeighbours" },
+    needs = { "threatLevel", "scout" },
     roles = {
-        scout = { priority = 301, minCost = 50, deferrable = true, body = Colony.buildScoutBody, run = CreepAgent.runner("scout"),
-            spawnMemory = function(c) return { targetRoom = c.memory.scoutTarget } end },
         remoteHarvester = { priority = 302, minCost = 400, prespawn = 140, body = Colony.buildRemoteHarvesterBody,
             run = CreepAgent.runner("remoteHarvester"), spawnMemory = remoteTarget },
         remoteHauler = { priority = 303, minCost = 200, prespawn = 120, body = Colony.buildRemoteHaulerBody,
@@ -36,18 +34,17 @@ local M = {
     },
 }
 
----A scout for a stale neighbour; remote miners, haulers, a builder and a reserver for the
----remote room while the home room is safe.
+---Sets facts.scoutNeighbours: the scouting module keeps the neighbours' intel fresh, from which
+---the remote room is chosen.
+function M.sense(c)
+    c.facts.scoutNeighbours = true
+end
+
+---Remote miners, haulers, a builder and a reserver for the remote room while the home room is
+---safe.
 function M.wants(c, energyCap)
     c:updateRemoteRoom()
-    local rcl, counts, want = c.rcl, c.counts, {}
-    c.memory.scoutTarget = nil
-    if rcl >= 2 and (counts.harvester + counts.miner) >= 1 and counts.hauler >= 1 then
-        c.memory.scoutTarget = c:findRoomNeedingScout()
-        if c.memory.scoutTarget then
-            want.scout = 1
-        end
-    end
+    local rcl, want = c.rcl, {}
     local remote = c.memory.remoteRoom
     if rcl >= 2 and energyCap >= 450 and c.facts.threatLevel == 0 and remote then
         local rIntel = screeps.Memory and screeps.Memory.roomIntel and screeps.Memory.roomIntel[remote]
@@ -68,13 +65,12 @@ function M.wants(c, energyCap)
     return want
 end
 
----Wants: a scout, remote miners and haulers by the energy they bring home, a builder, and a
----reserver; renewing a reservation the remote's miners depend on is a need.
+---Wants: remote miners and haulers by the energy they bring home, a builder, and a reserver;
+---renewing a reservation the remote's miners depend on is a need.
 function M.requests(c)
     local out, remote = {}, c.memory.remoteRoom
     local intel = remote and screeps.Memory.roomIntel and screeps.Memory.roomIntel[remote]
     local sources = (intel and intel.sources) or 1
-    Compose.add(out, Compose.short(c, "scout"), function() return Compose.want("scout", SCOUT_VALUE, "stale intel", { travel = TRAVEL }) end)
     local mine = function(body) return math.min(10, 2 * Compose.parts(body, screeps.PART.WORK)) * REMOTE_SHARE end
     Compose.add(out, Compose.short(c, "remoteHarvester"), function() return Compose.want("remoteHarvester", mine, "remote mining", { travel = TRAVEL }) end)
     local haul = 10 * REMOTE_SHARE * sources / math.max(1, (c.memory.desiredRoles or {}).remoteHauler or 1)

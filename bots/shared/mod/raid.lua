@@ -14,8 +14,8 @@ local HEALTHY_INCOME <const> = 10
 ---@type StrategyModule
 local M = {
     name = "raid",
-    provides = { "raiding" },
-    needs = { "income" },
+    provides = { "raiding", "explore" },
+    needs = { "income", "scout" },
     roles = {
         brawler = { priority = 9, minCost = 260, body = CombatAgent.buildBrawlerBody, run = CombatAgent.run },
         skirmisher = { priority = 10, minCost = 250, body = CombatAgent.buildSkirmisherBody, run = CombatAgent.run },
@@ -43,9 +43,10 @@ function M.ready(c)
 end
 
 ---Sets facts.raiding while the room raids, as the starter's assault does: the economy holds
----back its surplus upgraders then.
+---back its surplus upgraders then. Sets facts.explore: the scouting module looks for a target.
 function M.sense(c)
-    c.facts.raiding = c.facts.raiding or M.ready(c)
+    c.facts.raiding = M.ready(c)
+    c.facts.explore = true
 end
 
 ---The wave while the room can raid: the squad two refills can pay for (raid.lua), or the

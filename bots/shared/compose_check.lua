@@ -70,16 +70,22 @@ local function checkRoles(m, fixed, problems)
     end
 end
 
----The facts some module needs that no module in the mix provides.
-local function checkFacts(modules, problems)
+---Each fact has one provider, as each role has one owner; and what a module needs, a fact or a
+---role, some module in the mix provides or owns.
+local function checkFacts(modules, owned, problems)
     local providers = {}
     for _, m in ipairs(modules) do
-        for _, f in ipairs(m.provides or {}) do providers[f] = true end
+        for _, f in ipairs(type(m.provides) == "table" and m.provides or {}) do
+            if providers[f] then
+                problems[#problems + 1] = string.format("fact %s is provided by %s and %s", f, providers[f], tostring(m.name))
+            end
+            providers[f] = tostring(m.name)
+        end
     end
     for _, m in ipairs(modules) do
-        for _, f in ipairs(m.needs or {}) do
-            if not providers[f] then
-                problems[#problems + 1] = string.format("module %s needs facts.%s, which no module in the mix provides",
+        for _, f in ipairs(type(m.needs) == "table" and m.needs or {}) do
+            if not providers[f] and not owned[f] then
+                problems[#problems + 1] = string.format("module %s needs %s, which no module in the mix provides",
                     tostring(m.name), f)
             end
         end
@@ -111,7 +117,7 @@ local function checkModules(spec, problems)
             end
         end
     end
-    checkFacts(spec.modules, problems)
+    checkFacts(spec.modules, owned, problems)
     return owned
 end
 
