@@ -588,7 +588,7 @@ the format is in [engine.md](engine.md#persistence). Local simulations only.
   - **Automatic** ones are taken before adding or removing a bot, changing a bot's script, going back,
     and a sandbox edit, only the first of a tick, so a run of edits while paused makes one
     (`LocalRunner.SetBeforeEdit`; kept only when the edit succeeds). Console commands and script
-    reloads take none.
+    reloads take none, and nor does a world unchanged since the checkpoint it came from.
   - Those of an Untitled world move to the snapshot it is first saved as, and go when another world
     replaces it unsaved. Save As of a saved world starts the new one with none. Saving over another
     world or deleting it deletes its checkpoints; renaming keeps them.

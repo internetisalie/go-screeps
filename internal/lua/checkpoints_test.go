@@ -18,12 +18,15 @@ func TestCheckpointLimits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.AddCheckpoint(id, d, what, auto); err != nil {
+		info, err := s.AddCheckpoint(id, d, what, auto)
+		if err != nil {
 			t.Fatal(err)
 		}
+		r.SetLineage(info.Lineage())
 	}
 	add("mine", false)
 	for i := range MaxCheckpoints + 2 {
+		r.StepTick()
 		add(fmt.Sprintf("auto %d", i), true)
 	}
 	c, err := s.Checkpoints(id)
@@ -39,6 +42,52 @@ func TestCheckpointLimits(t *testing.T) {
 	}
 	if worlds, err := s.List(); err != nil || len(worlds) != 0 {
 		t.Fatalf("checkpoints list as saved worlds: %+v, %v", worlds, err)
+	}
+}
+
+// An automatic checkpoint is not made of a world unchanged since the one it came from, also once
+// that is restored; an edit within the tick, or asking for one, makes one.
+func TestCheckpointUnchanged(t *testing.T) {
+	r, s, _ := snapshotFixture(t)
+	id := newSnapshotID()
+	add := func(auto bool) SnapshotInfo {
+		t.Helper()
+		d, err := r.CaptureSnapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		info, err := s.AddCheckpoint(id, d, "x", auto)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.SetLineage(info.Lineage())
+		return info
+	}
+	r.StepTick()
+	first := add(false)
+	c, err := s.Checkpoints(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sf, err := c.Load(first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err = r.PrepareRestore(sf, "W1N1"); err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if got := add(true); got.ID != first.ID || s.CountCheckpoints(id) != 1 {
+		t.Fatalf("an unchanged world made checkpoint %+v", got)
+	}
+	if err := r.RemoveBot("Alice"); err != nil {
+		t.Fatal(err)
+	}
+	if got := add(true); got.ID == first.ID || got.Ancestors[0] != first.ID {
+		t.Fatalf("an edit while paused made no checkpoint: %+v", got)
+	}
+	if add(false); s.CountCheckpoints(id) != 3 {
+		t.Fatalf("%d checkpoints, want the player's own made of an unchanged world too", s.CountCheckpoints(id))
 	}
 }
 

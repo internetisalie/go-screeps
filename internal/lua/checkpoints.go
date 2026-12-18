@@ -1,8 +1,10 @@
 package lua
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -60,7 +62,8 @@ func (r *LocalRunner) SetLineage(ids []string) { r.lineage.Store(&ids) }
 func (i SnapshotInfo) Lineage() []string { return append([]string{i.ID}, i.Ancestors...) }
 
 // AddCheckpoint keeps d as a checkpoint of history id, dropping the oldest of its kind past
-// MaxCheckpoints. what describes it. The caller has the runner d was captured from go on
+// MaxCheckpoints. what describes it. An automatic one is not made of a
+// world unchanged since the checkpoint it came from, which is returned instead. The caller has the runner d was captured from go on
 // from the checkpoint (SetLineage).
 func (s SnapshotStore) AddCheckpoint(id string, d SnapshotDraft, what string, auto bool) (SnapshotInfo, error) {
 	c, err := s.Checkpoints(id)
@@ -77,15 +80,25 @@ func (s SnapshotStore) AddCheckpoint(id string, d SnapshotDraft, what string, au
 			}
 		}
 	}
+	if auto && len(d.Info.Ancestors) > 0 {
+		if sf, err := c.Load(d.Info.Ancestors[0]); err == nil && sf.Snapshot != nil && sameWorld(&d.state, sf) {
+			return *sf.Snapshot, nil
+		}
+	}
 	d.Info.ID = newSnapshotID()
 	d.state.Lineage = d.Info.Lineage()
 	info, err := c.SaveDraft(d, d.Info.ID, what)
 	if err != nil {
 		return SnapshotInfo{}, err
 	}
-	all, err := c.List()
+	return info, c.pruneCheckpoints(auto)
+}
+
+// pruneCheckpoints deletes the oldest checkpoints of a kind past MaxCheckpoints.
+func (s SnapshotStore) pruneCheckpoints(auto bool) error {
+	all, err := s.List()
 	if err != nil {
-		return info, err
+		return err
 	}
 	kept := 0
 	for _, p := range all { // newest first
@@ -93,10 +106,27 @@ func (s SnapshotStore) AddCheckpoint(id string, d SnapshotDraft, what string, au
 			continue
 		}
 		if kept++; kept > MaxCheckpoints {
-			err = errors.Join(err, c.Delete(p.ID))
+			err = errors.Join(err, s.Delete(p.ID))
 		}
 	}
-	return info, err
+	return err
+}
+
+// sameWorld is whether a and b hold the same world, bots and memories. The viewer's state does
+// not count.
+func sameWorld(a, b *SaveFile) bool {
+	if a.World.GameTime != b.World.GameTime {
+		return false
+	}
+	content := func(sf *SaveFile) []byte {
+		data, err := json.Marshal(SaveFile{World: sf.World, Memories: sf.Memories, Buckets: sf.Buckets, Bots: sf.Bots})
+		if err != nil {
+			return nil
+		}
+		return data
+	}
+	x := content(a)
+	return x != nil && bytes.Equal(x, content(b))
 }
 
 // CountCheckpoints is how many checkpoints history id has.
