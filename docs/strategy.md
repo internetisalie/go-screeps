@@ -246,10 +246,10 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 9,180 / 35,694 (10 of 10 reach RCL 4) | 546 / 10,223 / 35,300 (10 of 10) |
-| Energy per tick, match / last 1,000 | 62.4 / 103.5 | 19.4 / 19.9 |
+| RCL 2 / 3 / 4 | tick 491 / 9,180 / 22,540 (10 of 10 reach RCL 4) | 546 / 10,181 / 31,041 (10 of 10) |
+| Energy per tick, match / last 1,000 | 70.7 / 117.6 | 19.6 / 19.9 |
 | Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
-| Kept its colony | 10 of 10 | 7 of 10: lost at 47,808 on seed 8, and near 59,500 on seeds 3 and 5 |
+| Kept its colony | 10 of 10 | 10 of 10 |
 
 The raider's economy is the starter's but its room is one: the starter adds remote rooms (`remotes`),
 which the raider's mix leaves out.
@@ -259,9 +259,14 @@ threat: towers and any defender alive still shoot it, but it spawns no defender 
 expansion or industry. Counted as threat level 1, each bot spawned defenders against the other's scouts
 and paused its growth while one stood in the room. Against counting them, seeds 1–10:
 both reach RCL 3 earlier on most seeds (the starter on 9, median 9,448 to 9,180; the raider on 8, 10,542
-to 10,223, its far-source seed 2 by 611 ticks); the starter keeps a fourth room on seeds 1 and 6, where
-it had three (53 and 55 energy a tick to 58 and 62); and it takes the raider's room on seeds 3 and 5 near
-the end.
+to 10,223, its far-source seed 2 by 611 ticks); and the starter keeps a fourth room on seeds 1 and 6,
+where it had three (53 and 55 energy a tick to 58 and 62).
+
+**Assault targets it can beat.** The starter's assault leaves alone a neighbour in safe mode or whose
+towers, at their weakest (150 a tick each), hit harder than its wave's healers heal (`TestAssaultTarget`).
+Against sending waves at the raider's towered room regardless, which spent its RCL 3–4 energy on them, seeds 1–10, the starter reaches RCL 4 earlier on every seed (median 35,694 to
+22,540) and harvests 70.7 a tick against 62.4; the raider, no longer worn down, reaches RCL 4 earlier on
+9 seeds and keeps its room on all 10, where it lost it on seeds 3, 5 and 8.
 
 The comparisons below were measured over 30,000 ticks with starting rooms not in safe mode, the setup in
 which they were decided.
@@ -387,8 +392,8 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Changing a composition during a match** would be bot configuration: the Bots rail's Change script
   dialog offers the starter, the raider and folders, not mixes.
 
-- **Rooms with far sources reach RCL 3 late.** The raider's room reaches RCL 3 at 12,735 on seed 2 and
-  11,922 on seed 4 (median 10,223). It keeps 6 haulers where a near room keeps 3 or 4, so its upgraders
+- **Rooms with far sources reach RCL 3 late.** The raider's room reaches RCL 3 at 12,533 on seed 2 and
+  11,630 on seed 4 (median 10,181). It keeps 6 haulers where a near room keeps 3 or 4, so its upgraders
   come later. Not the hauler cap (`MAX_HAULERS_PER_SOURCE`, 3 a source): at 6 or
   with none, seeds 1–10 reach RCL 3 within 260 ticks of it (13,393 and 12,005), and 6 and none play
   identically, so the plan never asks for more than 6. Building the roads on those routes before other

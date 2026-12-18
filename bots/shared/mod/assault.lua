@@ -42,14 +42,29 @@ function M.sense(c)
     c.facts.raiding = raiding(c, c.room.energyCapacityAvailable or 0)
 end
 
----A wave while the room is raiding.
+local function healers(energyCap)
+    return (energyCap >= 800) and 2 or 1
+end
+
+---The hits a tick a wave built from energyCap heals: its healers' HEAL parts.
+function M.waveHeal(energyCap)
+    local body = DefenseManager.buildHealerBody(energyCap)
+    if not body then
+        return 0
+    end
+    local wave = {}
+    for i = 1, healers(energyCap) do wave[i] = { body = body } end
+    return DefenseManager.hostileHeal(wave)
+end
+
+---A wave while the room is raiding, against a neighbour whose towers it can outheal.
 function M.wants(c, energyCap)
-    c:updateAttackTarget()
+    c:updateAttackTarget(M.waveHeal(energyCap))
     if raiding(c, energyCap) then
         return {
             assault = 2,
             dismantler = (energyCap >= 1000) and 2 or 1,
-            healer = (energyCap >= 800) and 2 or 1,
+            healer = healers(energyCap),
         }
     end
 end

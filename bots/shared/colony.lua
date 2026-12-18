@@ -403,17 +403,23 @@ end
 
 ---Identify an adjacent hostile-owned room for coordinated counter-assault waves.
 ---@return string|nil
-function Colony:updateAttackTarget()
+---@param waveHeal? integer the hits a tick the room's wave can heal; nil: towers are not weighed
+function Colony:updateAttackTarget(waveHeal)
     local myOwner = (self.room.controller and self.room.controller.owner and self.room.controller.owner.username) or nil
     local adj = Colony.getAdjacentRoomNames(self.room.name)
     local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
+    local now = (screeps.Game and screeps.Game.time) or 0
     local enemyRoom = nil
     for _, rName in ipairs(adj) do
         local info = intelMap[rName]
         -- A room left with only its controller is no target: waves would stand in it with
         -- nothing to hit until the controller downgrades, thousands of ticks later.
         local worthIt = info and (info.structures == nil or info.structures > 0 or (info.hostiles or 0) > 0)
-        if info and info.owner and info.owner ~= "" and info.owner ~= myOwner and worthIt then
+        -- Nor is a room in safe mode, where nothing can be hurt, or one whose towers hit the wave
+        -- harder, even at their weakest, than its healers can heal: the wave would die there.
+        local beatable = info and (info.safeUntil or 0) <= now
+            and (waveHeal == nil or (info.towers or 0) * DefenseManager.TOWER_MIN_DAMAGE <= waveHeal)
+        if info and info.owner and info.owner ~= "" and info.owner ~= myOwner and worthIt and beatable then
             enemyRoom = rName
             break
         end

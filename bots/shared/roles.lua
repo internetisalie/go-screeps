@@ -277,6 +277,18 @@ function CreepAgent.recordRoomIntel(room)
         end
     end
 
+    -- What an assault would face: towers, and safe mode, while which nothing in the room can be hurt.
+    local towers = 0
+    for _, st in ipairs(scanRoom(room, screeps.FIND.HOSTILE_STRUCTURES)) do
+        if st.structureType == screeps.STRUCTURE.TOWER then
+            towers = towers + 1
+        end
+    end
+    local safeUntil = nil
+    if ctrl and owner and owner ~= "self" and (ctrl.safeMode or 0) > 0 then
+        safeUntil = now + ctrl.safeMode
+    end
+
     local armed = 0
     for _, h in ipairs(hostiles) do
         if CreepAgent.armed({ h }) then
@@ -292,6 +304,8 @@ function CreepAgent.recordRoomIntel(room)
         armed = armed,
         mineral = minerals[1] and minerals[1].mineralType,
         structures = structures,
+        towers = towers,
+        safeUntil = safeUntil,
         exits = exits,
         lastSeen = now,
     }

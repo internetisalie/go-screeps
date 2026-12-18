@@ -23,6 +23,7 @@ local HEAL_POWER <const> = 12
 local ATTACK_POWER <const> = 30
 local RANGED_ATTACK_POWER <const> = 10
 local TOWER_MIN_DAMAGE <const> = 150 -- TOWER_POWER_ATTACK at TOWER_FALLOFF_RANGE and beyond
+DefenseManager.TOWER_MIN_DAMAGE = TOWER_MIN_DAMAGE
 
 local PART_STRENGTH <const> = {
     attack = 30,

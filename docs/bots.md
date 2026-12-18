@@ -429,7 +429,9 @@ harvests at home.
 
 **Counter-raids**: the target is an adjacent room owned by another player whose intel shows hostile creeps
 or a hostile structure other than the controller; a room left with only its controller is no target, since
-a wave would wait there for the controller to downgrade. Assault creeps rally near the exit toward the
+a wave would wait there for the controller to downgrade. Nor is a room in safe mode (room intel records
+when it ends), or one whose towers at their weakest (150 a tick each) out-hit what the wave's healers heal
+(`assault.waveHeal`: 1–2 healers of the room's capacity; `bots/assault_test.go`). Assault creeps rally near the exit toward the
 target and launch together when 3 (4 at capacity 800+) are staged with a healer, or after 220 ticks with at
 least two; either way only with an assault or dismantler creep among them, as healers alone heal each other
 in the target room for ever. A healer out on a wave whose assault and dismantler creeps are all gone goes
