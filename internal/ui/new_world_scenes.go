@@ -104,12 +104,9 @@ func (d *newWorldState) scenesBody(th *theme.Theme) core.Widget {
 		filter,
 		basic.Flexible{Child: basic.Scroll{Child: basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 6, Children: d.sceneRows(th)}}},
 	}}
-	return basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
-		basic.Expanded{Child: basic.Row{Spacing: 20, Cross: layout.CrossStretch, Children: []core.Widget{
-			basic.Expanded{Child: left},
-			basic.SizedBox{Width: sceneDetailWidth, Child: d.sceneDetail(th)},
-		}}},
-		newWorldWarningRow(th),
+	return basic.Row{Spacing: 20, Cross: layout.CrossStretch, Children: []core.Widget{
+		basic.Expanded{Child: left},
+		basic.SizedBox{Width: sceneDetailWidth, Child: d.sceneDetail(th)},
 	}}
 }
 
@@ -242,15 +239,16 @@ func boolIndex(b bool) int {
 	return 0
 }
 
-// startScene closes the dialog and runs the picked scene.
+// startScene closes the dialog and runs the picked scene, once the current world's unsaved
+// ticks are saved or let go.
 func (d *newWorldState) startScene() {
 	e, ok := d.chosenScene()
 	if !ok {
 		return
 	}
-	v := d.dialog.viewer
+	v, paused := d.dialog.viewer, d.scenePaused
 	d.dialog.close()
-	v.startScene(e, d.scenePaused)
+	v.replaceWorld("starting "+e.Title, func() { v.startScene(e, paused) })
 }
 
 // scenesButtons are the Scenes tab's: Start scene, once a scene that builds is picked, and Cancel.

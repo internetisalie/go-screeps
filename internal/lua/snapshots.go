@@ -66,10 +66,19 @@ type SnapshotDraft struct {
 	Info  SnapshotInfo
 }
 
-func (s SnapshotStore) SaveDraft(d SnapshotDraft, id, name string) (SnapshotInfo, error) {
+// snapshotName is name trimmed, or an error if it is empty or too long.
+func snapshotName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 160 {
-		return SnapshotInfo{}, fmt.Errorf("enter a snapshot name (1–160 bytes)")
+		return "", fmt.Errorf("enter a snapshot name (1–160 bytes)")
+	}
+	return name, nil
+}
+
+func (s SnapshotStore) SaveDraft(d SnapshotDraft, id, name string) (SnapshotInfo, error) {
+	name, err := snapshotName(name)
+	if err != nil {
+		return SnapshotInfo{}, err
 	}
 	if id == "" {
 		var b [16]byte
@@ -85,6 +94,29 @@ func (s SnapshotStore) SaveDraft(d SnapshotDraft, id, name string) (SnapshotInfo
 	sf.Snapshot = &info
 	err = writeSaveFile(path, sf)
 	return info, err
+}
+
+// Rename gives the snapshot id a new name, keeping its world and when it was made.
+func (s SnapshotStore) Rename(id, name string) (SnapshotInfo, error) {
+	name, err := snapshotName(name)
+	if err != nil {
+		return SnapshotInfo{}, err
+	}
+	path, err := s.path(id)
+	if err != nil {
+		return SnapshotInfo{}, err
+	}
+	sf, err := LoadSaveFile(path)
+	if err != nil {
+		return SnapshotInfo{}, err
+	}
+	if sf.Snapshot == nil || sf.Snapshot.ID != id {
+		return SnapshotInfo{}, fmt.Errorf("missing snapshot preview")
+	}
+	info := *sf.Snapshot
+	info.Name = name
+	sf.Snapshot = &info
+	return info, writeSaveFile(path, *sf)
 }
 
 func (r *LocalRunner) CaptureSnapshot() (SnapshotDraft, error) {

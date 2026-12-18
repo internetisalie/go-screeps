@@ -54,11 +54,11 @@ func (v *remoteViewer) wait(done func() bool) {
 }
 
 // The server button opens the dialog; it shows the connection, switches to the local simulation
-// and connects again, and Snapshots is off while the viewer shows the server.
+// and connects again, and Open and Save are off while the viewer shows the server.
 func TestRemoteServerDialog(t *testing.T) {
 	v := newRemoteViewer(t, screepstest.Password)
-	if !v.disabled("Snapshots") {
-		t.Error("Snapshots is on in a remote session")
+	if !v.disabled("Open world") || !v.disabled("Save world") {
+		t.Error("Open or Save is on in a remote session")
 	}
 	v.tt.Tap("Remote Server")
 	v.wait(func() bool { return v.showsPrefix("Connected to 127.0.0.1") })
@@ -67,7 +67,9 @@ func TestRemoteServerDialog(t *testing.T) {
 	}
 
 	v.tt.Tap("Switch to Local Sim")
-	v.wait(func() bool { return !v.disabled("Snapshots") && !v.shows("Switch to Local Sim") })
+	v.wait(func() bool {
+		return !v.disabled("Open world") && !v.disabled("Save world") && !v.shows("Switch to Local Sim")
+	})
 
 	v.tt.Tap("Remote Server")
 	v.tt.Settle()
@@ -78,8 +80,8 @@ func TestRemoteServerDialog(t *testing.T) {
 	v.wait(func() bool { return v.showsPrefix("Connected to 127.0.0.1") })
 	v.tt.Tap("Close Remote Server")
 	v.tt.Settle()
-	if !v.disabled("Snapshots") {
-		t.Errorf("Snapshots is on after connecting:\n%s", v.tt.Dump())
+	if !v.disabled("Open world") || !v.disabled("Save world") {
+		t.Errorf("Open or Save is on after connecting:\n%s", v.tt.Dump())
 	}
 	if got := defaultRecentServers().list(); len(got) != 1 || got[0].URL != v.server || got[0].Email != "me@example.com" {
 		t.Errorf("recent servers %+v", got)

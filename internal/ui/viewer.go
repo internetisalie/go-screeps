@@ -53,6 +53,9 @@ type viewerState struct {
 	frames     *frameClock    // animation frames, run only while something moves
 	initRoom   string
 	launchRoom string
+	// doc is the local world as a document: where it was opened from or last saved to, its
+	// title, and the tick it was saved at (document.go).
+	doc lua.WorldDocument
 	// remoteConfig is the server the Remote Server dialog offers, last connected to or from the flags.
 	remoteConfig remoteLaunch
 	servers      recentServers // the servers the Remote Server dialog offers
@@ -205,8 +208,18 @@ func (s *viewerState) activateLocal(runner *lua.LocalRunner, vs *lua.ViewerState
 	s.painter.ClearUnitTracking()
 
 	runner.RefreshSummaries()
+	snap := runner.Snapshot()
+	// A world new to the viewer has nothing unsaved yet; one resumed from a save that names no
+	// document has never been saved, so all of it is.
+	s.doc = lua.WorldDocument{SavedTick: snap.GameTime}
+	if vs != nil {
+		s.doc = lua.WorldDocument{}
+		if vs.Document != nil {
+			s.doc = *vs.Document
+		}
+	}
 	s.syncViewerState()
-	s.applySnapshot(runner.Snapshot())
+	s.applySnapshot(snap)
 	s.simHeld = true
 	s.releaseSim()
 }
@@ -253,6 +266,7 @@ func (s *viewerState) syncViewerState() {
 	if room == "" {
 		room = s.initRoom
 	}
+	doc := s.doc
 	s.session.localRunner.SetViewerState(lua.ViewerState{
 		Bookmarks:      s.colonies.bookmarks,
 		Room:           room,
@@ -274,6 +288,7 @@ func (s *viewerState) syncViewerState() {
 		ShowReach:      s.reach.on,
 		ShowShipments:  s.layers.shipments,
 		OpenCard:       s.openCard,
+		Document:       &doc,
 	})
 }
 

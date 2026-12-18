@@ -41,7 +41,21 @@ func TestPreviewOfDrawsEveryRoom(t *testing.T) {
 		}
 	}
 	if p := previewOf(engine.NewWorld()); len(p.rooms) != 0 {
-		t.Error("a world with no bounds has rooms on the map")
+		t.Error("a world with no rooms has rooms on the map")
+	}
+}
+
+// A world saved before worlds had bounds is drawn in the rectangle its rooms span.
+func TestPreviewOfWorldWithoutBounds(t *testing.T) {
+	w := engine.NewWorld()
+	w.GenerateRoom("W9N7", 1)
+	w.GenerateRoom("W7N8", 2)
+	p := previewOf(w)
+	if p.cols != 3 || p.rows != 2 || len(p.rooms) != 2 {
+		t.Fatalf("preview %dx%d with %d rooms, want 3x2 and 2", p.cols, p.rows, len(p.rooms))
+	}
+	if _, ok := p.pinPoint("W9N7", 100); !ok {
+		t.Error("no pin point in W9N7")
 	}
 }
 

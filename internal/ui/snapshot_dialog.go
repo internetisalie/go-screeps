@@ -1,61 +1,107 @@
 package ui
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/bankai-tensei/gowaku"
 
 	"github.com/bankai-tensei/gowaku/core"
-	"github.com/bankai-tensei/gowaku/layout"
-	"github.com/bankai-tensei/gowaku/widgets/basic"
-	"github.com/bankai-tensei/gowaku/widgets/collection"
-	"github.com/bankai-tensei/gowaku/widgets/control"
 	"github.com/bankai-tensei/gowaku/widgets/field"
-	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
 
 	"go-screeps/internal/lua"
-	"go-screeps/internal/ui/widgets"
 )
 
+// quickSnapshot is F5 and F9, and Quicksave and Quickload: the quick slot, a checkpoint that
+// does not change which world the document is. Quickload asks first to save unsaved ticks.
 func (s *viewerState) quickSnapshot(load bool) {
 	store, err := lua.DefaultSnapshotStore()
-	var message string
-	if err == nil {
-		if load {
-			message, err = s.loadSnapshot(store, lua.QuickSlot)
-			if errors.Is(err, os.ErrNotExist) {
-				err = nil
-				message = "No quicksave yet. Press F5 to save."
-			}
-		} else {
-			message, err = s.saveSnapshot(store, lua.QuickSlot, "Quicksave")
-		}
-	}
 	if err != nil {
-		message = err.Error()
+		s.toast(err.Error())
+		return
 	}
+	if !load {
+		info, err := s.saveSnapshot(store, lua.QuickSlot, "Quicksave")
+		if err != nil {
+			s.toast(err.Error())
+			return
+		}
+		s.toast(savedMessage(info))
+		return
+	}
+	s.openSlot(store, lua.QuickSlot)
+}
+
+func (s *viewerState) toast(message string) {
 	overlay.ShowToast(s.Context(), overlay.Toast{Message: message})
 }
 
-func (s *viewerState) saveSnapshot(store lua.SnapshotStore, id, name string) (string, error) {
-	s.syncViewerState()
-	info, err := store.Save(s.session.localRunner, id, name)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("Saved %s at tick %d", info.Name, info.Tick), nil
+func savedMessage(info lua.SnapshotInfo) string {
+	return fmt.Sprintf("Saved %s at tick %d", info.Name, info.Tick)
 }
 
-func (s *viewerState) loadSnapshot(store lua.SnapshotStore, id string) (string, error) {
+// saveSnapshot writes the world to slot id under name; it leaves the document as it is.
+func (s *viewerState) saveSnapshot(store lua.SnapshotStore, id, name string) (lua.SnapshotInfo, error) {
+	s.syncViewerState()
+	return store.Save(s.session.localRunner, id, name)
+}
+
+// openSlot opens snapshot id as the world, once the current world's unsaved ticks are saved or
+// let go.
+func (s *viewerState) openSlot(store lua.SnapshotStore, id string) {
 	sf, err := store.Load(id)
-	if err != nil {
-		return "", err
+	if errors.Is(err, os.ErrNotExist) && id == lua.QuickSlot {
+		s.toast("No quicksave yet. Press F5 to save.")
+		return
 	}
-	return s.restoreSnapshot(sf)
+	if err != nil {
+		s.toast(err.Error())
+		return
+	}
+	info := lua.SnapshotInfo{ID: id, Name: id, Tick: sf.World.GameTime}
+	if sf.Snapshot != nil {
+		info = *sf.Snapshot
+	}
+	s.replaceWorld("opening "+info.Name, func() {
+		message, err := s.restoreSnapshot(sf)
+		if err == nil {
+			s.openedSlot(info)
+		}
+		s.report(message, err)
+	})
+}
+
+// openFile opens the save file at path as the world, once the current world's unsaved ticks
+// are saved or let go. A snapshot of the store's opens as that snapshot.
+func (s *viewerState) openFile(store lua.SnapshotStore, path string) {
+	sf, err := lua.LoadSaveFile(path)
+	if err != nil {
+		s.toast(err.Error())
+		return
+	}
+	s.replaceWorld("opening "+filepath.Base(path), func() {
+		message, err := s.restoreSnapshot(sf)
+		if err == nil {
+			if sf.Snapshot != nil && filepath.Clean(filepath.Dir(path)) == filepath.Clean(store.Dir) {
+				s.openedSlot(*sf.Snapshot)
+			} else {
+				s.openedFile(path, sf.World.GameTime)
+			}
+		}
+		s.report(message, err)
+	})
+}
+
+func (s *viewerState) report(message string, err error) {
+	if err != nil {
+		message = err.Error()
+	}
+	s.toast(message)
 }
 
 func (s *viewerState) restoreSnapshot(sf *lua.SaveFile) (string, error) {
@@ -77,19 +123,20 @@ func (s *viewerState) restoreSnapshot(sf *lua.SaveFile) (string, error) {
 
 // startLaunched discards the local simulation and its autosave and starts the
 // world the flags set up again, a generated one from seed.
-func (s *viewerState) startLaunched(seed int64) {
+func (s *viewerState) startLaunched(seed int64, title string) {
 	s.SetState(func() {
 		cfg := s.launched
 		cfg.seed = seed
 		s.localConfig = &cfg
 		s.startLocalSim(true)
 	})
+	s.startedUntitled(title)
 	s.signal.Notify()
 }
 
 // startMatch discards the local simulation and its autosave and runs the
 // world a preset built.
-func (s *viewerState) startMatch(m builtMatch) {
+func (s *viewerState) startMatch(m builtMatch, title string) {
 	s.SetState(func() {
 		cfg := s.launched
 		cfg.source, cfg.bots, cfg.seed = generatedWorld{}, embeddedBots{}, m.seed
@@ -97,6 +144,7 @@ func (s *viewerState) startMatch(m builtMatch) {
 		s.launchRoom, s.initRoom = m.home, m.home
 		s.activateLocal(s.session.openMatch(cfg, m), nil)
 	})
+	s.startedUntitled(title)
 	s.signal.Notify()
 }
 
@@ -110,6 +158,7 @@ func (s *viewerState) startScene(e sceneEntry, paused bool) {
 		s.localConfig = &cfg
 		s.runScene(e, paused)
 	})
+	s.startedUntitled(e.Title)
 	s.showPage(worldPage)
 	s.signal.Notify()
 }
@@ -134,111 +183,144 @@ func (s *viewerState) runScene(e sceneEntry, paused bool) {
 	s.syncViewerState()
 }
 
-func (s *viewerState) openSnapshots() {
+// openSnapshots shows the Open World dialog.
+func (s *viewerState) openSnapshots() { s.showSnapshotDialog(modeOpen, nil) }
+
+// openSaveAs shows the Save World As dialog; then, if set, runs once the world is saved.
+func (s *viewerState) openSaveAs(then func()) { s.showSnapshotDialog(modeSaveAs, then) }
+
+func (s *viewerState) showSnapshotDialog(mode snapshotMode, then func()) {
 	store, err := lua.DefaultSnapshotStore()
 	if err != nil {
-		overlay.ShowToast(s.Context(), overlay.Toast{Message: err.Error()})
+		s.toast(err.Error())
 		return
 	}
-	overlay.ShowDialog(s.Context(), func(close func()) core.Widget { return snapshotDialog{viewer: s, store: store, close: close} })
+	overlay.ShowDialog(s.Context(), func(close func()) core.Widget {
+		return snapshotDialog{viewer: s, store: store, close: close, mode: mode, then: then}
+	})
 }
 
+// snapshotMode is what the snapshot dialog is for: opening a saved world, or saving this one
+// under a name.
+type snapshotMode int
+
+const (
+	modeOpen snapshotMode = iota
+	modeSaveAs
+)
+
+// snapshotDialog is Open World (the saved worlds beside the one picked, its map and bots) and
+// Save World As (the same list beside the world being saved, named).
 type snapshotDialog struct {
 	core.StatefulBase
 	viewer *viewerState
 	store  lua.SnapshotStore
 	close  func()
+	mode   snapshotMode
+	then   func() // Save As's: what to do once the world is saved
 }
 
 func (d snapshotDialog) CreateState() core.State { return &snapshotDialogState{dialog: d} }
 
 type snapshotDialogState struct {
 	core.StateBase
-	dialog           snapshotDialog
-	slots            []lua.SnapshotInfo
-	selected         lua.SnapshotInfo
-	name             field.InputController
-	filePath         field.InputController
-	browsing         bool
-	table            collection.TableController
-	draft            *lua.SnapshotDraft
-	draftName        string
-	confirm, message string
-	newWorld         bool // the dialog shows the New World dialog
+	dialog snapshotDialog
+	slots  []lua.SnapshotInfo // the named saved worlds, newest first
+	quick  lua.SnapshotInfo   // the quick slot; its ID is "" when there is none
+	// selected is the saved world picked in Open World; worlds are those read for its map
+	// and bots, reading those being read.
+	selected string
+	worlds   map[string]savedWorld
+	reading  map[string]bool
+	// name is the Save As or Rename field.
+	name     field.InputController
+	nameText string
+	renaming bool
+	filePath field.InputController
+	browsing bool // the path field stands in for a system file dialog
+	// draft is the world Save As saves, captured when the dialog opened, and draftWorld its
+	// map and bots.
+	draft      *lua.SnapshotDraft
+	draftWorld savedWorld
+	confirm    string // "delete" or "overwrite", awaiting a second press
+	message    string
+	newWorld   bool // the dialog shows the New World dialog
 }
 
-func (d *snapshotDialogState) InitState() { d.refresh() }
+func (d *snapshotDialogState) InitState() {
+	d.worlds, d.reading = map[string]savedWorld{}, map[string]bool{}
+	d.refresh()
+	if d.dialog.mode == modeSaveAs {
+		d.beginSaveAs()
+	}
+}
+
+// refresh lists the saved worlds again, keeping the one picked if it is still there.
 func (d *snapshotDialogState) refresh() {
 	slots, err := d.dialog.store.List()
 	if err != nil {
 		d.message = err.Error()
 		return
 	}
-	d.slots = slots
-	d.selected = lua.SnapshotInfo{}
-	d.table.ClearSelection()
-	if len(slots) > 0 {
-		d.table.Select(0)
-		d.selected = slots[0]
+	d.slots, d.quick = nil, lua.SnapshotInfo{}
+	for _, slot := range slots {
+		if slot.ID == lua.QuickSlot {
+			d.quick = slot
+			continue
+		}
+		d.slots = append(d.slots, slot)
+	}
+	if _, ok := d.slot(d.selected); !ok {
+		d.selected = ""
+		if d.dialog.mode == modeOpen && len(d.slots) > 0 {
+			d.pick(d.slots[0].ID)
+		}
 	}
 	d.confirm = ""
 }
 
-func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
-	if d.newWorld {
-		return newWorldDialog{viewer: d.dialog.viewer, close: d.dialog.close}
+// slot is the saved world id.
+func (d *snapshotDialogState) slot(id string) (lua.SnapshotInfo, bool) {
+	for _, s := range d.slots {
+		if s.ID == id {
+			return s, true
+		}
 	}
-	th := basic.ThemeOf(ctx)
-	body := []core.Widget{d.header(th), d.quickActions(th), d.snapshotList(), basic.SizedBox{Height: 74, Child: d.previewCard(th)}}
-	if d.draft != nil {
-		body = append(body, field.Input{Value: d.draftName, Placeholder: "Snapshot name", Label: "Save a named snapshot", Controller: &d.name, OnChange: func(name string) { d.SetState(func() { d.draftName = name; d.confirm = ""; d.message = "" }) }, OnSubmit: func(string) { d.saveAs() }})
-	}
-	if d.browsing {
-		body = append(body, field.Input{Label: "Snapshot file path", Placeholder: "/path/to/world_state.json", Controller: &d.filePath, OnSubmit: d.loadPath})
-	}
-	if warning, _, _ := d.confirmation(); warning != "" {
-		body = append(body, basic.Text{Content: warning, Style: th.Text.Body.WithColor(styleOf(th).Status.Danger)})
-	}
-	body = append(body, basic.Row{Spacing: 8, Children: d.actions()}, basic.Text{Content: d.message, Style: th.Text.Caption.WithMaxLines(1)})
-	return overlay.Dialog{Width: 560, Content: basic.Column{Cross: layout.CrossStretch, Spacing: 10, Children: body}}
+	return lua.SnapshotInfo{}, false
 }
 
-func (d *snapshotDialogState) actions() []core.Widget {
-	if d.browsing {
-		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.browsing = false; d.message = "" }) }}, control.Button{Label: "Load file", Style: control.ButtonPrimary, OnPress: func() { d.loadPath(d.filePath.Text()) }}}
+// pick selects saved world id, reading its map and bots the first time off the UI goroutine.
+func (d *snapshotDialogState) pick(id string) {
+	d.selected, d.confirm, d.message, d.renaming = id, "", "", false
+	info, ok := d.slot(id)
+	if !ok || info.Problem != "" || d.reading[id] {
+		return
 	}
-	var load, del func()
-	if d.selected.ID != "" {
-		del = d.deleteSelected
-		if d.selected.Problem == "" {
-			load = d.load
-		}
+	if _, ok := d.worlds[id]; ok {
+		return
 	}
-	if d.draft != nil {
-		label := "Save snapshot"
-		if d.confirm == "overwrite" {
-			label = "Overwrite snapshot"
-		}
-		return []core.Widget{control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" }) }}, basic.SizedBox{Width: 160, Child: widgets.WideButton(basic.ThemeOf(d.Context()), interact.Action{Label: label, OnInvoke: d.saveAs}, nil, true)}}
-	}
-	if _, verb, act := d.confirmation(); act != nil {
-		// Cancel takes the focus, so a stray Enter or Space keeps what is at stake.
-		return []core.Widget{
-			basic.Expanded{Child: basic.SizedBox{}},
-			widgets.FocusFirst{Child: control.Button{Label: "Cancel", OnPress: func() { d.SetState(func() { d.confirm = "" }) }}},
-			d.dangerButton(verb, true, act),
-		}
-	}
-	return []core.Widget{basic.Expanded{Child: widgets.WideButton(basic.ThemeOf(d.Context()), interact.Action{Label: "Load Selected", OnInvoke: load}, nil, true)}, d.dangerButton("Delete", false, del)}
+	d.reading[id] = true
+	store, post := d.dialog.store, d.Poster()
+	go func() {
+		w := readSavedWorld(store, id)
+		post(func() {
+			d.SetState(func() {
+				d.worlds[id] = w
+				delete(d.reading, id)
+			})
+		})
+	}()
 }
 
-// confirmation is the step awaiting confirmation, if any: what it loses, its
-// button's label and what the button does.
-func (d *snapshotDialogState) confirmation() (warning, verb string, act func()) {
-	if d.confirm == "delete" {
-		return fmt.Sprintf("Delete %s? This can't be undone.", d.selected.Name), "Delete", d.deleteSelected
-	}
-	return "", "", nil
+// open closes the dialog and opens the saved world picked.
+func (d *snapshotDialogState) open() {
+	d.dialog.close()
+	d.dialog.viewer.openSlot(d.dialog.store, d.selected)
+}
+
+func (d *snapshotDialogState) quickload() {
+	d.dialog.close()
+	d.dialog.viewer.quickSnapshot(true)
 }
 
 // beginNewWorld turns this dialog into the New World dialog.
@@ -251,87 +333,105 @@ func (d *snapshotDialogState) deleteSelected() {
 		d.SetState(func() { d.confirm = "delete"; d.message = "" })
 		return
 	}
-	d.result("Snapshot deleted", d.dialog.store.Delete(d.selected.ID))
+	id := d.selected
+	err := d.dialog.store.Delete(id)
+	if err == nil {
+		d.dialog.viewer.forgetSlot(id)
+	}
+	d.done(err)
 }
 
-func (d *snapshotDialogState) beginSaveAs() {
-	s := d.dialog.viewer
-	s.syncViewerState()
-	draft, err := s.session.localRunner.CaptureSnapshot()
-	if err != nil {
-		d.SetState(func() { d.message = err.Error() })
-		return
-	}
-	d.SetState(func() {
-		d.draft = &draft
-		d.draftName = defaultSnapshotName
-		d.browsing = false
-		d.confirm = ""
-		d.message = ""
-	})
+// beginRename puts the picked world's name in a field to change it.
+func (d *snapshotDialogState) beginRename() {
+	info, _ := d.slot(d.selected)
+	d.SetState(func() { d.renaming, d.nameText, d.confirm, d.message = true, info.Name, "", "" })
 	d.name.SelectAll()
 	d.name.Focus()
 }
 
-func (d *snapshotDialogState) saveAs() {
+func (d *snapshotDialogState) rename() {
 	name := strings.TrimSpace(d.name.Text())
-	for _, slot := range d.slots {
-		if slot.Name == name {
-			if d.confirm == "overwrite" {
-				d.saveDraft(slot.ID, slot.Name)
-			} else {
-				d.SetState(func() { d.confirm = "overwrite"; d.message = "" })
-			}
+	for _, s := range d.slots {
+		if s.Name == name && s.ID != d.selected {
+			d.SetState(func() { d.message = name + " already exists." })
 			return
 		}
 	}
-	d.saveDraft("", name)
+	info, err := d.dialog.store.Rename(d.selected, name)
+	if err == nil {
+		d.dialog.viewer.renamedSlot(info)
+		d.SetState(func() { d.renaming = false })
+	}
+	d.done(err)
 }
 
-func (d *snapshotDialogState) saveDraft(id, name string) {
-	info, err := d.dialog.store.SaveDraft(*d.draft, id, name)
-	d.result(fmt.Sprintf("Saved %s at tick %d", info.Name, info.Tick), err)
-	if err == nil {
-		for i, p := range d.slots {
-			if p.ID == info.ID {
-				d.table.Select(i)
-				d.selected = p
-				break
+// beginSaveAs captures the world now, for Save As to name and save.
+func (d *snapshotDialogState) beginSaveAs() {
+	v := d.dialog.viewer
+	v.syncViewerState()
+	draft, err := v.session.localRunner.CaptureSnapshot()
+	if err != nil {
+		d.message = err.Error()
+		return
+	}
+	d.draft = &draft
+	d.draftWorld = savedWorld{preview: previewOf(v.session.localRunner.World()), bots: currentBots(v.session.localRunner)}
+	d.nameText = v.doc.Name
+	if d.nameText == "" {
+		d.nameText = cmp.Or(v.doc.Suggested, untitledWorld)
+	}
+	d.name.SelectAll()
+	d.name.Focus()
+}
+
+// saveAs saves the world under the name typed, asking first to replace a world of that name;
+// the world is then that saved world.
+func (d *snapshotDialogState) saveAs() {
+	if d.draft == nil {
+		return
+	}
+	name := strings.TrimSpace(d.name.Text())
+	id := ""
+	for _, slot := range d.slots {
+		if slot.Name == name {
+			if d.confirm != "overwrite" {
+				d.SetState(func() { d.confirm = "overwrite"; d.message = "" })
+				return
 			}
+			id = slot.ID
 		}
+	}
+	info, err := d.dialog.store.SaveDraft(*d.draft, id, name)
+	if err != nil {
+		d.done(err)
+		return
+	}
+	v := d.dialog.viewer
+	v.openedSlot(info)
+	d.dialog.close()
+	v.toast(savedMessage(info))
+	if d.dialog.then != nil {
+		d.dialog.then()
 	}
 }
 
-func (d *snapshotDialogState) save(id, name string) {
-	message, err := d.dialog.viewer.saveSnapshot(d.dialog.store, id, name)
-	d.result(message, err)
-}
-
-func (d *snapshotDialogState) result(message string, err error) {
+// done shows err, or lists the saved worlds again after a change.
+func (d *snapshotDialogState) done(err error) {
 	d.SetState(func() {
-		d.confirm = ""
+		d.confirm, d.message = "", ""
 		if err != nil {
 			d.message = err.Error()
 			return
 		}
-		d.message = message
-		d.draft = nil
 		d.refresh()
 	})
 }
 
-func (d *snapshotDialogState) load() {
-	d.loadID(d.selected.ID)
-}
-
-func (d *snapshotDialogState) loadID(id string) {
-	message, err := d.dialog.viewer.loadSnapshot(d.dialog.store, id)
-	d.finishLoad(message, err)
-}
-
-func (d *snapshotDialogState) browseSnapshot() {
-	d.SetState(func() { d.draft = nil; d.confirm = ""; d.message = "" })
-	gowaku.ShowFileDialog(d.Context(), gowaku.FileDialog{Title: "Load simulation snapshot", Filters: []gowaku.FileFilter{{Name: "Simulation snapshots", Patterns: []string{"*.json"}}, {Name: "All files", Patterns: []string{"*"}}}}, func(paths []string, err error) {
+// browseFile opens any save file, from the system file dialog or, where there is none, a path
+// typed.
+func (d *snapshotDialogState) browseFile() {
+	d.SetState(func() { d.confirm = ""; d.message = "" })
+	gowaku.ShowFileDialog(d.Context(), gowaku.FileDialog{Title: "Open a saved world", Filters: []gowaku.FileFilter{{Name: "Saved worlds", Patterns: []string{"*.json"}}, {Name: "All files", Patterns: []string{"*"}}}}, func(paths []string, err error) {
 		if !d.Mounted() {
 			return
 		}
@@ -341,29 +441,40 @@ func (d *snapshotDialogState) browseSnapshot() {
 			return
 		}
 		if err != nil {
-			d.result("", err)
+			d.done(err)
 			return
 		}
 		if len(paths) > 0 {
-			d.loadPath(paths[0])
+			d.openPath(paths[0])
 		}
 	})
 }
 
-func (d *snapshotDialogState) loadPath(path string) {
-	sf, err := lua.LoadSaveFile(path)
-	if err != nil {
-		d.result("", err)
-		return
-	}
-	d.finishLoad(d.dialog.viewer.restoreSnapshot(sf))
-}
-
-func (d *snapshotDialogState) finishLoad(message string, err error) {
-	if err != nil {
-		d.result("", err)
+func (d *snapshotDialogState) openPath(path string) {
+	path = strings.TrimSpace(path)
+	if _, err := os.Stat(path); err != nil {
+		d.done(err)
 		return
 	}
 	d.dialog.close()
-	overlay.ShowToast(d.dialog.viewer.Context(), overlay.Toast{Message: message})
+	d.dialog.viewer.openFile(d.dialog.store, path)
+}
+
+// renamedSlot keeps the title when the world's own snapshot is renamed.
+func (s *viewerState) renamedSlot(info lua.SnapshotInfo) {
+	if s.doc.Slot != info.ID {
+		return
+	}
+	s.SetState(func() { s.doc.Name = info.Name })
+	s.syncViewerState()
+}
+
+// forgetSlot makes the world a document never saved when its own snapshot is deleted, offering
+// its old name to Save As.
+func (s *viewerState) forgetSlot(id string) {
+	if s.doc.Slot != id {
+		return
+	}
+	s.SetState(func() { s.doc = lua.WorldDocument{Suggested: s.doc.Name} })
+	s.syncViewerState()
 }

@@ -23,9 +23,6 @@ import (
 	"go-screeps/internal/ui/widgets"
 )
 
-// newWorldWarning is what the New World dialog says starting loses.
-const newWorldWarning = "The current world and its autosave are deleted. Save a snapshot first to keep it."
-
 // newWorldMap is the side of the New World dialog's map of the whole world.
 const newWorldMap = 280
 
@@ -194,18 +191,21 @@ func (d *newWorldState) chosenBots() []matchBot {
 	return out
 }
 
-// start closes the dialog and starts the chosen world.
+// start closes the dialog and starts the chosen world, once the current world's unsaved ticks
+// are saved or let go.
 func (d *newWorldState) start() {
 	v := d.dialog.viewer
 	d.dialog.close()
 	if d.reimport() {
 		seed, _ := d.seed()
-		v.startLaunched(seed)
+		file := d.imported()
+		v.replaceWorld("importing "+file+" again", func() { v.startLaunched(seed, file) })
 		return
 	}
 	m := d.match
 	m.bots = d.chosenBots()
-	v.startMatch(m)
+	title := d.worldTitle()
+	v.replaceWorld("starting "+d.choiceTitle(), func() { v.startMatch(m, title) })
 }
 
 func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
@@ -282,12 +282,9 @@ func (d *newWorldState) stepper(th *theme.Theme) core.Widget {
 func (d *newWorldState) worldPage(th *theme.Theme) core.Widget {
 	left := append(d.choices(th), widgets.Divider(th), d.seedRow(th))
 	right := []core.Widget{d.sizeRow(th), basic.Center{Child: d.preview(th)}, d.highwaysRow(th), widgets.Muted(th, d.summary())}
-	return basic.Column{Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
-		basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
-			basic.Expanded{Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: left}},
-			basic.SizedBox{Width: newWorldColumn, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: right}},
-		}},
-		newWorldWarningRow(th),
+	return basic.Row{Spacing: 20, Cross: layout.CrossStart, Children: []core.Widget{
+		basic.Expanded{Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: left}},
+		basic.SizedBox{Width: newWorldColumn, Child: basic.Column{Cross: layout.CrossStretch, Spacing: 8, Children: right}},
 	}}
 }
 
@@ -376,25 +373,20 @@ func (d *newWorldState) startPage(th *theme.Theme) core.Widget {
 	}}
 }
 
-// newWorldWarningRow says, on the first step, before any choice is made, what starting loses.
-func newWorldWarningRow(th *theme.Theme) core.Widget {
-	sty := styleOf(th)
-	return basic.Row{Spacing: 8, Cross: layout.CrossCenter, Children: []core.Widget{
-		basic.Icon{Path: icons.Glyph("reset"), Size: 16, Color: sty.Status.Warning},
-		basic.Expanded{Child: basic.Text{Content: newWorldWarning, Style: th.Text.Body.WithColor(sty.Status.Warning)}},
-	}}
+// choiceTitle names the world chosen.
+func (d *newWorldState) choiceTitle() string {
+	if d.currentChosen() {
+		return "Current bots"
+	}
+	return matchPresets[d.choice].title
 }
 
 // worldTitle names the world chosen and its seed.
 func (d *newWorldState) worldTitle() string {
-	title := "Current bots"
-	if !d.currentChosen() {
-		title = matchPresets[d.choice].title
-	}
 	if d.reimport() {
 		return "Import " + d.imported() + " again"
 	}
-	return fmt.Sprintf("%s · seed %s", title, strings.TrimSpace(d.seedText))
+	return fmt.Sprintf("%s · seed %s", d.choiceTitle(), strings.TrimSpace(d.seedText))
 }
 
 // choices are the presets and the launch's own world, the chosen one lit.
@@ -453,25 +445,34 @@ func (d *newWorldState) seedRow(th *theme.Theme) core.Widget {
 
 // preview is the map of the world Start runs: every room, each bot a pin in its room.
 func (d *newWorldState) preview(th *theme.Theme) core.Widget {
+	note := "No world for this seed."
+	if d.reimport() {
+		note = "The rooms and bots of " + d.imported() + "."
+	}
+	if d.match.world == nil {
+		return worldMap(th, worldPreview{}, nil, note)
+	}
+	return worldMap(th, d.match.preview, d.match.bots, note)
+}
+
+// worldMap is the map of a whole world, newWorldMap square: every room, each bot a pin in its
+// home room, the first green and the others red, named beside it; note instead for a world with
+// no rooms to draw.
+func worldMap(th *theme.Theme, p worldPreview, bots []matchBot, note string) core.Widget {
 	sty := styleOf(th)
-	m := d.match
-	if m.world == nil {
-		note := "No world for this seed."
-		if d.reimport() {
-			note = "The rooms and bots of " + d.imported() + "."
-		}
+	if p.cols == 0 {
 		return basic.Container{
 			Width: newWorldMap, Height: newWorldMap, Color: sty.Map.Background, Radius: 7,
 			Border: paint.Stroke{Width: 1, Color: sty.Surface.Border}, Child: basic.Center{Child: widgets.Muted(th, note)},
 		}
 	}
-	painter := &worldPreviewPainter{preview: m.preview, style: sty}
+	painter := &worldPreviewPainter{preview: p, style: sty}
 	children := []core.Widget{basic.SizedBox{Width: newWorldMap, Height: newWorldMap, Child: control.CustomPaint{Painter: painter}}}
-	cell, _, _ := m.preview.layout(newWorldMap)
+	cell, _, _ := p.layout(newWorldMap)
 	r := pinRadius(cell)
 	var labels []pinLabel
-	for i, b := range m.bots {
-		at, ok := m.preview.pinPoint(b.room, newWorldMap)
+	for i, b := range bots {
+		at, ok := p.pinPoint(b.room, newWorldMap)
 		if !ok {
 			continue
 		}

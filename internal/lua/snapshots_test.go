@@ -28,7 +28,7 @@ func snapshotFixture(t *testing.T) (*LocalRunner, SnapshotStore, fstest.MapFS) {
 
 func TestSnapshotRoundTrip(t *testing.T) {
 	r, s, _ := snapshotFixture(t)
-	view := ViewerState{Room: "W1N1", Bookmarks: []string{"W1N1", "W2N1"}, Zoom: 2, PanX: 17, SpeedIdx: 4, Paused: true}
+	view := ViewerState{Room: "W1N1", Bookmarks: []string{"W1N1", "W2N1"}, Zoom: 2, PanX: 17, SpeedIdx: 4, Paused: true, Document: &WorldDocument{Slot: QuickSlot, Name: "Quicksave", SavedTick: 3}}
 	r.SetViewerState(view)
 	info, err := s.Save(r, QuickSlot, "Quicksave")
 	if err != nil {
@@ -104,5 +104,28 @@ func TestSnapshotListingAndDeletion(t *testing.T) {
 	}
 	if err := s.Delete("../world_state"); err == nil {
 		t.Fatal("display path accepted as slot ID")
+	}
+}
+
+// Rename keeps the world and when it was made, and refuses an empty name.
+func TestSnapshotRename(t *testing.T) {
+	r, s, _ := snapshotFixture(t)
+	info, err := s.Save(r, "", "before")
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := s.Rename(info.ID, "  after ")
+	if err != nil || renamed.Name != "after" || renamed.Tick != info.Tick || !renamed.Created.Equal(info.Created) {
+		t.Fatalf("renamed %+v from %+v: %v", renamed, info, err)
+	}
+	items, err := s.List()
+	if err != nil || len(items) != 1 || items[0].Name != "after" || items[0].ID != info.ID {
+		t.Fatalf("listing after rename: %+v, %v", items, err)
+	}
+	if _, err := s.Rename(info.ID, " "); err == nil {
+		t.Fatal("empty name accepted")
+	}
+	if sf, err := s.Load(info.ID); err != nil || sf.World.GameTime != info.Tick {
+		t.Fatalf("world after rename: %v", err)
 	}
 }

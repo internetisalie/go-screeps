@@ -102,7 +102,7 @@ tt := gowakutest.New(t, widget, gowakutest.Options{Width: 1280, Height: 800, The
 tt.Tap("Remote Server")                       // by accessibility label
 tt.Settle()                                   // run frames until nothing animates (fake clock)
 tt.WaitUntil(func() bool { ... }, 5*time.Second) // real time, for work posted by goroutines
-n, ok := tt.Find("Snapshots")                 // or tt.FindFunc(func(n *gowakutest.Node) bool { ... })
+n, ok := tt.Find("Open world")                 // or tt.FindFunc(func(n *gowakutest.Node) bool { ... })
 disabled := n.State&semantics.Disabled != 0   // also Focused, Obscured
 ```
 

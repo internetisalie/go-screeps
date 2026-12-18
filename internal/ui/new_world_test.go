@@ -50,33 +50,19 @@ func cancelFocused(tt *gowakutest.Tester) bool {
 	return ok && n.State&semantics.Focused != 0
 }
 
-// Delete in the Snapshots dialog asks first, with Cancel focused.
-func TestSnapshotDialogAsksFirst(t *testing.T) {
-	tt, _, shows := viewerTester(t)
-	tt.Tap("Snapshots")
-	tt.Settle()
-	tt.Tap("Quicksave")
-	tt.Settle()
-	tt.Tap("Delete")
-	tt.Settle()
-	if !shows("Delete Quicksave? This can't be undone.") || !cancelFocused(tt) {
-		t.Fatalf("Delete did not ask first:\n%s", tt.Dump())
-	}
-}
-
-// New world… in the Snapshots dialog opens the New World dialog at its first
-// step, which warns what is lost, Cancel focused, where Cancel keeps the world;
-// Next and Next again reach the summary, and Start world starts the chosen
-// preset from the seed typed.
+// New world… in the Open World dialog opens the New World dialog at its first
+// step, Cancel focused, where Cancel keeps the world; Next and Next again reach
+// the summary, and Start world, once the unsaved ticks are let go, starts the
+// chosen preset from the seed typed.
 func TestNewWorldDialog(t *testing.T) {
 	tt, tick, shows := viewerTester(t)
 	before := tick()
-	tt.Tap("Snapshots")
+	tt.Tap("Open world")
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
-	if !shows("Next: Players") || !shows(newWorldWarning) || shows("Simulation Snapshots") || !cancelFocused(tt) {
-		t.Fatalf("New world… did not open the New World dialog at its first step, warning and Cancel focused:\n%s", tt.Dump())
+	if !shows("Next: Players") || shows("Open World") || !cancelFocused(tt) {
+		t.Fatalf("New world… did not open the New World dialog at its first step, Cancel focused:\n%s", tt.Dump())
 	}
 	tt.Tap("Cancel")
 	tt.Settle()
@@ -84,7 +70,7 @@ func TestNewWorldDialog(t *testing.T) {
 		t.Fatalf("Cancel left the dialog or changed the world: tick %d, was %d", tick(), before)
 	}
 
-	tt.Tap("Snapshots")
+	tt.Tap("Open world")
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
@@ -104,10 +90,15 @@ func TestNewWorldDialog(t *testing.T) {
 	tt.Settle()
 	tt.Tap("Next: Start")
 	tt.Settle()
-	if shows(newWorldWarning) || !shows("Sandbox Solo · seed 4242 · 121 rooms · 1 bot · Invaders off · Strongholds off") {
-		t.Errorf("the Start step does not sum up Sandbox Solo, or warns again:\n%s", tt.Dump())
+	if !shows("Sandbox Solo · seed 4242 · 121 rooms · 1 bot · Invaders off · Strongholds off") {
+		t.Errorf("the Start step does not sum up Sandbox Solo:\n%s", tt.Dump())
 	}
 	tt.Tap("Start world")
+	tt.Settle()
+	if !shows("Save changes to Untitled world before starting Sandbox Solo?") || !cancelFocused(tt) {
+		t.Fatalf("Start world did not ask to save the unsaved ticks, Cancel focused:\n%s", tt.Dump())
+	}
+	tt.Tap("Don't Save")
 	tt.WaitUntil(func() bool { t := tick(); return t >= 0 && t < before }, 10*time.Second)
 	tt.Settle()
 	if shows("New World") || !shows("Hivemind") || shows("RaiderBot") || shows("LuaBot") {
@@ -121,7 +112,7 @@ func TestNewWorldDialog(t *testing.T) {
 // the world starts with each bot on what was picked for it.
 func TestNewWorldPlayersPickCompositions(t *testing.T) {
 	tt, _, shows := viewerTester(t)
-	tt.Tap("Snapshots")
+	tt.Tap("Open world")
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
@@ -186,7 +177,7 @@ func countLabel(tt *gowakutest.Tester, label string) int {
 // The World step's size and Highways controls shape the world the map shows and Start runs.
 func TestNewWorldSizeAndHighways(t *testing.T) {
 	tt, _, shows := viewerTester(t)
-	tt.Tap("Snapshots")
+	tt.Tap("Open world")
 	tt.Settle()
 	tt.Tap("New world…")
 	tt.Settle()
@@ -219,6 +210,8 @@ func TestNewWorldSizeAndHighways(t *testing.T) {
 	tt.Tap("Next: Start")
 	tt.Settle()
 	tt.Tap("Start world")
+	tt.Settle()
+	tt.Tap("Don't Save")
 	tt.WaitUntil(func() bool {
 		_, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return strings.Contains(n.Label, "Rooms 441") })
 		return ok

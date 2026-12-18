@@ -26,12 +26,16 @@ type worldPreview struct {
 	rooms       []previewRoom
 }
 
-// previewOf reads w's rooms for the map; a world with no bounds has none to draw.
+// previewOf reads w's rooms for the map. A world saved before worlds had bounds is drawn in the
+// rectangle its rooms span.
 func previewOf(w *engine.World) worldPreview {
-	if w == nil || w.Bounds == nil {
+	if w == nil {
 		return worldPreview{}
 	}
-	b := *w.Bounds
+	b, ok := mapBounds(w)
+	if !ok {
+		return worldPreview{}
+	}
 	p := worldPreview{cols: b.East - b.West + 1, rows: b.South - b.North + 1, west: b.West, north: b.North}
 	w.RLock()
 	defer w.RUnlock()
@@ -60,6 +64,29 @@ func previewOf(w *engine.World) worldPreview {
 		}
 	}
 	return p
+}
+
+// mapBounds is the rectangle of rooms w holds: its bounds, or the one its rooms span.
+func mapBounds(w *engine.World) (engine.Bounds, bool) {
+	if w.Bounds != nil {
+		return *w.Bounds, true
+	}
+	w.RLock()
+	defer w.RUnlock()
+	var b engine.Bounds
+	ok := false
+	for name := range w.Rooms {
+		wx, wy, parsed := engine.ParseRoomCoords(name)
+		if !parsed {
+			continue
+		}
+		if !ok {
+			b, ok = engine.Bounds{West: wx, East: wx, North: wy, South: wy}, true
+			continue
+		}
+		b.West, b.East, b.North, b.South = min(b.West, wx), max(b.East, wx), min(b.North, wy), max(b.South, wy)
+	}
+	return b, ok
 }
 
 // layout is the side of a room's tile and where the map's north-west corner sits, the map

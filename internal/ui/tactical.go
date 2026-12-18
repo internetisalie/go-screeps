@@ -84,6 +84,7 @@ func (s *viewerState) buildEmpireBar(th *theme.Theme) core.Widget {
 	)
 
 	if s.session.localRunner != nil {
+		children = append(children, s.docTitleBar(th))
 		emp := s.session.localRunner.EmpireStats()
 		gcl := compact.gauge(fmt.Sprintf("GCL %d", emp.GCLLevel), "", emp.GCLProgress, emp.GCLTotal, sty.Status.Accent, th)
 		gclTip := fmt.Sprintf("%d / %d control points to GCL %d", emp.GCLProgress, emp.GCLTotal, emp.GCLLevel+1)
@@ -646,7 +647,7 @@ func energyRates(emp lua.EmpireStats, th *theme.Theme) core.Widget {
 	// The in and out figures give way, after the counts, when the window is narrow.
 	return overlay.Tooltip{Message: tip, Child: basic.Row{Size: layout.MainMin, Cross: layout.CrossCenter, Spacing: 6, Children: []core.Widget{
 		basic.Flexible{Child: basic.Text{Content: fmt.Sprintf("•  Energy +%.1f  −%.1f", emp.EnergyIn, emp.EnergyOut), Style: widgets.MutedStyle(th).WithMaxLines(1)}},
-		basic.Text{Content: fmt.Sprintf("net %+.1f/t", net), Style: th.Text.Caption.WithColor(netCol)},
+		basic.Flexible{Child: basic.Text{Content: fmt.Sprintf("net %+.1f/t", net), Style: th.Text.Caption.WithColor(netCol).WithMaxLines(1)}},
 	}}}
 }
 

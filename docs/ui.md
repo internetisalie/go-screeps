@@ -7,7 +7,7 @@ build next. How the code is organised (models, panes, the scene, styling, tests)
 [ui-use-cases.md](ui-use-cases.md). How the viewer uses gowaku, and its traps, is in
 [gowaku-tips.md](gowaku-tips.md).
 
-**Status (2026-12-17):** Eight pages (World, Colonies, Finances, Manufacturing, Market, Profiler, Logs, Console), the Snapshots dialog and
+**Status (2026-12-17):** Eight pages (World, Colonies, Finances, Manufacturing, Market, Profiler, Logs, Console), the world as a document (Open, Save) and
 the failure banner are built for local simulations; a remote session shows World only. The Remote
 Server dialog switches between the two. Not built from the storyboards: the scripts tree of SB-4. The
 SB-6 shortcuts overlay was dropped.
@@ -29,13 +29,14 @@ and the failure banner (below).
 | Logs | Ctrl+7 | SB-4 | [ui-logs](captures/ui-logs.png) | `workbench_logs.go` |
 | Console | Ctrl+8 | SB-4 | [ui-console](captures/ui-console.png) | `workbench_console.go`, `workbench_memory.go` |
 | Remote Server (dialog) | — | SB-5, left panel | — | `remote_dialog.go`, `recent_servers.go` |
-| Snapshots (dialog) | F5 save, F9 load | [SB-5](mockups/SB-5.jpg), centre panel | [ui-snapshots](captures/ui-snapshots.png) | `snapshot_dialog.go`, `snapshot_widgets.go` |
+| Open World, Save World As (dialogs) | F5 quicksave, F9 quickload | [SB-5](mockups/SB-5.jpg), centre panel | — | `document.go`, `snapshot_dialog.go`, `snapshot_widgets.go` |
 | Debugger (dialog) | — | — | — | `debug_dialog.go` |
 | Failure banner | — | SB-4, top banner | [ui-failure-banner](captures/ui-failure-banner.png) | `failure_banner.go` |
 
 **Top bar.** Left to right: in a local simulation Pause / Play / Step and the speed
 (`1x 2x 5x 10x 25x Max`, a pill that opens a menu of them), as they run the game on every page; the
-tick they advance and a rate badge; then for a local simulation GCL
+tick they advance and a rate badge; then for a local simulation the world's title, with an amber dot
+while it has unsaved ticks ([Snapshots](#snapshots)), GCL
 level with a progress bar (control points in its tooltip), the GPL beside it in power's crimson once
 the first bot has processed power (the power to the next level in its tooltip), colony, room and creep counts, and the first bot's energy:
 harvested and spent per tick over the last 100 ticks, then the net in green or red
@@ -49,9 +50,9 @@ requested rate. Step is disabled while playing; Space works on every page and `.
 so the bar does not shift as they change. At the right is the page toolbar, and in zen mode an Exit Zen
 pill.
 
-**Page toolbar** (`main_toolbar.go` `mainToolbar`). Three groups of icon-only buttons split by thin
-rules: map pages (World, Colonies, Market), bot development pages (Profiler, Logs, Console), and Remote Server,
-Snapshots and Debugger. Each
+**Page toolbar** (`main_toolbar.go` `mainToolbar`). Four groups of icon-only buttons split by thin
+rules: Open and Save of the world ([Snapshots](#snapshots)), map pages (World, Colonies, Market), bot
+development pages (Profiler, Logs, Console), and Remote Server and Debugger. Each
 button's name and key are in its tooltip, and the current page is lit. Rule for the whole viewer: a
 button that shows a page or a dialog is icon-only; a command button (Run, Clear, Save, Delete) keeps its
 label (`commandButton`). The group rule is not a segmented control; the recessed radio track
@@ -79,9 +80,9 @@ keeps Space. The toolbar and top-bar buttons give up the keyboard after a click 
 World page adds H (zen), `.` (step while paused) and Tab (next entity on the selected tile). There is
 no `?` overlay (UC-8.1).
 
-**Remote sessions.** Without a local runner the Colonies, Market, Profiler, Logs, Console, Snapshots and Debugger buttons
+**Remote sessions.** Without a local runner the Open, Save, Colonies, Market, Profiler, Logs, Console and Debugger buttons
 are disabled, the playback controls are hidden, and the sidebar shows a room overview in place of bot
-cards. The Remote Server button, before Snapshots in the same toolbar group, is lit.
+cards. The Remote Server button, before Debugger in the same toolbar group, is lit.
 
 ## World
 
@@ -433,7 +434,7 @@ of `Game.cpu.limit`, and the bucket. Beside the name it says what is wrong, if a
 yet, says nothing. A bot that has not run since the metrics began (a paused load) is still listed.
 
 The Bot Slot Manager (`bot_dialogs.go`) works from the rail; its dialogs shade the window behind them
-as the snapshots dialog does.
+as the Open World dialog does.
 
 - **+** in the rail's header opens **Add Bot**: a name, offered from a pool of player-style names no
   player has (Ashford, Kestrel, …) and editable; a start room among those with a controller no player
@@ -560,18 +561,52 @@ the top bar on every page (`failure_banner.go`). Capture:
 
 ## Snapshots
 
-The SB-5 storyboard's centre panel, as a dialog over the current page (`snapshot_dialog.go`). Capture:
-[ui-snapshots](captures/ui-snapshots.png). Local simulations only. Files live in the user config
+The local world is a document (`document.go`), saved as snapshots: files in the user config
 directory under `go-screeps/snapshots/` (`lua.DefaultSnapshotStore`), separate from the autosave file;
-the format is in [engine.md](engine.md#persistence).
+the format is in [engine.md](engine.md#persistence). Local simulations only.
 
-- **Quicksave (F5)** and **Quickload (F9)**, with keycaps, save to and load from a dedicated slot
-  (`lua.QuickSlot`); outside the dialog they report in a toast, and F9 with no quicksave says so and
-  leaves the session running.
-- **Save As…** captures the world at that moment (`CaptureSnapshot`), shows it in the preview, and asks
-  for a name inline (default "New snapshot"). An existing name asks to overwrite in place.
-- **Load…** opens the system file dialog for any save file, or a path field where there is none.
-- **New world…** turns the dialog into the **New World** dialog (`new_world_dialog.go`,
+- **The document** (`lua.WorldDocument`, kept in the viewer state, so a restart keeps it) is where the
+  world was opened from or last saved to, a snapshot or a file Load file… opened, and the tick of that.
+  The top bar shows its title, the snapshot's name or the file's, or **Untitled world** for a new world,
+  a scene or a launch world never saved; at most 120 px, the whole title in its tooltip, and left out
+  on a window narrower than 1,200 px. An amber dot
+  follows it while the world has ticks since it was saved, their count in the dot's tooltip. A world
+  resumed from an autosave that names no document has never been saved, so all its ticks are unsaved.
+  Changes made while paused, such as adding a bot, are not counted.
+- **Open and Save**, the toolbar's first group. **Save** writes the world back to its snapshot or
+  file, with a toast; for an Untitled world it opens Save World As. Its caret's menu has **Save As…**
+  and **Quicksave (F5)**. **Open** opens Open World.
+- **Quicksave (F5)** and **Quickload (F9)** use a dedicated slot (`lua.QuickSlot`). Quicksave is a
+  checkpoint: it leaves the document as it is. Quickload opens the quick slot as the document
+  **Quicksave**; F9 with no quicksave says so in a toast and leaves the session running.
+- **Save changes?** Whatever replaces the world (Open, Load file…, Quickload, Start world, Start
+  scene) closes its dialog first and then, if the world has unsaved ticks, asks in a small alert
+  (`viewerState.replaceWorld`): "Save changes to *title* before opening *name*?" (or starting,
+  importing), with how many ticks since it was saved, or "It has never been saved." **Don't Save**
+  goes ahead; **Cancel**, which holds the keyboard, leaves everything as it was, as Escape and a click
+  beside the alert do; **Save** writes the world back and goes ahead. For an Untitled world it is
+  **Save…**, which opens Save World As and goes ahead once the world is saved.
+- **Open World** (folder icon; 960 wide, in the New World dialog's frame): under the title a strip for
+  the quick slot, its tick and date, and **Quickload (F9)**. Below it the saved worlds as cards, newest
+  first, each its name and tick, date and size (a file that cannot be read says why), the newest picked
+  when the dialog opens; beside them the one picked: its name with **Rename** (inline; Enter or Rename
+  keeps it, and a name another saved world has is refused), its tick, date and size, its rooms, creeps
+  and GCL, the New World dialog's map of the world (`worldMap`; a save from before worlds had bounds is
+  drawn in the rectangle its rooms span) and its bots, each with its pin's colour, its home room (its
+  highest controller) and what it runs. The map and bots read the whole file, off the UI goroutine, once
+  per saved world (`readSavedWorld`); the map says **Reading…** meanwhile. Under them **Load file…**
+  (the system file dialog for any save file, or a path field where there is none; a snapshot of the
+  store opens as that snapshot, any other file as a document of its own), **New world…**, **Delete**,
+  which asks first ("Delete *name*? This can't be undone.", Cancel holding the keyboard) and makes the
+  world Untitled if it was the world's own snapshot, and **Open**. Renaming the world's own snapshot
+  renames the world.
+- **Save World As** (disk icon): the same list under **Saved worlds**, where pressing one puts its name
+  in the field; beside it the world being saved, captured when the dialog opened (`CaptureSnapshot`):
+  the name, filled with the world's title or, for an Untitled world, with how it started ("Industry ·
+  seed 4676996383", a scene's title), its tick, what it holds, its map and its bots. **Save** saves it
+  and makes it the document; a name a saved world has asks first ("*name* already exists. Save replaces
+  it.", the button **Replace**).
+- **New world…** turns Open World into the **New World** dialog (`new_world_dialog.go`,
   `new_world_players.go`, `new_world_scenes.go`, 960 wide), with two tabs under its title, **Preset
   worlds** and **Scenes**. **Preset worlds** is three steps under a stepper (**World**, **Players**, **Start**),
   each with **Back** and **Next**. Every step's page is the same height (`newWorldBodyHeight`, the World
@@ -608,8 +643,7 @@ the format is in [engine.md](engine.md#persistence).
   dot, the world's edge in amber, and each bot as a location pin in its room (the first bot's green,
   drawn on top, the others red) with its name beside it; names on one side of their pins stack so
   none overlaps (`spreadPinLabels`).
-  Under both columns the step warns that the current world and its autosave are deleted, before any
-  choice is made. Cancel holds the keyboard.
+  Cancel holds the keyboard.
 
   **Players** lists the players as cards, each with its name, room and what it runs ("Starter ·
   Assault", "Mix · no raiding"); the card pressed, the first to begin with, shows its composition
@@ -644,12 +678,9 @@ the format is in [engine.md](engine.md#persistence).
   shows **Building…** meanwhile (developing a colony takes most of a second), and a scene whose build
   fails shows the error. Neither can start. **Start scene** builds the scene again on the viewer's own runner
   (`viewerSession.openScene`), so the bots keep the Memory and the ticks the scene gave them, and opens
-  World on the camera's tile at zoom 2.5. The warning about the current world shows here too.
+  World on the camera's tile at zoom 2.5.
   `-scene scene_name` (or `-scene FILE.lua:scene_name` for a file on disk) opens a scene at launch,
   running; it implies `-local`.
-- The table lists name, tick, size and date. The preview shows rooms, creeps, GCL and tick, or why the
-  file cannot be read. **Load Selected**, and **Delete**, which asks first ("Delete *name*? This can't be
-  undone."), with Cancel holding the keyboard.
 - **Restore contract** (`viewerState.restoreSnapshot`): the save is prepared on a new, stopped runner
   with the currently configured bots (`LocalRunner.PrepareRestore`). If that fails the running session is
   untouched. Otherwise the old tick loop is stopped, the new runner takes over with the session's own

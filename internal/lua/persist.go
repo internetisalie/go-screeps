@@ -54,6 +54,21 @@ type ViewerState struct {
 	ShowShipments bool `json:"showShipments,omitempty"`
 	// OpenCard is the layer card open in the World page's right column.
 	OpenCard string `json:"openCard,omitempty"`
+	// Document is where the world was opened from or last saved to, so a restart keeps its title.
+	Document *WorldDocument `json:"document,omitempty"`
+}
+
+// WorldDocument is where a world was opened from or last saved to: a snapshot slot, or a file
+// that Load file… opened, or neither for a world never saved.
+type WorldDocument struct {
+	Slot string `json:"slot,omitempty"`
+	File string `json:"file,omitempty"`
+	// Name is the world's title: the snapshot's name, or the file's base name.
+	Name string `json:"name,omitempty"`
+	// SavedTick is the tick the world was opened or last saved at.
+	SavedTick int64 `json:"savedTick"`
+	// Suggested is the name Save As offers a world never saved: how it started.
+	Suggested string `json:"suggested,omitempty"`
 }
 
 // SaveFile is the complete persisted snapshot of the simulation World, bot Lua Memory tables,
