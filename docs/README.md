@@ -29,8 +29,8 @@ building and running; read these when changing the code.
 The remaining work, most important first. Each item's detail and open decisions are in the document
 named; `CQ-` items are in [quality.md](quality.md#open):
 
-- **Bot tuning** from [strategy.md](strategy.md) Open: rooms with far sources late to RCL 3; then a
-  stored-energy budget, first checking on the industry preset that trade or labs ever starve spawning.
+- **Bot tuning** from [strategy.md](strategy.md) Open: a stored-energy budget, first
+  checking on the industry preset that trade or labs ever starve spawning.
 - **Comparing branches** (candidate, not decided): two bot versions from one checkpoint, side by side in the
   viewer. Waits for checkpoints to have been used.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.

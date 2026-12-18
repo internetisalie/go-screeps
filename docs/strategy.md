@@ -405,7 +405,12 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   with none, seeds 1–10 reach RCL 3 within 260 ticks of it (13,393 and 12,005), and 6 and none play
   identically, so the plan never asks for more than 6. Building the roads on those routes before other
   sites did not bring RCL 3 sooner either, likely because the roads take RCL 2's energy from extensions
-  and upgrading and pay back later. Not yet known what limits these rooms.
+  and upgrading and pay back later. What holds them is the roster: while an extension or container site
+  remains, upgraders stay at 2 and the surplus goes to builders, up to 4. On seed 2 that lasts until
+  about tick 5,500 with 2,000–6,700 energy unspent (seed 10: 4,500). Letting upgraders take the rest once
+  builders are at their cap brings RCL 3 sooner, the raider's by 350 ticks on average and by 620 and 720 on
+  seeds 2 and 4, but delays the starter's RCL 4 by 350 (later on 8 of 10 seeds), or by 580 (all 10) when
+  limited to RCL 2. Recommended: leave it; RCL 3 sooner is not worth RCL 4 later.
 - **Small upgraders linger.** An upgrader spawned at 300 capacity keeps its one WORK for 1,500 ticks
   after extensions allow more. Recycling one at a time, while energy was unspent, the upgrader with at most
   half the WORK of a body at capacity measured the same over seeds 1–10 (RCL 3 earlier on 5 seeds and later
