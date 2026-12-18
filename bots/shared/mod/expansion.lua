@@ -14,6 +14,7 @@ local function expandTarget(c)
     return { targetRoom = c.memory.expandRoom }
 end
 
+---@type StrategyModule
 local M = {
     name = "expansion",
     roles = {

@@ -34,6 +34,7 @@ local LOSS_NO_DELIVERY <const> = 900
 -- part of its share: enough to stay a need, little enough to come after the other side.
 local HELD_BACK <const> = 0.1
 
+---@type StrategyModule
 local M = {
     name = "economy",
     roles = {

@@ -7,6 +7,7 @@ local STALE_INTEL <const> = 250
 -- A scout's worth: it finds the raid target the waves need.
 local SCOUT_VALUE <const> = 1
 
+---@type StrategyModule
 local M = {
     name = "scouting",
     roles = {

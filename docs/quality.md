@@ -145,9 +145,10 @@ Cached movement, save capture, room snapshots, render preparation and spawn arbi
   players or substitute scripts is one policy, shared by the viewer and `sim-bench`, with warnings and
   CLI output left at the entry points.
 - **Strategy contracts.** The shared modules, room facts and two arbiters of [strategy.md](strategy.md)
-  stay. The composer annotations (`bots/shared/compose.lua`) omit `requests`, `arbiter` and `spawns`
-  and describe the earlier priority-based request shape; scoring needs, wants and reservations are not
-  documented. `bots/shared/mix.lua` picks `harvester` even for a mix without the economy. Fallback
+  stay. The annotations at the top of `bots/shared/compose.lua` are the contract for both arbiters,
+  each module is typed `StrategyModule`, `docs/strategy.md` quotes the annotations verbatim and every
+  fact a bot uses is a field of `RoomFacts` (`bots/annotations_test.go`); no Lua checker reads them yet
+  (CQ-24). `bots/shared/mix.lua` picks `harvester` even for a mix without the economy. Fallback
   roles, required handlers, arbiter names and required against optional facts are not validated at
   load time; the duplicate-role check is.
 - **Strategy execution.** Role registry, population counts, arbitration, spawn execution and scheduling
@@ -206,7 +207,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 
 | ID | Priority | Effort | Work, and how it is checked |
 | --- | --- | --- | --- |
-| CQ-06 | Should | S | Lua annotations and examples match both arbiters. |
 | CQ-12 | Could | M | Fuzzing of save and Memory round trips, coordinates, paths and composition parsing; failing inputs kept. |
 | CQ-13 | Should | M | Lua API bindings split by capability, with one error-return helper; API behaviour and benchmarks unchanged. |
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |
@@ -219,7 +219,7 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-21 | Should | S | Scheduled race-detector runs with failure logs kept. |
 | CQ-22 | Should | M | Scheduled benchmark comparisons (`make bench`) against a kept baseline. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
-| CQ-24 | Should | M | Lua static analysis, once CQ-06 aligns the annotations. |
+| CQ-24 | Should | M | Lua static analysis against the annotations. |
 | CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |
 | CQ-28 | Should | M | Lua line coverage of the bots (`bots/**/*.lua`) by the Lua scenario tests and the Go tests that run bots, the integration tests not counted: a golua line hook attached only under test, executable lines from the compiled chunks, reported to UniTrack beside the Go coverage. |
 | CQ-27 | Should | M | Typed snapshot accessors on `screeps.RoomObject`, capacities from the snapshot, and the engine's type constants and creep-like check in the viewer. |

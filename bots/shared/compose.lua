@@ -1,50 +1,86 @@
 -- compose.lua: a bot's tick loop built from strategy modules (docs/strategy.md).
 --
--- A module owns one concern: its roles (body, run, spawn priority) and, per owned room, what it
--- reads (sense), how many of each role it wants (wants), what must spawn ahead of the roster
--- (urgent), its room work (run) and its decision log (report). The composer counts each room's
--- creeps by role, runs every module's hooks in the composition's order, and spawns one creep per
--- room: the most urgent request, else the role first by priority that has fewer creeps alive
--- than wanted. It saves for that creep when it cannot afford it and spawns nothing below it.
-local screeps = require('screeps')
-local Hive = require('hive')
+-- A module owns one concern: its roles (body, run), and per owned room what it reads (sense), how
+-- many of each role it wants alive (wants), what it asks to spawn, its room work (run) and its
+-- decision log (report). The composer counts each room's creeps by role, runs every module's hooks
+-- in the composition's order, and spawns by the composition's arbiter:
+--
+-- - fixed: one creep per room, the most urgent of the modules' `urgent` requests, else the role
+--   first by priority with fewer creeps alive than wanted; it saves for that creep and spawns
+--   nothing below it.
+-- - scoring: on every idle spawn, the modules' `requests`: due needs by loss, then the best want
+--   that no reserved need forbids.
+--
+-- The annotations below are the contract; docs/strategy.md quotes them (bots/annotations_test.go).
 
----@class StrategyRole
----@field priority integer              -- lower spawns first; bands in docs/strategy.md
----@field body fun(budget: integer, ctx: table): BodyPartType[]|nil
----@field run fun(creep: Creep)
----@field minCost? integer              -- the energy a body needs at least, for "saving for"
----@field prespawn? integer             -- a creep this close to death no longer counts
----@field deferrable? boolean           -- skips its turn when the bucket is critical
----@field spawnMemory? fun(ctx: table): table|nil -- added to a new creep's memory
+---@class RoomFacts
+---@field threatLevel? integer    -- defence: 0 when the room is safe
+---@field income? number          -- economy: energy per tick its sources give; scoring reservations refill at it
+---@field raiding? boolean        -- assault or raid: a wave is out; the economy holds back extra upgraders
+---@field claimMinerals? boolean  -- market: mine and keep minerals
+---@field contestDeposits? boolean -- market: send deposit harvesters to contested deposits
+---@field powerBanks? boolean     -- powerbanks: the module is in the mix
+---@field reserve? table<string, integer> -- market: the stock its sell orders hold, set in run
 
----@class SpawnRequest
----@field role string
----@field priority integer
----@field budget? integer|"available" -- energy to build the body from; default the room's capacity
----@field memory? table               -- added to the new creep's memory
+---@class RoomContext
+---@field room Room
+---@field rcl integer
+---@field memory table             -- the room's memory; desiredRoles is the roster
+---@field facts RoomFacts          -- written by sense, read by the rest
+---@field counts table<string, integer> -- creeps alive by role, those within their prespawn left out
+---@field ttls table<string, integer[]> -- ticks to live of those counted, by role
 
 ---@class StrategyModule
 ---@field name string
----@field roles? table<string, StrategyRole>
----@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil
----@field sense? fun(ctx: table)
----@field wants? fun(ctx: table, energyCap: integer): table<string, integer>|nil
----@field urgent? fun(ctx: table, energyAvail: integer, energyCap: integer): SpawnRequest[]|nil
----@field decorate? fun(ctx: table, role: string, body: BodyPartType[], memory: table)
----@field run? fun(ctx: table)
----@field report? fun(ctx: table)
+---@field roles? table<string, StrategyRole>          -- the roles it owns
+---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
+---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
+---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
+---@field urgent? fun(c: RoomContext, energyAvail: integer, energyCap: integer): UrgentRequest[]|nil -- fixed: spawns ahead of the roster
+---@field requests? fun(c: RoomContext, energyAvail: integer, energyCap: integer): SpawnRequest[]|nil -- scoring: its needs and wants
+---@field decorate? fun(c: RoomContext, role: string, body: BodyPartType[], memory: table) -- adds to any new creep's memory (boosts)
+---@field run? fun(c: RoomContext)                    -- labs, trade: room work after spawning
+---@field report? fun(c: RoomContext)                 -- the decision log
+
+---@class StrategyRole
+---@field priority? integer          -- fixed: lower spawns first; bands in docs/strategy.md
+---@field body fun(budget: integer, c: RoomContext): BodyPartType[]|nil
+---@field run fun(creep: Creep)
+---@field minCost? integer           -- shown while saving when no body fits yet
+---@field prespawn? integer          -- a creep this close to death no longer counts
+---@field deferrable? boolean        -- skips its turn when the bucket is critical
+---@field spawnMemory? fun(c: RoomContext): table|nil -- added to a new creep's memory (targetRoom)
+
+---@class UrgentRequest
+---@field role string
+---@field priority integer
+---@field budget? integer|"available" -- default the room's capacity
+---@field memory? table               -- in place of the role's spawnMemory (aidFrom)
+
+---@class SpawnRequest
+---@field role string
+---@field kind "need"|"want"
+---@field reason string             -- for the decision log and the viewer's next-spawn line
+---@field loss? number              -- need: energy per tick lost while it is unmet
+---@field from? integer             -- need: ticks until it is due; 0 or nil = now
+---@field value? number|fun(body: BodyPartType[]): number -- want: energy per tick it adds once working
+---@field travel? integer           -- want: ticks to reach where it works
+---@field budget? integer|"available" -- default the room's capacity
+---@field memory? table               -- in place of the role's spawnMemory
 
 ---@class Composition
 ---@field modules StrategyModule[]
 ---@field defaultRole string           -- the role of a creep with none that no module adopts
----@field newRoom fun(room: Room): table -- the room's context: room, rcl, memory at least
----@field primarySpawn fun(room: Room): StructureSpawn|nil
+---@field newRoom fun(room: Room): RoomContext -- room, rcl and memory at least; the composer adds the rest
+---@field arbiter? "fixed"|"scoring"   -- default fixed
+---@field primarySpawn fun(room: Room): StructureSpawn|nil -- fixed: the spawn it uses; scoring: the default spawns
+---@field spawns? fun(room: Room): StructureSpawn[] -- scoring: the room's spawns, primary first; default the primary
+---@field starveAfter? integer         -- scoring: ticks a want may go unmet before a warning; default 3000
 ---@field roster? fun(memory: table, room: string, urgent: boolean, work: fun()) -- how often wants run
 ---@field everyRoom? fun(room: Room)   -- for each visible room, owned or not
 ---@field isOwned? fun(room: Room): boolean -- whether the bot runs the room; default its controller or a spawn
----@field plan? fun(ctx: table): boolean -- background planning slice, done when true
----@field planPeriod? integer
+---@field plan? fun(c: RoomContext): boolean -- background planning slice, done when true
+---@field planPeriod? integer          -- default 25
 ---@field background? fun(memory: Memory, game: Game) -- after planning, when the bucket allows
 ---@field bucketSave? integer           -- below it, no background planning
 ---@field bucketCritical? integer       -- below it, deferrable roles skip their turn
@@ -52,6 +88,9 @@ local Hive = require('hive')
 ---@field namePrefix? string          -- before each new creep's name
 ---@field homeOf? fun(creep: Creep): string|nil -- the room a creep counts for; default memory.room, else where it is
 ---@field adoptUnknown? boolean       -- re-adopt a creep whose role no module owns (one another bot spawned)
+
+local screeps = require('screeps')
+local Hive = require('hive')
 
 local Compose = {}
 
@@ -71,6 +110,11 @@ function Compose.short(c, role)
 end
 
 ---A need: a creep whose absence loses loss energy per tick, from ticks from now (0 or nil: now).
+---@param role string
+---@param loss number
+---@param reason string
+---@param opts? { from?: integer, budget?: integer|"available", memory?: table }
+---@return SpawnRequest
 function Compose.need(role, loss, reason, opts)
     local r = { role = role, kind = "need", loss = loss, reason = reason }
     for k, v in pairs(opts or {}) do r[k] = v end
@@ -78,6 +122,11 @@ function Compose.need(role, loss, reason, opts)
 end
 
 ---A want: a creep that adds value energy per tick (a number, or a function of its body).
+---@param role string
+---@param value number|fun(body: BodyPartType[]): number
+---@param reason string
+---@param opts? { travel?: integer, budget?: integer|"available", memory?: table }
+---@return SpawnRequest
 function Compose.want(role, value, reason, opts)
     local r = { role = role, kind = "want", value = value, reason = reason }
     for k, v in pairs(opts or {}) do r[k] = v end

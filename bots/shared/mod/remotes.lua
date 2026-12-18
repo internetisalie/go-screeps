@@ -18,6 +18,7 @@ local function remoteTarget(c)
     return { targetRoom = c.memory.remoteRoom }
 end
 
+---@type StrategyModule
 local M = {
     name = "remotes",
     roles = {

@@ -14,6 +14,7 @@ local LOSS_AID <const> = 300
 -- A standing guard is insurance: a little value per tick.
 local GUARD_VALUE <const> = 2
 
+---@type StrategyModule
 local M = {
     name = "defense",
     roles = {

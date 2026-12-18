@@ -30,9 +30,8 @@ The remaining work, most important first. Each item's detail and open decisions 
 named; `CQ-` items are in [quality.md](quality.md#open). No planned feature is left unbuilt; this is
 the work that improves what is there:
 
-- **Measurement** (CQ-28): Lua coverage of the bots. Before tuning bots or chasing TPS.
-- **Strategy contracts** (CQ-06, CQ-16, CQ-17): annotations that match both arbiters, arbiters tested
-  apart, mixes validated at load. Before the bot tuning below.
+- **Strategy contracts** (CQ-17, CQ-16): mixes validated at load, then arbiters tested apart. Before the
+  bot tuning below.
 - **Bot tuning** from [strategy.md](strategy.md) Open: far sources under-hauled, early defence without
   safe mode, starvation of wants, a stored-energy budget.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
@@ -40,8 +39,8 @@ the work that improves what is there:
   large renderer change, CQ-13 with a large API change (new bindings go in a file of their own from now
   on), CQ-15 with role work, CQ-26 with the next highway work.
 - **Snapshot accessors** (CQ-27) with the next viewer card or model.
-- **Continuous checks** (CQ-20 to CQ-24) once the measurement above gives baselines; fuzzing (CQ-12)
-  and graphical comparison (CQ-23) last.
+- **Continuous checks** (CQ-20 to CQ-24) and Lua coverage (CQ-28) once their baselines are stable;
+  fuzzing (CQ-12) and graphical comparison (CQ-23) last.
 
 Open decision, recommended in its document: where the world sits ([world.md](world.md#open)).
 

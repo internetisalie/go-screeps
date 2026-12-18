@@ -13,6 +13,7 @@ local function attackTarget(c)
     return { targetRoom = c.memory.attackTarget }
 end
 
+---@type StrategyModule
 local M = {
     name = "assault",
     roles = {

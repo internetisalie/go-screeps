@@ -14,6 +14,7 @@ end
 -- Party creeps go out one generation ahead: a replacement is spawned this long before one dies.
 local PRESPAWN <const> = 200
 
+---@type StrategyModule
 local M = {
     name = "powerbanks",
     roles = {

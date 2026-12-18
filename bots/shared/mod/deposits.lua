@@ -42,6 +42,7 @@ local function observer(c)
     return nil
 end
 
+---@type StrategyModule
 local M = {
     name = "deposits",
     roles = {

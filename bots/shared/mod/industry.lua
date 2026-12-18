@@ -15,6 +15,7 @@ local Compose <const> = require("compose")
 -- Values for the arbiter: the hub keeps the terminal, labs and storage working.
 local HUB_VALUE <const> = 5
 
+---@type StrategyModule
 local M = {
     name = "industry",
     roles = {

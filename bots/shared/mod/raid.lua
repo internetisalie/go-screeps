@@ -11,6 +11,7 @@ local TRAVEL <const> = 50
 -- The economy is healthy enough to raid from while it brings in at least a source's worth.
 local HEALTHY_INCOME <const> = 10
 
+---@type StrategyModule
 local M = {
     name = "raid",
     roles = {

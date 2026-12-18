@@ -39,23 +39,23 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@class StrategyModule
 ---@field name string
 ---@field roles? table<string, StrategyRole>          -- the roles it owns
----@field adopt? fun(parts, creep): string|nil        -- a role for a creep without one, by its body
----@field sense? fun(c)                               -- reads the room, sets c.facts; towers, links
----@field wants? fun(c, energyCap): table<string, integer> -- how many of its roles it wants alive
----@field urgent? fun(c, energyAvail, energyCap): UrgentRequest[] -- fixed order: spawns ahead of the roster
----@field requests? fun(c, energyAvail, energyCap): SpawnRequest[] -- scoring: its needs and wants
----@field decorate? fun(c, role, body, memory)        -- adds to any new creep's memory (boosts)
----@field run? fun(c)                                 -- labs, trade: room work after spawning
----@field report? fun(c)                              -- the decision log
+---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
+---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
+---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
+---@field urgent? fun(c: RoomContext, energyAvail: integer, energyCap: integer): UrgentRequest[]|nil -- fixed: spawns ahead of the roster
+---@field requests? fun(c: RoomContext, energyAvail: integer, energyCap: integer): SpawnRequest[]|nil -- scoring: its needs and wants
+---@field decorate? fun(c: RoomContext, role: string, body: BodyPartType[], memory: table) -- adds to any new creep's memory (boosts)
+---@field run? fun(c: RoomContext)                    -- labs, trade: room work after spawning
+---@field report? fun(c: RoomContext)                 -- the decision log
 
 ---@class StrategyRole
----@field priority? integer          -- fixed order: lower spawns first
----@field body fun(budget, c): BodyPartType[]|nil
----@field run fun(creep)
+---@field priority? integer          -- fixed: lower spawns first; bands in docs/strategy.md
+---@field body fun(budget: integer, c: RoomContext): BodyPartType[]|nil
+---@field run fun(creep: Creep)
 ---@field minCost? integer           -- shown while saving when no body fits yet
 ---@field prespawn? integer          -- a creep this close to death no longer counts
 ---@field deferrable? boolean        -- skips its turn when the bucket is critical
----@field spawnMemory? fun(c): table -- added to a new creep's memory (targetRoom)
+---@field spawnMemory? fun(c: RoomContext): table|nil -- added to a new creep's memory (targetRoom)
 
 ---@class UrgentRequest
 ---@field role string
@@ -72,9 +72,30 @@ means one thing in a bot. A module that needs another's creeps asks through fact
 role itself.
 
 **Facts.** The context carries the room, `rcl`, `memory`, `counts` by role and a `facts` table that `sense`
-writes and the rest read. The starter's modules share `facts.threatLevel` (defence), which holds back
-remotes, expansion, minerals and the assault, and `facts.raiding` (assault), which holds back the
-economy's extra upgraders; the remote, expansion and attack rooms are in room memory.
+writes and the rest read:
+
+```lua
+---@class RoomFacts
+---@field threatLevel? integer    -- defence: 0 when the room is safe
+---@field income? number          -- economy: energy per tick its sources give; scoring reservations refill at it
+---@field raiding? boolean        -- assault or raid: a wave is out; the economy holds back extra upgraders
+---@field claimMinerals? boolean  -- market: mine and keep minerals
+---@field contestDeposits? boolean -- market: send deposit harvesters to contested deposits
+---@field powerBanks? boolean     -- powerbanks: the module is in the mix
+---@field reserve? table<string, integer> -- market: the stock its sell orders hold, set in run
+
+---@class RoomContext
+---@field room Room
+---@field rcl integer
+---@field memory table             -- the room's memory; desiredRoles is the roster
+---@field facts RoomFacts          -- written by sense, read by the rest
+---@field counts table<string, integer> -- creeps alive by role, those within their prespawn left out
+---@field ttls table<string, integer[]> -- ticks to live of those counted, by role
+```
+
+The starter's modules share `facts.threatLevel` (defence), which holds back remotes, expansion, minerals
+and the assault, and `facts.raiding` (assault), which holds back the economy's extra upgraders; the
+remote, expansion and attack rooms are in room memory.
 
 ## The fixed-order arbiter
 
@@ -141,10 +162,10 @@ ranks what modules ask for instead.
 ---@field reason string             -- for the decision log and the viewer's next-spawn line
 ---@field loss? number              -- need: energy per tick lost while it is unmet
 ---@field from? integer             -- need: ticks until it is due; 0 or nil = now
----@field value? number|fun(body): number -- want: energy per tick it adds once working
+---@field value? number|fun(body: BodyPartType[]): number -- want: energy per tick it adds once working
 ---@field travel? integer           -- want: ticks to reach where it works
----@field budget? integer|"available"
----@field memory? table
+---@field budget? integer|"available" -- default the room's capacity
+---@field memory? table               -- in place of the role's spawnMemory
 ```
 
 **The tier comes from the state, not the role.** The starter's first upgrader is a need only while the

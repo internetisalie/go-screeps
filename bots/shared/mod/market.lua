@@ -11,6 +11,7 @@ local Factory <const> = require("factory")
 -- Ticks between order updates in a room.
 local PERIOD <const> = 50
 
+---@type StrategyModule
 local M = {
     name = "market",
     roles = {},
