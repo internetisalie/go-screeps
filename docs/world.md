@@ -13,8 +13,12 @@ rooms; viewing never adds rooms; and bots stay inside.
 
 - **A new world grows north-west from W0N0**: one sector, W10N10 to W0N0, or `-world-size`
   sectors (`engine.OriginBounds`), so the same seed and size give the same world whatever the
-  launch room. The launch room must lie inside it and is refused otherwise. The world is generated whole (`presets.WorldShape.Generate`, in `internal/ui/session.go`, `internal/ui/match_presets.go`
-  `buildMatch` and `cmd/sim-bench`), its edge closed. A rival or `-bot` room outside it is refused.
+  launch room. The launch room must lie inside it and is refused otherwise. The quadrant is this
+  project's choice, not the reference's, whose `map.generateRoom` takes rooms in any quadrant: it
+  matches the reference's starting map (`@screeps/launcher/init_dist/db.json`, W10N10 to W0N0), so
+  the default world, the presets' rooms and older saves stay where they were. The world is
+  generated whole (`presets.WorldShape.Generate`, in `internal/ui/session.go`,
+  `internal/ui/match_presets.go` `buildMatch` and `cmd/sim-bench`), its edge closed. A rival or `-bot` room outside it is refused.
 - **A save or `db.json` without bounds** gets the smallest whole-sector bounds holding its rooms
   when it is loaded (`presets.BoundWorld`, in the launch and `sim-bench -state` and `-db`), saved from
   then on, and the rooms missing inside them are generated. A highway room lies between two sectors
