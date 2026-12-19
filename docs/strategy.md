@@ -443,8 +443,8 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   start) by tick 5,000–11,000 and keeps it under 1,000 for 66–84% of the match. For 26–51% of ticks a
   spawn stands idle with the extensions short and the storage empty, saving for haulers, miners and
   the hub as well as wants. Trade, labs and the factory are a small part of it: per colony over the
-  match the terminal's net outflow is 4,000–12,000, the labs take 3,000–8,000 and the factory
-  1,000–25,000, and the terminal never falls under its own floor. The drain is the rest of the colony
+  match 14,000–23,000 energy leaves the terminal, the labs take 3,000–8,000 and the factory
+  1,000–25,000. The drain is the rest of the colony
   (upgraders at RCL 7, 8–21 of them against a plan of 2, builders, remotes and expansion), which
   `STORAGE_RESERVE` (20,000, `mod/economy.lua`) does not stop because it only gates spawning on surplus,
   not what creeps already alive withdraw. Not yet known: which of these takes most. Recommended: measure
