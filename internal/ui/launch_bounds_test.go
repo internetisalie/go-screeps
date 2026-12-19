@@ -9,7 +9,7 @@ import (
 	"go-screeps/internal/presets"
 )
 
-// A new world is the whole sector holding the launch room, and a rival or -bot room outside it
+// A new world is the sector W10N10 to W0N0, and a rival or -bot room outside it
 // is refused with a warning naming the world's bounds, not generated.
 func TestOpenLocalGeneratesTheSector(t *testing.T) {
 	var s viewerSession
@@ -67,8 +67,7 @@ func TestOpenLocalBoundsAnOldSave(t *testing.T) {
 	}
 }
 
-// -world-size and -highways shape a new world: a 2x2 world grows from the launch room's sector
-// away from the 0 lines, and with highways off a room on the 10 line has a controller.
+// -world-size and -highways shape a new world: a 2x2 world grows north-west from W0N0, and with highways off a room on the 10 line has a controller.
 func TestOpenLocalWorldShape(t *testing.T) {
 	var s viewerSession
 	v := localLaunch{
@@ -83,5 +82,23 @@ func TestOpenLocalWorldShape(t *testing.T) {
 	}
 	if w.HighwayRooms || w.GetRoom("W10N7").FindController() == nil {
 		t.Error("highways off still laid out W10N7 as a highway")
+	}
+}
+
+// A launch room outside the world is warned about, and the world is still the one of its size.
+func TestOpenLocalRefusesALaunchRoomOutsideTheWorld(t *testing.T) {
+	var s viewerSession
+	v := localLaunch{
+		source: generatedWorld{}, bots: embeddedBots{}, statePath: filepath.Join(t.TempDir(), "world.json"),
+		tickPeriod: time.Hour, seed: 5,
+	}
+	runner, _ := s.openLocal(v, "E5S5", true)
+	t.Cleanup(runner.Close)
+	w := runner.World()
+	if w.Bounds == nil || w.Bounds.String() != "W10N10–W0N0" || w.GetRoom("E5S5") != nil {
+		t.Errorf("bounds %v, E5S5 generated %v; want W10N10–W0N0 without it", w.Bounds, w.GetRoom("E5S5") != nil)
+	}
+	if !warned(s.warnings, "room E5S5 is outside the 1x1 world (W10N10–W0N0)") {
+		t.Errorf("warnings %q, want the launch room refused", s.warnings)
 	}
 }

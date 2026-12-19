@@ -150,7 +150,7 @@ func Run() error {
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script in -local mode: a directory holding main.lua, or \"lua\" for the bundled port")
 	strongholds := flag.Bool("strongholds", true, "Generate invader strongholds in keeper rooms in new -local worlds")
 	var worldSize presets.WorldSize
-	flag.Var(&worldSize, "world-size", "Size of a new -local world in sectors across and down, WxH (default 1x1)")
+	flag.Var(&worldSize, "world-size", "Size of a new -local world in sectors across and down, WxH (default 1x1), grown north-west from W0N0")
 	highways := flag.Bool("highways", true, "Lay out rooms on the 0 and 10 lines of a new -local world as highways, with no controller, sources or mineral")
 	multi := flag.Bool("multi", false, "Allow multiple concurrent viewer windows (skip single-instance lock)")
 	scene := flag.String("scene", "", "Run a scene locally (it implies -local): a scene_* function of the built-in scenarios (bots/scenarios), or FILE.lua:scene_name")

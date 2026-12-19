@@ -41,8 +41,6 @@ named; `CQ-` items are in [quality.md](quality.md#open):
 - **Continuous checks** (CQ-20 to CQ-24) and Lua coverage (CQ-28) once their baselines are stable;
   fuzzing (CQ-12) and graphical comparison (CQ-23) last.
 
-Open decision, recommended in its document: where the world sits ([world.md](world.md#open)).
-
 The [HTN planner](htn.md) waits for a bot that plans operations (expansion, a siege); no item above
 needs one.
 

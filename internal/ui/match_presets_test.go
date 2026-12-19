@@ -280,8 +280,8 @@ func TestCompositionPicks(t *testing.T) {
 	}
 }
 
-// The dialog's map is the world Start runs: a bigger shape builds every room of it, and the
-// preset's bots stay in the launch room's sector.
+// The dialog's map is the world Start runs: a bigger shape builds every room of it, grown
+// north-west from W0N0, and the preset's bots stay in the launch room's sector.
 func TestBuildMatchWorldShape(t *testing.T) {
 	shape := presets.WorldShape{Size: presets.WorldSize{Across: 3, Down: 3}}
 	m := buildMatch(mustPreset(t, "ffa"), "W9N7", 3, true, shape)

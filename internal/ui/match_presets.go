@@ -157,12 +157,12 @@ type builtMatch struct {
 	develop *presets.Development
 }
 
-// buildMatch makes p's world from seed, undeveloped (developColonies): the world of shape holding home, as the
-// launch generates it, with p's bots claiming their rooms in home's sector.
+// buildMatch makes p's world from seed, undeveloped (developColonies): the world of shape, as the launch
+// generates it, with p's bots claiming their rooms in home's sector.
 // strongholds is whether the launch allows strongholds at all.
 func buildMatch(p matchPreset, home string, seed int64, strongholds bool, shape presets.WorldShape) builtMatch {
 	w := engine.NewWorld()
-	_ = shape.Generate(w, seed, home) // a home that is no room name generates nothing
+	_ = shape.Generate(w, seed, home) // a home outside the world gets no bots
 	w.SetInvaders(p.invaders)
 	w.SetStrongholds(p.strongholds && strongholds)
 	m := builtMatch{world: w, home: home, seed: seed, preview: previewOf(w), title: p.title, develop: p.develop}

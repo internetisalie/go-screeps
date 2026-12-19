@@ -10,7 +10,8 @@ import (
 	"go-screeps/internal/engine"
 )
 
-// world is sim.world{room=, seed=}: the generated sector holding room, from seed (42 by
+// world is sim.world{room=, seed=}: the generated sector W10N10 to W0N0, which must
+// hold room, from seed (42 by
 // default), with its terrain, sources, minerals, keeper rooms and highways, as a new local
 // world makes it. It must come before any other room.
 func (h *scenarioHost) generate(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
@@ -26,9 +27,9 @@ func (h *scenarioHost) generate(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if s, ok := fieldInt(spec, "seed"); ok {
 		seed = int64(s)
 	}
-	b, err := engine.SectorBounds(room)
-	if err != nil {
-		return nil, err
+	b := engine.OriginBounds(1, 1)
+	if wx, wy, ok := engine.ParseRoomCoords(room); !ok || !b.Contains(wx, wy) {
+		return nil, fmt.Errorf("room %q is outside the world (%s)", room, b)
 	}
 	if len(h.world.RoomNames()) > 0 {
 		return nil, errors.New("sim.world comes before any other room")

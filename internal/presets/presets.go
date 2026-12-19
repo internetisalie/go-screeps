@@ -72,7 +72,7 @@ func EnsureNeighborhood(w *engine.World, centerRoom string, baseSeed int64, radi
 	if len(w.RoomNames()) == 0 {
 		w.MapSeed = baseSeed // a new world lays out its minerals by its seed
 	}
-	if w.GetRoom(centerRoom) == nil {
+	if w.InBounds(centerRoom) && w.GetRoom(centerRoom) == nil {
 		w.GenerateRoom(centerRoom, RoomSeed(baseSeed, centerRoom))
 	}
 	for dy := -radius; dy <= radius; dy++ {

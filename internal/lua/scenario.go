@@ -27,7 +27,7 @@ import (
 // global test_* functions, Lunity style; each runs in a fresh, empty world that it builds with
 // the sim module (a global, also require("sim")), which bots never see:
 //
-//	sim.world{room=, seed=}          the generated sector holding room, before any other room
+//	sim.world{room=, seed=}          the generated sector W10N10–W0N0, before any other room
 //	sim.develop{rcl=, gcl=, energy=, mineral=, hub=} the attached bots' rooms built out by their planners
 //	sim.stock(room, {res = amount})  resources added to the room owner's storage (or terminal)
 //	sim.raid{room=, x=, y=, kinds={...}, boosted=} invaders in on the edge nearest (x, y)

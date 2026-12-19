@@ -660,7 +660,7 @@ the format is in [engine.md](engine.md#persistence). Local simulations only.
   the launch's `-world-size` to begin with, none lit for a size not offered), with the rooms it holds
   and about what it costs a tick with no bots; the map; a **Highways** switch (`-highways` to begin
   with); and a line of rooms, bots, invaders and strongholds. A preset builds its world (`buildMatch`:
-  the world of that size grown from the launch room's sector, from the seed, as the launch makes it,
+  the world of that size grown north-west from W0N0, from the seed, as the launch makes it,
   its bots claiming their rooms in the launch room's sector) whenever the choice, seed, size or
   Highways changes: about 70 ms a sector; Industry takes about half a second more to develop its
   colonies. The map (`world_preview.go`) draws every room of that world as one tile, shaded from dark

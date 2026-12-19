@@ -25,6 +25,13 @@ func SectorBounds(room string) (Bounds, error) {
 	return Bounds{West: west, East: east, North: north, South: south}, nil
 }
 
+// OriginBounds is the world of across × down sectors grown north-west from W0N0: W0N0 is its
+// south-east corner room, and neighbouring sectors share the highway between them. A world is so
+// placed by its size alone, whatever room the launch starts in. Sizes under 1 count as 1.
+func OriginBounds(across, down int) Bounds {
+	return Bounds{West: -1 - 10*max(across, 1), East: -1, North: -1 - 10*max(down, 1), South: -1}
+}
+
 // sectorSpan is the grid span of the sector holding grid coordinate v, highways included.
 func sectorSpan(v int) (lo, hi int) {
 	if v >= 0 {

@@ -4,16 +4,16 @@ Plan for making a local world a fixed map: every room generated when the world i
 seed and its size, the same however it is viewed or played. Today the rooms that exist are those that
 something asked for: the launch, a bot's room, or the viewer looking somewhere.
 
-**Status (2026-12-13):** done. A new world is generated whole, its edge closed, at the size chosen
-in the New World dialog or with `-world-size` (one sector by default), grown from the launch room's
-sector; new worlds have highway rooms unless turned off; a save without bounds gets the sectors
-holding its rooms; viewing never adds rooms; and bots stay inside. Open below is what is left to
-decide.
+**Status (2026-12-19):** done. A new world is generated whole, its edge closed, at the size chosen
+in the New World dialog or with `-world-size` (one sector by default), grown north-west from W0N0;
+new worlds have highway rooms unless turned off; a save without bounds gets the sectors holding its
+rooms; viewing never adds rooms; and bots stay inside.
 
 ## What happens today
 
-- **A new world is the sector holding the launch room**, or `-world-size` sectors grown from it,
-  generated whole (`presets.WorldShape.Generate`, in `internal/ui/session.go`, `internal/ui/match_presets.go`
+- **A new world grows north-west from W0N0**: one sector, W10N10 to W0N0, or `-world-size`
+  sectors (`engine.OriginBounds`), so the same seed and size give the same world whatever the
+  launch room. The launch room must lie inside it and is refused otherwise. The world is generated whole (`presets.WorldShape.Generate`, in `internal/ui/session.go`, `internal/ui/match_presets.go`
   `buildMatch` and `cmd/sim-bench`), its edge closed. A rival or `-bot` room outside it is refused.
 - **A save or `db.json` without bounds** gets the smallest whole-sector bounds holding its rooms
   when it is loaded (`presets.BoundWorld`, in the launch and `sim-bench -state` and `-db`), saved from
@@ -79,8 +79,7 @@ decide.
    `-bot` room outside the bounds fails the launch with a message naming the bounds;
    `attachDirectories` uses `presets.RoomSeed`. Tests: the same seed gives identical terrain whatever
    order the rooms are asked for in; no exit tile on an outer edge; every room in the bounds exists
-   after launch. Until task 7 the bounds are the sector holding the launch room
-   (`presets.SectorBounds`), and the 4-Way FFA centres on a room whose corners miss the highways and
+   after launch. The 4-Way FFA centres on a room whose corners miss the highways and
    keeper rooms (`ffaMiddle`). Tests in `internal/presets/world_gen_test.go`,
    `internal/ui/launch_bounds_test.go` and `cmd/sim-bench/attach_test.go`.
 4. **Loading saves. Done.** A save with bounds is used as it is. A save or `db.json` without them gets
@@ -99,8 +98,8 @@ decide.
    `sim-bench` matches, the default one and one in the sector's corner (`-home W1N2 -rival W2N1`),
    ran with no bot errors, and `make scenario` passes (51 tests).
 7. **World size at creation. Done.** `presets.WorldSize` (`-world-size WxH` on the viewer and
-   `sim-bench`, 1 to 9 sectors each way) grows the launch room's sector by whole sectors away from the
-   0 lines, so a world stays in one quadrant; `presets.WorldShape` adds `NoHighways`
+   `sim-bench`, 1 to 9 sectors each way) grows the world by whole sectors north-west from W0N0
+   (`engine.OriginBounds`), refusing a launch room outside it; `presets.WorldShape` adds `NoHighways`
    (`-highways=false`), and `buildMatch` and the launch generate from it. A preset places its bots in
    the launch room's sector. The New World dialog's World step offers 1 × 1 sector, 2 × 2 or 3 × 3
    with each one's rooms and cost a tick, and a Highways switch, beside a map of the whole world: a
@@ -112,10 +111,4 @@ decide.
 
 ## Open
 
-- **Where the world sits.** Today the bounds are the sector holding the launch room, so the same seed
-  gives a different world from a start in another sector. A fixed origin instead makes the world a
-  function of seed and size alone, with the launch room chosen inside it and refused outside it. If
-  fixed: grow north-west from W0N0 (1 × 1 is the reference default map, and every size keeps one
-  highway line between sectors), or centre on the crossroads (the official map's double W0/E0 and
-  N0/S0 highways, but only even sizes centre on it). Nothing changes unless this
-  is decided.
+Nothing is open.

@@ -24,7 +24,8 @@ func TestWorldSizeSet(t *testing.T) {
 	}
 }
 
-// Each size builds the rooms it names, grown from the launch room's sector away from the 0 lines.
+// Each size builds the rooms it names, grown north-west from W0N0 whatever the launch room, and a
+// launch room outside it is refused.
 func TestWorldSizeBounds(t *testing.T) {
 	for _, c := range []struct {
 		size       WorldSize
@@ -34,8 +35,9 @@ func TestWorldSizeBounds(t *testing.T) {
 		{WorldSize{}, "W9N7", "W10N10–W0N0", 121},
 		{WorldSize{2, 2}, "W9N7", "W20N20–W0N0", 441},
 		{WorldSize{3, 3}, "W9N7", "W30N30–W0N0", 961},
-		{WorldSize{2, 1}, "E5S5", "E0S0–E20S10", 231},
-		{WorldSize{1, 3}, "W5S5", "W10S0–W0S30", 341},
+		{WorldSize{2, 1}, "W15N5", "W20N10–W0N0", 231},
+		{WorldSize{1, 3}, "W5N25", "W10N30–W0N0", 341},
+		{WorldSize{3, 3}, "W0N0", "W30N30–W0N0", 961},
 	} {
 		b, err := c.size.Bounds(c.room)
 		if err != nil || b.String() != c.want {
@@ -47,6 +49,14 @@ func TestWorldSizeBounds(t *testing.T) {
 		}
 		if wx, wy, _ := engine.ParseRoomCoords(c.room); !b.Contains(wx, wy) {
 			t.Errorf("%s from %s leaves the launch room out", c.size, c.room)
+		}
+	}
+	for _, c := range []struct {
+		size WorldSize
+		room string
+	}{{WorldSize{}, "W11N5"}, {WorldSize{}, "E0N5"}, {WorldSize{}, "W5S0"}, {WorldSize{2, 2}, "W21N1"}, {WorldSize{2, 2}, "E5S5"}, {WorldSize{}, "nowhere"}} {
+		if b, err := c.size.Bounds(c.room); err == nil {
+			t.Errorf("%s took launch room %s, in %s", c.size, c.room, b)
 		}
 	}
 	w := engine.NewWorld()

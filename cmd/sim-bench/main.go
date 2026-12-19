@@ -51,7 +51,7 @@ func main() {
 	homeBot := flag.String("home-bot", "starter", "Bot in -home: a composition (starter, raider, merchant) or strategy modules joined by '+' (economy+defense+raid)")
 	rivalBot := flag.String("rival-bot", "", "Bot in -rival, as -home-bot (default raider, or starter with -preset)")
 	var worldSize presets.WorldSize
-	flag.Var(&worldSize, "world-size", "Size of a new world in sectors across and down, WxH (default 1x1), grown from -home's sector away from the 0 lines")
+	flag.Var(&worldSize, "world-size", "Size of a new world in sectors across and down, WxH (default 1x1), grown north-west from W0N0; -home must lie inside")
 	highways := flag.Bool("highways", true, "Lay out rooms on the 0 and 10 lines of a new world as highways, with no controller, sources or mineral")
 	roundRobin := flag.String("round-robin", "", "Play every pair of these compositions (comma-separated, each as -home-bot) in both seats on each -measure seed, and print a table of their results")
 	flag.Parse()

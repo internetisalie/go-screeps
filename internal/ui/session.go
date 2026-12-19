@@ -142,7 +142,7 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		world.SetInvaders(true)             // new worlds get raids; a save keeps its own setting
 		world.SetStrongholds(v.strongholds) // new worlds get strongholds by default; a save keeps its own setting
 	}
-	generateWorld(world, roomName, v.seed, v.shape)
+	generateWorld(world, roomName, v.seed, v.shape, s.warn)
 
 	runner := s.newRunner(v, world, roomName)
 	_, migrated := v.source.(migratedDatabase)
@@ -310,11 +310,14 @@ func restoreSavedWorld(ignoreSaved bool, statePath string, warn func(string, ...
 	return world, nil
 }
 
-// generateWorld makes a world with no rooms yet (no save, no db.json) the world of shape
-// holding room; a save or db.json without bounds gets the sectors holding its rooms.
-func generateWorld(world *engine.World, room string, seed int64, shape presets.WorldShape) {
+// generateWorld makes a world with no rooms yet (no save, no db.json) the world of shape, warning
+// when the launch room is not in it; a save or db.json without bounds gets the sectors holding its
+// rooms.
+func generateWorld(world *engine.World, room string, seed int64, shape presets.WorldShape, warn func(string, ...any)) {
 	if len(world.RoomNames()) == 0 {
-		_ = shape.Generate(world, seed, room) // a launch room that is no room name generates nothing
+		if err := shape.Generate(world, seed, room); err != nil {
+			warn("launch %v", err)
+		}
 	}
 	presets.BoundWorld(world, seed)
 	presets.EnsureNeighborhood(world, room, seed, 2)
