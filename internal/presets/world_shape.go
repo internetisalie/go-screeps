@@ -46,7 +46,7 @@ func (s WorldSize) Bounds(room string) (engine.Bounds, error) {
 		return b, fmt.Errorf("%q is not a room name", room)
 	}
 	if !b.Contains(wx, wy) {
-		return b, fmt.Errorf("room %s is outside the %s world (%s): worlds grow north-west from W0N0", room, s, b)
+		return b, fmt.Errorf("room %s is outside the world (%s): worlds grow north-west from W0N0", room, b)
 	}
 	return b, nil
 }

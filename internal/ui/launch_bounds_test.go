@@ -98,7 +98,7 @@ func TestOpenLocalRefusesALaunchRoomOutsideTheWorld(t *testing.T) {
 	if w.Bounds == nil || w.Bounds.String() != "W10N10–W0N0" || w.GetRoom("E5S5") != nil {
 		t.Errorf("bounds %v, E5S5 generated %v; want W10N10–W0N0 without it", w.Bounds, w.GetRoom("E5S5") != nil)
 	}
-	if !warned(s.warnings, "room E5S5 is outside the 1x1 world (W10N10–W0N0)") {
+	if !warned(s.warnings, "room E5S5 is outside the world (W10N10–W0N0)") {
 		t.Errorf("warnings %q, want the launch room refused", s.warnings)
 	}
 }
