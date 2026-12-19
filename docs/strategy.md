@@ -438,16 +438,19 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.
-- **Storage runs dry on the industry preset, but not through trade or labs.** Starter against starter
-  on seeds 1–8 for 30,000 ticks: every one of the 16 colonies empties its storage (about 150,000 at the
-  start) by tick 5,000–11,000 and keeps it under 1,000 for 66–84% of the match. For 26–51% of ticks a
+- **Storage runs dry on the industry preset: upgrading takes the income.** Starter against starter on
+  seeds 1–8 for 30,000 ticks: every one of the 16 colonies empties its storage (about 150,000 at the
+  start) by tick 4,800–10,200 and keeps it under 1,000 for 66–84% of the match. For 26–51% of ticks a
   spawn stands idle with the extensions short and the storage empty, saving for haulers, miners and
-  the hub as well as wants. Trade, labs and the factory are a small part of it: per colony over the
-  match 14,000–23,000 energy leaves the terminal, the labs take 3,000–8,000 and the factory
-  1,000–25,000. The drain is the rest of the colony
-  (upgraders at RCL 7, 8–21 of them against a plan of 2, builders, remotes and expansion), which
-  `STORAGE_RESERVE` (20,000, `mod/economy.lua`) does not stop because it only gates spawning on surplus,
-  not what creeps already alive withdraw. Not yet known: which of these takes most. Recommended: measure
-  withdrawals from storage by role before choosing a floor, since a floor on trade alone changes nothing.
+  the hub as well as wants. Per tick, averaged over the colonies until the storage runs dry: the miners
+  put 17 energy into source links, and `Colony:runLinks` sends source links to the controller link
+  first, so the upgraders spend 22.5 a tick, more than the colony harvests, while the storage takes in
+  0.3. Everything else is paid from the storage: haulers take 21 a tick out of it for extensions (15),
+  the spawn (4), towers (3.6) and the terminal (3.3); the hub, builders and upgraders take 9.5 more.
+  Trade, labs and the factory come to about 5 a tick, a sixth of the outflow. Once the storage is dry
+  the upgraders still get the links' 11 a tick and the extensions 8, the spawn under 1. Recommended:
+  send source links to the hub link while the storage is under `STORAGE_RESERVE` (20,000,
+  `mod/economy.lua`), and to the controller link only above it, so upgrading spends surplus rather than
+  the income spawning needs; a floor on trade alone would change nothing.
 - **The HTN planner** ([htn.md](htn.md)) stays unused here. It fits an operation layer above the modules
   (expand to a room, siege, a deposit run) once there are operations with real alternatives.

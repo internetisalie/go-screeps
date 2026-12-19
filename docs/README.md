@@ -30,8 +30,8 @@ The remaining work, most important first. Each item's detail and open decisions 
 named; `CQ-` items are in [quality.md](quality.md#open):
 
 - **Bot tuning** from [strategy.md](strategy.md) Open: storage runs dry on the industry preset and
-  starves spawning, through the colony's own creeps rather than trade or labs; next, which roles
-  withdraw it.
+  starves spawning, because source links feed the upgraders before the storage; trade and labs take a
+  sixth.
 - **Comparing branches** (candidate, not decided): two bot versions from one checkpoint, side by side in the
   viewer. Waits for checkpoints to have been used.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
