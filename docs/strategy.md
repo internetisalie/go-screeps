@@ -438,8 +438,16 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.
-- **Stored-energy budget.** A floor per room is the smallest change that keeps trade and labs from
-  starving spawning; a real budget across modules may be needed once factories (industry Phase 3) spend
-  energy too.
+- **Storage runs dry on the industry preset, but not through trade or labs.** Starter against starter
+  on seeds 1–8 for 30,000 ticks: every one of the 16 colonies empties its storage (about 150,000 at the
+  start) by tick 5,000–11,000 and keeps it under 1,000 for 66–84% of the match. For 26–51% of ticks a
+  spawn stands idle with the extensions short and the storage empty, saving for haulers, miners and
+  the hub as well as wants. Trade, labs and the factory are a small part of it: per colony over the
+  match the terminal's net outflow is 4,000–12,000, the labs take 3,000–8,000 and the factory
+  1,000–25,000, and the terminal never falls under its own floor. The drain is the rest of the colony
+  (upgraders at RCL 7, 8–21 of them against a plan of 2, builders, remotes and expansion), which
+  `STORAGE_RESERVE` (20,000, `mod/economy.lua`) does not stop because it only gates spawning on surplus,
+  not what creeps already alive withdraw. Not yet known: which of these takes most. Recommended: measure
+  withdrawals from storage by role before choosing a floor, since a floor on trade alone changes nothing.
 - **The HTN planner** ([htn.md](htn.md)) stays unused here. It fits an operation layer above the modules
   (expand to a room, siege, a deposit run) once there are operations with real alternatives.

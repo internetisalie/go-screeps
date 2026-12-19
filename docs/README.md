@@ -4,7 +4,7 @@ The design documentation for go-screeps: how the engine, the bot runtime, the bo
 today, and where the engine still differs from Screeps. Start with the root [README](../README.md) for
 building and running; read these when changing the code.
 
-**Status (2026-12-14):** each document describes the current code and ends with its open work. The
+**Status (2026-12-19):** each document describes the current code and ends with its open work. The
 [Roadmap](#roadmap) orders the work across them.
 
 ## Documents
@@ -29,8 +29,9 @@ building and running; read these when changing the code.
 The remaining work, most important first. Each item's detail and open decisions are in the document
 named; `CQ-` items are in [quality.md](quality.md#open):
 
-- **Bot tuning** from [strategy.md](strategy.md) Open: a stored-energy budget, first
-  checking on the industry preset that trade or labs ever starve spawning.
+- **Bot tuning** from [strategy.md](strategy.md) Open: storage runs dry on the industry preset and
+  starves spawning, through the colony's own creeps rather than trade or labs; next, which roles
+  withdraw it.
 - **Comparing branches** (candidate, not decided): two bot versions from one checkpoint, side by side in the
   viewer. Waits for checkpoints to have been used.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
