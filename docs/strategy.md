@@ -438,19 +438,14 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 - **Shared roles.** One owner per role keeps meanings clear but means, for example, the industry module
   cannot ask for more haulers. Recommended: owners only; a module that needs another's creeps raises a
   fact (`facts.extraHaulers = 1`) that the owner may honour.
-- **Storage runs dry on the industry preset: upgrading takes the income.** Starter against starter on
-  seeds 1–8 for 30,000 ticks: every one of the 16 colonies empties its storage (about 150,000 at the
-  start) by tick 4,800–10,200 and keeps it under 1,000 for 66–84% of the match. For 26–51% of ticks a
-  spawn stands idle with the extensions short and the storage empty, saving for haulers, miners and
-  the hub as well as wants. Per tick, averaged over the colonies until the storage runs dry: the miners
-  put 17 energy into source links, and `Colony:runLinks` sends source links to the controller link
-  first, so the upgraders spend 22.5 a tick, more than the colony harvests, while the storage takes in
-  0.3. Everything else is paid from the storage: haulers take 21 a tick out of it for extensions (15),
-  the spawn (4), towers (3.6) and the terminal (3.3); the hub, builders and upgraders take 9.5 more.
-  Trade, labs and the factory come to about 5 a tick, a sixth of the outflow. Once the storage is dry
-  the upgraders still get the links' 11 a tick and the extensions 8, the spawn under 1. Recommended:
-  send source links to the hub link while the storage is under `STORAGE_RESERVE` (20,000,
-  `mod/economy.lua`), and to the controller link only above it, so upgrading spends surplus rather than
-  the income spawning needs; a floor on trade alone would change nothing.
+- **Storage on the industry preset is a stock, spent once.** Starter against starter on seeds 1–8
+  for 30,000 ticks: every colony spends the preset's 150,000 stored energy by tick 4,800–10,200, mostly
+  on upgraders while it is surplus above `STORAGE_RESERVE`, then lives on its income of about 20 a
+  tick, all of it spent; spawns wait on energy for a quarter to a half of the match. Trade, labs and
+  the factory take about a sixth of what leaves the storage, so a floor for them would change nothing.
+  Keeping the source links' energy from the controller link under the reserve halved the waits but
+  cost a fifth of the controller progress and left the storage as dry, so the colony does not keep
+  one: spawning and upgrading share the income either way. Whether an RCL 7 colony should spawn less
+  once the stock is gone is the open question, not a stored-energy budget.
 - **The HTN planner** ([htn.md](htn.md)) stays unused here. It fits an operation layer above the modules
   (expand to a room, siege, a deposit run) once there are operations with real alternatives.

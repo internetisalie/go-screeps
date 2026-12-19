@@ -29,9 +29,8 @@ building and running; read these when changing the code.
 The remaining work, most important first. Each item's detail and open decisions are in the document
 named; `CQ-` items are in [quality.md](quality.md#open):
 
-- **Bot tuning** from [strategy.md](strategy.md) Open: storage runs dry on the industry preset and
-  starves spawning, because source links feed the upgraders before the storage; trade and labs take a
-  sixth.
+- **Bot tuning** from [strategy.md](strategy.md) Open: whether an RCL 7 colony should spawn less
+  once the industry preset's stored energy is spent (no stored-energy budget is needed).
 - **Comparing branches** (candidate, not decided): two bot versions from one checkpoint, side by side in the
   viewer. Waits for checkpoints to have been used.
 - **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
