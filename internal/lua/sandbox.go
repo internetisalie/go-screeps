@@ -79,7 +79,9 @@ type BotVM struct {
 	planning   PlanningStats
 	loopFn     rt.Callable
 
-	// Source loader configuration (either embedded FS or local directory).
+	// Source loader configuration (either embedded FS or local directory). The step changes them
+	// (setSource) and reads them freely; anyone else reads them through Script, under sourceMu.
+	sourceMu      sync.RWMutex
 	fsys          fs.FS
 	subdir        string
 	dirPath       string

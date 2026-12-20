@@ -19,9 +19,7 @@ import (
 // LoadFS configures the VM to load scripts from an fs.FS (e.g. embed.FS) under subdir
 // and executes main.lua.
 func (vm *BotVM) LoadFS(fsys fs.FS, subdir string) error {
-	vm.fsys = fsys
-	vm.subdir = strings.Trim(strings.TrimSpace(subdir), "/")
-	vm.dirPath = ""
+	vm.setSource(fsys, strings.Trim(strings.TrimSpace(subdir), "/"), "")
 	vm.modTimes = nil
 	vm.clearUserModules()
 	return vm.loadMain()
@@ -50,9 +48,7 @@ func (vm *BotVM) LoadDir(dirPath string) error {
 		return fmt.Errorf("scan bot dir %q: %w", absDir, err)
 	}
 
-	vm.fsys = nil
-	vm.subdir = ""
-	vm.dirPath = absDir
+	vm.setSource(nil, "", absDir)
 	vm.modTimes = mtimes
 	vm.clearUserModules()
 	return vm.loadMain()

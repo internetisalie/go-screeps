@@ -46,12 +46,21 @@ func (s BotScript) Label() string {
 // Same reports whether s and o name the same script.
 func (s BotScript) Same(o BotScript) bool { return s.Dir == o.Dir && s.Embedded == o.Embedded }
 
-// Script is where the bot's Lua comes from now.
+// Script is where the bot's Lua comes from now. It is safe to call while the bot runs.
 func (vm *BotVM) Script() BotScript {
+	vm.sourceMu.RLock()
+	defer vm.sourceMu.RUnlock()
 	if vm.dirPath != "" {
 		return BotScript{Dir: vm.dirPath}
 	}
 	return BotScript{Embedded: vm.subdir, FS: vm.fsys}
+}
+
+// setSource sets where the bot's Lua comes from: fsys and subdir, or dir.
+func (vm *BotVM) setSource(fsys fs.FS, subdir, dir string) {
+	vm.sourceMu.Lock()
+	vm.fsys, vm.subdir, vm.dirPath = fsys, subdir, dir
+	vm.sourceMu.Unlock()
 }
 
 func (vm *BotVM) loadScript(s BotScript) error {
@@ -114,7 +123,8 @@ func (r *LocalRunner) ReplaceBotScript(username string, s BotScript) error {
 	edited := r.beforeEditLocked("Before changing " + username + "'s script")
 	oldFS, oldSubdir, oldDir, oldTimes := vm.fsys, vm.subdir, vm.dirPath, vm.modTimes
 	if err := vm.loadScript(s); err != nil {
-		vm.fsys, vm.subdir, vm.dirPath, vm.modTimes = oldFS, oldSubdir, oldDir, oldTimes
+		vm.setSource(oldFS, oldSubdir, oldDir)
+		vm.modTimes = oldTimes
 		msg := "replace script error: " + luaErrorText(err)
 		vm.logError(msg, msg)
 		return err
