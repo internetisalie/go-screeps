@@ -1,0 +1,46 @@
+name: race
+
+# Every test, integration included, under the race detector (make race). It is several times
+# slower than the push jobs, so it runs nightly, off the hour, and on demand.
+on:
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  race:
+    runs-on: act-ci
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Tests under the race detector
+        run: make race
+
+      # Every test's output, race reports included, kept when the run fails.
+      - name: Upload results
+        if: ${{ always() }}
+        # Gitea's runner has no artifact service for v4; this node20 build of v3 is the fleet's pin.
+        uses: actions/upload-artifact@v3.2.2-node20
+        with:
+          name: go-screeps-test-race-${{ github.sha }}
+          path: test-race.json
+          if-no-files-found: error

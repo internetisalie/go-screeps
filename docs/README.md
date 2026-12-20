@@ -38,7 +38,7 @@ named; `CQ-` items are in [quality.md](quality.md#open):
   large renderer change, CQ-13 with a large API change (new bindings go in a file of their own from now
   on), CQ-15 with role work, CQ-26 with the next highway work.
 - **Snapshot accessors** (CQ-27) with the next viewer card or model.
-- **Continuous checks** (CQ-20 to CQ-24) and Lua coverage (CQ-28) once their baselines are stable;
+- **Continuous checks** (CQ-20, CQ-22 to CQ-24) and Lua coverage (CQ-28) once their baselines are stable;
   fuzzing (CQ-12) and graphical comparison (CQ-23) last.
 
 The [HTN planner](htn.md) waits for a bot that plans operations (expansion, a siege); no item above

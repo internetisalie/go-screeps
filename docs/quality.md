@@ -200,9 +200,10 @@ From the repository root, as CI runs them:
 make vet lint fmt-check
 make test-unit test-ui test-integration   # each writes test-<kind>.json; unit and UI also coverage
 make coverage   # after test-unit and test-ui: coverage.out, and coverage.txt by package
+make race       # every test under the race detector, test-race.json; CI runs it nightly
 ```
 
-Not yet measured: a race-detector run, the picking check by mouse, and a sustained performance run.
+Not yet measured: the picking check by mouse, and a sustained performance run.
 
 ## Open
 
@@ -218,7 +219,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-18 | Should | L | One simulation setup policy: viewer and benchmark agree on ownership and scripts for each restore mode. |
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |
 | CQ-20 | Should | S | Coverage regression checks against the `make coverage` baseline, once it is stable over a few weeks of pushes. |
-| CQ-21 | Should | S | Scheduled race-detector runs with failure logs kept. |
 | CQ-22 | Should | M | Scheduled benchmark comparisons (`make bench`) against a kept baseline. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
 | CQ-24 | Should | M | Lua static analysis against the annotations. |

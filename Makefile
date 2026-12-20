@@ -12,7 +12,7 @@ CREEP_ROLES := 00 01 02 03 04 05 06 07 08 09 10 11
 SHADER_FILES := $(SHADER_DIR)/terrain $(foreach k,$(OBJECT_KINDS),$(SHADER_DIR)/objects_k$(k)) \
 	$(foreach r,$(CREEP_ROLES),$(SHADER_DIR)/objects_k09_r$(r))
 
-.PHONY: all build test test-unit test-ui test-integration coverage vet vulnerability bench sim-bench shaders snapshot clean run scenario
+.PHONY: all build test test-unit test-ui test-integration race coverage vet vulnerability bench sim-bench shaders snapshot clean run scenario
 
 all: build
 
@@ -46,6 +46,12 @@ test-ui:
 
 test-integration:
 	set -o pipefail; go test -json -count=1 -timeout 30m -run '$(INTEGRATION)' ./... | $(TEST_OUTPUT) test-integration.json
+
+# Every test, integration included, under the race detector: several times slower than the plain
+# runs, so CI runs it nightly (.gitea/workflows/race.yml), not on push. A race fails the test it
+# happens in, its report in that test's output.
+race:
+	set -o pipefail; go test -json -race -count=1 -timeout 90m ./... | $(TEST_OUTPUT) test-race.json
 
 # Coverage by the unit and UI tests, from the profiles their runs left; it runs no tests, and the
 # integration tests are not counted. The two cover disjoint packages, so their profiles join
