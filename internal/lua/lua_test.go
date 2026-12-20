@@ -323,7 +323,7 @@ end
 	if !vm.LastTurn.Interrupted || vm.LastTurn.Used != 25 || vm.Bucket != 0 {
 		t.Fatalf("expected an interrupted 25 CPU turn with an empty bucket, got %+v bucket %v", vm.LastTurn, vm.Bucket)
 	}
-	if elapsed > 500*time.Millisecond {
+	if elapsed > raceSlowdown*500*time.Millisecond {
 		t.Fatalf("timeout took too long: %v", elapsed)
 	}
 	if vm.LastError == "" {
