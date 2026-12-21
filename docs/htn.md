@@ -92,5 +92,5 @@ limit is still enforced afterwards.
 
 - No bot uses the planner, and no test exercises `require('htn')` from Lua; the Go search and the budget
   scope are tested directly.
-- The intended use — an operation layer that picks multi-step operations with prerequisites and real
-  alternatives, above per-tick creep orders — has not been designed.
+- Its use is the [Roadmap](README.md#roadmap)'s three planning tiers (roles, colony goals, choices across
+  rooms); none is designed yet.

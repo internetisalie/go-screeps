@@ -10,9 +10,9 @@ the design of each page is in [ui.md](ui.md).
 
 | Priority | Done | Partial | Planned | Total |
 | :--- | :---: | :---: | :---: | :---: |
-| **Must** | 16 | 0 | 3 | **19** |
-| **Should** | 13 | 0 | 5 | **18** |
-| **Could** | 6 | 0 | 2 | **8** |
+| **Must** | 19 | 0 | 0 | **19** |
+| **Should** | 19 | 0 | 0 | **19** |
+| **Could** | 8 | 0 | 0 | **8** |
 | **Won't** | 0 | 0 | 5 | **5** |
 
 ---

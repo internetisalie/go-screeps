@@ -4,7 +4,7 @@ The design documentation for go-screeps: how the engine, the bot runtime, the bo
 today, and where the engine still differs from Screeps. Start with the root [README](../README.md) for
 building and running; read these when changing the code.
 
-**Status (2026-12-19):** each document describes the current code and ends with its open work. The
+**Status (2026-12-21):** each document describes the current code and ends with its open work. The
 [Roadmap](#roadmap) orders the work across them.
 
 ## Documents
@@ -18,7 +18,7 @@ building and running; read these when changing the code.
 | [htn.md](htn.md) | The budgeted HTN planner behind `require('htn')`. |
 | [strategy.md](strategy.md) | Bots composed of strategy modules with an arbiter for spawning: the composer, the starter and raider as modules, mixes, and comparing compositions in `sim-bench` and in the viewer's New World dialog. |
 | [industry.md](industry.md) | Plan: moving go-screeps from combat to industry, phase by phase. |
-| [world.md](world.md) | A local world generated whole at launch, of a chosen size, the same however it is viewed; done but for where the world sits. |
+| [world.md](world.md) | A local world generated whole at launch, of a chosen size, grown north-west from W0N0, the same however it is viewed. |
 | [ui.md](ui.md) | The viewer, page by page, against its storyboards. Code structure is in [internal/ui/README.md](../internal/ui/README.md). |
 | [ui-use-cases.md](ui-use-cases.md) | The viewer's use cases in MoSCoW priority, with what is built. |
 | [gowaku-tips.md](gowaku-tips.md) | How the viewer uses gowaku: state, dialogs, layout traps, styling, shaders, gowakutest. |
@@ -26,23 +26,63 @@ building and running; read these when changing the code.
 
 ## Roadmap
 
-The remaining work, most important first. Each item's detail and open decisions are in the document
-named; `CQ-` items are in [quality.md](quality.md#open):
+**Goal.** go-screeps is one person's sandbox for exploring planning and simulation. It is finished
+when it demonstrates the layered planning and the technologies that sim (`~/Documents/src/sim`) is
+built to show, in bots that play well locally: they win matches, run a full economy and expand to
+further rooms. Engine rules match the reference as closely as the architecture allows.
 
-- **Bot tuning** from [strategy.md](strategy.md) Open: whether an RCL 7 colony should spawn less
-  once the industry preset's stored energy is spent (no stored-energy budget is needed).
-- **Comparing branches** (candidate, not decided): two bot versions from one checkpoint, side by side in the
-  viewer. Waits for checkpoints to have been used.
-- **Engine gaps** from [engine-parity.md](engine-parity.md), fixed as a feature needs them.
-- **Splitting large files** (CQ-13 to CQ-15, CQ-18, CQ-19) when work next goes into them: CQ-14 with a
-  large renderer change, CQ-13 with a large API change (new bindings go in a file of their own from now
-  on), CQ-15 with role work, CQ-26 with the next highway work.
-- **Snapshot accessors** (CQ-27) with the next viewer card or model.
-- **Continuous checks** (CQ-20, CQ-22 to CQ-24) and Lua coverage (CQ-28) once their baselines are stable;
-  fuzzing (CQ-12) and graphical comparison (CQ-23) last.
+**Why here.** sim plans on three tiers, each on its own cadence (its
+`docs/architecture/patterns/planning-horizons.md`): tactical (every tick: the plan runner replans
+when a precondition fails or the plan runs out), operational (staggered epochs: goals for an agent or
+group) and strategic (long epochs or major events). Goals flow down and progress flows up; a goal not
+refreshed expires; a lower tier never waits on the one above; only the tactical tier runs inside the
+frame budget. sim has the planner and the epoch gate; plan repair and its population-scale checks
+(hundreds of agents over long runs, watching for oscillation) are not done, the checks for want of an
+environment that can run them. go-screeps is single-process, deterministic and tick-based, which is
+that environment. sim's transport (actors, Watermill, NATS, the outbox) has no counterpart in a Lua
+sandbox and is not carried over; the planning tiers, frame budgets, determinism and replay, telemetry
+and the engineering contract are.
 
-The [HTN planner](htn.md) waits for a bot that plans operations (expansion, a siege); no item above
-needs one.
+**Measure.** Each planning step is compared with `sim-bench -measure` against the reactive starter
+(matches won, controller level, rooms held): the planning has to beat what it replaces.
+
+The work, in order. `CQ-` items are in [quality.md](quality.md#open):
+
+1. **Foundations.**
+   - The loom engineering contract (`~/Documents/src/loom/loom-base/contracts`: `default.md`,
+     `go/base.md`, `go/archetype/desktop.md`, `go/tech/golua.md`, `go/tech/gowaku.md`) adopted through a
+     `.loom.yml` card; each checkable rule's current violations counted and pinned as a ratchet, and
+     the outright breaches fixed, `TestCPUTimeout`'s wall-clock bound first.
+   - Coverage gate (CQ-20): UniTrack's quality gate configured for the project, reported as an
+     indicator until it has been seen to fail, then a gate.
+   - Lua static analysis (CQ-24) and Lua line coverage (CQ-28), since the planning work is Lua.
+   - One simulation setup policy (CQ-18), so the viewer and `sim-bench` measure the same match.
+   - Lua API bindings split by capability (CQ-13) before the planner's API grows.
+2. **Tactical tier.** One family of roles (builders and haulers) plans its work with the
+   [HTN planner](htn.md) in place of hand-written state machines, replanning when a precondition
+   fails or the plan runs out, with planner telemetry. Creep roles extracted with scenario tests for
+   their transitions (CQ-15) as part of it.
+3. **Operational tier.** Each colony sets its goals on a staggered epoch (grow the controller, staff
+   the remotes, defend) and hands them to the roles, in place of the [arbiter](strategy.md)'s choices
+   every tick; goals expire unless refreshed. The question of spending once the industry preset's
+   stored energy is gone is answered here.
+4. **Strategic tier.** A bot chooses across its rooms which room to claim, which to mine remotely and
+   which to attack, on a long epoch or a major event. One highway expedition module for deposits and
+   power banks (CQ-26) as an operation it can choose.
+5. **Frame-budget fallback.** A planner out of CPU reuses its cached plan, then idles, then reports
+   it.
+6. **Plan repair.** The planner keeps its decomposition tree and repairs a broken plan rather than
+   replanning from scratch (sim's next planning step, shown here first).
+7. **Population-scale checks.** Many bots over long runs on a leased VM, measuring oscillation and
+   goal churn: the checks sim cannot run.
+
+**Alongside.** Engine gaps from [engine-parity.md](engine-parity.md) are fixed in the order the tiers
+need them (claiming, reserving, more rooms).
+
+**After the goal**, by priority: snapshot accessors (CQ-27), frame preparation separated from drawing
+(CQ-14), scheduled benchmark comparisons (CQ-22), layout generation separated (CQ-19), fuzzing (CQ-12)
+and graphical comparison (CQ-23). Comparing two bot versions from one checkpoint side by side in the
+viewer is a candidate, not decided.
 
 ## Images
 

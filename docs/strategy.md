@@ -446,6 +446,8 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   Keeping the source links' energy from the controller link under the reserve halved the waits but
   cost a fifth of the controller progress and left the storage as dry, so the colony does not keep
   one: spawning and upgrading share the income either way. Whether an RCL 7 colony should spawn less
-  once the stock is gone is the open question, not a stored-energy budget.
-- **The HTN planner** ([htn.md](htn.md)) stays unused here. It fits an operation layer above the modules
-  (expand to a room, siege, a deposit run) once there are operations with real alternatives.
+  once the stock is gone is left to the operational planning tier ([Roadmap](README.md#roadmap)), not
+  a stored-energy budget.
+- **The HTN planner** ([htn.md](htn.md)) is unused here. The [Roadmap](README.md#roadmap) brings it in as
+  three planning tiers: roles, then colony goals in place of this arbiter's per-tick choices, then
+  choices across rooms.
