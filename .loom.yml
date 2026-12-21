@@ -1,0 +1,24 @@
+profile:
+  project: { name: go-screeps, repository: go-screeps, subPath: "" }
+  repository:
+    description: >-
+      A Screeps-like simulation with a desktop viewer, for exploring layered planning and
+      simulation: a Go engine, sandboxed Lua bots on golua, and a gowaku viewer.
+    contractPath:
+      - contracts/default.md
+      - contracts/go/base.md
+      - contracts/go/archetype/desktop.md
+      - contracts/go/tech/golua.md
+      - contracts/go/tech/gowaku.md
+
+  stack:
+    language: go
+    archetype: desktop
+    technologies: [golua, gowaku]
+    build: { cmd: make build }
+    test:
+      unit:        { cmd: make test-unit }
+      ui:          { cmd: make test-ui }
+      integration: { cmd: make test-integration }
+    debug: { cmd: none }
+    lint: { cmd: make lint }
