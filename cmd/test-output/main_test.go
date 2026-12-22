@@ -39,8 +39,9 @@ const events = `{"Action":"start","Package":"p"}
 // output, benchmark results and package lines, and a test cut short.
 func TestRun(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "results.json")
+	ctrfPath := filepath.Join(t.TempDir(), "results.ctrf.json")
 	var out bytes.Buffer
-	if err := run(strings.NewReader(events), &out, path); err != nil {
+	if err := run(strings.NewReader(events), &out, path, ctrfPath); err != nil {
 		t.Fatal(err)
 	}
 	want := "=== RUN   TestFail\n    a_test.go:12: it broke\n--- FAIL: TestFail (0.00s)\n" +

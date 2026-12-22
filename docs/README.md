@@ -51,9 +51,9 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
 1. **Foundations.**
    - The loom engineering contract (`~/Documents/src/loom/loom-base/contracts`: `default.md`,
      `go/base.md`, `go/archetype/desktop.md`, `go/tech/golua.md`, `go/tech/gowaku.md`), which `.loom.yml`
-     composes: every commit's lint, vet and test results recorded as SARIF and CTRF with `loom-cli`,
-     nothing counted or excluded by hand (it needs `loom-cli` and the object store's credentials on the
-     CI runner). Bringing older code up to the contract is work of its own, not part of a feature.
+     composes: the lint, vet and test reports CI keeps for each commit ([quality.md](quality.md#coverage))
+     put in loom's object store with `loom-cli artifact put conformance`, which needs `loom-cli` and the
+     store's credentials on the CI runner. Bringing older code up to the contract is work of its own, not part of a feature.
 2. **Tactical tier.** One family of roles (builders and haulers) plans its work with the
    [HTN planner](htn.md) in place of hand-written state machines, replanning when a precondition
    fails or the plan runs out, with planner telemetry. Creep roles extracted with scenario tests for

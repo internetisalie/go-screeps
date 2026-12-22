@@ -1,6 +1,7 @@
 // Command test-output reads `go test -json` on stdin, keeps every event in the file it is given,
 // and prints what `go test` without -v would have: each package's result line, benchmark results,
 // and a test's output only when it fails. A CI log stays short while the JSON goes to UniTrack.
+// Given a second file, it writes the results there as a CTRF report.
 // The make targets pipe the tests into it under pipefail, so the tests' exit status is the
 // recipe's.
 package main
@@ -12,28 +13,40 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: go test -json ... | test-output FILE")
+	if len(os.Args) != 2 && len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "usage: go test -json ... | test-output FILE [CTRF-FILE]")
 		os.Exit(2)
 	}
-	if err := run(os.Stdin, os.Stdout, os.Args[1]); err != nil {
+	var ctrfPath string
+	if len(os.Args) == 3 {
+		ctrfPath = os.Args[2]
+	}
+	if err := run(os.Stdin, os.Stdout, os.Args[1], ctrfPath); err != nil {
 		fmt.Fprintln(os.Stderr, "test-output:", err)
 		os.Exit(1)
 	}
 }
 
 // event is the part of a test2json event test-output reads.
-type event struct{ Action, Package, Test, Output, OutputType string }
+type event struct {
+	Action, Package, Test, Output, OutputType string
+	ImportPath, FailedBuild                   string // of a build's output, and of the build that failed a package
+	Time                                      time.Time
+	Elapsed                                   float64 // seconds
+}
 
-func run(stdin io.Reader, stdout io.Writer, path string) error {
+// run keeps the events in path and, unless ctrfPath is empty, their results in ctrfPath.
+func run(stdin io.Reader, stdout io.Writer, path, ctrfPath string) error {
 	f, err := os.Create(path)
 	if err != nil {
 		return err
 	}
 	p := printer{out: bufio.NewWriter(stdout), held: map[string][]string{}}
+	record := newRecorder()
 	in := bufio.NewScanner(stdin)
 	in.Buffer(make([]byte, 0, 1<<20), 64<<20)
 	for in.Scan() {
@@ -46,6 +59,7 @@ func run(stdin io.Reader, stdout io.Writer, path string) error {
 			p.print(string(line) + "\n") // not an event: printed before the tests ran
 		} else {
 			p.event(ev)
+			record.event(ev)
 		}
 		if err := p.out.Flush(); err != nil {
 			return err
@@ -58,7 +72,10 @@ func run(stdin io.Reader, stdout io.Writer, path string) error {
 	if err := p.out.Flush(); err != nil {
 		return err
 	}
-	return f.Close()
+	if err := f.Close(); err != nil || ctrfPath == "" {
+		return err
+	}
+	return record.write(ctrfPath)
 }
 
 // printer holds each running test's output until the test ends.

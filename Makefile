@@ -33,19 +33,26 @@ UNIT_PKGS = $(shell go list ./... | grep -v '/internal/ui')
 INTEGRATION := ^TestIntegration
 TEST_OUTPUT := go run ./cmd/test-output
 
+# Lint, vet and the tests also leave their results in REPORTS as SARIF and CTRF, the formats
+# loom-cli records for a commit, in files named as it names them: <check>[.<suite>].<format>.json.
+REPORTS := reports
+LINT_SARIF := go run ./cmd/lint-sarif
+$(REPORTS):
+	mkdir -p $@
+
 test: vet test-unit test-ui test-integration
 
 # Each benchmark runs once with the unit tests, so a broken benchmark fails here, not in make bench.
-test-unit:
+test-unit: | $(REPORTS)
 	set -o pipefail; LUA_COVERAGE_DIR=$(CURDIR)/coverage-lua go test -json -count=1 -skip '$(INTEGRATION)' -bench . -benchtime 1x \
-		-coverprofile=coverage-unit.out $(UNIT_PKGS) | $(TEST_OUTPUT) test-unit.json
+		-coverprofile=coverage-unit.out $(UNIT_PKGS) | $(TEST_OUTPUT) test-unit.json $(REPORTS)/unit.ctrf.json
 
-test-ui:
+test-ui: | $(REPORTS)
 	set -o pipefail; go test -json -count=1 -skip '$(INTEGRATION)' -coverprofile=coverage-ui.out $(UI_PKGS) \
-		| $(TEST_OUTPUT) test-ui.json
+		| $(TEST_OUTPUT) test-ui.json $(REPORTS)/unit.ui.ctrf.json
 
-test-integration:
-	set -o pipefail; go test -json -count=1 -timeout 30m -run '$(INTEGRATION)' ./... | $(TEST_OUTPUT) test-integration.json
+test-integration: | $(REPORTS)
+	set -o pipefail; go test -json -count=1 -timeout 30m -run '$(INTEGRATION)' ./... | $(TEST_OUTPUT) test-integration.json $(REPORTS)/integration.ctrf.json
 
 # Every test, integration included, under the race detector: several times slower than the plain
 # runs, so CI runs it nightly (.gitea/workflows/race.yml), not on push. A race fails the test it
@@ -66,14 +73,21 @@ coverage:
 	go run ./cmd/lua-coverage coverage-lua coverage-lua.lcov >> coverage.txt
 	cat coverage.txt
 
+# Checks that every report of a commit is in REPORTS: lint, vet and the three kinds of test.
+CONFORMANCE := lint.sarif.json lint.type-spacing.sarif.json lint.luacheck.sarif.json lint.luals.sarif.json \
+	vet.sarif.json unit.ctrf.json unit.ui.ctrf.json integration.ctrf.json
+.PHONY: conformance
+conformance:
+	@cd $(REPORTS) && ls -l $(CONFORMANCE)
+
 # UniTrack's verdict on a commit's CI run: a coverage drop or new failures against main.
 COMMIT ?= $(shell git rev-parse HEAD)
 .PHONY: coverage-gate
 coverage-gate:
 	scripts/coverage-gate.sh $(COMMIT)
 
-vet:
-	go vet ./...
+vet: | $(REPORTS)
+	$(LINT_SARIF) -tool "go vet" -format vet -o $(REPORTS)/vet.sarif.json -- go vet -json ./...
 
 GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 vulnerability:
@@ -81,10 +95,16 @@ vulnerability:
 
 # Build the pinned linter with the project's Go toolchain (export-data compatibility).
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-.PHONY: lint lint-lua fmt fmt-check
-lint:
-	$(GOLANGCI_LINT) run ./...
-	go run ./cmd/type-spacing
+.PHONY: lint lint-go lint-spacing lint-lua lint-luacheck lint-luals fmt fmt-check
+# A target a linter, so that make -k runs them all, and writes every report, when one has findings.
+lint: lint-go lint-spacing
+
+lint-go: | $(REPORTS)
+	rm -f $(REPORTS)/lint.sarif.json
+	$(GOLANGCI_LINT) run --output.text.path stdout --output.sarif.path $(REPORTS)/lint.sarif.json ./...
+
+lint-spacing: | $(REPORTS)
+	$(LINT_SARIF) -tool type-spacing -format lines -o $(REPORTS)/lint.type-spacing.sarif.json -- go run ./cmd/type-spacing
 
 # The bots' Lua: luacheck finds unused, shadowed and undefined variables (.luacheckrc), and LuaLS
 # checks types against the annotations and the API definitions in bots/types (.luarc.json). The
@@ -118,10 +138,17 @@ $(LUACHECK_DIR)/luacheck:
 	echo "$(LUACHECK_SHA256)  $(LUACHECK_DIR)/download" | sha256sum -c -
 	install -m 755 "$(LUACHECK_DIR)/download" "$@"
 
-lint-lua: $(LUACHECK) $(LUALS)
-	$(AS_NOBODY) "$(LUACHECK)" bots -q
-	"$(LUALS)" --check="$(CURDIR)" --configpath="$(CURDIR)/.luarc.json" --checklevel=Warning \
-		--check_format=pretty --logpath="$(LUA_TOOLS)/log" --metapath="$(LUA_TOOLS)/meta"
+lint-lua: lint-luacheck lint-luals
+
+lint-luacheck: $(LUACHECK) | $(REPORTS)
+	$(LINT_SARIF) -tool luacheck -format lines -o $(REPORTS)/lint.luacheck.sarif.json -- \
+		$(AS_NOBODY) "$(LUACHECK)" bots -qq --codes --ranges --formatter plain
+
+lint-luals: $(LUALS) | $(REPORTS)
+	$(LINT_SARIF) -tool LuaLS -format luals -o $(REPORTS)/lint.luals.sarif.json -in "$(LUA_TOOLS)/check.json" -- \
+		"$(LUALS)" --check="$(CURDIR)" --configpath="$(CURDIR)/.luarc.json" --checklevel=Warning \
+		--check_format=json --check_out_path="$(LUA_TOOLS)/check.json" \
+		--logpath="$(LUA_TOOLS)/log" --metapath="$(LUA_TOOLS)/meta"
 
 fmt:
 	$(GOLANGCI_LINT) fmt ./...

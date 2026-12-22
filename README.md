@@ -117,6 +117,7 @@ a server.
 | `internal/ui` | The viewer application. See [its README](internal/ui/README.md). |
 | `bots/` | The embedded Lua bots and their type definitions. |
 | `cmd/sim-bench` | Headless runner for bot matchups and engine profiling. |
+| `cmd/lint-sarif` | Runs a linter that has no SARIF output, prints its findings and writes them as SARIF. |
 | `cmd/type-spacing` | Lint check for spacing between Go type declarations. |
 | `docs/` | Design documentation (index: [docs/README.md](docs/README.md)), the engine parity audit, storyboards and captures. |
 

@@ -36,11 +36,22 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # -k: a check that fails does not keep the others from running and leaving their reports.
       - name: Build, vet, lint and check formatting
-        run: make build vet lint fmt-check
+        run: make -k build vet lint fmt-check
 
       - name: Check the bots' Lua
-        run: make lint-lua LUA_TOOLS=/opt/lua-tools
+        if: ${{ !cancelled() }}
+        run: make -k lint-lua LUA_TOOLS=/opt/lua-tools
+
+      # SARIF reports, for the conformance job.
+      - name: Upload results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v3.2.2-node20
+        with:
+          name: go-screeps-lint-${{ github.sha }}
+          path: reports
+          if-no-files-found: error
 
   test-unit:
     runs-on: act-ci
@@ -55,7 +66,7 @@ jobs:
       - name: Unit tests
         run: make test-unit
 
-      # Results (and coverage) for the coverage job, which reports them; uploaded when tests fail too.
+      # Results (and coverage) for the coverage and conformance jobs, which report them; uploaded when tests fail too.
       - name: Upload results
         if: ${{ always() }}
         uses: actions/upload-artifact@v3.2.2-node20
@@ -63,6 +74,7 @@ jobs:
           name: go-screeps-test-unit-${{ github.sha }}
           path: |
             test-unit.json
+            reports
             coverage-unit.out
             coverage-lua
           if-no-files-found: error
@@ -80,7 +92,7 @@ jobs:
       - name: UI tests
         run: make test-ui
 
-      # Results (and coverage) for the coverage job, which reports them; uploaded when tests fail too.
+      # Results (and coverage) for the coverage and conformance jobs, which report them; uploaded when tests fail too.
       - name: Upload results
         if: ${{ always() }}
         uses: actions/upload-artifact@v3.2.2-node20
@@ -88,6 +100,7 @@ jobs:
           name: go-screeps-test-ui-${{ github.sha }}
           path: |
             test-ui.json
+            reports
             coverage-ui.out
           if-no-files-found: error
 
@@ -105,7 +118,7 @@ jobs:
       - name: Integration tests
         run: make test-integration
 
-      # Results (and coverage) for the coverage job, which reports them; uploaded when tests fail too.
+      # Results (and coverage) for the coverage and conformance jobs, which report them; uploaded when tests fail too.
       - name: Upload results
         if: ${{ always() }}
         uses: actions/upload-artifact@v3.2.2-node20
@@ -113,6 +126,7 @@ jobs:
           name: go-screeps-test-integration-${{ github.sha }}
           path: |
             test-integration.json
+            reports
           if-no-files-found: error
 
   # Runs no tests: merges the coverage the unit and UI test jobs measured (integration tests are not
@@ -188,6 +202,35 @@ jobs:
         env:
           UNITRACK_URL: ${{ vars.UNITRACK_URL || 'https://unitrack.internetisalie.net' }}
         run: make coverage-gate COMMIT=${GITHUB_SHA}
+
+  # Every lint, vet and test result of the commit in one artifact, as SARIF and CTRF, failed runs
+  # included. It fails when a report is missing, so that a check that wrote none is not overlooked.
+  conformance:
+    needs: [build, test-unit, test-ui, test-integration]
+    if: ${{ !cancelled() }}
+    runs-on: act-ci
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download results
+        uses: actions/download-artifact@v3
+        with:
+          path: results
+
+      - name: Collect the reports
+        run: |
+          mkdir -p reports
+          find results -name '*.sarif.json' -exec cp {} reports/ \; -o -name '*.ctrf.json' -exec cp {} reports/ \;
+          make conformance
+
+      - name: Upload the reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v3.2.2-node20
+        with:
+          name: go-screeps-conformance-${{ github.sha }}
+          path: reports
+          if-no-files-found: error
 
   vulnerability:
     runs-on: act-ci

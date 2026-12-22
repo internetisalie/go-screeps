@@ -28,5 +28,7 @@ world_state.json.tmp
 /coverage-lua/
 /coverage-lua.lcov
 /test-*.json
+# Lint and test results as SARIF and CTRF
+/reports/
 # Benchmarks (make bench)
 /bench.txt

@@ -217,6 +217,14 @@ make coverage   # after test-unit and test-ui: coverage.out, and coverage.txt by
 make race       # every test under the race detector, test-race.json; CI runs it nightly
 ```
 
+**Every lint, vet and test result is a report** in `reports/`, SARIF for the linters and CTRF for the tests,
+under the names `loom-cli` gives them (`lint.luacheck.sarif.json`, `unit.ui.ctrf.json`). golangci-lint writes
+its own; `cmd/lint-sarif` runs the linters that cannot, and `cmd/test-output` writes the tests'. A linter that
+could not run is recorded as an unsuccessful invocation, and a package that does not compile or a test that
+never ended as a failure, so a broken run never reads as clean. CI's `conformance` job keeps all eight as the
+artifact `go-screeps-conformance-<commit>`, failed runs included, and fails when one is missing
+(`make conformance`). Use `make -k` to have every linter run when an earlier one has findings.
+
 **Tests do not wait on the real clock.** A test of code that runs on time goes in a `testing/synctest`
 bubble, where `time.Sleep` moves a fake clock and `synctest.Wait` lets what is due finish (the runner's loop,
 the frame clock). One with a real network or window waits for the event itself: the client's or the

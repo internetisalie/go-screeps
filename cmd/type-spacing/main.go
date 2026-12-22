@@ -40,6 +40,9 @@ func main() {
 		offsets := spacingOffsets(src, set, file, *write)
 		if len(offsets) > 0 && !*write {
 			failed = true
+			for _, off := range offsets {
+				fmt.Printf("%s:%d: no blank line before the type declaration\n", path, 1+bytes.Count(src[:off], []byte("\n")))
+			}
 		}
 
 		if *write && len(offsets) > 0 {
