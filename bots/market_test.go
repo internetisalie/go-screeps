@@ -171,7 +171,7 @@ func TestExpandForMinerals(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "builder_orders", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/expansion"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "builders", "builder_orders", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/expansion"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)

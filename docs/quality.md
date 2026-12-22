@@ -28,9 +28,9 @@ complexity is 4, the 95th percentile 12 and the maximum 15 (44 functions, 81 at 
 | Largest files | Lines | Responsibilities to separate |
 | --- | ---: | --- |
 | `internal/iso/renderer.go` | 3,053 | Projection, picking, visibility, animation and drawing |
-| `bots/shared/roles.lua` | 2,599 | Creep roles, navigation and intelligence |
 | `bots/shared/planner.lua` | 2,031 | Layout, road planning and construction placement |
 | `internal/engine/world.go` | 1,786 | World lifecycle, players, entities and snapshots |
+| `bots/shared/roles.lua` | 1,352 | Creep roles other than haulers and builders |
 | `bots/shared/combat.lua` | 1,291 | Coordination and individual execution |
 | `internal/engine/creep_requests.go` | 1,137 | Validation and application by intent family |
 

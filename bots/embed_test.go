@@ -741,6 +741,9 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 	}{
 		{"roles", "roles.lua"},
 		{"builder_orders", "builder_orders.lua"},
+		{"agent", "agent.lua"},
+		{"haulers", "haulers.lua"},
+		{"builders", "builders.lua"},
 		{"process", "process.lua"},
 		{"energy_plan", "energy_plan.lua"},
 		{"labs", "labs.lua"},

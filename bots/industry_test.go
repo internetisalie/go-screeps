@@ -15,7 +15,7 @@ func TestHubIsANeed(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "builder_orders", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/industry"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "builders", "builder_orders", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/industry"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -48,7 +48,7 @@ assert(#hubRequests({ hub = 1 }) == 0, "no request with a hub")
 }
 
 // TestHaulerStockedStorageFirst: with spawns and extensions under half full and a stocked storage,
-// a hauler refills them from the storage before it collects dropped piles (roles.lua hauler).
+// a hauler refills them from the storage before it collects dropped piles (haulers.lua hauler).
 // Piles first sent the haulers across the room for part-loads while the spawns waited on a
 // party's creeps. Over half full, the piles come first, as before.
 func TestHaulerStockedStorageFirst(t *testing.T) {

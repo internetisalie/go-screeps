@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS`, `MerchantFS` (the `starter/*.lua`, `raider/*.lua`, `merchant/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua`, `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/merchant/` | The economic rival: a `main.lua` that composes the starter's modules without assault, plus `market` ([Merchant](#merchant)). |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
@@ -241,7 +241,7 @@ An economy bot, built from eight strategy modules in `bots/shared/mod/` run by `
 modules' `sense`), spawns, runs labs and trade, and logs decisions. `bots/shared/colony.lua` is the room
 context the modules share: body builders, links, and the choice of remote, expansion and attack rooms.
 
-**Roles** (`bots/shared/roles.lua`): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
+**Roles** (`bots/shared/roles.lua`, on `CreepAgent` in `agent.lua`; `haulers.lua` and `builders.lua` add theirs): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
 `pioneer`, `assault`, `dismantler`, `healer`, `hub` (`bots/shared/hub.lua`), `depositScout`,
 `depositHarvester` and `depositHauler` (`bots/shared/deposits.lua`), and `bankHealer`, `bankAttacker` and
