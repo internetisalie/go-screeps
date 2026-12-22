@@ -147,8 +147,8 @@ Cached movement, save capture, room snapshots, render preparation and spawn arbi
 - **Strategy contracts.** The shared modules, room facts and two arbiters of [strategy.md](strategy.md)
   stay. The annotations at the top of `bots/shared/compose.lua` are the contract for both arbiters,
   each module is typed `StrategyModule`, `docs/strategy.md` quotes the annotations verbatim and every
-  fact a bot uses is a field of `RoomFacts` (`bots/annotations_test.go`). LuaLS checks all
-  the bots' Lua against its annotations in CI (`make lint-lua`).
+  fact a bot uses is a field of `RoomFacts` (`bots/annotations_test.go`). LuaLS and luacheck check all
+  the bots' Lua in CI, LuaLS against its annotations (`make lint-lua`).
   `Compose.bot` checks a composition against them before building it
   (`bots/shared/compose_check.lua`): field types, unknown role and composition fields, each role's
   body and run (and priority under the fixed order), the arbiter's name, a default role some module

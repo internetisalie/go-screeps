@@ -79,15 +79,20 @@ lint:
 	$(GOLANGCI_LINT) run ./...
 	go run ./cmd/type-spacing
 
-# LuaLS checks the bots' Lua against their annotations and the API definitions in bots/types, as
-# .luarc.json sets it up. The pinned Linux x64 release is fetched once and its checksum verified.
-# On another platform, name an installed one: make lint-lua LUALS=/path/to/lua-language-server
+# The bots' Lua: luacheck finds unused, shadowed and undefined variables (.luacheckrc), and LuaLS
+# checks types against the annotations and the API definitions in bots/types (.luarc.json). The
+# pinned Linux x64 releases are fetched once and their checksums verified. On another platform,
+# name installed ones: make lint-lua LUACHECK=/path/to/luacheck LUALS=/path/to/lua-language-server
 LUA_TOOLS := $(HOME)/.cache/go-screeps-tools
 LUALS_VERSION := 3.19.4
 LUALS_SHA256 := a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558
 LUALS_DIR := $(LUA_TOOLS)/lua-language-server-$(LUALS_VERSION)
 LUALS_ARCHIVE := lua-language-server-$(LUALS_VERSION)-linux-x64.tar.gz
 LUALS ?= $(LUALS_DIR)/bin/lua-language-server
+LUACHECK_VERSION := 1.2.0
+LUACHECK_SHA256 := d68da17fca0697d9e2fb04201f3884abd259fa558b3a449bccaed47f1390defc
+LUACHECK_DIR := $(LUA_TOOLS)/luacheck-$(LUACHECK_VERSION)
+LUACHECK ?= $(LUACHECK_DIR)/luacheck
 
 $(LUALS_DIR)/bin/lua-language-server:
 	mkdir -p "$(LUALS_DIR)"
@@ -96,7 +101,15 @@ $(LUALS_DIR)/bin/lua-language-server:
 	echo "$(LUALS_SHA256)  $(LUA_TOOLS)/$(LUALS_ARCHIVE)" | sha256sum -c -
 	tar -xzmf "$(LUA_TOOLS)/$(LUALS_ARCHIVE)" -C "$(LUALS_DIR)"
 
-lint-lua: $(LUALS)
+$(LUACHECK_DIR)/luacheck:
+	mkdir -p "$(LUACHECK_DIR)"
+	curl -fsSL --retry 3 -o "$(LUACHECK_DIR)/download" \
+		https://github.com/lunarmodules/luacheck/releases/download/v$(LUACHECK_VERSION)/luacheck
+	echo "$(LUACHECK_SHA256)  $(LUACHECK_DIR)/download" | sha256sum -c -
+	install -m 755 "$(LUACHECK_DIR)/download" "$@"
+
+lint-lua: $(LUACHECK) $(LUALS)
+	"$(LUACHECK)" bots -q
 	"$(LUALS)" --check="$(CURDIR)" --configpath="$(CURDIR)/.luarc.json" --checklevel=Warning \
 		--check_format=pretty --logpath="$(LUA_TOOLS)/log" --metapath="$(LUA_TOOLS)/meta"
 

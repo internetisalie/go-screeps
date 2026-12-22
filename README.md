@@ -130,7 +130,7 @@ make test-integration  # TestIntegration*: whole matches and presets, about 2 mi
 make coverage          # after test-unit and test-ui: coverage.out, coverage.txt by package
 make vet               # go vet
 make lint              # golangci-lint v2.15.0 and the type-spacing check
-make lint-lua          # LuaLS 3.19.4 over the bots' Lua (fetched once; Linux x64)
+make lint-lua          # luacheck 1.2.0 and LuaLS 3.19.4 over the bots' Lua (fetched once; Linux x64)
 make fmt               # format Go files and group imports
 make fmt-check         # fail, printing the diff, if a file is not formatted
 make vulnerability     # govulncheck

@@ -543,8 +543,8 @@ A LuaLS addon: `config.json` activates it in any file that does `require('screep
 `pathfinder.lua`), the HTN planner (`htn.lua`) and the scenario module (`sim.lua`). The repository's
 `.luarc.json` adds the library and the `starter` and `raider` directories to the LuaLS search path.
 
-`make lint-lua` runs LuaLS over all the bots' Lua, scenarios included, and fails on any warning; CI runs it on
-every push. A module with functions of its own declares a class (`---@class EconomyModule: StrategyModule`),
+`make lint-lua` runs LuaLS over all the bots' Lua, scenarios included, and luacheck (`.luacheckrc`) for unused,
+shadowed and undefined variables. It fails on any warning; CI runs it on every push. A module with functions of its own declares a class (`---@class EconomyModule: StrategyModule`),
 and one that calls the colony's own methods types its context `Colony`. `Game.getObjectById` returns a
 `RoomObject|nil`, so its result is cast to what the id was stored for (`--[[@as Structure|nil]]`).
 
