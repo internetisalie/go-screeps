@@ -66,6 +66,12 @@ coverage:
 	go run ./cmd/lua-coverage coverage-lua coverage-lua.lcov >> coverage.txt
 	cat coverage.txt
 
+# UniTrack's verdict on a commit's CI run: a coverage drop or new failures against main.
+COMMIT ?= $(shell git rev-parse HEAD)
+.PHONY: coverage-gate
+coverage-gate:
+	scripts/coverage-gate.sh $(COMMIT)
+
 vet:
 	go vet ./...
 
