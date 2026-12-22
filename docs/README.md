@@ -48,32 +48,28 @@ and the engineering contract are.
 
 The work, in order. `CQ-` items are in [quality.md](quality.md#open):
 
-1. **Foundations.**
-   - The loom engineering contract (`~/Documents/src/loom/loom-base/contracts`: `default.md`,
-     `go/base.md`, `go/archetype/desktop.md`, `go/tech/golua.md`, `go/tech/gowaku.md`), which `.loom.yml`
-     composes: the lint, vet and test reports CI keeps for each commit ([quality.md](quality.md#coverage))
-     put in loom's object store with `loom-cli artifact put conformance`, which needs `loom-cli` and the
-     store's credentials on the CI runner. Bringing older code up to the contract is work of its own, not part of a feature.
-2. **Tactical tier.** One family of roles (builders and haulers) plans its work with the
+1. **Tactical tier.** One family of roles (builders and haulers) plans its work with the
    [HTN planner](htn.md) in place of hand-written state machines, replanning when a precondition
    fails or the plan runs out, with planner telemetry. Creep roles extracted with scenario tests for
    their transitions (CQ-15) as part of it.
-3. **Operational tier.** Each colony sets its goals on a staggered epoch (grow the controller, staff
+2. **Operational tier.** Each colony sets its goals on a staggered epoch (grow the controller, staff
    the remotes, defend) and hands them to the roles, in place of the [arbiter](strategy.md)'s choices
    every tick; goals expire unless refreshed. The question of spending once the industry preset's
    stored energy is gone is answered here.
-4. **Strategic tier.** A bot chooses across its rooms which room to claim, which to mine remotely and
+3. **Strategic tier.** A bot chooses across its rooms which room to claim, which to mine remotely and
    which to attack, on a long epoch or a major event. One highway expedition module for deposits and
    power banks (CQ-26) as an operation it can choose.
-5. **Frame-budget fallback.** A planner out of CPU reuses its cached plan, then idles, then reports
+4. **Frame-budget fallback.** A planner out of CPU reuses its cached plan, then idles, then reports
    it.
-6. **Plan repair.** The planner keeps its decomposition tree and repairs a broken plan rather than
+5. **Plan repair.** The planner keeps its decomposition tree and repairs a broken plan rather than
    replanning from scratch (sim's next planning step, shown here first).
-7. **Population-scale checks.** Many bots over long runs on a leased VM, measuring oscillation and
+6. **Population-scale checks.** Many bots over long runs on a leased VM, measuring oscillation and
    goal churn: the checks sim cannot run.
 
 **Alongside.** Engine gaps from [engine-parity.md](engine-parity.md) are fixed in the order the tiers
-need them (claiming, reserving, more rooms).
+need them (claiming, reserving, more rooms). Older code is brought up to the loom engineering
+contract that `.loom.yml` composes (`~/Documents/src/loom/loom-base/contracts`) as work of its own, not
+as part of a feature.
 
 **After the goal**, by priority: snapshot accessors (CQ-27), frame preparation separated from drawing
 (CQ-14), scheduled benchmark comparisons (CQ-22), layout generation separated (CQ-19), fuzzing (CQ-12)
