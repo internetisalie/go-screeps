@@ -55,8 +55,6 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
      nothing counted or excluded by hand (it needs `loom-cli` and the object store's credentials on the
      CI runner), and the tests that order events by `time.Sleep` given an injected clock. Bringing older
      code up to the contract is work of its own, not part of a feature.
-   - Coverage gate (CQ-20): UniTrack's quality gate configured for the project, reported as an
-     indicator until it has been seen to fail, then a gate.
    - One simulation setup policy (CQ-18), so the viewer and `sim-bench` measure the same match.
    - Lua API bindings split by capability (CQ-13) before the planner's API grows.
 2. **Tactical tier.** One family of roles (builders and haulers) plans its work with the

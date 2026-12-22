@@ -171,14 +171,6 @@ jobs:
             -F "jacoco=@coverage-lua.lcov" \
             -F "sourceManifest=@sources.txt"
 
-      # The verdict on the run just ingested. An indicator: it does not fail the job.
-      - name: Coverage gate
-        if: ${{ always() }}
-        continue-on-error: true
-        env:
-          UNITRACK_URL: ${{ vars.UNITRACK_URL || 'https://unitrack.internetisalie.net' }}
-        run: make coverage-gate COMMIT=${GITHUB_SHA}
-
       # Gitea's runner has no artifact service for v4; this node20 build of v3 is the fleet's pin.
       - name: Upload coverage
         uses: actions/upload-artifact@v3.2.2-node20
@@ -189,6 +181,13 @@ jobs:
             coverage-lua.lcov
             coverage.txt
           if-no-files-found: error
+
+      # UniTrack's verdict on the run just ingested; last, so that a failure loses no report.
+      - name: Coverage gate
+        if: ${{ always() }}
+        env:
+          UNITRACK_URL: ${{ vars.UNITRACK_URL || 'https://unitrack.internetisalie.net' }}
+        run: make coverage-gate COMMIT=${GITHUB_SHA}
 
   vulnerability:
     runs-on: act-ci

@@ -68,6 +68,12 @@ The largest gaps are `combat.lua` (44.1%), `mod/raid.lua` (66.7%), `defense.lua`
 `coverage-lua.lcov`, against the lines golua compiles code for, and adds a line a file and the total to
 `coverage.txt`; UniTrack gets the report with the Go one.
 
+**The coverage gate** is the `coverage` job's last step: `make coverage-gate` prints UniTrack's verdict on the
+run just sent, and the job fails when the gate does. The rules are UniTrack's defaults: line coverage, Go and
+Lua together, at most 1 point below the last run on `main`, and no test failing that passed there. With no
+verdict to read, as when UniTrack is down, the step says so and passes. CI reads the verdict without a token,
+so the project is public in UniTrack.
+
 | Package | Coverage | Package | Coverage |
 | --- | ---: | --- | ---: |
 | `bots` | 96.4% | `internal/screeps` | 51.7% |
@@ -227,7 +233,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-15 | Should | L | Creep roles extracted, with scenario tests for their state transitions. |
 | CQ-18 | Should | L | One simulation setup policy: viewer and benchmark agree on ownership and scripts for each restore mode. |
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |
-| CQ-20 | Should | S | Coverage regression checks: UniTrack's quality gate (minimum coverage, drop against `main`, new failures) configured for `internetisalie/go-screeps`, which CI already reports to; an indicator until seen to fail, then a gate. |
 | CQ-22 | Should | M | Scheduled benchmark comparisons (`make bench`) against a kept baseline. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
 | CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |

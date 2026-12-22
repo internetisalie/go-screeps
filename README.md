@@ -127,6 +127,7 @@ make test              # vet, then the three kinds of test below
 make test-unit         # every package but internal/ui, without the integration tests
 make test-ui           # internal/ui, set in the Go fonts: no fonts need to be installed
 make test-integration  # TestIntegration*: whole matches and presets, about 2 minutes
+make coverage-gate     # UniTrack's verdict on COMMIT's CI run (default HEAD)
 make coverage          # after test-unit and test-ui: coverage.out, coverage-lua.lcov, coverage.txt by package and Lua file
 make vet               # go vet
 make lint              # golangci-lint v2.15.0 and the type-spacing check
