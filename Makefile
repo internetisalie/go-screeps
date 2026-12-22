@@ -84,7 +84,7 @@ lint:
 # checks types against the annotations and the API definitions in bots/types (.luarc.json). The
 # pinned Linux x64 releases are fetched once and their checksums verified. On another platform,
 # name installed ones: make lint-lua LUACHECK=/path/to/luacheck LUALS=/path/to/lua-language-server
-LUA_TOOLS := $(HOME)/.cache/go-screeps-tools
+LUA_TOOLS ?= $(HOME)/.cache/go-screeps-tools
 LUALS_VERSION := 3.19.4
 LUALS_SHA256 := a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558
 LUALS_DIR := $(LUA_TOOLS)/lua-language-server-$(LUALS_VERSION)
@@ -94,6 +94,9 @@ LUACHECK_VERSION := 1.2.0
 LUACHECK_SHA256 := d68da17fca0697d9e2fb04201f3884abd259fa558b3a449bccaed47f1390defc
 LUACHECK_DIR := $(LUA_TOOLS)/luacheck-$(LUACHECK_VERSION)
 LUACHECK ?= $(LUACHECK_DIR)/luacheck
+# As root, luacheck's threads ask for a priority that a container refuses, and it aborts: a CI job,
+# which is root, runs it as nobody. The tools must then be where nobody can read them (LUA_TOOLS).
+AS_NOBODY := $(if $(filter 0,$(shell id -u)),setpriv --reuid=65534 --regid=65534 --clear-groups)
 
 $(LUALS_DIR)/bin/lua-language-server:
 	mkdir -p "$(LUALS_DIR)"
@@ -110,7 +113,7 @@ $(LUACHECK_DIR)/luacheck:
 	install -m 755 "$(LUACHECK_DIR)/download" "$@"
 
 lint-lua: $(LUACHECK) $(LUALS)
-	"$(LUACHECK)" bots -q
+	$(AS_NOBODY) "$(LUACHECK)" bots -q
 	"$(LUALS)" --check="$(CURDIR)" --configpath="$(CURDIR)/.luarc.json" --checklevel=Warning \
 		--check_format=pretty --logpath="$(LUA_TOOLS)/log" --metapath="$(LUA_TOOLS)/meta"
 

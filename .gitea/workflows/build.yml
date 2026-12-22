@@ -40,7 +40,7 @@ jobs:
         run: make build vet lint fmt-check
 
       - name: Check the bots' Lua
-        run: make lint-lua
+        run: make lint-lua LUA_TOOLS=/opt/lua-tools
 
   test-unit:
     runs-on: act-ci
