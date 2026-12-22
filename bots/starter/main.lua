@@ -51,6 +51,7 @@ return Compose.bot {
         Deposits.record(room)
         PowerBanks.record(room)
     end,
+    ---@param c Colony
     plan = function(c) return c:plan() end,
     planPeriod = 25,
     background = SiteSweep.run,

@@ -148,6 +148,11 @@ function sim.tick(n) end
 ---@return SimCreepState|nil
 function sim.get(name) end
 
+---The creep named name; the test fails when it is gone.
+---@param name string
+---@return SimCreepState
+function sim.must(name) end
+
 ---@class SimStructure
 ---@field type string the structure type; for a construction site, the structure it will be
 ---@field x integer

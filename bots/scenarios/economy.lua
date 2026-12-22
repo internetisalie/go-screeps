@@ -68,7 +68,7 @@ function test_starter_remote_hauler_without_remote_hauls_at_home()
             return
         end
     end
-    local c = sim.get("remoteHauler_a")
+    local c = sim.must("remoteHauler_a")
     error("remoteHauler_a never loaded energy; at " .. c.x .. "," .. c.y)
 end
 
@@ -88,7 +88,7 @@ function test_starter_remote_harvester_without_remote_harvests_at_home()
             return
         end
     end
-    local c = sim.get("remoteHarvester_a")
+    local c = sim.must("remoteHarvester_a")
     error("remoteHarvester_a never filled up; at " .. c.x .. "," .. c.y)
 end
 
@@ -110,7 +110,7 @@ function test_starter_mineral_harvester_recycles_when_mineral_is_empty()
             return
         end
     end
-    local c = sim.get("mineralHarvester_a")
+    local c = sim.must("mineralHarvester_a")
     error("mineralHarvester_a still alive by an empty mineral; at " .. c.x .. "," .. c.y)
 end
 

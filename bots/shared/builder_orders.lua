@@ -33,7 +33,7 @@ end
 local function assign(agent, now, priority)
     local skip = agent.memory.builderCooldown or {}
     for id, untilTick in pairs(skip) do if now >= untilTick then skip[id] = nil end end
-    local best, rank, distance = nil, math.huge, math.huge
+    local best, rank, distance = nil, math.huge, math.huge ---@type table|nil, number, number
     for _, c in ipairs(candidates(agent.room, priority)) do
         if not skip[c.target.id] then
             local d = agent.creep.pos:getRangeTo(c.target)
@@ -41,7 +41,7 @@ local function assign(agent, now, priority)
             -- still comes first: a road beside the builder must not outrank an extension.
             local score = c.rank
             if c.action=='build' and d<=3 then score=score-0.5 end
-            if score < rank or (score==rank and (d < distance or (d==distance and c.target.id < best.target.id))) then
+            if score < rank or (best and score==rank and (d < distance or (d==distance and c.target.id < best.target.id))) then
                 best, rank, distance = c, score, d
             end
         end

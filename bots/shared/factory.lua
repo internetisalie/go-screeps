@@ -462,7 +462,7 @@ function Factory.hubJob(room, rmem, capacity)
     for _, res in ipairs(sortedKeys(factory.store)) do
         local amount = factory.store[res]
         if amount > 0 and not needs[res] then
-            local to = terminal
+            local to = terminal ---@type StructureTerminal|StructureStorage|nil
             if not to or not to.my or (to.store:getFreeCapacity(res) or 0) <= 0 then
                 to = storage
             end

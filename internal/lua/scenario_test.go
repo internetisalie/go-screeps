@@ -53,17 +53,23 @@ function test_assert()
     sim.room("W1N1")
     assert(sim.get("ghost") ~= nil, "no ghost")
 end
+
+function test_must()
+    sim.room("W1N1")
+    sim.must("ghost")
+end
 `)
 	for name, want := range map[string]string{
 		"test_bad_room": `s.lua:3: sim.room: invalid room name "NOWHERE"`,
 		"test_assert":   "s.lua:8: no ghost",
+		"test_must":     `s.lua:13: sim.must: no creep named "ghost"`,
 	} {
 		err := RunScenarioTest("s.lua", src, name, nil, nil)
 		if err == nil || err.Error() != want {
 			t.Errorf("%s: error %v, want %q", name, err, want)
 		}
 	}
-	if got := ScenarioTests(src); len(got) != 2 || got[0] != (ScenarioTest{"test_bad_room", 2}) || got[1] != (ScenarioTest{"test_assert", 6}) {
+	if got := ScenarioTests(src); len(got) != 3 || got[0] != (ScenarioTest{"test_bad_room", 2}) || got[1] != (ScenarioTest{"test_assert", 6}) {
 		t.Errorf("ScenarioTests = %+v", got)
 	}
 }

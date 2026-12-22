@@ -34,7 +34,7 @@ local HOSTILE_INTEL_TTL <const> = 250
 ---@field pioneer integer
 ---@field total? integer
 
----@class Colony
+---@class Colony: RoomContext
 ---@field room Room
 ---@field rcl integer
 ---@field memory table<string, any>
@@ -330,9 +330,6 @@ function Colony:updateRemoteRoom()
     return chosen
 end
 
----Select an adjacent unowned, safe 2-source room for GCL expansion when GCL
----permits and CPU leaves room for it. A target already chosen is kept.
----@return string|nil
 ---The mineral types of the rooms we own.
 ---@return table<string, boolean>
 local function ownedMinerals()
@@ -348,7 +345,8 @@ local function ownedMinerals()
     return out
 end
 
----The room to claim next: an unowned adjacent room with no hostiles and the most sources, at
+---The room to claim next, when GCL permits and CPU leaves room for it; a target already chosen
+---is kept: an unowned adjacent room with no hostiles and the most sources, at
 ---least 2; with minerals (c.facts.claimMinerals), one whose mineral we do not own yet comes
 ---first, and needs only 1 source.
 ---@param minerals? boolean

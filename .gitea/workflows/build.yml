@@ -39,6 +39,9 @@ jobs:
       - name: Build, vet, lint and check formatting
         run: make build vet lint fmt-check
 
+      - name: Check the bots' Lua
+        run: make lint-lua
+
   test-unit:
     runs-on: act-ci
     timeout-minutes: 15

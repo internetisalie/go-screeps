@@ -68,7 +68,7 @@ function test_starter_cracks_a_bank_and_brings_the_power_home()
             assert(e.hits <= 200000, "haulers out with the bank at " .. e.hits .. " hits")
         end
         for _, name in ipairs(partyNames("bankAttacker")) do
-            local a = sim.get(name)
+            local a = sim.must(name)
             assert(a.hits >= 3400, name .. " down to " .. a.hits .. " hits")
         end
         if stored("power") == 2000 then

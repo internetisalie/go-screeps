@@ -543,6 +543,11 @@ A LuaLS addon: `config.json` activates it in any file that does `require('screep
 `pathfinder.lua`), the HTN planner (`htn.lua`) and the scenario module (`sim.lua`). The repository's
 `.luarc.json` adds the library and the `starter` and `raider` directories to the LuaLS search path.
 
+`make lint-lua` runs LuaLS over all the bots' Lua, scenarios included, and fails on any warning; CI runs it on
+every push. A module with functions of its own declares a class (`---@class EconomyModule: StrategyModule`),
+and one that calls the colony's own methods types its context `Colony`. `Game.getObjectById` returns a
+`RoomObject|nil`, so its result is cast to what the id was stored for (`--[[@as Structure|nil]]`).
+
 The stubs are written by hand; `TestBotTypesMatchTheAPI` (`internal/lua/bot_types_test.go`) holds their names to
 the running API. It walks the modules and one of every object with every optional field set, and fails on a
 name with no stub and on a stub with no name. It does not check parameters, value types or the keys of option
@@ -576,6 +581,7 @@ see:
 | `sim.powerBank{room, x, y, power, hits}` | Place a power bank on a tile (an open tile nearest the room's centre if `x` and `y` are not given), holding `power` (1,000 if not given) with `hits` (`POWER_BANK.HITS` if not given); returns its id, x and y. |
 | `sim.tick(n)` | Run `n` ticks (default 1): every bot's turn, then the engine. |
 | `sim.get(name)` | Room, position, fatigue, hits and owner of a creep or a power creep in the world, `boosts` (boosted parts by compound) and `store` (what it carries), or `nil`. |
+| `sim.must(name)` | The same for a creep the test needs: it fails the test, naming the creep, when there is none. |
 | `sim.structures(room)` | A room's structures and construction sites, sorted by position, as `{type, x, y, site, store, level}`; a site's type is the structure it will be, `store` what the structure holds, `level` a factory's level once it has one. |
 | `sim.memory(user, patch)` | Copy of a bot's Memory, after merging `patch`'s top-level keys. |
 | `sim.time()` | `Game.time` as the bots see it. |

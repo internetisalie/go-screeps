@@ -89,7 +89,7 @@ end
 ---What room offers of each resource: its mineral beyond MINERAL_KEEP and each product in sell
 ---beyond what is kept of it, as its terminal holds them.
 ---@param room Room
----@param sell table<string, integer>
+---@param sell? table<string, integer>
 ---@return table<string, integer>
 function Market.offers(room, sell)
     local store, out = room.terminal.store, {}

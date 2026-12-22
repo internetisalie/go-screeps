@@ -34,7 +34,7 @@ local LOSS_NO_DELIVERY <const> = 900
 -- part of its share: enough to stay a need, little enough to come after the other side.
 local HELD_BACK <const> = 0.1
 
----@type StrategyModule
+---@class EconomyModule: StrategyModule
 local M = {
     name = "economy",
     provides = { "income" },
@@ -66,6 +66,7 @@ end
 
 ---Links; facts.income, the energy per tick the room's workers bring in, for the arbiter's
 ---reservations.
+---@param c Colony
 function M.sense(c)
     c:runLinks()
     local d, n = c.memory.desiredRoles or {}, c.counts
@@ -98,6 +99,7 @@ end
 ---Needs: income lost while a worker is missing, and the replacements of workers about to die;
 ---the first upgrader when the controller nears a downgrade. Wants: upgraders, by the energy
 ---they put into the controller, and builders, by what they build.
+---@param c Colony
 function M.requests(c)
     local d, n, out = c.memory.desiredRoles or {}, c.counts, {}
     local income = SOURCE_RATE * (c.memory.sourceCount or 1)
@@ -237,6 +239,7 @@ function M.trips(c, sources)
 end
 
 ---Harvesters, miners and haulers to staff the sources; upgraders and builders.
+---@param c Colony
 function M.wants(c, energyCap)
     local room, rcl = c.room, c.rcl
     local sources = scanRoom(room, screeps.FIND.SOURCES) ---@type Source[]
@@ -278,6 +281,7 @@ end
 
 ---With no harvester or miner left, a harvester from whatever energy there is; with
 ---miners and no hauler, a hauler the same way.
+---@param c Colony
 function M.urgent(c)
     local n = c.counts
     if (n.harvester + n.miner) == 0 then

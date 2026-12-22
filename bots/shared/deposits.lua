@@ -149,8 +149,7 @@ local AROUND_KEEPERS = {
 }
 
 ---Whether any creep in the list has a live ATTACK or RANGED_ATTACK part.
----@param creeps Creep[]
----@return boolean
+---@type fun(creeps: Creep[]): boolean
 Deposits.armed = CreepAgent.armed
 
 ---Rooms from one room to another around keeper rooms, in order, the destination last; nil when
@@ -297,12 +296,12 @@ end
 ---@param ttl? integer
 ---@return string|nil
 function Deposits.scoutTarget(home, from, ttl)
-    local HIGHWAY_TTL = ttl or HIGHWAY_TTL
+    ttl = ttl or HIGHWAY_TTL
     local now, seen, searched = screeps.Game.time or 0, screeps.Memory.highways or {}, 0
     local fx, fy = roomXY(from or home)
     local stale = {}
     for _, h in ipairs(highwaysNear(home)) do
-        if now - (seen[h.name] or -HIGHWAY_TTL - 1) > HIGHWAY_TTL and h.rooms ~= false then
+        if now - (seen[h.name] or -ttl - 1) > ttl and h.rooms ~= false then
             local x, y = roomXY(h.name)
             stale[#stale + 1] = { h = h, d = math.max(math.abs(x - fx), math.abs(y - fy)) }
         end
@@ -528,7 +527,7 @@ function Deposits.runHarvester(creep)
     if reachDepositRoom(agent, e) then
         return
     end
-    local deposit = screeps.Game.getObjectById(creep.memory.deposit) ---@type Deposit|nil
+    local deposit = screeps.Game.getObjectById(creep.memory.deposit) --[[@as Deposit|nil]]
     if not deposit then
         return
     end

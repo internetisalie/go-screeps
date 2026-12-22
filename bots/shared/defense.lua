@@ -18,13 +18,13 @@ local structuresOf <const> = require("structures")
 local DefenseManager = {}
 DefenseManager.__index = DefenseManager
 
----@type table<BodyPartType, integer>
 local HEAL_POWER <const> = 12
 local ATTACK_POWER <const> = 30
 local RANGED_ATTACK_POWER <const> = 10
 local TOWER_MIN_DAMAGE <const> = 150 -- TOWER_POWER_ATTACK at TOWER_FALLOFF_RANGE and beyond
 DefenseManager.TOWER_MIN_DAMAGE = TOWER_MIN_DAMAGE
 
+---@type table<BodyPartType, integer>
 local PART_STRENGTH <const> = {
     attack = 30,
     ranged_attack = 10,
@@ -66,7 +66,7 @@ function DefenseManager.scoreHostileCreep(creep)
     end
     local score = 0
     for _, part in ipairs(creep.body) do
-        local ptype = part
+        local ptype = part ---@type BodyPartType|BodyPart
         local active = true
         if type(part) == "table" then
             ptype = part.type

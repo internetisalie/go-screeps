@@ -27,6 +27,7 @@ local M = {
 }
 
 ---A claimer for the room GCL lets us take, then pioneers to build its spawn.
+---@param c Colony
 function M.wants(c, energyCap)
     local expandRoom = c:updateExpandRoom(c.facts.claimMinerals)
     if c.rcl >= 3 and energyCap >= 650 and c.facts.threatLevel == 0 and expandRoom then

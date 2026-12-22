@@ -11,7 +11,10 @@ local TRAVEL <const> = 50
 -- The economy is healthy enough to raid from while it brings in at least a source's worth.
 local HEALTHY_INCOME <const> = 10
 
----@type StrategyModule
+---@class RaidContext: RoomContext
+---@field op? RaiderOperation the wave chosen this roster
+
+---@class RaidModule: StrategyModule
 local M = {
     name = "raid",
     provides = { "raiding", "explore" },
@@ -37,6 +40,7 @@ end
 ---Whether the room can raid: a target, no threat at home (facts.threatLevel, from a defence
 ---module) and an economy that brings in at least HEALTHY_INCOME (facts.income, from an
 ---economy module).
+---@param c RaidContext
 function M.ready(c)
     return screeps.Memory.raidTarget ~= nil and (c.facts.threatLevel or 0) == 0
         and (c.facts.income or 0) >= HEALTHY_INCOME
@@ -44,6 +48,7 @@ end
 
 ---Sets facts.raiding while the room raids, as the starter's assault does: the economy holds
 ---back its surplus upgraders then. Sets facts.explore: the scouting module looks for a target.
+---@param c RaidContext
 function M.sense(c)
     c.facts.raiding = M.ready(c)
     c.facts.explore = true
@@ -51,6 +56,7 @@ end
 
 ---The wave while the room can raid: the squad two refills can pay for (raid.lua), or the
 ---legacy fixed wave. Sets c.op.
+---@param c RaidContext
 function M.wants(c, energyCap)
     local brawlers, skirmishers, medics = 0, 0, 0
     local op = nil
@@ -76,6 +82,7 @@ end
 
 ---The next wave member: brawlers and skirmishers in step, then medics, then the rest of the
 ---brawlers; each within its squad budget.
+---@param c RaidContext
 function M.urgent(c, energyAvail)
     local want, n = c.memory.desiredRoles or {}, c.counts
     local role = nil
@@ -95,6 +102,7 @@ function M.urgent(c, energyAvail)
 end
 
 ---Wants: the wave's missing members, each within its squad budget.
+---@param c RaidContext
 function M.requests(c, energyAvail)
     local out = {}
     for _, role in ipairs({ "brawler", "skirmisher", "medic" }) do

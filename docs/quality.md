@@ -147,8 +147,9 @@ Cached movement, save capture, room snapshots, render preparation and spawn arbi
 - **Strategy contracts.** The shared modules, room facts and two arbiters of [strategy.md](strategy.md)
   stay. The annotations at the top of `bots/shared/compose.lua` are the contract for both arbiters,
   each module is typed `StrategyModule`, `docs/strategy.md` quotes the annotations verbatim and every
-  fact a bot uses is a field of `RoomFacts` (`bots/annotations_test.go`); no Lua checker reads them yet
-  (CQ-24). `Compose.bot` checks a composition against them before building it
+  fact a bot uses is a field of `RoomFacts` (`bots/annotations_test.go`). LuaLS checks all
+  the bots' Lua against its annotations in CI (`make lint-lua`).
+  `Compose.bot` checks a composition against them before building it
   (`bots/shared/compose_check.lua`): field types, unknown role and composition fields, each role's
   body and run (and priority under the fixed order), the arbiter's name, a default role some module
   owns, one owner per role and one provider per fact, and every fact or role a module `needs` in the
@@ -221,7 +222,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-20 | Should | S | Coverage regression checks: UniTrack's quality gate (minimum coverage, drop against `main`, new failures) configured for `internetisalie/go-screeps`, which CI already reports to; an indicator until seen to fail, then a gate. |
 | CQ-22 | Should | M | Scheduled benchmark comparisons (`make bench`) against a kept baseline. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
-| CQ-24 | Should | M | Lua static analysis against the annotations: LuaLS in CI over the bots. The API definitions' names are held to the running API by `TestBotTypesMatchTheAPI`; their parameter and value types are not checked. |
 | CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |
 | CQ-28 | Should | M | Lua line coverage of the bots (`bots/**/*.lua`) by the Lua scenario tests and the Go tests that run bots, the integration tests not counted: a golua line hook attached only under test, executable lines from the compiled chunks, reported to UniTrack beside the Go coverage. |
 | CQ-27 | Should | M | Typed snapshot accessors on `screeps.RoomObject`, capacities from the snapshot, and the engine's type constants and creep-like check in the viewer. |

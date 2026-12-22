@@ -1,8 +1,6 @@
 -- Choose a wave composition that two full spawn-energy refills can pay for.
 -- Refills are forecasts, not money in the bank: each member's body is built from
 -- the energy there is at its spawn. Each member must also fit within one refill.
-local screeps <const> = require("screeps")
-
 -- Preferred squad first; each entry lists members in spawn order with body budgets.
 local SQUADS <const> = {
     { { "brawler", 280 }, { "skirmisher", 260 }, { "medic", 300 } },

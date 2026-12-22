@@ -8,7 +8,7 @@ local sim = require("sim")
 -- 61,000 idle creep-ticks in 100,000, with a storage four tiles away.
 function test_starter_upgrader_refused_the_controller_link_draws_from_storage()
     local rows = {}
-    for y = 0, 49 do
+    for _ = 0, 49 do
         rows[#rows + 1] = string.rep(".", 50)
     end
     -- Rock round the link at 12,10 but for 13,10, where another player's creep stands.
@@ -31,6 +31,6 @@ function test_starter_upgrader_refused_the_controller_link_draws_from_storage()
             return
         end
     end
-    local c = sim.get("upgrader_a")
+    local c = sim.must("upgrader_a")
     error("upgrader_a never loaded energy; at " .. c.x .. "," .. c.y)
 end

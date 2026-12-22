@@ -246,8 +246,6 @@ function CombatAgent.assessThreat(room)
     return threatLevel, hostiles
 end
 
----@param room Room
----@param hostiles Creep[]|nil
 -- A tower repair scan walks every structure in the room. Towers in a room share
 -- one scan, and its result stands for REPAIR_SCAN_TICKS: rescanning per tower
 -- per tick cost about 1 CPU of a 2 CPU turn in a six-room colony. The cache
@@ -280,7 +278,7 @@ local function towerRepairTarget(room)
         if not scan.id then
             return nil
         end
-        local cached = screeps.Game.getObjectById(scan.id)
+        local cached = screeps.Game.getObjectById(scan.id) --[[@as Structure|nil]]
         if needsTowerRepair(cached) then
             return cached
         end
@@ -307,11 +305,11 @@ local towerScans = {} ---@type table<string, {ids: string[], rescan: integer}>
 ---@return StructureTower[]
 local function roomTowers(room)
     local now = screeps.Game.time or 0
-    local scan = towerScans[room.name]
+    local scan = towerScans[room.name] ---@type {ids: string[], rescan: integer}|nil
     if scan and now < scan.rescan then
         local towers = {} ---@type StructureTower[]
         for _, id in ipairs(scan.ids) do
-            local t = screeps.Game.getObjectById(id)
+            local t = screeps.Game.getObjectById(id) --[[@as StructureTower|nil]]
             if not t then
                 scan = nil
                 break
@@ -333,6 +331,8 @@ local function roomTowers(room)
     return towers
 end
 
+---@param room Room
+---@param hostiles Creep[]|nil
 function CombatAgent.runTowers(room, hostiles)
     ---@type StructureTower[]
     local towers = {}
@@ -519,6 +519,7 @@ function CombatAgent.updateIntel(room)
         score = score + 50
     end
 
+    local safeMode = hostileCtrl and ctrl and ctrl.safeMode or 0
     screeps.Memory.scoutedRooms[room.name] = {
         lastSeen = screeps.Game.time or 0,
         score = score,
@@ -527,7 +528,7 @@ function CombatAgent.updateIntel(room)
         hostileCreeps = #hostileCreeps,
         owner = ownerName,
         -- The tick another player's safe mode ends: no attack lands in the room before then.
-        safeModeUntil = (hostileCtrl and (ctrl.safeMode or 0) > 0) and ((screeps.Game.time or 0) + ctrl.safeMode) or nil,
+        safeModeUntil = safeMode > 0 and (screeps.Game.time or 0) + safeMode or nil,
     }
 
     -- Select the highest-priority discovered enemy room not in safe mode as Memory.raidTarget.
@@ -1143,6 +1144,7 @@ function CombatAgent:runBrawler()
         creep:moveTo(target, { range = 0 })
         return
     end
+    ---@cast target Creep|Structure
 
     if creep:attack(target) == screeps.ERR.NOT_IN_RANGE then
         creep:moveTo(target)
@@ -1171,6 +1173,7 @@ function CombatAgent:runSkirmisher()
         creep:moveTo(target, { range = 0 })
         return
     end
+    ---@cast target Creep|Structure
 
     local dist = creep.pos:getRangeTo(target)
     if dist <= 3 then
@@ -1178,7 +1181,7 @@ function CombatAgent:runSkirmisher()
     end
 
     -- Kite melee hostiles at range 3!
-    if kind == "creep" and CombatAgent.hasPart(target, screeps.PART.ATTACK) and dist <= 2 then
+    if kind == "creep" and CombatAgent.hasPart(target --[[@as Creep]], screeps.PART.ATTACK) and dist <= 2 then
         self:stepAwayFrom(target.pos)
     elseif dist > 3 then
         creep:moveTo(target)

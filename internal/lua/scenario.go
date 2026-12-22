@@ -219,6 +219,7 @@ func (h *scenarioHost) module() *rt.Table {
 	def("power", 2, h.power)
 	def("tick", 1, h.tick)
 	def("get", 1, h.get)
+	def("must", 1, h.must)
 	def("structures", 1, h.structures)
 	def("memory", 2, h.memory)
 	def("time", 0, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
@@ -738,6 +739,24 @@ func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
+	return c.PushingNext1(t.Runtime, h.creepState(name)), nil
+}
+
+// must is get for a creep the test needs: one that is gone fails the test by name.
+func (h *scenarioHost) must(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	name, err := c.StringArg(0)
+	if err != nil {
+		return nil, err
+	}
+	state := h.creepState(name)
+	if state.IsNil() {
+		return nil, fmt.Errorf("no creep named %q", name)
+	}
+	return c.PushingNext1(t.Runtime, state), nil
+}
+
+// creepState is what get returns for the creep named name: nil when there is none.
+func (h *scenarioHost) creepState(name string) rt.Value {
 	names := h.world.RoomNames()
 	h.world.RLock()
 	defer h.world.RUnlock()
@@ -775,10 +794,10 @@ func (h *scenarioHost) get(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 				}
 			}
 			tblSet(out, "store", rt.TableValue(store))
-			return c.PushingNext1(t.Runtime, rt.TableValue(out)), nil
+			return rt.TableValue(out)
 		}
 	}
-	return c.PushingNext1(t.Runtime, rt.NilValue), nil
+	return rt.NilValue
 }
 
 // structures lists a room's structures and construction sites, sorted by position, as

@@ -57,6 +57,7 @@ return Compose.bot {
         screeps.Memory.scoutedRooms = screeps.Memory.scoutedRooms or {}
         if not owned(room) then CombatAgent.updateIntel(room) end
     end,
+    ---@param c Colony
     plan = function(c) return c:plan() end,
     planPeriod = 25,
     background = SiteSweep.run,

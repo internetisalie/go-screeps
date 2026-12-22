@@ -70,6 +70,7 @@ return function(names)
                 if not owned(room) then CombatAgent.updateIntel(room) end
             end
         end,
+        ---@param c Colony
         plan = function(c) return c:plan() end,
         planPeriod = 25,
         background = SiteSweep.run,

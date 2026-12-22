@@ -65,7 +65,7 @@ end
 -- cut off open ground: rings of extension bays closed in the spawn, a band of them sealed a
 -- source away, and exit walls cut off ground near the edges. Creeps sent there waited out
 -- their lives (sim-bench -idle, from about 200,000 ticks).
-local rooms = {
+local cutOffRooms = {
   { name = "s1_W10N8", controller = { 22, 12 }, sources = { { 33, 28 }, { 35, 17 } }, rows = {
     "########...........################...........####",
     "########...........####.....#####.............####",
@@ -330,15 +330,15 @@ local function check(r)
 end
 
 function test_starter_plan_keeps_room_connected_s1_W10N8()
-    check(rooms[1])
+    check(cutOffRooms[1])
 end
 
 function test_starter_plan_keeps_room_connected_s2_W10N5()
-    check(rooms[2])
+    check(cutOffRooms[2])
 end
 
 function test_starter_plan_keeps_room_connected_s4_W8N5()
-    check(rooms[3])
+    check(cutOffRooms[3])
 end
 
 -- Seed 4, W9N6: the controller sits in a dead-end pocket whose one way in is a diagonal

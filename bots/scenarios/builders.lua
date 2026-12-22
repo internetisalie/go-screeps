@@ -75,7 +75,7 @@ function test_starter_builder_reaches_site_round_swamp()
             return
         end
     end
-    local c = sim.get("builder_a")
+    local c = sim.must("builder_a")
     error("builder_a never got within range of the walls at 31-33,47; at " .. c.x .. "," .. c.y)
 end
 
@@ -122,11 +122,11 @@ function test_starter_builder_goes_round_a_creep_in_its_way()
     }
     for _ = 1, 60 do
         sim.tick()
-        local c = sim.get("builder_a")
+        local c = sim.must("builder_a")
         if c.y >= 13 then
             return
         end
     end
-    local c = sim.get("builder_a")
+    local c = sim.must("builder_a")
     error("builder_a never got round the blocker; at " .. c.x .. "," .. c.y)
 end

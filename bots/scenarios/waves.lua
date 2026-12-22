@@ -42,7 +42,7 @@ function test_starter_orphaned_healer_goes_home()
     starterBesideEnemy(3, true)
     sim.creep { user = "Starter", room = "W8N7", x = 3, y = 25, name = "healer_a", body = HEALER, memory = { role = "healer", room = "W9N7", state = "assault" } }
     sim.tick(6)
-    local at = sim.get("healer_a")
+    local at = sim.must("healer_a")
     assert(at.room == "W9N7", "the healer stayed in " .. at.room .. " at " .. at.x .. "," .. at.y)
 end
 

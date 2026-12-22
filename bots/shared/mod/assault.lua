@@ -13,7 +13,7 @@ local function attackTarget(c)
     return { targetRoom = c.memory.attackTarget }
 end
 
----@type StrategyModule
+---@class AssaultModule: StrategyModule
 local M = {
     name = "assault",
     provides = { "raiding" },
@@ -38,6 +38,7 @@ local function raiding(c, energyCap)
 end
 
 ---Sets facts.raiding, which holds back the economy's surplus upgraders.
+---@param c Colony
 function M.sense(c)
     c.facts.raiding = raiding(c, c.room.energyCapacityAvailable or 0)
 end
@@ -58,6 +59,7 @@ function M.waveHeal(energyCap)
 end
 
 ---A wave while the room is raiding, against a neighbour whose towers it can outheal.
+---@param c Colony
 function M.wants(c, energyCap)
     c:updateAttackTarget(M.waveHeal(energyCap))
     if raiding(c, energyCap) then

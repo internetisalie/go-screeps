@@ -224,7 +224,7 @@ function Labs.roles(room, rmem)
 end
 
 ---The unboosted parts of creep that boost would boost.
----@param body BodyPartDefinition[]|BodyPartType[]
+---@param body BodyPart[]|BodyPartType[]
 ---@param part string
 ---@return integer
 local function boostable(body, part)

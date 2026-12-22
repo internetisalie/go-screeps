@@ -59,6 +59,7 @@ local function exploring(room)
 end
 
 ---A scout for a stale neighbour once the economy has a worker and a hauler; else one exploring.
+---@param c Colony
 function M.wants(c)
     local counts = c.counts
     c.memory.scoutTarget = nil

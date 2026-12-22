@@ -42,6 +42,7 @@ end
 
 ---Remote miners, haulers, a builder and a reserver for the remote room while the home room is
 ---safe.
+---@param c Colony
 function M.wants(c, energyCap)
     c:updateRemoteRoom()
     local rcl, want = c.rcl, {}

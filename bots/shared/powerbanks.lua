@@ -95,7 +95,7 @@ end
 ---with free open tiles beside it, from a colony of energyCap with spawns spawns: the fewest
 ---attacker and healer pairs that crack it in time with MARGIN to spare, while its power is worth
 ---more than their bodies (replaced as they die) and the haulers' cost. Nil when none does.
----@return { duos: integer, haulers: integer, crack: number, dps: integer, cost: integer }|nil
+---@return { duos: integer, haulers: integer, crack: number, dps: integer, cost: integer, travel?: integer }|nil
 function PowerBanks.plan(hits, power, ticksLeft, travel, free, energyCap, spawns)
     local healer, attacker = PowerBanks.healerBody(energyCap), PowerBanks.attackerBody(energyCap)
     local hauler = Deposits.haulerBody(energyCap)
@@ -441,7 +441,7 @@ function PowerBanks.runAttacker(creep)
     if reachBankRoom(agent, e, false) then
         return
     end
-    local bank = screeps.Game.getObjectById(mem.bank) ---@type StructurePowerBank|nil
+    local bank = screeps.Game.getObjectById(mem.bank) --[[@as StructurePowerBank|nil]]
     if not bank then
         return
     end

@@ -32,6 +32,7 @@ function M.adopt(parts)
 end
 
 ---Threat, safe mode and towers; facts.threatLevel for the other modules.
+---@param c Colony
 function M.sense(c)
     c.defense:assessThreat()
     c.defense:checkSafeMode(c.counts.defender)
@@ -40,6 +41,7 @@ function M.sense(c)
 end
 
 ---Defenders for the hostiles here, or a standing guard once safe mode runs low.
+---@param c Colony
 function M.wants(c, energyCap)
     local n = c.defense:desiredDefenders()
     -- A standing guard is wasted while safe mode keeps hostiles from attacking. Spawn it
@@ -57,6 +59,7 @@ end
 
 ---Under threat, defenders ahead of the economy (the first from whatever energy there is);
 ---at peace, a defender for a neighbouring colony that cannot kill its hostiles.
+---@param c Colony
 function M.urgent(c, energyAvail, energyCap)
     local desired = (c.memory.desiredRoles or {}).defender or 0
     if c.defense.threatLevel > 0 and c.counts.defender < desired then
@@ -77,6 +80,7 @@ end
 
 ---Needs: defenders for hostiles here (the first from whatever energy there is), and one for a
 ---neighbour that cannot kill its own. Wants: the standing guard.
+---@param c Colony
 function M.requests(c, energyAvail, energyCap)
     local short, out = Compose.short(c, "defender"), {}
     if c.defense.threatLevel > 0 then
@@ -97,6 +101,7 @@ function M.requests(c, energyAvail, energyCap)
     return Compose.add(out, short, function() return Compose.want("defender", GUARD_VALUE, "standing guard") end)
 end
 
+---@param c Colony
 function M.report(c)
     local d = c.defense
     Hive.noticeThreat(screeps.Memory, c.room.name, (d.threatLevel or 0) >= 2, #(d.hostiles or {}), d.enemyStrength or 0)

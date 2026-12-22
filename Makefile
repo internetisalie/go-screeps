@@ -74,10 +74,31 @@ vulnerability:
 
 # Build the pinned linter with the project's Go toolchain (export-data compatibility).
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-.PHONY: lint fmt fmt-check
+.PHONY: lint lint-lua fmt fmt-check
 lint:
 	$(GOLANGCI_LINT) run ./...
 	go run ./cmd/type-spacing
+
+# LuaLS checks the bots' Lua against their annotations and the API definitions in bots/types, as
+# .luarc.json sets it up. The pinned Linux x64 release is fetched once and its checksum verified.
+# On another platform, name an installed one: make lint-lua LUALS=/path/to/lua-language-server
+LUA_TOOLS := $(HOME)/.cache/go-screeps-tools
+LUALS_VERSION := 3.19.4
+LUALS_SHA256 := a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558
+LUALS_DIR := $(LUA_TOOLS)/lua-language-server-$(LUALS_VERSION)
+LUALS_ARCHIVE := lua-language-server-$(LUALS_VERSION)-linux-x64.tar.gz
+LUALS ?= $(LUALS_DIR)/bin/lua-language-server
+
+$(LUALS_DIR)/bin/lua-language-server:
+	mkdir -p "$(LUALS_DIR)"
+	curl -fsSL --retry 3 -o "$(LUA_TOOLS)/$(LUALS_ARCHIVE)" \
+		https://github.com/LuaLS/lua-language-server/releases/download/$(LUALS_VERSION)/$(LUALS_ARCHIVE)
+	echo "$(LUALS_SHA256)  $(LUA_TOOLS)/$(LUALS_ARCHIVE)" | sha256sum -c -
+	tar -xzmf "$(LUA_TOOLS)/$(LUALS_ARCHIVE)" -C "$(LUALS_DIR)"
+
+lint-lua: $(LUALS)
+	"$(LUALS)" --check="$(CURDIR)" --configpath="$(CURDIR)/.luarc.json" --checklevel=Warning \
+		--check_format=pretty --logpath="$(LUA_TOOLS)/log" --metapath="$(LUA_TOOLS)/meta"
 
 fmt:
 	$(GOLANGCI_LINT) fmt ./...

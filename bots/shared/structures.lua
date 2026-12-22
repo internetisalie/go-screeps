@@ -114,13 +114,13 @@ local function refresh(room, forDamage)
 end
 
 ---@param ids string[]|nil
----@param keep fun(s: Structure): boolean|nil
+---@param keep? fun(s: Structure): boolean|nil
 ---@return Structure[]
 local function materialize(ids, keep)
     local list = {}
     if ids then
         for _, id in ipairs(ids) do
-            local obj = screeps.Game.getObjectById(id)
+            local obj = screeps.Game.getObjectById(id) --[[@as Structure|nil]]
             if obj and (not keep or keep(obj)) then
                 list[#list + 1] = obj
             end

@@ -20,7 +20,7 @@ local function leavesGap(rows, name)
     for _ = 1, 60 do
         sim.tick()
     end
-    local c = sim.get(name)
+    local c = sim.must(name)
     for x = c.x - 1, c.x + 1 do
         for y = c.y - 1, c.y + 1 do
             if rows[y + 1]:sub(x + 1, x + 1) == "#" then

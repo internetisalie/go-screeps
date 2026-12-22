@@ -67,7 +67,7 @@ function Trade.pick(orders, room, want, budget, buying, credits)
     local best, bestAmount, bestValue = nil, 0, nil
     local map = screeps.Game.map
     for _, o in ipairs(orders) do
-        local distance = map.getRoomLinearDistance(room, o.roomName)
+        local distance = map.getRoomLinearDistance(room, o.roomName) --[[@as integer]]
         local amount = math.min(want, o.amount, Trade.affordable(budget, distance))
         if buying then
             amount = math.min(amount, math.floor(credits / o.price))

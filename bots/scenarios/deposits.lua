@@ -42,7 +42,7 @@ end
 function test_starter_brings_home_a_fresh_deposit()
     local id = colony(0)
     local res
-    for t = 1, 3000 do
+    for _ = 1, 3000 do
         sim.tick()
         local mem = sim.memory("Starter")
         res = res or ((mem.deposits or {})[id] or {}).type

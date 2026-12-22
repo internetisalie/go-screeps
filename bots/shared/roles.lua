@@ -218,8 +218,6 @@ function CreepAgent.resolveExitDir(room, targetRoom)
     return nil
 end
 
----Record visible room intelligence (owner, source count, hostiles, tick) into Memory.roomIntel.
----@param room? Room
 ---Whether any creep in the list has a live ATTACK or RANGED_ATTACK part.
 ---@param creeps Creep[]
 ---@return boolean
@@ -234,6 +232,8 @@ function CreepAgent.armed(creeps)
     return false
 end
 
+---Record visible room intelligence (owner, source count, hostiles, tick) into Memory.roomIntel.
+---@param room? Room
 function CreepAgent.recordRoomIntel(room)
     if not room or not room.name or not screeps.Memory then
         return

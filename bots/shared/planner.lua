@@ -539,14 +539,14 @@ function RoomPlanner:planNearStorage(plan, type, rings, limit, roomy)
     for _, pt in ipairs((plan and plan.links) or {}) do
         avoid.solid[RoomPlanner.tileKey(pt.x, pt.y)] = true
     end
-    if roomy and self.terrain then
-        local sp = state.storagePos
+    local terrain, sp = self.terrain, state.storagePos
+    if roomy and terrain and sp then
         for dy = -5, 5 do
             for dx = -5, 5 do
                 local tx, ty, open = sp.x + dx, sp.y + dy, 0
                 for ny = ty - 1, ty + 1 do
                     for nx = tx - 1, tx + 1 do
-                        if (nx ~= tx or ny ~= ty) and self.terrain:get(nx, ny) ~= 1
+                        if (nx ~= tx or ny ~= ty) and terrain:get(nx, ny) ~= 1
                             and not state.solid[RoomPlanner.tileKey(nx, ny)] then
                             open = open + 1
                         end
@@ -563,7 +563,7 @@ function RoomPlanner:planNearStorage(plan, type, rings, limit, roomy)
         x, y = self:findBestTileNear(avoid, state.storagePos, spawn.pos, ring[1], ring[2])
         if x then break end
     end
-    if x and self.room:createConstructionSite(x, y, type) == screeps.OK then
+    if x and y and self.room:createConstructionSite(x, y, type) == screeps.OK then
         state.solid[RoomPlanner.tileKey(x, y)] = type
         state.counts[type] = (state.counts[type] or 0) + 1
     end
@@ -1015,7 +1015,7 @@ function RoomPlanner:planLabs(plan, rcl)
             return
         end
         local labs, roads = self:chooseLabStamp(plan, anchor)
-        if not labs then
+        if not labs or not roads then
             return
         end
         plan.labs, plan.labRoads = labs, roads

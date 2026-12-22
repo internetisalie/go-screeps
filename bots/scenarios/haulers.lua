@@ -9,7 +9,7 @@ local sim = require("sim")
 -- another creep, set out again and turned back again: 400 ticks to and fro on one road.
 function test_starter_hauler_keeps_to_the_pile_it_set_out_for()
     local rows = {}
-    for y = 0, 49 do
+    for _ = 0, 49 do
         rows[#rows + 1] = string.rep(".", 50)
     end
     sim.room("W9N7", { rows = rows, controller = { 5, 5 }, sources = { { 45, 5 } } })
@@ -27,14 +27,14 @@ function test_starter_hauler_keeps_to_the_pile_it_set_out_for()
     for _ = 1, 10 do
         sim.tick()
     end
-    local c = sim.get("hauler_a")
+    local c = sim.must("hauler_a")
     assert(c.x > 14, "hauler_a did not set out for the far pile; at " .. c.x .. "," .. c.y)
     -- A pile appears behind it, nearer by range than the one ahead.
     sim.resource { room = "W9N7", x = 12, y = 40, amount = 200 }
     local furthest = c.x
     for _ = 1, 40 do
         sim.tick()
-        c = sim.get("hauler_a")
+        c = sim.must("hauler_a")
         assert(c.x >= furthest - 1, "hauler_a turned back to the nearer pile: at " .. c.x .. "," .. c.y
             .. " after reaching x " .. furthest)
         furthest = math.max(furthest, c.x)

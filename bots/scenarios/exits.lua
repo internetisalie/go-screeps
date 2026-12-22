@@ -447,12 +447,12 @@ function test_starter_remote_creeps_pass_head_on_in_a_corridor()
     })
     for _ = 1, 80 do
         sim.tick()
-        local out, home = sim.get("remoteHauler_out3"), sim.get("remoteHauler_home")
+        local out, home = sim.must("remoteHauler_out3"), sim.must("remoteHauler_home")
         if (out.room == "W8N5" or out.y > 29) and home.room == "W9N5" and home.y < 20 then
             return
         end
     end
-    local out, home = sim.get("remoteHauler_out3"), sim.get("remoteHauler_home")
+    local out, home = sim.must("remoteHauler_out3"), sim.must("remoteHauler_home")
     error("still in the corridor after 80 ticks: out at " .. out.room .. " " .. out.x .. "," .. out.y
         .. ", home at " .. home.room .. " " .. home.x .. "," .. home.y)
 end

@@ -355,11 +355,11 @@ local function spawnRoom(c, ctx)
     refreshRoster(c, ctx, math.max(energyAvail, room.energyCapacityAvailable or energyAvail))
     rmem.nextSpawnHave, rmem.nextSpawnNeed = nil, nil
 
-    local spawns, decide = nil, Arbiter.fixed
+    local spawns, decide
     if c.arbiter == "scoring" then
         spawns, decide = c.spawns(room), Arbiter.scoring
     else
-        spawns = { c.primarySpawn(room) }
+        spawns, decide = { c.primarySpawn(room) }, Arbiter.fixed
     end
     local d = decide(situation(c, ctx, spawns))
     if d.wantsShort then logNeeds(c, ctx, d.top, d.wantsShort) end
