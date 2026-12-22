@@ -5,6 +5,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/gowakutest"
+	"github.com/bankai-tensei/gowaku/semantics"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/interact"
 	"github.com/bankai-tensei/gowaku/widgets/overlay"
@@ -24,8 +25,8 @@ func (split) CreateState() core.State { return &splitState{} }
 
 func (s *splitState) Build(core.BuildContext) core.Widget {
 	w := s.Widget()
-	return basic.Center{Child: SplitIconButton("Home", "Home (F1)", nil, true, func() { s.SetState(func() { *w.presses++ }) }, "Options", func() []overlay.MenuItem {
-		return []overlay.MenuItem{{Action: interact.Action{Label: "Grid", Checkable: true, Checked: *w.grid, OnInvoke: func() { s.SetState(func() { *w.grid = !*w.grid }) }}}}
+	return basic.Center{Child: SplitIconButton("Home", "Home (F1)", nil, true, func() { s.SetState(func() { *w.presses++ }) }, "Options", []overlay.MenuItem{
+		{Action: interact.Action{Label: "Grid", Checkable: true, Checked: *w.grid, OnInvoke: func() { s.SetState(func() { *w.grid = !*w.grid }) }}},
 	})}
 }
 
@@ -49,5 +50,10 @@ func TestSplitIconButton(t *testing.T) {
 	tt.Settle()
 	if _, ok := tt.Find("Grid"); ok || !grid || presses != 1 {
 		t.Errorf("after Grid: menu open %v, grid %v, presses %d", ok, grid, presses)
+	}
+	tt.Tap("Options")
+	tt.Settle()
+	if n, ok := tt.Find("Grid"); !ok || n.State&semantics.Checked == 0 {
+		t.Errorf("the menu opened again does not show Grid checked:\n%s", tt.Dump())
 	}
 }

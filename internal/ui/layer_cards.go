@@ -124,7 +124,7 @@ func (s *worldPaneState) layerCardWidget(th *theme.Theme, c layerCard, open bool
 		// The body scrolls under the header when the column is short; the
 		// inset keeps the scroll bar off its right-hand figures.
 		body := basic.Padding{Insets: geom.Insets{Right: theme.Space8}, Child: c.body}
-		rows = append(rows, basic.Flexible{Child: fitScroll{Controller: &s.layerScroll, Child: body}})
+		rows = append(rows, basic.Flexible{Child: basic.Scroll{Fit: true, Controller: &s.layerScroll, Child: body}})
 	}
 	return basic.SizedBox{Width: viewportCardWidth, Child: widgets.Box(th, sty.Surface.Panel, sty.Surface.Border, basic.Column{
 		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: theme.Space8, Children: rows,

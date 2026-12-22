@@ -77,16 +77,19 @@ func Row(th *theme.Theme, selected, hovered bool, padding geom.Insets, child cor
 // IconButton is a small button that shows only its icon, with tip (or label
 // when tip is empty) as its tooltip. An active one is drawn as primary.
 func IconButton(label, tip string, icon *paint.Path, active bool, press func()) core.Widget {
-	look := control.ButtonQuiet
-	if active {
-		look = control.ButtonPrimary
-	}
 	if tip == "" {
 		tip = label
 	}
 	return overlay.Tooltip{Message: tip, Child: clickAndRelease(press, func(press func()) core.Widget {
-		return control.Button{Label: label, HideLabel: true, Icon: icon, Style: look, Size: control.ButtonSmall, OnPress: press}
+		return control.Button{Label: label, HideLabel: true, Icon: icon, Style: iconButtonStyle(active), Size: control.ButtonSmall, OnPress: press}
 	})}
+}
+
+func iconButtonStyle(active bool) control.ButtonStyle {
+	if active {
+		return control.ButtonPrimary
+	}
+	return control.ButtonQuiet
 }
 
 // Tag is a short label on a badge, such as a room name or an RCL, in ink

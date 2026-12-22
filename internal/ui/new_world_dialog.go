@@ -211,7 +211,7 @@ func (d *newWorldState) start() {
 func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 	th := basic.ThemeOf(ctx)
 	if d.tab == tabScenes {
-		return widgets.WideDialog(th, "New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
+		return widgets.WideDialog("New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
 			widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
 			d.tabs(),
 			basic.SizedBox{Height: newWorldBodyHeight + newWorldStepperHeight, Child: d.scenesBody(th)},
@@ -241,7 +241,7 @@ func (d *newWorldState) Build(ctx core.BuildContext) core.Widget {
 			control.Button{Label: "Start world", Icon: icons.Glyph("world"), OnPress: d.start},
 			control.Button{Label: "Back", OnPress: func() { d.goTo(stepPlayers) }})
 	}
-	return widgets.WideDialog(th, "New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
+	return widgets.WideDialog("New World", newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
 		widgets.DialogHeader(th, icons.Glyph("world"), "New World", d.dialog.close),
 		d.tabs(),
 		basic.SizedBox{Height: newWorldStepperHeight, Child: d.stepper(th)},

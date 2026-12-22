@@ -38,12 +38,15 @@ The source is the final word: doc comments are thorough, and the `_test.go` file
 ## Dialogs and focus
 
 - `overlay.ShowDialog(ctx, func(dismiss func()) core.Widget { ... })` opens a modal and returns
-  `dismiss`. Build it with `overlay.Dialog{Title, Message, Content, Actions, Width}` (width 280–560). A dialog may stay open after its
+  `dismiss`. Build it with `overlay.Dialog{Title, Message, Content, Actions, Width}` (width 280–560), or
+  `widgets.WideDialog` for a wider one that draws its own header. A dialog may stay open after its
   main action to show progress (Remote Server's Connect does).
-- **Put focus on the safe button.** `control.Button` has no `Autofocus`. Wrap the control in
-  `focusFirst` (`bot_dialogs.go`): it requests focus for the first focusable render object on its
-  first layout, and a dialog lets a focus taken during its first layout stand over its own (ADR 0126).
-  The remove-bot confirmation uses it so that Enter or Space cancels.
+- **Put focus on the safe button.** Set `Autofocus` on a `control.Button`, as the remove-bot confirmation
+  (`bot_dialogs.go`) does so that Enter or Space cancels. A `widgets.WideButton` has none: wrap it in
+  `widgets.FocusFirst`, which requests focus for the first focusable render object on its first
+  layout; a dialog lets that stand over its own (ADR 0126).
+- **Long content in a dialog** goes in `basic.Flexible{Child: basic.Scroll{Fit: true, ...}}`. A dialog is a
+  Column, so without the `Flexible` the content runs past the window and takes the buttons with it.
 - Field submit: `field.Input{OnSubmit}` runs on Enter. Make every field in a dialog submit, and have
   submit check the form is complete, as `remoteDialogState.submit` does.
 

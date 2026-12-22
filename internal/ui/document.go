@@ -205,7 +205,7 @@ func (s *viewerState) saveChangesAlert(doing string, dismiss, then func()) core.
 		Child: basic.Center{Child: basic.Icon{Path: icons.Glyph("save"), Size: 20, Color: sty.Text.Primary}},
 	}
 	// Escape and a click beside the alert cancel, as Cancel does.
-	return widgets.WideDialog(th, "Save changes", saveChangesAlertWidth, basic.Column{
+	return widgets.WideDialog("Save changes", saveChangesAlertWidth, basic.Column{
 		Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: []core.Widget{
 			basic.Row{Cross: layout.CrossStart, Spacing: 14, Children: []core.Widget{
 				icon,
@@ -228,9 +228,10 @@ func (s *viewerState) saveChangesAlert(doing string, dismiss, then func()) core.
 // docGroup is the toolbar's Open and Save: the Open World dialog, and Save with a menu of Save
 // As…, Add checkpoint and Checkpoints…. Both work on the local world, so both are off with a server.
 func (s *viewerState) docGroup() []core.Widget {
-	var open, save func()
+	var open, save, saveAs, add, list func()
 	if s.session.localRunner != nil {
 		open, save = s.openSnapshots, s.saveDoc
+		saveAs, add, list = func() { s.openSaveAs(nil) }, s.addCheckpoint, s.openCheckpoints
 	}
 	tip := "Save " + s.docTitle()
 	if !s.savable() {
@@ -238,17 +239,11 @@ func (s *viewerState) docGroup() []core.Widget {
 	}
 	return []core.Widget{
 		widgets.IconButton("Open world", "Open a saved world", icons.Glyph("load"), false, open),
-		widgets.SplitIconButton("Save world", tip, icons.Glyph("save"), false, save, "Save options", func() []overlay.MenuItem {
-			var saveAs, add, list func()
-			if s.session.localRunner != nil {
-				saveAs, add, list = func() { s.openSaveAs(nil) }, s.addCheckpoint, s.openCheckpoints
-			}
-			return []overlay.MenuItem{
-				{Action: interact.Action{Label: "Save As…", OnInvoke: saveAs}},
-				{Separator: true},
-				{Action: interact.Action{Label: "Add checkpoint", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: add}},
-				{Action: interact.Action{Label: "Checkpoints…", OnInvoke: list}},
-			}
+		widgets.SplitIconButton("Save world", tip, icons.Glyph("save"), false, save, "Save options", []overlay.MenuItem{
+			{Action: interact.Action{Label: "Save As…", OnInvoke: saveAs}},
+			{Separator: true},
+			{Action: interact.Action{Label: "Add checkpoint", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: add}},
+			{Action: interact.Action{Label: "Checkpoints…", OnInvoke: list}},
 		}),
 	}
 }

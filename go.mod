@@ -19,4 +19,4 @@ require (
 )
 
 // The fork keeps gowaku's module path, which gowaku-webview and loom-desktop share.
-replace github.com/bankai-tensei/gowaku => github.com/internetisalie/gowaku v0.3.0-internetisalie.6
+replace github.com/bankai-tensei/gowaku => github.com/internetisalie/gowaku v0.3.0-internetisalie.8

@@ -70,13 +70,11 @@ func (s *viewerState) mainToolbar(th *theme.Theme) core.Widget {
 	}
 	world := pageInfo[worldPage]
 	worldButton := widgets.SplitIconButton(world.name, world.name+" ("+pageShortcut(worldPage).String()+")", world.icon, s.page == worldPage,
-		func() { s.showPage(worldPage) }, "View", func() []overlay.MenuItem {
-			return s.viewMenu(func() {
-				if s.page != worldPage {
-					s.showPage(worldPage)
-				}
-			})
-		})
+		func() { s.showPage(worldPage) }, "View", s.viewMenu(func() {
+			if s.page != worldPage {
+				s.showPage(worldPage)
+			}
+		}))
 	return toolGroups(th,
 		s.docGroup(),
 		[]core.Widget{worldButton, nav(coloniesPage), nav(financesPage), nav(manufacturingPage), nav(marketPage)},

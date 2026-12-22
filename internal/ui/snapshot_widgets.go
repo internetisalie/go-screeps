@@ -124,7 +124,7 @@ func (d *snapshotDialogState) Build(ctx core.BuildContext) core.Widget {
 	}}})
 	body = append(body, d.notes(th)...)
 	body = append(body, widgets.Divider(th), d.buttons(th))
-	return widgets.WideDialog(th, title, newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: body})
+	return widgets.WideDialog(title, newWorldWidth, basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: body})
 }
 
 // cards are the saved worlds, newest first: each its name and tick, date and size. In Open

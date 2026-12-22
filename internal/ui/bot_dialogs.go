@@ -433,7 +433,7 @@ func removeBotDialog(bot string, dismiss, remove func()) core.Widget {
 		Title:   "Remove " + bot + "?",
 		Message: "Its creeps die and its rooms become ruins. This can't be undone.",
 		Actions: []core.Widget{
-			widgets.FocusFirst{Child: control.Button{Label: "Cancel", OnPress: dismiss}},
+			control.Button{Label: "Cancel", Autofocus: true, OnPress: dismiss},
 			control.Button{Label: "Remove", Style: control.ButtonDanger, OnPress: func() { dismiss(); remove() }},
 		},
 	}

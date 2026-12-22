@@ -133,7 +133,7 @@ func (d *checkpointDialogState) Build(ctx core.BuildContext) core.Widget {
 	}
 	body = append(body, widgets.Divider(th), d.buttons(th))
 	add := interact.Action{Label: "Add checkpoint", Shortcut: interact.Shortcut{Key: input.KeyF5}, OnInvoke: d.add}
-	return interact.Actions{Actions: []interact.Action{add}, Child: widgets.WideDialog(th, "Checkpoints", newWorldWidth,
+	return interact.Actions{Actions: []interact.Action{add}, Child: widgets.WideDialog("Checkpoints", newWorldWidth,
 		basic.Column{Size: layout.MainMin, Cross: layout.CrossStretch, Spacing: 14, Children: body})}
 }
 
