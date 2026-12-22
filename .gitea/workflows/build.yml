@@ -232,6 +232,14 @@ jobs:
           path: reports
           if-no-files-found: error
 
+      # Main's reports also go to loom's object store, for `loom-cli artifact resolve`.
+      - name: Store the reports
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
+        env:
+          LOOM_MODULES_TOKEN: ${{ secrets.LOOM_MODULES_TOKEN }}
+          LOOM_ARTIFACTS_ENV: ${{ secrets.LOOM_ARTIFACTS_ENV }}
+        run: scripts/store-conformance.sh "$GITHUB_SHA"
+
   vulnerability:
     runs-on: act-ci
     timeout-minutes: 10

@@ -223,7 +223,8 @@ its own; `cmd/lint-sarif` runs the linters that cannot, and `cmd/test-output` wr
 could not run is recorded as an unsuccessful invocation, and a package that does not compile or a test that
 never ended as a failure, so a broken run never reads as clean. CI's `conformance` job keeps all eight as the
 artifact `go-screeps-conformance-<commit>`, failed runs included, and fails when one is missing
-(`make conformance`). Use `make -k` to have every linter run when an earlier one has findings.
+(`make conformance`). On main, `scripts/store-conformance.sh` also puts them in loom's object store, where
+`loom-cli artifact resolve --commit <commit>` finds them; a commit's first record stays. Use `make -k` to have every linter run when an earlier one has findings.
 
 **Tests do not wait on the real clock.** A test of code that runs on time goes in a `testing/synctest`
 bubble, where `time.Sleep` moves a fake clock and `synctest.Wait` lets what is due finish (the runner's loop,
