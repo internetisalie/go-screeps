@@ -10,8 +10,8 @@ import (
 
 // A label only each toolbar page shows, in toolbar order.
 var pageMarkers = []string{
-	"▾ Events", "Jump to Room", "Finances · LuaBot", "Manufacturing · LuaBot", "Market energy",
-	"CPU & Bucket Profiler (LuaBot)", "Logs · LuaBot", "Lua console",
+	"▾ Events", "Jump to Room", "Finances · Hivemind", "Manufacturing · Hivemind", "Market energy",
+	"CPU & Bucket Profiler (Hivemind)", "Logs · Hivemind", "Lua console",
 }
 
 // Ctrl+1 to Ctrl+8 open the toolbar's pages by position, from any page.

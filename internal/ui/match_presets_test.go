@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"go-screeps/bots"
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
 	"go-screeps/internal/presets"
@@ -268,7 +269,7 @@ func TestCompositionPicks(t *testing.T) {
 		if !ok || !c.modules[requiredModule] {
 			t.Errorf("%s: %+v %v, want %s in it", spec, c, ok, requiredModule)
 		}
-		if _, err := embeddedScripts(c.spec()).Open(c.spec() + "/main.lua"); err != nil {
+		if _, err := bots.Script(c.spec()).Open(c.spec() + "/main.lua"); err != nil {
 			t.Errorf("%s: no script set %q: %v", spec, c.spec(), err)
 		}
 	}

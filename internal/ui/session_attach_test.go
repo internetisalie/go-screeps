@@ -1,37 +1,46 @@
 package ui
 
 import (
-	"fmt"
-	"strings"
+	"path/filepath"
 	"testing"
+	"time"
 
-	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
+	"go-screeps/internal/presets"
 )
 
-// When the home player has taken the rival's room, the viewer's rival fallback is refused there,
-// warns, and leaves the room to the home player.
-func TestAttachRivalLeavesConqueredRoom(t *testing.T) {
-	world := engine.NewWorld()
-	user := world.EnsureUser("Hivemind")
-	for _, name := range []string{"W9N7", "W9N8"} {
-		ctrl := world.GenerateRoom(name, 1).FindController()
-		ctrl.User, ctrl.Level = user, 4
+// A duel launch starts the same players on the same scripts as sim-bench, and its save reopens
+// with the bots as they were left: here the raider removed and the starter's script replaced.
+func TestOpenLocalStartsAndRestoresTheDuel(t *testing.T) {
+	var s viewerSession
+	v := localLaunch{
+		source: generatedWorld{}, bots: embeddedBots{rival: "W9N8"}, statePath: filepath.Join(t.TempDir(), "world.json"),
+		tickPeriod: time.Hour, seed: 5,
 	}
-	runner := lua.NewLocalRunner(world, "W9N7")
-	defer runner.Close()
-	var warned []string
-	attachRival("W9N8", world, "W9N7", "Hivemind", 1, runner, func(f string, a ...any) { warned = append(warned, fmt.Sprintf(f, a...)) })
-	if _, owner := world.RoomOwner("W9N8"); owner != "Hivemind" {
-		t.Errorf("W9N8 owned by %q, want Hivemind", owner)
+	runner, _ := s.openLocal(v, "W9N7", true)
+	scripts := map[string]string{}
+	for _, vm := range runner.Bots() {
+		scripts[vm.Username] = vm.Script().Embedded
 	}
-	if ctrl := world.GetRoom("W9N8").FindController(); ctrl.Level != 4 {
-		t.Errorf("W9N8 controller at level %d, want 4", ctrl.Level)
+	if len(scripts) != 2 || scripts[presets.HomePlayer] != "starter" || scripts[presets.RivalPlayer] != "raider" {
+		t.Fatalf("the duel's bots: %v", scripts)
 	}
-	if len(runner.Bots()) != 0 {
-		t.Errorf("bots %v, want none", runner.Bots())
+	if err := runner.RemoveBot(presets.RivalPlayer); err != nil {
+		t.Fatal(err)
 	}
-	if len(warned) != 1 || !strings.Contains(warned[0], "owned by") {
-		t.Errorf("warnings %q, want one that the room is owned", warned)
+	if err := runner.ReplaceBotScript(presets.HomePlayer, lua.BotScript{Embedded: "merchant"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.SaveState(v.statePath); err != nil {
+		t.Fatal(err)
+	}
+
+	runner, _ = s.openLocal(v, "W9N7", false)
+	t.Cleanup(runner.Close)
+	if b := runner.Bots(); len(b) != 1 || b[0].Username != presets.HomePlayer || b[0].Script().Embedded != "merchant" {
+		t.Errorf("reopened with %d bots, want the hivemind on the merchant script alone", len(b))
+	}
+	if len(s.warnings) != 0 {
+		t.Errorf("warnings %q", s.warnings)
 	}
 }

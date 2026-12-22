@@ -17,7 +17,7 @@ func TestIndustryPresetRuns(t *testing.T) {
 	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	home, other, err := attachBots(world, runner, "W9N7", rival, "starter", script, false)
+	home, other, err := attachBots(world, runner, "W9N7", rival, "starter", script, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func playTrades(t *testing.T, seed int64, ticks int) {
 	script := applyPreset(world, "industry", false, "", "W9N7", &rival, seed, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, false); err != nil {
+	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, nil); err != nil {
 		t.Fatal(err)
 	}
 	world.TrackOutput()
@@ -149,7 +149,7 @@ func TestIntegrationStarterReacts(t *testing.T) {
 	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, false); err != nil {
+	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, nil); err != nil {
 		t.Fatal(err)
 	}
 	for range 2000 {
@@ -190,7 +190,7 @@ func TestIntegrationStarterBoosts(t *testing.T) {
 	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, false); err != nil {
+	if _, _, err := attachBots(world, runner, "W9N7", rival, "starter", script, nil); err != nil {
 		t.Fatal(err)
 	}
 	world.TrackOutput()
@@ -358,7 +358,7 @@ func TestIntegrationIndustryDoneWhen(t *testing.T) {
 	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "merchant")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	home, other, err := attachBots(world, runner, "W9N7", rival, "starter", script, false)
+	home, other, err := attachBots(world, runner, "W9N7", rival, "starter", script, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,7 +466,7 @@ func TestIntegrationPowerDoneWhen(t *testing.T) {
 	}
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	home, _, err := attachBots(world, runner, "W9N7", rival, "starter", "merchant", false)
+	home, _, err := attachBots(world, runner, "W9N7", rival, "starter", "merchant", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,7 +556,7 @@ func TestIntegrationFactoryLevelDoneWhen(t *testing.T) {
 	rival := developIndustry(world, "W9N7", 42, rcl8)
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	home, _, err := attachBots(world, runner, "W9N7", rival, "starter", "merchant", false)
+	home, _, err := attachBots(world, runner, "W9N7", rival, "starter", "merchant", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

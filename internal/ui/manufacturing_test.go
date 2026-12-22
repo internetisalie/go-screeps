@@ -8,6 +8,7 @@ import (
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/gowakutest"
 
+	"go-screeps/bots"
 	"go-screeps/internal/engine"
 	"go-screeps/internal/lua"
 )
@@ -124,7 +125,7 @@ func TestManufacturingPage(t *testing.T) {
 	}
 	runner := lua.NewLocalRunner(engine.NewWorld(), "")
 	defer runner.Close()
-	runner.SetEmbeddedScripts(embeddedScripts)
+	runner.SetEmbeddedScripts(bots.Script)
 	if _, err := lua.BuildScene(runner, e.path, e.src, e.Func, sceneBots(), nil); err != nil {
 		t.Fatal(err)
 	}

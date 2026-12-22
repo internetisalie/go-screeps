@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
 	"os"
 	"strings"
@@ -37,6 +36,12 @@ func (s *viewerSession) warn(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	log.Print(msg)
 	s.warnings = append(s.warnings, msg)
+}
+
+func (s *viewerSession) warnAll(errs []error) {
+	for _, err := range errs {
+		s.warn("%v", err)
+	}
 }
 
 func (s *viewerSession) stopLocal(discard bool) {
@@ -142,21 +147,26 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 		world.SetInvaders(true)             // new worlds get raids; a save keeps its own setting
 		world.SetStrongholds(v.strongholds) // new worlds get strongholds by default; a save keeps its own setting
 	}
-	generateWorld(world, roomName, v.seed, v.shape, s.warn)
+	if err := presets.PrepareWorld(world, v.shape, v.seed, roomName); err != nil {
+		s.warn("launch %v", err)
+	}
 
 	runner := s.newRunner(v, world, roomName)
-	_, migrated := v.source.(migratedDatabase)
-	attachExisting := migrated || loadedSave != nil
 	switch roster := v.bots.(type) {
 	case embeddedBots:
-		s.attachEmbedded(roster, runner, world, loadedSave, roomName, v.seed, attachExisting)
+		seats := launchSeats(roster, world, roomName, v.seed, s.warn)
+		if loadedSave != nil {
+			s.warnAll(presets.RestoreBots(runner, loadedSave, seats))
+		} else {
+			s.warnAll(presets.StartBots(runner, seats))
+		}
 	case directoryBots:
-		attachDirectories(roster, runner, world, roomName, v.seed, attachExisting, s.warn)
+		attachDirectories(roster, runner, world, roomName, v.seed, s.warn)
+		if loadedSave != nil {
+			runner.ApplySavedBots(loadedSave)
+		}
 	}
 
-	if loadedSave != nil {
-		runner.ApplySavedBots(loadedSave)
-	}
 	if statePath != "" {
 		runner.SetStatePath(statePath, 100)
 	}
@@ -168,29 +178,29 @@ func (s *viewerSession) openLocal(v localLaunch, room string, ignoreSaved bool) 
 	return runner, nil
 }
 
-// attachEmbedded starts the built-in bots of a launch that names no preset: the saved bots, or
-// the starter at home (its owner's, for a save or migrated database) and the raider beside it.
-func (s *viewerSession) attachEmbedded(roster embeddedBots, runner *lua.LocalRunner, world *engine.World, loadedSave *lua.SaveFile, roomName string, seed int64, attachExisting bool) {
-	if attachSavedBots(runner, loadedSave, s.warn) {
-		return
+// launchSeats are the built-in bots of a launch that names no preset: the starter in room, and the
+// raider in rival's room, if any ("auto" picks one joined to it).
+func launchSeats(roster embeddedBots, world *engine.World, room string, seed int64, warn func(string, ...any)) []presets.Seat {
+	seats := []presets.Seat{{Name: presets.HomePlayer, Room: room, Script: lua.BotScript{Embedded: "starter"}}}
+	rival := strings.ToUpper(strings.TrimSpace(roster.rival))
+	if rival == "AUTO" {
+		owner := presets.HomePlayer
+		if _, o := world.RoomOwner(room); o != "" {
+			owner = o
+		}
+		rival = pickAutoRivalRoom(world, room, owner)
 	}
-	primaryOwner := "LuaBot"
-	if attachExisting {
-		_, ownerName := world.RoomOwner(roomName)
-		if ownerName != "" {
-			primaryOwner = ownerName
-		}
-		if err := runner.AttachEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-			s.warn("failed to attach embedded starter bot for %q in %s: %v", primaryOwner, roomName, err)
-		}
-	} else {
-		if err := runner.AddEmbeddedBot(primaryOwner, roomName, bots.StarterFS, "starter"); err != nil {
-			s.warn("failed to spawn embedded starter bot: %v", err)
-		}
+	if rival == "" || rival == room {
+		return seats
 	}
-
-	// Optional competing Raider Lua bot in an adjacent connected room (default: "auto").
-	attachRival(roster.rival, world, roomName, primaryOwner, seed, runner, s.warn)
+	if err := presets.OutOfBounds(world, "rival room", rival); err != nil {
+		warn("no competing raider bot: %v", err)
+		return seats
+	}
+	if world.GetRoom(rival) == nil {
+		world.GenerateRoom(rival, presets.RoomSeed(seed, rival))
+	}
+	return append(seats, presets.Seat{Name: presets.RivalPlayer, Room: rival, Script: lua.BotScript{Embedded: "raider"}})
 }
 
 // newWorldPreset is the preset a launch starts a new world as: the one its built-in bots name,
@@ -208,7 +218,7 @@ func newWorldPreset(v localLaunch, save *lua.SaveFile) (matchPreset, bool) {
 // scripts, the timing window and the NPC scripts.
 func (s *viewerSession) newRunner(v localLaunch, world *engine.World, room string) *lua.LocalRunner {
 	runner := lua.NewLocalRunner(world, room)
-	runner.SetEmbeddedScripts(embeddedScripts)
+	runner.SetEmbeddedScripts(bots.Script)
 	runner.SetTickTimingWindow(v.timingWindow)
 	useNPCScript(runner, engine.KeeperUserID, v.npcKeeper, s.warn)
 	useNPCScript(runner, engine.InvaderUserID, v.npcInvader, s.warn)
@@ -227,20 +237,11 @@ func (s *viewerSession) openMatch(v localLaunch, m builtMatch) *lua.LocalRunner 
 		_ = os.Remove(statePath)
 	}
 	runner := s.newRunner(v, m.world, m.home)
-	for _, b := range m.bots {
-		var err error
-		switch fsys := embeddedScripts(b.script); {
-		case b.dir != "":
-			err = runner.AttachDirBot(b.name, b.room, b.dir)
-		case fsys == nil:
-			err = fmt.Errorf("no built-in script %q", b.script)
-		default:
-			err = runner.AttachEmbeddedBot(b.name, b.room, fsys, b.script)
-		}
-		if err != nil {
-			s.warn("failed to start bot %q in %s: %v", b.name, b.room, err)
-		}
+	seats := make([]presets.Seat, len(m.bots))
+	for i, b := range m.bots {
+		seats[i] = presets.Seat{Name: b.name, Room: b.room, Script: lua.BotScript{Dir: b.dir, Embedded: b.script}}
 	}
+	s.warnAll(presets.StartBots(runner, seats))
 	if statePath != "" {
 		runner.SetStatePath(statePath, 100)
 	}
@@ -269,16 +270,6 @@ func (s *viewerSession) openScene(v localLaunch, e sceneEntry) (*lua.LocalRunner
 	}
 	s.localRunner, s.provider = runner, runner
 	return runner, attached, err
-}
-
-// embeddedScripts is the built-in script set of a name saves and the viewer use, a composition
-// (bots.Composition) such as "starter" or "economy+defense+raid", or nil.
-func embeddedScripts(name string) fs.FS {
-	fsys, sub, err := bots.Composition(name)
-	if err != nil || sub != name {
-		return nil
-	}
-	return fsys
 }
 
 // restoreSavedWorld loads the save at statePath into a new world, unless
@@ -310,19 +301,6 @@ func restoreSavedWorld(ignoreSaved bool, statePath string, warn func(string, ...
 	return world, nil
 }
 
-// generateWorld makes a world with no rooms yet (no save, no db.json) the world of shape, warning
-// when the launch room is not in it; a save or db.json without bounds gets the sectors holding its
-// rooms.
-func generateWorld(world *engine.World, room string, seed int64, shape presets.WorldShape, warn func(string, ...any)) {
-	if len(world.RoomNames()) == 0 {
-		if err := shape.Generate(world, seed, room); err != nil {
-			warn("launch %v", err)
-		}
-	}
-	presets.BoundWorld(world, seed)
-	presets.EnsureNeighborhood(world, room, seed, 2)
-}
-
 func loadWorldSource(loadedSave *lua.SaveFile, v localLaunch, world *engine.World, warn func(string, ...any)) {
 	if loadedSave == nil {
 		switch dbPath := v.source.(type) {
@@ -338,36 +316,9 @@ func loadWorldSource(loadedSave *lua.SaveFile, v localLaunch, world *engine.Worl
 	}
 }
 
-func attachRival(rival string, world *engine.World, roomName, primaryOwner string, seed int64, runner *lua.LocalRunner, warn func(string, ...any)) {
-	if rivalSpec := strings.TrimSpace(rival); rivalSpec != "" {
-		rivalRoom := ""
-		if strings.EqualFold(rivalSpec, "auto") {
-			rivalRoom = pickAutoRivalRoom(world, roomName, primaryOwner)
-		} else {
-			rivalRoom = strings.ToUpper(rivalSpec)
-		}
-		if err := presets.OutOfBounds(world, "rival room", rivalRoom); rivalRoom != "" && err != nil {
-			warn("no competing raider bot: %v", err)
-			return
-		}
-		if rivalRoom != "" && rivalRoom != roomName {
-			if world.GetRoom(rivalRoom) == nil {
-				world.GenerateRoom(rivalRoom, presets.RoomSeed(seed, rivalRoom))
-			}
-			_, rivalOwner := world.RoomOwner(rivalRoom)
-			if rivalOwner == "" || rivalOwner == primaryOwner {
-				rivalOwner = "RaiderBot"
-			}
-			if err := runner.AttachEmbeddedBot(rivalOwner, rivalRoom, bots.RaiderFS, "raider"); err != nil {
-				warn("failed to attach competing raider bot for %q in %s: %v", rivalOwner, rivalRoom, err)
-			} else {
-				log.Printf("competing raider bot %q active in %s", rivalOwner, rivalRoom)
-			}
-		}
-	}
-}
-
-func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *engine.World, roomName string, seed int64, attachExisting bool, warn func(string, ...any)) {
+// attachDirectories runs the -bot roster, each bot as the player it names: on that player's colony
+// in its room, or as a new player there.
+func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *engine.World, roomName string, seed int64, warn func(string, ...any)) {
 	for raw := range strings.SplitSeq(string(roster), ",") {
 		entry := strings.TrimSpace(raw)
 		if entry == "" {
@@ -395,14 +346,8 @@ func attachDirectories(roster directoryBots, runner *lua.LocalRunner, world *eng
 		if world.GetRoom(botRoom) == nil {
 			world.GenerateRoom(botRoom, presets.RoomSeed(seed, botRoom))
 		}
-		if attachExisting {
-			if err := runner.AttachDirBot(botName, botRoom, botDir); err != nil {
-				warn("failed to attach bot %q (%s@%s): %v", botName, botDir, botRoom, err)
-			}
-		} else {
-			if err := runner.AddDirBot(botName, botRoom, botDir); err != nil {
-				warn("failed to add bot %q (%s@%s): %v", botName, botDir, botRoom, err)
-			}
+		if err := runner.AttachDirBot(botName, botRoom, botDir); err != nil {
+			warn("failed to start bot %q (%s@%s): %v", botName, botDir, botRoom, err)
 		}
 	}
 }
@@ -420,21 +365,6 @@ func useNPCScript(runner *lua.LocalRunner, user, src string, warn func(string, .
 	if err != nil {
 		warn("npc script %q: %v; using the built-in AI", src, err)
 	}
-}
-
-// attachSavedBots runs the bots a save lists, as placed, replaced and removed in the viewer, and
-// reports whether it listed any. A bot whose script does not load is not replaced by another:
-// ApplySavedBots holds its saved state for the next start.
-func attachSavedBots(runner *lua.LocalRunner, save *lua.SaveFile, warn func(string, ...any)) bool {
-	if save == nil || len(save.Bots) == 0 {
-		return false
-	}
-	for _, b := range save.Bots {
-		if err := runner.AttachBot(b.Name, lua.BotScript{Dir: b.Dir, Embedded: b.Embedded}); err != nil {
-			warn("failed to restore bot %q: %v; its Memory stays in the save until its script loads", b.Name, err)
-		}
-	}
-	return true
 }
 
 // launchRoomName is the room a local simulation opens on: room, or W9N7.

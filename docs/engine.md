@@ -410,15 +410,15 @@ with the same scripts and restores into it (`PrepareRestore`). The viewer side i
 
 `sim-bench` runs two bots against each other with no viewer, by default the starter in `-home` and the
 raider in `-rival`, for matchups, engine profiling and CPU calibration. The world comes from one of: the generated sector holding `-home` (`-seed`, default 42; `-world-size`, `-highways`), a
-`db.json` (`-db`, full import), or a viewer save (`-state`, read-only; bots attach to `-home`, default
-W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It steps `-ticks` ticks
+`db.json` (`-db`, full import), or a viewer save (`-state`, read-only; its bots play on with their scripts,
+Memory and buckets, [bots.md](bots.md)). It steps `-ticks` ticks
 (default 10,000) as fast as it can and prints status every `-report` ticks and the throughput at the end.
 
 | Flag | Effect |
 |---|---|
 | `-outcomes` | Per-bot turn percentiles, errors, applied action counts, colony output, market (credits, minerals extracted, sold and bought, deal volume), labs (compound units reacted, creep parts boosted), factories (units produced), deposits (units harvested, deposit commodities sold), power (units harvested from banks, processed, GPL), and CPU (mean, percentiles, interrupts, bucket). |
 | `-measure SEEDS`, `-measure-json FILE` | Plays a match from a new world on each seed (`1-5`, `1,3,7`) in parallel for `-ticks` each and prints, per bot, the tick it first held each controller level, energy harvested per tick over the match and over its last 1,000 ticks, rooms owned at the end and the tick it lost its last room, then medians over the seeds; FILE gets the matches as JSON. The measure for bot changes ([strategy.md](strategy.md#the-measure)). |
-| `-home-bot SPEC`, `-rival-bot SPEC` | The bots in `-home` and `-rival`: a composition (`starter`, `raider`) or strategy modules joined by `+` (`economy+defense+raid`), run with the starter's settings by `bots/shared/mix.lua` ([strategy.md](strategy.md#comparing-compositions)). Default `starter` and `raider` (`starter` in the second colony with `-preset`). `-measure` plays them too. |
+| `-home-bot SPEC`, `-rival-bot SPEC` | The bots in `-home` and `-rival`: a composition (`starter`, `raider`) or strategy modules joined by `+` (`economy+defense+raid`), run with the starter's settings by `bots/shared/mix.lua` ([strategy.md](strategy.md#comparing-compositions)). Default `starter` and `raider` (`starter` in the second colony with `-preset`), or the script a save has there. `-measure` plays them too. |
 | `-no-safe-mode` | With `-measure` or `-round-robin`, both starting rooms begin without safe mode, as a room claimed after the first does; the JSON marks the matches `noSafeMode` (`TestEndSafeMode`). |
 | `-round-robin LIST` | Plays every pair of the comma-separated compositions in both seats on each `-measure` seed, at most half the CPUs at a time, and prints each composition's won-drawn-lost record with its median controller-level ticks and energy, then a head-to-head table; `-measure-json` gets the matches. |
 | `-trace-creep NAME` | Follows one creep's route searches, movement and productive actions. |
@@ -429,7 +429,7 @@ W9N7, and `-rival`, default W9N8, and get their saved Memory and buckets). It st
 | `-cpuprofile FILE` | Go CPU profile of the loop. |
 | `-tick-timings N` | Phase timings every N ticks. |
 | `-autosave-every N` | Writes saves every N ticks to a temporary directory under the user cache directory (removed at exit), to include save cost. |
-| `-invaders`, `-strongholds` | Turn raids and strongholds on (both off by default, even when replaying a save that had them). |
+| `-invaders`, `-strongholds` | Turn raids and strongholds on (both off by default in a new world; a save keeps its own setting unless the flag is given). |
 | `-npc-keeper`, `-npc-invader` | Run keepers or invaders from a Lua script; a script that fails to load stops the run. |
 | `-legacy-raid`, `-known-raid-target` | Raider policy switches for comparisons. |
 | `-preset industry` | Start from the viewer's Industry preset: starter colonies in `-home` and a room diagonal to it (replacing `-rival` and the raider), developed to RCL 7 with stocked storages. |

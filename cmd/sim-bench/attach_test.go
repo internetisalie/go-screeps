@@ -26,7 +26,7 @@ func TestAttachBotsLeavesConqueredRivalRoom(t *testing.T) {
 	}
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	home, rival, err := attachBots(world, runner, "W9N7", "W9N8", "starter", "raider", true)
+	home, rival, err := attachBots(world, runner, "W9N7", "W9N8", "starter", "raider", &lua.SaveFile{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,5 +81,33 @@ func TestLoadMatchWorldShape(t *testing.T) {
 	}
 	if world.GetRoom("W10N5").FindController() == nil {
 		t.Error("highways off still laid out W10N5 as a highway")
+	}
+}
+
+// A replayed save keeps its bots' scripts; -rival-bot changes the one in -rival.
+func TestAttachBotsKeepsSavedScripts(t *testing.T) {
+	world := engine.NewWorld()
+	loadMatch(world, "", "", "W9N7", 3, presets.WorldShape{})
+	runner := lua.NewLocalRunner(world, "W9N7")
+	if _, _, err := attachBots(world, runner, "W9N7", "W9N8", "", "merchant", nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := runner.SaveState(path); err != nil {
+		t.Fatal(err)
+	}
+	runner.Close()
+	for spec, want := range map[string]string{"": "merchant", "raider": "raider"} {
+		world := engine.NewWorld()
+		saved := loadMatch(world, path, "", "W9N7", 3, presets.WorldShape{})
+		runner := lua.NewLocalRunner(world, "W9N7")
+		defer runner.Close()
+		home, rival, err := attachBots(world, runner, "W9N7", "W9N8", "", spec, saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if h, r := scriptOf(runner, home), scriptOf(runner, rival); h != "starter" || r != want {
+			t.Errorf("-rival-bot %q: %s plays %q and %s %q, want starter and %q", spec, home, h, rival, r, want)
+		}
 	}
 }

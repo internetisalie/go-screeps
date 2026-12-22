@@ -130,7 +130,7 @@ func playMeasure(seed int64, ticks int, home, rival, homeBot, rivalBot string, n
 	}
 	runner := lua.NewLocalRunner(world, home)
 	defer runner.Close()
-	homeOwner, _, err := attachBots(world, runner, home, rival, homeBot, rivalBot, false)
+	homeOwner, _, err := attachBots(world, runner, home, rival, homeBot, rivalBot, nil)
 	if err != nil {
 		return nil, err
 	}

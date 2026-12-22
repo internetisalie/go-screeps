@@ -95,6 +95,16 @@ func Composition(spec string) (fs.FS, string, error) {
 	return fstest.MapFS{name + "/main.lua": {Data: []byte(main)}}, name, nil
 }
 
+// Script is the built-in script set of a name saves and the viewer use, a Composition such as
+// "starter" or "economy+defense+raid", or nil: for lua.LocalRunner.SetEmbeddedScripts.
+func Script(name string) fs.FS {
+	fsys, sub, err := Composition(name)
+	if err != nil || sub != name {
+		return nil
+	}
+	return fsys
+}
+
 // Modules is the shared library's module names, sorted.
 func Modules() []string {
 	entries, err := fs.ReadDir(shared.Lib, "mod")

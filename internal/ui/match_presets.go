@@ -12,7 +12,7 @@ import (
 )
 
 // matchBot is a bot a match starts: its name, its room, and its script: a
-// directory holding main.lua, or else a built-in script set (embeddedScripts).
+// directory holding main.lua, or else a built-in script set (bots.Script).
 type matchBot struct {
 	name, script, room string
 	dir                string
@@ -103,15 +103,15 @@ func placeIndustry(w *engine.World, home string) []matchBot {
 }
 
 func placeSolo(_ *engine.World, home string) []matchBot {
-	return []matchBot{{name: "Hivemind", script: "starter", room: home}}
+	return []matchBot{{name: presets.HomePlayer, script: "starter", room: home}}
 }
 
 // placeDuel puts the raider where the launch's automatic rival goes: the first
 // room joined to home by an exit, one with a controller first.
 func placeDuel(w *engine.World, home string) []matchBot {
 	bots := placeSolo(w, home)
-	if rival := pickAutoRivalRoom(w, home, "Hivemind"); rival != "" && rival != home {
-		bots = append(bots, matchBot{name: "Raider", script: "raider", room: rival})
+	if rival := pickAutoRivalRoom(w, home, presets.HomePlayer); rival != "" && rival != home {
+		bots = append(bots, matchBot{name: presets.RivalPlayer, script: "raider", room: rival})
 	}
 	return bots
 }

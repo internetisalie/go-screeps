@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -40,16 +41,16 @@ func main() {
 	snapDir := flag.String("snapshot-dir", "", "Directory for -snapshot-every saves")
 	grow := flag.String("grow", "", "Extend a line of snapshots: start from the newest tick-<N>.json in this directory (a new world for -seed when there is none) and write -snapshot-every saves back to it")
 	regrow := flag.Bool("regrow", false, "With -grow, delete the line's snapshots and start it again from its seed, for bots that have changed")
-	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy")
-	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores")
+	invaders := flag.Bool("invaders", false, "Send invader raids into rooms that harvest enough energy (a save keeps its own setting unless this is given)")
+	strongholds := flag.Bool("strongholds", false, "Generate invader strongholds in keeper rooms and gate raids on sector cores (a save keeps its own setting unless this is given)")
 	npcKeeper := flag.String("npc-keeper", "", "Run source keepers with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	npcInvader := flag.String("npc-invader", "", "Run invaders with a Lua NPC script: a directory holding main.lua, or \"lua\" for the bundled port")
 	preset := flag.String("preset", "", "Start from a preset world instead of a fresh one: \"industry\" develops starter colonies in -home and a room diagonal to it (which replaces -rival) to RCL 7 with stocked storages")
 	measure := flag.String("measure", "", "Play the starter against the raider from a new world on each of these seeds (\"1-5\", \"1,3,7\") in parallel, for -ticks each, and print a table of when each bot reached each controller level, its energy income, and whether it kept its rooms")
 	measureJSON := flag.String("measure-json", "", "With -measure, also write the matches to this file as JSON")
 	noSafeMode := flag.Bool("no-safe-mode", false, "With -measure or -round-robin, start both rooms without safe mode, as a room claimed after the first")
-	homeBot := flag.String("home-bot", "starter", "Bot in -home: a composition (starter, raider, merchant) or strategy modules joined by '+' (economy+defense+raid)")
-	rivalBot := flag.String("rival-bot", "", "Bot in -rival, as -home-bot (default raider, or starter with -preset)")
+	homeBot := flag.String("home-bot", "", "Bot in -home: a composition (starter, raider, merchant) or strategy modules joined by '+' (economy+defense+raid); default starter, or the bot a save has there")
+	rivalBot := flag.String("rival-bot", "", "Bot in -rival, as -home-bot (default raider, starter with -preset, or the bot a save has there)")
 	var worldSize presets.WorldSize
 	flag.Var(&worldSize, "world-size", "Size of a new world in sectors across and down, WxH (default 1x1), grown north-west from W0N0; -home must lie inside")
 	highways := flag.Bool("highways", true, "Lay out rooms on the 0 and 10 lines of a new world as highways, with no controller, sources or mineral")
@@ -60,7 +61,7 @@ func main() {
 		return
 	}
 	if *measure != "" {
-		runMeasure(*measure, *ticks, *homeRoom, *rivalRoom, *homeBot, cmp.Or(*rivalBot, "raider"), *measureJSON, *noSafeMode)
+		runMeasure(*measure, *ticks, *homeRoom, *rivalRoom, cmp.Or(*homeBot, "starter"), cmp.Or(*rivalBot, "raider"), *measureJSON, *noSafeMode)
 		return
 	}
 	line := snapshotsFor(*grow, *regrow, *snapDir, *ticks, snapEvery, state, seed)
@@ -68,8 +69,7 @@ func main() {
 	world := engine.NewWorld()
 	saved := loadMatch(world, *state, *dbPath, *homeRoom, *seed, presets.WorldShape{Size: worldSize, NoHighways: !*highways})
 	rivalScript := applyPreset(world, *preset, saved != nil, *dbPath, *homeRoom, rivalRoom, *seed, *rivalBot)
-	world.SetInvaders(*invaders)
-	world.SetStrongholds(*strongholds)
+	setNPCs(world, saved != nil, *invaders, *strongholds)
 
 	runner := lua.NewLocalRunner(world, *homeRoom)
 	runner.SetTickTimingWindow(*timings)
@@ -79,7 +79,7 @@ func main() {
 	err := inWorld(world, *homeRoom, *rivalRoom)
 	var homeOwner, rivalOwner string
 	if err == nil {
-		homeOwner, rivalOwner, err = attachBots(world, runner, *homeRoom, *rivalRoom, *homeBot, rivalScript, saved != nil)
+		homeOwner, rivalOwner, err = attachBots(world, runner, *homeRoom, *rivalRoom, *homeBot, rivalScript, saved)
 	}
 	if err != nil {
 		runner.Close()
@@ -91,17 +91,14 @@ func main() {
 	}
 
 	startTick := world.GameTime
-	if saved != nil {
-		runner.ApplySavedBots(saved)
-	}
-	seedRaiderPolicy(runner, rivalOwner, rivalScript, legacy, knownTarget, homeRoom)
+	seedRaiderPolicy(runner, rivalOwner, legacy, knownTarget, homeRoom)
 	if *profile != "" {
 		defer startCPUProfile(*profile)()
 	}
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	startWall := time.Now()
-	fmt.Printf("=== Headless Match: %s (%s, %s) vs %s (%s, %s) ===\n", homeOwner, *homeRoom, *homeBot, rivalOwner, *rivalRoom, rivalScript)
+	fmt.Printf("=== Headless Match: %s vs %s ===\n", seatLabel(runner, homeOwner, *homeRoom), seatLabel(runner, rivalOwner, *rivalRoom))
 	fmt.Printf("Start tick: %d | Target ticks: %d\n\n", startTick, *ticks)
 
 	printSnapshot := matchReporter(startWall, world, runner, rivalOwner)
@@ -136,6 +133,19 @@ func main() {
 	printFinalMatchEvents(world, runner)
 }
 
+// setNPCs turns invader raids and strongholds on or off as their flags say; a world restored from a
+// save keeps its own settings but for the flags given.
+func setNPCs(world *engine.World, restored, invaders, strongholds bool) {
+	given := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if !restored || given["invaders"] {
+		world.SetInvaders(invaders)
+	}
+	if !restored || given["strongholds"] {
+		world.SetStrongholds(strongholds)
+	}
+}
+
 // inWorld is the error for a bot room outside the world's bounds, if any.
 func inWorld(world *engine.World, home, rival string) error {
 	if err := presets.OutOfBounds(world, "-home", home); err != nil {
@@ -144,48 +154,52 @@ func inWorld(world *engine.World, home, rival string) error {
 	return presets.OutOfBounds(world, "-rival", rival)
 }
 
-// attachBots runs homeBot in home and rivalBot in rival (bots.Composition), under the rooms' owners
-// when the world has them. In a match restored from a save, a bot whose room is no longer
-// owned, or is owned by the other bot, has lost and is left out: attaching it would claim
-// the room back.
-func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival, homeBot, rivalBot string, restored bool) (homeOwner, rivalOwner string, err error) {
+// attachBots runs homeBot in home and rivalBot in rival (bots.Composition), "" for the starter and
+// the raider, or the bots of saved, the save world came from, in which a bot named here runs in place
+// of the saved script (presets.StartBots, presets.RestoreBots). It returns the players of the two
+// seats, "" for one that lost its room in the save.
+func attachBots(world *engine.World, runner *lua.LocalRunner, home, rival, homeBot, rivalBot string, saved *lua.SaveFile) (homeOwner, rivalOwner string, err error) {
+	seats := []presets.Seat{
+		{Name: presets.HomePlayer, Room: home, Script: lua.BotScript{Embedded: cmp.Or(homeBot, "starter")}, Chosen: homeBot != ""},
+		{Name: presets.RivalPlayer, Room: rival, Script: lua.BotScript{Embedded: cmp.Or(rivalBot, "raider")}, Chosen: rivalBot != ""},
+	}
+	var errs []error
+	if saved != nil {
+		errs = presets.RestoreBots(runner, saved, seats)
+	} else {
+		errs = presets.StartBots(runner, seats)
+	}
+	if err := errors.Join(errs...); err != nil {
+		return "", "", err
+	}
+	if len(runner.Bots()) == 0 {
+		return "", "", fmt.Errorf("the save has no bots, and none of its players own %s or %s", home, rival)
+	}
 	_, homeOwner = world.RoomOwner(home)
 	_, rivalOwner = world.RoomOwner(rival)
-	if restored && homeOwner == "" && rivalOwner == "" {
-		return "", "", fmt.Errorf("neither %s nor %s is owned in the save", home, rival)
-	}
-	if homeOwner != "" || !restored {
-		if homeOwner == "" {
-			homeOwner = "Hivemind"
-		}
-		if err := attachComposition(runner, homeOwner, home, homeBot); err != nil {
-			return "", "", err
-		}
-	}
-	if restored && rivalOwner == homeOwner {
+	if rivalOwner == homeOwner {
 		rivalOwner = ""
-	}
-	if rivalOwner != "" || !restored {
-		if rivalOwner == "" || rivalOwner == homeOwner {
-			rivalOwner = "RaiderBot"
-		}
-		if err := attachComposition(runner, rivalOwner, rival, rivalBot); err != nil {
-			return "", "", err
-		}
 	}
 	return homeOwner, rivalOwner, nil
 }
 
-// attachComposition runs the composition spec (bots.Composition) as owner in room.
-func attachComposition(runner *lua.LocalRunner, owner, room, spec string) error {
-	fsys, sub, err := bots.Composition(spec)
-	if err == nil {
-		err = runner.AttachEmbeddedBot(owner, room, fsys, sub)
+// seatLabel is a seat for the match's title: its player, room and script, or that its player lost it.
+func seatLabel(runner *lua.LocalRunner, player, room string) string {
+	if player == "" {
+		return "nobody (" + room + ", lost)"
 	}
-	if err != nil {
-		return fmt.Errorf("attach %s bot: %w", spec, err)
+	return fmt.Sprintf("%s (%s, %s)", player, room, scriptOf(runner, player))
+}
+
+// scriptOf names the script player's bot runs, "" for a player with no bot.
+func scriptOf(runner *lua.LocalRunner, player string) string {
+	for _, vm := range runner.Bots() {
+		if vm.Username == player {
+			s := vm.Script()
+			return cmp.Or(s.Dir, s.Embedded)
+		}
 	}
-	return nil
+	return ""
 }
 
 // useNPCScript drives user's creeps with the Lua script src names, if any.
@@ -238,17 +252,17 @@ func loadMatch(world *engine.World, state, db, home string, seed int64, shape pr
 		if err := world.ImportState(sf.World); err != nil {
 			log.Fatal(err)
 		}
-		presets.BoundWorld(world, seed)
+		if err := presets.PrepareWorld(world, shape, seed, home); err != nil {
+			log.Fatal(err)
+		}
 		return sf
 	case strings.TrimSpace(db) != "":
 		if err := world.ImportFullDBJSON(db); err != nil {
 			log.Fatal(err)
 		}
-		presets.BoundWorld(world, seed)
-	default:
-		if err := shape.Generate(world, seed, home); err != nil {
-			log.Fatalf("-home: %v", err)
-		}
+	}
+	if err := presets.PrepareWorld(world, shape, seed, home); err != nil {
+		log.Fatalf("-home: %v", err)
 	}
 	return nil
 }
@@ -269,8 +283,8 @@ func startCPUProfile(path string) func() {
 	}
 }
 
-func seedRaiderPolicy(runner *lua.LocalRunner, rivalOwner, rivalScript string, legacy *bool, knownTarget *bool, homeRoom *string) {
-	if rivalScript != "raider" {
+func seedRaiderPolicy(runner *lua.LocalRunner, rivalOwner string, legacy *bool, knownTarget *bool, homeRoom *string) {
+	if scriptOf(runner, rivalOwner) != "raider" {
 		return
 	}
 	for _, vm := range runner.Bots() {
@@ -434,10 +448,10 @@ func developIndustry(world *engine.World, home string, seed int64, d presets.Dev
 }
 
 // applyPreset develops preset's world, if any, putting the rival bot in its second colony,
-// and returns the rival's composition: rivalBot when set, else raider, or starter in a preset.
+// and returns the rival's composition: rivalBot, or starter in a preset when it is unset.
 func applyPreset(world *engine.World, preset string, restored bool, db, home string, rival *string, seed int64, rivalBot string) string {
 	if preset == "" {
-		return cmp.Or(rivalBot, "raider")
+		return rivalBot
 	}
 	if restored || db != "" {
 		log.Fatal("-preset starts a new world: drop -state, -db and -grow")

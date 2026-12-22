@@ -26,14 +26,22 @@ Each bot runs in its own sandboxed VM; modules are loaded with `require` from th
 `require('hive')` falls back to `shared.Kernel` when the bot has no `hive.lua` of its own
 (`internal/lua/loader.go` `readBotFile`), so directory bots loaded with `-bot` get it too.
 
-The bots are attached under different usernames depending on the entry point, and the names do not match
-the directories:
+The viewer and `sim-bench` set up matches by one policy (`internal/presets/match.go`): a list of seats, each
+a player, a room and a script. The usernames do not match the directories:
 
-| Entry point | Starter user | Raider user |
+| Match | Starter user | Raider user |
 |---|---|---|
-| Viewer (`internal/ui/session.go`) with `-preset duel` or `-rival` | `LuaBot` for a new world, else the room's owner in the save | `RaiderBot`, unless the room has another owner |
-| Viewer's New World presets (`internal/ui/match_presets.go`), and a new `-local` world (Industry by default) | `Hivemind` (and `Hivemind 2` in 4-Way FFA and Industry) | `Raider` (and `Raider 2`) |
-| `cmd/sim-bench` | `Hivemind` (room `-home`, default `W9N7`), unless the room has an owner | `RaiderBot` (room `-rival`, default `W9N8`), unless the room has an owner; with `-preset industry`, `Hivemind 2` on the starter scripts in the second colony |
+| A duel: the viewer with `-preset duel` or `-rival`, or its New World preset; `cmd/sim-bench` (`-home`, `-rival`) | `Hivemind` | `Raider` |
+| Industry, a new `-local` world's default; `sim-bench -preset industry` | `Hivemind`, `Hivemind 2` | none |
+| 4-Way FFA (viewer) | `Hivemind`, `Hivemind 2` | `Raider`, `Raider 2` |
+
+| World | Who plays |
+|---|---|
+| New, or from a database (`StartBots`) | Each seat's bot, as its room's owner, or as a new player where there is none. A room another seat's player owns is refused. |
+| A save (`RestoreBots`) | The bots the save lists, on their saved scripts; none, if they were all removed. `sim-bench`'s `-home-bot` and `-rival-bot` replace the script of the bot in that room. |
+| A save from before bots were listed | The seats whose rooms are owned, as the owners. A bot that lost its room stays out. |
+
+The viewer's `-bot` roster names its own players and wins over a save's.
 
 So in `sim-bench` output "Hivemind" is the **starter** bot (unless `-home-bot` runs another in its room),
 named after [Mirroar/hivemind](https://github.com/Mirroar/hivemind), from which the process scheduling and
@@ -699,8 +707,8 @@ go run ./cmd/sim-bench -grow lines/seed1 -regrow -ticks 25000 -report 0      # s
 
 A save made by older bots is still a valid world to test today's bots from, but no longer one today's bots
 would reach. `-grow` warns when it extends a line whose newest save other bots made; `-regrow` deletes the
-line's saves and starts it again, for after a fix that changes how matches go. A resumed match attaches a
-bot only to a room it still owns: once the starter has taken the raider's room, the raider is left out.
+line's saves and starts it again, for after a fix that changes how matches go. A resumed match has the
+bots its save lists, on their saved scripts.
 
 ### The behaviour test
 

@@ -64,11 +64,8 @@ func playBehaviour(t *testing.T, baseline *behaviourBaseline, seed int64, state 
 	saved := loadMatch(world, state, "", "W9N7", seed, presets.WorldShape{})
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
-	if _, _, err := attachBots(world, runner, "W9N7", "W9N8", "starter", "raider", saved != nil); err != nil {
+	if _, _, err := attachBots(world, runner, "W9N7", "W9N8", "", "", saved); err != nil {
 		t.Fatal(err)
-	}
-	if saved != nil {
-		runner.ApplySavedBots(saved)
 	}
 	osc := startOscillation(runner, true)
 	idle := startIdle(runner, true)

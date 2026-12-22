@@ -31,7 +31,7 @@ func TestOpenLocalGeneratesTheSector(t *testing.T) {
 	}
 
 	s.warnings = nil
-	attachDirectories("Far=bots/starter@W9N12", nil, w, "W9N7", 5, false, s.warn)
+	attachDirectories("Far=bots/starter@W9N12", nil, w, "W9N7", 5, s.warn)
 	if w.GetRoom("W9N12") != nil || !warned(s.warnings, "bot room W9N12 is outside the world (W10N10–W0N0)") {
 		t.Errorf("-bot outside the world: warnings %q", s.warnings)
 	}
