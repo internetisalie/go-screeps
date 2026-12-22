@@ -1,12 +1,14 @@
 # Gowaku tips
 
-How the viewer (`internal/ui`) uses gowaku v0.3.0, and the traps found along the way. It is for anyone
+How the viewer (`internal/ui`) uses gowaku, and the traps found along the way. It is for anyone
 adding or changing viewer UI. It does not teach gowaku: start with gowaku's own guide, then come back
 here for what this project does on top of it. What each page shows is in [ui.md](ui.md).
 
 ## Where gowaku's own documentation is
 
 The module is at `$(go list -m -f '{{.Dir}}' github.com/bankai-tensei/gowaku)`.
+It is our fork, [internetisalie/gowaku](https://github.com/internetisalie/gowaku), which keeps the original
+module path: `go.mod` takes it through a `replace`.
 
 | Need | Read |
 |---|---|

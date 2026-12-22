@@ -17,3 +17,6 @@ require (
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 )
+
+// The fork keeps gowaku's module path, which gowaku-webview and loom-desktop share.
+replace github.com/bankai-tensei/gowaku => github.com/internetisalie/gowaku v0.3.0-internetisalie.6
