@@ -9,8 +9,8 @@ import (
 // Power creeps (game/power-creeps.js). One in the world is wrapped like any room object, with
 // powerCreepMT; one that is not has a table of its own in Game.powerCreeps, with no pos or room.
 
-func (vm *BotVM) initPowerCreepMT(makeMT func(map[string]methodSpec) *rt.Table) {
-	vm.powerCreepMT = makeMT(map[string]methodSpec{
+func (vm *BotVM) initPowerCreepMT() {
+	vm.powerCreepMT = vm.methodTable(map[string]methodSpec{
 		"move":               {vm.inWorld(vm.creepMove), 2},
 		"moveTo":             {vm.inWorld(vm.powerCreepMoveTo), 4},
 		"moveByPath":         {vm.inWorld(vm.powerCreepMoveByPath), 2},
@@ -30,10 +30,6 @@ func (vm *BotVM) initPowerCreepMT(makeMT func(map[string]methodSpec) *rt.Table) 
 		"upgrade":            {vm.powerCreepUpgrade, 2},
 		"rename":             {vm.powerCreepRename, 2},
 	})
-}
-
-func pushCode(t *rt.Thread, c *rt.GoCont, code int) (rt.Cont, error) {
-	return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil
 }
 
 // powerCreepRecord is the record of the power creep a method was called on, or nil.

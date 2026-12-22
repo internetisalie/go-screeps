@@ -27,20 +27,20 @@ complexity is 4, the 95th percentile 12 and the maximum 15 (44 functions, 81 at 
 
 | Largest files | Lines | Responsibilities to separate |
 | --- | ---: | --- |
-| `internal/lua/api.go` | 3,229 | Values, API registration, game state, rooms, actions and pathfinding |
-| `internal/iso/renderer.go` | 3,141 | Projection, picking, visibility, animation and drawing |
-| `bots/shared/roles.lua` | 2,520 | Creep roles, navigation and intelligence |
+| `internal/iso/renderer.go` | 3,053 | Projection, picking, visibility, animation and drawing |
+| `bots/shared/roles.lua` | 2,599 | Creep roles, navigation and intelligence |
 | `bots/shared/planner.lua` | 2,031 | Layout, road planning and construction placement |
-| `internal/engine/world.go` | 1,790 | World lifecycle, players, entities and snapshots |
-| `bots/shared/combat.lua` | 1,288 | Coordination and individual execution |
-| `internal/engine/creep_requests.go` | 1,145 | Validation and application by intent family |
-| `internal/lua/api_portability.go` | 948 | Compatibility bindings |
+| `internal/engine/world.go` | 1,786 | World lifecycle, players, entities and snapshots |
+| `bots/shared/combat.lua` | 1,291 | Coordination and individual execution |
+| `internal/engine/creep_requests.go` | 1,137 | Validation and application by intent family |
 
-These eight hold about 21% of non-test, non-scenario Go and Lua lines. Phase 4's power spawn and
-observer bindings went into `api.go`; only the power creep's have a file of their own
-(`internal/lua/powercreeps.go`, with its own `pushCode` return helper where the rest of the API repeats
-`PushingNext1` 95 times). Size points at mixed
+These six hold about 15% of non-test, non-scenario Go and Lua lines. Size points at mixed
 responsibilities; moving code between files alone does not make it compose.
+
+**The Lua API** has a file per capability, `internal/lua/*_api.go`: each holds its objects' methods and
+registers them (`init…MT`, or a builder such as `newMap`), and `api.go` only puts them together. A new method
+goes in its capability's file. `values.go` has what they share: argument checks, `selfID` for the object a
+method was called on, and `pushCode`, the one way to return a result code.
 
 **Targets:** lint and vet clean and complexity at most 15 (enforced); a 95th percentile of 10, Go
 coverage of at least 80% overall and 90% each in the engine and runtime, and two or fewer files over
@@ -48,7 +48,7 @@ coverage of at least 80% overall and 90% each in the engine and runtime, and two
 
 ## Coverage
 
-**Go statement coverage is 75.2% (2026-12-22)** by the unit and UI tests; the integration tests are not
+**Go statement coverage is 75.3% (2026-12-22)** by the unit and UI tests; the integration tests are not
 counted. `make test-unit` and `make test-ui` always run with coverage, into `coverage-unit.out` and
 `coverage-ui.out`, and write their results as `go test -json` to `test-unit.json` and `test-ui.json`
 (`make test-integration` writes `test-integration.json`); `cmd/test-output` prints them as plain
@@ -84,14 +84,13 @@ so the project is public in UniTrack.
 | `internal/presets` | 92.2% | `internal/screeps/screepstest` | 0.0% |
 | `internal/desktop` | 88.5% | `cmd/type-spacing` | 0.0% |
 | `internal/engine` | 85.5% | `cmd/scenario` | 0.0% |
-| `internal/lua` | 83.0% | `cmd/go-screeps` | 0.0% |
+| `internal/lua` | 84.0% | `cmd/go-screeps` | 0.0% |
 | `internal/ui` | 75.2% | `bots/shared` | 0.0% |
 | `cmd/test-output` | 72.3% | | |
 
-The most uncovered statements are in `internal/iso/renderer.go` (1,243),
-`internal/lua/api.go` (268), `cmd/sim-bench/main.go` (235), `internal/screeps/client.go` (175),
-`internal/engine/world.go` (174), `internal/ui/app.go` (152) and `internal/ui/snapshot_dialog.go`
-(147).
+The most uncovered statements are in `internal/iso/renderer.go` (1,243), `cmd/sim-bench/main.go` (240),
+`internal/screeps/client.go` (175), `internal/engine/world.go` (174), `internal/ui/app.go` (152) and
+`internal/ui/world_surface.go` (111).
 
 The factory and deposit cards' rows and the shared `heroRow` and `resourceTable` have no coverage; the
 power cards beside them are covered.
@@ -228,7 +227,6 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | ID | Priority | Effort | Work, and how it is checked |
 | --- | --- | --- | --- |
 | CQ-12 | Could | M | Fuzzing of save and Memory round trips, coordinates, paths and composition parsing; failing inputs kept. |
-| CQ-13 | Should | M | Lua API bindings split by capability, with one error-return helper; API behaviour and benchmarks unchanged. |
 | CQ-14 | Should | L | Frame preparation separated from drawing; reference scenes unchanged. |
 | CQ-15 | Should | L | Creep roles extracted, with scenario tests for their state transitions. |
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |

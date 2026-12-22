@@ -115,7 +115,7 @@ func (vm *BotVM) flagRemove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		vm.charge(chargeIntent)
 		vm.world.QueueFlag(vm.UserID, engine.FlagRequest{Remove: true, Name: f.name, Room: f.room})
 	}
-	return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
+	return pushCode(t, c, engine.OK)
 }
 
 // flagSetPosition is Flag.setPosition(x, y | pos): remove, then create at the new place.
@@ -127,10 +127,10 @@ func (vm *BotVM) flagSetPosition(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	f, ok := readFlag(self)
 	x, y, room, _, okPos := posArgs(c, f.room)
 	if !ok || !okPos {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+		return pushCode(t, c, engine.ErrInvalidTarget)
 	}
 	vm.moveFlag(f, room, x, y, f.color, f.secondaryColor)
-	return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
+	return pushCode(t, c, engine.OK)
 }
 
 // flagSetColor is Flag.setColor(color, secondaryColor = color).
@@ -146,10 +146,10 @@ func (vm *BotVM) flagSetColor(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		secondary = color
 	}
 	if !ok || !engine.ValidColor(color) || !engine.ValidColor(secondary) {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+		return pushCode(t, c, engine.ErrInvalidArgs)
 	}
 	vm.moveFlag(f, f.room, f.x, f.y, color, secondary)
-	return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.OK))), nil
+	return pushCode(t, c, engine.OK)
 }
 
 func (vm *BotVM) moveFlag(f flagFields, room string, x, y, color, secondary int) {
@@ -171,7 +171,7 @@ func (vm *BotVM) roomCreateFlag(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	roomName, ok := vm.roomNameOf(self)
 	x, y, _, next, okPos := posArgs(c, roomName)
 	if !ok || !okPos {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+		return pushCode(t, c, engine.ErrInvalidArgs)
 	}
 	name, _ := argAt(c, next).TryString()
 	color, _ := asInt(argAt(c, next+1))
@@ -183,7 +183,7 @@ func (vm *BotVM) roomCreateFlag(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func (vm *BotVM) posCreateFlag(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	x, y, r, ok := selfPos(c)
 	if !ok || !vm.visibleRooms[r] {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+		return pushCode(t, c, engine.ErrInvalidArgs)
 	}
 	name, _ := argAt(c, 1).TryString()
 	color, _ := asInt(argAt(c, 2))
@@ -192,7 +192,7 @@ func (vm *BotVM) posCreateFlag(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 func (vm *BotVM) pushCreateFlag(t *rt.Thread, c *rt.GoCont, room string, x, y int, name string, color, secondary int) (rt.Cont, error) {
-	fail := func(code int) (rt.Cont, error) { return c.PushingNext1(t.Runtime, rt.IntValue(int64(code))), nil }
+	fail := func(code int) (rt.Cont, error) { return pushCode(t, c, code) }
 	if !engine.InBounds(x, y) || vm.world == nil {
 		return fail(engine.ErrInvalidArgs)
 	}

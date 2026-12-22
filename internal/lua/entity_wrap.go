@@ -608,29 +608,29 @@ func (vm *BotVM) spawningMeta(spawnTbl *rt.Table, spawnID string) *rt.Table {
 	tblSet(idx, "spawn", rt.TableValue(spawnTbl))
 	tblSet(idx, "setDirections", rt.FunctionValue(vm.newGoFunc("Spawning.setDirections", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if vm.world == nil {
-			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+			return pushCode(th, c, engine.ErrInvalidTarget)
 		}
 		var dirs []int
 		if dt, ok := argAt(c, 1).TryTable(); ok {
 			for i := 1; i <= int(dt.Len()); i++ {
 				d, ok := asInt(tblGetInt(dt, i))
 				if !ok {
-					return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidArgs))), nil
+					return pushCode(th, c, engine.ErrInvalidArgs)
 				}
 				dirs = append(dirs, d)
 			}
 		}
 		vm.charge(chargeIntent)
 		code := vm.world.QueueSpawnAction(vm.UserID, engine.SetSpawnDirectionsRequest{ActorID: spawnID, Directions: dirs})
-		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
+		return pushCode(th, c, code)
 	}, 2, false)))
 	tblSet(idx, "cancel", rt.FunctionValue(vm.newGoFunc("Spawning.cancel", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if vm.world == nil {
-			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+			return pushCode(th, c, engine.ErrInvalidTarget)
 		}
 		vm.charge(chargeIntent)
 		code := vm.world.QueueSpawnAction(vm.UserID, engine.CancelSpawningRequest{ActorID: spawnID})
-		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
+		return pushCode(th, c, code)
 	}, 1, false)))
 	mt := rt.NewTableWithCapacity(0, 1)
 	tblSet(mt, "__index", rt.TableValue(idx))
@@ -640,11 +640,11 @@ func (vm *BotVM) spawningMeta(spawnTbl *rt.Table, spawnID string) *rt.Table {
 func (vm *BotVM) bindActivateSafeMode(t *rt.Table, ctrlID string) {
 	tblSet(t, "activateSafeMode", rt.FunctionValue(vm.newGoFunc("Controller.activateSafeMode", func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if vm.world == nil {
-			return c.PushingNext1(th.Runtime, rt.IntValue(int64(engine.ErrInvalidTarget))), nil
+			return pushCode(th, c, engine.ErrInvalidTarget)
 		}
 		vm.charge(chargeIntent)
 		code := vm.world.QueueActivateSafeMode(vm.UserID, engine.ActivateSafeModeRequest{ActorID: ctrlID})
-		return c.PushingNext1(th.Runtime, rt.IntValue(int64(code))), nil
+		return pushCode(th, c, code)
 	}, 1, false)))
 }
 

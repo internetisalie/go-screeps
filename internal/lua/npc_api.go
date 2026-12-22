@@ -217,7 +217,7 @@ func (s *NPCScript) luaSetMemory(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	mem := s.v.Memory(id)
 	if mem == nil {
-		return c.PushingNext1(t.Runtime, rt.IntValue(int64(engine.ErrNotOwner))), nil
+		return pushCode(t, c, engine.ErrNotOwner)
 	}
 	switch {
 	case key == "sourceId":
@@ -235,7 +235,7 @@ func (s *NPCScript) luaSetMemory(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		t.RequireSize(uintptr(len(key) + len(val)))
 		mem.Data[key] = val
 	}
-	return c.PushingNext1(t.Runtime, rt.IntValue(engine.OK)), nil
+	return pushCode(t, c, engine.OK)
 }
 
 func (s *NPCScript) luaHasActiveBodyparts(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
