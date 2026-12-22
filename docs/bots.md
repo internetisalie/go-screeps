@@ -543,6 +543,11 @@ A LuaLS addon: `config.json` activates it in any file that does `require('screep
 `pathfinder.lua`), the HTN planner (`htn.lua`) and the scenario module (`sim.lua`). The repository's
 `.luarc.json` adds the library and the `starter` and `raider` directories to the LuaLS search path.
 
+The stubs are written by hand; `TestBotTypesMatchTheAPI` (`internal/lua/bot_types_test.go`) holds their names to
+the running API. It walks the modules and one of every object with every optional field set, and fails on a
+name with no stub and on a stub with no name. It does not check parameters, value types or the keys of option
+tables such as `FindPathOpts`. A class the API returns only from a new kind of call needs a sample in the test.
+
 ## Scenario tests (`bots/scenarios`)
 
 Scenario files are Lua tests that run real bot code against the real engine (`internal/lua/scenario.go`).

@@ -15,17 +15,7 @@ const marketTransactionLimit = 100
 // read from the world on first use in a turn.
 func (vm *BotVM) initMarketMT() {
 	methods := rt.NewTable()
-	for name, spec := range map[string]methodSpec{
-		"calcTransactionCost": {vm.marketCalcTransactionCost, 3},
-		"getAllOrders":        {vm.marketGetAllOrders, 1},
-		"getHistory":          {vm.marketGetHistory, 1},
-		"getOrderById":        {vm.marketGetOrderByID, 1},
-		"createOrder":         {vm.marketCreateOrder, 5},
-		"cancelOrder":         {vm.marketCancelOrder, 1},
-		"deal":                {vm.marketDeal, 3},
-		"changeOrderPrice":    {vm.marketChangeOrderPrice, 2},
-		"extendOrder":         {vm.marketExtendOrder, 2},
-	} {
+	for name, spec := range vm.marketMethods() {
 		tblSet(methods, name, rt.FunctionValue(vm.newGoFunc("Game.market."+name, spec.fn, spec.nArgs, false)))
 	}
 	vm.marketMT = rt.NewTable()
@@ -41,6 +31,21 @@ func (vm *BotVM) initMarketMT() {
 		}
 		return c.PushingNext1(t.Runtime, v), nil
 	}, 2, false)))
+}
+
+// marketMethods are Game.market's methods, by name.
+func (vm *BotVM) marketMethods() map[string]methodSpec {
+	return map[string]methodSpec{
+		"calcTransactionCost": {vm.marketCalcTransactionCost, 3},
+		"getAllOrders":        {vm.marketGetAllOrders, 1},
+		"getHistory":          {vm.marketGetHistory, 1},
+		"getOrderById":        {vm.marketGetOrderByID, 1},
+		"createOrder":         {vm.marketCreateOrder, 5},
+		"cancelOrder":         {vm.marketCancelOrder, 1},
+		"deal":                {vm.marketDeal, 3},
+		"changeOrderPrice":    {vm.marketChangeOrderPrice, 2},
+		"extendOrder":         {vm.marketExtendOrder, 2},
+	}
 }
 
 // newMarket is this turn's Game.market.

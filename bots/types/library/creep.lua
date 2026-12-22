@@ -13,6 +13,8 @@
 ---@field ignoreCreeps? boolean
 ---@field ignoreRoads? boolean
 ---@field maxOps? integer
+---@field maxRooms? integer
+---@field costCallback? fun(roomName: string, costMatrix: CostMatrix): CostMatrix?
 ---@field plainCost? integer
 ---@field swampCost? integer
 ---@field visualizePathStyle? VisualStyle

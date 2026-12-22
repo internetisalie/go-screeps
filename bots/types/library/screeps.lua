@@ -373,6 +373,8 @@ function Game.getObjectById(id) end
 ---@field POWER_BANK StructureType
 ---@field POWER_SPAWN StructureType
 ---@field OBSERVER StructureType
+---@field KEEPER_LAIR StructureType
+---@field INVADER_CORE StructureType
 
 ---@class ScreepsColor
 ---@field RED integer
@@ -389,7 +391,30 @@ function Game.getObjectById(id) end
 ---RawMemory segments: up to 10 of 100 string segments (ids 0-99, 100 KB each) active at once.
 ---@class RawMemory
 ---@field segments table<integer, string> active segments, from the turn after setActiveSegments; all left here are saved
+---@field foreignSegment? { username: string, id: integer, data?: string } another player's segment, from the turn after setActiveForeignSegment; no data when it was never written
 local RawMemory = {}
+
+---Memory as a JSON string.
+---@return string
+function RawMemory.get() end
+
+---Replaces Memory. An error unless value is a JSON object of at most 2 MB.
+---@param value string
+function RawMemory.set(value) end
+
+---The segments other players may read.
+---@param ids integer[]
+function RawMemory.setPublicSegments(ids) end
+
+---The segment another player reads when they name none; nil clears it.
+---@param id integer?
+function RawMemory.setDefaultPublicSegment(id) end
+
+---Load a segment of another player from the next turn on: their default public one with no id,
+---and none with no username.
+---@param username string?
+---@param id? integer
+function RawMemory.setActiveForeignSegment(username, id) end
 
 ---Load these segments from the next turn on.
 ---@param ids integer[] at most 10 ids, 0-99
@@ -506,6 +531,7 @@ function RawMemory.setActiveSegments(ids) end
 ---@field LOOK ScreepsLook
 ---@field COLOR ScreepsColor
 ---@field EVENT ScreepsEvent
+---@field EFFECT { INVULNERABILITY: integer, COLLAPSE_TIMER: integer } an object's effects that no power made
 ---@field DENSITY ScreepsDensity
 ---@field RawMemory RawMemory
 ---@field EVENT_ATTACK_TYPE ScreepsEventAttackType

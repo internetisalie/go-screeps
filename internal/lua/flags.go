@@ -52,9 +52,9 @@ func (vm *BotVM) flagTable(f engine.Flag) *rt.Table {
 // Memory.flags[name] (flags.js memory getter).
 func (vm *BotVM) initFlagMT() {
 	methods := rt.NewTable()
-	tblSet(methods, "remove", rt.FunctionValue(vm.newGoFunc("Flag.remove", vm.flagRemove, 1, false)))
-	tblSet(methods, "setPosition", rt.FunctionValue(vm.newGoFunc("Flag.setPosition", vm.flagSetPosition, 3, false)))
-	tblSet(methods, "setColor", rt.FunctionValue(vm.newGoFunc("Flag.setColor", vm.flagSetColor, 3, false)))
+	for name, spec := range vm.flagMethods() {
+		tblSet(methods, name, rt.FunctionValue(vm.newGoFunc("Flag."+name, spec.fn, spec.nArgs, false)))
+	}
 	vm.flagMT = rt.NewTable()
 	tblSet(vm.flagMT, "__index", rt.FunctionValue(vm.newGoFunc("Flag.__index", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		self, err := checkTable(c, 0)
@@ -74,6 +74,15 @@ func (vm *BotVM) initFlagMT() {
 		}
 		return c.PushingNext1(t.Runtime, tblGet(methods, key)), nil
 	}, 2, false)))
+}
+
+// flagMethods are Flag's methods, by name.
+func (vm *BotVM) flagMethods() map[string]methodSpec {
+	return map[string]methodSpec{
+		"remove":      {vm.flagRemove, 1},
+		"setPosition": {vm.flagSetPosition, 3},
+		"setColor":    {vm.flagSetColor, 3},
+	}
 }
 
 type flagFields struct {

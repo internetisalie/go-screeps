@@ -22,11 +22,24 @@ function Structure:destroy() end
 ---@field name string
 ---@field needTime integer
 ---@field remainingTime integer
+---@field directions? ScreepsDirection[]
+---@field spawn Structure the spawn, or the invader core
+local SpawningInfo = {}
+
+---Sets the directions the creep may leave in.
+---@param directions ScreepsDirection[]
+---@return ScreepsReturnCode
+function SpawningInfo:setDirections(directions) end
+
+---Stops the spawning; the energy spent is lost.
+---@return ScreepsReturnCode
+function SpawningInfo:cancel() end
 
 ---@class SpawnCreepOpts
 ---@field memory? table<string, any>
 ---@field directions? ScreepsDirection[]
 ---@field dryRun? boolean
+---@field energyStructures? Structure[] spawns and extensions to take the energy from, in this order
 
 ---@class StructureSpawn : Structure
 ---@field name string
@@ -45,6 +58,11 @@ function StructureSpawn:spawnCreep(body, name, opts) end
 ---@param target Creep
 ---@return ScreepsReturnCode
 function StructureSpawn:recycleCreep(target) end
+
+---Adds to an adjacent creep's life, for energy.
+---@param target Creep
+---@return ScreepsReturnCode
+function StructureSpawn:renewCreep(target) end
 
 ---@class ControllerReservation
 ---@field username string
@@ -105,6 +123,7 @@ function StructureLink:transferEnergy(target, amount) end
 ---@field mineralCapacity integer
 ---@field energy integer
 ---@field energyCapacity integer
+local StructureLab = {}
 
 ---Makes lab1's and lab2's minerals into their compound here: LAB.REACTION_AMOUNT of each, both
 ---within range 2; cools down for REACTION_TIME of the product.
@@ -132,7 +151,6 @@ function StructureLab:boostCreep(creep, bodyPartsCount) end
 ---@return integer
 function StructureLab:unboostCreep(creep) end
 
----Holds 300,000 of any resources from RCL 6.
 ---Turns resources into commodities (RCL 7). level stays nil until a power creep's
 ---PWR_OPERATE_FACTORY sets it.
 ---@class StructureFactory : Structure
@@ -149,6 +167,7 @@ local StructureFactory = {}
 ---@return ScreepsReturnCode
 function StructureFactory:produce(resourceType) end
 
+---Holds 300,000 of any resources from RCL 6.
 ---@class StructureTerminal : Structure
 ---@field store Store
 ---@field cooldown integer ticks until it can send again
@@ -241,9 +260,42 @@ function StructurePowerSpawn:processPower() end
 
 ---@class Tombstone : RoomObject
 ---@field store Store
+---@field creep? TombstoneCreep
 ---@field creepId string
 ---@field deathTime integer
 ---@field ticksToDecay? integer
+
+---The creep that died.
+---@class TombstoneCreep
+---@field id string
+---@field name string
+---@field spawning? boolean false; nil for a power creep
+---@field my boolean
+---@field owner? Owner
+
+---What a destroyed structure leaves; it has no my or owner of its own.
+---@class Ruin : RoomObject
+---@field store Store
+---@field structure? RuinStructure
+---@field destroyTime integer
+---@field ticksToDecay integer
+
+---The structure a ruin was.
+---@class RuinStructure
+---@field id string
+---@field structureType StructureType
+---@field hits integer 0
+---@field hitsMax integer
+---@field my? boolean
+---@field owner? Owner
+
+---@class StructureKeeperLair : Structure
+---@field ticksToSpawn? integer nil while no keeper is due
+
+---@class StructureInvaderCore : Structure
+---@field level integer
+---@field ticksToDeploy? integer nil once deployed
+---@field spawning? SpawningInfo
 
 ---@class ConstructionSite : RoomObject
 ---@field structureType StructureType

@@ -297,6 +297,18 @@ function Room:findPath(fromPos, toPos, opts) end
 ---@class LookResult
 ---@field type LookType|"terrain"
 ---@field terrain? "plain"|"swamp"|"wall"
+---@field creep? Creep the object found is under its own type
+---@field powerCreep? PowerCreep
+---@field structure? Structure
+---@field constructionSite? ConstructionSite
+---@field source? Source
+---@field mineral? Mineral
+---@field deposit? Deposit
+---@field resource? Resource
+---@field energy? Resource a pile of energy, also found as a resource
+---@field tombstone? Tombstone
+---@field ruin? Ruin
+---@field flag? Flag
 ---@field x? integer
 ---@field y? integer
 
