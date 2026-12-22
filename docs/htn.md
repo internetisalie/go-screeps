@@ -90,7 +90,7 @@ limit is still enforced afterwards.
 
 ## Open
 
-- No bot uses the planner, and no test exercises `require('htn')` from Lua; the Go search and the budget
-  scope are tested directly.
+- No bot uses the planner, and from Lua it is tested only as far as one `htn.plan` call in a turn
+  (`internal/lua/bot_types_test.go`); the Go search and the budget scope are tested directly.
 - Its use is the [Roadmap](README.md#roadmap)'s three planning tiers (roles, colony goals, choices across
   rooms); none is designed yet.

@@ -776,4 +776,6 @@ The SB-5 storyboard's left panel, as a dialog from the toolbar's server button (
 - Colonies: not checked at the smallest supported window size (an expanded card taller than its
   viewport must stay reachable by scrolling), and Max-speed behaviour not compared with World on the same
   save. Both were acceptance checks of the original plan.
+- After a split button's menu closes, the keyboard stays on its caret, so Space opens the menu again
+  instead of playing or pausing.
 - `bot_brain_card.go` (`botBrainCard`) is not used by any page.

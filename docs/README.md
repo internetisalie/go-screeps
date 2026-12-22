@@ -4,7 +4,7 @@ The design documentation for go-screeps: how the engine, the bot runtime, the bo
 today, and where the engine still differs from Screeps. Start with the root [README](../README.md) for
 building and running; read these when changing the code.
 
-**Status (2026-12-21):** each document describes the current code and ends with its open work. The
+**Status (2026-12-22):** each document describes the current code and ends with its open work. The
 [Roadmap](#roadmap) orders the work across them.
 
 ## Documents
@@ -50,9 +50,11 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
 
 1. **Foundations.**
    - The loom engineering contract (`~/Documents/src/loom/loom-base/contracts`: `default.md`,
-     `go/base.md`, `go/archetype/desktop.md`, `go/tech/golua.md`, `go/tech/gowaku.md`) adopted through a
-     `.loom.yml` card; each checkable rule's current violations counted and pinned as a ratchet, and
-     the outright breaches fixed, `TestCPUTimeout`'s wall-clock bound first.
+     `go/base.md`, `go/archetype/desktop.md`, `go/tech/golua.md`, `go/tech/gowaku.md`), which `.loom.yml`
+     composes: every commit's lint, vet and test results recorded as SARIF and CTRF with `loom-cli`,
+     nothing counted or excluded by hand (it needs `loom-cli` and the object store's credentials on the
+     CI runner), and the tests that order events by `time.Sleep` given an injected clock. Bringing older
+     code up to the contract is work of its own, not part of a feature.
    - Coverage gate (CQ-20): UniTrack's quality gate configured for the project, reported as an
      indicator until it has been seen to fail, then a gate.
    - Lua static analysis (CQ-24) and Lua line coverage (CQ-28), since the planning work is Lua.
