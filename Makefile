@@ -37,7 +37,7 @@ test: vet test-unit test-ui test-integration
 
 # Each benchmark runs once with the unit tests, so a broken benchmark fails here, not in make bench.
 test-unit:
-	set -o pipefail; go test -json -count=1 -skip '$(INTEGRATION)' -bench . -benchtime 1x \
+	set -o pipefail; LUA_COVERAGE_DIR=$(CURDIR)/coverage-lua go test -json -count=1 -skip '$(INTEGRATION)' -bench . -benchtime 1x \
 		-coverprofile=coverage-unit.out $(UNIT_PKGS) | $(TEST_OUTPUT) test-unit.json
 
 test-ui:
@@ -63,6 +63,7 @@ coverage:
 	awk 'NR > 1 { split($$1, f, ":"); pkg = f[1]; sub(/\/[^\/]*$$/, "", pkg); n[pkg] += $$(NF-1); if ($$NF > 0) hit[pkg] += $$(NF-1) } \
 		END { for (p in n) printf "%s %.1f%%\n", p, 100 * hit[p] / n[p] }' coverage.out | sort -k2 -rn > coverage.txt
 	go tool cover -func=coverage.out | awk '/^total:/ {print "total " $$NF}' >> coverage.txt
+	go run ./cmd/lua-coverage coverage-lua coverage-lua.lcov >> coverage.txt
 	cat coverage.txt
 
 vet:

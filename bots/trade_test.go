@@ -16,7 +16,7 @@ func loadStarterModules(t *testing.T, r *rt.Runtime, names ...string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		fn, err := loadChunk(r, name, data, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
 		}

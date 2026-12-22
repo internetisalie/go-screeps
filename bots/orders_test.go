@@ -15,7 +15,7 @@ func TestBuilderOrderSurvivesRefillAndSkipsBlockedTarget(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		fn, err := loadChunk(r, name, data, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +79,7 @@ func TestRoomPlanPackRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		fn, err := loadChunk(r, name, data, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,7 +117,7 @@ func TestStructureIndexSeesCompletedSite(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		fn, err := loadChunk(r, name, data, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,7 +161,7 @@ func TestRoadPathGivesPathFinderRoomPositions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		fn, err := loadChunk(r, name, data, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
 		}

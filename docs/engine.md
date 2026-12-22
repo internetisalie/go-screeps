@@ -21,6 +21,7 @@ metered Lua 5.4 VMs under a Screeps-shaped CPU limit and bucket. Open items are 
 | `cmd/go-screeps` | The viewer's main package; it calls `internal/ui`. |
 | `cmd/sim-bench` | Headless runner (see [below](#headless-runs-cmdsim-bench)). |
 | `cmd/scenario` | Runs Lua scenario tests (`bots/scenarios`) against the real engine and bots (`internal/lua/scenario.go`). |
+| `internal/luacover`, `cmd/lua-coverage` | Record which lines of the bots' Lua the tests run, and report them ([quality.md](quality.md#coverage)). |
 
 ## How a tick runs
 

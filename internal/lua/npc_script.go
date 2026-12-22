@@ -84,7 +84,7 @@ func NewNPCScript(user string, fsys fs.FS) (*NPCScript, error) {
 		cleanup()
 		return nil, fmt.Errorf("load main.lua: %w", err)
 	}
-	clos, err := r.CompileAndLoadLuaChunk("main.lua", data, rt.TableValue(env))
+	clos, err := loadBotChunk(r, "main.lua", data)
 	if err != nil {
 		cleanup()
 		return nil, fmt.Errorf("compile main.lua: %w", err)
@@ -280,7 +280,7 @@ func (s *NPCScript) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, fmt.Errorf("require(%q): %w", name, err)
 	}
 	t.RequireSize(uintptr(len(data)))
-	clos, err := s.r.CompileAndLoadLuaChunk(rel, data, rt.TableValue(s.r.GlobalEnv()))
+	clos, err := loadBotChunk(s.r, rel, data)
 	if err != nil {
 		return nil, fmt.Errorf("require(%q): %w", name, err)
 	}

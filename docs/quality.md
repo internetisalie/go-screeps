@@ -6,7 +6,7 @@ baseline, and where the code should be separated to compose. The [Roadmap](READM
 the work in [Open](#open) with the features.
 
 **Status (2026-12-17):** no reproduced defect is open. Lint and vet are clean and no function exceeds the complexity limit, but 78 sit at 14 or 15. Go statement
-coverage is 74.4% by the unit and UI tests (`make coverage`, run by CI on every push); the renderer is the largest gap.
+coverage is 75.2% by the unit and UI tests (`make coverage`, run by CI on every push); the renderer is the largest gap.
 
 ## Baseline
 
@@ -48,7 +48,7 @@ coverage of at least 80% overall and 90% each in the engine and runtime, and two
 
 ## Coverage
 
-**Go statement coverage is 74.4% (2026-12-17)** by the unit and UI tests; the integration tests are not
+**Go statement coverage is 75.2% (2026-12-22)** by the unit and UI tests; the integration tests are not
 counted. `make test-unit` and `make test-ui` always run with coverage, into `coverage-unit.out` and
 `coverage-ui.out`, and write their results as `go test -json` to `test-unit.json` and `test-ui.json`
 (`make test-integration` writes `test-integration.json`); `cmd/test-output` prints them as plain
@@ -57,8 +57,16 @@ into `coverage.out`, and writes `coverage.txt`, a line a package and the total; 
 counts at 0%. In CI each test job uploads its files, and the `coverage` job, after all three, merges
 them, keeps `coverage.out` and `coverage.txt` as an artifact, and sends every job's results and the
 coverage to UniTrack (`unitrack.internetisalie.net`, project `internetisalie/go-screeps`), failed runs
-included. Coverage of embedding and shader-support Go does not measure Lua or HLSL execution; Lua coverage is
-CQ-28.
+included. Coverage of embedding and shader-support Go does not measure HLSL execution.
+
+**Lua line coverage of the bots is 84.3% (2026-12-22)**, the scenarios and type definitions not counted:
+the lines run by the unit tests, the Lua scenario tests among them, but not the UI or integration tests.
+The largest gaps are `combat.lua` (44.1%), `mod/raid.lua` (66.7%), `defense.lua` (69.9%) and `roles.lua`
+(75.4%). Under `make test-unit` the `TestMain` of `bots`, `internal/lua`, `internal/presets` and
+`cmd/sim-bench` records each line that runs through golua's debugger (`internal/luacover`), into
+`coverage-lua/`; it charges the bots no CPU. `make coverage` joins them (`cmd/lua-coverage`) into
+`coverage-lua.lcov`, against the lines golua compiles code for, and adds a line a file and the total to
+`coverage.txt`; UniTrack gets the report with the Go one.
 
 | Package | Coverage | Package | Coverage |
 | --- | ---: | --- | ---: |
@@ -223,5 +231,4 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-22 | Should | M | Scheduled benchmark comparisons (`make bench`) against a kept baseline. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
 | CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |
-| CQ-28 | Should | M | Lua line coverage of the bots (`bots/**/*.lua`) by the Lua scenario tests and the Go tests that run bots, the integration tests not counted: a golua line hook attached only under test, executable lines from the compiled chunks, reported to UniTrack beside the Go coverage. |
 | CQ-27 | Should | M | Typed snapshot accessors on `screeps.RoomObject`, capacities from the snapshot, and the engine's type constants and creep-like check in the viewer. |

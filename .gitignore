@@ -25,6 +25,8 @@ world_state.json.tmp
 /coverage-unit.out
 /coverage-ui.out
 /coverage.txt
+/coverage-lua/
+/coverage-lua.lcov
 /test-*.json
 # Benchmarks (make bench)
 /bench.txt

@@ -57,7 +57,6 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
      code up to the contract is work of its own, not part of a feature.
    - Coverage gate (CQ-20): UniTrack's quality gate configured for the project, reported as an
      indicator until it has been seen to fail, then a gate.
-   - Lua line coverage (CQ-28), since the planning work is Lua.
    - One simulation setup policy (CQ-18), so the viewer and `sim-bench` measure the same match.
    - Lua API bindings split by capability (CQ-13) before the planner's API grows.
 2. **Tactical tier.** One family of roles (builders and haulers) plans its work with the

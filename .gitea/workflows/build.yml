@@ -64,6 +64,7 @@ jobs:
           path: |
             test-unit.json
             coverage-unit.out
+            coverage-lua
           if-no-files-found: error
 
   test-ui:
@@ -136,7 +137,7 @@ jobs:
       - name: Coverage
         run: |
           for kind in unit ui integration; do
-            cp results/go-screeps-test-$kind-${GITHUB_SHA}/* . || echo "no test-$kind results"
+            cp -r results/go-screeps-test-$kind-${GITHUB_SHA}/* . || echo "no test-$kind results"
           done
           cat test-*.json > test-results.json
           make coverage
@@ -167,6 +168,7 @@ jobs:
             -F "buildUrl=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
             -F "junit=@test-results.json" \
             -F "jacoco=@coverage.out" \
+            -F "jacoco=@coverage-lua.lcov" \
             -F "sourceManifest=@sources.txt"
 
       # Gitea's runner has no artifact service for v4; this node20 build of v3 is the fleet's pin.
@@ -176,6 +178,7 @@ jobs:
           name: go-screeps-coverage-${{ github.sha }}
           path: |
             coverage.out
+            coverage-lua.lcov
             coverage.txt
           if-no-files-found: error
 

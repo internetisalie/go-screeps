@@ -123,6 +123,18 @@ func (vm *BotVM) Reloads() (bool, *ReloadStatus) {
 	return vm.dirPath != "", &st
 }
 
+// OnBotChunk, when a test sets it, is told of each file of a bot or an NPC script a runtime is
+// about to load, for the Lua coverage (internal/luacover). It is nil outside tests.
+var OnBotChunk func(r *rt.Runtime, name string, src []byte)
+
+// loadBotChunk compiles a bot's file and loads it into the runtime's global environment.
+func loadBotChunk(r *rt.Runtime, name string, src []byte) (*rt.Closure, error) {
+	if OnBotChunk != nil {
+		OnBotChunk(r, name, src)
+	}
+	return r.CompileAndLoadLuaChunk(name, src, rt.TableValue(r.GlobalEnv()))
+}
+
 func (vm *BotVM) loadMain() error {
 	vm.requireCount = 0
 	vm.lastLoad = ReloadStatus{}
@@ -131,7 +143,7 @@ func (vm *BotVM) loadMain() error {
 		return fmt.Errorf("load main.lua: %w", err)
 	}
 
-	clos, err := vm.R.CompileAndLoadLuaChunk("main.lua", data, rt.TableValue(vm.R.GlobalEnv()))
+	clos, err := loadBotChunk(vm.R, "main.lua", data)
 	if err != nil {
 		return fmt.Errorf("compile main.lua: %w", err)
 	}
@@ -232,7 +244,7 @@ func (vm *BotVM) luaRequire(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	t.RequireSize(uintptr(len(data)))
 
-	clos, err := vm.R.CompileAndLoadLuaChunk(relPath, data, rt.TableValue(vm.R.GlobalEnv()))
+	clos, err := loadBotChunk(vm.R, relPath, data)
 	if err != nil {
 		return nil, fmt.Errorf("require(%q): %s", modName, err.Error())
 	}

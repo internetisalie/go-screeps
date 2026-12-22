@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	rt "github.com/internetisalie/golua/runtime"
 
 	botlua "go-screeps/internal/lua"
+	"go-screeps/internal/luacover"
 )
 
 func newTestLuaRuntime(t *testing.T) *rt.Runtime {
@@ -43,8 +45,24 @@ func newTestLuaRuntime(t *testing.T) *rt.Runtime {
 	return r
 }
 
+// onChunk is told of each chunk a test loads, for the Lua coverage (TestMain); nil without it.
+var onChunk func(r *rt.Runtime, name string, src []byte)
+
+func TestMain(m *testing.M) {
+	os.Exit(luacover.Main(m, func(chunk func(*rt.Runtime, string, []byte)) {
+		onChunk, botlua.OnBotChunk = chunk, chunk
+	}))
+}
+
+func loadChunk(r *rt.Runtime, name string, src []byte, env rt.Value) (*rt.Closure, error) {
+	if onChunk != nil {
+		onChunk(r, name, src)
+	}
+	return r.CompileAndLoadLuaChunk(name, src, env)
+}
+
 func doLuaString(r *rt.Runtime, name, src string) error {
-	clos, err := r.CompileAndLoadLuaChunk(name, []byte(src), rt.TableValue(r.GlobalEnv()))
+	clos, err := loadChunk(r, name, []byte(src), rt.TableValue(r.GlobalEnv()))
 	if err != nil {
 		return err
 	}
@@ -53,7 +71,7 @@ func doLuaString(r *rt.Runtime, name, src string) error {
 }
 
 func doLuaStringRet(r *rt.Runtime, name, src string) (rt.Value, error) {
-	clos, err := r.CompileAndLoadLuaChunk(name, []byte(src), rt.TableValue(r.GlobalEnv()))
+	clos, err := loadChunk(r, name, []byte(src), rt.TableValue(r.GlobalEnv()))
 	if err != nil {
 		return rt.NilValue, err
 	}
@@ -148,7 +166,7 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 		t.Fatal(err)
 	}
 	for name, src := range map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose, "compose_check": check, "arbiter": arbiter} {
-		fn, err := r.CompileAndLoadLuaChunk(name+".lua", src, rt.TableValue(r.GlobalEnv()))
+		fn, err := loadChunk(r, name+".lua", src, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -501,7 +519,7 @@ func TestRaiderScoutingAndCombatSmoke(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", mod.path, err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(mod.path, src, rt.TableValue(env))
+		fn, err := loadChunk(r, mod.path, src, rt.TableValue(env))
 		if err != nil {
 			t.Fatalf("compile %s: %v", mod.path, err)
 		}
@@ -759,7 +777,7 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		if err != nil {
 			t.Fatalf("read %s: %v", mod.path, err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(mod.path, src, rt.TableValue(env))
+		fn, err := loadChunk(r, mod.path, src, rt.TableValue(env))
 		if err != nil {
 			t.Fatalf("compile %s in golua: %v", mod.path, err)
 		}

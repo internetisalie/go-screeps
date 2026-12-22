@@ -20,7 +20,7 @@ func TestHubIsANeed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fn, err := r.CompileAndLoadLuaChunk(name, data, rt.TableValue(r.GlobalEnv()))
+		fn, err := loadChunk(r, name, data, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
 		}
