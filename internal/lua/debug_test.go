@@ -18,6 +18,8 @@ type ide struct {
 	t    *testing.T
 	conn net.Conn
 	r    *bufio.Reader
+	// changed is signalled as the debugger session's state changes.
+	changed chan struct{}
 }
 
 func (c *ide) send(cmd string) {
@@ -38,12 +40,15 @@ func (c *ide) expect(want string) {
 	}
 }
 
-// waitFor polls cond until it holds, failing after a few seconds.
-func waitFor(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); !cond(); time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
+// waitFor returns once cond holds, checking it at each change of the session's state.
+func (c *ide) waitFor(what string, cond func() bool) {
+	c.t.Helper()
+	hung := time.After(10 * time.Second)
+	for !cond() {
+		select {
+		case <-c.changed:
+		case <-hung:
+			c.t.Fatalf("timed out waiting for %s", what)
 		}
 	}
 }
@@ -65,6 +70,14 @@ func debugSetup(t *testing.T) (r *LocalRunner, dir string, c *ide) {
 		t.Fatal(err)
 	}
 
+	changed := make(chan struct{}, 1)
+	r.onUpdate = func() {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	}
+
 	var lc net.ListenConfig
 	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -83,8 +96,8 @@ func debugSetup(t *testing.T) (r *LocalRunner, dir string, c *ide) {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
-	c = &ide{t: t, conn: conn, r: bufio.NewReader(conn)}
-	waitFor(t, "the IDE to be connected", func() bool { return r.DebugStatus().Connected })
+	c = &ide{t: t, conn: conn, r: bufio.NewReader(conn), changed: changed}
+	c.waitFor("the IDE to be connected", func() bool { return r.DebugStatus().Connected })
 	return r, dir, c
 }
 
@@ -124,7 +137,7 @@ func TestDebuggerBreakpoint(t *testing.T) {
 	// A new session stops at the first line the bot runs.
 	ticked := make(chan struct{})
 	go func() { r.StepTick(); close(ticked) }()
-	waitFor(t, "the initial stop", func() bool { return r.DebugStatus().Stop != nil })
+	c.waitFor("the initial stop", func() bool { return r.DebugStatus().Stop != nil })
 	if stop := r.DebugStatus().Stop; stop.Bot != "Alice" || stop.Line != 3 {
 		t.Fatalf("initial stop = %+v, want Alice line 3", stop)
 	}

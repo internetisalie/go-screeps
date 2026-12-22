@@ -53,8 +53,7 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
      `go/base.md`, `go/archetype/desktop.md`, `go/tech/golua.md`, `go/tech/gowaku.md`), which `.loom.yml`
      composes: every commit's lint, vet and test results recorded as SARIF and CTRF with `loom-cli`,
      nothing counted or excluded by hand (it needs `loom-cli` and the object store's credentials on the
-     CI runner), and the tests that order events by `time.Sleep` given an injected clock. Bringing older
-     code up to the contract is work of its own, not part of a feature.
+     CI runner). Bringing older code up to the contract is work of its own, not part of a feature.
 2. **Tactical tier.** One family of roles (builders and haulers) plans its work with the
    [HTN planner](htn.md) in place of hand-written state machines, replanning when a precondition
    fails or the plan runs out, with planner telemetry. Creep roles extracted with scenario tests for

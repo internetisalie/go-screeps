@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"testing/synctest"
 	"time"
 
 	"go-screeps/bots"
@@ -385,52 +386,63 @@ return {
 	}
 }
 
+// The background loop ticks once a period, holds still while paused, and takes a new period.
 func TestLocalRunnerStartPauseSwitch(t *testing.T) {
-	w := engine.NewWorld()
-	w.GenerateRoom("W5N5", 5)
-	w.GenerateRoom("W5N6", 6)
+	synctest.Test(t, func(t *testing.T) {
+		w := engine.NewWorld()
+		w.GenerateRoom("W5N5", 5)
+		w.GenerateRoom("W5N6", 6)
 
-	runner := NewLocalRunner(w, "W5N5")
-	defer runner.Close()
+		runner := NewLocalRunner(w, "W5N5")
+		defer runner.Close()
 
-	if err := runner.AddEmbeddedBot("Starter", "W5N5", bots.StarterFS, "starter"); err != nil {
-		t.Fatalf("AddEmbeddedBot: %v", err)
-	}
+		if err := runner.AddEmbeddedBot("Starter", "W5N5", bots.StarterFS, "starter"); err != nil {
+			t.Fatalf("AddEmbeddedBot: %v", err)
+		}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var updates atomic.Int32
+		runner.Start(ctx, 5*time.Millisecond, func() { updates.Add(1) })
+		// advance moves synctest's clock on by d and lets the loop finish what falls due.
+		advance := func(d time.Duration) {
+			time.Sleep(d)
+			synctest.Wait()
+		}
 
-	var updates atomic.Int32
-	runner.Start(ctx, 5*time.Millisecond, func() {
-		updates.Add(1)
+		advance(26 * time.Millisecond)
+		if n := updates.Load(); n != 5 {
+			t.Fatalf("%d ticks in 26 ms at a 5 ms period, want 5", n)
+		}
+
+		runner.SetPaused(true)
+		if !runner.Paused() {
+			t.Fatalf("expected Paused() == true")
+		}
+		advance(time.Second)
+		if n := updates.Load(); n != 5 {
+			t.Fatalf("ticks advanced while paused: 5 -> %d", n)
+		}
+
+		runner.SetTickPeriod(10 * time.Millisecond)
+		synctest.Wait()
+		runner.SetPaused(false)
+		advance(31 * time.Millisecond)
+		if n := updates.Load(); n != 8 {
+			t.Fatalf("%d ticks in 31 ms at a 10 ms period, want 3", n-5)
+		}
+
+		runner.SwitchRoom("W5N6")
+		if snap := runner.Snapshot(); snap.Room != "W5N6" {
+			t.Fatalf("expected switched room W5N6, got %q", snap.Room)
+		}
+
+		cancel()
+		advance(time.Second)
+		if n := updates.Load(); n != 8 {
+			t.Fatalf("%d ticks after the loop was cancelled", n-8)
+		}
 	})
-
-	deadline := time.Now().Add(2 * time.Second)
-	for updates.Load() < 5 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if updates.Load() < 5 {
-		t.Fatalf("expected >= 5 ticks from Start loop, got %d", updates.Load())
-	}
-
-	runner.SetPaused(true)
-	if !runner.Paused() {
-		t.Fatalf("expected Paused() == true")
-	}
-	time.Sleep(15 * time.Millisecond)
-	pausedCount := updates.Load()
-	time.Sleep(25 * time.Millisecond)
-	if updates.Load() != pausedCount {
-		t.Fatalf("ticks advanced while paused: %d -> %d", pausedCount, updates.Load())
-	}
-
-	runner.SetTickPeriod(10 * time.Millisecond)
-	runner.SwitchRoom("W5N6")
-	snap := runner.Snapshot()
-	if snap.Room != "W5N6" {
-		t.Fatalf("expected switched room W5N6, got %q", snap.Room)
-	}
-	cancel()
 }
 
 func TestStarterBotSoak600Ticks(t *testing.T) {

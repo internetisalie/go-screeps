@@ -217,6 +217,12 @@ make coverage   # after test-unit and test-ui: coverage.out, and coverage.txt by
 make race       # every test under the race detector, test-race.json; CI runs it nightly
 ```
 
+**Tests do not wait on the real clock.** A test of code that runs on time goes in a `testing/synctest`
+bubble, where `time.Sleep` moves a fake clock and `synctest.Wait` lets what is due finish (the runner's loop,
+the frame clock). One with a real network or window waits for the event itself: the client's or the
+debugger's change callback, or `gowakutest`'s `WaitUntil`. A real timeout only fails a hung test. The viewer's
+live refresh does not run under `gowakutest` (it uses `gowaku.Post`), so a UI test steps the ticks it needs.
+
 Not yet measured: the picking check by mouse, and a sustained performance run.
 
 ## Open

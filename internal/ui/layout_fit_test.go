@@ -8,6 +8,7 @@ import (
 
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/gowakutest"
+	"github.com/bankai-tensei/gowaku/input"
 )
 
 // viewerSizes are the window sizes every page must fit: the smallest the
@@ -32,9 +33,14 @@ func TestViewerPagesFitEverySize(t *testing.T) {
 			tt := gowakutest.New(t, app, gowakutest.Options{
 				Width: size.W, Height: size.H, Theme: viewerTheme(), Dark: true, Fonts: testFonts,
 			})
-			// Let the colony get going, so the pages have rows and charts to lay out.
-			tt.WaitUntil(func() bool { _, ok := tt.Find("Profiler"); return ok }, 10*time.Second)
-			time.Sleep(time.Second)
+			// Let the colony get going, so the pages have rows and charts to lay out: paused, as the
+			// screen follows the ticks a test steps, then playing again.
+			tt.Settle()
+			tt.Key(input.KeySpace, 0)
+			tt.Settle()
+			step(tt, func() int { return tickShown(tt) }, 50)
+			tt.Key(input.KeySpace, 0)
+			tt.Settle()
 			for _, p := range pages {
 				sc := pageShortcut(p)
 				tt.Key(sc.Key, sc.Modifiers)

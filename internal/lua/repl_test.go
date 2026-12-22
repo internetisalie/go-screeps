@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"go-screeps/internal/engine"
+
+	rt "github.com/internetisalie/golua/runtime"
 )
 
 func consoleRunner(t *testing.T, src string) (*LocalRunner, *BotVM) {
@@ -86,27 +88,26 @@ func TestConsoleCapDiscardsMemoryAndSparesBucket(t *testing.T) {
 	}
 }
 
-// The console holds the step lock: it waits for a tick in progress, and no
-// tick starts while it runs.
-func TestConsoleWaitsForTheStepLock(t *testing.T) {
-	runner, _ := consoleRunner(t, `return function() end`)
-	runner.stepMu.Lock() // a tick in progress
-	done := make(chan struct{})
-	go func() {
-		_, _ = runner.EvalConsole("Con", "1")
-		close(done)
-	}()
-	select {
-	case <-done:
+// The console holds the step lock while it runs, so it waits for a tick in progress and no tick
+// starts meanwhile; it lets the lock go when it is done.
+func TestConsoleHoldsTheStepLock(t *testing.T) {
+	runner, vm := consoleRunner(t, `return function() end`)
+	free := func() bool {
+		if !runner.stepMu.TryLock() {
+			return false
+		}
 		runner.stepMu.Unlock()
-		t.Fatal("console ran while a tick held the step lock")
-	case <-time.After(50 * time.Millisecond):
+		return true
 	}
-	runner.stepMu.Unlock()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("console did not run once the tick finished")
+	vm.R.GlobalEnv().Set(rt.StringValue("stepLockFree"), rt.FunctionValue(vm.newGoFunc("stepLockFree",
+		func(th *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+			return c.PushingNext1(th.Runtime, rt.BoolValue(free())), nil
+		}, 0, false)))
+	if out, err := runner.EvalConsole("Con", "stepLockFree()"); err != nil || out != "false" {
+		t.Fatalf("step lock free while the console runs: %s, %v; want false", out, err)
+	}
+	if !free() {
+		t.Fatal("the console kept the step lock")
 	}
 }
 
@@ -179,7 +180,13 @@ func TestConsoleAgainstBackgroundLoop(t *testing.T) {
 	runner, _ := consoleRunner(t, `return function(game, memory) memory.n = (memory.n or 0) + 1 end`)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	runner.Start(ctx, time.Millisecond, func() {})
+	ticked := make(chan struct{}, 1)
+	runner.Start(ctx, time.Millisecond, func() {
+		select {
+		case ticked <- struct{}{}:
+		default:
+		}
+	})
 
 	first, last := int64(-1), int64(-1)
 	for i := range 40 {
@@ -205,7 +212,9 @@ func TestConsoleAgainstBackgroundLoop(t *testing.T) {
 			first = now
 		}
 		last = now
-		time.Sleep(2 * time.Millisecond)
+		if !paused {
+			<-ticked // the loop runs between commands
+		}
 	}
 	if last <= first {
 		t.Fatalf("Game.time stayed at %d: the loop never ran between commands", first)

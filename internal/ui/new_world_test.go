@@ -14,6 +14,16 @@ import (
 	"github.com/bankai-tensei/gowaku/semantics"
 )
 
+// tickShown is the tick the top bar shows, or -1 when it shows none.
+func tickShown(tt *gowakutest.Tester) int {
+	n, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return strings.HasPrefix(n.Label, "Tick ") })
+	if !ok {
+		return -1
+	}
+	v, _ := strconv.Atoi(strings.TrimPrefix(n.Label, "Tick "))
+	return v
+}
+
 // viewerTester runs the viewer on a fresh generated world, paused after five
 // ticks; tick reads the tick shown and shows whether a label is on screen.
 func viewerTester(t *testing.T) (tt *gowakutest.Tester, tick func() int, shows func(string) bool) {
@@ -24,14 +34,7 @@ func viewerTester(t *testing.T) (tt *gowakutest.Tester, tick func() int, shows f
 		tickPeriod: 20 * time.Millisecond, seed: 1,
 	}
 	tt = gowakutest.New(t, viewerApp{room: "W9N7", launch: local, local: local}, gowakutest.Options{Fonts: testFonts, Width: 1280, Height: 800, Theme: viewerTheme(), Dark: true})
-	tick = func() int {
-		n, ok := tt.FindFunc(func(n *gowakutest.Node) bool { return strings.HasPrefix(n.Label, "Tick ") })
-		if !ok {
-			return -1
-		}
-		v, _ := strconv.Atoi(strings.TrimPrefix(n.Label, "Tick "))
-		return v
-	}
+	tick = func() int { return tickShown(tt) }
 	shows = func(label string) bool { _, ok := tt.Find(label); return ok }
 	tt.Settle()
 	tt.Key(input.KeySpace, 0) // pause: the test takes the ticks itself
