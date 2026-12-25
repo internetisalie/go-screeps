@@ -4,9 +4,7 @@ The hierarchical task network planner that bot code reaches with `require('htn')
 API, and how its search is budgeted against the turn's CPU. For bot authors deciding whether to plan with it
 and for anyone changing `internal/htn` or its binding.
 
-**Status (2026-12-03):** the planner, its Lua module and type stubs exist and are tested in Go. Neither
-embedded bot uses it. It is kept for
-operation-level planning (expansion, room bootstrap, a siege), which no bot does yet.
+**Status (2026-12-25):** the starter's haulers plan each trip with it (`bots/shared/haul_plan.lua`).
 
 ## What it is
 
@@ -65,6 +63,27 @@ out first, so the same question may be answered with more.
 | Depth | 100 (so a cyclic task graph fails, `TestCycleBound`) |
 | Fact arithmetic | `int64` overflow is an error |
 
+## Haulers
+
+A hauler's trip is one task, `TRIP`: collect a load, then deliver it. The methods of `collect` are its sources
+in order of preference ([bots](bots.md), "Hauler energy"); those of `DELIVERY`, planned once it is loaded, are a store
+that needs energy, a worker, or waiting. `haulers.lua` gathers the facts (`collectable`, `deliverable`: which targets there
+are, and whether spawns are low and the storage stocked) and carries out the first step as a `Hive` job. The
+planner sees whether a kind of target exists; which one of its kind is the finder's choice.
+
+It plans again when the job ends, not every tick. `Memory.plans.hauler` counts the plans `made`, by first step
+(or `budget` when the CPU ran out: the hauler then waits a tick), and `ended`, by reason:
+
+| Reason | The job ended because |
+|---|---|
+| `done` | the hauler is loaded, or empty |
+| `served` | the target has nothing left, or no room |
+| `gone` | the target no longer exists |
+| `review` | it is 15 ticks old, so a better one may exist |
+| `refused` | the target could not be reached or used |
+
+`sim-bench -outcomes` prints them (`internal/lua/plan_counts.go`). A plan takes about 0.003 CPU.
+
 ## Budget rules
 
 The bot decides how much CPU a search may spend; the engine only meters it and stops it
@@ -91,7 +110,5 @@ limit is still enforced afterwards.
 
 ## Open
 
-- No bot uses the planner, and from Lua only `htn.plan`'s results are tested
-  (`internal/lua/bot_types_test.go`, `internal/lua/htn_test.go`); the Go search and the budget scope are tested directly.
-- Its use is the [Roadmap](README.md#roadmap)'s three planning tiers (roles, colony goals, choices across
-  rooms); none is designed yet.
+- Only the first step of a trip is carried out: the delivery is planned again once the hauler is loaded, so no plan looks
+  ahead yet. That, builders and the tiers above are the [Roadmap](README.md#roadmap)'s.

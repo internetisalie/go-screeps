@@ -3,7 +3,7 @@
 The design of the two Lua bots embedded in the binary — `starter` and `raider` — their shared library
 `bots/shared/hive.lua`, the LuaLS type definitions in `bots/types`, and the Lua scenario tests in
 `bots/scenarios`. For anyone changing bot behaviour or writing a bot against the same API. The CPU budget the
-bots run under is described in [engine](engine.md#cpu-model); the HTN planner, which they don't use, is in
+bots run under is described in [engine](engine.md#cpu-model); the HTN planner, which the starter's haulers use, is in
 [htn](htn.md).
 
 **Status (2026-12-03):** both bots run their `loop` every tick under the metered CPU model, keep persistent
@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS`, `MerchantFS` (the `starter/*.lua`, `raider/*.lua`, `merchant/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `claims.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `haul_plan.lua`, `claims.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/merchant/` | The economic rival: a `main.lua` that composes the starter's modules without assault, plus `market` ([Merchant](#merchant)). |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
@@ -387,7 +387,7 @@ mineral from that lab and loading the compound and 20 energy per part, and the l
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
 extension if spawn energy is full and nothing is waiting to spawn, and only then harvest a source themselves.
 
-**Hauler energy** (`CreepAgent:hauler`): while spawns and extensions are under half full and the storage holds
+**Hauler energy** (`CreepAgent:hauler`, planned by `haul_plan.lua`, see [HTN planner](htn.md#haulers)): while spawns and extensions are under half full and the storage holds
 10,000, the storage first, in full loads, where piles and source containers come a part-load at a time at the
 sources' rate (`TestHaulerStockedStorageFirst`); else dropped energy, then tombstones; then, while spawns,
 extensions or towers need energy and the storage holds 10,000, the storage; then source containers, scraps,

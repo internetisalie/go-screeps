@@ -5,6 +5,7 @@ local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
 local scanRoom <const> = require("room_scan")
 local Claims <const> = require("claims")
+local HaulPlan <const> = require("haul_plan")
 
 ---@class CreepAgent
 local CreepAgent = require("agent")
@@ -12,118 +13,65 @@ local CreepAgent = require("agent")
 -- A storage holding this much energy refills spawns and extensions before the source containers.
 local STOCKED_STORAGE <const> = 10000
 
----3. Hauler: refills spawns and extensions under half full from a stocked storage first; else
----collects dropped energy, loots tombstones, withdraws from a stocked storage when they need
----energy, then source containers/storage; and delivers to spawns, extensions, towers,
----controller container, and storage.
-function CreepAgent:hauler()
-    local creep = self.creep
-    local room = self.room
-    self:updateWorkingState()
-    local job = self.memory.job
-    if Hive.resume(creep, self.memory.working == true) then return end
+---The energy the hauler could collect, by the step of its trip that would (haul_plan.lua), and the
+---facts that choose among them.
+---@param held? string the target it was on its way to
+---@return HTNFacts facts, table<string, { action: string, target: table }> steps
+function CreepAgent:collectable(held)
+    local creep, room, memory = self.creep, self.room, self.memory
+    local claims = Claims.of(creep, held)
+    local storage = CreepAgent.findRoomStorage(room)
+    local stored = storage and CreepAgent.getUsedEnergy(storage.store) or 0
 
-    if not self.memory.working then
-        local claims = Claims.of(creep, job and job.id)
-        -- 1. A stocked storage first while spawns and extensions are under half full: it refills
-        -- them at once with full loads, where dropped piles and the source containers refill them
-        -- a part-load at a time at the sources' rate, and a big creep waits on them. The piles
-        -- wait: they decay slowly.
-        local low = (room.energyAvailable or 0) * 2 < (room.energyCapacityAvailable or 0)
-        if low and CreepAgent.roomNeedsCriticalEnergy(room) then
-            local storage = CreepAgent.findRoomStorage(room)
-            if storage and CreepAgent.getUsedEnergy(storage.store) >= STOCKED_STORAGE then
-                self.memory.fromStorage = true
-                Hive.act(creep, "withdraw", storage)
-                return
-            end
-        end
+    -- Finding a pile writes memory.pileId; only the step chosen may (hauler).
+    local pileId = memory.pileId
+    local pile = self:findDroppedEnergy(false, claims)
+    local scraps = not pile and self:findDroppedEnergy(true, claims) or nil
+    memory.pileId = pileId
 
-        -- 2. Dropped energy.
-        local dropped = self:findDroppedEnergy(false, claims)
-        if dropped then
-            Hive.act(creep, "pickup", dropped)
-            return
-        end
-
-        -- 2a. Tombstones with energy.
-        local tomb = self:findEnergyTombstone(claims)
-        if tomb then
-            Hive.act(creep, "withdraw", tomb)
-            return
-        end
-
-        -- 2b. A stocked storage when spawns, extensions or towers need energy: it refills them at
-        -- once, where the source containers refill them at the sources' rate.
-        if not low and CreepAgent.roomNeedsCriticalEnergy(room) then
-            local storage = CreepAgent.findRoomStorage(room)
-            if storage and CreepAgent.getUsedEnergy(storage.store) >= STOCKED_STORAGE then
-                self.memory.fromStorage = true
-                Hive.act(creep, "withdraw", storage)
-                return
-            end
-        end
-
-        -- 3. Source containers with energy.
-        local srcContainers = claims:unclaimed(CreepAgent.findSourceContainers(room, 50), 50)
-        if #srcContainers == 0 then
-            srcContainers = claims:unclaimed(CreepAgent.findSourceContainers(room, 1), 1)
-        end
-        local srcContainer = CreepAgent.findClosest(creep.pos, srcContainers)
-        if srcContainer then
-            Hive.act(creep, "withdraw", srcContainer)
-            return
-        end
-
-        -- 3a. Small piles, once no container has energy.
-        local scraps = self:findDroppedEnergy(true, claims)
-        if scraps then
-            Hive.act(creep, "pickup", scraps)
-            return
-        end
-
-        -- 4. Storage (when spawns, extensions, or towers need energy).
-        if CreepAgent.roomNeedsCriticalEnergy(room) then
-            local storage = CreepAgent.findRoomStorage(room)
-            if storage and CreepAgent.getUsedEnergy(storage.store) > 0 then
-                self.memory.fromStorage = true
-                Hive.act(creep, "withdraw", storage)
-                return
-            end
-        end
-
-        -- 5. Fallback: any container with energy when critical structures need refilling.
-        if CreepAgent.roomNeedsCriticalEnergy(room) then
-            local anyC = self:findAnyEnergyContainer()
-            if anyC then
-                Hive.act(creep, "withdraw", anyC)
-                return
-            end
-        end
-
-        if CreepAgent.getUsedEnergy(creep.store) > 0 then
-            self.memory.working = true
-            return
-        end
-        self:parkBySpawn()
-        return
+    local containers = claims:unclaimed(CreepAgent.findSourceContainers(room, 50), 50)
+    if #containers == 0 then
+        containers = claims:unclaimed(CreepAgent.findSourceContainers(room, 1), 1)
     end
+    local found = {
+        pile = pile,
+        tomb = self:findEnergyTombstone(claims),
+        source = CreepAgent.findClosest(creep.pos, containers),
+        scraps = scraps,
+        container = self:findAnyEnergyContainer(),
+    }
+    local facts = {
+        low = (room.energyAvailable or 0) * 2 < (room.energyCapacityAvailable or 0) and 1 or 0,
+        critical = CreepAgent.roomNeedsCriticalEnergy(room) and 1 or 0,
+        stocked = stored >= STOCKED_STORAGE and 1 or 0,
+        stored = stored > 0 and 1 or 0,
+        load = CreepAgent.getUsedEnergy(creep.store) > 0 and 1 or 0,
+    }
+    local steps = {}
+    for name, target in pairs(found) do
+        facts[name] = 1
+        steps[name] = { action = (name == "pile" or name == "scraps") and "pickup" or "withdraw", target = target }
+    end
+    for _, name in ipairs({ "refill", "stocked", "storage" }) do
+        steps[name] = { action = "withdraw", target = storage }
+    end
+    return facts, steps
+end
 
-    -- Delivering energy.
-    local target = self:findEnergyDeliveryTarget({
+---Where the hauler could bring its load, by the step of the delivery that would.
+---@return HTNFacts facts, table<string, { action: string, target: table }> steps
+function CreepAgent:deliverable()
+    local creep = self.creep
+    local store = self:findEnergyDeliveryTarget({
         includeControllerContainer = true,
         includeStorage = true,
     })
-    if target then
-        Hive.act(creep, "transfer", target)
-        return
+    if store then
+        return { store = 1 }, { store = { action = "transfer", target = store } }
     end
-
-    -- Fallback: supply an upgrader or builder with free energy capacity.
-    local myCreeps = scanRoom(room, screeps.FIND.MY_CREEPS) ---@type Creep[]
     ---@type Creep[]
     local needy = {}
-    for _, c in ipairs(myCreeps) do
+    for _, c in ipairs(scanRoom(self.room, screeps.FIND.MY_CREEPS)) do
         if c.id ~= creep.id and c.memory then
             local r = c.memory.role
             if (r == "upgrader" or r == "builder") and CreepAgent.getFreeEnergy(c.store) > 0 then
@@ -131,14 +79,44 @@ function CreepAgent:hauler()
             end
         end
     end
-
-    local recipient = CreepAgent.findClosest(creep.pos, needy)
-    if recipient then
-        Hive.act(creep, "transfer", recipient)
-        return
+    local worker = CreepAgent.findClosest(creep.pos, needy)
+    if worker then
+        return { worker = 1 }, { worker = { action = "transfer", target = worker } }
     end
+    return {}, {}
+end
 
-    self:parkBySpawn()
+---3. Hauler: carries out the first step of a planned trip (haul_plan.lua) as a job, and plans again
+---when the job ends: the load is taken or brought, the target is gone, or the job is due for review.
+function CreepAgent:hauler()
+    local creep, memory = self.creep, self.memory
+    self:updateWorkingState()
+    local job, working = memory.job, memory.working == true
+    if Hive.resume(creep, working) then return end
+    HaulPlan.ended("hauler", job, working)
+
+    local facts, steps
+    if working then
+        facts, steps = self:deliverable()
+    else
+        facts, steps = self:collectable(job and job.id)
+    end
+    local name = HaulPlan.first("hauler", working and HaulPlan.DELIVERY or HaulPlan.TRIP, facts)
+    if not name then return end
+
+    if not working and name ~= "refill" then
+        memory.pileId = (name == "pile" or name == "scraps") and steps[name].target.id or nil
+    end
+    if name == "refill" or name == "stocked" or name == "storage" then
+        memory.fromStorage = true
+    end
+    if name == "leave" then
+        memory.working = true
+    elseif name == "park" then
+        self:parkBySpawn()
+    else
+        Hive.act(creep, steps[name].action, steps[name].target)
+    end
 end
 
 ---9. Remote Hauler: fast 1:1 CARRY/MOVE hauler ferrying energy from targetRoom back to homeRoom.

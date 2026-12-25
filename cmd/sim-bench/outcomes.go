@@ -95,6 +95,9 @@ func (p *outcomeProbe) report() {
 		fmt.Printf("bot=%q power harvested=%d processed=%d gpl=%d\n", name, out.PowerHarvested, out.PowerProcessed, gpl)
 		percentile := func(n int) time.Duration { return d[(len(d)*n+99)/100-1] }
 		fmt.Printf("bot=%q turns=%d errors=%d p50=%v p95=%v p99=%v applied_actions=%v\n", name, len(d), p.errors[name], percentile(50), percentile(95), percentile(99), p.actions[name])
+		for _, plans := range vm.PlanCounts() {
+			fmt.Printf("bot=%q %s plans made=%v ended=%v\n", name, plans.Role, plans.Made, plans.Ended)
+		}
 		c := p.cpu[name]
 		slices.Sort(c)
 		q := func(n int) float64 { return c[(len(c)*n+99)/100-1] }

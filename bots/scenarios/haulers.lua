@@ -117,3 +117,15 @@ function test_starter_hauler_keeps_the_load_another_claims_later()
     local a = sim.must("hauler_a")
     assert(a.x > 28, "the hauler turned back from its load: at x " .. a.x)
 end
+
+-- Memory.plans counts what haulers planned, by first step, and why the plans ended.
+function test_starter_haulers_count_their_plans()
+    hauler("hauler_a", 20, 40, openRoom(1))
+    sim.resource { room = "W9N7", x = 24, y = 40, amount = 100 }
+    sim.structure { user = "Starter", room = "W9N7", x = 20, y = 38, type = "extension" }
+    sim.tick(12)
+    local plans = sim.memory("Starter").plans.hauler
+    local made, ended = plans.made, plans.ended
+    assert((made.pile or 0) >= 1 and (made.store or 0) >= 1, "a trip: " .. tostring(made.pile) .. " piles, " .. tostring(made.store) .. " stores")
+    assert((ended.done or 0) >= 1 and not ended.refused, "loaded: " .. tostring(ended.done) .. " done, " .. tostring(ended.refused) .. " refused")
+end

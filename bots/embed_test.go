@@ -141,6 +141,30 @@ func seedMockScreepsModule(t *testing.T, r *rt.Runtime) {
 			log = function() end,
 		}
 		package.loaded["screeps"] = screeps
+
+		-- The planner's search (internal/htn) without its budget and limits.
+		local htn = {}
+		function htn.primitive(name, need, delta, args) return {name=name, need=need, delta=delta, args=args or {}} end
+		function htn.compound(name, ...) return {name=name, methods={...}} end
+		local function walk(facts, todo, steps)
+			if #todo == 0 then return steps end
+			local task, rest = todo[1], {table.unpack(todo, 2)}
+			for _, method in ipairs(task.methods or {}) do
+				local found = walk(facts, table.move(rest, 1, #rest, #method + 1, {table.unpack(method)}), steps)
+				if found then return found end
+			end
+			if task.methods then return nil end
+			for k, v in pairs(task.need) do if (facts[k] or 0) < v then return nil end end
+			local after = {}
+			for k, v in pairs(facts) do after[k] = v end
+			for k, v in pairs(task.delta) do after[k] = (after[k] or 0) + v end
+			return walk(after, rest, table.move({{name=task.name, args=task.args}}, 1, 1, #steps + 1, {table.unpack(steps)}))
+		end
+		function htn.plan(goal, facts)
+			local steps = walk(facts, {goal}, {})
+			return steps, not steps and "none" or nil
+		end
+		package.loaded["htn"] = htn
 	`
 	if err := doLuaString(r, "mock_screeps", src); err != nil {
 		t.Fatalf("seedMockScreepsModule: %v", err)
@@ -744,6 +768,7 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		{"agent", "agent.lua"},
 		{"haulers", "haulers.lua"},
 		{"claims", "claims.lua"},
+		{"haul_plan", "haul_plan.lua"},
 		{"builders", "builders.lua"},
 		{"process", "process.lua"},
 		{"energy_plan", "energy_plan.lua"},
