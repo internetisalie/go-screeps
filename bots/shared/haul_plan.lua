@@ -87,14 +87,15 @@ local function reason(job, working)
     return "refused"
 end
 
----Counts the end of role's job, if it had one.
+---Counts the end of role's job, if it had one, for the reason why, else the one seen.
 ---@param role string
 ---@param job? table
 ---@param working boolean
-function M.ended(role, job, working)
+---@param why? string
+function M.ended(role, job, working, why)
     if job then
         local ended = counts(role).ended
-        local why = reason(job, working)
+        why = why or reason(job, working)
         ended[why] = (ended[why] or 0) + 1
     end
 end

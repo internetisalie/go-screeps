@@ -43,6 +43,7 @@ end
 ---@field includeControllerContainer? boolean
 ---@field includeStorage? boolean
 ---@field includeContainers? boolean
+---@field except? string a store to pass over, by id
 
 ---@class CreepAgent
 ---@field creep Creep
@@ -720,6 +721,21 @@ function CreepAgent:findAnyEnergyContainer()
     return CreepAgent.findClosest(self.creep.pos, any)
 end
 
+---The objects of list but the one with id.
+---@generic T
+---@param list T[]
+---@param id string
+---@return T[]
+function CreepAgent.without(list, id)
+    local out = {}
+    for _, o in ipairs(list) do
+        if o.id ~= id then
+            out[#out + 1] = o
+        end
+    end
+    return out
+end
+
 ---Find highest-priority structure needing energy (spawns/extensions -> towers -> optional storage/containers).
 ---@param opts? DeliveryOptions
 ---@return Structure|nil
@@ -729,6 +745,11 @@ function CreepAgent:findEnergyDeliveryTarget(opts)
     local room = self.room
     local needs = roomEnergyNeeds(room)
     local spawnOrExt, towers, storage = needs.fill, needs.towers, needs.storage or nil
+    local except = opts.except
+    if except then
+        spawnOrExt, towers = CreepAgent.without(spawnOrExt, except), CreepAgent.without(towers, except)
+        storage = storage and storage.id ~= except and storage or nil
+    end
 
     if #spawnOrExt > 0 then
         return CreepAgent.findClosest(creep.pos, spawnOrExt)
@@ -742,7 +763,7 @@ function CreepAgent:findEnergyDeliveryTarget(opts)
         ---@type StructureContainer[]
         local needyCtrl = {}
         for _, c in ipairs(ctrlContainers) do
-            if CreepAgent.getFreeEnergy(c.store) >= 50 then
+            if c.id ~= except and CreepAgent.getFreeEnergy(c.store) >= 50 then
                 table.insert(needyCtrl, c)
             end
         end

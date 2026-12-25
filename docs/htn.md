@@ -71,7 +71,9 @@ that needs energy, a worker, or waiting. `haulers.lua` gathers the facts (`colle
 are, and whether spawns are low and the storage stocked) and carries out the first step as a `Hive` job. The
 planner sees whether a kind of target exists; which one of its kind is the finder's choice.
 
-It plans again when the job ends, not every tick. `Memory.plans.hauler` counts the plans `made`, by first step
+It plans again when the job ends, not every tick, and on the tick it ends: a creep acts and moves in one tick, so once
+a hauler has filled up or delivered it plans from the load it will have and sets off (`lookAhead`, `Hive.aim`). With
+a part-load taken it waits for the next tick, as a source container fills again under its miner. `Memory.plans.hauler` counts the plans `made`, by first step
 (or `budget` when the CPU ran out: the hauler then waits a tick), and `ended`, by reason:
 
 | Reason | The job ended because |
@@ -81,6 +83,7 @@ It plans again when the job ends, not every tick. `Memory.plans.hauler` counts t
 | `gone` | the target no longer exists |
 | `review` | it is 15 ticks old, so a better one may exist |
 | `refused` | the target could not be reached or used |
+| `misjudged` | the load was not the one foreseen, as when another creep got there first |
 
 `sim-bench -outcomes` prints them (`internal/lua/plan_counts.go`). A plan takes about 0.003 CPU.
 
@@ -110,5 +113,5 @@ limit is still enforced afterwards.
 
 ## Open
 
-- Only the first step of a trip is carried out: the delivery is planned again once the hauler is loaded, so no plan looks
-  ahead yet. That, builders and the tiers above are the [Roadmap](README.md#roadmap)'s.
+- A plan looks one stop ahead: its first step is carried out, and the rest is planned again on the way. Longer trips,
+  builders and the tiers above are the [Roadmap](README.md#roadmap)'s.

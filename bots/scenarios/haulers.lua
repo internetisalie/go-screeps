@@ -129,3 +129,26 @@ function test_starter_haulers_count_their_plans()
     assert((made.pile or 0) >= 1 and (made.store or 0) >= 1, "a trip: " .. tostring(made.pile) .. " piles, " .. tostring(made.store) .. " stores")
     assert((ended.done or 0) >= 1 and not ended.refused, "loaded: " .. tostring(ended.done) .. " done, " .. tostring(ended.refused) .. " refused")
 end
+
+-- A hauler sets off for its next stop on the tick it is done at one: it leaves its pile on the tick
+-- it takes it, and an extension on the tick it fills it.
+function test_starter_hauler_leaves_on_the_tick_it_acts()
+    local body = openRoom(2)
+    hauler("hauler_a", 20, 40, body)
+    sim.resource { room = "W9N7", x = 21, y = 40, amount = 400 }
+    sim.structure { user = "Starter", room = "W9N7", x = 20, y = 30, type = "extension" }
+    sim.structure { user = "Starter", room = "W9N7", x = 26, y = 30, type = "extension" }
+    local was, stood = nil, {}
+    for _ = 1, 25 do
+        sim.tick()
+        local a = sim.must("hauler_a")
+        local at = a.x .. "," .. a.y
+        if at == was then
+            stood[#stood + 1] = at
+        end
+        was = at
+        if a.y > 35 and #stood > 0 then break end
+        if a.x >= 25 and (a.store.energy or 0) == 0 then break end
+    end
+    assert(#stood == 0, "stood still at " .. table.concat(stood, " "))
+end

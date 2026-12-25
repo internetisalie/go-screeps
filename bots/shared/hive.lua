@@ -99,14 +99,15 @@ function H.moveTo(creep,a,b,c)
 end
 
 -- A resolved order never owns the role's state machine. A changed room, role,
--- load boundary, or stale target returns control to the bot's policy.
+-- load boundary, or stale target returns control to the bot's policy. Its second result is
+-- whether the action itself was done, not a step towards it.
 local function execute(creep, o, target)
     local rc
     if o.action=='withdraw' or o.action=='transfer' then rc=creep[o.action](creep,target,ENERGY)
     else rc=creep[o.action](creep,target) end
     if rc==sc.OK then
         o.failures,o.retry,o.x=nil,nil,nil
-        return true
+        return true,true
     end
     if rc~=sc.ERR.NOT_IN_RANGE then return false end
     local now=sc.Game.time
@@ -135,8 +136,23 @@ function H.act(creep,action,target)
     if blocked and blocked.id==target.id and blocked.untilTick>sc.Game.time then return false end
     local o={v=1,id=target.id,action=action,range=ranges[action],room=creep.room.name,role=m.role,review=sc.Game.time+15}
     m.job=o
-    if not execute(creep,o,target) then m.job=nil;return false end
-    return true
+    local ok,done=execute(creep,o,target)
+    if not ok then m.job=nil;return false end
+    return true,done
+end
+
+-- Gives creep the job it will do next and sets off for it, on a tick on which it has acted already:
+-- a creep acts and moves in one tick. In range it waits, as a second action might undo the first.
+function H.aim(creep,action,target)
+    local m=creep.memory
+    local blocked=m.blockedJob
+    if blocked and blocked.id==target.id and blocked.untilTick>sc.Game.time then m.job=nil;return end
+    local o={v=1,id=target.id,action=action,range=ranges[action],room=creep.room.name,role=m.role,review=sc.Game.time+15}
+    m.job=o
+    if (creep.fatigue or 0)==0 and creep.pos:getRangeTo(target)>o.range then
+        o.x,o.y=creep.pos.x,creep.pos.y
+        H.moveTo(creep,target,(m.wideTo==o.id and wideMoves or moves)[o.range])
+    end
 end
 
 function H.resume(creep, delivering)
@@ -150,7 +166,8 @@ function H.resume(creep, delivering)
             local phaseMatches = delivering == nil or delivering ~= gathering
             -- A store with no room for energy, as a creep with no CARRY part, gives nil.
             if phaseMatches and ((gathering and (store:getFreeCapacity(ENERGY) or 0)>0) or (not gathering and (store:getUsedCapacity(ENERGY) or 0)>0)) then
-                if execute(creep,o,target) then return true end
+                local ok,done=execute(creep,o,target)
+                if ok then return true,done end
             end
         end
     end

@@ -433,7 +433,8 @@ func TestStarterLuaCompileAndSmoke(t *testing.T) {
 		local delivered=false
 		function haul:transfer() delivered=true; return screeps.OK end
 		require('roles').run(haul)
-		assert(haul.memory.working and delivered,'full hauler must deliver on this tick despite its previous pickup order')
+		assert(delivered,'full hauler must deliver on this tick despite its previous pickup order')
+		assert(haul.memory.ahead=='empty' and not haul.memory.working,'delivered, it looks ahead to its next load')
 	`
 	if err := doLuaString(r, "verify", verify); err != nil {
 		t.Fatalf("post-tick assertions failed: %v", err)

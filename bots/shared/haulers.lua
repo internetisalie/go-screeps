@@ -16,8 +16,9 @@ local STOCKED_STORAGE <const> = 10000
 ---The energy the hauler could collect, by the step of its trip that would (haul_plan.lua), and the
 ---facts that choose among them.
 ---@param held? string the target it was on its way to
+---@param loaded boolean whether it carries energy
 ---@return HTNFacts facts, table<string, { action: string, target: table }> steps
-function CreepAgent:collectable(held)
+function CreepAgent:collectable(held, loaded)
     local creep, room, memory = self.creep, self.room, self.memory
     local claims = Claims.of(creep, held)
     local storage = CreepAgent.findRoomStorage(room)
@@ -45,7 +46,7 @@ function CreepAgent:collectable(held)
         critical = CreepAgent.roomNeedsCriticalEnergy(room) and 1 or 0,
         stocked = stored >= STOCKED_STORAGE and 1 or 0,
         stored = stored > 0 and 1 or 0,
-        load = CreepAgent.getUsedEnergy(creep.store) > 0 and 1 or 0,
+        load = loaded and 1 or 0,
     }
     local steps = {}
     for name, target in pairs(found) do
@@ -59,12 +60,14 @@ function CreepAgent:collectable(held)
 end
 
 ---Where the hauler could bring its load, by the step of the delivery that would.
+---@param spent? string a store it leaves full
 ---@return HTNFacts facts, table<string, { action: string, target: table }> steps
-function CreepAgent:deliverable()
+function CreepAgent:deliverable(spent)
     local creep = self.creep
     local store = self:findEnergyDeliveryTarget({
         includeControllerContainer = true,
         includeStorage = true,
+        except = spent,
     })
     if store then
         return { store = 1 }, { store = { action = "transfer", target = store } }
@@ -72,7 +75,7 @@ function CreepAgent:deliverable()
     ---@type Creep[]
     local needy = {}
     for _, c in ipairs(scanRoom(self.room, screeps.FIND.MY_CREEPS)) do
-        if c.id ~= creep.id and c.memory then
+        if c.id ~= creep.id and c.id ~= spent and c.memory then
             local r = c.memory.role
             if (r == "upgrader" or r == "builder") and CreepAgent.getFreeEnergy(c.store) > 0 then
                 table.insert(needy, c)
@@ -86,36 +89,88 @@ function CreepAgent:deliverable()
     return {}, {}
 end
 
----3. Hauler: carries out the first step of a planned trip (haul_plan.lua) as a job, and plans again
----when the job ends: the load is taken or brought, the target is gone, or the job is due for review.
-function CreepAgent:hauler()
-    local creep, memory = self.creep, self.memory
-    self:updateWorkingState()
-    local job, working = memory.job, memory.working == true
-    if Hive.resume(creep, working) then return end
-    HaulPlan.ended("hauler", job, working)
-
+---The first step of the hauler's plan, with what carries it out; nil when there is no CPU to plan.
+---@param working boolean whether it delivers
+---@param held? string
+---@param loaded boolean
+---@param spent? string a store it leaves full
+---@return string|nil name, { action: string, target: table }|nil step
+function CreepAgent:nextHaul(working, held, loaded, spent)
+    local memory = self.memory
     local facts, steps
     if working then
-        facts, steps = self:deliverable()
+        facts, steps = self:deliverable(spent)
     else
-        facts, steps = self:collectable(job and job.id)
+        facts, steps = self:collectable(held, loaded)
     end
     local name = HaulPlan.first("hauler", working and HaulPlan.DELIVERY or HaulPlan.TRIP, facts)
-    if not name then return end
-
+    if not name then return nil, nil end
     if not working and name ~= "refill" then
         memory.pileId = (name == "pile" or name == "scraps") and steps[name].target.id or nil
     end
     if name == "refill" or name == "stocked" or name == "storage" then
         memory.fromStorage = true
     end
-    if name == "leave" then
-        memory.working = true
-    elseif name == "park" then
-        self:parkBySpawn()
+    return name, steps[name]
+end
+
+---Looks ahead on the tick the hauler's job is done: from the load it will have, plans the next stop
+---and sets off for it, where it would else stand a tick at each. memory.ahead keeps the load
+---foreseen, "full" or "empty", for the next tick to check. With a part-load taken it does not: a
+---source container fills again under its miner, and the next tick sees whether it is worth staying.
+---@param job table
+function CreepAgent:lookAhead(job)
+    local creep, memory = self.creep, self.memory
+    local target = screeps.Game.getObjectById(job.id) ---@type table|nil
+    if not target then return end
+    local used, free = CreepAgent.getUsedEnergy(creep.store), CreepAgent.getFreeEnergy(creep.store)
+    local working, spent = true, nil
+    if job.action ~= "transfer" then
+        if (target.amount or CreepAgent.getUsedEnergy(target.store)) < free then return end
+        memory.ahead, memory.pileId = "full", nil
+    elseif CreepAgent.getFreeEnergy(target.store) >= used then
+        working = false
+        memory.ahead, memory.fromStorage = "empty", false
     else
-        Hive.act(creep, steps[name].action, steps[name].target)
+        spent = job.id
+    end
+    memory.working = working
+    HaulPlan.ended("hauler", job, working, spent and "served" or "done")
+    memory.job = nil
+    local _, step = self:nextHaul(working, nil, working, spent)
+    if step then
+        Hive.aim(creep, step.action, step.target)
+    end
+end
+
+---3. Hauler: carries out the first step of a planned trip (haul_plan.lua) as a job, and plans again
+---when the job ends: the load is taken or brought, the target is gone, or the job is due for review.
+function CreepAgent:hauler()
+    local creep, memory = self.creep, self.memory
+    local used, free = CreepAgent.getUsedEnergy(creep.store), CreepAgent.getFreeEnergy(creep.store)
+    if (memory.ahead == "full" and free > 0) or (memory.ahead == "empty" and used > 0) then
+        -- Another creep was first at the target: the load is not the one foreseen.
+        HaulPlan.ended("hauler", memory.job, memory.working, "misjudged")
+        memory.working, memory.job = memory.ahead == "empty", nil
+    end
+    memory.ahead = nil
+    self:updateWorkingState()
+    local job, working = memory.job, memory.working == true
+    local resumed, done = Hive.resume(creep, working)
+    if not resumed then
+        HaulPlan.ended("hauler", job, working)
+        local name, step = self:nextHaul(working, job and job.id, used > 0, nil)
+        if name == "leave" then
+            memory.working = true
+        elseif name == "park" then
+            self:parkBySpawn()
+        elseif step then
+            local _, acted = Hive.act(creep, step.action, step.target)
+            done = acted
+        end
+    end
+    if done and memory.job then
+        self:lookAhead(memory.job)
     end
 end
 
