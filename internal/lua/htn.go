@@ -115,6 +115,10 @@ func compoundTaskConstructor(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 const (
 	defaultPlanSlice = 0.5    // CPU
 	planReserve      = 20_000 // golua units left to the caller after planning
+
+	// Why htn.plan has no plan, its second result.
+	planNone   = "none"   // the search ended: no method can be completed from the facts
+	planBudget = "budget" // the slice, or the turn, ran out first
 )
 
 func (vm *BotVM) luaPlan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
@@ -138,7 +142,7 @@ func (vm *BotVM) luaPlan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	scope := vm.newPlanningScope(t, budget)
 	defer scope.close()
 	var stats htn.Stats
-	out := rt.NilValue
+	out, why := rt.NilValue, rt.StringValue(planNone)
 	before := t.UsedResources().Cpu
 	vm.planning.Calls++
 	err = scope.run(t, func(ctx context.Context) error {
@@ -162,7 +166,7 @@ func (vm *BotVM) luaPlan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			t.SetTable(step, rt.StringValue("args"), rt.TableValue(args))
 			t.SetTable(tbl, rt.IntValue(int64(i+1)), rt.TableValue(step))
 		}
-		out = rt.TableValue(tbl)
+		out, why = rt.TableValue(tbl), rt.NilValue
 		return nil
 	})
 	vm.planning.Units += t.UsedResources().Cpu - before
@@ -174,7 +178,7 @@ func (vm *BotVM) luaPlan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if errors.Is(context.Cause(scope.ctx), ErrPlanningBudget) {
 			vm.planning.BudgetStops++
 		}
-		out = rt.NilValue
+		out, why = rt.NilValue, rt.StringValue(planBudget)
 	}
-	return c.PushingNext1(t.Runtime, out), nil
+	return c.PushingNext(t.Runtime, out, why), nil
 }

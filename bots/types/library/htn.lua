@@ -26,11 +26,13 @@ function htn.primitive(name, minimum, delta, args) end
 function htn.compound(name, ...) end
 
 ---Only available during a tick. No partial plans are returned.
----Planning stops at `slice` CPU (default 0.5) and returns nil.
+---Planning stops at `slice` CPU (default 0.5). Without a plan it returns nil and why: "none"
+---when no method can be completed from the facts, "budget" when the CPU ran out first.
 ---@param goal HTNTask
 ---@param facts HTNFacts
 ---@param slice? number CPU to spend on this search
 ---@return HTNStep[]|nil steps
+---@return "none"|"budget"|nil why
 function htn.plan(goal, facts, slice) end
 
 return htn

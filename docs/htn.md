@@ -34,7 +34,7 @@ read live objects. The bot supplies a snapshot of facts and acts on the returned
 |---|---|
 | `htn.primitive(name, minimum, delta[, args])` | An immutable task handle. `minimum`, `delta` and `args` are tables of integer facts. |
 | `htn.compound(name, method1, method2, ...)` | A task handle. Each method is an array of task handles. |
-| `htn.plan(goal, facts[, slice])` | An array of `{name=, args=}` steps, or `nil`. `slice` is the CPU to spend (default 0.5). |
+| `htn.plan(goal, facts[, slice])` | An array of `{name=, args=}` steps, or `nil` and why: `"none"` or `"budget"`. `slice` is the CPU to spend (default 0.5). |
 
 ```lua
 local htn = require('htn')
@@ -49,8 +49,9 @@ local steps = htn.plan(goal, {energy=500}, 0.5)
 ```
 
 Define tasks at module load; `htn.plan` raises an error outside a tick. Only complete plans are returned: an
-empty table is a successful empty decomposition, and `nil` means no plan — either none exists or the slice ran
-out. Lua cannot tell those apart; the bot's telemetry can (below).
+empty table is a successful empty decomposition, and `nil` means no plan. The second result says why: `"none"`
+when no method can be completed from the facts, so asking again needs other facts; `"budget"` when the CPU ran
+out first, so the same question may be answered with more.
 
 **Structural limits** (each raises a Lua error):
 
@@ -79,7 +80,7 @@ The bot decides how much CPU a search may spend; the engine only meters it and s
   it is done: 16 units per node, `8 + len(method) + len(rest)` per method tried, a size-proportional charge per
   primitive, 16 per fact read, and `8 + 4n` to export the plan. Everything spent is charged to the turn.
 - **Stopping.** Running out of the allowance cancels the search
-  with `ErrPlanningBudget`; `htn.plan` returns `nil` and the turn continues normally. Other terminations, such as
+  with `ErrPlanningBudget`; `htn.plan` returns `nil, "budget"` and the turn continues normally. Other terminations, such as
   the inherited memory limit, fail closed: they terminate the turn (`TestPlanningPreservesErrors`).
 - **Telemetry.** Each VM counts calls, CPU units, methods tried and budget stops (`PlanningStats`, reported
   through `internal/lua/telemetry.go`). `cmd/sim-bench` prints them for any bot with at least one call.
@@ -90,7 +91,7 @@ limit is still enforced afterwards.
 
 ## Open
 
-- No bot uses the planner, and from Lua it is tested only as far as one `htn.plan` call in a turn
-  (`internal/lua/bot_types_test.go`); the Go search and the budget scope are tested directly.
+- No bot uses the planner, and from Lua only `htn.plan`'s results are tested
+  (`internal/lua/bot_types_test.go`, `internal/lua/htn_test.go`); the Go search and the budget scope are tested directly.
 - Its use is the [Roadmap](README.md#roadmap)'s three planning tiers (roles, colony goals, choices across
   rooms); none is designed yet.
