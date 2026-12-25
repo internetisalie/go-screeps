@@ -136,6 +136,11 @@ terminal.store.O=T.MINERAL_KEEP
 assert(T.run(room)==sc.OK and deals[2].id=='sellH' and deals[2].amount==T.BASE_STOCK,'buy the missing H')
 terminal.store.H=0; room.storage.store.H=T.BASE_STOCK
 assert(T.run(room)==nil,'H in the storage counts')
+room.storage.store.H=nil; terminal.store.H=0; terminal.store.Z=0
+orders[#orders+1]={id='sellZ',type='sell',resourceType='Z',price=1,amount=50000,roomName='NEAR'}
+assert(T.run(room,{first='Z'})==sc.OK and deals[#deals].id=='sellZ','buy the awaited mineral first')
+assert(T.run(room)==sc.OK and deals[#deals].id=='sellH','in order without one')
+terminal.store.Z=T.BASE_STOCK
 room.storage.store.H=nil; terminal.store.H=T.BASE_STOCK
 assert(T.run(room)==nil,'nothing to do')
 terminal.store.H=0; terminal.cooldown=3

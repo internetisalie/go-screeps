@@ -8,6 +8,7 @@
 
 local screeps <const> = require("screeps")
 local Trade <const> = require("trade")
+local hubLoad <const> = require("hub_load")
 local structuresOf <const> = require("structures")
 
 local Factory = {}
@@ -66,13 +67,13 @@ function Factory.of(room)
     return nil
 end
 
----How much of res the colony holds in its storage, terminal and factory.
+---How much of res the colony holds in its storage, terminal and factory and on its hub (hub_load.lua).
 ---@param room Room
 ---@param factory StructureFactory
 ---@param res string
 ---@return integer
 function Factory.held(room, factory, res)
-    local n = factory.store[res] or 0
+    local n = (factory.store[res] or 0) + (hubLoad(room)[res] or 0)
     for _, s in ipairs({ room.storage, room.terminal }) do
         n = n + ((s and s.store[res]) or 0)
     end
@@ -245,7 +246,8 @@ local function obtain(pool, have, res, n, level, depth)
 end
 
 ---Whether the colony can make a run of product at the factory's level from what it holds, energy
----over ENERGY_FLOOR included.
+---over ENERGY_FLOOR included, and what it holds of product itself not: a target with unsold stock
+---and no components left would else hold the factory up for good.
 ---@param room Room
 ---@param factory StructureFactory
 ---@param product string
@@ -259,7 +261,31 @@ function Factory.feasible(room, factory, product)
         end
         return Factory.held(room, factory, res)
     end
-    return obtain({}, have, product, recipe.amount, level, 0)
+    return obtain({ [product] = 0 }, have, product, recipe.amount, level, 0)
+end
+
+---The mineral a deposit resource the colony holds waits for: it has a run's worth of the resource,
+---but neither the bars of its first commodity's run nor the mineral for a run of them. The labs use
+---up the minerals trade buys before it, so in a poor colony its turn would never come. nil for none.
+---@param room Room
+---@return string|nil
+function Factory.awaited(room)
+    local factory = Factory.of(room)
+    if not factory then
+        return nil
+    end
+    for _, res in ipairs(DEPOSIT_ORDER) do
+        local first = Factory.FIRST[res]
+        local needs = screeps.COMMODITIES[first.product].components
+        if Factory.held(room, factory, res) >= needs[res] and Factory.held(room, factory, first.bar) < needs[first.bar] then
+            for mineral, n in pairs(screeps.COMMODITIES[first.bar].components) do
+                if mineral ~= screeps.RESOURCE.ENERGY and Factory.held(room, factory, mineral) < n then
+                    return mineral
+                end
+            end
+        end
+    end
+    return nil
 end
 
 ---What a run of product is worth on the market over its components, energy at Trade.ENERGY_VALUE.

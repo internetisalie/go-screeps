@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS`, `MerchantFS` (the `starter/*.lua`, `raider/*.lua`, `merchant/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `haul_plan.lua`, `claims.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `haul_plan.lua`, `claims.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `hub_load.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/merchant/` | The economic rival: a `main.lua` that composes the starter's modules without assault, plus `market` ([Merchant](#merchant)). |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
@@ -337,9 +337,9 @@ colony plans a target (`Memory.rooms[r].chain`): of the deposit resources' first
 alloy, condensate), and the commodities of the factory's level (level 1 for one never operated) while a power
 creep of the colony knows `OPERATE_FACTORY` at that level or the factory is operated at it, the one whose run
 the best buy prices pay most for over its components (energy at 0.05; the higher level, then the name, on a
-tie) among those it can make from what its storage, terminal and factory hold, energy above the 10,000
-included. A chain may run recipes of no level and of the factory's level, but never one turning a bar back
-into its mineral; making a component's bar or intermediate counts what a run makes beyond the need toward
+tie) among those it can make from what its storage, terminal, factory and hub hold, energy above the 10,000
+included, and stock of the product itself not. A chain may run recipes of no level and of the factory's
+level, but never one turning a bar back into its mineral; making a component's bar or intermediate counts what a run makes beyond the need toward
 the next use. The target is planned again every 500 ticks, once the colony can no longer make it or gains or
 loses the means to operate the factory, and every run while it has none. The product (`Memory.rooms[r].factory`)
 is the target once the colony holds a run's components, else the first component short of a run, in name
@@ -371,7 +371,8 @@ haulers' boost), 3,000 XGH2O and 1,000 each of GH2O and GH (the upgraders'), the
 a batch toward an earlier one takes over from a later one's.
 For it, the colony works back through `REACTIONS` to a reaction whose reagents it holds at least 100 of,
 depth first, making intermediates first (ghodium from ZK and UL before GH); base minerals it lacks are bought
-by trading, which keeps 1,000 of each. A batch (`Memory.rooms[r].lab`) is one product and up to 1,000 of it.
+by trading, which keeps 1,000 of each. What the hub carries counts as held (`hub_load.lua`).
+A batch (`Memory.rooms[r].lab`) is one product and up to 1,000 of it.
 The input labs are the planner's stamp inputs when both stand, else the pair with the most labs within range 2
 of both; the outputs are the labs within range 2 of both inputs. The hub creep empties an input lab holding a
 reagent the batch does not use and an output lab holding anything but the product, or 500 of it, into the

@@ -80,7 +80,7 @@ function M.run(c)
         runProcess(c.memory, room.name, "trade", 5, false, screeps.Game, function()
             local compress = c.memory.compress
             Trade.run(room, { holdOwn = level >= 7 and compress ~= nil and compress.pays, sell = Factory.sellable(c.memory),
-                reserve = c.facts.reserve })
+                reserve = c.facts.reserve, first = level >= 7 and Factory.awaited(room) or nil })
         end)
     end
 end

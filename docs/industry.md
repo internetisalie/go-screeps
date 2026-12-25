@@ -93,7 +93,8 @@ waiting for production chains.
 10. **`starter` trades.** Done: the planner puts the terminal beside the storage at RCL 6; a `hub`
     creep (`bots/shared/hub.lua`) keeps 15,000–25,000 energy and up to 60,000 minerals in it; and
     `bots/shared/trade.lua` sells the room's mineral beyond 3,000 to the best buy order net of
-    transfer energy, and buys each other base mineral up to 1,000, spending only terminal energy
+    transfer energy, and buys each other base mineral up to 1,000, first the one a deposit resource in
+    stock lacks its bar for (`Factory.awaited`), spending only terminal energy
     above 5,000 and credits above 2,000. The mineralHarvester spawns ahead of remote and expansion
     creeps. `TestIntegrationStarterTrades` (`cmd/sim-bench`) checks both colonies earn credits on the industry
     preset, mine at least 500 of their mineral in 2,000 ticks, and keep their terminals at 5,000

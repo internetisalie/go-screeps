@@ -101,11 +101,12 @@ end
 
 ---Make at most one deal through room's terminal: sell the room's mineral surplus unless
 ---opts.holdOwn (the factory compresses it), else a product in opts.sell (resource to the amount
----kept back) beyond what is kept, else buy the first base mineral the colony is short of.
+---kept back) beyond what is kept, else buy the first base mineral the colony is short of,
+---opts.first (Factory.awaited) before the rest.
 ---opts.reserve (resource to amount) is stock the room's own sell orders hold, which no deal sells.
 ---Returns the deal's code, or nil for none.
 ---@param room Room
----@param opts? { holdOwn?: boolean, sell?: table<string, integer>, reserve?: table<string, integer> }
+---@param opts? { holdOwn?: boolean, first?: string, sell?: table<string, integer>, reserve?: table<string, integer> }
 ---@return integer|nil
 function Trade.run(room, opts)
     opts = opts or {}
@@ -140,7 +141,13 @@ function Trade.run(room, opts)
         end
     end
     local credits = market.credits - Trade.CREDIT_RESERVE
+    local buy = { opts.first }
     for _, res in ipairs(BASE_MINERALS) do
+        if res ~= opts.first then
+            buy[#buy + 1] = res
+        end
+    end
+    for _, res in ipairs(buy) do
         local have = terminal.store[res] + (storage and storage.store[res] or 0)
         if res ~= own and have < Trade.BASE_STOCK and credits > 0 then
             local orders = market.getAllOrders({ type = ORDER.SELL, resourceType = res })

@@ -13,6 +13,7 @@
 
 local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
+local hubLoad <const> = require("hub_load")
 
 local Labs = {}
 
@@ -60,7 +61,8 @@ function Labs.recipe(product)
     return recipes[product]
 end
 
----What the colony holds of each resource in its storage, terminal and labs.
+---What the colony holds of each resource in its storage, terminal and labs and on its hub
+---(hub_load.lua).
 ---@param room Room
 ---@param labs StructureLab[]
 ---@return table<string, integer>
@@ -73,6 +75,7 @@ function Labs.holdings(room, labs)
     end
     if room.storage then add(room.storage.store) end
     if room.terminal then add(room.terminal.store) end
+    add(hubLoad(room))
     for _, lab in ipairs(labs) do
         if lab.mineralType then
             held[lab.mineralType] = (held[lab.mineralType] or 0) + lab.store[lab.mineralType]

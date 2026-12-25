@@ -50,7 +50,7 @@ end
 // energy floor between them.
 func TestFactoryChoose(t *testing.T) {
 	r := newTestLuaRuntime(t)
-	loadStarterModules(t, r, "trade", "factory")
+	loadStarterModules(t, r, "trade", "hub_load", "factory")
 	err := doLuaString(r, "choose", factoryMocks+`
 sc.Game.time=1000
 market({})
@@ -114,7 +114,7 @@ check(F.compressPays(rmem, 'H'), false, "another mineral is asked about")
 // the chain's pieces.
 func TestFactoryChains(t *testing.T) {
 	r := newTestLuaRuntime(t)
-	loadStarterModules(t, r, "trade", "factory")
+	loadStarterModules(t, r, "trade", "hub_load", "factory")
 	err := doLuaString(r, "chains", factoryMocks+`
 sc.Game.time=1000
 for _, c in ipairs({ {'wire',1,true}, {'switch',1,true}, {'switch',2,false}, {'crystal',1,false},
@@ -138,6 +138,30 @@ room, f = colony(s)
 check(F.feasible(room, f, 'switch'), false, "short of a bar run")
 room, f = colony({energy=FL, wire=40, oxidant=95, utrium_bar=35}, nil, {energy=20})
 check(F.feasible(room, f, 'switch'), true, "the factory's own energy counts")
+room, f = colony({energy=FL+1000, switch=5, silicon=100})
+check(F.feasible(room, f, 'switch'), false, "a run of it held already is not one it can make")
+
+-- awaited: the mineral a deposit resource in stock lacks its bar for.
+room, f = colony({energy=FL+1000, metal=100, Z=499})
+check(F.awaited(room), 'Z', "metal without zynthium")
+room, f = colony({energy=FL+1000, metal=100, Z=500})
+check(F.awaited(room), nil, "zynthium for a run of bars")
+room, f = colony({energy=FL+1000, metal=100, zynthium_bar=20})
+check(F.awaited(room), nil, "bars in hand")
+room, f = colony({energy=FL+1000, metal=99})
+check(F.awaited(room), nil, "under a run of metal")
+
+-- held: what the hub carries counts, so the choice stands while the last components are on their way.
+room, f = colony({energy=FL+1000, silicon=100, utrium_bar=20})
+market({wire=100})
+check(F.choose(room, f, {}), 'wire', "all in store")
+room, f = colony({energy=FL+1000, utrium_bar=20})
+sc.Game.creeps={h={memory={role='hub'}, room={name=room.name}, store={silicon=100}}}
+check(F.choose(room, f, {}), 'wire', "the silicon on the hub")
+room, f = colony({energy=FL+1000, utrium_bar=20})
+sc.Game.creeps.h.room.name='W9N9'
+check(F.choose(room, f, {}), nil, "another room's hub")
+sc.Game.creeps=nil
 
 -- canOperate: an operator at home that knows OPERATE_FACTORY at the level, or the factory operated.
 room, f = colony(raw(500))
@@ -227,7 +251,7 @@ check(sell.wire, nil, "and the switch's wire")
 // Factory.hubJob takes out what the product does not take and stocks what it does.
 func TestFactoryRunAndHubJob(t *testing.T) {
 	r := newTestLuaRuntime(t)
-	loadStarterModules(t, r, "trade", "factory")
+	loadStarterModules(t, r, "trade", "hub_load", "factory")
 	err := doLuaString(r, "run", factoryMocks+`
 sc.Game.time=1000
 market({})
