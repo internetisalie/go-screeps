@@ -94,8 +94,8 @@ a part-load taken it waits for the next tick, as a source container fills again 
 
 A builder's trip (`TRIP`) is to fetch a load of energy, then use it (`WORK`). The methods of `fetch` are the places to
 take energy in order of preference ([bots](bots.md), "Worker energy"); upgraders fetch theirs with it too, once the
-controller has none for them. `CreepAgent:fetchEnergy` asks again every tick, and plans round a step that is refused;
-a plan counts as made when the step or its target changes (`memory.step`).
+controller has none for them. `CreepAgent:fetchEnergy` asks again when the job ends or is 15 ticks old, and plans round a step that is
+refused; a plan counts as made when the step or its target changes (`memory.step`).
 
 `WORK` is to build, repair, raise ramparts, or upgrade the controller with nothing else to do. The best candidate of
 each kind is `builder_orders.lua`'s choice, and the plan's first step becomes the builder's order

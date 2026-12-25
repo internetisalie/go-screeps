@@ -8,6 +8,7 @@ local scanRoom <const> = require("room_scan")
 local structuresOf <const> = require("structures")
 local BuildPlan <const> = require("build_plan")
 local Plans <const> = require("plans")
+local Claims <const> = require("claims")
 local NO_PATH_BACKOFF <const> = 20 -- ticks before retrying an unreachable exit
 
 ---@param cm CostMatrix
@@ -697,8 +698,9 @@ function CreepAgent:findEnergyTombstone(claims)
     return CreepAgent.findClosest(self.creep.pos, rich)
 end
 
+---@param claims? EnergyClaims what other creeps will take
 ---@return StructureContainer|nil
-function CreepAgent:findAnyEnergyContainer()
+function CreepAgent:findAnyEnergyContainer(claims)
     local structures = structuresOf(self.room, screeps.STRUCTURE.CONTAINER)
     if not structures or #structures == 0 then
         return nil
@@ -719,6 +721,9 @@ function CreepAgent:findAnyEnergyContainer()
         end
     end
 
+    if claims then
+        rich, any = claims:unclaimed(rich, 50), claims:unclaimed(any, 1)
+    end
     if #rich > 0 then
         return CreepAgent.findClosest(self.creep.pos, rich)
     end
@@ -843,15 +848,16 @@ end
 
 ---The energy a worker could fetch, by the step of its trip that would (build_plan.lua). Looking for
 ---a pile writes memory.pileId, the pile the creep keeps to: each step has the value it leaves.
+---@param claims EnergyClaims what other creeps will take
 ---@return table<string, { action: string, target: table, pileId?: string }>
-function CreepAgent:fetchable()
+function CreepAgent:fetchable(claims)
     local memory = self.memory
     local before = memory.pileId
     local storage = CreepAgent.findRoomStorage(self.room)
-    local pile = self:findDroppedEnergy()
+    local pile = self:findDroppedEnergy(false, claims)
     local afterPile = memory.pileId
-    local container = self:findAnyEnergyContainer()
-    local scraps = self:findDroppedEnergy(true)
+    local container = self:findAnyEnergyContainer(claims)
+    local scraps = self:findDroppedEnergy(true, claims)
     local afterScraps = memory.pileId
     memory.pileId = before
     local steps = {}
@@ -870,12 +876,14 @@ function CreepAgent:fetchable()
 end
 
 ---Carries out the first step of a worker's trip: fetch energy. One refused, as by a way that is
----blocked, is planned round. The choice is made again every tick; a plan counts when it changes.
+---blocked, is planned round. It is asked when the job before it ends or is due for review
+---(hive.lua); a plan counts when the step or its target changes.
 ---@return boolean
 function CreepAgent:fetchEnergy()
     local creep, memory = self.creep, self.memory
     local role = memory.role or "worker"
-    local steps = self:fetchable()
+    local was = memory.step
+    local steps = self:fetchable(Claims.of(creep, was and was.id))
     local facts = {}
     for name in pairs(steps) do
         facts[name] = 1

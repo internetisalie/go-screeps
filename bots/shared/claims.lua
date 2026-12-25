@@ -1,4 +1,4 @@
--- claims.lua: the energy the creeps of a room are on their way to take, so that a hauler does not
+-- claims.lua: the energy the creeps of a room are on their way to take, so that a hauler or worker does not
 -- set out for a load another will have collected. A claim is the creep's own job (hive.lua,
 -- memory.job): it needs no upkeep, and ends with the job.
 

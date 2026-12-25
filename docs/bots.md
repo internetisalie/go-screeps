@@ -395,10 +395,11 @@ sources' rate (`TestHaulerStockedStorageFirst`); else dropped energy, then tombs
 extensions or towers need energy and the storage holds 10,000, the storage; then source containers, scraps,
 the storage and any container while they need energy.
 
-**Hauler claims** (`bots/shared/claims.lua`): a hauler passes over a pile, tombstone or source container whose
+**Energy claims** (`bots/shared/claims.lua`): a hauler passes over a pile, tombstone or source container whose
 energy the other creeps of the room will take. A claim is a creep's own `memory.job` with its free capacity,
 so there is nothing to keep up. A hauler keeps the target it set out for when a later claim covers it. Stores to fill
-are not claimed: measured, that gained nothing.
+are not claimed: measured, that gained nothing. Workers fetching energy pass over claimed piles and containers the same way; the
+storage, and an upgrader's controller link and container, they take from regardless.
 
 **Dropped energy** (`CreepAgent:findDroppedEnergy`): the nearest pile of at least 25 by range, smaller piles
 only when there is no larger one. A creep keeps the pile it chose until it is full, so a pile behind it that

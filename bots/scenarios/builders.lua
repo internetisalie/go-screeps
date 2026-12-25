@@ -221,3 +221,39 @@ function test_starter_builder_plans_round_a_refused_step()
     local step = sim.memory("Starter", {}).creeps.builder_a.step
     assert(step and step.name == "container", "step: " .. tostring(step and step.name))
 end
+
+-- A worker whose job is due for review keeps to the container it set out for, though it is by now
+-- nearer another, as one that filled on its way.
+function test_starter_builder_keeps_to_its_energy()
+    sim.room("W9N7", { controller = { 30, 40 }, sources = { { 10, 10 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 2 })
+    local far = sim.structure { user = "Starter", room = "W9N7", x = 15, y = 25, type = "container", energy = 500 }
+    sim.structure { user = "Starter", room = "W9N7", x = 33, y = 25, type = "container", energy = 500 }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 30, y = 25, name = "builder_a",
+        body = { "work", "carry", "move" },
+        memory = { role = "builder", room = "W9N7", step = { name = "container", id = far, action = "withdraw" } },
+    }
+    sim.tick(3)
+    local job = sim.memory("Starter", {}).creeps.builder_a.job
+    assert(job and job.id == far, "turned to the nearer container")
+end
+
+-- A worker passes over a container whose energy another creep is on its way to take.
+function test_starter_builder_leaves_claimed_energy()
+    sim.room("W9N7", { controller = { 30, 40 }, sources = { { 10, 10 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 2 })
+    sim.structure { user = "Starter", room = "W9N7", x = 20, y = 25, type = "container", energy = 60 }
+    local far = sim.structure { user = "Starter", room = "W9N7", x = 38, y = 25, type = "container", energy = 60 }
+    for i, name in ipairs({ "builder_a", "builder_b" }) do
+        sim.creep {
+            user = "Starter", room = "W9N7", x = 25 + i, y = 25, name = name,
+            body = { "work", "carry", "move" }, memory = { role = "builder", room = "W9N7" },
+        }
+    end
+    sim.tick(2)
+    local creeps = sim.memory("Starter", {}).creeps
+    local a, b = creeps.builder_a.step, creeps.builder_b.step
+    assert(a and b and a.id ~= b.id, "both set out for one container")
+    assert(a.id == far or b.id == far, "one goes to the far container")
+end
