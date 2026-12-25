@@ -56,9 +56,9 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
 
 1. **Tactical tier.** One family of roles (builders and haulers) plans its work with the
    [HTN planner](htn.md) in place of hand-written state machines, replanning when a precondition
-   fails or the plan runs out, with planner telemetry. First the same decisions as plans
-   (architecture), then trips that look ahead, as filling up at two stops before delivering
-   (thinking). Creep roles extracted with scenario tests for their transitions (CQ-15) as part of it.
+   fails or the plan runs out, with planner telemetry. Haulers and builders plan at home; what remote
+   haulers and builders do in the remote room is left. First the same decisions as plans
+   (architecture), then better ones (thinking). Creep roles extracted with scenario tests for their transitions (CQ-15) as part of it.
 2. **Operational tier.** Each colony sets its goals on a staggered epoch (grow the controller, staff
    the remotes, defend) and hands them to the roles, in place of the [arbiter](strategy.md)'s choices
    every tick; goals expire unless refreshed. The question of spending once the industry preset's

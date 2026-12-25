@@ -14,6 +14,20 @@ local CreepAgent = require("agent")
 -- A storage holding this much energy refills spawns and extensions before the source containers.
 local STOCKED_STORAGE <const> = 10000
 
+---Whether topping up a part-load at target is worth the way: it must add at least as much a tick, over
+---the detour, as setting off home now brings on the round trip.
+---@param target table
+---@param home table where loads go
+---@return boolean
+function CreepAgent:worthTopUp(target, home)
+    local creep = self.creep
+    local used, free = CreepAgent.getUsedEnergy(creep.store), CreepAgent.getFreeEnergy(creep.store)
+    local way = creep.pos:getRangeTo(home)
+    local detour = creep.pos:getRangeTo(target) + target.pos:getRangeTo(home) - way
+    local gain = math.min(free, target.amount or CreepAgent.getUsedEnergy(target.store))
+    return gain * 2 * math.max(way, 1) >= used * math.max(detour, 1)
+end
+
 ---The energy the hauler could collect, by the step of its trip that would (haul_plan.lua), and the
 ---facts that choose among them.
 ---@param held? string the target it was on its way to
@@ -42,6 +56,12 @@ function CreepAgent:collectable(held, loaded)
         scraps = scraps,
         container = self:findAnyEnergyContainer(),
     }
+    local home = storage or scanRoom(room, screeps.FIND.MY_SPAWNS)[1]
+    if loaded and home then
+        for name, target in pairs(found) do
+            if not self:worthTopUp(target, home) then found[name] = nil end
+        end
+    end
     local facts = {
         low = (room.energyAvailable or 0) * 2 < (room.energyCapacityAvailable or 0) and 1 or 0,
         critical = CreepAgent.roomNeedsCriticalEnergy(room) and 1 or 0,
@@ -163,8 +183,10 @@ function CreepAgent:hauler()
         if job then Plans.ended("hauler", Plans.reason(job, working)) end
         local name, step = self:nextHaul(working, job and job.id, used > 0, nil)
         if name == "leave" then
-            memory.working = true
-        elseif name == "park" then
+            memory.working, memory.pileId = true, nil
+            name, step = self:nextHaul(true, nil, true, nil)
+        end
+        if name == "park" then
             self:parkBySpawn()
         elseif step then
             local _, acted = Hive.act(creep, step.action, step.target)

@@ -246,8 +246,8 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 8,926 / 21,182 (10 of 10 reach RCL 4) | 545 / 9,699 / 28,631 (10 of 10) |
-| Energy per tick, match / last 1,000 | 71.1 / 112.7 | 19.6 / 19.8 |
+| RCL 2 / 3 / 4 | tick 491 / 8,395 / 21,374 (10 of 10 reach RCL 4) | 545 / 9,596 / 27,646 (10 of 10) |
+| Energy per tick, match / last 1,000 | 75.2 / 115.8 | 19.6 / 19.7 |
 | Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
 | Kept its colony | 10 of 10 | 10 of 10 |
 
@@ -278,6 +278,10 @@ the starter reaches RCL 3 139 ticks earlier on average (standard error 65; 20 se
 **Worker claims** (`CreepAgent:fetchEnergy`). Against workers that did not look at others' loads, seeds 1–30, the
 starter reaches RCL 4 283 ticks earlier on average (standard error 77; 22 seeds) and harvests as much. Keeping the
 target past its job's review without looking at others' loads gains nothing (28 ticks later, standard error 66).
+
+**Haulers that go home part-loaded** (`CreepAgent:worthTopUp`, [htn.md](htn.md)). Against haulers that always fill up first, seeds
+1–30, the starter reaches RCL 3 281 ticks earlier on average (standard error 55; 27 seeds) and RCL 4 82 (72; 18 seeds),
+and harvests 1.9 more energy a tick (0.7; 22 seeds).
 
 **Assault targets it can beat.** The starter's assault leaves alone a neighbour in safe mode or whose
 towers, at their weakest (150 a tick each), hit harder than its wave's healers heal (`TestAssaultTarget`).

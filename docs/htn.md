@@ -72,6 +72,9 @@ that needs energy, a worker, or waiting. `haulers.lua` gathers the facts (`colle
 are, and whether spawns are low and the storage stocked) and carries out the first step as a `Hive` job. The
 planner sees whether a kind of target exists; which one of its kind is the finder's choice.
 
+With a part-load, a target counts only when topping up there is worth the way (`worthTopUp`): it must add at least as much energy
+a tick, over the detour, as setting off home now brings on the round trip. With none left the plan is to deliver.
+
 It plans again when the job ends, not every tick, and on the tick it ends: a creep acts and moves in one tick, so once
 a hauler has filled up or delivered it plans from the load it will have and sets off (`lookAhead`, `Hive.aim`). With
 a part-load taken it waits for the next tick, as a source container fills again under its miner. `Memory.plans.hauler` counts the plans `made`, by first step

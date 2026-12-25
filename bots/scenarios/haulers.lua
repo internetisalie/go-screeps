@@ -152,3 +152,26 @@ function test_starter_hauler_leaves_on_the_tick_it_acts()
     end
     assert(#stood == 0, "stood still at " .. table.concat(stood, " "))
 end
+
+-- With a part-load a hauler goes on to a pile on its way home, and leaves one across the room: the
+-- way there would bring less a tick than the load it has.
+local function topUp(x, y)
+    hauler("hauler_a", 30, 40, openRoom(4))
+    sim.resource { room = "W9N7", x = 31, y = 40, amount = 150 }
+    sim.structure { user = "Starter", room = "W9N7", x = 20, y = 30, type = "extension" }
+    local pile = sim.resource { room = "W9N7", x = x, y = y, amount = 100 }
+    for _ = 1, 4 do
+        sim.tick()
+        local job = sim.memory("Starter", {}).creeps.hauler_a.job
+        if job and job.id == pile then return true end
+    end
+    return false
+end
+
+function test_starter_hauler_tops_up_on_its_way()
+    assert(topUp(27, 38), "the pile on the way was left")
+end
+
+function test_starter_hauler_leaves_a_far_top_up()
+    assert(not topUp(47, 5), "crossed the room for the rest of its load")
+end
