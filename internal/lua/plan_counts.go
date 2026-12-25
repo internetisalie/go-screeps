@@ -8,7 +8,7 @@ import (
 )
 
 // PlanCounts is what a role of a bot has planned, as the bot counts it in Memory.plans
-// (bots/shared/haul_plan.lua): the plans made, by first step, and those ended, by reason.
+// (bots/shared/plans.lua): the plans made, by first step, and those ended, by reason.
 type PlanCounts struct {
 	Role        string
 	Made, Ended map[string]int

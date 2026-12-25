@@ -6,6 +6,8 @@ local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
 local scanRoom <const> = require("room_scan")
 local structuresOf <const> = require("structures")
+local BuildPlan <const> = require("build_plan")
+local Plans <const> = require("plans")
 local NO_PATH_BACKOFF <const> = 20 -- ticks before retrying an unreachable exit
 
 ---@param cm CostMatrix
@@ -594,9 +596,11 @@ function CreepAgent:updateWorkingState()
     if self.memory.working and used == 0 then
         self.memory.working = false
         self.memory.fromStorage = false
+        self:notePlan(nil)
     elseif (not self.memory.working) and free == 0 then
         self.memory.working = true
         self.memory.pileId = nil
+        self:notePlan(nil)
     end
 end
 
@@ -803,7 +807,8 @@ function CreepAgent:upgradeRoomController()
     return true
 end
 
----Generic energy acquisition for workers (dropped -> storage -> container -> source).
+---Generic energy acquisition for workers: upgraders at the controller first, then as planned
+---(fetchEnergy).
 ---@param preferControllerSupply boolean
 ---@return boolean
 function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
@@ -833,49 +838,81 @@ function CreepAgent:acquireWorkerEnergy(preferControllerSupply)
         end
     end
 
-    local storage = CreepAgent.findRoomStorage(room)
-    if storage and CreepAgent.getUsedEnergy(storage.store) >= 100 then
-        if Hive.act(creep, "withdraw", storage) then
-            return true
-        end
-    end
+    return self:fetchEnergy()
+end
 
-    local dropped = self:findDroppedEnergy()
-    if dropped then
-        if Hive.act(creep, "pickup", dropped) then
-            return true
-        end
-    end
-
+---The energy a worker could fetch, by the step of its trip that would (build_plan.lua). Looking for
+---a pile writes memory.pileId, the pile the creep keeps to: each step has the value it leaves.
+---@return table<string, { action: string, target: table, pileId?: string }>
+function CreepAgent:fetchable()
+    local memory = self.memory
+    local before = memory.pileId
+    local storage = CreepAgent.findRoomStorage(self.room)
+    local pile = self:findDroppedEnergy()
+    local afterPile = memory.pileId
     local container = self:findAnyEnergyContainer()
-    if container then
-        if Hive.act(creep, "withdraw", container) then
-            return true
-        end
-    end
-
     local scraps = self:findDroppedEnergy(true)
-    if scraps then
-        if Hive.act(creep, "pickup", scraps) then
-            return true
+    local afterScraps = memory.pileId
+    memory.pileId = before
+    local steps = {}
+    local function offer(name, action, target, pileId)
+        if target then
+            steps[name] = { action = action, target = target, pileId = pileId }
         end
     end
+    offer("storage", "withdraw", storage and CreepAgent.getUsedEnergy(storage.store) >= 100 and storage, before)
+    offer("pile", "pickup", pile, afterPile)
+    offer("container", "withdraw", container, afterPile)
+    offer("scraps", "pickup", scraps, afterScraps)
+    offer("spare", "withdraw", self:findSpareSpawnEnergy(), afterScraps)
+    offer("source", "harvest", self:findNearestSource(), afterScraps)
+    return steps
+end
 
-    local spare = self:findSpareSpawnEnergy()
-    if spare then
-        if Hive.act(creep, "withdraw", spare) then
+---Carries out the first step of a worker's trip: fetch energy. One refused, as by a way that is
+---blocked, is planned round. The choice is made again every tick; a plan counts when it changes.
+---@return boolean
+function CreepAgent:fetchEnergy()
+    local creep, memory = self.creep, self.memory
+    local role = memory.role or "worker"
+    local steps = self:fetchable()
+    local facts = {}
+    for name in pairs(steps) do
+        facts[name] = 1
+    end
+    while true do
+        local name, why = Plans.first(BuildPlan.TRIP, facts)
+        local step = name and steps[name]
+        if not name or not step then
+            if why == "budget" then Plans.made(role, why) end
+            return false
+        end
+        memory.pileId = step.pileId
+        if Hive.act(creep, step.action, step.target) then
+            self:notePlan(name, step.target.id)
             return true
         end
+        facts[name] = 0
     end
+end
 
-    local source = self:findNearestSource()
-    if source then
-        if Hive.act(creep, "harvest", source) then
-            return true
-        end
+---Notes the step a worker carries out now, in memory.step, and counts the plan it belongs to when it
+---is not the one before; nil when it carries out none.
+---@param name string|nil
+---@param id? string its target
+function CreepAgent:notePlan(name, id)
+    local memory = self.memory
+    local was = memory.step
+    if was and was.name == name and was.id == id then
+        return
     end
-
-    return false
+    local role = memory.role or "worker"
+    if was then
+        local why = Plans.reason({ action = was.action, id = was.id, review = math.huge }, memory.working == true)
+        Plans.ended(role, why == "refused" and "changed" or why)
+    end
+    memory.step = name and { name = name, id = id, action = memory.job and memory.job.action } or nil
+    if name then Plans.made(role, name) end
 end
 
 ---A spawn or extension to draw from when the room's spawn energy is full and the colony

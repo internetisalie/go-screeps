@@ -4,7 +4,8 @@ The hierarchical task network planner that bot code reaches with `require('htn')
 API, and how its search is budgeted against the turn's CPU. For bot authors deciding whether to plan with it
 and for anyone changing `internal/htn` or its binding.
 
-**Status (2026-12-25):** the starter's haulers plan each trip with it (`bots/shared/haul_plan.lua`).
+**Status (2026-12-25):** the starter's haulers and builders plan each trip with it (`bots/shared/haul_plan.lua`,
+`build_plan.lua`), and upgraders the energy they fetch.
 
 ## What it is
 
@@ -84,8 +85,22 @@ a part-load taken it waits for the next tick, as a source container fills again 
 | `review` | it is 15 ticks old, so a better one may exist |
 | `refused` | the target could not be reached or used |
 | `misjudged` | the load was not the one foreseen, as when another creep got there first |
+| `changed` | a better step came up (workers) |
+| `blocked` | three failures in a row to reach the site (builders) |
 
 `sim-bench -outcomes` prints them (`internal/lua/plan_counts.go`). A plan takes about 0.003 CPU.
+
+## Builders
+
+A builder's trip (`TRIP`) is to fetch a load of energy, then use it (`WORK`). The methods of `fetch` are the places to
+take energy in order of preference ([bots](bots.md), "Worker energy"); upgraders fetch theirs with it too, once the
+controller has none for them. `CreepAgent:fetchEnergy` asks again every tick, and plans round a step that is refused;
+a plan counts as made when the step or its target changes (`memory.step`).
+
+`WORK` is to build, repair, raise ramparts, or upgrade the controller with nothing else to do. The best candidate of
+each kind is `builder_orders.lua`'s choice, and the plan's first step becomes the builder's order
+([bots](bots.md#builder-orders-botssharedbuilder_orderslua)), which stands until the site is done or given up. A remote
+builder plans like this at home; in the remote room its work is still written by hand.
 
 ## Budget rules
 
@@ -113,5 +128,5 @@ limit is still enforced afterwards.
 
 ## Open
 
-- A plan looks one stop ahead: its first step is carried out, and the rest is planned again on the way. Longer trips,
-  builders and the tiers above are the [Roadmap](README.md#roadmap)'s.
+- A plan looks one stop ahead: its first step is carried out, and the rest is planned again on the way. Longer trips
+  and the tiers above are the [Roadmap](README.md#roadmap)'s.

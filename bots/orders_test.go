@@ -10,7 +10,7 @@ func TestBuilderOrderSurvivesRefillAndSkipsBlockedTarget(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"builder_orders", "room_scan", "structures"} {
+	for _, name := range []string{"plans", "build_plan", "builder_orders", "room_scan", "structures"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -29,7 +29,7 @@ function room:find(kind) if kind==sc.FIND.MY_CONSTRUCTION_SITES then return {fir
 local open=false;local creep={pos={x=5,y=4,getRangeTo=function() return 8 end}}
 function creep:build(t) if t==first and not open then return sc.ERR.NOT_IN_RANGE end;built=built+1;return sc.OK end
 function creep:moveTo() moves=moves+1; return sc.OK end -- an accepted move that never advances
-local a={creep=creep,memory={working=true},room=room,acquireWorkerEnergy=function() end}
+local a={creep=creep,memory={working=true},room=room,acquireWorkerEnergy=function() end,notePlan=function() end}
 sc.Game.getObjectById=function(id)return live[id] end
 local function step(t) sc.Game.time=t;run(a,function(st)return st==sc.STRUCTURE.SPAWN and 1 or 3 end) end
 for t=1,20 do step(t) end

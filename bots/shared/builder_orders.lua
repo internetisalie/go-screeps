@@ -2,6 +2,8 @@
 local sc = require('screeps')
 local scan = require('room_scan')
 local structures = require('structures')
+local BuildPlan = require('build_plan')
+local Plans = require('plans')
 local candidatesKey = {} -- room wrappers, unlike orders, live for one tick
 local workMove = { range = 3, maxOps = 2000, reusePath = 5 }
 -- After a failed move: a site reached the long way round, through swamp, needs a wider
@@ -15,25 +17,28 @@ local function candidates(room, priority)
     if room[candidatesKey] then return room[candidatesKey] end
     local list = {}
     for _, site in ipairs(scan(room, sc.FIND.MY_CONSTRUCTION_SITES)) do
-        list[#list+1] = {target=site, action='build', rank=priority(site.structureType)}
+        list[#list+1] = {target=site, action='build', step='build', rank=priority(site.structureType)}
     end
     local cap = math.min(50000, ((room.controller and room.controller.level) or 1)*10000)
     for _, s in ipairs(structures.damaged(room)) do
         local ratio = s.hits/s.hitsMax
         if s.structureType == sc.STRUCTURE.RAMPART and s.hits < cap then
-            list[#list+1] = {target=s,action='repair',rank=102+s.hits/cap,limit=cap}
+            list[#list+1] = {target=s,action='repair',rank=102+s.hits/cap,limit=cap,step='rampart'}
         elseif s.structureType ~= sc.STRUCTURE.RAMPART and s.structureType ~= sc.STRUCTURE.WALL and ratio < 0.8 then
-            list[#list+1] = {target=s,action='repair',rank=100+ratio,limit=s.hitsMax*0.8}
+            list[#list+1] = {target=s,action='repair',rank=100+ratio,limit=s.hitsMax*0.8,step='repair'}
         end
     end
     room[candidatesKey] = list
     return list
 end
 
+-- Plans the builder's work and gives it the order for the first step; nil for none, when it is to
+-- upgrade the controller ("upgrade") or has no CPU to plan ("budget"). The second result says which.
 local function assign(agent, now, priority)
     local skip = agent.memory.builderCooldown or {}
     for id, untilTick in pairs(skip) do if now >= untilTick then skip[id] = nil end end
-    local best, rank, distance = nil, math.huge, math.huge ---@type table|nil, number, number
+    -- The best candidate for each step: which of its kind is chosen here, which kind by the plan.
+    local bests = {} ---@type table<string, { c: table, score: number, distance: number }>
     for _, c in ipairs(candidates(agent.room, priority)) do
         if not skip[c.target.id] then
             local d = agent.creep.pos:getRangeTo(c.target)
@@ -41,14 +46,21 @@ local function assign(agent, now, priority)
             -- still comes first: a road beside the builder must not outrank an extension.
             local score = c.rank
             if c.action=='build' and d<=3 then score=score-0.5 end
-            if score < rank or (best and score==rank and (d < distance or (d==distance and c.target.id < best.target.id))) then
-                best, rank, distance = c, score, d
+            local b = bests[c.step]
+            if not b or score < b.score or (score==b.score and (d < b.distance or (d==b.distance and c.target.id < b.c.target.id))) then
+                bests[c.step] = {c=c, score=score, distance=d}
             end
         end
     end
+    local facts = {}
+    for step in pairs(bests) do facts[step] = 1 end
+    local name, why = Plans.first(BuildPlan.WORK, facts)
+    local chosen = name and bests[name]
+    if not chosen then return nil, name or why end
+    local best, distance = chosen.c, chosen.distance
     -- After a failed job, select by reachable work rather than by geometric
     -- distance. One bounded multi-goal search tests the alternatives together.
-    if next(skip) and best and distance>3 and sc.PathFinder then
+    if next(skip) and distance>3 and sc.PathFinder then
         local options, goals = {}, {}
         for _, c in ipairs(candidates(agent.room, priority)) do
             if c.action==best.action and not skip[c.target.id] then options[#options+1]=c end
@@ -63,9 +75,9 @@ local function assign(agent, now, priority)
             end
         end
     end
-    if not best then return nil end
+    Plans.made(agent.memory.role or 'builder', best.step)
     agent.memory.builderOrder = {v=1,room=agent.room.name,target=best.target.id,action=best.action,limit=best.limit}
-    return best.target
+    return best.target, best.step
 end
 
 -- backoff waits 2^failures ticks before the next try. A creep that did not move tries again at
@@ -77,6 +89,7 @@ local function blocked(agent, o, now, backoff)
         local skip = agent.memory.builderCooldown or {}
         skip[o.target] = now+50
         agent.memory.builderCooldown, agent.memory.builderOrder = skip, nil
+        Plans.ended(agent.memory.role or 'builder', 'blocked')
     elseif backoff then
         o.retry = now+2^o.failures
     end
@@ -92,14 +105,29 @@ return function(agent, priority)
     local o = mem.builderOrder
     local target = o and o.v==1 and o.room==agent.room.name and sc.Game.getObjectById(o.target)
     if not target or (o.action=='repair' and target.hits >= math.min(o.limit,target.hitsMax)) then
+        -- Its site is built or its structure repaired, or lost.
+        if o then Plans.ended(mem.role or 'builder', 'done') end
         mem.builderOrder=nil
-        target=assign(agent,now,priority)
-        if not target then agent:upgradeRoomController(); return end
+        local step
+        target,step=assign(agent,now,priority)
+        if step=='upgrade' then
+            agent:upgradeRoomController()
+            agent:notePlan(step, agent.room.controller and agent.room.controller.id)
+            return
+        elseif not target then
+            Plans.made(mem.role or 'builder', step or 'none')
+            return
+        end
+        agent:notePlan(nil)
         o=mem.builderOrder
     end
     local rc=creep[o.action](creep,target)
     if rc==sc.OK then o.x,o.failures,o.retry,o.closest,o.detour=nil,nil,nil,nil,nil; return end
-    if rc~=sc.ERR.NOT_IN_RANGE then mem.builderOrder=nil; return end
+    if rc~=sc.ERR.NOT_IN_RANGE then
+        mem.builderOrder=nil
+        Plans.ended(mem.role or 'builder', 'refused')
+        return
+    end
     if o.x then
         local stationary=o.x==creep.pos.x and o.y==creep.pos.y
         o.x=nil

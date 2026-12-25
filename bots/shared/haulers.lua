@@ -6,6 +6,7 @@ local Hive <const> = require("hive")
 local scanRoom <const> = require("room_scan")
 local Claims <const> = require("claims")
 local HaulPlan <const> = require("haul_plan")
+local Plans <const> = require("plans")
 
 ---@class CreepAgent
 local CreepAgent = require("agent")
@@ -103,7 +104,8 @@ function CreepAgent:nextHaul(working, held, loaded, spent)
     else
         facts, steps = self:collectable(held, loaded)
     end
-    local name = HaulPlan.first("hauler", working and HaulPlan.DELIVERY or HaulPlan.TRIP, facts)
+    local name, why = Plans.first(working and HaulPlan.DELIVERY or HaulPlan.TRIP, facts)
+    Plans.made("hauler", name or why --[[@as string]])
     if not name then return nil, nil end
     if not working and name ~= "refill" then
         memory.pileId = (name == "pile" or name == "scraps") and steps[name].target.id or nil
@@ -135,7 +137,7 @@ function CreepAgent:lookAhead(job)
         spent = job.id
     end
     memory.working = working
-    HaulPlan.ended("hauler", job, working, spent and "served" or "done")
+    Plans.ended("hauler", spent and "served" or "done")
     memory.job = nil
     local _, step = self:nextHaul(working, nil, working, spent)
     if step then
@@ -150,7 +152,7 @@ function CreepAgent:hauler()
     local used, free = CreepAgent.getUsedEnergy(creep.store), CreepAgent.getFreeEnergy(creep.store)
     if (memory.ahead == "full" and free > 0) or (memory.ahead == "empty" and used > 0) then
         -- Another creep was first at the target: the load is not the one foreseen.
-        HaulPlan.ended("hauler", memory.job, memory.working, "misjudged")
+        if memory.job then Plans.ended("hauler", "misjudged") end
         memory.working, memory.job = memory.ahead == "empty", nil
     end
     memory.ahead = nil
@@ -158,7 +160,7 @@ function CreepAgent:hauler()
     local job, working = memory.job, memory.working == true
     local resumed, done = Hive.resume(creep, working)
     if not resumed then
-        HaulPlan.ended("hauler", job, working)
+        if job then Plans.ended("hauler", Plans.reason(job, working)) end
         local name, step = self:nextHaul(working, job and job.id, used > 0, nil)
         if name == "leave" then
             memory.working = true

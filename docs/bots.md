@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS`, `MerchantFS` (the `starter/*.lua`, `raider/*.lua`, `merchant/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `haul_plan.lua`, `claims.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `hub_load.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `plans.lua`, `haul_plan.lua`, `claims.lua`, `build_plan.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `hub_load.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/merchant/` | The economic rival: a `main.lua` that composes the starter's modules without assault, plus `market` ([Merchant](#merchant)). |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
@@ -179,7 +179,8 @@ orders.
 The starter's builder has its own order, `memory.builderOrder = {v=1, room, target, action, limit}`, that
 survives refills: when the builder runs dry it refills and returns to the same site.
 
-- **Assignment** ranks construction sites by the role's site priority, then repairs: ramparts below
+- **Assignment** plans the work (`build_plan.lua`, see [HTN planner](htn.md#builders)) over the best candidate of each
+  kind. It ranks construction sites by the role's site priority, then repairs: ramparts below
   `min(50,000, RCL × 10,000)` hits and other non-wall structures below 80% hits. Within a site tier, a build already
   within range 3 is preferred to a journey; the tier comes first, so a road beside the builder never outranks
   an extension. Candidates are computed once per room per tick.
@@ -384,7 +385,7 @@ upgrader's WORK. Before working it goes to the boost lab, the last output lab, a
 boosted, unless it has under 1,200 ticks to live. While one waits, the hub's first jobs are emptying any other
 mineral from that lab and loading the compound and 20 energy per part, and the lab reacts nothing.
 
-**Worker energy** (`CreepAgent:acquireWorkerEnergy`): upgraders try the controller's link and container first;
+**Worker energy** (`CreepAgent:acquireWorkerEnergy`, planned by `build_plan.lua`, see [HTN planner](htn.md#builders)): upgraders try the controller's link and container first;
 then all workers take storage, dropped energy, containers and scraps. When none has any, they draw from a spawn or
 extension if spawn energy is full and nothing is waiting to spawn, and only then harvest a source themselves.
 

@@ -175,3 +175,49 @@ function test_starter_builder_leaves_a_site_behind_a_blocked_way_out()
     local c = sim.must("builder_a")
     assert((c.store.energy or 0) < 100, "the builder did not turn to the site it could reach: at " .. c.x .. "," .. c.y)
 end
+
+-- A builder's trip, step by step: fetch from the nearest pile, build, and with nothing left to build
+-- upgrade the controller; and the counts of the plans it made.
+function test_starter_builder_trip()
+    sim.room("W9N7", { controller = { 30, 25 }, sources = { { 10, 10 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 2 })
+    sim.resource { room = "W9N7", x = 25, y = 25, amount = 60 }
+    sim.site { user = "Starter", room = "W9N7", x = 27, y = 27, type = "constructedWall" } -- one energy builds it
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 24, y = 25, name = "builder_a",
+        body = { "work", "carry", "move" }, memory = { role = "builder", room = "W9N7" },
+    }
+    local seen = {}
+    for _ = 1, 40 do
+        sim.tick()
+        local memory = sim.memory("Starter", {})
+        local m = memory.creeps.builder_a
+        local name = m.working and m.builderOrder and m.builderOrder.action or m.step and m.step.name
+        if name and seen[#seen] ~= name then
+            seen[#seen + 1] = name
+        end
+        if name == "upgrade" then
+            local plans = memory.plans.builder
+            assert(plans.made.pile == 1 and plans.made.build == 1 and plans.made.upgrade == 1, "plans made once each")
+            assert(plans.ended.done == 2, "the pile and the site done, got " .. tostring(plans.ended.done))
+            break
+        end
+    end
+    assert(table.concat(seen, " ") == "pile build upgrade", "steps: " .. table.concat(seen, " "))
+end
+
+-- A step refused, as a pile whose way is blocked, is planned round on the same tick.
+function test_starter_builder_plans_round_a_refused_step()
+    sim.room("W9N7", { controller = { 30, 25 }, sources = { { 10, 10 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 2 })
+    local pile = sim.resource { room = "W9N7", x = 28, y = 25, amount = 200 }
+    sim.structure { user = "Starter", room = "W9N7", x = 20, y = 25, type = "container", energy = 500 }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 24, y = 25, name = "builder_a",
+        body = { "work", "carry", "move" },
+        memory = { role = "builder", room = "W9N7", blockedJob = { id = pile, untilTick = 100000000 } },
+    }
+    sim.tick(2)
+    local step = sim.memory("Starter", {}).creeps.builder_a.step
+    assert(step and step.name == "container", "step: " .. tostring(step and step.name))
+end
