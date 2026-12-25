@@ -43,15 +43,22 @@ that environment. sim's transport (actors, Watermill, NATS, the outbox) has no c
 sandbox and is not carried over; the planning tiers, frame budgets, determinism and replay, telemetry
 and the engineering contract are.
 
-**Measure.** Each planning step is compared with `sim-bench -measure` against the reactive starter
-(matches won, controller level, rooms held): the planning has to beat what it replaces.
+**Measure.** Each step is compared with the version before it by `sim-bench -measure` (matches won,
+controller level, energy, rooms held). A change of architecture and a change of thinking are made and
+measured apart:
+
+- *Architecture*: the same decisions, made by a planner. It must play no worse, stay within the CPU
+  limit, and show in its telemetry why each plan was chosen or dropped. A tie is a pass: the layers
+  above build on it.
+- *Thinking*: different decisions, as those that look ahead. It must beat the version before it.
 
 The work, in order. `CQ-` items are in [quality.md](quality.md#open):
 
 1. **Tactical tier.** One family of roles (builders and haulers) plans its work with the
    [HTN planner](htn.md) in place of hand-written state machines, replanning when a precondition
-   fails or the plan runs out, with planner telemetry. Creep roles extracted with scenario tests for
-   their transitions (CQ-15) as part of it.
+   fails or the plan runs out, with planner telemetry. First the same decisions as plans
+   (architecture), then trips that look ahead, as filling up at two stops before delivering
+   (thinking). Creep roles extracted with scenario tests for their transitions (CQ-15) as part of it.
 2. **Operational tier.** Each colony sets its goals on a staggered epoch (grow the controller, staff
    the remotes, defend) and hands them to the roles, in place of the [arbiter](strategy.md)'s choices
    every tick; goals expire unless refreshed. The question of spending once the industry preset's
