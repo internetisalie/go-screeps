@@ -164,8 +164,9 @@ wall and finds only a partial path into a side pocket, so no one orders the move
 that has not moved for two ticks it tried to move in is behind one that is not moving; it plans round
 creeps, with no path reuse, for the next five ticks (`memory.stuck`). Stuck again within 20 ticks of
 that detour ending, it walked back into the same jam, as behind the hub parked for good in the one
-corridor to the mineral, and avoids twice as long each time, up to 80 ticks. Where no path round them exists, as
-in a one-tile corridor with a creep coming the other way, it plans through them again. A target in the creep's own room is
+corridor to the mineral, and avoids twice as long each time, up to 80 ticks. Where no path round them leads all
+the way (`wayRound`), as in a one-tile corridor with a creep coming the other way, or a pocket whose one way out is
+blocked, it plans through them again: a part of a way leads to the dead end nearest the target and back. A target in the creep's own room is
 reached within that room (`maxRooms` 1). Harvesters, miners, haulers, upgraders, builders and mineral
 harvesters that end up outside their room walk home first: their roles work only there.
 
@@ -729,7 +730,7 @@ cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), cracking a power bank, holding the last blow for the haulers, leaving one not worth its party and finding one by observer (`powerbanks.lua`), factory placement, production, compression and sales (`factory.lua`), power spawn and observer placement, power processing and holding it short of energy, and the operator waiting for its level, generating ops and operating the factory (`power.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way and giving up a site behind a blocked way out (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), cracking a power bank, holding the last blow for the haulers, leaving one not worth its party and finding one by observer (`powerbanks.lua`), factory placement, production, compression and sales (`factory.lua`), power spawn and observer placement, power processing and holding it short of energy, and the operator waiting for its level, generating ops and operating the factory (`power.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

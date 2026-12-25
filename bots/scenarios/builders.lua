@@ -130,3 +130,48 @@ function test_starter_builder_goes_round_a_creep_in_its_way()
     local c = sim.must("builder_a")
     error("builder_a never got round the blocker; at " .. c.x .. "," .. c.y)
 end
+
+-- A builder in a pocket whose one way out another creep blocks for good gives the site outside up
+-- for one it can reach, rather than pace between the pocket's dead ends.
+function test_starter_builder_leaves_a_site_behind_a_blocked_way_out()
+    local rows = {}
+    for y = 0, 49 do
+        local row = {}
+        for x = 0, 49 do
+            local wall = x >= 29 and x <= 41 and y >= 19 and y <= 31 and (x == 29 or x == 41 or y == 19 or y == 31)
+            row[#row + 1] = (wall and not (x == 41 and y == 25)) and "#" or "."
+        end
+        rows[#rows + 1] = table.concat(row)
+    end
+    sim.room("W9N7", { rows = rows, controller = { 5, 5 }, sources = { { 45, 5 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 4 })
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 41, y = 25, body = { "carry" }, name = "parked",
+        memory = { role = "hauler", room = "W9N7" },
+    }
+    local site = sim.site { user = "Starter", room = "W9N7", x = 20, y = 25, type = "extension" }
+    sim.site { user = "Starter", room = "W9N7", x = 32, y = 21, type = "road" }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 40, y = 25, name = "builder_a", energy = 100,
+        body = { "work", "carry", "carry", "move", "move", "move" },
+        memory = {
+            role = "builder", room = "W9N7", working = true,
+            builderOrder = { v = 1, room = "W9N7", target = site, action = "build" },
+        },
+    }
+    local turns, was, before = 0, nil, nil
+    for _ = 1, 60 do
+        sim.tick()
+        local c = sim.must("builder_a")
+        local at = c.x .. "," .. c.y
+        if at ~= was then
+            if at == before then
+                turns = turns + 1
+            end
+            was, before = at, was
+        end
+    end
+    assert(turns < 10, "the builder stepped back to the tile it came from " .. turns .. " times")
+    local c = sim.must("builder_a")
+    assert((c.store.energy or 0) < 100, "the builder did not turn to the site it could reach: at " .. c.x .. "," .. c.y)
+end

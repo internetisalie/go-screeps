@@ -75,7 +75,14 @@ function M.requests(c)
     local mine = function(body) return math.min(10, 2 * Compose.parts(body, screeps.PART.WORK)) * REMOTE_SHARE end
     Compose.add(out, Compose.short(c, "remoteHarvester"), function() return Compose.want("remoteHarvester", mine, "remote mining", { travel = TRAVEL }) end)
     local haul = 10 * REMOTE_SHARE * sources / math.max(1, (c.memory.desiredRoles or {}).remoteHauler or 1)
-    Compose.add(out, Compose.short(c, "remoteHauler"), function() return Compose.want("remoteHauler", haul, "remote hauling", { travel = TRAVEL }) end)
+    -- The first hauler of a remote room waits for its first harvester: cheaper, it would come first
+    -- and wait hundreds of ticks by the source. Later ones do not, or each handover between
+    -- harvesters would hold them up.
+    if (c.counts.remoteHarvester or 0) > 0 then
+        c.memory.remoteStaffed = remote
+    end
+    local haulers = c.memory.remoteStaffed == remote and Compose.short(c, "remoteHauler") or 0
+    Compose.add(out, haulers, function() return Compose.want("remoteHauler", haul, "remote hauling", { travel = TRAVEL }) end)
     Compose.add(out, Compose.short(c, "remoteBuilder"), function() return Compose.want("remoteBuilder", BUILDER_VALUE, "remote roads", { travel = TRAVEL }) end)
     local vis = remote and screeps.Game.rooms and screeps.Game.rooms[remote]
     local res = vis and vis.controller and vis.controller.reservation

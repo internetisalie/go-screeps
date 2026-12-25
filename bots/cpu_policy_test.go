@@ -160,10 +160,12 @@ func TestHiveMoveToLengthensRepeatedDetours(t *testing.T) {
 local sc=require('screeps'); local H=require('hive')
 sc.Game={time=0}
 local x=10
-local creep={memory={},fatigue=0,pos={x=x,y=10,roomName='W1N1'}}
+-- A way round creeps leads all the way.
+local function at() return {x=x,y=10,roomName='W1N1',findPathTo=function(_,tx,ty) return {{x=tx,y=ty}} end} end
+local creep={memory={},fatigue=0,pos=at()}
 -- Blocked while planning through creeps; a step along the detour while planning round them.
 function creep:moveTo(_,opts)
-  if not opts.ignoreCreeps then x=x+1; self.pos={x=x,y=10,roomName='W1N1'} end
+  if not opts.ignoreCreeps then x=x+1; self.pos=at() end
   return sc.OK
 end
 local goal={pos={x=40,y=10,roomName='W1N1'}}
@@ -184,7 +186,7 @@ for i,w in ipairs(want) do
 end
 -- Free of jams for a while, the next one starts at the shortest detour.
 local moveTo=creep.moveTo
-function creep:moveTo(_,opts) x=x+1; self.pos={x=x,y=10,roomName='W1N1'}; return sc.OK end
+function creep:moveTo(_,opts) x=x+1; self.pos=at(); return sc.OK end
 run(100)
 creep.moveTo=moveTo; spans={}
 run(10)

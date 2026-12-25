@@ -45,6 +45,17 @@ local function variant(opts,avoid,local_)
     return v
 end
 
+-- Whether a way round creeps leads all the way to the target in creep's room. With the one way
+-- out of a pocket blocked, the search gives a part of a way, to the dead end nearest the target
+-- by range; from there it gives one back, and the creep paced between the two while it avoided.
+local function wayRound(creep,a,b,v)
+    local x,y,range=a,b,v.range or 1
+    if type(a)~='number' then local p=a.pos or a;x,y=p.x,p.y end
+    local path=creep.pos:findPathTo(x,y,v)
+    local last=path[#path] or creep.pos
+    return math.max(math.abs(last.x-x),math.abs(last.y-y))<=math.max(range,1)
+end
+
 ---Like creep:moveTo, as moveTo(creep, target, opts) or moveTo(creep, x, y, opts), planning
 ---through other creeps unless the creep is stuck or opts.ignoreCreeps says otherwise.
 function H.moveTo(creep,a,b,c)
@@ -74,6 +85,7 @@ function H.moveTo(creep,a,b,c)
     local tp=type(a)=='number' and pos or (a.pos or a)
     local local_=opts.maxRooms==nil and tp.roomName==pos.roomName
     local avoid=opts.ignoreCreeps==nil and (s.avoid or 0)>now
+    if avoid and local_ and not wayRound(creep,a,b,variant(opts,true,true)) then avoid=false end
     local v=variant(opts,avoid,local_)
     local rc
     if type(a)=='number' then rc=creep:moveTo(a,b,v) else rc=creep:moveTo(a,v) end

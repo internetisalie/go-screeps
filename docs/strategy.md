@@ -221,7 +221,7 @@ per tick, set as named constants and tuned against the measure):
 | economy | no harvester or miner (1,000), miners but no hauler (900), each miner, harvester or hauler short (10 × sources ÷ the role's roster; a tenth of that for miners or haulers while the other side is staffed to a smaller part of its roster), the same for one dying within 300 ticks (reservation), the first upgrader near a downgrade (10 × sources) | upgraders (WORK parts), builders (5 × WORK with sites, else WORK) |
 | defense | each defender under threat (800; the first from the energy there is), aid to a neighbour (300) | standing guard (2) |
 | scouting | — | scout (1), for a stale neighbour while remotes asks, else to explore while raid asks |
-| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
+| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers, the first once a harvester is there (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
 | expansion | — | claimer (10), pioneers (5) |
 | industry | no hub (5) | mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
