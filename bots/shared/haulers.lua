@@ -4,6 +4,7 @@
 local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
 local scanRoom <const> = require("room_scan")
+local Claims <const> = require("claims")
 
 ---@class CreepAgent
 local CreepAgent = require("agent")
@@ -19,9 +20,11 @@ function CreepAgent:hauler()
     local creep = self.creep
     local room = self.room
     self:updateWorkingState()
+    local job = self.memory.job
     if Hive.resume(creep, self.memory.working == true) then return end
 
     if not self.memory.working then
+        local claims = Claims.of(creep, job and job.id)
         -- 1. A stocked storage first while spawns and extensions are under half full: it refills
         -- them at once with full loads, where dropped piles and the source containers refill them
         -- a part-load at a time at the sources' rate, and a big creep waits on them. The piles
@@ -37,14 +40,14 @@ function CreepAgent:hauler()
         end
 
         -- 2. Dropped energy.
-        local dropped = self:findDroppedEnergy()
+        local dropped = self:findDroppedEnergy(false, claims)
         if dropped then
             Hive.act(creep, "pickup", dropped)
             return
         end
 
         -- 2a. Tombstones with energy.
-        local tomb = self:findEnergyTombstone()
+        local tomb = self:findEnergyTombstone(claims)
         if tomb then
             Hive.act(creep, "withdraw", tomb)
             return
@@ -62,9 +65,9 @@ function CreepAgent:hauler()
         end
 
         -- 3. Source containers with energy.
-        local srcContainers = CreepAgent.findSourceContainers(room, 50)
+        local srcContainers = claims:unclaimed(CreepAgent.findSourceContainers(room, 50), 50)
         if #srcContainers == 0 then
-            srcContainers = CreepAgent.findSourceContainers(room, 1)
+            srcContainers = claims:unclaimed(CreepAgent.findSourceContainers(room, 1), 1)
         end
         local srcContainer = CreepAgent.findClosest(creep.pos, srcContainers)
         if srcContainer then
@@ -73,7 +76,7 @@ function CreepAgent:hauler()
         end
 
         -- 3a. Small piles, once no container has energy.
-        local scraps = self:findDroppedEnergy(true)
+        local scraps = self:findDroppedEnergy(true, claims)
         if scraps then
             Hive.act(creep, "pickup", scraps)
             return

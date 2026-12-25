@@ -629,8 +629,9 @@ end
 ---back each time a pile nearer as the crow flies refilled past 25, and lost it to another
 ---creep by the time it got there (seed 2, W8N7: 400 ticks to and fro on one road).
 ---@param allowSmall boolean|nil
+---@param claims? EnergyClaims what other creeps will take: a pile with too little left is passed over
 ---@return Resource|nil
-function CreepAgent:findDroppedEnergy(allowSmall)
+function CreepAgent:findDroppedEnergy(allowSmall, claims)
     local room = self.room
     local piles = perRoomTick(room, "droppedEnergy", function()
         ---@type Resource[]
@@ -660,13 +661,17 @@ function CreepAgent:findDroppedEnergy(allowSmall)
             end
         end
     end
+    if claims then
+        list = claims:unclaimed(list, allowSmall and 1 or 25)
+    end
     local pile = CreepAgent.findClosest(self.creep.pos, list)
     self.memory.pileId = pile and pile.id or nil
     return pile
 end
 
+---@param claims? EnergyClaims
 ---@return Tombstone|nil
-function CreepAgent:findEnergyTombstone()
+function CreepAgent:findEnergyTombstone(claims)
     if not screeps.FIND.TOMBSTONES then
         return nil
     end
@@ -681,6 +686,9 @@ function CreepAgent:findEnergyTombstone()
         end
         return list
     end)
+    if claims then
+        rich = claims:unclaimed(rich, 1)
+    end
     return CreepAgent.findClosest(self.creep.pos, rich)
 end
 

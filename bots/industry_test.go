@@ -15,7 +15,7 @@ func TestHubIsANeed(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "builders", "builder_orders", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/industry"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "builders", "builder_orders", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/industry"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -67,8 +67,8 @@ local pile = { id = 'pile' }
 local critical = true
 A.roomNeedsCriticalEnergy = function() return critical end
 A.findRoomStorage = function() return storage end
-local room = { energyAvailable = 100, energyCapacityAvailable = 12900 }
-local agent = setmetatable({ creep = {}, room = room, memory = { working = false } }, { __index = A })
+local room = { name = 'W1N1', energyAvailable = 100, energyCapacityAvailable = 12900, find = function() return {} end }
+local agent = setmetatable({ creep = { name = 'hauler', room = room }, room = room, memory = { working = false } }, { __index = A })
 agent.updateWorkingState = function() end
 agent.findDroppedEnergy = function() return pile end
 agent:hauler()

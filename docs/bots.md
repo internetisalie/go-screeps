@@ -15,7 +15,7 @@ the starter sheds work as its bucket drains; only road routing of a room layout 
 | Path | What |
 |---|---|
 | `bots/embed.go` | `StarterFS`, `RaiderFS`, `MerchantFS` (the `starter/*.lua`, `raider/*.lua`, `merchant/*.lua` files) and `NPCFS` (`bots/npc`, see [NPC scripts](npc-scripts.md)). |
-| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
+| `bots/starter/` | The economy bot: `main.lua`, `colony.lua`, `roles.lua` (with `agent.lua`, `haulers.lua`, `claims.lua`, `builders.lua`), `defense.lua`, `planner.lua`, plus helpers `lab_stamp.lua`, `labs.lua`, `factory.lua`, `process.lua`, `cpu_budget.lua`, `builder_orders.lua`, `energy_plan.lua`, `room_scan.lua`, `site_sweep.lua`, `structures.lua`. |
 | `bots/raider/` | The aggressive bot: `main.lua`, `colony.lua`, `economy.lua`, `combat.lua`, `planner.lua`, `raid.lua`. |
 | `bots/merchant/` | The economic rival: a `main.lua` that composes the starter's modules without assault, plus `market` ([Merchant](#merchant)). |
 | `bots/shared/hive.lua` | Shared order, scheduling and logging helpers, embedded as `shared.Kernel` (`bots/shared/source.go`). |
@@ -393,6 +393,11 @@ sources' rate (`TestHaulerStockedStorageFirst`); else dropped energy, then tombs
 extensions or towers need energy and the storage holds 10,000, the storage; then source containers, scraps,
 the storage and any container while they need energy.
 
+**Hauler claims** (`bots/shared/claims.lua`): a hauler passes over a pile, tombstone or source container whose
+energy the other creeps of the room will take. A claim is a creep's own `memory.job` with its free capacity,
+so there is nothing to keep up. A hauler keeps the target it set out for when a later claim covers it. Stores to fill
+are not claimed: measured, that gained nothing.
+
 **Dropped energy** (`CreepAgent:findDroppedEnergy`): the nearest pile of at least 25 by range, smaller piles
 only when there is no larger one. A creep keeps the pile it chose until it is full, so a pile behind it that
 refills does not turn it back on a long road.
@@ -730,7 +735,7 @@ cases run in parallel.
   for comparison only.
 - Scenario coverage is limited to exit handling and scout targeting (`bots/scenarios/exits.lua`), miner
   replacement (`economy.lua`), recycling of assault creeps without a target (`exits.lua`), remote haulers and harvesters without a remote room (`economy.lua`), builders
-  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way and giving up a site behind a blocked way out (`builders.lua`), haulers keeping to the pile they set out for (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), cracking a power bank, holding the last blow for the haulers, leaving one not worth its party and finding one by observer (`powerbanks.lua`), factory placement, production, compression and sales (`factory.lua`), power spawn and observer placement, power processing and holding it short of energy, and the operator waiting for its level, generating ops and operating the factory (`power.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
+  reaching sites the long way round through swamp (`builders.lua`), idle defenders and haulers parking out of the way (`parking.lua`), upgraders refused the controller link drawing from storage (`upgraders.lua`), builders going round a creep in the way and giving up a site behind a blocked way out (`builders.lua`), haulers keeping to the pile they set out for and not sharing one load (`haulers.lua`), remote creeps passing head-on in a one-tile corridor (`exits.lua`), a raider colony filling its own wave (`raids.lua`), deposit scouting, working and giving up (`deposits.lua`), cracking a power bank, holding the last blow for the haulers, leaving one not worth its party and finding one by observer (`powerbanks.lua`), factory placement, production, compression and sales (`factory.lua`), power spawn and observer placement, power processing and holding it short of energy, and the operator waiting for its level, generating ops and operating the factory (`power.lua`), exit gate placement and plan connectivity in three late-game rooms, and upgrade range kept clear round a controller in a dead-end pocket
   (`planner.lua`).
 - The committed lines reach 100,000 ticks. By then the starter has destroyed the raider (about 25,000 ticks
   in), so the latest saves test the starter alone. Longer lines (millions of ticks) need growing in the

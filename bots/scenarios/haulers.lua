@@ -44,3 +44,76 @@ function test_starter_hauler_keeps_to_the_pile_it_set_out_for()
     end
     error("hauler_a did not reach the far pile " .. far .. " in 50 ticks; at " .. c.x .. "," .. c.y)
 end
+
+-- An open room with the starter's bot in it, for the claims below; returns a hauler's body of
+-- pairs CARRY and MOVE parts. sources are its sources' tiles, one in the far corner by default.
+local function openRoom(pairs, sources)
+    local rows = {}
+    for _ = 0, 49 do
+        rows[#rows + 1] = string.rep(".", 50)
+    end
+    sim.room("W9N7", { rows = rows, controller = { 5, 5 }, sources = sources or { { 45, 5 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 4 })
+    local body = {}
+    for _ = 1, pairs do
+        body[#body + 1] = "carry"
+        body[#body + 1] = "move"
+    end
+    return body
+end
+
+local function hauler(name, x, y, body)
+    sim.creep {
+        user = "Starter", room = "W9N7", x = x, y = y, name = name, body = body,
+        memory = { role = "hauler", room = "W9N7", working = false },
+    }
+end
+
+-- Two empty haulers side by side, the nearer pile only one load: the second goes for the other pile.
+function test_starter_haulers_do_not_share_one_load()
+    local body = openRoom(4)
+    hauler("hauler_a", 20, 40, body)
+    hauler("hauler_b", 20, 41, body)
+    sim.resource { room = "W9N7", x = 28, y = 40, amount = 200 }
+    sim.resource { room = "W9N7", x = 8, y = 40, amount = 200 }
+    for _ = 1, 5 do
+        sim.tick()
+    end
+    local a, b = sim.must("hauler_a"), sim.must("hauler_b")
+    assert((a.x - 20) * (b.x - 20) < 0, "both haulers went the same way: at x " .. a.x .. " and " .. b.x)
+end
+
+-- A pile that holds both loads is shared.
+function test_starter_haulers_share_a_pile_that_fills_both()
+    local body = openRoom(4)
+    hauler("hauler_a", 20, 40, body)
+    hauler("hauler_b", 20, 41, body)
+    sim.resource { room = "W9N7", x = 28, y = 40, amount = 1000 }
+    sim.resource { room = "W9N7", x = 8, y = 40, amount = 200 }
+    for _ = 1, 5 do
+        sim.tick()
+    end
+    local a, b = sim.must("hauler_a"), sim.must("hauler_b")
+    assert(a.x > 20 and b.x > 20, "a hauler left the nearer pile, which held both loads: at x " .. a.x .. " and " .. b.x)
+end
+
+-- A hauler keeps to the container it set out for when another claims it on the way, though one
+-- nobody claims lies nearer: giving way to each new claim turned haulers back and forth between two.
+function test_starter_hauler_keeps_the_load_another_claims_later()
+    local body = openRoom(4, { { 41, 41 }, { 7, 41 } })
+    local far = sim.structure { user = "Starter", room = "W9N7", x = 40, y = 40, type = "container", energy = 200 }
+    sim.structure { user = "Starter", room = "W9N7", x = 8, y = 40, type = "container" }
+    hauler("hauler_a", 10, 40, body)
+    sim.tick(5)
+    pcall(sim.resource, { room = "W9N7", x = 8, y = 40, amount = 200 }) -- an error, as the container takes it all
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 40, y = 5, name = "hauler_b", body = body,
+        memory = {
+            role = "hauler", room = "W9N7", working = false,
+            job = { v = 1, id = far, action = "withdraw", range = 1, room = "W9N7", role = "hauler", review = sim.time() + 1000 },
+        },
+    }
+    sim.tick(20)
+    local a = sim.must("hauler_a")
+    assert(a.x > 28, "the hauler turned back from its load: at x " .. a.x)
+end

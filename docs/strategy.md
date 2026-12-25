@@ -246,8 +246,8 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 9,180 / 22,540 (10 of 10 reach RCL 4) | 545 / 10,180 / 31,580 (10 of 10) |
-| Energy per tick, match / last 1,000 | 69.5 / 111.5 | 19.5 / 19.9 |
+| RCL 2 / 3 / 4 | tick 491 / 8,993 / 22,094 (10 of 10 reach RCL 4) | 545 / 9,985 / 28,289 (10 of 10) |
+| Energy per tick, match / last 1,000 | 69.5 / 111.3 | 19.5 / 19.9 |
 | Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
 | Kept its colony | 10 of 10 | 10 of 10 |
 
@@ -268,6 +268,9 @@ and paused its growth while one stood in the room. Against counting them, seeds 
 both reach RCL 3 earlier on most seeds (the starter on 9, median 9,448 to 9,180; the raider on 8, 10,542
 to 10,223, its far-source seed 2 by 611 ticks); and the starter keeps a fourth room on seeds 1 and 6,
 where it had three (53 and 55 energy a tick to 58 and 62).
+
+**Hauler claims** (`bots/shared/claims.lua`). Against haulers that did not know of each other's loads, seeds
+1–30, the starter reaches RCL 4 earlier on 21 (by 298 ticks on average, standard error 105) and harvests as much.
 
 **Assault targets it can beat.** The starter's assault leaves alone a neighbour in safe mode or whose
 towers, at their weakest (150 a tick each), hit harder than its wave's healers heal (`TestAssaultTarget`).
