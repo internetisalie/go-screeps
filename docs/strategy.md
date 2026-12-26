@@ -134,6 +134,23 @@ target changes (`replaced`), or 30 ticks after its last refresh (`lapsed`), so a
 does not go on serving a goal chosen long ago. The decision log says when each is set and ends, with the
 reason, and `Memory.plans` counts both, which `sim-bench -outcomes` prints.
 
+**Commitment.** A goal has no hold time beyond its lease. The rooms chosen are steady without one: over
+seeds 1–4, 40,000 ticks each, the starter changes its remote room 12 times and its expansion room 24. What
+does flip is not a goal: the threat at home (2,651 changes, 2,513 of them within 100 ticks, as raiders
+step on and off the border), remote staffing with it (2,246), and extra upgraders (2,754) and builders
+(773), as unspent energy crosses its one threshold. Holding these steady does not pay. Against this
+version over 30 seeds of 45,000 ticks, paired by seed (mean difference ± standard error, the starter):
+
+| Rule | Energy per tick (59.97) | Energy over the last 1,000 ticks (95,180) |
+|---|---|---|
+| Growth pauses until 100 ticks without a threat | −1.02 ± 0.48 | +2,500 ± 1,490 |
+| Growth pauses only once a threat has stood 10 ticks | −0.17 ± 0.40 | +360 ± 1,590 |
+| Growth never pauses for a threat | −0.04 ± 0.40 | −560 ± 1,810 |
+| Extra upgraders and builders start above 1,000 unspent and go on down to 300 | −0.01 ± 0.52 | +180 ± 1,850 |
+
+None moves RCL 3 or 4 by more than 26 ticks on average, and no colony is lost under any. A hostile is in the
+room for only 2–5% of ticks, so there is little to win back.
+
 ## The fixed-order arbiter
 
 Per owned room, each tick, `compose.lua`:
@@ -430,16 +447,6 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 6. **Viewer**: composition per player in the New World dialog. Done.
 
 ## Open
-
-- **Commitment.** Goals are reviewed every 10 ticks and at every change of threat, and nothing yet holds
-  one against a passing change. The rooms chosen are steady: over seeds 1–4, 40,000 ticks each, the starter
-  changes its remote room 12 times and its expansion room 24. What flaps is what a passing hostile switches. The
-  threat at home changes 2,651 times, 2,513 of them within 100 ticks, and remote mining is unstaffed and
-  staffed again with it (2,246); extra upgraders come and go 2,754 times and extra builders 773, as
-  the unspent energy crosses its one threshold. Recommended: goals for defending and for spending the surplus, each
-  with a threshold to start and a lower one to go on (`Enter` and `Retain` in sim's goal admission) and
-  a time to hold, since a creep spawned for one lives 1,500 ticks; to be kept only if it beats this
-  version over 30 seeds.
 
 - **Changing a composition during a match** would be bot configuration: the Bots rail's Change script
   dialog offers the starter, the raider and folders, not mixes.
