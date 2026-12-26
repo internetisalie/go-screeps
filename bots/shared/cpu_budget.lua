@@ -5,6 +5,7 @@
 -- when the average CPU per tick, plus one room's share of it, still fits
 -- under the limit with some margin.
 local screeps <const> = require("screeps")
+local Goals <const> = require("goals")
 
 -- The average follows CPU over roughly the last 1/ALPHA ticks.
 local ALPHA <const> = 0.01
@@ -35,7 +36,7 @@ function M.roomsWorked(game, memory)
         end
     end
     for _, rmem in pairs(memory.rooms or {}) do
-        local remote = type(rmem) == "table" and rmem.remoteRoom
+        local remote = type(rmem) == "table" and Goals.target(rmem, "remote")
         if remote and not seen[remote] then
             n, seen[remote] = n + 1, true
         end

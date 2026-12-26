@@ -16,7 +16,7 @@ local function starterBesideEnemy(level, enemy)
     end
     sim.memory("Starter", {
         roomIntel = { W8N7 = { owner = "Other", structures = 3, sources = 2 } },
-        rooms = { W9N7 = { attackTarget = "W8N7" } },
+        rooms = { W9N7 = { goals = { attack = { target = "W8N7", since = 0, expires = 1000 } } } },
     })
 end
 
@@ -26,11 +26,12 @@ function test_starter_healers_alone_are_no_wave()
     starterBesideEnemy(3)
     sim.creep { user = "Starter", room = "W9N7", x = 20, y = 25, name = "healer_a", body = HEALER, memory = { role = "healer", room = "W9N7" } }
     sim.creep { user = "Starter", room = "W9N7", x = 21, y = 25, name = "healer_b", body = HEALER, memory = { role = "healer", room = "W9N7" } }
-    sim.memory("Starter", { rooms = { W9N7 = { attackTarget = "W8N7", assaultGatherStart = -1000 } } })
+    sim.memory("Starter", { rooms = { W9N7 = { goals = { attack = { target = "W8N7", since = 0, expires = 1000 } }, assaultGatherStart = -1000 } } })
     -- One tick: a wave that left would be marked "assault" now, before anything calls it back.
     sim.tick(1)
     local mem = sim.memory("Starter")
-    assert(mem.rooms.W9N7.attackTarget == "W8N7", "no attack target: " .. tostring(mem.rooms.W9N7.attackTarget))
+    local attack = (mem.rooms.W9N7.goals or {}).attack or {}
+    assert(attack.target == "W8N7", "no attack goal: " .. tostring(attack.target))
     for _, name in ipairs { "healer_a", "healer_b" } do
         assert(mem.creeps[name].state ~= "assault", name .. " left on a wave with no attacker")
         assert(sim.get(name).room == "W9N7", name .. " is in " .. sim.get(name).room)

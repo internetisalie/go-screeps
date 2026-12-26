@@ -283,9 +283,7 @@ func (sum *BotSummary) readRoomMemory(memTbl *rt.Table, bestRoom string) {
 						sum.ThreatLevel = lv
 					}
 				}
-				if rr, ok := tblGet(rm, "remoteRoom").TryString(); ok && rr != "" {
-					sum.RemoteRoom = rr
-				}
+				sum.RemoteRoom = goalTarget(rm, "remote")
 				sum.PlanSummary = summarizeRoomPlanTable(rm)
 			}
 		}
@@ -333,4 +331,18 @@ func (sum *BotSummary) scanRoom(room *engine.Room, userID string, creepRoles map
 		}
 	}
 	return roomHasSpawn, roomRCL, roomAvail, roomCap, roomHostiles
+}
+
+// goalTarget is the target of a colony's goal (bots/shared/goals.lua), or "" when it has none.
+func goalTarget(roomMemory *rt.Table, name string) string {
+	goals, ok := tblGet(roomMemory, "goals").TryTable()
+	if !ok {
+		return ""
+	}
+	goal, ok := tblGet(goals, name).TryTable()
+	if !ok {
+		return ""
+	}
+	target, _ := tblGet(goal, "target").TryString()
+	return target
 }

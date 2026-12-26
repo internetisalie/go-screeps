@@ -60,7 +60,7 @@ func TestStarterGrowsOnlyWithCPUHeadroom(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "hub", "trade"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "hub", "trade"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -78,6 +78,17 @@ sc.Memory={rooms={},roomIntel={W4N5={sources=2},W6N5={sources=1}}}
 sc.Game={time=1,gcl={level=3},rooms={W5N5=home},cpu={limit=2,bucket=900},
   map={describeExits=function() return {['3']='W4N5',['7']='W6N5'} end}}
 local function colony() local c=Colony.new(home); return c end
+-- Choose the goal name's room and hold it, as a review does.
+local goals={}
+local function set(name,choose)
+  local room=choose(colony())
+  goals[name]=room and {name=name,target=room}
+  local out={}; for _,g in pairs(goals) do out[#out+1]=g end
+  require('goals').review(colony().memory,'W5N5',out)
+  return room
+end
+local function remote() return set('remote',Colony.chooseRemoteRoom) end
+local function expand() return set('expand',Colony.chooseExpandRoom) end
 
 -- The average: seeded by the first sample, then an exponential average.
 local m={}; B.record(m,1); assert(m.cpuAvg==1); B.record(m,2); assert(math.abs(m.cpuAvg-1.01)<1e-9,'average '..m.cpuAvg)
@@ -86,23 +97,23 @@ local m={}; B.record(m,1); assert(m.cpuAvg==1); B.record(m,2); assert(math.abs(m
 sc.Memory.cpuAvg=1.0
 assert(B.roomsWorked(sc.Game,sc.Memory)==1)
 assert(not B.canGrow(sc.Game,sc.Memory),'projected 2.0 must not fit under 1.8')
-assert(colony():updateRemoteRoom()==nil,'no first remote without headroom')
-assert(colony():updateExpandRoom()==nil,'no new claim without headroom')
+assert(remote()==nil,'no first remote without headroom')
+assert(expand()==nil,'no new claim without headroom')
 
 -- At 0.8 CPU, 1.6 fits: the colony takes its first remote.
 sc.Memory.cpuAvg=0.8
-assert(colony():updateRemoteRoom()=='W4N5','first remote with headroom')
+assert(remote()=='W4N5','first remote with headroom')
 -- The remote is now worked: 0.8 over two rooms projects 1.2, still fits.
 assert(B.roomsWorked(sc.Game,sc.Memory)==2)
-assert(colony():updateExpandRoom()=='W4N5','claim with headroom')
+assert(expand()=='W4N5','claim with headroom')
 
 -- Over budget again: the remote and the chosen claim target are kept.
 sc.Memory.cpuAvg=1.9
-assert(colony():updateRemoteRoom()=='W4N5','an established remote is kept')
-assert(colony():updateExpandRoom()=='W4N5','a chosen claim target is kept')
+assert(remote()=='W4N5','an established remote is kept')
+assert(expand()=='W4N5','a chosen claim target is kept')
 -- Losing the remote to a hostile does not end the colony's claim to one.
 sc.Memory.roomIntel.W4N5.hostiles=1
-assert(colony():updateRemoteRoom()=='W6N5','an established colony may move its remote')
+assert(remote()=='W6N5','an established colony may move its remote')
 
 -- A drained bucket closes growth whatever the average.
 sc.Memory.cpuAvg=0.1; sc.Game.cpu.bucket=100

@@ -43,6 +43,7 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@field needs? string[]                            -- facts or roles it cannot work without, from another module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
+---@field goals? fun(c: RoomContext, energyCap: integer): GoalProposal[]|nil -- the goals it would have the colony hold until the next review
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
 ---@field urgent? fun(c: RoomContext, energyAvail: integer, energyCap: integer): UrgentRequest[]|nil -- fixed: spawns ahead of the roster
 ---@field requests? fun(c: RoomContext, energyAvail: integer, energyCap: integer): SpawnRequest[]|nil -- scoring: its needs and wants
@@ -110,8 +111,28 @@ with a default is optional. A need may name a role instead, which some module in
 `remotes`, `expansion`, `industry` and `assault` need `threatLevel`, so a defence module; `remotes` and
 `raid` need a `scout`, so the scouting module; and `raid` needs `income`, so the economy. The starter's modules share
 `facts.threatLevel` (defence), which holds back remotes, expansion, minerals and the assault, and
-`facts.raiding` (assault), which holds back the economy's extra upgraders; the remote, expansion and
-attack rooms are in room memory.
+`facts.raiding` (assault), which holds back the economy's extra upgraders.
+
+## Goals
+
+A colony's goals (`bots/shared/goals.lua`) are its operational planning tier: what it is trying to do,
+chosen at a review and held until the next, where the arbiter picks each creep as a spawn falls idle and
+each role plans its next trip. At a review, which runs with the roster, every module's `goals` proposes
+those it would have the colony hold, then every module's `wants` staffs them. They are in
+`memory.goals`, by name, each with its `target`, the tick it was set (`since`) and the tick it lapses
+(`expires`):
+
+| Goal | Proposed by | Target |
+|---|---|---|
+| `remote` | remotes | the neighbour to mine |
+| `expand` | expansion | the room to claim, until its first spawn stands |
+| `attack` | assault | the hostile neighbour to send waves at |
+
+Roles and modules read them with `Goals.target(memory, name)`; the goals are the only place these rooms
+are kept. A goal proposed again is refreshed. It ends when it is no longer proposed (`dropped`), when its
+target changes (`replaced`), or 30 ticks after its last refresh (`lapsed`), so a colony whose reviews stop
+does not go on serving a goal chosen long ago. The decision log says when each is set and ends, with the
+reason, and `Memory.plans` counts both, which `sim-bench -outcomes` prints.
 
 ## The fixed-order arbiter
 
@@ -120,7 +141,7 @@ Per owned room, each tick, `compose.lua`:
 1. counts the room's creeps by role (all rooms in one pass), leaving out those within their role's
    `prespawn`;
 2. runs every module's `sense`, in the composition's order;
-3. refreshes the roster from every module's `wants`, when the composition's `roster` says it is due (the
+3. reviews the colony's [goals](#goals) and refreshes the roster from every module's `wants`, when the composition's `roster` says it is due (the
    starter: every 10 ticks, at once when level, capacity or threat changes);
 4. picks the room's next spawn: the most urgent request, unless a role of higher priority is short of its
    roster; else the first role by priority short of its roster. Its body is built from the request's
@@ -409,6 +430,16 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
 6. **Viewer**: composition per player in the New World dialog. Done.
 
 ## Open
+
+- **Commitment.** Goals are reviewed every 10 ticks and at every change of threat, and nothing yet holds
+  one against a passing change. The rooms chosen are steady: over seeds 1–4, 40,000 ticks each, the starter
+  changes its remote room 12 times and its expansion room 24. What flaps is what a passing hostile switches. The
+  threat at home changes 2,651 times, 2,513 of them within 100 ticks, and remote mining is unstaffed and
+  staffed again with it (2,246); extra upgraders come and go 2,754 times and extra builders 773, as
+  the unspent energy crosses its one threshold. Recommended: goals for defending and for spending the surplus, each
+  with a threshold to start and a lower one to go on (`Enter` and `Retain` in sim's goal admission) and
+  a time to hold, since a creep spawned for one lives 1,500 ticks; to be kept only if it beats this
+  version over 30 seeds.
 
 - **Changing a composition during a match** would be bot configuration: the Bots rail's Change script
   dialog offers the starter, the raider and folders, not mixes.

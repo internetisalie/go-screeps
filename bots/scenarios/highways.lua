@@ -25,14 +25,14 @@ function test_starter_never_mines_or_claims_a_highway()
                 error(name .. " (" .. tostring(c.role) .. ") was sent to the highway W10N7")
             end
         end
-        local col = (mem.rooms or {}).W9N7 or {}
-        assert(col.remoteRoom ~= "W10N7", "W10N7, a highway, is the remote")
-        assert(col.expandRoom ~= "W10N7", "W10N7, a highway, is the expansion target")
+        local goals = ((mem.rooms or {}).W9N7 or {}).goals or {}
+        assert((goals.remote or {}).target ~= "W10N7", "W10N7, a highway, is the remote")
+        assert((goals.expand or {}).target ~= "W10N7", "W10N7, a highway, is the expansion target")
     end
     local mem = sim.memory("Starter")
     local intel = mem.roomIntel or {}
     assert(intel.W10N7 and intel.W10N7.sources == 0, "no intel on the highway W10N7")
     assert(intel.W8N7 and intel.W8N7.sources == 2, "no intel on W8N7")
-    assert(((mem.rooms or {}).W9N7 or {}).remoteRoom == "W8N7",
-        "remote is " .. tostring(((mem.rooms or {}).W9N7 or {}).remoteRoom) .. ", want W8N7")
+    local remote = (((mem.rooms or {}).W9N7 or {}).goals or {}).remote or {}
+    assert(remote.target == "W8N7", "remote is " .. tostring(remote.target) .. ", want W8N7")
 end

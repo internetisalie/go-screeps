@@ -41,7 +41,7 @@ return Compose.bot {
     isOwned = function(room)
         return (room.controller and room.controller.my) or #(scanRoom(room, screeps.FIND.MY_SPAWNS)) > 0
     end,
-    -- The roster is refreshed every 10 ticks, or at once when the room's level,
+    -- Goals are reviewed and the roster refreshed every 10 ticks, or at once when the room's level,
     -- capacity or threat changes.
     roster = function(memory, room, urgent, work)
         runProcess(memory, room, "roster", 10, urgent, screeps.Game, work)

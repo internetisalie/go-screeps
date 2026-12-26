@@ -39,6 +39,7 @@
 ---@field needs? string[]                            -- facts or roles it cannot work without, from another module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
+---@field goals? fun(c: RoomContext, energyCap: integer): GoalProposal[]|nil -- the goals it would have the colony hold until the next review
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
 ---@field urgent? fun(c: RoomContext, energyAvail: integer, energyCap: integer): UrgentRequest[]|nil -- fixed: spawns ahead of the roster
 ---@field requests? fun(c: RoomContext, energyAvail: integer, energyCap: integer): SpawnRequest[]|nil -- scoring: its needs and wants
@@ -80,7 +81,7 @@
 ---@field primarySpawn fun(room: Room): StructureSpawn|nil -- fixed: the spawn it uses; scoring: the default spawns
 ---@field spawns? fun(room: Room): StructureSpawn[] -- scoring: the room's spawns, primary first; default the primary
 ---@field starveAfter? integer         -- scoring: ticks a want may go unmet before a warning; default 3000
----@field roster? fun(memory: table, room: string, urgent: boolean, work: fun()) -- how often wants run
+---@field roster? fun(memory: table, room: string, urgent: boolean, work: fun()) -- how often goals are reviewed and wants run
 ---@field everyRoom? fun(room: Room)   -- for each visible room, owned or not
 ---@field isOwned? fun(room: Room): boolean -- whether the bot runs the room; default its controller or a spawn
 ---@field plan? fun(c: RoomContext): boolean -- background planning slice, done when true
@@ -97,6 +98,7 @@ local screeps = require('screeps')
 local Hive = require('hive')
 local check = require('compose_check')
 local Arbiter = require('arbiter')
+local Goals = require('goals')
 
 local Compose = {}
 
@@ -263,13 +265,23 @@ local function rosterStale(desired, order)
     return false
 end
 
----Refresh the room's roster, when due, from every module's wants.
+---Settle the colony's goals from what every module proposes.
+local function reviewGoals(c, ctx, energyCap)
+    local proposals = {}
+    for _, m in ipairs(c.modules) do
+        for _, p in ipairs((m.goals and m.goals(ctx, energyCap)) or {}) do proposals[#proposals + 1] = p end
+    end
+    Goals.review(ctx.memory, ctx.room.name, proposals)
+end
+
+---Review the colony's goals and refresh its roster from every module's wants, when due.
 local function refreshRoster(c, ctx, energyCap)
     local rmem = ctx.memory
     local threat = ctx.facts.threatLevel
     local urgent = rosterStale(rmem.desiredRoles, c.order) or rmem.rosterLevel ~= ctx.rcl
         or rmem.rosterCapacity ~= energyCap or rmem.rosterThreat ~= threat
     local work = function()
+        reviewGoals(c, ctx, energyCap)
         local desired = {}
         for _, role in ipairs(c.order) do desired[role] = 0 end
         for _, m in ipairs(c.modules) do

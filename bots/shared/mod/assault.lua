@@ -2,15 +2,15 @@
 local screeps <const> = require("screeps")
 local DefenseManager <const> = require("defense")
 local CreepAgent <const> = require("roles")
-local Hive <const> = require("hive")
 local Compose <const> = require("compose")
+local Goals <const> = require("goals")
 
 -- Value for the arbiter of each wave member: energy denied the rival.
 local WAVE_VALUE <const> = 3
 local TRAVEL <const> = 50
 
 local function attackTarget(c)
-    return { targetRoom = c.memory.attackTarget }
+    return { targetRoom = Goals.target(c.memory, "attack") }
 end
 
 ---@class AssaultModule: StrategyModule
@@ -34,7 +34,7 @@ end
 
 ---Whether the room sends waves: an adjacent hostile room is worth hitting and the home room is safe.
 local function raiding(c, energyCap)
-    return c.rcl >= 3 and energyCap >= 550 and c.facts.threatLevel == 0 and c.memory.attackTarget ~= nil
+    return c.rcl >= 3 and energyCap >= 550 and c.facts.threatLevel == 0 and Goals.target(c.memory, "attack") ~= nil
 end
 
 ---Sets facts.raiding, which holds back the economy's surplus upgraders.
@@ -58,10 +58,16 @@ function M.waveHeal(energyCap)
     return DefenseManager.hostileHeal(wave)
 end
 
----A wave while the room is raiding, against a neighbour whose towers it can outheal.
+---The attack goal: a hostile neighbour whose towers a wave can outheal.
+---@param c Colony
+function M.goals(c, energyCap)
+    local room = c:chooseAttackTarget(M.waveHeal(energyCap))
+    return room and { { name = "attack", target = room } } or nil
+end
+
+---A wave while the room is raiding.
 ---@param c Colony
 function M.wants(c, energyCap)
-    c:updateAttackTarget(M.waveHeal(energyCap))
     if raiding(c, energyCap) then
         return {
             assault = 2,
@@ -74,14 +80,9 @@ end
 function M.requests(c)
     local out = {}
     for _, role in ipairs({ "healer", "dismantler", "assault" }) do
-        Compose.add(out, Compose.short(c, role), function() return Compose.want(role, WAVE_VALUE, "raiding " .. tostring(c.memory.attackTarget), { travel = TRAVEL }) end)
+        Compose.add(out, Compose.short(c, role), function() return Compose.want(role, WAVE_VALUE, "raiding " .. tostring(Goals.target(c.memory, "attack")), { travel = TRAVEL }) end)
     end
     return out
-end
-
-function M.report(c)
-    local name, r = c.room.name, c.memory.attackTarget
-    Hive.notice(screeps.Memory, 'attack:' .. name, r, r and string.format('%s: raiding %s', name, r) or (name .. ': raid called off'))
 end
 
 return M

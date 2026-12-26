@@ -3,6 +3,8 @@ package lua
 import (
 	"testing"
 
+	rt "github.com/internetisalie/golua/runtime"
+
 	"go-screeps/bots"
 	"go-screeps/internal/engine"
 )
@@ -57,5 +59,25 @@ func TestParallelBotVMsNoRace(t *testing.T) {
 	sums := runner.BotSummaries()
 	if len(sums) != 2 {
 		t.Fatalf("expected 2 bot summaries, got %d", len(sums))
+	}
+}
+
+// The viewer's remote room is the target of the colony's remote goal; none without the goal.
+func TestRemoteRoomFromGoal(t *testing.T) {
+	table := func(key string, v rt.Value) rt.Value {
+		tbl := rt.NewTable()
+		tbl.Set(rt.StringValue(key), v)
+		return rt.TableValue(tbl)
+	}
+	memory := func(goal string) *rt.Table {
+		goals := table("goals", table(goal, table("target", rt.StringValue("W2N1"))))
+		return table("rooms", table("W1N1", goals)).AsTable()
+	}
+	for goal, want := range map[string]string{"remote": "W2N1", "expand": ""} {
+		var sum BotSummary
+		sum.readRoomMemory(memory(goal), "W1N1")
+		if sum.RemoteRoom != want {
+			t.Errorf("with a %s goal: remote room %q, want %q", goal, sum.RemoteRoom, want)
+		}
 	}
 }

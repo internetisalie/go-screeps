@@ -2,8 +2,8 @@
 local screeps <const> = require("screeps")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
-local Hive <const> = require("hive")
 local Compose <const> = require("compose")
+local Goals <const> = require("goals")
 
 -- Values for the arbiter: a new room's sources, eventually, shared over the creeps that win it.
 local CLAIM_VALUE <const> = 10
@@ -11,7 +11,7 @@ local PIONEER_VALUE <const> = 5
 local TRAVEL <const> = 50
 
 local function expandTarget(c)
-    return { targetRoom = c.memory.expandRoom }
+    return { targetRoom = Goals.target(c.memory, "expand") }
 end
 
 ---@type StrategyModule
@@ -26,10 +26,17 @@ local M = {
     },
 }
 
+---The expand goal: the room to claim next, until its first spawn stands.
+---@param c Colony
+function M.goals(c)
+    local room = c:chooseExpandRoom(c.facts.claimMinerals)
+    return room and { { name = "expand", target = room } } or nil
+end
+
 ---A claimer for the room GCL lets us take, then pioneers to build its spawn.
 ---@param c Colony
 function M.wants(c, energyCap)
-    local expandRoom = c:updateExpandRoom(c.facts.claimMinerals)
+    local expandRoom = Goals.target(c.memory, "expand")
     if c.rcl >= 3 and energyCap >= 650 and c.facts.threatLevel == 0 and expandRoom then
         local expVis = screeps.Game.rooms and screeps.Game.rooms[expandRoom]
         if expVis and expVis.controller and expVis.controller.my then
@@ -40,13 +47,8 @@ function M.wants(c, energyCap)
 end
 
 function M.requests(c)
-    local out = Compose.add({}, Compose.short(c, "claimer"), function() return Compose.want("claimer", CLAIM_VALUE, "claiming " .. tostring(c.memory.expandRoom), { travel = TRAVEL }) end)
+    local out = Compose.add({}, Compose.short(c, "claimer"), function() return Compose.want("claimer", CLAIM_VALUE, "claiming " .. tostring(Goals.target(c.memory, "expand")), { travel = TRAVEL }) end)
     return Compose.add(out, Compose.short(c, "pioneer"), function() return Compose.want("pioneer", PIONEER_VALUE, "building a spawn", { travel = TRAVEL }) end)
-end
-
-function M.report(c)
-    local name, r = c.room.name, c.memory.expandRoom
-    Hive.notice(screeps.Memory, 'expand:' .. name, r, r and string.format('%s: expanding to %s', name, r))
 end
 
 return M

@@ -59,10 +59,11 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
    fails or the plan runs out, with planner telemetry. Haulers and builders plan at home; what remote
    haulers and builders do in the remote room is left. First the same decisions as plans
    (architecture), then better ones (thinking). Creep roles extracted with scenario tests for their transitions (CQ-15) as part of it.
-2. **Operational tier.** Each colony sets its goals on a staggered epoch (grow the controller, staff
-   the remotes, defend) and hands them to the roles, in place of the [arbiter](strategy.md)'s choices
-   every tick; goals expire unless refreshed. The question of spending once the industry preset's
-   stored energy is gone is answered here.
+2. **Operational tier.** Each colony holds [goals](strategy.md#goals) that expire unless refreshed: the
+   rooms to mine remotely, claim and attack. Next, goals for defending and for spending the surplus, held
+   against passing changes ([commitment](strategy.md#open)), and reviews on a staggered epoch. The arbiter
+   still picks each creep, to serve the goals. The question of spending once the industry preset's stored
+   energy is gone is answered here.
 3. **Strategic tier.** A bot chooses across its rooms which room to claim, which to mine remotely and
    which to attack, on a long epoch or a major event. One highway expedition module for deposits and
    power banks (CQ-26) as an operation it can choose.

@@ -7,6 +7,7 @@ local scanRoom <const> = require("room_scan")
 local Claims <const> = require("claims")
 local HaulPlan <const> = require("haul_plan")
 local Plans <const> = require("plans")
+local Goals <const> = require("goals")
 
 ---@class CreepAgent
 local CreepAgent = require("agent")
@@ -209,9 +210,9 @@ function CreepAgent:remoteHauler()
 
     local rmem = screeps.Memory and screeps.Memory.rooms and screeps.Memory.rooms[homeRoom]
     if room.name == homeRoom and rmem then
-        self.memory.targetRoom = rmem.remoteRoom
+        self.memory.targetRoom = Goals.target(rmem, "remote")
     elseif not self.memory.targetRoom and rmem then
-        self.memory.targetRoom = rmem.remoteRoom
+        self.memory.targetRoom = Goals.target(rmem, "remote")
     end
     local targetRoom = self.memory.targetRoom
     -- No remote room, as when the colony claims it to expand: haul at home rather than wait

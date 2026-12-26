@@ -1,5 +1,5 @@
 -- Market: the merchant's edge (docs/strategy.md). Its colonies hold sell orders under every other
--- seller's (market.lua), claim rooms for minerals they do not have yet (Colony:updateExpandRoom),
+-- seller's (market.lua), claim rooms for minerals they do not have yet (Colony:chooseExpandRoom),
 -- and work deposits beside a rival's unarmed harvesters (Deposits.choose), through the facts
 -- it sets: claimMinerals, contestDeposits, and reserve, the stock its orders hold, which the
 -- industry module's deals leave alone.

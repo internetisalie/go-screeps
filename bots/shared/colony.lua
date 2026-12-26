@@ -11,6 +11,7 @@ local RoomPlanner <const> = require("planner")
 local DefenseManager <const> = require("defense")
 
 local CpuBudget <const> = require("cpu_budget")
+local Goals <const> = require("goals")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 ---@class RoleCounts
@@ -300,10 +301,9 @@ end
 ---A colony takes on its first remote only when CPU leaves room for it; one
 ---that already mines a remote may keep it, or move to a better one.
 ---@return string|nil
-function Colony:updateRemoteRoom()
+function Colony:chooseRemoteRoom()
     local adj = Colony.getAdjacentRoomNames(self.room.name)
     if #adj == 0 then
-        self.memory.remoteRoom = nil
         return nil
     end
     local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
@@ -318,12 +318,11 @@ function Colony:updateRemoteRoom()
             end
         end
     end
-    if chosen and not (self.memory.remoteEstablished or self.memory.remoteRoom) then
+    if chosen and not (self.memory.remoteEstablished or Goals.target(self.memory, "remote")) then
         if not CpuBudget.canGrowNow() then
             chosen = nil
         end
     end
-    self.memory.remoteRoom = chosen
     if chosen then
         self.memory.remoteEstablished = true
     end
@@ -351,7 +350,7 @@ end
 ---first, and needs only 1 source.
 ---@param minerals? boolean
 ---@return string|nil
-function Colony:updateExpandRoom(minerals)
+function Colony:chooseExpandRoom(minerals)
     local gclLevel = (screeps.Game.gcl and screeps.Game.gcl.level) or 1
     local ownedCount = 0
     if screeps.Game.rooms then
@@ -362,20 +361,18 @@ function Colony:updateExpandRoom(minerals)
         end
     end
     -- Keep existing expansion target while it's newly claimed and still building its first Spawn.
-    local cur = self.memory.expandRoom
+    local cur = Goals.target(self.memory, "expand")
     if cur and screeps.Game.rooms and screeps.Game.rooms[cur] then
         local expRoom = screeps.Game.rooms[cur]
         if expRoom.controller and expRoom.controller.my then
             local sp = expRoom:find(screeps.FIND.MY_SPAWNS) or {}
             if #sp > 0 then
-                self.memory.expandRoom = nil
                 return nil
             end
             return cur
         end
     end
     if ownedCount >= gclLevel or not (cur or CpuBudget.canGrowNow()) then
-        self.memory.expandRoom = nil
         return nil
     end
     local adj = Colony.getAdjacentRoomNames(self.room.name)
@@ -395,14 +392,13 @@ function Colony:updateExpandRoom(minerals)
             end
         end
     end
-    self.memory.expandRoom = best
     return best
 end
 
 ---Identify an adjacent hostile-owned room for coordinated counter-assault waves.
 ---@return string|nil
 ---@param waveHeal? integer the hits a tick the room's wave can heal; nil: towers are not weighed
-function Colony:updateAttackTarget(waveHeal)
+function Colony:chooseAttackTarget(waveHeal)
     local myOwner = (self.room.controller and self.room.controller.owner and self.room.controller.owner.username) or nil
     local adj = Colony.getAdjacentRoomNames(self.room.name)
     local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
@@ -422,7 +418,6 @@ function Colony:updateAttackTarget(waveHeal)
             break
         end
     end
-    self.memory.attackTarget = enemyRoom
     return enemyRoom
 end
 

@@ -2,8 +2,8 @@
 local screeps <const> = require("screeps")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
-local Hive <const> = require("hive")
 local Compose <const> = require("compose")
+local Goals <const> = require("goals")
 
 -- Values for the arbiter, energy per tick. A remote source yields 10 per tick reserved and 5
 -- unreserved; half of it is spent bringing it home.
@@ -14,7 +14,7 @@ local RESERVE_LAPSE <const> = 1000 -- reservation ticks left below which renewin
 local TRAVEL <const> = 50
 
 local function remoteTarget(c)
-    return { targetRoom = c.memory.remoteRoom }
+    return { targetRoom = Goals.target(c.memory, "remote") }
 end
 
 ---@type StrategyModule
@@ -40,13 +40,19 @@ function M.sense(c)
     c.facts.scoutNeighbours = true
 end
 
+---The remote goal: the neighbour worth mining, if any.
+---@param c Colony
+function M.goals(c)
+    local room = c:chooseRemoteRoom()
+    return room and { { name = "remote", target = room } } or nil
+end
+
 ---Remote miners, haulers, a builder and a reserver for the remote room while the home room is
 ---safe.
 ---@param c Colony
 function M.wants(c, energyCap)
-    c:updateRemoteRoom()
     local rcl, want = c.rcl, {}
-    local remote = c.memory.remoteRoom
+    local remote = Goals.target(c.memory, "remote")
     if rcl >= 2 and energyCap >= 450 and c.facts.threatLevel == 0 and remote then
         local rIntel = screeps.Memory and screeps.Memory.roomIntel and screeps.Memory.roomIntel[remote]
         local remoteSources = (rIntel and rIntel.sources) or 1
@@ -69,7 +75,7 @@ end
 ---Wants: remote miners and haulers by the energy they bring home, a builder, and a reserver;
 ---renewing a reservation the remote's miners depend on is a need.
 function M.requests(c)
-    local out, remote = {}, c.memory.remoteRoom
+    local out, remote = {}, Goals.target(c.memory, "remote")
     local intel = remote and screeps.Memory.roomIntel and screeps.Memory.roomIntel[remote]
     local sources = (intel and intel.sources) or 1
     local mine = function(body) return math.min(10, 2 * Compose.parts(body, screeps.PART.WORK)) * REMOTE_SHARE end
@@ -94,11 +100,6 @@ function M.requests(c)
         return Compose.want("reserver", RESERVE_VALUE * sources, "reserving " .. tostring(remote), { travel = TRAVEL })
     end)
     return out
-end
-
-function M.report(c)
-    local name, r = c.room.name, c.memory.remoteRoom
-    Hive.notice(screeps.Memory, 'remote:' .. name, r, r and string.format('%s: remote mining %s', name, r))
 end
 
 return M

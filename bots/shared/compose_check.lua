@@ -3,7 +3,7 @@
 
 local MODULE_FIELDS <const> = {
     name = "string", roles = "table", needs = "table", provides = "table",
-    adopt = "function", sense = "function", wants = "function", urgent = "function",
+    adopt = "function", sense = "function", goals = "function", wants = "function", urgent = "function",
     requests = "function", decorate = "function", run = "function", report = "function",
 }
 

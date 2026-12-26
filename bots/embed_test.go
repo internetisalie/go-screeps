@@ -181,15 +181,15 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 	if !ok {
 		t.Fatalf("package.preload table missing")
 	}
-	check, err := fs.ReadFile(shared.Lib, "compose_check.lua")
-	if err != nil {
-		t.Fatal(err)
+	files := map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose}
+	for _, name := range []string{"compose_check", "arbiter", "goals", "plans"} {
+		src, err := fs.ReadFile(shared.Lib, name+".lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[name] = src
 	}
-	arbiter, err := fs.ReadFile(shared.Lib, "arbiter.lua")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, src := range map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose, "compose_check": check, "arbiter": arbiter} {
+	for name, src := range files {
 		fn, err := loadChunk(r, name+".lua", src, rt.TableValue(r.GlobalEnv()))
 		if err != nil {
 			t.Fatal(err)
@@ -770,6 +770,7 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		{"haulers", "haulers.lua"},
 		{"claims", "claims.lua"},
 		{"plans", "plans.lua"},
+		{"goals", "goals.lua"},
 		{"haul_plan", "haul_plan.lua"},
 		{"build_plan", "build_plan.lua"},
 		{"builders", "builders.lua"},

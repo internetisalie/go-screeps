@@ -371,7 +371,7 @@ function test_starter_crosses_elsewhere_when_landing_is_blocked()
     }
     sim.memory("Starter", {
         roomIntel = { W9N6 = { sources = 1, hostiles = 0, structures = 0, lastSeen = 0 } },
-        rooms = { W9N5 = { remoteRoom = "W9N6", remoteEstablished = true } },
+        rooms = { W9N5 = { goals = { remote = { target = "W9N6", since = 0, expires = 1000 } }, remoteEstablished = true } },
     })
     local _, crossings = track(name, 30)
     local c = sim.get(name)
@@ -443,7 +443,7 @@ function test_starter_remote_creeps_pass_head_on_in_a_corridor()
     }
     sim.memory("Starter", {
         roomIntel = { W8N5 = { sources = 1, hostiles = 0, structures = 0, lastSeen = 0 } },
-        rooms = { W9N5 = { remoteRoom = "W8N5", remoteEstablished = true } },
+        rooms = { W9N5 = { goals = { remote = { target = "W8N5", since = 0, expires = 1000 } }, remoteEstablished = true } },
     })
     for _ = 1, 80 do
         sim.tick()

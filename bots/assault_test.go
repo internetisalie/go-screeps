@@ -7,14 +7,14 @@ import (
 	rt "github.com/internetisalie/golua/runtime"
 )
 
-// TestAssaultTarget covers which neighbour an assault goes for (colony.lua updateAttackTarget,
+// TestAssaultTarget covers which neighbour an assault goes for (colony.lua chooseAttackTarget,
 // mod/assault.lua): not one in safe mode, where nothing can be hurt, nor one whose towers, even at
 // their weakest, hit harder than the wave's healers heal. Room intel records both.
 func TestAssaultTarget(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/assault"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/assault"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -55,7 +55,7 @@ sc.Game = { time = 1000, rooms = { W9N7 = home }, cpu = { limit = 20, bucket = 9
 	map = { describeExits = function() return { ['7'] = 'W8N7' } end } }
 local function target(intel, heal)
 	sc.Memory = { rooms = {}, roomIntel = { W8N7 = intel }, cpuAvg = 0.1 }
-	return Colony.new(home):updateAttackTarget(heal)
+	return Colony.new(home):chooseAttackTarget(heal)
 end
 check(target({ owner = 'Other', structures = 3, towers = 1 }, 240), 'W8N7', 'a tower 240 heal outlasts')
 check(target({ owner = 'Other', structures = 3, towers = 2 }, 240), nil, 'two towers out-hit 240 heal')
@@ -65,8 +65,8 @@ check(target({ owner = 'Other', structures = 3, safeUntil = 1000 }, 240), 'W8N7'
 
 -- The module weighs the towers against the wave its capacity builds.
 local passed
-M.wants({ rcl = 7, facts = {}, memory = {}, updateAttackTarget = function(_, heal) passed = heal end }, 5300)
-check(passed, 240, 'wants passes the wave heal')
+M.goals({ rcl = 7, facts = {}, memory = {}, chooseAttackTarget = function(_, heal) passed = heal end }, 5300)
+check(passed, 240, 'goals passes the wave heal')
 `)
 	if err != nil {
 		t.Fatal(err)

@@ -3,6 +3,7 @@
 
 local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
+local Goals <const> = require("goals")
 local scanRoom <const> = require("room_scan")
 local structuresOf <const> = require("structures")
 local runBuilderOrder <const> = require("builder_orders")
@@ -29,7 +30,7 @@ function CreepAgent:remoteBuilder()
     local rmem = screeps.Memory and screeps.Memory.rooms and screeps.Memory.rooms[homeRoom]
     local now = screeps.Game.time or 0
     if room.name == homeRoom then
-        self.memory.targetRoom = rmem and rmem.remoteRoom or nil
+        self.memory.targetRoom = Goals.target(rmem, "remote")
     end
     local targetRoom = self.memory.targetRoom
     -- Sent home by an idle or hostile remote: help here for a while, or it is straight back
