@@ -127,18 +127,39 @@ those it would have the colony hold, then every module's `wants` staffs them. Th
 | `remote` | remotes | the neighbour to mine |
 | `expand` | expansion | the room to claim, until its first spawn stands |
 | `attack` | assault | the hostile neighbour to send waves at |
+| `deposit` | deposits | the highway deposit to work ([rules](bots.md#starter)) |
 
-Roles and modules read them with `Goals.target(memory, name)`; the goals are the only place these rooms
+Roles and modules read them with `Goals.target(memory, name)`; the goals are the only place these targets
 are kept. A goal proposed again is refreshed. It ends when it is no longer proposed (`dropped`), when its
 target changes (`replaced`), or 30 ticks after its last refresh (`lapsed`), so a colony whose reviews stop
 does not go on serving a goal chosen long ago. The decision log says when each is set and ends, with the
 reason, and `Memory.plans` counts both, which `sim-bench -outcomes` prints.
 
-**Commitment.** A goal has no hold time beyond its lease. The rooms chosen are steady without one: over
+**Commitment.** No goal has a hold time beyond its lease, but the `deposit` goal is easier to keep than to
+set, because giving it up costs what was spent on it: its creeps are away for most of their lives. When a
+raider at home, or any creep by the deposit, ended it, 245 of 300 deposit creeps in six matches were called
+home and recycled early, and 49 of 92 harvesters harvested nothing. So a colony starts on a deposit only with
+no threat and no room to claim, and then keeps it until it is gone, claimed, guarded or too slow. On the
+industry preset, starter against starter for 30,000 ticks, paired by seed (each colony, mean difference ±
+standard error against ending it at once):
+
+| | Ended at once | Kept, seeds 21–50 |
+|---|---|---|
+| Upgrade and build progress | 1,152,762 | +36,200 ± 20,000 (+3.1%) |
+| Build progress | 407,849 | +21,700 ± 10,500 (+5.3%) |
+| Energy delivered | 1,485,835 | −19,300 ± 18,500 (−1.3%) |
+| Deposit units | 3,281 | +370 ± 420 (+11%) |
+
+The rule was picked from three on seeds 1–20, where it gained 2.9% ± 1.7% in progress. It is no better in
+progress than working no deposits (seeds 1–20: −0.2% ± 1.5% for upgrading and building together), but makes 16% more
+commodities and ends with 26% more credits.
+
+The rooms chosen are steady without one: over
 seeds 1–4, 40,000 ticks each, the starter changes its remote room 12 times and its expansion room 24. What
 does flip is not a goal: the threat at home (2,651 changes, 2,513 of them within 100 ticks, as raiders
 step on and off the border), remote staffing with it (2,246), and extra upgraders (2,754) and builders
-(773), as unspent energy crosses its one threshold. Holding these steady does not pay. Against this
+(773), as unspent energy crosses its one threshold. Holding these steady does not pay: nothing
+already spent is lost when they flip. Against this
 version over 30 seeds of 45,000 ticks, paired by seed (mean difference ± standard error, the starter):
 
 | Rule | Energy per tick (59.97) | Energy over the last 1,000 ticks (95,180) |

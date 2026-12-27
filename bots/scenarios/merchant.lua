@@ -83,7 +83,7 @@ function test_merchant_contests_a_deposit_beside_an_unarmed_rival()
     local id = depositColony("Merchant", "merchant")
     for _ = 1, 300 do
         sim.tick()
-        if sim.memory("Merchant").rooms.W9N7.deposit == id then
+        if ((sim.memory("Merchant").rooms.W9N7.goals or {}).deposit or {}).target == id then
             return
         end
     end
@@ -95,7 +95,7 @@ function test_starter_leaves_a_deposit_beside_a_rival()
     local id = depositColony("Starter", "starter")
     for _ = 1, 300 do
         sim.tick()
-        assert(sim.memory("Starter").rooms.W9N7.deposit == nil, "the starter chose the deposit")
+        assert((sim.memory("Starter").rooms.W9N7.goals or {}).deposit == nil, "the starter chose the deposit")
     end
     assert((sim.memory("Starter").deposits or {})[id], "the starter never saw the deposit")
 end

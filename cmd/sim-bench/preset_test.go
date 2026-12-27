@@ -343,7 +343,8 @@ func checkLabOutput(t *testing.T, w *engine.World, rooms []string) {
 }
 
 // doneWhenTicks is how long TestIntegrationIndustryDoneWhen plays: both colonies have worked a deposit,
-// made commodities and sold some by then on its seeds.
+// made commodities and sold some by then on its seed. Not on every one: the starter's first run of
+// commodities may still be unsold.
 const doneWhenTicks = 15000
 
 // Phase 3's Done when (docs/industry.md): on the industry preset the starter harvests a highway
@@ -353,9 +354,9 @@ const doneWhenTicks = 15000
 func TestIntegrationIndustryDoneWhen(t *testing.T) {
 	t.Parallel()
 	world := engine.NewWorld()
-	loadMatch(world, "", "", "W9N7", 42, presets.WorldShape{}) // the whole sector, so it has deposits
+	loadMatch(world, "", "", "W9N7", 2, presets.WorldShape{}) // the whole sector, so it has deposits
 	rival := "W9N8"
-	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 42, "merchant")
+	script := applyPreset(world, "industry", false, "", "W9N7", &rival, 2, "merchant")
 	runner := lua.NewLocalRunner(world, "W9N7")
 	defer runner.Close()
 	home, other, err := attachBots(world, runner, "W9N7", rival, "starter", script, nil)

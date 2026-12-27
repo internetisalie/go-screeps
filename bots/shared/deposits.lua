@@ -4,6 +4,7 @@ local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
 local CreepAgent <const> = require("roles")
 local Hive <const> = require("hive")
+local Goals <const> = require("goals")
 
 local Deposits = {}
 
@@ -26,6 +27,9 @@ local CREEP_LIFE <const> = 1500
 -- life: two of the largest hauler loads, about the energy the harvester and a hauler cost at
 -- the NPC price of 5 a unit.
 Deposits.MIN_YIELD = 1000
+-- A deposit already worked is kept while a harvester would bring home this much: its creeps and
+-- the trip are paid for.
+Deposits.KEEP_YIELD = 500
 -- Another colony may take a deposit whose claim has not been renewed for this long.
 local CLAIM_TICKS <const> = 100
 -- Hostiles seen in a deposit room keep colonies away this long.
@@ -337,41 +341,44 @@ local function mineralIdle(c)
     return false
 end
 
----Whether a colony may work deposits: RCL 6 with a storage, no threat, and, to start, its own
----mineral mined first, which is nearer and safer; a deposit already worked is not given up
----while the mineral harvester is replaced.
+---Whether a colony may work deposits: RCL 6 with a storage and, to start, no threat and its own
+---mineral mined first, which is nearer and safer. A deposit already worked is not given up for a
+---raider at home or while the mineral harvester is replaced.
 ---@param c table
 ---@param working? boolean the colony works a deposit now
 ---@return boolean
 function Deposits.ready(c, working)
-    return c.rcl >= 6 and c.room.storage ~= nil and (c.facts.threatLevel or 0) == 0
-        and (working or not mineralIdle(c))
+    return c.rcl >= 6 and c.room.storage ~= nil
+        and (working or (c.facts.threatLevel or 0) == 0 and not mineralIdle(c))
 end
 
 ---Whether room had hostile creeps when last seen, HOSTILE_TICKS ago at most: any, or with
----contest only armed ones (a colony that contests deposits works beside a rival's harvesters).
-local function hostileRecently(room, now, contest)
+---armedOnly only armed ones.
+local function hostileRecently(room, now, armedOnly)
     local info = screeps.Memory.roomIntel and screeps.Memory.roomIntel[room]
-    local n = info and (contest and info.armed or info.hostiles) or 0
+    local n = info and (armedOnly and info.armed or info.hostiles) or 0
     return n > 0 and now - (info.lastSeen or 0) < HOSTILE_TICKS
 end
 
----The colony's deposit to work: the known one, within MAX_ROUTE_ROOMS, with no hostiles seen
----lately (no armed ones, when c.facts.contestDeposits) and not claimed by another colony, whose harvester would bring home the most, at
----least MIN_YIELD. Sets c.memory.deposit (its id), depositTravel and depositHaulers, and claims
----it, and depositWork, the harvester's WORK the choice assumed; clears them when none is worth
----working. Only from RCL 6 with a storage, while the colony has no threat. The harvester and
----haulers are sized to the room's energy capacity, not to what a roster run is given, which
----drops to the energy available while the economy is being rebuilt.
+---The deposit for the colony's deposit goal. One it works already it keeps until the deposit is
+---gone, another colony claims it, armed hostiles are seen there or a harvester would bring home
+---less than KEEP_YIELD: calling its creeps home for less loses the trip they were spawned for.
+---Else, unless it has a room to claim (the expand goal), the known one within MAX_ROUTE_ROOMS
+---whose harvester would bring home the most, at least MIN_YIELD, with no hostiles seen lately (no
+---armed ones, when c.facts.contestDeposits) and not claimed by another colony. Claims it, and sets
+---c.memory.depositTravel, depositHaulers and depositWork, the harvester's WORK the choice assumed;
+---clears them when there is none. The harvester and haulers are sized to the room's energy
+---capacity, not to what a roster run is given, which drops to the energy available while the
+---economy is being rebuilt.
 ---@param c table the colony
 ---@return string|nil id
 function Deposits.choose(c)
     local energyCap = c.room.energyCapacityAvailable or 0
     local mem, home, now = c.memory, c.room.name, screeps.Game.time or 0
-    local working = mem.deposit ~= nil
-    mem.deposit, mem.depositTravel, mem.depositHaulers, mem.depositWork = nil, nil, nil, nil
+    local current = Goals.target(mem, "deposit")
+    mem.depositTravel, mem.depositHaulers, mem.depositWork = nil, nil, nil
     local body = Deposits.harvesterBody(energyCap)
-    if not Deposits.ready(c, working) or not body then
+    if not Deposits.ready(c, current ~= nil) or not body or not current and Goals.get(mem, "expand") then
         return nil
     end
     local contest = c.facts ~= nil and c.facts.contestDeposits
@@ -379,11 +386,14 @@ function Deposits.choose(c)
     mem.depositWork = work
     for id, e in pairs(screeps.Memory.deposits or {}) do
         local claimed = e.colony and e.colony ~= home and now - (e.claimed or 0) < CLAIM_TICKS
-        if (e.decays or 0) > now and not claimed and not hostileRecently(e.room, now, contest) then
+        if (e.decays or 0) > now and not claimed and not hostileRecently(e.room, now, contest or id == current) then
             local rooms = Deposits.routeRooms(e, home, e.room)
             if rooms and rooms <= MAX_ROUTE_ROOMS then
                 local travel = Deposits.travelTicks(e, home, rooms)
                 local yield = Deposits.lifeYield(work, e.lastCooldown or 0, travel)
+                if id == current and yield >= Deposits.KEEP_YIELD then
+                    yield = math.huge
+                end
                 if yield >= bestYield then
                     best, bestYield, bestTravel = id, yield, travel
                 end
@@ -400,7 +410,7 @@ function Deposits.choose(c)
     local carry = 50 * countParts(Deposits.haulerBody(energyCap), screeps.PART.CARRY)
     local perTick = work / math.max(1, e.lastCooldown or 0)
     local haulers = math.ceil(perTick * (2 * bestTravel + ROOM_TICKS) / math.max(1, carry))
-    mem.deposit, mem.depositTravel = best, bestTravel
+    mem.depositTravel = bestTravel
     mem.depositHaulers = math.max(1, math.min(MAX_HAULERS, haulers))
     return best
 end
@@ -410,7 +420,8 @@ end
 ---@param work integer
 ---@return number
 function Deposits.rate(c, work)
-    local e = c.memory.deposit and (screeps.Memory.deposits or {})[c.memory.deposit]
+    local id = Goals.target(c.memory, "deposit")
+    local e = id and (screeps.Memory.deposits or {})[id]
     return e and work / math.max(1, e.lastCooldown or 0) or 0
 end
 
@@ -420,7 +431,8 @@ end
 local function stillWorked(creep)
     local home = creep.memory.room
     local rmem = home and screeps.Memory.rooms and screeps.Memory.rooms[home]
-    return rmem ~= nil and rmem.deposit ~= nil and rmem.deposit == creep.memory.deposit
+    local id = Goals.target(rmem, "deposit")
+    return id ~= nil and id == creep.memory.deposit
 end
 
 ---Go home and give the body back at a spawn.

@@ -3,7 +3,7 @@
 
 local sim = require("sim")
 
----An RCL 6 colony in W9N7 with a stocked storage and 20 full extensions (capacity 2,300), the
+---An RCL 6 colony in W9N7 with a stocked storage and 20 full extensions (capacity 1,300), the
 ---highway W10N7 beside it holding a deposit harvested `harvested` times over, and a scout there
 ---that sees it. Returns the deposit's id.
 local function colony(harvested)
@@ -17,6 +17,23 @@ local function colony(harvested)
     sim.creep { user = "Starter", room = "W10N7", x = 20, y = 20, name = "scout_test", body = { "move" },
         memory = { role = "scout", room = "W9N7", targetRoom = "W10N7" } }
     return sim.deposit { room = "W10N7", x = 25, y = 25, harvested = harvested }
+end
+
+---The deposit the colony's deposit goal is about, if it has one.
+local function goal()
+    local g = (sim.memory("Starter").rooms.W9N7.goals or {}).deposit
+    return g and g.target
+end
+
+---Give the colony the deposit goal id, as if it had chosen it, and a harvester out there.
+local function working(id)
+    local rooms = sim.memory("Starter").rooms
+    rooms.W9N7.goals = rooms.W9N7.goals or {}
+    rooms.W9N7.goals.deposit = { target = id, since = sim.time(), expires = sim.time() + 30 }
+    sim.memory("Starter", { rooms = rooms })
+    sim.creep { user = "Starter", room = "W10N7", x = 24, y = 24, name = "harvester_test",
+        body = { "work", "work", "work", "work", "work", "carry", "move", "move", "move", "move", "move", "move" },
+        memory = { role = "depositHarvester", room = "W9N7", deposit = id } }
 end
 
 ---How much of res W9N7's storage holds.
@@ -47,12 +64,12 @@ function test_starter_brings_home_a_fresh_deposit()
         local mem = sim.memory("Starter")
         res = res or ((mem.deposits or {})[id] or {}).type
         if res and stored(res) > 0 then
-            assert(mem.rooms.W9N7.deposit == id, "colony's deposit " .. tostring(mem.rooms.W9N7.deposit))
+            assert(goal() == id, "colony's deposit " .. tostring(goal()))
             return
         end
     end
     error("no " .. tostring(res) .. " in the storage after 3000 ticks; deposit " ..
-        tostring(sim.memory("Starter").rooms.W9N7.deposit))
+        tostring(goal()))
 end
 
 -- A deposit cooling down for 64 ticks a harvest gives a harvester well under 1,000 units over
@@ -63,35 +80,36 @@ function test_starter_leaves_a_slow_deposit()
     local mem = sim.memory("Starter")
     local e = (mem.deposits or {})[id]
     assert(e and e.lastCooldown == 64, "deposit not noted: " .. tostring(e and e.lastCooldown))
-    assert(mem.rooms.W9N7.deposit == nil, "colony works it")
+    assert(goal() == nil, "colony works it")
     assert(creepsWithRole("depositHarvester") == 0, "a deposit harvester was spawned")
 end
 
--- A deposit near the end of what pays (cooldown 15) is worked until the harvester the colony
--- can build would no longer bring home 1,000 units over its life; then, within 200 ticks, its
--- creeps go home and are recycled.
-function test_starter_stops_when_the_deposit_slows()
+-- A deposit cooling down for 15 ticks a harvest is not worth starting on, but a colony already
+-- working it goes on, though a rival's worker stands beside it and a raider is at home.
+function test_starter_keeps_a_deposit_it_works()
     local id = colony(3000)
-    local worked, dropped = false, nil
-    for t = 1, 4000 do
+    sim.tick(100)
+    assert(goal() == nil, "started on a slow deposit")
+    working(id)
+    sim.creep { user = "Rival", room = "W10N7", x = 26, y = 26, name = "rival_worker", body = { "work", "carry", "move" } }
+    sim.creep { user = "Rival", room = "W9N7", x = 45, y = 5, name = "rival_raider", body = { "tough", "attack", "move" } }
+    for t = 1, 100 do
         sim.tick()
-        local mem = sim.memory("Starter")
-        if mem.rooms.W9N7.deposit == id then
-            worked, dropped = true, nil
-        elseif worked then
-            if not dropped then
-                dropped = t
-                local cd, work = mem.deposits[id].lastCooldown, mem.rooms.W9N7.depositWork
-                assert(cd > 15 and work * (1500 - 50) / cd < 1000, "stopped at cooldown " .. cd .. " with " .. work .. " WORK")
-            end
-            if creepsWithRole("depositHarvester") == 0 and creepsWithRole("depositHauler") == 0 then
-                return
-            end
-            assert(t - dropped < 200, "deposit creeps still out 200 ticks after the colony dropped it")
-        end
+        assert(goal() == id, "gave the deposit up after " .. t .. " ticks")
     end
-    error("worked " .. tostring(worked) .. "; deposit " .. tostring(sim.memory("Starter").rooms.W9N7.deposit) ..
-        ", harvesters " .. creepsWithRole("depositHarvester") .. ", haulers " .. creepsWithRole("depositHauler"))
+end
+
+-- One that has slowed to 64 ticks a harvest is given up at the next review, and its harvester
+-- goes home and is recycled.
+function test_starter_gives_up_a_deposit_that_slows()
+    local id = colony(10000)
+    sim.tick(100)
+    working(id)
+    for _ = 1, 300 do
+        sim.tick()
+        if goal() == nil and creepsWithRole("depositHarvester") == 0 then return end
+    end
+    error("goal " .. tostring(goal()) .. ", harvesters " .. creepsWithRole("depositHarvester"))
 end
 
 -- No creep has seen the highway three rooms off, past where the colony's scout goes for

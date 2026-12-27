@@ -261,12 +261,13 @@ rooms and can go in either order; Phase 5 needs both.
    creep is read from its `_move`.
 6. **`starter` deposits.** Done: the `deposits` module (`bots/shared/mod/deposits.lua`,
    `bots/shared/deposits.lua`) scouts the highway rooms within 10 rooms by route, records their
-   deposits in `Memory.deposits`, and works the one whose harvester would bring home the most over
+   deposits in `Memory.deposits`, and holds a `deposit` goal for the one whose harvester would bring home the most over
    its life (at least 1,000 units) with a harvester and 1–3 haulers, routed round keeper and foreign
-   rooms, until it no longer pays; it starts once the room's own mineral is being mined. Scenarios
+   rooms, until it brings home under 500; it starts once the room's own mineral is being mined
+   and the colony has no room to claim. Scenarios
    in `bots/scenarios/deposits.lua` (with `sim.deposit`), rules in `bots/deposits_test.go`. On the
-   industry preset (seed 42) the two colonies harvest 5,260 and 3,580 units from deposits in 20,000
-   ticks.
+   industry preset a colony harvests about 3,650 units from deposits in 30,000 ticks (starter against
+   starter, seeds 21–50).
    [bots.md](bots.md#starter) has the rules.
 7. **`starter` factory.** Done (`bots/shared/factory.lua`): the planner places the factory beside
    the storage at RCL 7; the colony turns deposit resources into their first commodity (making the

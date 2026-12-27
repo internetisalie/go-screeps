@@ -60,8 +60,9 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
    haulers and builders do in the remote room is left. First the same decisions as plans
    (architecture), then better ones (thinking). Creep roles extracted with scenario tests for their transitions (CQ-15) as part of it.
 2. **Operational tier.** Each colony holds [goals](strategy.md#goals) that expire unless refreshed: the
-   rooms to mine remotely, claim and attack. They need no hold time: holding defence and surplus
-   spending steady against passing changes does not play better ([commitment](strategy.md#goals)). The arbiter
+   rooms to mine remotely, claim and attack, and the highway deposit to work. A goal is kept through
+   passing changes only where giving it up wastes what was spent on it, as with a deposit; holding
+   defence and surplus spending steady does not play better ([commitment](strategy.md#goals)). The arbiter
    still picks each creep, to serve the goals. Each room reviews its goals every 10 ticks, rooms offset
    from one another (`bots/shared/process.lua`). The question of spending once the industry preset's stored
    energy is gone is answered here.

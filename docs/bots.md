@@ -273,14 +273,18 @@ at RCL 6+ (it takes the mineral to the nearer of the storage and the terminal), 
 creeps below, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
 
-**Deposits** (`bots/shared/deposits.lua`, `mod/deposits.lua`): from RCL 6 with a storage and no threat
-(and, to start, the room's own mineral being mined), a `depositScout` (one MOVE) visits the highway rooms within 10 rooms by
+**Deposits** (`bots/shared/deposits.lua`, `mod/deposits.lua`): from RCL 6 with a storage (and, to start, no
+threat and the room's own mineral being mined), a `depositScout` (one MOVE) visits the highway rooms within 10 rooms by
 route that nobody has looked at for 5,000 ticks, nearest first; every creep's room is recorded
-(`Deposits.record` in `everyRoom`) in `Memory.deposits` and `Memory.highways`. The colony works the deposit
+(`Deposits.record` in `everyRoom`) in `Memory.deposits` and `Memory.highways`. The colony's
+`deposit` goal is the one
 whose harvester (5–20 WORK, 2 CARRY, a MOVE more than WORK; sized to the room's energy capacity) would bring
 home the most over its life, `WORK × (1500 − travel) ÷ lastCooldown`, at least 1,000 units; travel is
 what the colony's last creep there measured on its way out, else 50 ticks a room. A deposit another colony claimed in the last 100 ticks, or whose room had hostiles in the last
-300 (armed ones only, for the merchant), is skipped. One `depositHarvester` and 1–3 `depositHaulers` (4–16 CARRY/MOVE pairs, enough for the
+300 (armed ones only, for the merchant), is skipped, and a colony with a room to claim (the `expand` goal)
+starts on none. A deposit it already works it keeps, though a better one appears, a raider is at home or an
+unarmed creep stands there, until it is gone or claimed, armed hostiles are seen there, or a harvester would
+bring home under 500. One `depositHarvester` and 1–3 `depositHaulers` (4–16 CARRY/MOVE pairs, enough for the
 round trip) go there; the harvester hands what it harvests to a hauler beside it, and the haulers deliver to
 the storage, or the terminal when the storage is full, setting off home once they have only the trip out
 plus 50 ticks of life left. Deposit creeps travel by `Game.map.findRoute` round
@@ -485,7 +489,7 @@ and deposits modules with no assault, plus `market` (`bots/shared/mod/market.lua
   there in the last 300 ticks (room intel's `armed`), so the merchant works a deposit beside a rival's
   harvesters, where the starter leaves it.
 
-On the industry preset (seed 42, 15,000 ticks, `-rival-bot merchant`) the starter bought 1,300 units
+On the industry preset (seed 2, 15,000 ticks, `-rival-bot merchant`) the starter bought 995 units
 from the merchant's orders, and both worked the same deposit (`TestIntegrationIndustryDoneWhen`). Both bots ran
 with no errors; the merchant's mean CPU was 2.43.
 

@@ -3,6 +3,7 @@
 local screeps <const> = require("screeps")
 local Deposits <const> = require("deposits")
 local PowerBanks <const> = require("powerbanks")
+local Goals <const> = require("goals")
 local Hive <const> = require("hive")
 local Compose <const> = require("compose")
 local structuresOf <const> = require("structures")
@@ -15,7 +16,7 @@ local SHARE <const> = 0.5
 local SCOUT_VALUE <const> = 1
 
 local function sent(c)
-    return { deposit = c.memory.deposit, travel = c.memory.depositTravel }
+    return { deposit = Goals.target(c.memory, "deposit"), travel = c.memory.depositTravel }
 end
 
 ---Whether the colony goes after power banks: the bot composes the powerbanks module (its sense
@@ -55,14 +56,20 @@ local M = {
     },
 }
 
+---The deposit goal: the highway deposit to work (Deposits.choose).
+function M.goals(c)
+    local id = Deposits.choose(c)
+    return id and { { name = "deposit", target = id } } or nil
+end
+
 ---A scout while a highway room near the colony is unseen lately and it has no observer to look;
----a harvester and its haulers while the colony has a deposit worth working (Deposits.choose).
+---a harvester and its haulers while the colony has a deposit goal.
 function M.wants(c)
     local want = {}
     if watching(c) and not observer(c) and Deposits.scoutTarget(c.room.name, nil, highwayTTL(c)) then
         want.depositScout = 1
     end
-    if Deposits.choose(c) then
+    if Goals.target(c.memory, "deposit") then
         want.depositHarvester, want.depositHauler = 1, c.memory.depositHaulers
     end
     return want
@@ -102,7 +109,7 @@ function M.run(c)
 end
 
 function M.report(c)
-    local name, id = c.room.name, c.memory.deposit
+    local name, id = c.room.name, Goals.target(c.memory, "deposit")
     local e = id and (screeps.Memory.deposits or {})[id]
     Hive.notice(screeps.Memory, 'deposit:' .. name, id,
         e and string.format('%s: working the %s deposit in %s (last cooldown %d)', name, e.type, e.room, e.lastCooldown or 0))

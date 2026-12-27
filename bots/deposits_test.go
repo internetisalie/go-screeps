@@ -87,9 +87,43 @@ check(D.ready(colony({ threat = 1 })), false, "a threat")
 check(D.ready(colony({ mineral = 100, extractor = true })), false, "its mineral unmined")
 check(D.ready(colony({ mineral = 100, extractor = true, counts = { mineralHarvester = 1 } })), true, "its mineral mined")
 check(D.ready(colony({ mineral = 100, extractor = true }), true), true, "working one: the mineral harvester is being replaced")
-check(D.ready(colony({ threat = 1 }), true), false, "working one: a threat")
+check(D.ready(colony({ threat = 1 }), true), true, "working one: a threat")
 check(D.ready(colony({ mineral = 0, extractor = true })), true, "its mineral spent")
 check(D.ready(colony({ mineral = 100 })), true, "no extractor")
+
+-- Deposits.choose: what starts the colony on a deposit, and what ends one it works. 14 WORK 50
+-- ticks away bring home 1,015 units at cooldown 20, 507 at 40 and 495 at 41.
+sc.Game.time = 1000
+local function choose(o)
+    local c = colony({ threat = o.threat })
+    c.room.energyCapacityAvailable = 2300
+    c.memory = { goals = {} }
+    for name, target in pairs(o.goals or {}) do c.memory.goals[name] = { target = target, since = 1, expires = 1010 } end
+    sc.Memory.deposits = {}
+    for id, cooldown in pairs(o.deposits) do
+        sc.Memory.deposits[id] = { room = "D" .. id, lastCooldown = cooldown, decays = o.decays or 5000,
+            colony = o.claimedBy, claimed = o.claimedBy and 990, routes = { [c.room.name] = 1 } }
+    end
+    sc.Memory.roomIntel = { Da = { hostiles = o.hostiles or 0, armed = o.armed or 0, lastSeen = 900 } }
+    return D.choose(c), c.memory
+end
+local held = { deposit = "a" }
+check(choose({ deposits = { a = 20 } }), "a", "starts on one worth the trip")
+check(choose({ deposits = { a = 21 } }), nil, "not on a slower one")
+check(choose({ deposits = { a = 5 }, goals = { expand = "W1N1" } }), nil, "not with a room to claim")
+check(choose({ deposits = { a = 5 }, threat = 1 }), nil, "not under a threat")
+check(choose({ deposits = { a = 5 }, hostiles = 1 }), nil, "not beside a hostile")
+check(choose({ deposits = { a = 40 }, goals = held }), "a", "keeps one that has slowed")
+check(choose({ deposits = { a = 41 }, goals = held }), nil, "until it is too slow")
+check(choose({ deposits = { a = 40, b = 5 }, goals = held }), "a", "keeps it though another is better")
+check(choose({ deposits = { a = 41, b = 5 }, goals = held }), "b", "too slow: takes the other")
+check(choose({ deposits = { a = 5 }, goals = { deposit = "a", expand = "W1N1" } }), "a", "keeps it with a room to claim")
+check(choose({ deposits = { a = 5 }, goals = held, threat = 1, hostiles = 1 }), "a", "keeps it through a raid, beside a worker")
+check(choose({ deposits = { a = 5 }, goals = held, hostiles = 1, armed = 1 }), nil, "armed hostiles end it")
+check(choose({ deposits = { a = 5 }, goals = held, claimedBy = "Z" }), nil, "another colony's claim ends it")
+check(choose({ deposits = { a = 5 }, goals = held, decays = 1000 }), nil, "it is gone")
+local _, m = choose({ deposits = { a = 5 }, goals = held, decays = 1000 })
+check(m.depositHaulers, nil, "no haulers for none")
 
 -- Deposits.armed: only a live ATTACK or RANGED_ATTACK part makes a hostile one to flee.
 local function creep(...) local body = {} for i, p in ipairs({...}) do body[i] = { type = p[1], hits = p[2] } end return { body = body } end
