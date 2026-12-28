@@ -363,9 +363,10 @@ end
 ---The deposit for the colony's deposit goal. One it works already it keeps until the deposit is
 ---gone, another colony claims it, armed hostiles are seen there or a harvester would bring home
 ---less than KEEP_YIELD: calling its creeps home for less loses the trip they were spawned for.
----Else, unless it has a room to claim (the expand goal), the known one within MAX_ROUTE_ROOMS
----whose harvester would bring home the most, at least MIN_YIELD, with no hostiles seen lately (no
----armed ones, when c.facts.contestDeposits) and not claimed by another colony. Claims it, and sets
+---Else, unless it has worked none and has a room to claim (the expand goal), the known one within
+---MAX_ROUTE_ROOMS whose harvester would bring home the most, at least MIN_YIELD, with no hostiles
+---seen lately (no armed ones, when c.facts.contestDeposits) and not claimed by another colony.
+---Claims it, and sets
 ---c.memory.depositTravel, depositHaulers and depositWork, the harvester's WORK the choice assumed;
 ---clears them when there is none. The harvester and haulers are sized to the room's energy
 ---capacity, not to what a roster run is given, which drops to the energy available while the

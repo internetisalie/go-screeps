@@ -115,6 +115,34 @@ assert(expand()=='W4N5','a chosen claim target is kept')
 sc.Memory.roomIntel.W4N5.hostiles=1
 assert(remote()=='W6N5','an established colony may move its remote')
 
+-- A neighbour we own without a spawn is the target when there is no room to claim, unless hostiles
+-- are there or another colony is building there; with its spawn up the goal is done.
+do
+  local gcl, intel, spawns, raiders = sc.Game.gcl.level, sc.Memory.roomIntel.W6N5.hostiles, {}, {}
+  sc.Game.gcl.level=2
+  sc.Game.rooms.W4N5={name='W4N5',controller={my=true,level=1},find=function(_,what) return what==sc.FIND.MY_SPAWNS and spawns or raiders end}
+  sc.Game.time=sc.Game.time+30 -- past any lease
+  raiders={{}}
+  assert(expand()==nil,'not while hostiles are there')
+  raiders={}
+  local avg=sc.Memory.cpuAvg
+  sc.Memory.cpuAvg=0.1; sc.Game.gcl.level=9; sc.Memory.roomIntel.W6N5={sources=2}
+  assert(expand()=='W6N5','a room to claim comes first')
+  sc.Memory.roomIntel.W6N5={sources=1}
+  assert(expand()=='W4N5','with none to claim')
+  sc.Game.time=sc.Game.time+30
+  sc.Memory.cpuAvg=avg; sc.Game.gcl.level=2
+  assert(expand()=='W4N5','a claimed room without a spawn is taken up again')
+  sc.Game.time=sc.Game.time+30
+  sc.Memory.rooms.W3N5={goals={expand={target='W4N5',since=1,expires=sc.Game.time+30}}}
+  assert(expand()==nil,'another colony builds there')
+  sc.Memory.rooms.W3N5=nil
+  assert(expand()=='W4N5')
+  spawns={{}}
+  assert(expand()==nil,'its spawn stands')
+  sc.Game.rooms.W4N5=nil; sc.Game.gcl.level=gcl; sc.Memory.roomIntel.W6N5.hostiles=intel
+end
+
 -- A drained bucket closes growth whatever the average.
 sc.Memory.cpuAvg=0.1; sc.Game.cpu.bucket=100
 assert(not B.canGrow(sc.Game,sc.Memory),'no growth below the bucket floor')

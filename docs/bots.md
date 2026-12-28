@@ -268,7 +268,7 @@ damage; while energy goes unspent and a site is for a spawn, extension, tower, c
 one more each time instead of an upgrader, up to 4; `builders`), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
-expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, a mineral harvester
+expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows ([lost rooms](strategy.md#goals)), a mineral harvester
 at RCL 6+ (it takes the mineral to the nearer of the storage and the terminal), a hub creep once the storage and terminal stand (it also loads and empties the labs; a need, `TestHubIsANeed`), the deposit
 creeps below, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.
@@ -284,7 +284,7 @@ what the colony's last creep there measured on its way out, else 50 ticks a room
 300 (armed ones only, for the merchant), is skipped, and a colony with a room to claim (the `expand` goal)
 starts on none. A deposit it already works it keeps, though a better one appears, a raider is at home or an
 unarmed creep stands there, until it is gone or claimed, armed hostiles are seen there, or a harvester would
-bring home under 500. One `depositHarvester` and 1–3 `depositHaulers` (4–16 CARRY/MOVE pairs, enough for the
+bring home under 500; it then moves on to the next deposit worth starting, whatever is at home. One `depositHarvester` and 1–3 `depositHaulers` (4–16 CARRY/MOVE pairs, enough for the
 round trip) go there; the harvester hands what it harvests to a hauler beside it, and the haulers deliver to
 the storage, or the terminal when the storage is full, setting off home once they have only the trip out
 plus 50 ticks of life left. Deposit creeps travel by `Game.map.findRoute` round

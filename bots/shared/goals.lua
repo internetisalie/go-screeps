@@ -78,7 +78,7 @@ function M.review(memory, room, proposals)
         if not g then
             g = { target = p.target, since = now, expires = now }
             goals[p.name] = g
-            plans.made("goal " .. p.name, p.target or "set")
+            plans.made("goal " .. p.name, "set")
             Hive.notice(screeps.Memory, "goal:" .. room .. ":" .. p.name, p.target or true,
                 string.format("%s: goal %s%s", room, p.name, p.target and (" " .. p.target) or ""))
         end

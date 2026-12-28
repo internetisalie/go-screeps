@@ -139,9 +139,10 @@ reason, and `Memory.plans` counts both, which `sim-bench -outcomes` prints.
 set, because giving it up costs what was spent on it: its creeps are away for most of their lives. When a
 raider at home, or any creep by the deposit, ended it, 245 of 300 deposit creeps in six matches were called
 home and recycled early, and 49 of 92 harvesters harvested nothing. So a colony starts on a deposit only with
-no threat and no room to claim, and then keeps it until it is gone, claimed, guarded or too slow. On the
-industry preset, starter against starter for 30,000 ticks, paired by seed (each colony, mean difference ±
-standard error against ending it at once):
+no threat and no room to claim, and then keeps it until it is gone, claimed, guarded or too slow, when it
+moves on to another. Holding that move to the rules for a first deposit changes 2 of 30 matches (progress
++0.2% ± 0.2%), so it is not done. On the industry preset, starter against starter for 30,000 ticks, paired by seed (each colony, mean difference ± standard error
+against ending it at once):
 
 | | Ended at once | Kept, seeds 21–50 |
 |---|---|---|
@@ -154,7 +155,13 @@ The rule was picked from three on seeds 1–20, where it gained 2.9% ± 1.7% in 
 progress than working no deposits (seeds 1–20: −0.2% ± 1.5% for upgrading and building together), but makes 16% more
 commodities and ends with 26% more credits.
 
-The rooms chosen are steady without one: over
+**Lost rooms.** An own room that borders an enemy often loses its only spawn, and the enemy comes back. The
+`expand` goal takes a fresh room first, and rebuilds a neighbour without a spawn only when there is none to
+claim and no hostile stands in it. On the industry preset (seeds 21–50, 30,000 ticks) that gives 3.6% ± 0.9%
+more upgrading and building than never rebuilding, with 17% ± 7% fewer deposit units; rebuilding before
+claiming gives 1.1% ± 1.4% less.
+
+The rooms chosen are steady without a hold time: over
 seeds 1–4, 40,000 ticks each, the starter changes its remote room 12 times and its expansion room 24. What
 does flip is not a goal: the threat at home (2,651 changes, 2,513 of them within 100 ticks, as raiders
 step on and off the border), remote staffing with it (2,246), and extra upgraders (2,754) and builders

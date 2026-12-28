@@ -118,6 +118,8 @@ check(choose({ deposits = { a = 41 }, goals = held }), nil, "until it is too slo
 check(choose({ deposits = { a = 40, b = 5 }, goals = held }), "a", "keeps it though another is better")
 check(choose({ deposits = { a = 41, b = 5 }, goals = held }), "b", "too slow: takes the other")
 check(choose({ deposits = { a = 5 }, goals = { deposit = "a", expand = "W1N1" } }), "a", "keeps it with a room to claim")
+check(choose({ deposits = { a = 41, b = 5 }, goals = { deposit = "a", expand = "W1N1" } }), "b", "too slow: moves on, with a room to claim")
+check(choose({ deposits = { a = 41, b = 5 }, goals = held, threat = 1 }), "b", "too slow: moves on, under a threat")
 check(choose({ deposits = { a = 5 }, goals = held, threat = 1, hostiles = 1 }), "a", "keeps it through a raid, beside a worker")
 check(choose({ deposits = { a = 5 }, goals = held, hostiles = 1, armed = 1 }), nil, "armed hostiles end it")
 check(choose({ deposits = { a = 5 }, goals = held, claimedBy = "Z" }), nil, "another colony's claim ends it")

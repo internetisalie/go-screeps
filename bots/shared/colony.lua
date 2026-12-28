@@ -344,10 +344,30 @@ local function ownedMinerals()
     return out
 end
 
+---An adjacent room we own that has no spawn and no hostiles, and that no other colony's expand goal
+---is for: one whose spawns were destroyed, or claimed under a goal that lapsed.
+---@return string|nil
+function Colony:spawnlessNeighbour()
+    local building = {}
+    for name, rmem in pairs(screeps.Memory.rooms) do
+        local target = name ~= self.room.name and Goals.target(rmem, "expand")
+        if target then building[target] = true end
+    end
+    for _, name in ipairs(Colony.getAdjacentRoomNames(self.room.name)) do
+        local room = screeps.Game.rooms and screeps.Game.rooms[name]
+        if room and room.controller and room.controller.my and not building[name]
+            and #room:find(screeps.FIND.MY_SPAWNS) == 0
+            and #room:find(screeps.FIND.HOSTILE_CREEPS) == 0 then
+            return name
+        end
+    end
+end
+
 ---The room to claim next, when GCL permits and CPU leaves room for it; a target already chosen
 ---is kept: an unowned adjacent room with no hostiles and the most sources, at
 ---least 2; with minerals (c.facts.claimMinerals), one whose mineral we do not own yet comes
----first, and needs only 1 source.
+---first, and needs only 1 source. With none to claim, a neighbour already ours that lacks a spawn:
+---most lost theirs to an enemy next door, who comes back, so a fresh room is the better bet.
 ---@param minerals? boolean
 ---@return string|nil
 function Colony:chooseExpandRoom(minerals)
@@ -373,7 +393,7 @@ function Colony:chooseExpandRoom(minerals)
         end
     end
     if ownedCount >= gclLevel or not (cur or CpuBudget.canGrowNow()) then
-        return nil
+        return self:spawnlessNeighbour()
     end
     local adj = Colony.getAdjacentRoomNames(self.room.name)
     local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
@@ -392,7 +412,7 @@ function Colony:chooseExpandRoom(minerals)
             end
         end
     end
-    return best
+    return best or self:spawnlessNeighbour()
 end
 
 ---Identify an adjacent hostile-owned room for coordinated counter-assault waves.
