@@ -32,7 +32,9 @@ func (s *coloniesPaneState) dashboardSector(th *theme.Theme, center string, room
 	pinned := sectorMark{"★", "Bookmarked", sty.Status.Warning}
 	marks := map[string]sectorMark{}
 	for _, bot := range s.Widget().runner.BotSummaries() {
-		marks[bot.RemoteRoom] = remote
+		for _, room := range bot.RemoteRooms {
+			marks[room] = remote
+		}
 		if bot.RaidActive {
 			marks[bot.RaidTarget] = raid
 		}

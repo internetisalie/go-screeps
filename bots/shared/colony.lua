@@ -12,6 +12,7 @@ local DefenseManager <const> = require("defense")
 
 local CpuBudget <const> = require("cpu_budget")
 local Goals <const> = require("goals")
+local RemoteRooms <const> = require("remote_rooms")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
 ---@class RoleCounts
@@ -297,6 +298,9 @@ function Colony:findRoomNeedingScout()
     return best
 end
 
+-- The controller level a colony mines more than one room from.
+local MORE_REMOTES_LEVEL <const> = 2
+
 ---Select up to 1 adjacent unowned, safe room with sources for remote mining.
 ---A colony takes on its first remote only when CPU leaves room for it; one
 ---that already mines a remote may keep it, or move to a better one.
@@ -327,6 +331,61 @@ function Colony:chooseRemoteRoom()
         self.memory.remoteEstablished = true
     end
     return chosen
+end
+
+---Whether a neighbour may be mined, as last seen.
+local function mineable(info)
+    return info and (info.owner == nil or info.owner == "") and (info.hostiles or 0) == 0 and (info.sources or 0) > 0
+end
+
+---The rooms to mine besides the first: the neighbours with the most sources that no colony of ours
+---mines or is claiming. Each is taken on only when the CPU leaves room for it, then kept while it
+---stays fit.
+---@param first string the remote room chosen first
+---@return table<string, string> -- by goal name
+function Colony:chooseMoreRemotes(first)
+    local out = {} ---@type table<string, string>
+    if self.rcl < MORE_REMOTES_LEVEL then
+        return out
+    end
+    local taken = { [first] = true }
+    for name, rmem in pairs(screeps.Memory.rooms) do
+        local own = name == self.room.name
+        for _, goal in ipairs(RemoteRooms.GOALS) do
+            local target = not own and Goals.target(rmem, goal)
+            if target then taken[target] = true end
+        end
+        local claim = Goals.target(rmem, "expand")
+        if claim then taken[claim] = true end
+    end
+    local intel = screeps.Memory.roomIntel or {}
+    local free = {} ---@type string[]
+    for i = 2, #RemoteRooms.GOALS do
+        local goal = RemoteRooms.GOALS[i]
+        local cur = Goals.target(self.memory, goal)
+        if cur and not taken[cur] and mineable(intel[cur]) then
+            out[goal], taken[cur] = cur, true
+        else
+            free[#free + 1] = goal
+        end
+    end
+    local new = Goals.target(self.memory, RemoteRooms.GOALS[1]) and 0 or 1
+    for _, goal in ipairs(free) do
+        local held = Goals.target(self.memory, goal)
+        local best, bestSources = nil, 0
+        for _, name in ipairs(Colony.getAdjacentRoomNames(self.room.name)) do
+            local info = intel[name]
+            if not taken[name] and mineable(info) and info.sources > bestSources then
+                best, bestSources = name, info.sources
+            end
+        end
+        if not best or not (held or CpuBudget.canGrowNow(new)) then
+            break
+        end
+        new = new + (held and 0 or 1)
+        out[goal], taken[best] = best, true
+    end
+    return out
 end
 
 ---The mineral types of the rooms we own.

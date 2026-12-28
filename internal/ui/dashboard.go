@@ -147,7 +147,7 @@ func (s *coloniesPaneState) coloniesOverview(th *theme.Theme) core.Widget {
 	for i, r := range rooms {
 		for _, b := range strategies {
 			if b.Username == r.owner && b.HomeRoom == r.name {
-				r.target = b.RemoteRoom
+				r.target = strings.Join(b.RemoteRooms, ", ")
 				if b.RaidTarget != "" {
 					r.target = b.RaidTarget + " (raid)"
 				}

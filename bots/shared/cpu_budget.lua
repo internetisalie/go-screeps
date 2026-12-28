@@ -6,6 +6,7 @@
 -- under the limit with some margin.
 local screeps <const> = require("screeps")
 local Goals <const> = require("goals")
+local RemoteRooms <const> = require("remote_rooms")
 
 -- The average follows CPU over roughly the last 1/ALPHA ticks.
 local ALPHA <const> = 0.01
@@ -36,9 +37,11 @@ function M.roomsWorked(game, memory)
         end
     end
     for _, rmem in pairs(memory.rooms or {}) do
-        local remote = type(rmem) == "table" and Goals.target(rmem, "remote")
-        if remote and not seen[remote] then
-            n, seen[remote] = n + 1, true
+        for _, goal in ipairs(RemoteRooms.GOALS) do
+            local remote = type(rmem) == "table" and Goals.target(rmem, goal)
+            if remote and not seen[remote] then
+                n, seen[remote] = n + 1, true
+            end
         end
     end
     return n
@@ -47,8 +50,9 @@ end
 ---Whether the average CPU leaves room for one more worked room.
 ---@param game Game
 ---@param memory Memory
+---@param taken? integer rooms already taken on that no goal is held for yet
 ---@return boolean
-function M.canGrow(game, memory)
+function M.canGrow(game, memory, taken)
     local avg, cpu = memory.cpuAvg, game.cpu
     if not (avg and cpu and cpu.limit) then
         return false
@@ -57,13 +61,14 @@ function M.canGrow(game, memory)
         return false
     end
     local n = math.max(M.roomsWorked(game, memory), 1)
-    return avg * (n + 1) / n <= cpu.limit * HEADROOM
+    return avg * (n + (taken or 0) + 1) / n <= cpu.limit * HEADROOM
 end
 
 ---canGrow for the live Game and Memory.
+---@param taken? integer
 ---@return boolean
-function M.canGrowNow()
-    return M.canGrow(screeps.Game, screeps.Memory)
+function M.canGrowNow(taken)
+    return M.canGrow(screeps.Game, screeps.Memory, taken)
 end
 
 return M

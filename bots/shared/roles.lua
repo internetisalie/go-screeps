@@ -4,6 +4,7 @@
 local screeps <const> = require("screeps")
 local Hive <const> = require("hive")
 local Goals <const> = require("goals")
+local RemoteRooms <const> = require("remote_rooms")
 local scanRoom <const> = require("room_scan")
 local RoomPlanner <const> = require("planner")
 local energyPlan <const> = require("energy_plan")
@@ -681,9 +682,9 @@ function CreepAgent:remoteHarvester()
 
     local rmem = screeps.Memory and screeps.Memory.rooms and screeps.Memory.rooms[homeRoom]
     if room.name == homeRoom and rmem then
-        self.memory.targetRoom = Goals.target(rmem, "remote")
+        self.memory.targetRoom = RemoteRooms.assign(rmem, homeRoom, "remoteHarvester", self.creep)
     elseif not self.memory.targetRoom and rmem then
-        self.memory.targetRoom = Goals.target(rmem, "remote")
+        self.memory.targetRoom = RemoteRooms.assign(rmem, homeRoom, "remoteHarvester", self.creep)
     end
     local targetRoom = self.memory.targetRoom
 
@@ -1169,7 +1170,7 @@ function CreepAgent:reserver()
     self.memory.homeRoom = homeRoom
     local rmem = screeps.Memory and screeps.Memory.rooms and screeps.Memory.rooms[homeRoom]
     if room.name == homeRoom then
-        self.memory.targetRoom = Goals.target(rmem, "remote")
+        self.memory.targetRoom = RemoteRooms.assign(rmem, homeRoom, "reserver", self.creep)
     end
     local targetRoom = self.memory.targetRoom
     if not targetRoom then

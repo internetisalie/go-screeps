@@ -93,7 +93,7 @@ writes and the rest read:
 ---@field claimMinerals? boolean  -- market: mine and keep minerals
 ---@field contestDeposits? boolean -- market: send deposit harvesters to contested deposits
 ---@field powerBanks? boolean     -- powerbanks: the module is in the mix
----@field scoutNeighbours? boolean -- remotes: keep the neighbours' intel fresh, for choosing the remote room
+---@field scoutNeighbours? boolean -- remotes: keep the neighbours' intel fresh, for choosing the remote rooms
 ---@field explore? boolean        -- raid: explore unowned rooms for a raid target
 ---@field reserve? table<string, integer> -- market: the stock its sell orders hold, set in run
 
@@ -124,7 +124,7 @@ those it would have the colony hold, then every module's `wants` staffs them. Th
 
 | Goal | Proposed by | Target |
 |---|---|---|
-| `remote` | remotes | the neighbour to mine |
+| `remote`, `remote2`, `remote3` | remotes | the neighbours to mine, one each |
 | `expand` | expansion | the room to claim, until its first spawn stands |
 | `attack` | assault | the hostile neighbour to send waves at |
 | `deposit` | deposits | the highway deposit to work ([rules](bots.md#starter)) |
@@ -155,6 +155,24 @@ The rule was picked from three on seeds 1–20, where it gained 2.9% ± 1.7% in 
 progress than working no deposits (seeds 1–20: −0.2% ± 1.5% for upgrading and building together), but makes 16% more
 commodities and ends with 26% more credits.
 
+**Rooms mined.** A colony mines three neighbours from RCL 2: those with the most sources that are safe, unowned
+and not mined or being claimed by another colony of the bot. Each new one needs CPU headroom
+([growth gate](bots.md#growth-gate-starter-only-botssharedcpu_budgetlua)). A remote creep keeps its room while the
+colony mines it; else it takes the one with the fewest of its role for its sources (`bots/shared/remote_rooms.lua`).
+Paired by seed against mining one room (mean difference ± standard error, the starter; ordinary matches against the
+raider, seeds 11–30 × 60,000 ticks; industry matches, starter against starter, seeds 21–50 × 30,000):
+
+| | One room | Two | Three |
+|---|---|---|---|
+| Energy per tick | 72.5 | +13.0 ± 1.0 | +17.0 ± 1.2 |
+| Energy per tick over the last 1,000 | 117.3 | +21.5 ± 3.5 | +30.6 ± 2.4 |
+| RCL 4 reached, tick | 21,898 | −669 ± 101 | −661 ± 109 |
+| Industry: upgrade and build progress | 1,231,246 | +8.9% ± 1.3% | +10.1% ± 1.4% |
+| Industry: deposit units | 3,052 | +6.0% ± 7.1% | +4.1% ± 6.4% |
+
+No colony is lost with any. The third room gains 4.0 ± 0.9 energy a tick over two in the ordinary matches and
+1.1% ± 0.8% progress in the industry ones.
+
 **Lost rooms.** An own room that borders an enemy often loses its only spawn, and the enemy comes back. The
 `expand` goal takes a fresh room first, and rebuilds a neighbour without a spawn only when there is none to
 claim and no hostile stands in it. On the industry preset (seeds 21–50, 30,000 ticks) that gives 3.6% ± 0.9%
@@ -162,7 +180,7 @@ more upgrading and building than never rebuilding, with 17% ± 7% fewer deposit 
 claiming gives 1.1% ± 1.4% less.
 
 The rooms chosen are steady without a hold time: over
-seeds 1–4, 40,000 ticks each, the starter changes its remote room 12 times and its expansion room 24. What
+seeds 1–4, 40,000 ticks each, a starter that mines one room changes it 12 times and its expansion room 24. What
 does flip is not a goal: the threat at home (2,651 changes, 2,513 of them within 100 ticks, as raiders
 step on and off the border), remote staffing with it (2,246), and extra upgraders (2,754) and builders
 (773), as unspent energy crosses its one threshold. Holding these steady does not pay: nothing
@@ -287,7 +305,7 @@ per tick, set as named constants and tuned against the measure):
 | economy | no harvester or miner (1,000), miners but no hauler (900), each miner, harvester or hauler short (10 × sources ÷ the role's roster; a tenth of that for miners or haulers while the other side is staffed to a smaller part of its roster), the same for one dying within 300 ticks (reservation), the first upgrader near a downgrade (10 × sources) | upgraders (WORK parts), builders (5 × WORK with sites, else WORK) |
 | defense | each defender under threat (800; the first from the energy there is), aid to a neighbour (300) | standing guard (2) |
 | scouting | — | scout (1), for a stale neighbour while remotes asks, else to explore while raid asks |
-| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers, the first once a harvester is there (half the remote's yield, shared), remote builder (2), reserver (5 × sources) |
+| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers, the first once a harvester is there (half the remote's yield, shared), remote builder (2), reserver (5 × sources); each for every room mined |
 | expansion | — | claimer (10), pioneers (5) |
 | industry | no hub (5) | mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
@@ -312,8 +330,8 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 8,395 / 21,374 (10 of 10 reach RCL 4) | 545 / 9,596 / 27,646 (10 of 10) |
-| Energy per tick, match / last 1,000 | 75.2 / 115.8 | 19.6 / 19.7 |
+| RCL 2 / 3 / 4 | tick 491 / 8,105 / 20,514 (10 of 10 reach RCL 4) | 545 / 9,677 / 26,896 (10 of 10) |
+| Energy per tick, match / last 1,000 | 88.9 / 146.0 | 19.6 / 20.0 |
 | Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
 | Kept its colony | 10 of 10 | 10 of 10 |
 

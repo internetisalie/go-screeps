@@ -322,8 +322,8 @@ func matchReporter(startWall time.Time, world *engine.World, runner *lua.LocalRu
 				bs.Username, bs.HomeRoom, bs.RCL, ctrlProg, spawnHP, extCount, twrCount,
 				bs.EnergyAvail, bs.EnergyCap, bs.NextSpawn)
 			fmt.Printf("             Roles: %s", roles)
-			if bs.RemoteRoom != "" {
-				fmt.Printf(" | Remote:%s", bs.RemoteRoom)
+			if len(bs.RemoteRooms) > 0 {
+				fmt.Printf(" | Remote:%s", strings.Join(bs.RemoteRooms, ","))
 			}
 			if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
 				fmt.Printf(" | THREAT L%d (%d)", bs.ThreatLevel, bs.Hostiles)

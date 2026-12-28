@@ -82,7 +82,7 @@ A room-local process is `runProcess(memory, roomName, id, interval, urgent, game
   due tick is `now + interval`, plus a per-room offset (a hash of the room name) the first time, so rooms
   set up together do not refresh on the same tick.
 
-The starter's only process is the **roster** (the composition's `roster` in `bots/starter/main.lua`, interval 10): remote-room choice and
+The starter's only process is the **roster** (the composition's `roster` in `bots/starter/main.lua`, interval 10): the choice of remote rooms and
 the desired role counts. It is urgent when there is no roster yet, or when RCL, energy capacity or threat
 level changed since the last one. Spawning uses the last roster between refreshes. Covered by
 `bots/orders_test.go` `TestRosterAdmissionUnderSustainedLoad`.
@@ -111,9 +111,9 @@ Each change of state is logged once (a `WARN:` notice while shedding). The raide
 
 The starter keeps an exponential average of CPU per tick in `Memory.cpuAvg` (α = 0.01, about the last 100
 ticks). `canGrow` allows one more worked room (owned or remote) only when the bucket is at least 200 and
-`avg × (n+1)/n ≤ 0.9 × Game.cpu.limit`, where `n` is the number of rooms worked now. A colony takes its
-**first** remote room and picks a **new** expansion target only when `canGrow` holds; a room already chosen is
-kept. Covered by `bots/cpu_policy_test.go`.
+`avg × (n+1)/n ≤ 0.9 × Game.cpu.limit`, where `n` is the number of rooms worked now. A colony takes on
+a **new** remote room or expansion target only when `canGrow` holds, counting rooms taken in the same review; a
+room already chosen is kept. Covered by `bots/cpu_policy_test.go`.
 
 ### Caches
 
@@ -241,7 +241,8 @@ An economy bot, built from eight strategy modules in `bots/shared/mod/` run by `
 ([strategy.md](strategy.md)): `defense`, `economy`, `remotes`, `expansion`, `industry`, `deposits`,
 `powerbanks` and `assault`, in that order. Per owned room it counts roles, assesses threat, activates safe mode, runs towers and links (the
 modules' `sense`), spawns, runs labs and trade, and logs decisions. `bots/shared/colony.lua` is the room
-context the modules share: body builders, links, and the choice of remote, expansion and attack rooms.
+context the modules share: body builders, links, and the choice of remote, expansion and attack rooms; `remote_rooms.lua` shares the remote creeps
+between the rooms mined.
 
 **Roles** (`bots/shared/roles.lua`, on `CreepAgent` in `agent.lua`; `haulers.lua` and `builders.lua` add theirs): `harvester`, `miner`, `hauler`, `upgrader`, `builder`, `defender`,
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
@@ -267,7 +268,7 @@ up to 4; the extras age out once it is spent; `upgraders` in `mod/economy.lua`),
 damage; while energy goes unspent and a site is for a spawn, extension, tower, container, storage or link,
 one more each time instead of an upgrader, up to 4; `builders`), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
 none while safe mode has 1,500 ticks or more to run), a
-scout when intel is stale (adjacent rooms, then two hops), remote mining in the best safe unowned neighbour,
+scout when intel is stale (adjacent rooms, then two hops), remote mining in the three best safe unowned neighbours ([remote rooms](strategy.md#goals)),
 expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows ([lost rooms](strategy.md#goals)), a mineral harvester
 at RCL 6+ (it takes the mineral to the nearer of the storage and the terminal), a hub creep once the storage and terminal stand (it also loads and empties the labs; a need, `TestHubIsANeed`), the deposit
 creeps below, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
@@ -554,7 +555,7 @@ harvester shortfalls for the raider.
 `Hive.notice(memory, key, value, message)` prints a message only when the value under `key` in
 `Memory.notices` changes, so a standing decision is logged once. A message starting `WARN:` or `ERROR:` is
 logged at that level. `Hive.noticeThreat` reports an attack when it starts and "attack over" after 100 quiet
-ticks. The starter logs bucket state, remote room, expansion and counter-raid target; the raider its raid
+ticks. The starter logs bucket state, remote rooms, expansion and counter-raid target; the raider its raid
 target. Covered by `bots/cpu_policy_test.go` `TestHiveNoticesReportChangesOnce`.
 
 ## Type definitions (`bots/types`)

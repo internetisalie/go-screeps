@@ -38,8 +38,8 @@ func (c botBrainCard) Build(core.BuildContext) core.Widget {
 	if bs.PlanSummary != "" {
 		line("Plan: "+bs.PlanSummary, th.Color.Ink2)
 	}
-	if bs.RemoteRoom != "" {
-		line("Remote Mining: "+bs.RemoteRoom, sty.Status.Info)
+	if len(bs.RemoteRooms) > 0 {
+		line("Remote Mining: "+strings.Join(bs.RemoteRooms, ", "), sty.Status.Info)
 	}
 	if bs.ThreatLevel > 0 || bs.Hostiles > 0 {
 		line(fmt.Sprintf("Threat: Lvl %d (%d hostiles)", bs.ThreatLevel, bs.Hostiles), sty.Status.Danger)

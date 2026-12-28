@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"slices"
 	"testing"
 
 	rt "github.com/internetisalie/golua/runtime"
@@ -62,22 +63,32 @@ func TestParallelBotVMsNoRace(t *testing.T) {
 	}
 }
 
-// The viewer's remote room is the target of the colony's remote goal; none without the goal.
-func TestRemoteRoomFromGoal(t *testing.T) {
+// The viewer's remote rooms are the targets of the colony's remote goals; none without one.
+func TestRemoteRoomsFromGoals(t *testing.T) {
 	table := func(key string, v rt.Value) rt.Value {
 		tbl := rt.NewTable()
 		tbl.Set(rt.StringValue(key), v)
 		return rt.TableValue(tbl)
 	}
-	memory := func(goal string) *rt.Table {
-		goals := table("goals", table(goal, table("target", rt.StringValue("W2N1"))))
-		return table("rooms", table("W1N1", goals)).AsTable()
+	memory := func(targets map[string]string) *rt.Table {
+		goals := rt.NewTable()
+		for goal, room := range targets {
+			goals.Set(rt.StringValue(goal), table("target", rt.StringValue(room)))
+		}
+		return table("rooms", table("W1N1", table("goals", rt.TableValue(goals)))).AsTable()
 	}
-	for goal, want := range map[string]string{"remote": "W2N1", "expand": ""} {
+	for _, c := range []struct {
+		targets map[string]string
+		want    []string
+	}{
+		{map[string]string{"remote": "W2N1"}, []string{"W2N1"}},
+		{map[string]string{"remote": "W2N1", "remote2": "W1N2", "remote3": "W0N1"}, []string{"W2N1", "W1N2", "W0N1"}},
+		{map[string]string{"expand": "W2N1"}, nil},
+	} {
 		var sum BotSummary
-		sum.readRoomMemory(memory(goal), "W1N1")
-		if sum.RemoteRoom != want {
-			t.Errorf("with a %s goal: remote room %q, want %q", goal, sum.RemoteRoom, want)
+		sum.readRoomMemory(memory(c.targets), "W1N1")
+		if !slices.Equal(sum.RemoteRooms, c.want) {
+			t.Errorf("with goals %v: remote rooms %q, want %q", c.targets, sum.RemoteRooms, c.want)
 		}
 	}
 }

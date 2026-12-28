@@ -29,7 +29,7 @@ type BotSummary struct {
 	NextSpawnHave, NextSpawnNeed      int
 	ThreatLevel                       int
 	Hostiles                          int
-	RemoteRoom                        string
+	RemoteRooms                       []string // the rooms the home room mines remotely
 	RaidTarget                        string
 	RaidActive                        bool
 	ScoutedRooms                      []string
@@ -283,7 +283,11 @@ func (sum *BotSummary) readRoomMemory(memTbl *rt.Table, bestRoom string) {
 						sum.ThreatLevel = lv
 					}
 				}
-				sum.RemoteRoom = goalTarget(rm, "remote")
+				for _, goal := range []string{"remote", "remote2", "remote3"} {
+					if room := goalTarget(rm, goal); room != "" {
+						sum.RemoteRooms = append(sum.RemoteRooms, room)
+					}
+				}
 				sum.PlanSummary = summarizeRoomPlanTable(rm)
 			}
 		}

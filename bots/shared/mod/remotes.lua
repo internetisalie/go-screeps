@@ -3,7 +3,7 @@ local screeps <const> = require("screeps")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
 local Compose <const> = require("compose")
-local Goals <const> = require("goals")
+local RemoteRooms <const> = require("remote_rooms")
 
 -- Values for the arbiter, energy per tick. A remote source yields 10 per tick reserved and 5
 -- unreserved; half of it is spent bringing it home.
@@ -13,8 +13,10 @@ local RESERVE_VALUE <const> = 5 -- per source: reserving doubles its yield
 local RESERVE_LAPSE <const> = 1000 -- reservation ticks left below which renewing it is a need
 local TRAVEL <const> = 50
 
-local function remoteTarget(c)
-    return { targetRoom = Goals.target(c.memory, "remote") }
+local function remoteTarget(role)
+    return function(c)
+        return { targetRoom = RemoteRooms.assign(c.memory, c.room.name, role) }
+    end
 end
 
 ---@type StrategyModule
@@ -24,13 +26,13 @@ local M = {
     needs = { "threatLevel", "scout" },
     roles = {
         remoteHarvester = { priority = 302, minCost = 400, prespawn = 140, body = Colony.buildRemoteHarvesterBody,
-            run = CreepAgent.runner("remoteHarvester"), spawnMemory = remoteTarget },
+            run = CreepAgent.runner("remoteHarvester"), spawnMemory = remoteTarget("remoteHarvester") },
         remoteHauler = { priority = 303, minCost = 200, prespawn = 120, body = Colony.buildRemoteHaulerBody,
-            run = CreepAgent.runner("remoteHauler"), spawnMemory = remoteTarget },
+            run = CreepAgent.runner("remoteHauler"), spawnMemory = remoteTarget("remoteHauler") },
         remoteBuilder = { priority = 304, minCost = 300, deferrable = true, body = Colony.buildWorkerBody,
-            run = CreepAgent.runner("remoteBuilder"), spawnMemory = remoteTarget },
+            run = CreepAgent.runner("remoteBuilder"), spawnMemory = remoteTarget("remoteBuilder") },
         reserver = { priority = 305, minCost = 650, deferrable = true, body = function(budget) return Colony.buildClaimBody(budget, 2) end,
-            run = CreepAgent.runner("reserver"), spawnMemory = remoteTarget },
+            run = CreepAgent.runner("reserver"), spawnMemory = remoteTarget("reserver") },
     },
 }
 
@@ -40,64 +42,103 @@ function M.sense(c)
     c.facts.scoutNeighbours = true
 end
 
----The remote goal: the neighbour worth mining, if any.
+---The remote goals: the neighbours worth mining, if any.
 ---@param c Colony
 function M.goals(c)
     local room = c:chooseRemoteRoom()
-    return room and { { name = "remote", target = room } } or nil
+    if not room then
+        return nil
+    end
+    local more = c:chooseMoreRemotes(room)
+    more[RemoteRooms.GOALS[1]] = room
+    local out = {}
+    for _, goal in ipairs(RemoteRooms.GOALS) do
+        if more[goal] then
+            out[#out + 1] = { name = goal, target = more[goal] }
+        end
+    end
+    return out
 end
 
----Remote miners, haulers, a builder and a reserver for the remote room while the home room is
+---Harvesters for a remote room, one a source up to 2; as many haulers.
+local function minersOf(room, energyCap)
+    return (energyCap >= 550 and RemoteRooms.sources(room) >= 2) and 2 or 1
+end
+
+local function reservationOf(room)
+    local vis = screeps.Game.rooms and screeps.Game.rooms[room]
+    return vis and vis.controller and vis.controller.reservation
+end
+
+---Remote miners, haulers, a builder and a reserver for each remote room while the home room is
 ---safe.
 ---@param c Colony
 function M.wants(c, energyCap)
     local rcl, want = c.rcl, {}
-    local remote = Goals.target(c.memory, "remote")
-    if rcl >= 2 and energyCap >= 450 and c.facts.threatLevel == 0 and remote then
-        local rIntel = screeps.Memory and screeps.Memory.roomIntel and screeps.Memory.roomIntel[remote]
-        local remoteSources = (rIntel and rIntel.sources) or 1
-        want.remoteHarvester = (energyCap >= 550 and remoteSources >= 2) and 2 or 1
-        want.remoteHauler = (want.remoteHarvester >= 2) and 2 or 1
+    if rcl < 2 or energyCap < 450 or c.facts.threatLevel ~= 0 then
+        return want
+    end
+    local add = function(role, n) want[role] = (want[role] or 0) + n end
+    for _, remote in ipairs(RemoteRooms.rooms(c.memory)) do
+        local miners = minersOf(remote, energyCap)
+        add("remoteHarvester", miners)
+        add("remoteHauler", miners)
         if rcl >= 3 and energyCap >= 550 then
-            want.remoteBuilder = 1
+            add("remoteBuilder", 1)
         end
         if rcl >= 3 and energyCap >= 650 then
-            local remVis = screeps.Game.rooms and screeps.Game.rooms[remote]
-            local remRes = remVis and remVis.controller and remVis.controller.reservation
-            if not remRes or (remRes.ticksToEnd or 0) < 2500 then
-                want.reserver = 1
+            local res = reservationOf(remote)
+            if not res or (res.ticksToEnd or 0) < 2500 then
+                add("reserver", 1)
             end
         end
     end
     return want
 end
 
+---The haulers to ask for. The first hauler of a remote room waits for its first harvester: cheaper,
+---it would come first and wait hundreds of ticks by the source. Later ones do not, or each handover
+---between harvesters would hold them up.
+local function haulersShort(c, rooms)
+    local staffed, had = {}, c.memory.remoteStaffed
+    had = type(had) == "table" and had or {}
+    local harvesters, haulers = c.counts.remoteHarvester or 0, 0
+    for _, room in ipairs(rooms) do
+        local miners = math.min(2, RemoteRooms.sources(room))
+        staffed[room] = had[room] or harvesters > 0 or nil
+        haulers = haulers + (staffed[room] and miners or 0)
+        harvesters = harvesters - miners
+    end
+    c.memory.remoteStaffed = staffed
+    return math.min(Compose.short(c, "remoteHauler"), math.max(0, haulers - (c.counts.remoteHauler or 0)))
+end
+
 ---Wants: remote miners and haulers by the energy they bring home, a builder, and a reserver;
 ---renewing a reservation the remote's miners depend on is a need.
 function M.requests(c)
-    local out, remote = {}, Goals.target(c.memory, "remote")
-    local intel = remote and screeps.Memory.roomIntel and screeps.Memory.roomIntel[remote]
-    local sources = (intel and intel.sources) or 1
+    local out, rooms = {}, RemoteRooms.rooms(c.memory)
+    local sources, lapsing, unreserved = 0, nil, rooms[1]
+    for _, room in ipairs(rooms) do
+        sources = sources + RemoteRooms.sources(room)
+        local res = reservationOf(room)
+        if not res then
+            unreserved = room
+        elseif (res.ticksToEnd or 0) < RESERVE_LAPSE and (c.counts.remoteHarvester or 0) > 0 then
+            lapsing = lapsing or room
+        end
+    end
     local mine = function(body) return math.min(10, 2 * Compose.parts(body, screeps.PART.WORK)) * REMOTE_SHARE end
     Compose.add(out, Compose.short(c, "remoteHarvester"), function() return Compose.want("remoteHarvester", mine, "remote mining", { travel = TRAVEL }) end)
-    local haul = 10 * REMOTE_SHARE * sources / math.max(1, (c.memory.desiredRoles or {}).remoteHauler or 1)
-    -- The first hauler of a remote room waits for its first harvester: cheaper, it would come first
-    -- and wait hundreds of ticks by the source. Later ones do not, or each handover between
-    -- harvesters would hold them up.
-    if (c.counts.remoteHarvester or 0) > 0 then
-        c.memory.remoteStaffed = remote
-    end
-    local haulers = c.memory.remoteStaffed == remote and Compose.short(c, "remoteHauler") or 0
-    Compose.add(out, haulers, function() return Compose.want("remoteHauler", haul, "remote hauling", { travel = TRAVEL }) end)
+    local haul = 10 * REMOTE_SHARE * math.max(1, sources) / math.max(1, (c.memory.desiredRoles or {}).remoteHauler or 1)
+    Compose.add(out, haulersShort(c, rooms), function() return Compose.want("remoteHauler", haul, "remote hauling", { travel = TRAVEL }) end)
     Compose.add(out, Compose.short(c, "remoteBuilder"), function() return Compose.want("remoteBuilder", BUILDER_VALUE, "remote roads", { travel = TRAVEL }) end)
-    local vis = remote and screeps.Game.rooms and screeps.Game.rooms[remote]
-    local res = vis and vis.controller and vis.controller.reservation
-    local lapsing = res and (res.ticksToEnd or 0) < RESERVE_LAPSE and (c.counts.remoteHarvester or 0) > 0
     Compose.add(out, Compose.short(c, "reserver"), function()
+        local room = lapsing or unreserved
+        local value = RESERVE_VALUE * (room and RemoteRooms.sources(room) or 1)
         if lapsing then
-            return Compose.need("reserver", RESERVE_VALUE * sources, "reservation of " .. remote .. " lapsing")
+            return Compose.need("reserver", value, "reservation of " .. lapsing .. " lapsing", { memory = { targetRoom = lapsing } })
         end
-        return Compose.want("reserver", RESERVE_VALUE * sources, "reserving " .. tostring(remote), { travel = TRAVEL })
+        return Compose.want("reserver", value, "reserving " .. tostring(room), { travel = TRAVEL, memory = { targetRoom = room } })
     end)
     return out
 end

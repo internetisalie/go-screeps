@@ -171,7 +171,7 @@ func (c roomCardLayout) expanded(strategy lua.BotSummary) core.Widget {
 	}
 	target := c.target
 	if target == "" {
-		target = strategy.RemoteRoom
+		target = strings.Join(strategy.RemoteRooms, ", ")
 	}
 	var desired int
 	for _, n := range strategy.DesiredRoles {
