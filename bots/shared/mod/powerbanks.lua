@@ -3,7 +3,8 @@
 -- find banks are the deposits module's.
 local screeps <const> = require("screeps")
 local PowerBanks <const> = require("powerbanks")
-local Deposits <const> = require("deposits")
+local Expedition <const> = require("expedition")
+local Arbiter <const> = require("arbiter")
 local Hive <const> = require("hive")
 local Compose <const> = require("compose")
 
@@ -17,20 +18,21 @@ local PRESPAWN <const> = 200
 ---@type StrategyModule
 local M = {
     name = "powerbanks",
-    provides = { "powerBanks" },
+    provides = { "highwayTTL" },
     roles = {
         bankHealer = { priority = 308, minCost = 3000, prespawn = PRESPAWN, deferrable = true,
             body = PowerBanks.healerBody, run = PowerBanks.runHealer, spawnMemory = sent },
         bankAttacker = { priority = 309, minCost = 1040, prespawn = PRESPAWN, deferrable = true,
             body = PowerBanks.attackerBody, run = PowerBanks.runAttacker, spawnMemory = sent },
         bankHauler = { priority = 310, minCost = 400, deferrable = true,
-            body = Deposits.haulerBody, run = PowerBanks.runHauler, spawnMemory = sent },
+            body = Expedition.haulerBody, run = PowerBanks.runHauler, spawnMemory = sent },
     },
 }
 
----Tells the deposits module, which scouts and observes the highways, to look for banks too.
+---Has the deposits module, which scouts and observes the highways, look for banks too, and more often,
+---while the colony is ready for them.
 function M.sense(c)
-    c.facts.powerBanks = true
+    c.facts.highwayTTL = PowerBanks.ready(c) and PowerBanks.SCOUT_TTL or nil
 end
 
 ---A healer for each pair the colony's bank needs and an attacker for each healer alive, and its
@@ -52,7 +54,7 @@ end
 ---than its capacity for them saves while the pairs work, rather than starting as the bank breaks.
 function M.requests(c)
     local out, ratio, travel = {}, c.memory.powerBankValue or 0, c.memory.powerBankTravel or 0
-    local value = function(body) return ratio * PowerBanks.cost(body) / 1500 end
+    local value = function(body) return ratio * Arbiter.bodyCost(body) / 1500 end
     local loss = PowerBanks.loss(c)
     for _, role in ipairs({ "bankHealer", "bankAttacker" }) do
         Compose.add(out, Compose.short(c, role), function()

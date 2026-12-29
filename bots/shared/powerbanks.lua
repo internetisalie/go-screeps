@@ -6,7 +6,8 @@ local screeps <const> = require("screeps")
 local scanRoom <const> = require("room_scan")
 local CreepAgent <const> = require("roles")
 local Hive <const> = require("hive")
-local Deposits <const> = require("deposits")
+local Expedition <const> = require("expedition")
+local Arbiter <const> = require("arbiter")
 
 local PowerBanks = {}
 
@@ -16,8 +17,6 @@ PowerBanks.SCOUT_TTL = 1000
 -- A unit of power is worth the 50 energy a power spawn spends with it, for weighing a bank
 -- against the energy its party costs.
 PowerBanks.POWER_VALUE = 50
--- Banks this many rooms away by route at most, as for deposits.
-local MAX_ROUTE_ROOMS <const> = 10
 -- At most this many attacker and healer pairs go to one bank, and no more than the bank has open
 -- tiles beside it for the attackers.
 local MAX_DUOS <const> = 3
@@ -30,16 +29,11 @@ local MARGIN <const> = 1.2
 -- Haulers set off this many ticks, besides their trip and spawning, before the bank breaks.
 local HAULER_LEAD <const> = 50
 local CREEP_LIFE <const> = 1500
--- Another colony may take a bank whose claim has not been renewed for this long; armed hostiles
--- seen in a bank's room keep colonies away this long.
-local CLAIM_TICKS <const> = 100
 -- Within this many ticks of the bank decaying, the attackers stop holding the last blow and take
 -- what the haulers there can carry.
 local HOLD_UNTIL <const> = 20
-local HOSTILE_TICKS <const> = 300
 local RANGE1 <const> = { range = 1, reusePath = 20 }
 local RANGE3 <const> = { range = 3, reusePath = 20 }
-local PART_COST <const> = { move = 50, attack = 80, heal = 250, carry = 50 }
 
 ---HEAL parts in a healer built from budget: one HEAL and one MOVE for every 300, up to 25; 0
 ---below MIN_HEAL.
@@ -82,15 +76,6 @@ function PowerBanks.attackerBody(budget)
     return n > 0 and pairs2(n, screeps.PART.ATTACK, screeps.PART.MOVE) or nil
 end
 
----The energy body costs.
----@param body BodyPartType[]
----@return integer
-function PowerBanks.cost(body)
-    local n = 0
-    for _, p in ipairs(body or {}) do n = n + (PART_COST[p] or 0) end
-    return n
-end
-
 ---The party for a bank of hits holding power, ticksLeft before it decays, travel ticks away,
 ---with free open tiles beside it, from a colony of energyCap with spawns spawns: the fewest
 ---attacker and healer pairs that crack it in time with MARGIN to spare, while its power is worth
@@ -98,12 +83,12 @@ end
 ---@return { duos: integer, haulers: integer, crack: number, dps: integer, cost: integer, travel?: integer }|nil
 function PowerBanks.plan(hits, power, ticksLeft, travel, free, energyCap, spawns)
     local healer, attacker = PowerBanks.healerBody(energyCap), PowerBanks.attackerBody(energyCap)
-    local hauler = Deposits.haulerBody(energyCap)
+    local hauler = Expedition.haulerBody(energyCap)
     if not healer or not attacker or not hauler then
         return nil
     end
     local dps = 30 * PowerBanks.attackParts(energyCap)
-    local duoTicks, duoCost = 3 * (#healer + #attacker), PowerBanks.cost(healer) + PowerBanks.cost(attacker)
+    local duoTicks, duoCost = 3 * (#healer + #attacker), Arbiter.bodyCost(healer) + Arbiter.bodyCost(attacker)
     local carry = 50 * (#hauler // 2)
     local haulers = math.max(1, math.min(MAX_HAULERS, math.ceil(power / carry)))
     for n = 1, math.min(MAX_DUOS, free or 0) do
@@ -111,7 +96,7 @@ function PowerBanks.plan(hits, power, ticksLeft, travel, free, energyCap, spawns
         local crack = hits / (n * dps)
         if crack * MARGIN <= ticksLeft - travel - spawnTime then
             local gens = math.ceil((spawnTime + travel + crack) / CREEP_LIFE)
-            local cost = gens * n * duoCost + haulers * PowerBanks.cost(hauler)
+            local cost = gens * n * duoCost + haulers * Arbiter.bodyCost(hauler)
             if power * PowerBanks.POWER_VALUE >= cost then
                 return { duos = n, haulers = haulers, crack = crack, dps = dps, cost = cost }
             end
@@ -157,7 +142,7 @@ end
 ---none is forgotten.
 ---@param room Room
 function PowerBanks.record(room)
-    if not room or not Deposits.isHighway(room.name) then
+    if not room or not Expedition.isHighway(room.name) then
         return
     end
     local now, known, present = screeps.Game.time or 0, screeps.Memory.powerBanks or {}, {}
@@ -196,22 +181,17 @@ function PowerBanks.ready(c)
         and PowerBanks.healParts(c.room.energyCapacityAvailable or 0) > 0
 end
 
-local function armedRecently(room, now)
-    local info = screeps.Memory.roomIntel and screeps.Memory.roomIntel[room]
-    return info ~= nil and (info.armed or 0) > 0 and now - (info.lastSeen or 0) < HOSTILE_TICKS
-end
-
 local function spawnsOf(c)
     return #scanRoom(c.room, screeps.FIND.MY_SPAWNS)
 end
 
 ---The plan for bank entry e from colony c, or nil.
 local function planFor(c, e, now)
-    local rooms = Deposits.routeRooms(e, c.room.name, e.room)
-    if not rooms or rooms > MAX_ROUTE_ROOMS then
+    local rooms = Expedition.routeRooms(e, c.room.name, e.room)
+    if not rooms or rooms > Expedition.MAX_ROUTE_ROOMS then
         return nil
     end
-    local travel = Deposits.travelTicks(e, c.room.name, rooms)
+    local travel = Expedition.travelTicks(e, c.room.name, rooms)
     local plan = PowerBanks.plan(e.hits or 0, e.power or 0, (e.decays or 0) - now, travel, e.free,
         c.room.energyCapacityAvailable or 0, spawnsOf(c))
     if plan then plan.travel = travel end
@@ -223,7 +203,7 @@ end
 ---lately. A threat at home, which keeps a colony from starting on a bank (ready), does not make it
 ---give up one under way.
 local function keep(c, e, now)
-    if not e or not c.room.storage or armedRecently(e.room, now) then
+    if not e or not c.room.storage or Expedition.hostileRecently(e.room, now, "armed") then
         return false
     end
     if e.broken then
@@ -253,7 +233,7 @@ function PowerBanks.choose(c)
     end
     local id = mem.powerBank
     if id and keep(c, banks[id], now) then
-        banks[id].colony, banks[id].claimed = home, now
+        Expedition.claim(banks[id], home, now)
         return id
     end
     mem.powerBank, mem.powerBankDuos, mem.powerBankHaulers, mem.powerBankTravel, mem.powerBankValue = nil, nil, nil, nil, nil
@@ -262,8 +242,8 @@ function PowerBanks.choose(c)
     end
     local best, bestPlan
     for bid, e in pairs(banks) do
-        local claimed = e.colony and e.colony ~= home and now - (e.claimed or 0) < CLAIM_TICKS
-        if not e.broken and not claimed and not armedRecently(e.room, now) then
+        local claimed = Expedition.claimed(e, home, now)
+        if not e.broken and not claimed and not Expedition.hostileRecently(e.room, now, "armed") then
             local plan = planFor(c, e, now)
             if plan and (not best or (e.power or 0) > (banks[best].power or 0)
                     or (e.power == banks[best].power and bid < best)) then
@@ -276,7 +256,7 @@ function PowerBanks.choose(c)
     end
     bestPlan.value = (banks[best].power or 0) * PowerBanks.POWER_VALUE / math.max(1, bestPlan.cost)
     setChoice(mem, best, bestPlan)
-    banks[best].colony, banks[best].claimed = home, now
+    Expedition.claim(banks[best], home, now)
     return best
 end
 
@@ -298,7 +278,7 @@ function PowerBanks.haulersDueIn(c)
     end
     local cap = c.room.energyCapacityAvailable or 0
     local dps = (mem.powerBankDuos or 0) * 30 * PowerBanks.attackParts(cap)
-    local hauler = Deposits.haulerBody(cap) or {}
+    local hauler = Expedition.haulerBody(cap) or {}
     local lead = (mem.powerBankTravel or 0) + 3 * #hauler + HAULER_LEAD
     local left = math.ceil((e.hits or 0) / math.max(1, dps))
     if e.decays then
@@ -361,32 +341,6 @@ local function bankOf(creep)
     return (screeps.Memory.powerBanks or {})[creep.memory.bank or ""]
 end
 
----Travel to the bank's room; true while still on the way. With flee, armed hostiles send the
----creep home.
-local function reachBankRoom(agent, e, flee)
-    local creep, room, home = agent.creep, agent.room, agent.memory.room
-    if room.name == e.room and not agent.memory.outbound and creep.ticksToLive then
-        Deposits.arrived(e, agent.memory, creep.ticksToLive)
-    end
-    if flee and room.name ~= home and Deposits.armed(scanRoom(room, screeps.FIND.HOSTILE_CREEPS)) then
-        Deposits.travel(agent, home)
-        return true
-    end
-    if room.name ~= e.room then
-        if room.name ~= home and CreepAgent.isOnEdge(creep.pos) then
-            agent:stepOffEdge()
-        else
-            Deposits.travel(agent, e.room)
-        end
-        return true
-    end
-    if CreepAgent.isOnEdge(creep.pos) then
-        agent:stepOffEdge()
-        return true
-    end
-    return false
-end
-
 ---The party's creeps of role at the creep's bank in room.
 local function partyIn(room, role, bank)
     local out = {}
@@ -435,10 +389,10 @@ function PowerBanks.runAttacker(creep)
     end
     local agent, mem, e = CreepAgent.new(creep), creep.memory, bankOf(creep)
     if not e or e.broken or not stillWorked(creep) then
-        Deposits.recycle(agent)
+        Expedition.recycle(agent)
         return
     end
-    if reachBankRoom(agent, e, false) then
+    if Expedition.reach(agent, e, false) then
         return
     end
     local bank = screeps.Game.getObjectById(mem.bank) --[[@as StructurePowerBank|nil]]
@@ -487,7 +441,7 @@ function PowerBanks.runHealer(creep)
     end
     local agent, e = CreepAgent.new(creep), bankOf(creep)
     if not e or e.broken or not stillWorked(creep) then
-        Deposits.recycle(agent)
+        Expedition.recycle(agent)
         return
     end
     local a = partner(creep)
@@ -505,7 +459,7 @@ function PowerBanks.runHealer(creep)
         end
         return
     end
-    if reachBankRoom(agent, e, false) then
+    if Expedition.reach(agent, e, false) then
         return
     end
     local bank = screeps.Game.getObjectById(creep.memory.bank)
@@ -546,23 +500,10 @@ function PowerBanks.runHauler(creep)
         return
     end
     local agent, mem, e = CreepAgent.new(creep), creep.memory, bankOf(creep)
-    local homeBound = Deposits.homeBound(mem, creep.ticksToLive or CREEP_LIFE)
-    if (creep.store:getFreeCapacity() or 0) == 0 or homeBound then
-        mem.working = true
-    end
-    if mem.working then
-        if Deposits.deliver(agent) then
-            return
-        end
-        mem.working = false
-    end
-    if not e or not stillWorked(creep) or homeBound then
-        if not Deposits.deliver(agent) then
-            Deposits.recycle(agent)
-        end
+    if Expedition.haulHome(agent, e ~= nil and stillWorked(creep)) then
         return
     end
-    if reachBankRoom(agent, e, true) then
+    if Expedition.reach(agent, e, true) then
         return
     end
     if collect(creep) then

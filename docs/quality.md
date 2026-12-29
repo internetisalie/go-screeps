@@ -197,11 +197,6 @@ Cached movement, save capture, room snapshots, render preparation and spawn arbi
   `RoomObject.Store` holds it. Typed accessors on `screeps.RoomObject`, with capacities in the
   snapshot, give one reading (CQ-27). A switch on type in `entityDetails` adds a pointer field per
   card; labs are described apart from the other industry cards (`describeIndustryObject`).
-- **Highway expeditions.** `bots/shared/powerbanks.lua` repeats `deposits.lua`: `reachBankRoom` is
-  `reachDepositRoom` with a flee flag, and both have `stillWorked`, `HOSTILE_TICKS` and the recent-hostile
-  check; the two `mod/` files require each other. A creep body is costed three ways: `Colony.bodyCost`,
-  a local `bodyCost` in `compose.lua`, and `PowerBanks.cost` from a table of its own rather than
-  `screeps.COST`. One expedition module and one body cost (CQ-26).
 - **Kept code.** `internal/ui/bot_brain_card.go` and the inspector's `buildInspector` and
   `selectAndCenter` are kept for the dashboard storyboard, unused and excluded from the `unused` linter
   by path in `.golangci.yml`; they are built or deleted with that storyboard.
@@ -247,5 +242,4 @@ the features; the [UI use cases](ui-use-cases.md) hold the viewer's product prio
 | CQ-19 | Could | L | Layout generation, road planning and placement separated; save and resume give a valid plan. |
 | CQ-22 | Should | M | Scheduled benchmark comparisons (`make bench`) against a kept baseline. |
 | CQ-23 | Could | L | Automated graphical comparison with fixed scenes, camera and documented tolerances. |
-| CQ-26 | Should | M | One highway expedition module for deposits and power banks, and one body cost; their scenarios unchanged. |
 | CQ-27 | Should | M | Typed snapshot accessors on `screeps.RoomObject`, capacities from the snapshot, and the engine's type constants and creep-like check in the viewer. |

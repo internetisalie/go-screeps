@@ -11,7 +11,7 @@ func TestPowerBankRules(t *testing.T) {
 	seedMockScreepsModule(t, r)
 	preloadStarter(t, r)
 	err := doLuaString(r, "powerbank_rules", `
-local sc=require('screeps'); local P=require('powerbanks')
+local sc=require('screeps'); local P=require('powerbanks'); local cost=require('arbiter').bodyCost
 local function check(got, want, msg) if got~=want then error(msg..': got '..tostring(got)..', want '..tostring(want), 2) end end
 
 -- A healer heals 12 a HEAL part; the bank returns 15 an ATTACK part: 25 HEAL keep 20 ATTACK.
@@ -22,8 +22,8 @@ check(P.attackParts(3000), 8, "10 HEAL keep 8 ATTACK")
 check(P.attackParts(12900), 20, "25 HEAL keep 20 ATTACK")
 check(P.attackParts(2999), 0, "no healer, no attacker")
 check(#P.healerBody(12900), 50, "25 HEAL, 25 MOVE")
-check(P.cost(P.healerBody(12900)), 7500, "healer cost")
-check(P.cost(P.attackerBody(12900)), 2600, "attacker cost")
+check(cost(P.healerBody(12900)), 7500, "healer cost")
+check(cost(P.attackerBody(12900)), 2600, "attacker cost")
 check(P.attackerBody(2999), nil, "no attacker body")
 
 -- plan(hits, power, ticksLeft, travel, free, energyCap, spawns) at RCL 8: 600 a pair a tick.
@@ -132,7 +132,7 @@ local observed = {}
 local observer = { observeRoom = function(_, room) observed[#observed + 1] = room return sc.OK end }
 sc.STRUCTURE.OBSERVER = "observer"
 package.loaded.structures = setmetatable({}, { __call = function(_, room, kind) return room.built[kind] or {} end })
-local M = require('mod.deposits')
+local M, Banks = require('mod.deposits'), require('mod.powerbanks')
 sc.Game.time = 3000
 sc.Game.map = { describeExits = function(name) return name == "W10N7" and {} or nil end,
     findRoute = function(_, to) return { { room = to } } end }
@@ -141,7 +141,9 @@ local function colony(o)
     local room = { name = "W9N7", storage = {}, energyCapacityAvailable = o.cap or 12900,
         built = { observer = o.observer and { observer } or {} },
         find = function() return {} end }
-    return { rcl = o.rcl or 8, room = room, facts = { threatLevel = 0, powerBanks = o.banks }, counts = {}, memory = {} }
+    local c = { rcl = o.rcl or 8, room = room, facts = { threatLevel = 0 }, counts = {}, memory = {} }
+    if o.banks then Banks.sense(c) end
+    return c
 end
 -- Seen 1,500 ticks ago: stale for banks (1,000), fresh for deposits alone (5,000).
 check(M.wants(colony({ banks = true })).depositScout, 1, "after banks: a scout")

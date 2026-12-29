@@ -19,7 +19,7 @@
 ---@field raiding? boolean        -- assault or raid: a wave is out; the economy holds back extra upgraders
 ---@field claimMinerals? boolean  -- market: mine and keep minerals
 ---@field contestDeposits? boolean -- market: send deposit harvesters to contested deposits
----@field powerBanks? boolean     -- powerbanks: the module is in the mix
+---@field highwayTTL? integer     -- powerbanks: how long a highway room may go unseen, while the colony goes after banks
 ---@field scoutNeighbours? boolean -- remotes: keep the neighbours' intel fresh, for choosing the remote rooms
 ---@field explore? boolean        -- raid: explore unowned rooms for a raid target
 ---@field reserve? table<string, integer> -- market: the stock its sell orders hold, set in run

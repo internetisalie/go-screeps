@@ -93,7 +93,7 @@ writes and the rest read:
 ---@field raiding? boolean        -- assault or raid: a wave is out; the economy holds back extra upgraders
 ---@field claimMinerals? boolean  -- market: mine and keep minerals
 ---@field contestDeposits? boolean -- market: send deposit harvesters to contested deposits
----@field powerBanks? boolean     -- powerbanks: the module is in the mix
+---@field highwayTTL? integer     -- powerbanks: how long a highway room may go unseen, while the colony goes after banks
 ---@field scoutNeighbours? boolean -- remotes: keep the neighbours' intel fresh, for choosing the remote rooms
 ---@field explore? boolean        -- raid: explore unowned rooms for a raid target
 ---@field reserve? table<string, integer> -- market: the stock its sell orders hold, set in run
@@ -469,7 +469,7 @@ thresholds (`bots/starter/main.lua`); optionally a name prefix for new creeps, t
 
 The modules are in `bots/shared/mod/` and use the library's files. Modules that work together agree on
 facts, set in `sense`: `threatLevel` (defence), `income` (economy), `raiding` (assault or raid),
-`scoutNeighbours` (remotes), `explore` (raid), `powerBanks` (powerbanks), and `claimMinerals` and
+`scoutNeighbours` (remotes), `explore` (raid), `highwayTTL` (powerbanks), and `claimMinerals` and
 `contestDeposits` (market). `reserve`, the stock its sell orders hold, the market
 module sets in `run`, before industry's deals.
 

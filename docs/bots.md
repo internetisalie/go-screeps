@@ -248,7 +248,8 @@ between the rooms mined.
 `scout`, `remoteHarvester`, `remoteHauler`, `remoteBuilder`, `mineralHarvester`, `reserver`, `claimer`,
 `pioneer`, `assault`, `dismantler`, `healer`, `hub` (`bots/shared/hub.lua`), `depositScout`,
 `depositHarvester` and `depositHauler` (`bots/shared/deposits.lua`), and `bankHealer`, `bankAttacker` and
-`bankHauler` (`bots/shared/powerbanks.lua`).
+`bankHauler` (`bots/shared/powerbanks.lua`). What both expeditions share is in `bots/shared/expedition.lua`: the
+highway rooms to look at, the route around keepers, claims, and the trips out and home.
 
 **Energy staffing** (`bots/shared/energy_plan.lua`): once energy has to be carried (RCL 2+, or energy on the
 floor) and capacity is at least 300, every source gets stationary miners, with or without a container, and

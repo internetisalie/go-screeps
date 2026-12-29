@@ -2,7 +2,7 @@
 -- pays the trip (bots/shared/deposits.lua).
 local screeps <const> = require("screeps")
 local Deposits <const> = require("deposits")
-local PowerBanks <const> = require("powerbanks")
+local Expedition <const> = require("expedition")
 local Goals <const> = require("goals")
 local Hive <const> = require("hive")
 local Compose <const> = require("compose")
@@ -19,20 +19,14 @@ local function sent(c)
     return { deposit = Goals.target(c.memory, "deposit"), travel = c.memory.depositTravel }
 end
 
----Whether the colony goes after power banks: the bot composes the powerbanks module (its sense
----sets facts.powerBanks) and the colony is ready for them.
-local function forBanks(c)
-    return c.facts.powerBanks == true and PowerBanks.ready(c)
-end
-
 ---How long the colony lets a highway room go unseen: sooner while it goes after power banks.
 local function highwayTTL(c)
-    return forBanks(c) and PowerBanks.SCOUT_TTL or Deposits.HIGHWAY_TTL
+    return c.facts.highwayTTL or Expedition.HIGHWAY_TTL
 end
 
 ---Whether the colony watches the highways: for deposits or for power banks.
 local function watching(c)
-    return Deposits.ready(c) or forBanks(c)
+    return Deposits.ready(c) or c.facts.highwayTTL ~= nil
 end
 
 ---The colony's active observer, if it has one.
@@ -48,11 +42,11 @@ local M = {
     name = "deposits",
     roles = {
         depositScout = { priority = 305, minCost = 50, deferrable = true, body = function() return { screeps.PART.MOVE } end,
-            run = Deposits.runScout, spawnMemory = function(c) return { ttl = highwayTTL(c) } end },
+            run = Expedition.runScout, spawnMemory = function(c) return { ttl = highwayTTL(c) } end },
         depositHarvester = { priority = 306, minCost = 900, prespawn = 150, deferrable = true,
             body = Deposits.harvesterBody, run = Deposits.runHarvester, spawnMemory = sent },
         depositHauler = { priority = 307, minCost = 400, prespawn = 150, deferrable = true,
-            body = Deposits.haulerBody, run = Deposits.runHauler, spawnMemory = sent },
+            body = Expedition.haulerBody, run = Deposits.runHauler, spawnMemory = sent },
     },
 }
 
@@ -66,7 +60,7 @@ end
 ---a harvester and its haulers while the colony has a deposit goal.
 function M.wants(c)
     local want = {}
-    if watching(c) and not observer(c) and Deposits.scoutTarget(c.room.name, nil, highwayTTL(c)) then
+    if watching(c) and not observer(c) and Expedition.scoutTarget(c.room.name, nil, highwayTTL(c)) then
         want.depositScout = 1
     end
     if Goals.target(c.memory, "deposit") then
@@ -102,7 +96,7 @@ function M.run(c)
     if not o then
         return
     end
-    local target = Deposits.observeTarget(c.room.name, highwayTTL(c), c.memory.observed)
+    local target = Expedition.observeTarget(c.room.name, highwayTTL(c), c.memory.observed)
     if target and o:observeRoom(target) == screeps.OK then
         c.memory.observed = target
     end

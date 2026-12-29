@@ -63,16 +63,6 @@ function Colony.getFreeEnergy(store)
     return store:getFreeCapacity(screeps.RESOURCE.ENERGY) or 0
 end
 
----@param body BodyPartType[]
----@return integer
-function Colony.bodyCost(body)
-    local total = 0
-    for _, part in ipairs(body) do
-        total = total + (screeps.COST[part] or 0)
-    end
-    return total
-end
-
 ---@param budget integer
 ---@return BodyPartType[]|nil
 function Colony.buildWorkerBody(budget)

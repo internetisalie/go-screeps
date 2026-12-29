@@ -10,22 +10,22 @@ func TestDepositRules(t *testing.T) {
 	seedMockScreepsModule(t, r)
 	preloadStarter(t, r)
 	err := doLuaString(r, "deposit_rules", `
-local sc=require('screeps'); local D=require('deposits')
+local sc=require('screeps'); local D, E=require('deposits'), require('expedition'); local armed=require('roles').armed
 local function check(got, want, msg) if got~=want then error(msg..': got '..tostring(got)..', want '..tostring(want), 2) end end
 
-check(D.isHighway("W10N7"), true, "x on a sector line")
-check(D.isHighway("W9N0"), true, "y on a sector line")
-check(D.isHighway("W9N7"), false, "inside a sector")
+check(E.isHighway("W10N7"), true, "x on a sector line")
+check(E.isHighway("W9N0"), true, "y on a sector line")
+check(E.isHighway("W9N7"), false, "inside a sector")
 
-check(D.isKeeperRoom("W4N4"), true, "4,4")
-check(D.isKeeperRoom("E16S14"), true, "6,4 in another sector")
-check(D.isKeeperRoom("W5N5"), false, "the sector centre")
-check(D.isKeeperRoom("W5N3"), false, "3 is outside the ring")
-check(D.isKeeperRoom("W7N5"), false, "7 is outside the ring")
-check(D.isKeeperRoom("W3N5"), false, "x 3 is outside the ring")
-check(D.isKeeperRoom("W5N7"), false, "y 7 is outside the ring")
+check(E.isKeeperRoom("W4N4"), true, "4,4")
+check(E.isKeeperRoom("E16S14"), true, "6,4 in another sector")
+check(E.isKeeperRoom("W5N5"), false, "the sector centre")
+check(E.isKeeperRoom("W5N3"), false, "3 is outside the ring")
+check(E.isKeeperRoom("W7N5"), false, "7 is outside the ring")
+check(E.isKeeperRoom("W3N5"), false, "x 3 is outside the ring")
+check(E.isKeeperRoom("W5N7"), false, "y 7 is outside the ring")
 
--- Deposits.route asks Game.map.findRoute to go around keeper rooms and other players' rooms.
+-- Expedition.route asks Game.map.findRoute to go around keeper rooms and other players' rooms.
 local cost
 sc.Game.rooms = { W8N7 = { controller = { my = true } } }
 sc.Memory.roomIntel = { W7N7 = { owner = "Rival" }, W8N7 = { owner = "Starter" } }
@@ -33,7 +33,7 @@ sc.Game.map = { findRoute = function(from, to, opts)
     cost = opts.routeCallback
     return { { exit = 7, room = "W10N7" }, { exit = 1, room = "W10N8" } }
 end }
-local rooms = D.route("W9N7", "W10N8")
+local rooms = E.route("W9N7", "W10N8")
 check(#rooms, 2, "two rooms")
 check(rooms[1] .. rooms[2], "W10N7W10N8", "in order")
 check(cost("W6N5"), math.huge, "a keeper room is closed")
@@ -41,13 +41,13 @@ check(cost("W7N7"), math.huge, "another player's room is closed")
 check(cost("W8N7"), 1, "the colony's own room is open")
 check(cost("W9N8"), 1, "an unowned room is open")
 sc.Game.map.findRoute = function() return sc.ERR.NO_PATH end
-check(D.route("W9N7", "W10N8"), nil, "no route")
+check(E.route("W9N7", "W10N8"), nil, "no route")
 
 check(D.harvesterBody(899), nil, "under 5 WORK")
 check(#D.harvesterBody(900), 5 + 2 + 6, "5 WORK, 2 CARRY, 6 MOVE")
 check(#D.harvesterBody(10000), 20 + 2 + 21, "at most 20 WORK")
-check(D.haulerBody(399), nil, "under 4 CARRY")
-check(#D.haulerBody(10000), 32, "at most 16 CARRY")
+check(E.haulerBody(399), nil, "under 4 CARRY")
+check(#E.haulerBody(10000), 32, "at most 16 CARRY")
 
 check(D.lifeYield(10, 10, 500), 1000, "10 WORK, cooldown 10, 500 ticks away")
 check(D.lifeYield(10, 0, 0), 15000, "a fresh deposit cools down at least a tick")
@@ -55,19 +55,19 @@ check(D.lifeYield(10, 5, 2000), 0, "too far to arrive")
 
 -- Travel: measured by the first creep to arrive, else 50 ticks a room.
 local e = {}
-check(D.travelTicks(e, "W9N7", 3), 150, "3 rooms, unmeasured")
+check(E.travelTicks(e, "W9N7", 3), 150, "3 rooms, unmeasured")
 local mem = { room = "W9N7" }
-D.arrived(e, mem, 1200)
+E.arrived(e, mem, 1200)
 check(mem.outbound, 300, "the life spent on the way out")
-check(D.travelTicks(e, "W9N7", 3), 300, "measured")
-check(D.travelTicks(e, "W8N6", 3), 150, "another colony's trip is its own")
+check(E.travelTicks(e, "W9N7", 3), 300, "measured")
+check(E.travelTicks(e, "W8N6", 3), 150, "another colony's trip is its own")
 
 -- A hauler heads home with its way out and 50 ticks of life left.
-check(D.homeBound({ travel = 150 }, 201), false, "201 ticks for a 150-tick trip")
-check(D.homeBound({ travel = 150 }, 199), true, "199 ticks for a 150-tick trip")
-check(D.homeBound({ travel = 150, outbound = 300 }, 349), true, "its own measure is longer")
-check(D.homeBound({ travel = 300, outbound = 150 }, 349), true, "the colony's measure is longer")
-check(D.homeBound({ outbound = 300 }, 351), false, "a trip out, not a round trip")
+check(E.homeBound({ travel = 150 }, 201), false, "201 ticks for a 150-tick trip")
+check(E.homeBound({ travel = 150 }, 199), true, "199 ticks for a 150-tick trip")
+check(E.homeBound({ travel = 150, outbound = 300 }, 349), true, "its own measure is longer")
+check(E.homeBound({ travel = 300, outbound = 150 }, 349), true, "the colony's measure is longer")
+check(E.homeBound({ outbound = 300 }, 351), false, "a trip out, not a round trip")
 
 -- Deposits.ready: RCL 6, a storage, no threat, and the colony's own mineral mined first.
 local n = 0
@@ -127,14 +127,14 @@ check(choose({ deposits = { a = 5 }, goals = held, decays = 1000 }), nil, "it is
 local _, m = choose({ deposits = { a = 5 }, goals = held, decays = 1000 })
 check(m.depositHaulers, nil, "no haulers for none")
 
--- Deposits.armed: only a live ATTACK or RANGED_ATTACK part makes a hostile one to flee.
+-- CreepAgent.armed: only a live ATTACK or RANGED_ATTACK part makes a hostile one to flee.
 local function creep(...) local body = {} for i, p in ipairs({...}) do body[i] = { type = p[1], hits = p[2] } end return { body = body } end
-check(D.armed({ creep({ sc.PART.WORK, 100 }, { sc.PART.CARRY, 100 }) }), false, "a worker")
-check(D.armed({ creep({ sc.PART.WORK, 100 }), creep({ sc.PART.ATTACK, 100 }) }), true, "ATTACK")
-check(D.armed({ creep({ sc.PART.RANGED_ATTACK, 100 }) }), true, "RANGED_ATTACK")
-check(D.armed({ creep({ sc.PART.ATTACK, 0 }) }), false, "a dead ATTACK part")
+check(armed({ creep({ sc.PART.WORK, 100 }, { sc.PART.CARRY, 100 }) }), false, "a worker")
+check(armed({ creep({ sc.PART.WORK, 100 }), creep({ sc.PART.ATTACK, 100 }) }), true, "ATTACK")
+check(armed({ creep({ sc.PART.RANGED_ATTACK, 100 }) }), true, "RANGED_ATTACK")
+check(armed({ creep({ sc.PART.ATTACK, 0 }) }), false, "a dead ATTACK part")
 
--- Deposits.travel walks the route a room at a time, kept in memory until the creep leaves it.
+-- Expedition.travel walks the route a room at a time, kept in memory until the creep leaves it.
 local searches, moves = 0, {}
 sc.Game.map.findRoute = function(from, to)
     searches = searches + 1
@@ -143,17 +143,17 @@ sc.Game.map.findRoute = function(from, to)
 end
 local agent = { memory = {}, room = { name = "A" },
     moveAcrossExit = function(_, r) moves[#moves + 1] = r return true end }
-check(D.travel(agent, "D"), true, "moves")
-agent.room.name = "A"; D.travel(agent, "D")
-agent.room.name = "B"; D.travel(agent, "D")
-agent.room.name = "C"; D.travel(agent, "D")
+check(E.travel(agent, "D"), true, "moves")
+agent.room.name = "A"; E.travel(agent, "D")
+agent.room.name = "B"; E.travel(agent, "D")
+agent.room.name = "C"; E.travel(agent, "D")
 check(table.concat(moves, ","), "B,B,C,D", "a room at a time")
 check(searches, 1, "one route search")
-agent.room.name = "X"; D.travel(agent, "D")
+agent.room.name = "X"; E.travel(agent, "D")
 check(moves[#moves] .. searches, "D2", "off the route: search again")
 sc.Game.map.findRoute = function() return sc.ERR.NO_PATH end
 agent.memory._route = nil
-check(D.travel(agent, "Z"), false, "no route")
+check(E.travel(agent, "Z"), false, "no route")
 `)
 	if err != nil {
 		t.Fatal(err)
