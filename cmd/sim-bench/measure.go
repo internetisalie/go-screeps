@@ -22,7 +22,7 @@ import (
 const measureWindow = 1000
 
 // playerMeasure is how one bot did in one match: when it first held each controller level,
-// how much energy it harvested, and whether it kept a colony.
+// how much energy it harvested and used, and whether it kept a colony.
 type playerMeasure struct {
 	Name string `json:"name"`
 	// Bot is the composition the player ran (bots.Composition).
@@ -32,9 +32,14 @@ type playerMeasure struct {
 	RCLAt     [9]int `json:"rclAt"`
 	Harvested int64  `json:"harvested"`
 	// Late is the energy harvested over the last measureWindow ticks of the match.
-	Late   int64 `json:"late"`
-	Rooms  int   `json:"rooms"`  // rooms whose controller it owned at the end
-	Spawns int   `json:"spawns"` // its spawns at the end
+	Late int64 `json:"late"`
+	// Used is the energy that reached a use: spawning, building, repairing, upgrading and towers
+	// (engine.EnergyLedger.Spent). What is harvested and decays on the ground is not in it. LateUsed
+	// is that over the last measureWindow ticks.
+	Used     int64 `json:"used"`
+	LateUsed int64 `json:"lateUsed"`
+	Rooms    int   `json:"rooms"`  // rooms whose controller it owned at the end
+	Spawns   int   `json:"spawns"` // its spawns at the end
 	// LostAt is the match tick at which the bot, having had a spawn, had none; 0 if never. A
 	// colony without a spawn is lost even while it still owns the controller.
 	LostAt int `json:"lostAt"`
@@ -42,6 +47,7 @@ type playerMeasure struct {
 	id         string
 	ticks      int
 	lateStart  int64 // harvested when the late window began
+	usedStart  int64 // used when the late window began
 	everSpawn  bool
 	levelsHeld int
 }
@@ -81,11 +87,12 @@ func (o *measureObserver) observe(w *engine.World, step int) {
 		} else if p.everSpawn && p.LostAt == 0 {
 			p.LostAt = step
 		}
-		p.Harvested = w.EnergyLedger(p.id).Harvested
+		l := w.EnergyLedger(p.id)
+		p.Harvested, p.Used = l.Harvested, l.Spent
 		if step == o.m.Ticks-measureWindow {
-			p.lateStart = p.Harvested
+			p.lateStart, p.usedStart = p.Harvested, p.Used
 		}
-		p.Late = p.Harvested - p.lateStart
+		p.Late, p.LateUsed = p.Harvested-p.lateStart, p.Used-p.usedStart
 	}
 }
 
@@ -240,16 +247,16 @@ func printMeasure(w io.Writer, matches []*matchMeasure) {
 		bots = append(bots, cmp.Or(p.Bot, p.Name))
 	}
 	pf("=== Measure: %d seeds x %d ticks, %s ===\n", len(matches), matches[0].Ticks, strings.Join(bots, " vs "))
-	pf("%-6s %-10s %6s %6s %6s %6s %6s %6s %6s %9s %9s %5s %6s %6s\n",
-		"seed", "player", "RCL2", "RCL3", "RCL4", "RCL5", "RCL6", "RCL7", "RCL8", "energy/t", "late/t", "rooms", "spawns", "lost")
+	pf("%-6s %-10s %6s %6s %6s %6s %6s %6s %6s %9s %9s %9s %9s %5s %6s %6s\n",
+		"seed", "player", "RCL2", "RCL3", "RCL4", "RCL5", "RCL6", "RCL7", "RCL8", "energy/t", "late/t", "used/t", "lateused", "rooms", "spawns", "lost")
 	for _, m := range matches {
 		for _, p := range m.Players {
 			pf("%-6d %-10s", m.Seed, p.Name)
 			for l := 2; l <= 8; l++ {
 				pf(" %6s", tickCell(p.RCLAt[l]))
 			}
-			pf(" %9.2f %9.2f %5d %6d %6s\n", float64(p.Harvested)/float64(m.Ticks),
-				float64(p.Late)/measureWindow, p.Rooms, p.Spawns, tickCell(p.LostAt))
+			pf(" %9.2f %9.2f %9.2f %9.2f %5d %6d %6s\n", float64(p.Harvested)/float64(m.Ticks),
+				float64(p.Late)/measureWindow, float64(p.Used)/float64(m.Ticks), float64(p.LateUsed)/measureWindow, p.Rooms, p.Spawns, tickCell(p.LostAt))
 		}
 	}
 	for _, s := range summarise(matches) {
@@ -257,15 +264,16 @@ func printMeasure(w io.Writer, matches []*matchMeasure) {
 		for l := 2; l <= 8; l++ {
 			pf(" %6s", s.rcl[l])
 		}
-		pf(" %9.2f %9.2f %5s %6s %6s\n", s.energy, s.late, "", s.kept, s.lost)
+		pf(" %9.2f %9.2f %9.2f %9.2f %5s %6s %6s\n", s.energy, s.late, s.used, s.lateUsed, "", s.kept, s.lost)
 	}
 }
 
 type measureSummary struct {
-	name         string
-	rcl          [9]string // median tick over the matches that reached the level, "n/m" when not all did
-	energy, late float64
-	kept, lost   string // matches it ended with a spawn in, and lost its last spawn in, of all
+	name           string
+	rcl            [9]string // median tick over the matches that reached the level, "n/m" when not all did
+	energy, late   float64   // harvested per tick
+	used, lateUsed float64
+	kept, lost     string // matches it ended with a spawn in, and lost its last spawn in, of all
 }
 
 // summarise takes medians per player name over the matches.
@@ -305,11 +313,13 @@ func summariseBy(matches []*matchMeasure, key func(*playerMeasure) string) []mea
 				s.rcl[l] += fmt.Sprintf("(%d/%d)", len(at), len(ps))
 			}
 		}
-		var energy, late []float64
+		var energy, late, used, lateUsed []float64
 		kept, lost := 0, 0
 		for _, p := range ps {
 			energy = append(energy, float64(p.Harvested)/float64(p.ticks))
 			late = append(late, float64(p.Late)/measureWindow)
+			used = append(used, float64(p.Used)/float64(p.ticks))
+			lateUsed = append(lateUsed, float64(p.LateUsed)/measureWindow)
 			if p.Spawns > 0 {
 				kept++
 			}
@@ -317,7 +327,7 @@ func summariseBy(matches []*matchMeasure, key func(*playerMeasure) string) []mea
 				lost++
 			}
 		}
-		s.energy, s.late = median(energy), median(late)
+		s.energy, s.late, s.used, s.lateUsed = median(energy), median(late), median(used), median(lateUsed)
 		s.kept, s.lost = fmt.Sprintf("%d/%d", kept, len(ps)), fmt.Sprintf("%d/%d", lost, len(ps))
 		out = append(out, s)
 	}

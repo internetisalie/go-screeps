@@ -162,12 +162,12 @@ func printRoundRobin(w io.Writer, names []string, matches []*matchMeasure) {
 	}
 	pf("=== Round robin: %d compositions, %d matches of %d ticks (each pair in both seats per seed) ===\n",
 		len(names), len(matches), matches[0].Ticks)
-	pf("%-*s %7s %6s %6s %6s %9s %9s %6s\n", width, "bot", "W-D-L", "RCL2", "RCL3", "RCL4", "energy/t", "late/t", "kept")
+	pf("%-*s %7s %6s %6s %6s %9s %9s %9s %6s\n", width, "bot", "W-D-L", "RCL2", "RCL3", "RCL4", "energy/t", "late/t", "used/t", "kept")
 	sums := summariseBy(matches, func(p *playerMeasure) string { return p.Bot })
 	for _, n := range names {
 		for _, s := range sums {
 			if s.name == n {
-				pf("%-*s %7s %6s %6s %6s %9.2f %9.2f %6s\n", width, n, total[n], s.rcl[2], s.rcl[3], s.rcl[4], s.energy, s.late, s.kept)
+				pf("%-*s %7s %6s %6s %6s %9.2f %9.2f %9.2f %6s\n", width, n, total[n], s.rcl[2], s.rcl[3], s.rcl[4], s.energy, s.late, s.used, s.kept)
 			}
 		}
 	}

@@ -62,7 +62,7 @@ func TestMeasureObserver(t *testing.T) {
 
 func TestMeasureSummary(t *testing.T) {
 	m := func(seed int64, rcl3, spawns, lost int, harvested int64) *matchMeasure {
-		p := &playerMeasure{Name: "Hivemind", Harvested: harvested, Late: 500, Rooms: 1, Spawns: spawns, LostAt: lost, ticks: 1000}
+		p := &playerMeasure{Name: "Hivemind", Harvested: harvested, Late: 500, Used: harvested / 2, LateUsed: 250, Rooms: 1, Spawns: spawns, LostAt: lost, ticks: 1000}
 		p.RCLAt[3] = rcl3
 		return &matchMeasure{Seed: seed, Ticks: 1000, Players: []*playerMeasure{p}}
 	}
@@ -72,7 +72,7 @@ func TestMeasureSummary(t *testing.T) {
 		t.Fatalf("%d summaries", len(s))
 	}
 	got := s[0]
-	if got.rcl[3] != "200(2/3)" || got.rcl[2] != "-" || got.energy != 3 || got.late != 0.5 || got.kept != "2/3" || got.lost != "1/3" {
+	if got.rcl[3] != "200(2/3)" || got.rcl[2] != "-" || got.energy != 3 || got.late != 0.5 || got.used != 1.5 || got.lateUsed != 0.25 || got.kept != "2/3" || got.lost != "1/3" {
 		t.Errorf("summary %+v", got)
 	}
 	var out strings.Builder
@@ -94,8 +94,8 @@ func TestIntegrationPlayMeasure(t *testing.T) {
 		t.Fatalf("%d players", len(m.Players))
 	}
 	for _, p := range m.Players {
-		if p.Harvested == 0 || p.Late == 0 || p.Late >= p.Harvested || p.Rooms != 1 {
-			t.Errorf("%s: harvested %d late %d rooms %d", p.Name, p.Harvested, p.Late, p.Rooms)
+		if p.Harvested == 0 || p.Late == 0 || p.Late >= p.Harvested || p.Used == 0 || p.LateUsed == 0 || p.LateUsed >= p.Used || p.Rooms != 1 {
+			t.Errorf("%s: harvested %d late %d used %d late used %d rooms %d", p.Name, p.Harvested, p.Late, p.Used, p.LateUsed, p.Rooms)
 		}
 	}
 }
