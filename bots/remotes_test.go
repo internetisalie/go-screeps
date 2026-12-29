@@ -40,19 +40,15 @@ func TestMoreRemoteRooms(t *testing.T) {
 	preloadStarter(t, r)
 	err := doLuaString(r, "more-remotes", `
 local sc = require('screeps')
-local Colony, Goals, Remotes = require('colony'), require('goals'), require('mod.remotes')
+local Colony, Strategic, Remotes = require('colony'), require('strategic'), require('mod.remotes')
 local home = { name = 'W5N5', controller = { my = true, level = 2 } }
 sc.Memory = { cpuAvg = 0.1, rooms = {}, roomIntel = {
   W4N5 = { sources = 2 }, W6N5 = { sources = 1 }, W5N6 = { sources = 2 }, W5N4 = { sources = 0 } } }
 sc.Game = { time = 1, rooms = { W5N5 = home }, creeps = {}, cpu = { limit = 2, bucket = 900 },
   map = { describeExits = function() return { ['1'] = 'W5N6', ['3'] = 'W4N5', ['5'] = 'W5N4', ['7'] = 'W6N5' } end } }
-local function review()
-  local c = Colony.new(home)
-  Goals.review(c.memory, 'W5N5', Remotes.goals(c) or {})
-  return Goals.target(c.memory, 'remote'), Goals.target(c.memory, 'remote2'), Goals.target(c.memory, 'remote3')
-end
-local function check(want1, want2, want3, why)
-  local a, b, d = review()
+local function check(want1, want2, want3, why, fresh)
+  Remotes.orders(Colony.new(home), 0, fresh or false)
+  local a, b, d = Strategic.target('W5N5', 'remote'), Strategic.target('W5N5', 'remote2'), Strategic.target('W5N5', 'remote3')
   assert(a == want1 and b == want2 and d == want3, why .. ': ' .. tostring(a) .. ', ' .. tostring(b) .. ', ' .. tostring(d))
 end
 sc.Memory.cpuAvg = 1.9
@@ -68,9 +64,14 @@ sc.Memory.roomIntel.W5N6.hostiles = 1
 check('W4N5', 'W5N4', 'W6N5', 'moves off hostiles')
 sc.Memory.roomIntel.W5N6.hostiles = 0
 check('W4N5', 'W5N4', 'W6N5', 'keeps its room though a better one is back')
-sc.Memory.rooms.W7N5 = { goals = { remote = { target = 'W5N4', since = 1, expires = 100 } } }
+check('W4N5', 'W5N6', 'W6N5', 'chosen anew, the better one', true)
+sc.Memory.roomIntel.W5N6.sources = 1
+Strategic.set('W5N5', 'remote2', 'W5N4')
+check('W4N5', 'W5N4', 'W6N5', 'chosen anew, no better one', true)
+Strategic.set('W7N5', 'remote', 'W5N4')
 check('W4N5', 'W5N6', 'W6N5', 'another colony mines it')
-sc.Memory.rooms.W7N5.goals = { expand = { target = 'W5N6', since = 1, expires = 100 } }
+Strategic.set('W7N5', 'remote', nil)
+Strategic.set('W7N5', 'expand', 'W5N6')
 check('W4N5', 'W5N4', 'W6N5', 'another colony claims it')
 `)
 	if err != nil {

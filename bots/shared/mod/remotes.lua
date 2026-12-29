@@ -4,6 +4,7 @@ local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
 local Compose <const> = require("compose")
 local RemoteRooms <const> = require("remote_rooms")
+local Strategic <const> = require("strategic")
 
 -- Values for the arbiter, energy per tick. A remote source yields 10 per tick reserved and 5
 -- unreserved; half of it is spent bringing it home.
@@ -42,22 +43,12 @@ function M.sense(c)
     c.facts.scoutNeighbours = true
 end
 
----The remote goals: the neighbours worth mining, if any.
+---The rooms the plan gives the colony to mine, one a remote goal.
 ---@param c Colony
-function M.goals(c)
-    local room = c:chooseRemoteRoom()
-    if not room then
-        return nil
+function M.orders(c, _, fresh)
+    for i, goal in ipairs(RemoteRooms.GOALS) do
+        Strategic.set(c.room.name, goal, c:chooseRemoteRoom(i, fresh))
     end
-    local more = c:chooseMoreRemotes(room)
-    more[RemoteRooms.GOALS[1]] = room
-    local out = {}
-    for _, goal in ipairs(RemoteRooms.GOALS) do
-        if more[goal] then
-            out[#out + 1] = { name = goal, target = more[goal] }
-        end
-    end
-    return out
 end
 
 ---Harvesters for a remote room, one a source up to 2; as many haulers.

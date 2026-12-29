@@ -14,7 +14,7 @@ func TestAssaultTarget(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "remote_rooms", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/assault"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "strategic", "remote_rooms", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/assault"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -65,8 +65,8 @@ check(target({ owner = 'Other', structures = 3, safeUntil = 1000 }, 240), 'W8N7'
 
 -- The module weighs the towers against the wave its capacity builds.
 local passed
-M.goals({ rcl = 7, facts = {}, memory = {}, chooseAttackTarget = function(_, heal) passed = heal end }, 5300)
-check(passed, 240, 'goals passes the wave heal')
+M.orders({ rcl = 7, room = home, facts = {}, memory = {}, chooseAttackTarget = function(_, heal) passed = heal end }, 5300)
+check(passed, 240, 'orders pass the wave heal')
 `)
 	if err != nil {
 		t.Fatal(err)

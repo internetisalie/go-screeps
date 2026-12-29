@@ -171,7 +171,7 @@ func TestExpandForMinerals(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "remote_rooms", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/expansion"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "strategic", "remote_rooms", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "power", "hub", "trade", "factory", "hive", "compose", "mod/expansion"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -206,8 +206,8 @@ assert(pick(intel, true)==nil, 'a new mineral needs a source; an old one two')
 -- The expansion module asks for a mineral room when the colony's facts say so.
 local E=require('mod.expansion')
 local asked='none'
-local c={rcl=1, facts={claimMinerals=true}, chooseExpandRoom=function(_, m) asked=m end}
-E.goals(c)
+local c={rcl=1, room=home, facts={claimMinerals=true}, chooseExpandRoom=function(_, m) asked=m end}
+E.orders(c, 0, false)
 assert(asked==true, 'claimMinerals passed on: '..tostring(asked))
 
 -- Room intel records the room's mineral and its armed hostiles.

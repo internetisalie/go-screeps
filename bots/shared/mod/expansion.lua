@@ -4,6 +4,7 @@ local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
 local Compose <const> = require("compose")
 local Goals <const> = require("goals")
+local Strategic <const> = require("strategic")
 
 -- Values for the arbiter: a new room's sources, eventually, shared over the creeps that win it.
 local CLAIM_VALUE <const> = 10
@@ -26,18 +27,17 @@ local M = {
     },
 }
 
----The expand goal: the room to claim next, until its first spawn stands.
+---The room the plan gives the colony to claim next, until its first spawn stands.
 ---@param c Colony
-function M.goals(c)
-    local room = c:chooseExpandRoom(c.facts.claimMinerals)
-    return room and { { name = "expand", target = room } } or nil
+function M.orders(c, _, fresh)
+    Strategic.set(c.room.name, "expand", c:chooseExpandRoom(c.facts.claimMinerals, fresh))
 end
 
 ---A claimer for the room GCL lets us take, then pioneers to build its spawn.
 ---@param c Colony
 function M.wants(c, energyCap)
     local expandRoom = Goals.target(c.memory, "expand")
-    if c.rcl >= 3 and energyCap >= 650 and c.facts.threatLevel == 0 and expandRoom then
+    if c.rcl >= Colony.CLAIM_LEVEL and energyCap >= Colony.CLAIM_CAPACITY and c.facts.threatLevel == 0 and expandRoom then
         local expVis = screeps.Game.rooms and screeps.Game.rooms[expandRoom]
         if expVis and expVis.controller and expVis.controller.my then
             return { pioneer = 2 }

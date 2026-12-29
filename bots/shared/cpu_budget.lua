@@ -5,7 +5,7 @@
 -- when the average CPU per tick, plus one room's share of it, still fits
 -- under the limit with some margin.
 local screeps <const> = require("screeps")
-local Goals <const> = require("goals")
+local Strategic <const> = require("strategic")
 local RemoteRooms <const> = require("remote_rooms")
 
 -- The average follows CPU over roughly the last 1/ALPHA ticks.
@@ -25,34 +25,31 @@ function M.record(memory, used)
     memory.cpuAvg = avg and (avg + ALPHA * (used - avg)) or used
 end
 
----Rooms the bot works: owned rooms and the colonies' remote rooms.
+---Rooms the bot works, owned rooms and the colonies' remote rooms, and how many of them it took on
+---this tick, which the average does not show yet.
 ---@param game Game
----@param memory Memory
----@return integer
-function M.roomsWorked(game, memory)
-    local n, seen = 0, {}
+---@return integer worked, integer added
+function M.roomsWorked(game)
+    local n, new, seen, added = 0, 0, {}, Strategic.added()
     for name, room in pairs(game.rooms or {}) do
         if room.controller and room.controller.my then
             n, seen[name] = n + 1, true
         end
     end
-    for _, rmem in pairs(memory.rooms or {}) do
-        for _, goal in ipairs(RemoteRooms.GOALS) do
-            local remote = type(rmem) == "table" and Goals.target(rmem, goal)
-            if remote and not seen[remote] then
-                n, seen[remote] = n + 1, true
-            end
+    for remote in pairs(Strategic.taken(nil, RemoteRooms.GOALS)) do
+        if not seen[remote] then
+            n, seen[remote] = n + 1, true
+            new = new + (added[remote] and 1 or 0)
         end
     end
-    return n
+    return n, new
 end
 
 ---Whether the average CPU leaves room for one more worked room.
 ---@param game Game
 ---@param memory Memory
----@param taken? integer rooms already taken on that no goal is held for yet
 ---@return boolean
-function M.canGrow(game, memory, taken)
+function M.canGrow(game, memory)
     local avg, cpu = memory.cpuAvg, game.cpu
     if not (avg and cpu and cpu.limit) then
         return false
@@ -60,15 +57,14 @@ function M.canGrow(game, memory, taken)
     if (cpu.bucket or 0) < BUCKET_GROW then
         return false
     end
-    local n = math.max(M.roomsWorked(game, memory), 1)
-    return avg * (n + (taken or 0) + 1) / n <= cpu.limit * HEADROOM
+    local n, added = M.roomsWorked(game)
+    return avg * (n + 1) / math.max(n - added, 1) <= cpu.limit * HEADROOM
 end
 
 ---canGrow for the live Game and Memory.
----@param taken? integer
 ---@return boolean
-function M.canGrowNow(taken)
-    return M.canGrow(screeps.Game, screeps.Memory, taken)
+function M.canGrowNow()
+    return M.canGrow(screeps.Game, screeps.Memory)
 end
 
 return M

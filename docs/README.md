@@ -64,11 +64,13 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
    passing changes only where giving it up wastes what was spent on it, as with a deposit; holding
    defence and surplus spending steady does not play better ([commitment](strategy.md#goals)). The arbiter
    still picks each creep, to serve the goals. Each room reviews its goals every 10 ticks, rooms offset
-   from one another (`bots/shared/process.lua`). The question of spending once the industry preset's stored
-   energy is gone is answered here.
+   from one another (`bots/shared/process.lua`). Only one question is left: how to spend once the industry
+   preset's stored energy is gone.
 3. **Strategic tier.** A bot chooses across its rooms which room to claim, which to mine remotely and
-   which to attack, on a long epoch or a major event. One highway expedition module for deposits and
-   power banks (CQ-26) as an operation it can choose.
+   which to attack ([the plan across rooms](strategy.md#the-plan-across-rooms)), on a long epoch or a
+   major event. It claims the rooms that open the most to the bot as a whole. What is left is choosing the rooms to
+   mine and attack that way too (thinking), and having it send the highway expeditions, for deposits and power
+   banks, which each colony chooses for itself.
 4. **Frame-budget fallback.** A planner out of CPU reuses its cached plan, then idles, then reports
    it.
 5. **Plan repair.** The planner keeps its decomposition tree and repairs a broken plan rather than

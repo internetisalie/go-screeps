@@ -43,6 +43,7 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@field needs? string[]                            -- facts or roles it cannot work without, from another module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
+---@field orders? fun(c: RoomContext, energyCap: integer, fresh: boolean) -- sets the rooms the plan across rooms gives the colony (Strategic.set); fresh: choose anew, else keep one that serves
 ---@field goals? fun(c: RoomContext, energyCap: integer): GoalProposal[]|nil -- the goals it would have the colony hold until the next review
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
 ---@field urgent? fun(c: RoomContext, energyAvail: integer, energyCap: integer): UrgentRequest[]|nil -- fixed: spawns ahead of the roster
@@ -117,16 +118,16 @@ with a default is optional. A need may name a role instead, which some module in
 
 A colony's goals (`bots/shared/goals.lua`) are its operational planning tier: what it is trying to do,
 chosen at a review and held until the next, where the arbiter picks each creep as a spawn falls idle and
-each role plans its next trip. At a review, which runs with the roster, every module's `goals` proposes
-those it would have the colony hold, then every module's `wants` staffs them. They are in
-`memory.goals`, by name, each with its `target`, the tick it was set (`since`) and the tick it lapses
-(`expires`):
+each role plans its next trip. At a review, which runs with the roster, the colony takes on its orders from the
+[plan across rooms](#the-plan-across-rooms), every module's `goals` proposes others, then every module's `wants`
+staffs them. They are in `memory.goals`, by name, each with its `target`, who set it (`by`: `strategy` or the
+module), the tick it was set (`since`) and the tick it lapses (`expires`):
 
-| Goal | Proposed by | Target |
+| Goal | Set by | Target |
 |---|---|---|
-| `remote`, `remote2`, `remote3` | remotes | the neighbours to mine, one each |
-| `expand` | expansion | the room to claim, until its first spawn stands |
-| `attack` | assault | the hostile neighbour to send waves at |
+| `remote`, `remote2`, `remote3` | the plan across rooms | the neighbours to mine, one each |
+| `expand` | the plan across rooms | the room to claim, until its first spawn stands |
+| `attack` | the plan across rooms | the hostile neighbour to send waves at |
 | `deposit` | deposits | the highway deposit to work ([rules](bots.md#starter)) |
 
 Roles and modules read them with `Goals.target(memory, name)`; the goals are the only place these targets
@@ -155,8 +156,8 @@ The rule was picked from three on seeds 1–20, where it gained 2.9% ± 1.7% in 
 progress than working no deposits (seeds 1–20: −0.2% ± 1.5% for upgrading and building together), but makes 16% more
 commodities and ends with 26% more credits.
 
-**Rooms mined.** A colony mines three neighbours from RCL 2: those with the most sources that are safe, unowned
-and not mined or being claimed by another colony of the bot. Each new one needs CPU headroom
+**Rooms mined.** A colony mines three neighbours from RCL 2: those with the most sources that are safe and unowned,
+the second and third ones that no other colony of the bot mines or is claiming. Each new one needs CPU headroom
 ([growth gate](bots.md#growth-gate-starter-only-botssharedcpu_budgetlua)). A remote creep keeps its room while the
 colony mines it; else it takes the one with the fewest of its role for its sources (`bots/shared/remote_rooms.lua`).
 Paired by seed against mining one room (mean difference ± standard error, the starter; ordinary matches against the
@@ -197,6 +198,44 @@ version over 30 seeds of 45,000 ticks, paired by seed (mean difference ± standa
 None moves RCL 3 or 4 by more than 26 ticks on average, and no colony is lost under any. A hostile is in the
 room for only 2–5% of ticks, so there is little to win back.
 
+## The plan across rooms
+
+One plan for the whole bot (`bots/shared/strategic.lua`) is its strategic tier: which rooms each colony mines,
+claims and attacks. The modules make the choices (`orders`), seeing every colony's; the colonies take them on
+as goals at their next review and choose none themselves. The plan is in `Memory.strategy`:
+
+- **An epoch**, every 500 ticks, chooses every room anew. A room held is given up only for a better one.
+- **A check**, every 10 ticks, keeps each room that still serves, replaces one that does not (owned,
+  hostile, or in safe mode), and fills a place left empty once a room fits and the CPU allows it.
+- **A major event** brings a check at once: a colony won or lost, or one whose level or energy capacity
+  changed.
+
+So a better room seen between epochs does not pull a colony off the one it has, while a lost one is replaced
+within 10 ticks. The orders lapse 30 ticks after the last check. `Memory.plans.strategy` counts the epochs,
+the orders and the cancellations.
+
+**Claims.** The room to claim is the one that opens the most sources to the bot, whichever colony is next to it:
+its own sources count double, those of its three best neighbours once if nobody owns them and no colony mines
+them. A mineral the bot lacks comes first where the mix asks for it. With one claim left, only the colonies next
+to the best room send a claimer, with two those next to the best two, and so on, counting only rooms next to a
+colony able to claim (level 3, 650 energy capacity, a spawn): holding back for a room no colony can claim yet
+costs claims and progress in the industry matches (−2.4% ± 1.2% against no holding back, seeds 21–38). When each colony chose for
+itself, all sent claimers and the first there won, often to a room shut in by the bot's own, which left it
+fewer to mine. Scoring the rooms this way without holding the others back changes nothing (+0.0 ± 0.0 energy a
+tick). Paired by seed (mean difference ± standard error, the starter; ordinary matches against the raider,
+seeds 1–30 × 60,000 ticks; industry matches, starter against starter, seeds 21–50 × 30,000):
+
+| | Each colony chooses for itself | The plan, each its own best room | The plan, the bot's best claims |
+|---|---|---|---|
+| Energy per tick | 89.6 | −1.9 ± 0.9 | +5.2 ± 0.9 |
+| Energy per tick over the last 1,000 | 147.5 | −6.2 ± 2.6 | +14.1 ± 1.9 |
+| RCL 4 reached, tick | 21,023 | +9 ± 10 | +9 ± 10 |
+| Rooms owned at the end | 4.3 | +0.1 ± 0.1 | −0.2 ± 0.1 |
+| Industry: upgrade and build progress | 1,355,223 | +3.2% ± 1.2% | +2.8% ± 1.3% |
+| Industry: energy delivered | 1,638,238 | +3.6% ± 0.9% | +3.2% ± 0.9% |
+
+No colony is lost with any.
+
 ## The fixed-order arbiter
 
 Per owned room, each tick, `compose.lua`:
@@ -204,7 +243,7 @@ Per owned room, each tick, `compose.lua`:
 1. counts the room's creeps by role (all rooms in one pass), leaving out those within their role's
    `prespawn`;
 2. runs every module's `sense`, in the composition's order;
-3. reviews the colony's [goals](#goals) and refreshes the roster from every module's `wants`, when the composition's `roster` says it is due (the
+3. once every room is sensed, checks the [plan across rooms](#the-plan-across-rooms) when due, then reviews the colony's [goals](#goals) and refreshes the roster from every module's `wants`, when the composition's `roster` says it is due (the
    starter: every 10 ticks, at once when level, capacity or threat changes);
 4. picks the room's next spawn: the most urgent request, unless a role of higher priority is short of its
    roster; else the first role by priority short of its roster. Its body is built from the request's
@@ -330,8 +369,8 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 8,105 / 20,514 (10 of 10 reach RCL 4) | 545 / 9,677 / 26,896 (10 of 10) |
-| Energy per tick, match / last 1,000 | 88.9 / 146.0 | 19.6 / 20.0 |
+| RCL 2 / 3 / 4 | tick 491 / 8,105 / 20,488 (10 of 10 reach RCL 4) | 545 / 9,677 / 26,229 (10 of 10) |
+| Energy per tick, match / last 1,000 | 95.7 / 159.9 | 19.6 / 19.8 |
 | Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
 | Kept its colony | 10 of 10 | 10 of 10 |
 
@@ -339,8 +378,8 @@ The raider's economy is the starter's but its room is one: the starter adds remo
 which the raider's mix leaves out.
 
 **Without safe mode** (`-no-safe-mode`, both rooms open from tick 0, as a room claimed after the first
-is), the starter keeps 10 of 10 colonies: median RCL 4 at 23,006, 60.1 energy a tick over the match and
-89.6 over its last 1,000. It held only because of its ranged defenders (bots.md, Defenders). With melee ones
+is), the starter keeps 10 of 10 colonies: median RCL 4 at 21,428, 90.7 energy a tick over the match and
+156.0 over its last 1,000. It held only because of its ranged defenders (bots.md, Defenders). With melee ones
 alone, a single 1-RANGED_ATTACK skirmisher took seed 2 at tick 1,656: it kites any creep with ATTACK, so
 nine defenders in a row chased it to the room edge and died. A ranged defender that stood its ground
 then lost seeds 5 and 9 to a 2-ATTACK brawler arriving behind the skirmisher.

@@ -182,7 +182,7 @@ func preloadTable(t *testing.T, r *rt.Runtime) *rt.Table {
 		t.Fatalf("package.preload table missing")
 	}
 	files := map[string][]byte{"hive": shared.Kernel, "compose": shared.Compose}
-	for _, name := range []string{"compose_check", "arbiter", "goals", "plans"} {
+	for _, name := range []string{"compose_check", "arbiter", "goals", "strategic", "process", "plans"} {
 		src, err := fs.ReadFile(shared.Lib, name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -771,6 +771,7 @@ func preloadStarter(t *testing.T, r *rt.Runtime) {
 		{"claims", "claims.lua"},
 		{"plans", "plans.lua"},
 		{"goals", "goals.lua"},
+		{"strategic", "strategic.lua"},
 		{"remote_rooms", "remote_rooms.lua"},
 		{"haul_plan", "haul_plan.lua"},
 		{"build_plan", "build_plan.lua"},

@@ -60,7 +60,7 @@ func TestStarterGrowsOnlyWithCPUHeadroom(t *testing.T) {
 	r := newTestLuaRuntime(t)
 	seedMockScreepsModule(t, r)
 	preload := preloadTable(t, r)
-	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "remote_rooms", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "hub", "trade"} {
+	for _, name := range []string{"colony", "cpu_budget", "planner", "lab_stamp", "defense", "room_scan", "structures", "process", "energy_plan", "source_seats", "roles", "agent", "haulers", "claims", "plans", "goals", "strategic", "remote_rooms", "haul_plan", "build_plan", "builders", "builder_orders", "hub_load", "labs", "hub", "trade"} {
 		data, err := botFile(StarterFS, "starter", name+".lua")
 		if err != nil {
 			t.Fatal(err)
@@ -73,29 +73,23 @@ func TestStarterGrowsOnlyWithCPUHeadroom(t *testing.T) {
 	}
 	err := doLuaString(r, "cpu-growth", `
 local sc=require('screeps'); local Colony=require('colony'); local B=require('cpu_budget')
-local home={name='W5N5',controller={my=true,level=4}}
+local home={name='W5N5',controller={my=true,level=4}, find=function() return {} end}
 sc.Memory={rooms={},roomIntel={W4N5={sources=2},W6N5={sources=1}}}
 sc.Game={time=1,gcl={level=3},rooms={W5N5=home},cpu={limit=2,bucket=900},
   map={describeExits=function() return {['3']='W4N5',['7']='W6N5'} end}}
 local function colony() local c=Colony.new(home); return c end
--- Choose the goal name's room and hold it, as a review does.
-local goals={}
-local function set(name,choose)
-  local room=choose(colony())
-  goals[name]=room and {name=name,target=room}
-  local out={}; for _,g in pairs(goals) do out[#out+1]=g end
-  require('goals').review(colony().memory,'W5N5',out)
-  return room
-end
-local function remote() return set('remote',Colony.chooseRemoteRoom) end
-local function expand() return set('expand',Colony.chooseExpandRoom) end
+-- Choose the room for the goal name and order it, as a review of the plan does.
+local S=require('strategic')
+local function set(name,room) S.set('W5N5',name,room); return room end
+local function remote() return set('remote',colony():chooseRemoteRoom(1,false)) end
+local function expand() return set('expand',colony():chooseExpandRoom(nil,false)) end
 
 -- The average: seeded by the first sample, then an exponential average.
 local m={}; B.record(m,1); assert(m.cpuAvg==1); B.record(m,2); assert(math.abs(m.cpuAvg-1.01)<1e-9,'average '..m.cpuAvg)
 
 -- One worked room at 1.0 CPU: two rooms project to 2.0, over 90% of 2.
 sc.Memory.cpuAvg=1.0
-assert(B.roomsWorked(sc.Game,sc.Memory)==1)
+assert(B.roomsWorked(sc.Game)==1)
 assert(not B.canGrow(sc.Game,sc.Memory),'projected 2.0 must not fit under 1.8')
 assert(remote()==nil,'no first remote without headroom')
 assert(expand()==nil,'no new claim without headroom')
@@ -103,8 +97,11 @@ assert(expand()==nil,'no new claim without headroom')
 -- At 0.8 CPU, 1.6 fits: the colony takes its first remote.
 sc.Memory.cpuAvg=0.8
 assert(remote()=='W4N5','first remote with headroom')
+-- In the same tick the average does not show the new room yet: 0.8 over one room projects 2.4.
+assert(not B.canGrow(sc.Game,sc.Memory),'no second room in one tick')
 -- The remote is now worked: 0.8 over two rooms projects 1.2, still fits.
-assert(B.roomsWorked(sc.Game,sc.Memory)==2)
+sc.Game.time=sc.Game.time+1
+assert(B.roomsWorked(sc.Game)==2)
 assert(expand()=='W4N5','claim with headroom')
 
 -- Over budget again: the remote and the chosen claim target are kept.
@@ -121,7 +118,7 @@ do
   local gcl, intel, spawns, raiders = sc.Game.gcl.level, sc.Memory.roomIntel.W6N5.hostiles, {}, {}
   sc.Game.gcl.level=2
   sc.Game.rooms.W4N5={name='W4N5',controller={my=true,level=1},find=function(_,what) return what==sc.FIND.MY_SPAWNS and spawns or raiders end}
-  sc.Game.time=sc.Game.time+30 -- past any lease
+  S.set('W5N5','expand',nil)
   raiders={{}}
   assert(expand()==nil,'not while hostiles are there')
   raiders={}
@@ -130,13 +127,12 @@ do
   assert(expand()=='W6N5','a room to claim comes first')
   sc.Memory.roomIntel.W6N5={sources=1}
   assert(expand()=='W4N5','with none to claim')
-  sc.Game.time=sc.Game.time+30
+  S.set('W5N5','expand',nil)
   sc.Memory.cpuAvg=avg; sc.Game.gcl.level=2
   assert(expand()=='W4N5','a claimed room without a spawn is taken up again')
-  sc.Game.time=sc.Game.time+30
-  sc.Memory.rooms.W3N5={goals={expand={target='W4N5',since=1,expires=sc.Game.time+30}}}
+  S.set('W5N5','expand',nil); S.set('W3N5','expand','W4N5')
   assert(expand()==nil,'another colony builds there')
-  sc.Memory.rooms.W3N5=nil
+  S.set('W3N5','expand',nil)
   assert(expand()=='W4N5')
   spawns={{}}
   assert(expand()==nil,'its spawn stands')

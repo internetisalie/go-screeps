@@ -269,7 +269,7 @@ damage; while energy goes unspent and a site is for a spawn, extension, tower, c
 one more each time instead of an upgrader, up to 4; `builders`), defenders by threat (`DefenseManager:desiredDefenders`, up to 4) or a standing guard of 1–2 at RCL 2+ (capacity 400+;
 none while safe mode has 1,500 ticks or more to run), a
 scout when intel is stale (adjacent rooms, then two hops), remote mining in the three best safe unowned neighbours ([remote rooms](strategy.md#goals)),
-expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows ([lost rooms](strategy.md#goals)), a mineral harvester
+expansion (claimer, then two pioneers) into a safe two-source neighbour when GCL allows, the one that opens the most sources to the bot ([claims](strategy.md#the-plan-across-rooms); [lost rooms](strategy.md#goals)), a mineral harvester
 at RCL 6+ (it takes the mineral to the nearer of the storage and the terminal), a hub creep once the storage and terminal stand (it also loads and empties the labs; a need, `TestHubIsANeed`), the deposit
 creeps below, and a counter-raid squad (2 assault, 1–2 dismantlers, 1–2 healers) against an adjacent room owned
 by another player.

@@ -4,6 +4,7 @@ local DefenseManager <const> = require("defense")
 local CreepAgent <const> = require("roles")
 local Compose <const> = require("compose")
 local Goals <const> = require("goals")
+local Strategic <const> = require("strategic")
 
 -- Value for the arbiter of each wave member: energy denied the rival.
 local WAVE_VALUE <const> = 3
@@ -58,11 +59,10 @@ function M.waveHeal(energyCap)
     return DefenseManager.hostileHeal(wave)
 end
 
----The attack goal: a hostile neighbour whose towers a wave can outheal.
+---The room the plan gives the colony to attack: a hostile neighbour whose towers a wave can outheal.
 ---@param c Colony
-function M.goals(c, energyCap)
-    local room = c:chooseAttackTarget(M.waveHeal(energyCap))
-    return room and { { name = "attack", target = room } } or nil
+function M.orders(c, energyCap, fresh)
+    Strategic.set(c.room.name, "attack", c:chooseAttackTarget(M.waveHeal(energyCap), fresh))
 end
 
 ---A wave while the room is raiding.

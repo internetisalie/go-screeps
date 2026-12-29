@@ -39,6 +39,7 @@
 ---@field needs? string[]                            -- facts or roles it cannot work without, from another module in the mix
 ---@field adopt? fun(parts: table<string, integer>, creep: Creep): string|nil -- a role for a creep without one, by its body
 ---@field sense? fun(c: RoomContext)                  -- reads the room, sets c.facts; towers, links
+---@field orders? fun(c: RoomContext, energyCap: integer, fresh: boolean) -- sets the rooms the plan across rooms gives the colony (Strategic.set); fresh: choose anew, else keep one that serves
 ---@field goals? fun(c: RoomContext, energyCap: integer): GoalProposal[]|nil -- the goals it would have the colony hold until the next review
 ---@field wants? fun(c: RoomContext, energyCap: integer): table<string, integer>|nil -- how many of its roles it wants alive
 ---@field urgent? fun(c: RoomContext, energyAvail: integer, energyCap: integer): UrgentRequest[]|nil -- fixed: spawns ahead of the roster
@@ -99,6 +100,7 @@ local Hive = require('hive')
 local check = require('compose_check')
 local Arbiter = require('arbiter')
 local Goals = require('goals')
+local Strategic = require('strategic')
 
 local Compose = {}
 
@@ -265,11 +267,14 @@ local function rosterStale(desired, order)
     return false
 end
 
----Settle the colony's goals from what every module proposes.
+---Settle the colony's goals: its orders from the plan across rooms, and what every module proposes.
 local function reviewGoals(c, ctx, energyCap)
-    local proposals = {}
+    local proposals = Strategic.goals(ctx.room.name)
     for _, m in ipairs(c.modules) do
-        for _, p in ipairs((m.goals and m.goals(ctx, energyCap)) or {}) do proposals[#proposals + 1] = p end
+        for _, p in ipairs((m.goals and m.goals(ctx, energyCap)) or {}) do
+            p.by = p.by or m.name
+            proposals[#proposals + 1] = p
+        end
     end
     Goals.review(ctx.memory, ctx.room.name, proposals)
 end
@@ -389,11 +394,29 @@ local function spawnRoom(c, ctx)
     if d.status then rmem.nextSpawnHave, rmem.nextSpawnNeed = d.have, d.need end
 end
 
----One owned room's tick: every module's sense, the spawn, then every module's run and report.
-local function runRoom(c, ctx)
-    for _, m in ipairs(c.modules) do
-        if m.sense then m.sense(ctx) end
+---Every owned room, read by every module's sense.
+---@return RoomContext[]
+local function senseRooms(c, game)
+    local byHome, ttls = countByHome(game, c.roles, c.order, c.defaultRole, c.homeOf)
+    local colonies = {}
+    for _, room in pairs(game.rooms or {}) do
+        if c.everyRoom then c.everyRoom(room) end
+        if c.isOwned(room) then
+            local ctx = c.newRoom(room)
+            ctx.counts = byHome[room.name] or zeroCounts(c.order)
+            ctx.ttls = ttls[room.name] or {}
+            ctx.facts = ctx.facts or {}
+            for _, m in ipairs(c.modules) do
+                if m.sense then m.sense(ctx) end
+            end
+            colonies[#colonies + 1] = ctx
+        end
     end
+    return colonies
+end
+
+---One owned room's tick once it is sensed: the spawn, then every module's run and report.
+local function runRoom(c, ctx)
     spawnRoom(c, ctx)
     for _, m in ipairs(c.modules) do
         if m.run then m.run(ctx) end
@@ -436,6 +459,7 @@ function Compose.bot(spec)
         local s = c.primarySpawn(room)
         return s and { s } or {}
     end
+    for _, m in ipairs(spec.modules) do c.strategic = c.strategic or m.orders ~= nil end
     local deferred = {}
     for _, role in ipairs(c.order) do
         if c.roles[role].deferrable then deferred[#deferred + 1] = role end
@@ -445,19 +469,9 @@ function Compose.bot(spec)
     local function loop(game, memory)
         cleanupMemory(game, memory)
         adopt(game, c.modules, c.defaultRole, c.adoptUnknown and c.roles or nil)
-        local byHome, ttls = countByHome(game, c.roles, c.order, c.defaultRole, c.homeOf)
-        local colonies = {}
-        for _, room in pairs(game.rooms or {}) do
-            if c.everyRoom then c.everyRoom(room) end
-            if c.isOwned(room) then
-                local ctx = c.newRoom(room)
-                ctx.counts = byHome[room.name] or zeroCounts(c.order)
-                ctx.ttls = ttls[room.name] or {}
-                ctx.facts = ctx.facts or {}
-                runRoom(c, ctx)
-                colonies[#colonies + 1] = ctx
-            end
-        end
+        local colonies = senseRooms(c, game)
+        if c.strategic then Strategic.review(colonies, c.modules) end
+        for _, ctx in ipairs(colonies) do runRoom(c, ctx) end
         local bucket = (game.cpu and game.cpu.bucket) or math.huge
         local critical = bucket < c.bucketCritical
         for _, creep in pairs(game.creeps or {}) do

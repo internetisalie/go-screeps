@@ -10,12 +10,14 @@ local Hive <const> = require("hive")
 
 ---@class ColonyGoal
 ---@field target? string  -- the room or the work it is about
+---@field by? string      -- who set it: a module, or "strategy", the plan across rooms (strategic.lua)
 ---@field since integer   -- the tick it was set
 ---@field expires integer -- the tick it lapses unless refreshed
 
 ---@class GoalProposal
 ---@field name string
 ---@field target? string
+---@field by? string
 
 local M = {}
 
@@ -76,7 +78,7 @@ function M.review(memory, room, proposals)
     for _, p in ipairs(proposals) do
         local g = goals[p.name]
         if not g then
-            g = { target = p.target, since = now, expires = now }
+            g = { target = p.target, by = p.by, since = now, expires = now }
             goals[p.name] = g
             plans.made("goal " .. p.name, "set")
             Hive.notice(screeps.Memory, "goal:" .. room .. ":" .. p.name, p.target or true,

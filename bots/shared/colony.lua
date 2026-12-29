@@ -11,7 +11,7 @@ local RoomPlanner <const> = require("planner")
 local DefenseManager <const> = require("defense")
 
 local CpuBudget <const> = require("cpu_budget")
-local Goals <const> = require("goals")
+local Strategic <const> = require("strategic")
 local RemoteRooms <const> = require("remote_rooms")
 local SCOUT_INTEL_TTL <const> = 1500
 local HOSTILE_INTEL_TTL <const> = 250
@@ -301,91 +301,51 @@ end
 -- The controller level a colony mines more than one room from.
 local MORE_REMOTES_LEVEL <const> = 2
 
----Select up to 1 adjacent unowned, safe room with sources for remote mining.
----A colony takes on its first remote only when CPU leaves room for it; one
----that already mines a remote may keep it, or move to a better one.
----@return string|nil
-function Colony:chooseRemoteRoom()
-    local adj = Colony.getAdjacentRoomNames(self.room.name)
-    if #adj == 0 then
-        return nil
-    end
-    local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
-    local chosen = nil
-    local bestSources = 0
-    for _, rName in ipairs(adj) do
-        local info = intelMap[rName]
-        if info and (info.owner == nil or info.owner == "") and (info.hostiles or 0) == 0 and (info.sources or 0) > 0 then
-            if info.sources > bestSources then
-                bestSources = info.sources
-                chosen = rName
-            end
-        end
-    end
-    if chosen and not (self.memory.remoteEstablished or Goals.target(self.memory, "remote")) then
-        if not CpuBudget.canGrowNow() then
-            chosen = nil
-        end
-    end
-    if chosen then
-        self.memory.remoteEstablished = true
-    end
-    return chosen
-end
-
 ---Whether a neighbour may be mined, as last seen.
 local function mineable(info)
     return info and (info.owner == nil or info.owner == "") and (info.hostiles or 0) == 0 and (info.sources or 0) > 0
 end
 
----The rooms to mine besides the first: the neighbours with the most sources that no colony of ours
----mines or is claiming. Each is taken on only when the CPU leaves room for it, then kept while it
----stays fit.
----@param first string the remote room chosen first
----@return table<string, string> -- by goal name
-function Colony:chooseMoreRemotes(first)
-    local out = {} ---@type table<string, string>
-    if self.rcl < MORE_REMOTES_LEVEL then
-        return out
+---The room for the colony's remote goal number i: the neighbour with the most sources that it does
+---not mine yet, and past the first that no other colony of ours mines or is claiming. The one it
+---has is kept while it stays fit, unless fresh and another has more sources. A room is taken on only
+---when the CPU leaves room for it, but a colony that has mined one may always mine another.
+---@param i integer
+---@param fresh boolean
+---@return string|nil
+function Colony:chooseRemoteRoom(i, fresh)
+    if i > 1 and self.rcl < MORE_REMOTES_LEVEL then
+        return nil
     end
-    local taken = { [first] = true }
-    for name, rmem in pairs(screeps.Memory.rooms) do
-        local own = name == self.room.name
-        for _, goal in ipairs(RemoteRooms.GOALS) do
-            local target = not own and Goals.target(rmem, goal)
-            if target then taken[target] = true end
-        end
-        local claim = Goals.target(rmem, "expand")
-        if claim then taken[claim] = true end
+    local home, intel = self.room.name, screeps.Memory.roomIntel or {}
+    local taken = {}
+    if i > 1 then
+        taken = Strategic.taken(home, RemoteRooms.GOALS)
+        for room in pairs(Strategic.taken(nil, { "expand" })) do taken[room] = true end
     end
-    local intel = screeps.Memory.roomIntel or {}
-    local free = {} ---@type string[]
-    for i = 2, #RemoteRooms.GOALS do
-        local goal = RemoteRooms.GOALS[i]
-        local cur = Goals.target(self.memory, goal)
-        if cur and not taken[cur] and mineable(intel[cur]) then
-            out[goal], taken[cur] = cur, true
-        else
-            free[#free + 1] = goal
+    for j = 1, i - 1 do
+        local mined = Strategic.target(home, RemoteRooms.GOALS[j])
+        if not mined then return nil end
+        taken[mined] = true
+    end
+    local cur = Strategic.target(home, RemoteRooms.GOALS[i])
+    local best, bestSources = nil, 0
+    if cur and not taken[cur] and mineable(intel[cur]) then
+        if not fresh then return cur end
+        best, bestSources = cur, intel[cur].sources
+    end
+    for _, name in ipairs(Colony.getAdjacentRoomNames(home)) do
+        local info = intel[name]
+        if not taken[name] and mineable(info) and info.sources > bestSources then
+            best, bestSources = name, info.sources
         end
     end
-    local new = Goals.target(self.memory, RemoteRooms.GOALS[1]) and 0 or 1
-    for _, goal in ipairs(free) do
-        local held = Goals.target(self.memory, goal)
-        local best, bestSources = nil, 0
-        for _, name in ipairs(Colony.getAdjacentRoomNames(self.room.name)) do
-            local info = intel[name]
-            if not taken[name] and mineable(info) and info.sources > bestSources then
-                best, bestSources = name, info.sources
-            end
-        end
-        if not best or not (held or CpuBudget.canGrowNow(new)) then
-            break
-        end
-        new = new + (held and 0 or 1)
-        out[goal], taken[best] = best, true
+    local established = cur or i == 1 and self.memory.remoteEstablished
+    if not best or not (established or CpuBudget.canGrowNow()) then
+        return nil
     end
-    return out
+    if i == 1 then self.memory.remoteEstablished = true end
+    return best
 end
 
 ---The mineral types of the rooms we own.
@@ -403,15 +363,11 @@ local function ownedMinerals()
     return out
 end
 
----An adjacent room we own that has no spawn and no hostiles, and that no other colony's expand goal
----is for: one whose spawns were destroyed, or claimed under a goal that lapsed.
+---An adjacent room we own that has no spawn and no hostiles, and that no other colony is to claim
+---or build in: one whose spawns were destroyed, or claimed under a goal that lapsed.
 ---@return string|nil
 function Colony:spawnlessNeighbour()
-    local building = {}
-    for name, rmem in pairs(screeps.Memory.rooms) do
-        local target = name ~= self.room.name and Goals.target(rmem, "expand")
-        if target then building[target] = true end
-    end
+    local building = Strategic.taken(self.room.name, { "expand" })
     for _, name in ipairs(Colony.getAdjacentRoomNames(self.room.name)) do
         local room = screeps.Game.rooms and screeps.Game.rooms[name]
         if room and room.controller and room.controller.my and not building[name]
@@ -422,14 +378,87 @@ function Colony:spawnlessNeighbour()
     end
 end
 
+-- The controller level and energy capacity a colony sends claimers from.
+Colony.CLAIM_LEVEL = 3
+Colony.CLAIM_CAPACITY = 650
+
+---The sources a room would add as remote rooms once claimed: those of its best neighbours that
+---nobody owns and no colony of ours mines yet, as many rooms as a colony mines. One not seen yet
+---counts as one source.
+---@param room string
+---@param mined table<string, boolean>
+---@return integer
+local function openSources(room, mined)
+    local intel, found = screeps.Memory.roomIntel or {}, {}
+    for _, name in ipairs(Colony.getAdjacentRoomNames(room)) do
+        local info = intel[name]
+        if not mined[name] and (info == nil or (info.owner or "") == "") then
+            found[#found + 1] = info and info.sources or 1
+        end
+    end
+    table.sort(found, function(a, b) return a > b end)
+    local sum = 0
+    for i = 1, math.min(#found, #RemoteRooms.GOALS) do sum = sum + found[i] end
+    return sum
+end
+
+---How good a room is to claim, 0 when it is not fit: its own sources count double, and those it
+---opens to remote mining once.
+---@param minerals? boolean a mineral we do not own yet comes first
+---@return fun(room: string): integer
+local function claimScorer(minerals)
+    local have = minerals and ownedMinerals() or {}
+    local mined = Strategic.taken(nil, RemoteRooms.GOALS)
+    local intel = screeps.Memory.roomIntel or {}
+    return function(room)
+        local info = intel[room]
+        local new = minerals and info and info.mineral ~= nil and not have[info.mineral]
+        if mineable(info) and (info.sources >= 2 or new) then
+            return 2 * info.sources + openSources(room, mined) + (new and 100 or 0)
+        end
+        return 0
+    end
+end
+
+---Whether a colony is grown enough to send a claimer.
+---@param room Room
+---@return boolean
+local function canClaim(room)
+    return room.controller.level >= Colony.CLAIM_LEVEL
+        and (room.energyCapacityAvailable or 0) >= Colony.CLAIM_CAPACITY
+        and #room:find(screeps.FIND.MY_SPAWNS) > 0
+end
+
+---The score of the worst room to claim now: with slots claims left, the best that many rooms next to
+---any of our colonies that can send a claimer.
+---@param score fun(room: string): integer
+---@param slots integer
+---@return integer
+local function worthClaiming(score, slots)
+    local seen, scores = {}, {}
+    for home, room in pairs(screeps.Game.rooms or {}) do
+        if room.controller and room.controller.my and canClaim(room) then
+            for _, name in ipairs(Colony.getAdjacentRoomNames(home)) do
+                if not seen[name] then
+                    seen[name], scores[#scores + 1] = true, score(name)
+                end
+            end
+        end
+    end
+    table.sort(scores, function(a, b) return a > b end)
+    return scores[math.min(slots, #scores)] or 0
+end
+
 ---The room to claim next, when GCL permits and CPU leaves room for it; a target already chosen
----is kept: an unowned adjacent room with no hostiles and the most sources, at
----least 2; with minerals (c.facts.claimMinerals), one whose mineral we do not own yet comes
+---is kept while it stays fit, unless fresh: an unowned adjacent room with no hostiles and at least
+---2 sources, the one with the most sources in it and open around it, and only one of the bot's best
+---for the claims GCL has left; with minerals (c.facts.claimMinerals), one whose mineral we do not own yet comes
 ---first, and needs only 1 source. With none to claim, a neighbour already ours that lacks a spawn:
 ---most lost theirs to an enemy next door, who comes back, so a fresh room is the better bet.
 ---@param minerals? boolean
+---@param fresh? boolean
 ---@return string|nil
-function Colony:chooseExpandRoom(minerals)
+function Colony:chooseExpandRoom(minerals, fresh)
     local gclLevel = (screeps.Game.gcl and screeps.Game.gcl.level) or 1
     local ownedCount = 0
     if screeps.Game.rooms then
@@ -440,7 +469,7 @@ function Colony:chooseExpandRoom(minerals)
         end
     end
     -- Keep existing expansion target while it's newly claimed and still building its first Spawn.
-    local cur = Goals.target(self.memory, "expand")
+    local cur = Strategic.target(self.room.name, "expand")
     if cur and screeps.Game.rooms and screeps.Game.rooms[cur] then
         local expRoom = screeps.Game.rooms[cur]
         if expRoom.controller and expRoom.controller.my then
@@ -454,50 +483,53 @@ function Colony:chooseExpandRoom(minerals)
     if ownedCount >= gclLevel or not (cur or CpuBudget.canGrowNow()) then
         return self:spawnlessNeighbour()
     end
-    local adj = Colony.getAdjacentRoomNames(self.room.name)
-    local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
-    local have = minerals and ownedMinerals() or {}
-    local best = nil
-    local bestScore = 0
-    for _, rName in ipairs(adj) do
-        local info = intelMap[rName]
-        local new = minerals and info and info.mineral ~= nil and not have[info.mineral]
-        local sources = info and info.sources or 0
-        if info and (info.owner == nil or info.owner == "") and (info.hostiles or 0) == 0 and (sources >= 2 or new and sources >= 1) then
-            local score = sources + (new and 10 or 0)
-            if score > bestScore then
-                bestScore = score
-                best = rName
-            end
+    local score = claimScorer(minerals)
+    local best, bestScore = nil, 0
+    if cur and score(cur) > 0 then
+        if not fresh then return cur end
+        best, bestScore = cur, score(cur)
+    end
+    for _, name in ipairs(Colony.getAdjacentRoomNames(self.room.name)) do
+        local s = score(name)
+        if s > bestScore then
+            best, bestScore = name, s
         end
+    end
+    if best and bestScore < worthClaiming(score, gclLevel - ownedCount) then
+        return nil
     end
     return best or self:spawnlessNeighbour()
 end
 
----Identify an adjacent hostile-owned room for coordinated counter-assault waves.
----@return string|nil
+---The adjacent hostile-owned room to send waves at: the one already chosen while it stays fit, unless
+---fresh, else the first that is.
 ---@param waveHeal? integer the hits a tick the room's wave can heal; nil: towers are not weighed
-function Colony:chooseAttackTarget(waveHeal)
+---@param fresh? boolean
+---@return string|nil
+function Colony:chooseAttackTarget(waveHeal, fresh)
     local myOwner = (self.room.controller and self.room.controller.owner and self.room.controller.owner.username) or nil
-    local adj = Colony.getAdjacentRoomNames(self.room.name)
     local intelMap = (screeps.Memory and screeps.Memory.roomIntel) or {}
     local now = (screeps.Game and screeps.Game.time) or 0
-    local enemyRoom = nil
-    for _, rName in ipairs(adj) do
-        local info = intelMap[rName]
+    local function fit(name)
+        local info = intelMap[name]
+        if not info or (info.owner or "") == "" or info.owner == myOwner then
+            return false
+        end
         -- A room left with only its controller is no target: waves would stand in it with
         -- nothing to hit until the controller downgrades, thousands of ticks later.
-        local worthIt = info and (info.structures == nil or info.structures > 0 or (info.hostiles or 0) > 0)
+        local worthIt = info.structures == nil or info.structures > 0 or (info.hostiles or 0) > 0
         -- Nor is a room in safe mode, where nothing can be hurt, or one whose towers hit the wave
         -- harder, even at their weakest, than its healers can heal: the wave would die there.
-        local beatable = info and (info.safeUntil or 0) <= now
+        return worthIt and (info.safeUntil or 0) <= now
             and (waveHeal == nil or (info.towers or 0) * DefenseManager.TOWER_MIN_DAMAGE <= waveHeal)
-        if info and info.owner and info.owner ~= "" and info.owner ~= myOwner and worthIt and beatable then
-            enemyRoom = rName
-            break
-        end
     end
-    return enemyRoom
+    local cur = Strategic.target(self.room.name, "attack")
+    if cur and not fresh and fit(cur) then
+        return cur
+    end
+    for _, name in ipairs(Colony.getAdjacentRoomNames(self.room.name)) do
+        if fit(name) then return name end
+    end
 end
 
 ---@param sources Source[]
