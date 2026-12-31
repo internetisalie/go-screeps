@@ -147,6 +147,10 @@ function Colony.buildRemoteHarvesterBody(budget)
     if budget < 400 then
         return nil
     end
+    if budget >= RemoteRooms.FULL_MINER then -- drains a reserved source: 10 energy a tick
+        return { screeps.PART.WORK, screeps.PART.WORK, screeps.PART.WORK, screeps.PART.WORK, screeps.PART.WORK, screeps.PART.CARRY,
+            screeps.PART.MOVE, screeps.PART.MOVE, screeps.PART.MOVE, screeps.PART.MOVE, screeps.PART.MOVE }
+    end
     if budget >= 550 then
         return { screeps.PART.WORK, screeps.PART.WORK, screeps.PART.WORK, screeps.PART.CARRY, screeps.PART.MOVE, screeps.PART.MOVE, screeps.PART.MOVE, screeps.PART.MOVE }
     end

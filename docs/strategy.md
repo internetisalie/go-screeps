@@ -371,9 +371,9 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 7,743 / 18,405 (10 of 10 reach RCL 4) | 545 / 9,568 / 26,706 (10 of 10) |
-| Energy harvested per tick, match / last 1,000 | 98.1 / 169.9 | 19.7 / 19.9 |
-| Energy used per tick, match / last 1,000 | 87.3 / 155.1 | 19.5 / 20.3 |
+| RCL 2 / 3 / 4 | tick 491 / 7,743 / 17,561 (10 of 10 reach RCL 4) | 546 / 9,568 / 27,563 (10 of 10) |
+| Energy harvested per tick, match / last 1,000 | 107.0 / 203.7 | 19.7 / 19.7 |
+| Energy used per tick, match / last 1,000 | 90.7 / 166.0 | 19.5 / 19.4 |
 | Rooms, spawns at the end | 5 rooms, 5 spawns | 1 room, 1 spawn |
 | Kept its colony | 10 of 10 | 10 of 10 |
 
@@ -381,8 +381,8 @@ The raider's economy is the starter's but its room is one: the starter adds remo
 which the raider's mix leaves out.
 
 **Without safe mode** (`-no-safe-mode`, both rooms open from tick 0, as a room claimed after the first
-is), the starter keeps 10 of 10 colonies: median RCL 4 at 18,826, 95.6 energy a tick harvested over the match and
-172.8 over its last 1,000. It held only because of its ranged defenders (bots.md, Defenders). With melee ones
+is), the starter keeps 10 of 10 colonies: median RCL 4 at 17,961, 108.8 energy a tick harvested over the match and
+198.9 over its last 1,000. It held only because of its ranged defenders (bots.md, Defenders). With melee ones
 alone, a single 1-RANGED_ATTACK skirmisher took seed 2 at tick 1,656: it kites any creep with ATTACK, so
 nine defenders in a row chased it to the room edge and died. A ranged defender that stood its ground
 then lost seeds 5 and 9 to a 2-ATTACK brawler arriving behind the skirmisher.
@@ -430,7 +430,32 @@ seeds 21–50 × 30,000):
 | Industry: upgrade and build progress | 1,393,176 | +0.8% ± 1.3% |
 | Industry: build progress | 540,973 | −3.4% ± 1.6% |
 
-No colony is lost with either. On the industry preset the extra energy brought home does not become progress; why is open.
+No colony is lost with either. On the industry preset the extra energy does not become progress because
+the haulers cost most of it: a colony loses 109,000 ± 21,000 less to decay over the match and spends
+82,000 ± 10,000 more on remote haulers (seeds 21–28).
+
+**Remote harvesters that drain a reserved source** (`Colony.buildRemoteHarvesterBody`). From 800 capacity a remote
+harvester has five WORK parts, which take the 10 energy a tick a reserved source gives, and the room gets haulers for
+that much. With three it took 6, so a reservation bought 1 energy a tick a source. Paired by seed against
+three (the same matches as above):
+
+| | Three WORK | Five WORK |
+|---|---|---|
+| Energy harvested per tick | 98.0 | +9.7 ± 1.1 |
+| Energy used per tick | 87.3 | +4.0 ± 1.0 |
+| Energy used per tick over the last 1,000 | 155.0 | +7.4 ± 6.3 |
+| RCL 4 reached, tick | 18,796 | −544 ± 74 |
+| RCL 5 reached, tick (18 seeds reach it with both) | 52,480 | −4,443 ± 978 |
+| Rooms owned at the end | 4.8 | +0.2 ± 0.1 |
+| Industry: upgrade progress | 881,468 | +2.4% ± 1.2% |
+| Industry: upgrade and build progress | 1,404,147 | +1.0% ± 1.3% |
+
+No colony is lost with either, with or without safe mode.
+
+**Upgraders that stay at the controller.** Upgraders of mostly WORK, fed at the controller's container and link by
+the haulers, lose 7.0% ± 1.9% of the energy put into upgrading and building (seeds 21–28), or 6.6% ± 2.0% with up to two more
+haulers a room: the general workers carry much of what they use themselves, and without that it piles up
+at the sources and decays. So upgraders fetch their own.
 
 **Assault targets it can beat.** The starter's assault leaves alone a neighbour in safe mode or whose
 towers, at their weakest (150 a tick each), hit harder than its wave's healers heal (`TestAssaultTarget`).
@@ -608,9 +633,12 @@ Each step keeps the committed snapshot lines and the behaviour test (`bots.md`, 
   the factory take about a sixth of what leaves the storage, so a floor for them would change nothing.
   Keeping the source links' energy from the controller link under the reserve halved the waits but
   cost a fifth of the controller progress and left the storage as dry, so the colony does not keep
-  one: spawning and upgrading share the income either way. Whether an RCL 7 colony should spawn less
-  once the stock is gone is left to the operational planning tier ([Roadmap](README.md#roadmap)), not
-  a stored-energy budget.
+  one: spawning and upgrading share the income either way.
+- **Remote mining keeps little of what it mines.** On the industry preset (seeds 21–28) a colony mines
+  769,000 energy in remote rooms and spends or loses 545,000 of it: haulers 168,000, decay there 149,000, containers and
+  roads there 83,000, harvesters 71,000, reservers 50,000, builders and repairs 24,000. Haulers and decay are the
+  places to save. Recommended: find how full haulers travel and how long they wait before changing their number
+  again.
 - **The HTN planner** ([htn.md](htn.md)) is unused here. The [Roadmap](README.md#roadmap) brings it in as
   three planning tiers: roles, then colony goals in place of this arbiter's per-tick choices, then
   choices across rooms.

@@ -64,8 +64,8 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
    passing changes only where giving it up wastes what was spent on it, as with a deposit; holding
    defence and surplus spending steady does not play better ([commitment](strategy.md#goals)). The arbiter
    still picks each creep, to serve the goals. Each room reviews its goals every 10 ticks, rooms offset
-   from one another (`bots/shared/process.lua`). Only one question is left: how to spend once the industry
-   preset's stored energy is gone.
+   from one another (`bots/shared/process.lua`). What is left: remote mining keeps
+   under a third of what it mines ([remote mining](strategy.md#open)), mostly for its haulers and what decays.
 3. **Strategic tier.** A bot chooses across its rooms which room to claim, which to mine remotely and
    which to attack ([the plan across rooms](strategy.md#the-plan-across-rooms)), on a long epoch or a
    major event. It claims the rooms that open the most to the bot as a whole. Colonies still pick the rooms to mine and

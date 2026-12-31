@@ -15,8 +15,11 @@ M.MAX_HAULER_PAIRS = 10
 
 -- A creep with fewer ticks to live is about to be replaced: its successor takes its room.
 local RETIRING <const> = 150
--- Energy a tick a remote harvester brings out of a source: its three WORK parts, but no more than a
--- source gives in a room nobody has reserved.
+-- The energy capacity from which a remote harvester has the five WORK parts that drain a reserved source.
+M.FULL_MINER = 800
+-- Energy a tick a remote harvester brings out of a source: a reserved one's whole yield, or what three
+-- WORK parts mine, but no more than a source gives in a room nobody has reserved.
+local YIELD_FULL <const> = 10
 local YIELD <const> = 6
 local YIELD_UNRESERVED <const> = 5
 -- Ticks of a hauler's trip spent loading and unloading.
@@ -86,15 +89,17 @@ end
 ---times its trip; nil until the trips are measured.
 ---@param memory table|nil the colony's memory
 ---@param room string
+---@param capacity integer the energy capacity harvesters are built for
 ---@return integer|nil
-local function onTheWay(memory, room)
+local function onTheWay(memory, room, capacity)
     local trips = memory and memory.remoteTrips and memory.remoteTrips[room]
     if not trips then return nil end
     local seen = screeps.Game.rooms and screeps.Game.rooms[room]
     local reserved = seen and seen.controller and seen.controller.reservation
+    local yield = not reserved and YIELD_UNRESERVED or capacity >= M.FULL_MINER and YIELD_FULL or YIELD
     local sum = 0
     for _, trip in ipairs(trips) do
-        sum = sum + trip * (reserved and YIELD or YIELD_UNRESERVED)
+        sum = sum + trip * yield
     end
     return sum
 end
@@ -118,7 +123,7 @@ end
 ---@param capacity integer the energy capacity haulers are built for
 ---@return integer
 function M.haulers(memory, room, capacity)
-    local sources, load = math.min(2, M.sources(room)), onTheWay(memory, room)
+    local sources, load = math.min(2, M.sources(room)), onTheWay(memory, room, capacity)
     if not load then return sources end
     return math.max(sources, math.min(MAX_HAULERS_PER_SOURCE * sources, -(-load // M.carry(capacity))))
 end

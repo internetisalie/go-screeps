@@ -165,7 +165,14 @@ assert(need(550) == 6, 'far: six of 250, got ' .. need(550))
 assert(need(800) == 4, 'four of 400')
 assert(need(5000) == 3, 'three of 500')
 room.controller.reservation = {}
-assert(need(800) == 4 and need(550) == 7, 'reserved: 1,536')
+assert(need(550) == 7, 'reserved, three WORK parts a harvester: 1,536')
+assert(need(800) == 7, 'reserved, the whole 10 a tick a source: 2,560, got ' .. need(800))
+local function work(capacity)
+  local n = 0
+  for _, p in ipairs(require('colony').buildRemoteHarvesterBody(capacity)) do n = n + (p == sc.PART.WORK and 1 or 0) end
+  return n
+end
+assert(work(550) == 3 and work(800) == 5, 'a harvester drains a reserved source from 800 capacity')
 steps = 200
 measure('spawn')
 assert(need(550) == 8, 'no more than four a source')
