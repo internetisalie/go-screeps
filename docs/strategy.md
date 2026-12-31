@@ -159,7 +159,8 @@ commodities and ends with 26% more credits.
 **Rooms mined.** A colony mines three neighbours from RCL 2: those with the most sources that are safe and unowned,
 the second and third ones that no other colony of the bot mines or is claiming. Each new one needs CPU headroom
 ([growth gate](bots.md#growth-gate-starter-only-botssharedcpu_budgetlua)). A remote creep keeps its room while the
-colony mines it; else it takes the one with the fewest of its role for its sources (`bots/shared/remote_rooms.lua`).
+colony mines it; else it takes the one with the fewest of its role for its sources, or for the haulers it needs
+(`bots/shared/remote_rooms.lua`). Each room gets [the haulers its distance takes](#the-measure).
 Paired by seed against mining one room (mean difference ± standard error, the starter; ordinary matches against the
 raider, seeds 11–30 × 60,000 ticks; industry matches, starter against starter, seeds 21–50 × 30,000):
 
@@ -344,7 +345,7 @@ per tick, set as named constants and tuned against the measure):
 | economy | no harvester or miner (1,000), miners but no hauler (900), each miner, harvester or hauler short (10 × sources ÷ the role's roster; a tenth of that for miners or haulers while the other side is staffed to a smaller part of its roster), the same for one dying within 300 ticks (reservation), the first upgrader near a downgrade (10 × sources) | upgraders (WORK parts), builders (5 × WORK with sites, else WORK) |
 | defense | each defender under threat (800; the first from the energy there is), aid to a neighbour (300) | standing guard (2) |
 | scouting | — | scout (1), for a stale neighbour while remotes asks, else to explore while raid asks |
-| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers, the first once a harvester is there (half the remote's yield, shared), remote builder (2), reserver (5 × sources); each for every room mined |
+| remotes | renewing a reservation under 1,000 ticks that remote miners use (5 × sources) | remote harvesters (half of 2 × WORK, up to 5), remote haulers, the first once a harvester is there (the energy it brings home a tick), remote builder (2), reserver (5 × sources); each for every room mined |
 | expansion | — | claimer (10), pioneers (5) |
 | industry | no hub (5) | mineral harvester (WORK) |
 | deposits | — | deposit scout (1), deposit harvester (units a tick × 5 × ½), deposit haulers (the harvester's value, shared) |
@@ -355,10 +356,11 @@ per tick, set as named constants and tuned against the measure):
 ## The measure
 
 `sim-bench -measure 1-10 -ticks 60000` plays the starter against the raider from a new world on each seed, in
-parallel, and prints per bot: the match tick it first held each controller level, energy harvested per tick
-over the match and over its last 1,000 ticks, rooms and spawns at the end, and the tick it lost its last
+parallel, and prints per bot: the match tick it first held each controller level, energy harvested and energy
+used per tick, each over the match and over its last 1,000 ticks, rooms and spawns at the end, and the tick it lost its last
 spawn (a colony without one is lost though it keeps the controller); then medians over the seeds, with
-"n/m" where only some matches reached a level. `-measure-json FILE` writes the matches for comparison.
+"n/m" where only some matches reached a level. Energy used is what went into creeps, structures, repairs, the
+controller and towers: energy mined and left to decay on the ground counts as harvested but not as used. `-measure-json FILE` writes the matches for comparison.
 
 Each bot's starting room is in safe mode for its first 20,000 ticks, as a first room is in Screeps
 (`SpawnBot`; engine-parity.md), so neither bot can harm the other before then. Matches run 60,000 ticks
@@ -369,17 +371,18 @@ of one sector with highways, as a new `-local` world is ([world.md](world.md)):
 
 | Median | Starter | Raider |
 |---|---|---|
-| RCL 2 / 3 / 4 | tick 491 / 8,105 / 20,488 (10 of 10 reach RCL 4) | 545 / 9,677 / 26,229 (10 of 10) |
-| Energy per tick, match / last 1,000 | 95.7 / 159.9 | 19.6 / 19.8 |
-| Rooms, spawns at the end | 4 rooms, 4 spawns | 1 room, 1 spawn |
+| RCL 2 / 3 / 4 | tick 491 / 7,743 / 18,405 (10 of 10 reach RCL 4) | 545 / 9,568 / 26,706 (10 of 10) |
+| Energy harvested per tick, match / last 1,000 | 98.1 / 169.9 | 19.7 / 19.9 |
+| Energy used per tick, match / last 1,000 | 87.3 / 155.1 | 19.5 / 20.3 |
+| Rooms, spawns at the end | 5 rooms, 5 spawns | 1 room, 1 spawn |
 | Kept its colony | 10 of 10 | 10 of 10 |
 
 The raider's economy is the starter's but its room is one: the starter adds remote rooms (`remotes`),
 which the raider's mix leaves out.
 
 **Without safe mode** (`-no-safe-mode`, both rooms open from tick 0, as a room claimed after the first
-is), the starter keeps 10 of 10 colonies: median RCL 4 at 21,428, 90.7 energy a tick over the match and
-156.0 over its last 1,000. It held only because of its ranged defenders (bots.md, Defenders). With melee ones
+is), the starter keeps 10 of 10 colonies: median RCL 4 at 18,826, 95.6 energy a tick harvested over the match and
+172.8 over its last 1,000. It held only because of its ranged defenders (bots.md, Defenders). With melee ones
 alone, a single 1-RANGED_ATTACK skirmisher took seed 2 at tick 1,656: it kites any creep with ATTACK, so
 nine defenders in a row chased it to the room edge and died. A ranged defender that stood its ground
 then lost seeds 5 and 9 to a 2-ATTACK brawler arriving behind the skirmisher.
@@ -405,6 +408,29 @@ target past its job's review without looking at others' loads gains nothing (28 
 **Haulers that go home part-loaded** (`CreepAgent:worthTopUp`, [htn.md](htn.md)). Against haulers that always fill up first, seeds
 1–30, the starter reaches RCL 3 281 ticks earlier on average (standard error 55; 27 seeds) and RCL 4 82 (72; 18 seeds),
 and harvests 1.9 more energy a tick (0.7; 22 seeds).
+
+**Remote haulers sized by distance** (`RemoteRooms.haulers`). A colony measures the way from its storage, or its spawn
+before it has one, to each source of a remote room, and asks for the haulers that carry what is mined there
+over that way, four a source at most. They carry up to 500 energy, and wait for four fifths of a load unless
+nobody mines there or they are about to die. A new one goes to a room that has had a harvester, and is worth
+the energy it brings home a tick: valued higher, the extra haulers are spawned before the mineral harvester.
+With one hauler a source, of 250 at most, 42–48% of the energy mined in remote
+rooms decayed on the ground. Paired by seed against that (mean difference ± standard error, the starter;
+ordinary matches against the raider, seeds 1–30 × 60,000 ticks; industry matches, starter against starter,
+seeds 21–50 × 30,000):
+
+| | One a source | By distance |
+|---|---|---|
+| Energy used per tick | 72.9 | +14.4 ± 0.9 |
+| Energy used per tick over the last 1,000 | 121.7 | +33.3 ± 2.1 |
+| Energy harvested per tick | 94.7 | +3.3 ± 0.7 |
+| RCL 4 reached, tick | 21,033 | −2,237 ± 127 |
+| Rooms owned at the end | 4.1 | +0.7 ± 0.1 |
+| Industry: energy delivered | 1,691,015 | +15.6% ± 1.4% |
+| Industry: upgrade and build progress | 1,393,176 | +0.8% ± 1.3% |
+| Industry: build progress | 540,973 | −3.4% ± 1.6% |
+
+No colony is lost with either. On the industry preset the extra energy brought home does not become progress; why is open.
 
 **Assault targets it can beat.** The starter's assault leaves alone a neighbour in safe mode or whose
 towers, at their weakest (150 a tick each), hit harder than its wave's healers heal (`TestAssaultTarget`).

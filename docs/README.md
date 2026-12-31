@@ -68,9 +68,10 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
    preset's stored energy is gone.
 3. **Strategic tier.** A bot chooses across its rooms which room to claim, which to mine remotely and
    which to attack ([the plan across rooms](strategy.md#the-plan-across-rooms)), on a long epoch or a
-   major event. It claims the rooms that open the most to the bot as a whole. What is left is choosing the rooms to
-   mine and attack that way too (thinking), and having it send the highway expeditions, for deposits and power
-   banks, which each colony chooses for itself.
+   major event. It claims the rooms that open the most to the bot as a whole. Colonies still pick the rooms to mine and
+   attack one after another: choosing those jointly has nothing to win in ordinary matches and at most 6% more
+   remote sources in industry ones, so it is not worth building. What is left is having the plan send the
+   highway expeditions, for deposits and power banks, which each colony chooses for itself.
 4. **Frame-budget fallback.** A planner out of CPU reuses its cached plan, then idles, then reports
    it.
 5. **Plan repair.** The planner keeps its decomposition tree and repairs a broken plan rather than

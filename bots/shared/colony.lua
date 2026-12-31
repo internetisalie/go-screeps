@@ -159,7 +159,7 @@ function Colony.buildRemoteHaulerBody(budget)
     if budget < 200 then
         return nil
     end
-    local pairsCount = math.max(2, math.min(5, math.min(budget, 500) // 100))
+    local pairsCount = RemoteRooms.haulerPairs(budget)
     ---@type BodyPartType[]
     local body = {}
     for _ = 1, pairsCount do

@@ -2,6 +2,7 @@
 local screeps <const> = require("screeps")
 local Colony <const> = require("colony")
 local CreepAgent <const> = require("roles")
+local scanRoom <const> = require("room_scan")
 local Compose <const> = require("compose")
 local RemoteRooms <const> = require("remote_rooms")
 local Strategic <const> = require("strategic")
@@ -51,7 +52,7 @@ function M.orders(c, _, fresh)
     end
 end
 
----Harvesters for a remote room, one a source up to 2; as many haulers.
+---Harvesters for a remote room, one a source up to 2.
 local function minersOf(room, energyCap)
     return (energyCap >= 550 and RemoteRooms.sources(room) >= 2) and 2 or 1
 end
@@ -61,8 +62,8 @@ local function reservationOf(room)
     return vis and vis.controller and vis.controller.reservation
 end
 
----Remote miners, haulers, a builder and a reserver for each remote room while the home room is
----safe.
+---Remote miners, the haulers their energy takes, a builder and a reserver for each remote room while
+---the home room is safe.
 ---@param c Colony
 function M.wants(c, energyCap)
     local rcl, want = c.rcl, {}
@@ -70,10 +71,12 @@ function M.wants(c, energyCap)
         return want
     end
     local add = function(role, n) want[role] = (want[role] or 0) + n end
+    local anchor = c.room.storage or scanRoom(c.room, screeps.FIND.MY_SPAWNS)[1]
     for _, remote in ipairs(RemoteRooms.rooms(c.memory)) do
+        if anchor then RemoteRooms.measure(c.memory, remote, anchor) end
         local miners = minersOf(remote, energyCap)
         add("remoteHarvester", miners)
-        add("remoteHauler", miners)
+        add("remoteHauler", math.max(miners, RemoteRooms.haulers(c.memory, remote, energyCap)))
         if rcl >= 3 and energyCap >= 550 then
             add("remoteBuilder", 1)
         end
@@ -93,12 +96,10 @@ end
 local function haulersShort(c, rooms)
     local staffed, had = {}, c.memory.remoteStaffed
     had = type(had) == "table" and had or {}
-    local harvesters, haulers = c.counts.remoteHarvester or 0, 0
+    local harvesters, haulers = RemoteRooms.crew(c.memory, c.room.name, "remoteHarvester"), 0
     for _, room in ipairs(rooms) do
-        local miners = math.min(2, RemoteRooms.sources(room))
-        staffed[room] = had[room] or harvesters > 0 or nil
-        haulers = haulers + (staffed[room] and miners or 0)
-        harvesters = harvesters - miners
+        staffed[room] = had[room] or harvesters[room] > 0 or nil
+        haulers = haulers + (staffed[room] and RemoteRooms.haulers(c.memory, room, c.room.energyCapacityAvailable or 300) or 0)
     end
     c.memory.remoteStaffed = staffed
     return math.min(Compose.short(c, "remoteHauler"), math.max(0, haulers - (c.counts.remoteHauler or 0)))
@@ -108,9 +109,8 @@ end
 ---renewing a reservation the remote's miners depend on is a need.
 function M.requests(c)
     local out, rooms = {}, RemoteRooms.rooms(c.memory)
-    local sources, lapsing, unreserved = 0, nil, rooms[1]
+    local lapsing, unreserved = nil, rooms[1]
     for _, room in ipairs(rooms) do
-        sources = sources + RemoteRooms.sources(room)
         local res = reservationOf(room)
         if not res then
             unreserved = room
@@ -120,7 +120,8 @@ function M.requests(c)
     end
     local mine = function(body) return math.min(10, 2 * Compose.parts(body, screeps.PART.WORK)) * REMOTE_SHARE end
     Compose.add(out, Compose.short(c, "remoteHarvester"), function() return Compose.want("remoteHarvester", mine, "remote mining", { travel = TRAVEL }) end)
-    local haul = 10 * REMOTE_SHARE * math.max(1, sources) / math.max(1, (c.memory.desiredRoles or {}).remoteHauler or 1)
+    local trip = RemoteRooms.trip(c.memory)
+    local haul = function(body) return 50 * Compose.parts(body, screeps.PART.CARRY) / trip end
     Compose.add(out, haulersShort(c, rooms), function() return Compose.want("remoteHauler", haul, "remote hauling", { travel = TRAVEL }) end)
     Compose.add(out, Compose.short(c, "remoteBuilder"), function() return Compose.want("remoteBuilder", BUILDER_VALUE, "remote roads", { travel = TRAVEL }) end)
     Compose.add(out, Compose.short(c, "reserver"), function()

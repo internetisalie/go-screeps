@@ -12,11 +12,14 @@ func TestFirstRemoteHaulerWaitsForAHarvester(t *testing.T) {
 	err := doLuaString(r, "remotes", `
 local sc = require('screeps')
 local M = require('mod.remotes')
-sc.Game = { time = 1, rooms = {} }
+sc.Game = { time = 1, rooms = {}, creeps = {} }
 sc.Memory = { roomIntel = { W2N1 = { sources = 2 }, W1N2 = { sources = 2 } } }
-local c = { rcl = 2, memory = { goals = { remote = { target = 'W2N1', since = 0, expires = 100 } }, desiredRoles = { remoteHarvester = 2, remoteHauler = 2 } }, counts = {} }
+local c = { rcl = 2, room = { name = 'H', energyCapacityAvailable = 550 }, memory = { goals = { remote = { target = 'W2N1', since = 0, expires = 100 } }, desiredRoles = { remoteHarvester = 2, remoteHauler = 2 } }, counts = {} }
 local function haulers(harvesters)
-  c.counts.remoteHarvester = harvesters
+  sc.Game.creeps = {}
+  for i = 1, harvesters do
+    sc.Game.creeps[i] = { memory = { role = 'remoteHarvester', room = 'H', targetRoom = 'W2N1' } }
+  end
   local n = 0
   for _, r in ipairs(M.requests(c)) do if r.role == 'remoteHauler' then n = n + 1 end end
   return n
@@ -108,12 +111,68 @@ creep('remoteHauler', 'A')
 assert(pick(b) == 'B', 'keeps its room')
 b.ticksToLive = 100
 assert(pick() == 'B', 'replaces the one about to die')
-memory.goals.remote2 = goal('C')
+memory.remoteStaffed = { A = true }
+assert(pick() == 'A', 'B has no harvester yet')
+memory.remoteStaffed.B = true
+assert(pick() == 'B', 'B has one')
+memory.goals.remote2, memory.remoteStaffed.C = goal('C'), true
 assert(pick(b) == 'C', 'its room is no longer mined')
 memory.goals.remote2 = nil
 assert(pick(b) == 'A', 'one room left')
 memory.goals.remote = nil
 assert(pick(b) == nil, 'none')
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A remote room gets the haulers its sources' output takes over the measured way home: more for a far
+// one, fewer once bodies are larger, one a source before the way is known.
+func TestRemoteHaulersFollowTheWay(t *testing.T) {
+	r := newTestLuaRuntime(t)
+	seedMockScreepsModule(t, r)
+	preloadStarter(t, r)
+	err := doLuaString(r, "remote-haulers", `
+local sc = require('screeps')
+local RemoteRooms = require('remote_rooms')
+local steps, searches = 20, 0
+sc.PathFinder = { search = function()
+  searches = searches + 1
+  local path = {}
+  for i = 1, steps do path[i] = {} end
+  return { path = path, cost = steps, incomplete = false }
+end }
+sc.Memory = { roomIntel = { A = { sources = 2 } } }
+local room = { controller = {}, find = function() return { { pos = {} }, { pos = {} } } end }
+sc.Game = { time = 1, rooms = {}, creeps = {} }
+local memory = {}
+local function need(capacity) return RemoteRooms.haulers(memory, 'A', capacity) end
+local function measure(id) RemoteRooms.measure(memory, 'A', { id = id, pos = {} }) end
+measure('spawn')
+assert(need(550) == 2 and searches == 0, 'out of sight: one a source')
+sc.Game.rooms.A = room
+measure('spawn')
+measure('spawn')
+assert(searches == 2, 'measured once')
+-- 2 sources x 5 a tick x 48 ticks = 480 on the way
+assert(need(550) == 2, 'near: two of 250')
+steps = 60
+measure('storage')
+assert(searches == 4, 'measured again from the storage')
+-- 2 x 5 x 128 = 1,280
+assert(need(550) == 6, 'far: six of 250, got ' .. need(550))
+assert(need(800) == 4, 'four of 400')
+assert(need(5000) == 3, 'three of 500')
+room.controller.reservation = {}
+assert(need(800) == 4 and need(550) == 7, 'reserved: 1,536')
+steps = 200
+measure('spawn')
+assert(need(550) == 8, 'no more than four a source')
+-- its value: the energy it brings home a tick, over the mean trip there and back
+memory.goals = { remote = { target = 'A', since = 0, expires = 100 } }
+assert(RemoteRooms.trip(memory) == 408, 'two ways of 200 and 8 to load, got ' .. RemoteRooms.trip(memory))
+assert(RemoteRooms.trip({}) == 100, 'not measured yet')
 `)
 	if err != nil {
 		t.Fatal(err)

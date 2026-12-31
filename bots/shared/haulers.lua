@@ -14,6 +14,10 @@ local CreepAgent = require("agent")
 
 -- A storage holding this much energy refills spawns and extensions before the source containers.
 local STOCKED_STORAGE <const> = 10000
+-- The share of a load a remote hauler goes home with once there is nothing left to gather, and the
+-- ticks left to live below which it goes home with what it has.
+local FULL_ENOUGH <const> = 0.8
+local HOMEWARD_TICKS <const> = 150
 
 ---Whether topping up a part-load at target is worth the way: it must add at least as much a tick, over
 ---the detour, as setting off home now brings on the round trip.
@@ -285,13 +289,8 @@ function CreepAgent:remoteHauler()
             return
         end
 
-        -- 4. If already carrying partial energy and nothing left to gather, head home.
-        if CreepAgent.getUsedEnergy(creep.store) >= 50 then
-            self.memory.working = true
-            return
-        end
-
-        -- Otherwise stage near a remoteHarvester or source waiting for drops.
+        -- 4. Nothing left to gather: head home with most of a load, or with any when it is not
+        -- worth waiting for more, as with no harvester here or little time to live.
         local myCreeps = scanRoom(room, screeps.FIND.MY_CREEPS) ---@type Creep[]
         ---@type Creep[]
         local harvesters = {}
@@ -300,6 +299,14 @@ function CreepAgent:remoteHauler()
                 table.insert(harvesters, c)
             end
         end
+        local used = CreepAgent.getUsedEnergy(creep.store)
+        local load = used + CreepAgent.getFreeEnergy(creep.store)
+        if used >= FULL_ENOUGH * load
+            or used >= 50 and (#harvesters == 0 or (creep.ticksToLive or 1500) < HOMEWARD_TICKS) then
+            self.memory.working = true
+            return
+        end
+        -- Otherwise stage near a remoteHarvester or source waiting for drops.
         local anchor = CreepAgent.findClosest(creep.pos, harvesters) or self:findNearestSource()
         if anchor and anchor.pos and creep.pos:getRangeTo(anchor) > 2 then
             Hive.moveTo(creep, anchor)
