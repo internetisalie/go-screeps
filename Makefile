@@ -12,7 +12,7 @@ CREEP_ROLES := 00 01 02 03 04 05 06 07 08 09 10 11
 SHADER_FILES := $(SHADER_DIR)/terrain $(foreach k,$(OBJECT_KINDS),$(SHADER_DIR)/objects_k$(k)) \
 	$(foreach r,$(CREEP_ROLES),$(SHADER_DIR)/objects_k09_r$(r))
 
-.PHONY: all build test test-unit test-ui test-integration race coverage vet vulnerability bench sim-bench shaders snapshot clean run scenario
+.PHONY: all build test test-unit test-ui test-integration soak race coverage vet vulnerability bench sim-bench shaders snapshot clean run scenario
 
 all: build
 
@@ -23,14 +23,16 @@ build:
 	go build -o go-screeps ./cmd/go-screeps
 	go build -o sim-bench ./cmd/sim-bench
 
-# The tests come in three kinds, each its own CI job. Integration tests are named TestIntegration*:
-# they play whole matches or presets for thousands of ticks. The UI tests (internal/ui) set text in
+# The tests come in three kinds, each its own CI job. Integration tests are named TestIntegration*. The
+# soak tests, named TestSoak*, are in none of them: they play the bots for thousands of ticks, so what
+# they find changes with how the bots play. make soak runs them by hand after a change lands. The UI tests (internal/ui) set text in
 # the Go fonts, so they need no fonts installed. Each kind writes its results as go test -json to
 # test-<kind>.json (cmd/test-output prints them as usual); the unit and UI tests run with coverage
 # into coverage-unit.out and coverage-ui.out, which make coverage merges.
 UI_PKGS := ./internal/ui/...
 UNIT_PKGS = $(shell go list ./... | grep -v '/internal/ui')
 INTEGRATION := ^TestIntegration
+SOAK := ^TestSoak
 TEST_OUTPUT := go run ./cmd/test-output
 
 # Lint, vet and the tests also leave their results in REPORTS as SARIF and CTRF, the formats
@@ -44,7 +46,7 @@ test: vet test-unit test-ui test-integration
 
 # Each benchmark runs once with the unit tests, so a broken benchmark fails here, not in make bench.
 test-unit: | $(REPORTS)
-	set -o pipefail; LUA_COVERAGE_DIR=$(CURDIR)/coverage-lua go test -json -count=1 -skip '$(INTEGRATION)' -bench . -benchtime 1x \
+	set -o pipefail; LUA_COVERAGE_DIR=$(CURDIR)/coverage-lua go test -json -count=1 -skip '$(INTEGRATION)|$(SOAK)' -bench . -benchtime 1x \
 		-coverprofile=coverage-unit.out $(UNIT_PKGS) | $(TEST_OUTPUT) test-unit.json $(REPORTS)/unit.ctrf.json
 
 test-ui: | $(REPORTS)
@@ -54,7 +56,11 @@ test-ui: | $(REPORTS)
 test-integration: | $(REPORTS)
 	set -o pipefail; go test -json -count=1 -timeout 30m -run '$(INTEGRATION)' ./... | $(TEST_OUTPUT) test-integration.json $(REPORTS)/integration.ctrf.json
 
-# Every test, integration included, under the race detector: several times slower than the plain
+# Run on a leased VM, not on a workstation: one core a match, over ten minutes of CPU time in all.
+soak: | $(REPORTS)
+	set -o pipefail; go test -json -count=1 -timeout 60m -run '$(SOAK)' ./cmd/sim-bench | $(TEST_OUTPUT) test-soak.json $(REPORTS)/soak.ctrf.json
+
+# Every test, integration and soak included, under the race detector: several times slower than the plain
 # runs, so CI runs it nightly (.gitea/workflows/race.yml), not on push. A race fails the test it
 # happens in, its report in that test's output.
 race:

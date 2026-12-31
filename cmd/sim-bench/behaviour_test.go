@@ -27,12 +27,12 @@ const (
 	maxIdleCreepTicks = 4000 // per match; now under 2000
 )
 
-// TestIntegrationBotBehaviour plays the starter against the raider for behaviourTicks from a new world
+// TestSoakBotBehaviour plays the starter against the raider for behaviourTicks from a new world
 // on each of several seeds, and for snapshotTicks from each committed late-game snapshot
 // (testdata/lines, grown with sim-bench -grow), and fails on a creep that keeps moving among a few tiles without
 // acting or a worker that goes a long time without working, on a bot's turn that fails, and on a
 // player whose energy harvested or spent falls under productivityFloor of its baseline.
-func TestIntegrationBotBehaviour(t *testing.T) {
+func TestSoakBotBehaviour(t *testing.T) {
 	t.Parallel()
 	baseline := loadBehaviourBaseline(t)
 	if *updateBehaviour {
@@ -78,7 +78,7 @@ func playBehaviour(t *testing.T, baseline *behaviourBaseline, seed int64, state 
 	}
 	checkBehaviour(t, osc.Episodes(), idle.Episodes())
 	turns.check(t)
-	baseline.check(t, strings.TrimPrefix(t.Name(), "TestIntegrationBotBehaviour/"), replayOutput(world, runner.Bots(), ticks))
+	baseline.check(t, strings.TrimPrefix(t.Name(), "TestSoakBotBehaviour/"), replayOutput(world, runner.Bots(), ticks))
 }
 
 func checkBehaviour(t *testing.T, osc []behave.Episode, idle []behave.IdleEpisode) {

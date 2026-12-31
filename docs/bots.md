@@ -726,13 +726,13 @@ bots its save lists, on their saved scripts.
 
 ### The behaviour test
 
-`TestIntegrationBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, run by `make test-integration`) plays the starter against the
+`TestSoakBotBehaviour` (`cmd/sim-bench/behaviour_test.go`, a soak test: `make soak`, by hand on a leased VM after a change lands, and nightly under the race detector) plays the starter against the
 raider for 3000 ticks from a new world on seeds 1–5 and for 1500 ticks from every save in
 `cmd/sim-bench/testdata/lines` (the 50,000- and 100,000-tick saves of the lines for seeds 1–5), and fails on an oscillation over 60 ticks, an idle episode over 1200 ticks (600 if wandering; a travelling creep has the 1200), or over 4000
 idle creep-ticks in a match. It also fails on a turn that ends in a Lua error or is cut short for CPU,
 and on a player whose energy harvested or spent per 1,000 ticks falls under 80% of
 `cmd/sim-bench/testdata/behaviour-baseline.json`. A bot change that lowers output on purpose rewrites
-the baseline with `go test ./cmd/sim-bench -run TestIntegrationBotBehaviour -update-behaviour`. The
+the baseline with `go test ./cmd/sim-bench -run TestSoakBotBehaviour -update-behaviour`. The
 cases run in parallel.
 
 ## Open

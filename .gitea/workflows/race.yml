@@ -1,6 +1,6 @@
 name: race
 
-# Every test, integration included, under the race detector (make race). It is several times
+# Every test, integration and soak included, under the race detector (make race). It is several times
 # slower than the push jobs, so it runs nightly, off the hour, and on demand.
 on:
   schedule:

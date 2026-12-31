@@ -114,7 +114,6 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # Whole matches and presets played for thousands of ticks.
       - name: Integration tests
         run: make test-integration
 

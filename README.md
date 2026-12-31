@@ -125,9 +125,10 @@ a server.
 
 ```bash
 make test              # vet, then the three kinds of test below
-make test-unit         # every package but internal/ui, without the integration tests
+make test-unit         # every package but internal/ui, without the integration and soak tests
 make test-ui           # internal/ui, set in the Go fonts: no fonts need to be installed
-make test-integration  # TestIntegration*: whole matches and presets, about 2 minutes
+make test-integration  # TestIntegration*
+make soak              # TestSoak*: the bots played for thousands of ticks; after landing, on a leased VM, never a gate
 make coverage-gate     # UniTrack's verdict on COMMIT's CI run (default HEAD)
 make coverage          # after test-unit and test-ui: coverage.out, coverage-lua.lcov, coverage.txt by package and Lua file
 make vet               # go vet

@@ -114,6 +114,27 @@ function test_starter_mineral_harvester_recycles_when_mineral_is_empty()
     error("mineralHarvester_a still alive by an empty mineral; at " .. c.x .. "," .. c.y)
 end
 
+-- The mineral it mines goes home: into the storage, where the terminal's sales and the labs draw on it.
+function test_starter_mineral_harvester_brings_the_mineral_home()
+    sim.room("W9N7", { sources = { { 10, 10 } }, minerals = { { 30, 30, amount = 5000 } } })
+    sim.bot("Starter", "starter", "W9N7", { level = 6 })
+    sim.structure { user = "Starter", room = "W9N7", x = 30, y = 30, type = "extractor" }
+    sim.structure { user = "Starter", room = "W9N7", x = 26, y = 26, type = "storage" }
+    sim.creep {
+        user = "Starter", room = "W9N7", x = 31, y = 31, name = "mineralHarvester_a",
+        body = { "work", "work", "work", "work", "work", "carry", "move" }, memory = { role = "mineralHarvester", room = "W9N7" },
+    }
+    for _ = 1, 250 do
+        sim.tick()
+        for _, s in ipairs(sim.structures("W9N7")) do
+            for res, n in pairs(s.type == "storage" and s.store or {}) do
+                if res ~= "energy" and n > 0 then return end
+            end
+        end
+    end
+    error("no mineral in the storage")
+end
+
 -- In long matches the starter spent 15,000-23,000 ticks at RCL 2, using about a fifth of
 -- its sources' output: static miners waited for 550 energy capacity and a source container,
 -- so the room ran on one-WORK harvesters walking to the spawn. With 300 capacity at RCL 2

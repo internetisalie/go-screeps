@@ -60,7 +60,7 @@ coverage to UniTrack (`unitrack.internetisalie.net`, project `internetisalie/go-
 included. Coverage of embedding and shader-support Go does not measure HLSL execution.
 
 **Lua line coverage of the bots is 84.3% (2026-12-22)**, the scenarios and type definitions not counted:
-the lines run by the unit tests, the Lua scenario tests among them, but not the UI or integration tests.
+the lines run by the unit tests, the Lua scenario tests among them, but not the UI, integration or soak tests.
 The largest gaps are `combat.lua` (44.1%), `mod/raid.lua` (66.7%), `defense.lua` (69.9%) and `roles.lua`
 (75.4%). Under `make test-unit` the `TestMain` of `bots`, `internal/lua`, `internal/presets` and
 `cmd/sim-bench` records each line that runs through golua's debugger (`internal/luacover`), into
@@ -116,7 +116,7 @@ and the projection's zoom limits and terrain cache invalidation have no tests.
 
 ### Bot behaviour and performance
 
-`cmd/sim-bench/behaviour_test.go` `TestIntegrationBotBehaviour` covers five generated matches and ten late-game
+`cmd/sim-bench/behaviour_test.go` `TestSoakBotBehaviour` covers five generated matches and ten late-game
 saves. Besides the oscillation, idle and wandering checks, it fails on any turn that ends in a Lua
 error or is cut short for CPU, and on a player whose energy harvested or spent per 1,000 ticks falls
 under 80% of `cmd/sim-bench/testdata/behaviour-baseline.json`. The replays repeat exactly, so the 80% is
@@ -209,6 +209,7 @@ From the repository root, as CI runs them:
 make vet lint fmt-check
 make test-unit test-ui test-integration   # each writes test-<kind>.json; unit and UI also coverage
 make coverage   # after test-unit and test-ui: coverage.out, and coverage.txt by package
+make soak       # by hand on a leased VM, after landing: the bots played for thousands of ticks
 make race       # every test under the race detector, test-race.json; CI runs it nightly
 ```
 

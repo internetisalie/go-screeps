@@ -17,7 +17,7 @@ import (
 // So the floor is not a spread of runs. It is how far a bot change may lower a replay's output
 // before the test calls it a regression. A change meant to trade output away rewrites the baseline:
 //
-//	go test ./cmd/sim-bench -run TestIntegrationBotBehaviour -update-behaviour
+//	go test ./cmd/sim-bench -run TestSoakBotBehaviour -update-behaviour
 const (
 	productivityFloor     = 0.8
 	behaviourBaselineFile = "testdata/behaviour-baseline.json"
