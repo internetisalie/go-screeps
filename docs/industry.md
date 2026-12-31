@@ -274,7 +274,7 @@ rooms and can go in either order; Phase 5 needs both.
    bar first from its base mineral), compresses its own mineral beyond 3,000 while the bar sells for
    more, and the terminal sells products beyond what it keeps. Scenarios in
    `bots/scenarios/factory.lua` (with `sim.order` for fixed-price buyers), rules in
-   `bots/factory_test.go`; `TestIntegrationIndustryDoneWhen` runs it on the preset. The factory works while
+   `bots/factory_test.go`. The factory works while
    the storage and terminal hold 10,000 energy between them, as the colony's workers spend the
    storage down. [bots.md](bots.md#starter) has the rules.
 8. **`merchant`.** Done (`bots/merchant/main.lua`, `bots/shared/mod/market.lua`,
@@ -289,11 +289,11 @@ rooms and can go in either order; Phase 5 needs both.
    from deposits (`DepositsHarvested`) and the deposit commodities its deals sell (`CommoditiesSold`,
    `engine.IsDepositCommodity`: wire, cell, alloy, condensate and everything made from them), beside
    `CommoditiesProduced`; `sim-bench -outcomes` reports them as a `deposits` line. The industry
-   preset is at RCL 7, so its colonies have their factory. `TestIntegrationIndustryDoneWhen` (`cmd/sim-bench`)
-   checks Phase 3's Done when there, starter against merchant (seed 42, 15,000 ticks). The starter
-   harvests 5,520 units from deposits, makes 1,400 commodity units and sells 700 deposit
-   commodities. The merchant harvests 4,920 from a deposit the starter also worked, and the starter
-   buys 1,300 units from the merchant's sell orders.
+   preset is at RCL 7, so its colonies have their factory. A match there, starter
+   against merchant, is a soak test, run by hand on a leased VM and never a gate: which deposits the two work
+   changes with any change to how they play. Over seeds 1–12 for 15,000 ticks the starter always harvests
+   deposits, sells deposit commodities and buys from the merchant's sell orders, and on 10 both work the same deposit.
+   Scenarios cover each step in a fixed setting (`bots/scenarios/deposits.lua`, `factory.lua`, `merchant.lua`).
 10. **Viewer.** Done: factory and deposit cards (UC-10.3), the Factory layer's pipeline card
     (UC-10.7; the Labs card runs top to bottom like it), factory and deposit models with production
     beams and a chimney puff (UC-10.8, `objects.hlsl` kinds 19 and 20), factory events under the

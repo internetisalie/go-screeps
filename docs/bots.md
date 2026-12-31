@@ -491,9 +491,8 @@ and deposits modules with no assault, plus `market` (`bots/shared/mod/market.lua
   there in the last 300 ticks (room intel's `armed`), so the merchant works a deposit beside a rival's
   harvesters, where the starter leaves it.
 
-On the industry preset (seed 2, 15,000 ticks, `-rival-bot merchant`) the starter bought 995 units
-from the merchant's orders, and both worked the same deposit (`TestIntegrationIndustryDoneWhen`). Both bots ran
-with no errors; the merchant's mean CPU was 2.43.
+On the industry preset (seeds 1–12, 15,000 ticks, `-rival-bot merchant`) the starter bought 475–3,000 units
+from the merchant's orders, and on 10 seeds both worked the same deposit. Both bots ran with no errors.
 
 ## Raider
 
