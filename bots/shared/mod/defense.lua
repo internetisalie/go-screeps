@@ -19,7 +19,7 @@ local M = {
     name = "defense",
     provides = { "threatLevel" },
     roles = {
-        defender = { priority = 300, minCost = 190, body = DefenseManager.buildDefenderBody, run = CreepAgent.runner("defender") },
+        defender = { priority = 300, first = true, minCost = 190, body = DefenseManager.buildDefenderBody, run = CreepAgent.runner("defender") },
     },
 }
 

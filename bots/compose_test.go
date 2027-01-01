@@ -104,6 +104,40 @@ func TestComposeArbiter(t *testing.T) {
 			screeps.Game.cpu.bucket = 10
 			tick()
 			assert(#ran == 1 and ran[1] == "a1", "ran " .. table.concat(ran, ","))`},
+		{"a low bucket holds the turn under the limit, and the other creeps stand idle", `
+			for i = 1, 4 do creep("a" .. i, "a", 1000); creep("b" .. i, "b", 1000) end
+			creep("c1", "c", 1000)
+			screeps.Game.cpu = { bucket = 150, limit = 10, getUsed = function() return 3 + #ran end }
+			tick()
+			-- From 3, creeps run until 9 of 10 CPU are used: every a, then two of the b.
+			assert(table.concat(ran, ",") == "a4,a1,a2,a3,b4,b1", "ran " .. table.concat(ran, ","))
+			assert(screeps.Memory.plans.b.made.budget == 2 and screeps.Memory.plans.c.made.budget == 1, "the idle are counted")
+			ran, screeps.Game.time = {}, 8
+			tick()
+			assert(table.concat(ran, ",") == "a1,a2,a3,a4,b1,b2", "others wait the next tick: " .. table.concat(ran, ","))
+			ran, screeps.Game.cpu.bucket = {}, 300
+			tick()
+			assert(#ran == 6, "held until the bucket has twice bucketSave: " .. #ran)
+			ran, screeps.Game.cpu.bucket = {}, 400
+			tick()
+			assert(#ran == 9, "then every creep runs: " .. #ran)`},
+		{"a bot sits the tick out while the bucket cannot pay for a turn", `
+			creep("a1", "a", 1000)
+			screeps.Game.cpu = { bucket = 29, limit = 10 }
+			tick()
+			assert(#ran == 0 and screeps.Memory.plans.bot.made.budget == 1, "ran " .. #ran)
+			screeps.Game.cpu.bucket = 30
+			tick()
+			assert(#ran == 1, "then it takes its turn")`},
+		{"when CPU is short, roles marked first run first and deferrable ones last", `
+			econ.roles.b.first = true
+			econ.roles.a.deferrable = true
+			grow.roles.c.deferrable = nil
+			rebuild()
+			creep("a1", "a", 1000); creep("b1", "b", 1000); creep("c1", "c", 1000)
+			screeps.Game.cpu = { bucket = 150, limit = 10, getUsed = function() return 0 end }
+			tick()
+			assert(table.concat(ran, ",") == "b1,c1,a1", "ran " .. table.concat(ran, ","))`},
 		{"a name prefix", `
 			rebuild { namePrefix = "R_" }
 			room.energyAvailable = 500

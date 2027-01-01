@@ -9,7 +9,7 @@ local MODULE_FIELDS <const> = {
 
 local ROLE_FIELDS <const> = {
     priority = "number", body = "function", run = "function", minCost = "number",
-    prespawn = "number", deferrable = "boolean", spawnMemory = "function",
+    prespawn = "number", deferrable = "boolean", first = "boolean", spawnMemory = "function",
 }
 
 local COMPOSITION_FIELDS <const> = {

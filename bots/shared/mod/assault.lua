@@ -20,9 +20,9 @@ local M = {
     provides = { "raiding" },
     needs = { "threatLevel" },
     roles = {
-        healer = { priority = 400, minCost = 300, body = DefenseManager.buildHealerBody, run = CreepAgent.runner("healer"), spawnMemory = attackTarget },
-        dismantler = { priority = 401, minCost = 300, body = DefenseManager.buildDismantlerBody, run = CreepAgent.runner("dismantler"), spawnMemory = attackTarget },
-        assault = { priority = 402, minCost = 320, body = DefenseManager.buildAssaultBody, run = CreepAgent.runner("assault"), spawnMemory = attackTarget },
+        healer = { priority = 400, first = true, minCost = 300, body = DefenseManager.buildHealerBody, run = CreepAgent.runner("healer"), spawnMemory = attackTarget },
+        dismantler = { priority = 401, first = true, minCost = 300, body = DefenseManager.buildDismantlerBody, run = CreepAgent.runner("dismantler"), spawnMemory = attackTarget },
+        assault = { priority = 402, first = true, minCost = 320, body = DefenseManager.buildAssaultBody, run = CreepAgent.runner("assault"), spawnMemory = attackTarget },
     },
 }
 

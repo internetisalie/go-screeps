@@ -78,7 +78,7 @@ a tick, over the detour, as setting off home now brings on the round trip. With 
 It plans again when the job ends, not every tick, and on the tick it ends: a creep acts and moves in one tick, so once
 a hauler has filled up or delivered it plans from the load it will have and sets off (`lookAhead`, `Hive.aim`). With
 a part-load taken it waits for the next tick, as a source container fills again under its miner. `Memory.plans.hauler` counts the plans `made`, by first step
-(or `budget` when the CPU ran out: the hauler then waits a tick), and `ended`, by reason:
+(or `budget` when the CPU ran out: the hauler then waits a tick, or was [held back](bots.md#bucket-policy)), and `ended`, by reason:
 
 | Reason | The job ended because |
 |---|---|

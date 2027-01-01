@@ -72,8 +72,9 @@ The work, in order. `CQ-` items are in [quality.md](quality.md#open):
    attack one after another: choosing those jointly has nothing to win in ordinary matches and at most 6% more
    remote sources in industry ones, so it is not worth building. What is left is having the plan send the
    highway expeditions, for deposits and power banks, which each colony chooses for itself.
-4. **Frame-budget fallback.** A planner out of CPU reuses its cached plan, then idles, then reports
-   it.
+4. **Frame-budget fallback.** With little CPU banked, a bot holds its turns under the limit: the creeps
+   that matter least stand idle with the job they have, or the whole bot sits a tick out, and each is counted
+   ([bucket policy](bots.md#bucket-policy)). Nothing is left.
 5. **Plan repair.** The planner keeps its decomposition tree and repairs a broken plan rather than
    replanning from scratch (sim's next planning step, shown here first).
 6. **Population-scale checks.** Many bots over long runs on a leased VM, measuring oscillation and

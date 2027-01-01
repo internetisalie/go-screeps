@@ -59,6 +59,7 @@ what it wants spawned. All hooks are optional; `c` is the room's context.
 ---@field minCost? integer           -- shown while saving when no body fits yet
 ---@field prespawn? integer          -- a creep this close to death no longer counts
 ---@field deferrable? boolean        -- skips its turn when the bucket is critical
+---@field first? boolean             -- takes its turn before the others when CPU is short
 ---@field spawnMemory? fun(c: RoomContext): table|nil -- added to a new creep's memory (targetRoom)
 
 ---@class UrgentRequest
@@ -282,9 +283,10 @@ priority.
 room floor, `facts.energyFloor`, set by the economy module, in place of the floors `bots/shared/trade.lua`
 keeps for itself (`Trade.ENERGY_FLOOR`, `Trade.STORAGE_FLOOR`); the arbiter does not budget stored energy.
 
-**CPU.** Below the composition's `bucketCritical`, roles marked `deferrable` skip their turn; at or above
-`bucketSave`, the composition's `plan` runs through `Hive.maintain` and then its `background` work. Each
-change of state is logged once.
+**CPU.** At or above the composition's `bucketSave`, its `plan` runs through `Hive.maintain` and then its
+`background` work. Below it, turns are held under the CPU limit: roles marked `first` go first, `deferrable` ones last, and
+creeps the turn has no CPU for stand idle. Below `bucketCritical`, `deferrable` roles skip their turn. See
+[bots](bots.md#bucket-policy).
 
 ## The scoring arbiter: needs and wants
 

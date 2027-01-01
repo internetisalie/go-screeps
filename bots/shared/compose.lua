@@ -55,6 +55,7 @@
 ---@field minCost? integer           -- shown while saving when no body fits yet
 ---@field prespawn? integer          -- a creep this close to death no longer counts
 ---@field deferrable? boolean        -- skips its turn when the bucket is critical
+---@field first? boolean             -- takes its turn before the others when CPU is short
 ---@field spawnMemory? fun(c: RoomContext): table|nil -- added to a new creep's memory (targetRoom)
 
 ---@class UrgentRequest
@@ -88,7 +89,7 @@
 ---@field plan? fun(c: RoomContext): boolean -- background planning slice, done when true
 ---@field planPeriod? integer          -- default 25
 ---@field background? fun(memory: Memory, game: Game) -- after planning, when the bucket allows
----@field bucketSave? integer           -- below it, no background planning
+---@field bucketSave? integer           -- below it, turns are held under the limit and nothing is planned in the background, until it is twice this
 ---@field bucketCritical? integer       -- below it, deferrable roles skip their turn
 ---@field afterTick? fun(game: Game, memory: Memory)
 ---@field namePrefix? string          -- before each new creep's name
@@ -101,6 +102,7 @@ local check = require('compose_check')
 local Arbiter = require('arbiter')
 local Goals = require('goals')
 local Strategic = require('strategic')
+local Plans = require('plans')
 
 local Compose = {}
 
@@ -165,6 +167,19 @@ local function rolesOf(modules)
         return a < b
     end)
     return roles, order
+end
+
+---The order roles take their turns in when CPU is short: those marked first, the rest by priority,
+---and the deferrable ones last.
+local function shortOrder(roles, order)
+    local out = {}
+    for rank = 1, 3 do
+        for _, role in ipairs(order) do
+            local r = roles[role]
+            if rank == (r.first and 1 or r.deferrable and 3 or 2) then out[#out + 1] = role end
+        end
+    end
+    return out
 end
 
 ---Every role at zero, and total.
@@ -433,14 +448,77 @@ local function owned(room)
     return spawns ~= nil and #spawns > 0
 end
 
+-- While the bucket refills, creeps take their turns until this much of the limit is used.
+local SHORT <const> = 0.9
+
+-- A bucket below this many ticks of the limit may not pay for one whole turn.
+local EMPTY <const> = 3
+
+---Whether the bucket is too empty for a turn. The engine would stop the turn part way and undo its
+---Memory changes, and the bot would do the same work again every tick without finishing it.
+local function sitOut(c, game)
+    local cpu = game.cpu
+    return c.bucketCritical > 0 and cpu and cpu.limit and (cpu.bucket or math.huge) < EMPTY * cpu.limit
+end
+
+---The bucket policy's state: "critical", "saving" or nil. Saving lasts until the bucket holds twice
+---bucketSave, so that a bot at the edge does not change state every few ticks.
+local function bucketState(c, memory, bucket)
+    if bucket < c.bucketCritical then return "critical" end
+    local was = memory.notices and memory.notices.bucket
+    if bucket < (was and 2 or 1) * c.bucketSave then return "saving" end
+    return nil
+end
+
+---Every creep's turn.
+local function runCreeps(c, game)
+    for _, creep in pairs(game.creeps or {}) do
+        local role = creep.memory and creep.memory.role
+        local rs = c.roles[role] or c.roles[c.defaultRole]
+        if rs then rs.run(creep) end
+    end
+end
+
+---The creeps' turns while the bucket refills: role by role, those that matter most first, until the
+---turn has used its share of the limit. A turn cut off by the engine loses its Memory changes and
+---does the same work again the next tick, so the rest stand idle instead. They keep the job they
+---have for a later tick, and are counted as plans without CPU. Within a role another creep is
+---first each tick, so the same ones do not always wait.
+local function runCreepsShort(c, game, critical)
+    local byRole = {}
+    for name, creep in pairs(game.creeps or {}) do
+        local role = creep.memory and creep.memory.role
+        if not c.roles[role] then role = c.defaultRole end
+        if role then
+            local list = byRole[role] or {}
+            byRole[role] = list
+            list[#list + 1] = { name = name, creep = creep }
+        end
+    end
+    local cpu = game.cpu
+    local most = cpu.getUsed and cpu.limit and cpu.limit * SHORT
+    for _, role in ipairs(c.shortOrder) do
+        local list, rs = byRole[role] or {}, c.roles[role]
+        if not (critical and rs.deferrable) then
+            table.sort(list, function(a, b) return a.name < b.name end)
+            for i = 0, #list - 1 do
+                if most and cpu.getUsed() >= most then
+                    Plans.made(role, "budget")
+                else
+                    rs.run(list[((game.time or 0) + i) % #list + 1].creep)
+                end
+            end
+        end
+    end
+end
+
 ---The bucket policy's notice, when its state changes.
-local function noticeBucket(c, memory, bucket)
-    local state = (bucket < c.bucketCritical and "critical") or (bucket < c.bucketSave and "saving") or nil
+local function noticeBucket(c, memory, bucket, state)
     local msg = "CPU bucket recovered: all work resumed"
     if state == "critical" then
         msg = string.format("WARN: CPU bucket %d below %d: %s skip their turns", bucket, c.bucketCritical, c.deferred)
     elseif state == "saving" then
-        msg = string.format("WARN: CPU bucket %d below %d: background room planning paused", bucket, c.bucketSave)
+        msg = string.format("WARN: CPU bucket %d below %d: turns held under the CPU limit, background room planning paused", bucket, c.bucketSave)
     end
     Hive.notice(memory, "bucket", state, msg)
 end
@@ -466,26 +544,25 @@ function Compose.bot(spec)
     end
     table.sort(deferred)
     c.deferred = table.concat(deferred, ", ")
+    c.shortOrder = shortOrder(c.roles, c.order)
     local function loop(game, memory)
+        if sitOut(c, game) then
+            Plans.made("bot", "budget")
+            return
+        end
         cleanupMemory(game, memory)
         adopt(game, c.modules, c.defaultRole, c.adoptUnknown and c.roles or nil)
         local colonies = senseRooms(c, game)
         if c.strategic then Strategic.review(colonies, c.modules) end
         for _, ctx in ipairs(colonies) do runRoom(c, ctx) end
         local bucket = (game.cpu and game.cpu.bucket) or math.huge
-        local critical = bucket < c.bucketCritical
-        for _, creep in pairs(game.creeps or {}) do
-            local role = creep.memory and creep.memory.role
-            local rs = c.roles[role] or c.roles[c.defaultRole]
-            if rs and not (critical and c.roles[role] and c.roles[role].deferrable) then
-                rs.run(creep)
-            end
-        end
-        if bucket >= c.bucketSave then
+        local state = game.cpu and spec.bucketSave and bucketState(c, memory, bucket)
+        if state then runCreepsShort(c, game, state == "critical") else runCreeps(c, game) end
+        if not state then
             if c.plan then Hive.maintain(memory, game, colonies, c.plan, c.planPeriod or 25) end
             if c.background then c.background(memory, game) end
         end
-        if game.cpu and spec.bucketSave then noticeBucket(c, memory, bucket) end
+        if game.cpu and spec.bucketSave then noticeBucket(c, memory, bucket, state or nil) end
         if c.afterTick then c.afterTick(game, memory) end
     end
     return { loop = loop, roles = c.roles }

@@ -95,17 +95,27 @@ room is admitted when CPU used so far is below `Game.cpu.limit`, when it is a fu
 has no room plan yet. If `work` returns `false` (a layout draft is still in progress), the room is due again
 next tick; otherwise after `period` ticks. The starter uses a period of 25 and the raider 20.
 
-### Bucket policy (starter only)
+### Bucket policy
 
-`bots/shared/compose.lua` sheds work as the bucket drains, at the thresholds a composition sets; the starter
-sets a tenth of the usual Screeps thresholds because the bucket holds at most 1,000:
+`bots/shared/compose.lua` sheds work as the bucket drains, at the thresholds a composition sets. The starter, the
+raider and the module mixes set a tenth of the usual Screeps thresholds, because the bucket holds at most 1,000:
 
 | Bucket | Effect |
 |---|---|
-| below 200 (`bucketSave`) | `Hive.maintain` is not called and no site sweep runs: no background room planning. |
+| below 200 (`bucketSave`), until it is back at 400 | Creeps take their turns until the turn has used 90% of `Game.cpu.limit`; the rest stand idle. `Hive.maintain` is not called and no site sweep runs: no background room planning. |
 | below 50 (`bucketCritical`) | Roles marked `deferrable` also skip their turn: `scout`, `claimer`, `pioneer`, `reserver`, `remoteBuilder`, `mineralHarvester`, `depositScout`, `depositHarvester`, `depositHauler`, `bankHealer`, `bankAttacker`, `bankHauler`. |
+| below 3 × `Game.cpu.limit` | The bot sits the tick out. |
 
-Each change of state is logged once (a `WARN:` notice while shedding). The raider has no bucket policy.
+Held turns go role by role: those marked `first` (defenders and assault creeps), the others by priority, then the
+deferrable ones. Within a role another creep is first each tick. An idle creep keeps its job and
+takes it up again on its next turn. Each is counted in `Memory.plans.<role>.made.budget`, and a tick sat out in
+`Memory.plans.bot.made.budget`; `sim-bench -outcomes` prints both.
+
+Turns are held because an empty bucket is a trap. The engine stops a turn at the limit and discards its Memory changes,
+so a room's overdue planning is done again every tick, no turn finishes, the bucket stays at 0 and the
+creeps die without being replaced. Covered by `bots/cpu_trap_test.go` and `bots/compose_test.go`.
+
+Each change of state is logged once (a `WARN:` notice while shedding).
 
 ### Growth gate (starter only, `bots/shared/cpu_budget.lua`)
 
